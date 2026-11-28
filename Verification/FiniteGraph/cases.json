@@ -5279,6 +5279,45 @@
       "timeoutSeconds": 3600
     },
     {
+      "id": "dag-consensus-blockdagtest",
+      "sourceModel": "block-dag-test",
+      "scenario": "Upstream",
+      "comparisonMode": "assumptions-only",
+      "assumptionExpectation": "satisfied",
+      "module": "dag-consensus/BlockDagTest.tla",
+      "configuration": "dag-consensus/BlockDagTest.cfg",
+      "imports": [
+        "dag-consensus/BlockDag.tla",
+        "dag-consensus/Utils.tla",
+        "dag-consensus/Digraph.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "BlockDagTest",
+          "importedModule": "BlockDag"
+        },
+        {
+          "importingModule": "BlockDag",
+          "importedModule": "Utils"
+        },
+        {
+          "importingModule": "BlockDag",
+          "importedModule": "Digraph"
+        }
+      ],
+      "exploration": {
+        "maximumStateLimit": 1,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "206d49cd5556e79ab464aeaa30bd77ad145c0f56d5b2aa749d8d9657ad83749f",
+      "cfgSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "timeoutSeconds": 60,
+      "sourceInput": {
+        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/dag-consensus/BlockDagTest.tla",
+        "sha256": "206d49cd5556e79ab464aeaa30bd77ad145c0f56d5b2aa749d8d9657ad83749f"
+      }
+    },
+    {
       "id": "sailfish-1",
       "sourceModel": "sailfish",
       "scenario": "ThreeNodes",

@@ -7,6 +7,7 @@ private struct AssumptionModelRegistration: Sendable {
 }
 
 private let assumptionModels: [AssumptionModelRegistration] = [
+    .init(id: "block-dag-test", scenarios: { try BlockDAGAssumptions.validationScenarios() }),
     .init(id: "reachability-assumptions", scenarios: {
         try ReachabilityAssumptions.validationScenarios().map { $0 as any AssumptionValidationScenario }
     }),

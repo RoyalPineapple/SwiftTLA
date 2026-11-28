@@ -4732,7 +4732,9 @@
           "path": "specifications/dag-consensus/BlockDagTest.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/BlockDAGAssumptions.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -4778,10 +4780,16 @@
           "module": "specifications/dag-consensus/BlockDagTest.tla",
           "configuration": "specifications/dag-consensus/BlockDagTest.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/BlockDAGAssumptions.swift",
+              "scenario": "Upstream",
+              "caseID": "dag-consensus-blockdagtest"
+            }
+          ],
           "evidence": []
         },
         {
