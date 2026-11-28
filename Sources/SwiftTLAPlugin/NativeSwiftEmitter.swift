@@ -788,8 +788,9 @@ struct NativeSwiftEmitter {
             return try booleanExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .ifThenElse:
             return try conditionalExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        case .boundValue, .enabledAction,
-             .assertView, .convert, .equal, .notEqual,
+        case .boundValue, .assertView, .convert:
+            return try referenceExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        case .enabledAction, .equal, .notEqual,
              .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual:
             return try scalarExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .tupleAppend:
@@ -943,6 +944,33 @@ struct NativeSwiftEmitter {
         """
     }
 
+    private mutating func referenceExpression(
+        _ node: CompiledExpression, state: String, substitutions: [BinderID: String],
+        activeFunctions: Set<ResolvedFunctionID>
+    ) throws -> String {
+        switch node.operation {
+        case .boundValue(let id):
+            if state == "nextState.", let binding = successorBindings[id] {
+                return try self.expression(binding.value, state: state, substitutions: binding.substitutions,
+                    activeFunctions: activeFunctions)
+            }
+            let sourceType = nativeBinderTypes[id] ?? program.bindingTypes[id]
+            if let substitution = substitutions[id] {
+                return try projected(substitution, from: sourceType ?? node.resultType, to: node.resultType)
+            }
+            if let parameter = program.layout.parameters.first(where: { $0.binder == id }) {
+                return try projected("configuration.`\(parameter.reference.name)`",
+                    from: sourceType ?? node.resultType, to: node.resultType)
+            }
+            return try projected(binder(id), from: sourceType ?? node.resultType, to: node.resultType)
+        case .convert:
+            return try projected(self.expression(node.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions), from: node.children[0].resultType, to: node.resultType)
+        case .assertView:
+            return try checkedView(self.expression(node.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions), from: node.children[0].resultType, to: node.resultType)
+        default: throw unsupported("reference expression")
+        }
+    }
+
     private mutating func scalarExpression(
         _ id: CompiledExpression, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
@@ -1042,20 +1070,6 @@ struct NativeSwiftEmitter {
             """
         }
         switch expression {
-        case .boundValue(let id):
-            if state == "nextState.", let binding = successorBindings[id] {
-                return try self.expression(binding.value, state: state, substitutions: binding.substitutions,
-                    activeFunctions: activeFunctions)
-            }
-            let sourceType = nativeBinderTypes[id] ?? program.bindingTypes[id]
-            if let substitution = substitutions[id] {
-                return try projected(substitution, from: sourceType ?? node.resultType, to: node.resultType)
-            }
-            if let parameter = program.layout.parameters.first(where: { $0.binder == id }) {
-                return try projected("configuration.`\(parameter.reference.name)`",
-                    from: sourceType ?? node.resultType, to: node.resultType)
-            }
-            return try projected(binder(id), from: sourceType ?? node.resultType, to: node.resultType)
         case .enabledAction(let id):
             guard !state.isEmpty else { throw unsupported("enabledness without a state") }
             let snapshot = state.hasSuffix(".") ? String(state.dropLast()) : state
@@ -1063,10 +1077,6 @@ struct NativeSwiftEmitter {
             let checking = checkingContextName.map { ", checking: &\($0)" } ?? ""
             let selected = node.children.isEmpty ? "" : ", for: \(try emit(0))"
             return "(try Self._isEnabled\(id.ordinal)(in: \(snapshot)\(selected)\(arguments)\(checking)))"
-        case .convert:
-            return try projected(emit(0), from: childType(0), to: node.resultType)
-        case .assertView:
-            return try checkedView(emit(0), from: childType(0), to: node.resultType)
         case .equal:
             if let match = try dictionaryDomainEquality(0) ?? dictionaryDomainEquality(1) { return match }
             if let structural = try nominalEquality(negated: false) { return structural }
