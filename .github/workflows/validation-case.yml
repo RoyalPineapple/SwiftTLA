@@ -24,13 +24,16 @@ on:
       focused_case:
         required: true
         type: string
+      preview_xcode:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   actions: read
 
 env:
-  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+  DEVELOPER_DIR: ${{ inputs.preview_xcode && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
   SWIFT_TLA_SHA: ${{ inputs.swift_tla_sha }}
   ADMISSION_MODE: ${{ inputs.admission_mode }}
 
@@ -38,7 +41,7 @@ jobs:
   generated-tlc-oracle:
     name: Generated TLC oracle ${{ inputs.case_id }}
     if: ${{ inputs.native_enabled }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.preview_xcode && 'xcode-27' || 'macos-15' }}
     timeout-minutes: 270
     env:
       CASE_ID: ${{ inputs.case_id }}
@@ -138,7 +141,7 @@ jobs:
     name: DSL/native parity ${{ inputs.case_id }}
     needs: generated-tlc-oracle
     if: ${{ inputs.native_enabled }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.preview_xcode && 'xcode-27' || 'macos-15' }}
     timeout-minutes: 270
     env:
       CASE_ID: ${{ inputs.case_id }}
@@ -270,7 +273,7 @@ jobs:
     name: Upstream TLC parity ${{ inputs.case_id }}
     needs: generated-tlc-oracle
     if: ${{ always() && inputs.upstream_enabled && (!inputs.native_enabled || needs.generated-tlc-oracle.result == 'success') }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.preview_xcode && 'xcode-27' || 'macos-15' }}
     timeout-minutes: 150
     env:
       CASE_ID: ${{ inputs.case_id }}

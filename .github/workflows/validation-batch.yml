@@ -18,6 +18,9 @@ on:
       focused_case:
         required: true
         type: string
+      preview_xcode:
+        type: boolean
+        default: false
 
 jobs:
   validate:
@@ -36,3 +39,4 @@ jobs:
       admission_mode: ${{ inputs.admission_mode }}
       profile_native: ${{ inputs.profile_native }}
       focused_case: ${{ inputs.focused_case }}
+      preview_xcode: ${{ inputs.preview_xcode }}

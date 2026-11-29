@@ -22,6 +22,10 @@ on:
         description: Comma-separated case IDs for a candidate family diagnostic; each must have both comparison paths
         type: string
         default: ''
+      preview_xcode:
+        description: Use the hosted Xcode 27 image for a focused candidate run
+        type: boolean
+        default: false
       profile_native:
         description: Sample the native checker during one focused candidate diagnostic
         type: boolean
@@ -51,7 +55,9 @@ env:
 jobs:
   prepare:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.replay_run_id == '' }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.preview_xcode && 'xcode-27' || 'macos-15' }}
+    env:
+      DEVELOPER_DIR: ${{ inputs.preview_xcode && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
     timeout-minutes: 45
     outputs:
       batches: ${{ steps.cases.outputs.batches }}
@@ -69,6 +75,24 @@ jobs:
           if [ "$ADMISSION_MODE" = admission ]; then
             git merge-base --is-ancestor "$SWIFT_TLA_SHA" refs/remotes/origin/main
           fi
+      - name: Identify validator compiler
+        id: compiler
+        env:
+          PREVIEW_XCODE: ${{ inputs.preview_xcode && 'true' || 'false' }}
+          FOCUSED_CASE: ${{ inputs.case_id }}
+          BATCH_CASES: ${{ inputs.case_ids }}
+        run: |
+          set -euo pipefail
+          version="$(xcodebuild -version)"
+          swift_version="$(xcrun swift --version)"
+          printf '%s\n' "$version" "$swift_version"
+          if [ "$PREVIEW_XCODE" = true ]; then
+            test "$ADMISSION_MODE" = candidate
+            test -n "$FOCUSED_CASE$BATCH_CASES"
+            [[ "$version" == "Xcode 27."* ]]
+          fi
+          key=$(printf '%s\n' "$version" "$swift_version" | shasum -a 256 | cut -d' ' -f1)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
       - name: Verify pinned bridge sources before the matrix
         run: ./scripts/setup-finite-graph-tools.sh --verify-bridge-sources
       - name: Verify pinned reference inputs before the matrix
@@ -80,7 +104,7 @@ jobs:
             .build/release/tlc-validate
             .build/release/native-initial-source.swift
             .build/release/native-initial-source.json
-          key: validation-binary-${{ runner.os }}-${{ runner.arch }}-xcode-26.3-${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/retain-native-initial-source.py') }}
+          key: validation-binary-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.key }}-${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/retain-native-initial-source.py') }}
       - name: Build validator for this revision
         if: steps.binary-cache.outputs.cache-hit != 'true'
         run: |
@@ -169,6 +193,7 @@ jobs:
       admission_mode: ${{ inputs.admission_mode || 'candidate' }}
       profile_native: ${{ inputs.profile_native || false }}
       focused_case: ${{ inputs.case_id || '' }}
+      preview_xcode: ${{ inputs.preview_xcode || false }}
 
   temporal-symmetry-parity:
     name: Temporal and symmetry parity
