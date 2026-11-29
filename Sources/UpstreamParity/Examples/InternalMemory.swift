@@ -12,12 +12,19 @@ package struct InternalMemoryModel: Sendable {
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
+    package enum OperationKind: String, CaseIterable, FiniteTLAValueDomain {
+        case read = "Rd", write = "Wr"
+        package static var defaultValue: Self { .read }
+        package static let finiteValues = allCases
+        package var tlaValue: TLAValue { .string(rawValue) }
+    }
+
     package struct Read: Hashable, Sendable {
-        package let op: String
+        package let op: OperationKind
         package let adr: Atom
     }
     package struct Write: Hashable, Sendable {
-        package let op: String
+        package let op: OperationKind
         package let adr: Atom
         package let val: Atom
     }
@@ -35,8 +42,8 @@ package struct InternalMemoryModel: Sendable {
             let addresses = scope.parameter(tlaName: "Adr", as: Set<Atom>.self, in: Subsets(of: Set<Atom>([Atom.a1, Atom.a2, Atom.a3])))
             let values = scope.parameter(tlaName: "Val", as: Set<Atom>.self, in: Subsets(of: Set<Atom>([Atom.v1, Atom.v2])))
             let noValue = scope.parameter(tlaName: "NoVal_1", as: Atom.self, in: Set<Atom>([Atom.noVal]))
-            let reads = addresses.mapping { a in Request.first(Read.expression(op: "Rd", adr: a)) }
-            let writes = addresses.flatMapping { a in values.mapping { v in Request.second(Write.expression(op: "Wr", adr: a, val: v)) } }
+            let reads = addresses.mapping { a in Request.first(Read.expression(op: OperationKind.read, adr: a)) }
+            let writes = addresses.flatMapping { a in values.mapping { v in Request.second(Write.expression(op: OperationKind.write, adr: a, val: v)) } }
             let writeMessages = writes.mapping { r in Message.first(r) }
             let requestMessages = reads.union(writes).mapping { r in Message.first(r) }
             let replyValues = values.inserting(noValue).mapping { v in Message.second(v) }

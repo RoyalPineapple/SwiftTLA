@@ -111,6 +111,7 @@ private let upstreamModelRegistrations: [ModelRegistration] = [
     .init(id: "mc-alternating-bit", scenarios: { try AlternatingBitModel.validationScenarios() }),
     .init(id: "mc-inner-serial", scenarios: { try InnerSerialModel.validationScenarios() }),
     .init(id: "mc-internal-memory", scenarios: { try InternalMemoryModel.validationScenarios() }),
+    .init(id: "mc-write-through-cache", scenarios: { try WriteThroughCacheModel.validationScenarios() }),
     .init(id: "ab-correctness", scenarios: { try ABCorrectnessModel.validationScenarios() }),
     .init(id: "mc-inner-fifo", scenarios: { try BoundedFIFOModel.validationScenarios() }),
     .init(id: "voucher-issue", scenarios: { try VoucherIssueModel.validationScenarios() }),

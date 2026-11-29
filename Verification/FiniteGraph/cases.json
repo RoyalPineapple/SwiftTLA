@@ -5523,6 +5523,38 @@
       "moduleSHA256": "64655fd6391422f27607da0c3d36617066249c68687d984bdb1113bc98f83ac3",
       "cfgSHA256": "e7122e42b7ee004fcf7b9f80602143b0e72909b45df6e797ea89017d8a16079c",
       "timeoutSeconds": 3600
+    },
+    {
+      "id": "mc-write-through-cache",
+      "sourceModel": "mc-write-through-cache",
+      "scenario": "Upstream",
+      "module": "mc-write-through-cache/MCWriteThroughCache.tla",
+      "configuration": "mc-write-through-cache/MCWriteThroughCache.cfg",
+      "imports": [
+        "mc-write-through-cache/WriteThroughCacheInstanced.tla",
+        "mc-write-through-cache/MemoryInterface.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "MCWriteThroughCache",
+          "importedModule": "WriteThroughCacheInstanced"
+        },
+        {
+          "importingModule": "WriteThroughCacheInstanced",
+          "importedModule": "MemoryInterface"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/CachingMemory/MCWriteThroughCache.tla",
+        "sha256": "e17b34c769b096b638fa472198b9e52490145dd02ef3eff66b8fa00b0c734019"
+      },
+      "exploration": {
+        "maximumStateLimit": 10000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "e17b34c769b096b638fa472198b9e52490145dd02ef3eff66b8fa00b0c734019",
+      "cfgSHA256": "70e81dc54d02f8c23b64858f1cf943a0834d1eeaef3e170622b4c460d0c13ffd",
+      "timeoutSeconds": 120
     }
   ]
 }

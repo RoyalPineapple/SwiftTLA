@@ -10824,10 +10824,16 @@
           "module": "specifications/SpecifyingSystems/CachingMemory/MCWriteThroughCache.tla",
           "configuration": "specifications/SpecifyingSystems/CachingMemory/MCWriteThroughCache.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/WriteThroughCache.swift",
+              "scenario": "Upstream",
+              "caseID": "mc-write-through-cache"
+            }
+          ],
           "evidence": []
         },
         {

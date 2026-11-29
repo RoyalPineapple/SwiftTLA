@@ -1448,7 +1448,12 @@ package struct CompiledTypeChecker: Sendable {
                         operandFrames.append([:])
                         let asserted = try inputs.types.resolve(shape)
                         let value = expression.children[0]
-                        let hint: CompiledValueType = if case .tupleLiteral = value.operation { asserted } else { .unknown }
+                        let hint: CompiledValueType
+                        if case .tupleLiteral = value.operation {
+                            hint = try inputs.types.declaredView(shape, in: expected) ?? asserted
+                        } else {
+                            hint = .unknown
+                        }
                         pending.append(contentsOf: [
                             .finishAssertView(shape, expected: expected),
                             .discard, .retainOperand(0), .check(value, expected: hint)
