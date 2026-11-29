@@ -73,35 +73,51 @@ package struct InnerSerialModel: Sendable {
                 }
                 With(Subsets(of: edges)) { total in
                     When(ids.allSatisfy { i in !total.contains(TupleExpr<OperationID>.literal(i, i)) })
-                    When(ids.allSatisfy { i in ids.allSatisfy { j in
-                        i == j || total.contains(TupleExpr<OperationID>.literal(i, j))
-                            || total.contains(TupleExpr<OperationID>.literal(j, i))
-                    } })
-                    When(ids.allSatisfy { i in ids.allSatisfy { j in ids.allSatisfy { k in
-                        !total.contains(TupleExpr<OperationID>.literal(i, j))
-                            || !total.contains(TupleExpr<OperationID>.literal(j, k))
-                            || total.contains(TupleExpr<OperationID>.literal(i, k))
-                    } } })
-                    When(ids.allSatisfy { i in ids.allSatisfy { j in
-                        i.proc != j.proc || i.idx >= j.idx || total.contains(TupleExpr<OperationID>.literal(i, j))
-                    } })
+                    When(ids.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
+                        ids.allSatisfy { (j: WithValue<OperationID>) -> Expr<Bool> in
+                            let same: Expr<Bool> = i == j
+                            let forward: Expr<Bool> = total.contains(TupleExpr<OperationID>.literal(i, j))
+                            let reverse: Expr<Bool> = total.contains(TupleExpr<OperationID>.literal(j, i))
+                            return same || forward || reverse
+                        }
+                    })
+                    When(ids.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
+                        ids.allSatisfy { (j: WithValue<OperationID>) -> Expr<Bool> in
+                            ids.allSatisfy { (k: WithValue<OperationID>) -> Expr<Bool> in
+                                let first: Expr<Bool> = total.contains(TupleExpr<OperationID>.literal(i, j))
+                                let second: Expr<Bool> = total.contains(TupleExpr<OperationID>.literal(j, k))
+                                let direct: Expr<Bool> = total.contains(TupleExpr<OperationID>.literal(i, k))
+                                return !first || !second || direct
+                            }
+                        }
+                    })
+                    When(ids.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
+                        ids.allSatisfy { (j: WithValue<OperationID>) -> Expr<Bool> in
+                            let differentProcess: Expr<Bool> = i.proc != j.proc
+                            let reversedIndex: Expr<Bool> = i.idx >= j.idx
+                            let ordered: Expr<Bool> = total.contains(TupleExpr<OperationID>.literal(i, j))
+                            return differentProcess || reversedIndex || ordered
+                        }
+                    })
                     let reads: Expr<Set<OperationID>> = ids.filter { i in
                         operationQueues[i.proc][i.idx].recordFields.contains("source")
                     }
-                    When(reads.allSatisfy { i in
-                        !ids.contains { j in
-                            let writesSameAddress: Expr<Bool> = requestsAfter[j].op == "Wr"
-                                && requestsAfter[j].adr == requestsAfter[i].adr
+                    When(reads.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
+                        !ids.contains { (j: WithValue<OperationID>) -> Expr<Bool> in
+                            let isWrite: Expr<Bool> = requestsAfter[j].op == "Wr"
+                            let sameAddress: Expr<Bool> = requestsAfter[j].adr == requestsAfter[i].adr
                             let orderedBeforeRead: Expr<Bool> = total.contains(TupleExpr<OperationID>.literal(j, i))
                             let entry: Expr<QueueEntry> = operationQueues[i.proc][i.idx].expr
                             let source: Expr<Origin> = entry.assuming(ReadOperation.self).source
+                            let isInitial: Expr<Bool> = source == Origin.second(initialWrite)
                             let afterSource: Expr<Bool> = ids.contains { sourceID in
                                 let origin = source.assuming(OperationID.self)
-                                let isSource: Expr<Bool> = sourceID.proc == origin.proc && sourceID.idx == origin.idx
-                                return isSource && total.contains(TupleExpr<OperationID>.literal(sourceID, j))
+                                let sameProcess: Expr<Bool> = sourceID.proc == origin.proc
+                                let sameIndex: Expr<Bool> = sourceID.idx == origin.idx
+                                let sourcePrecedesWrite: Expr<Bool> = total.contains(TupleExpr<OperationID>.literal(sourceID, j))
+                                return sameProcess && sameIndex && sourcePrecedesWrite
                             }
-                            return writesSameAddress && orderedBeforeRead
-                                && (source == Origin.second(initialWrite) || afterSource)
+                            return isWrite && sameAddress && orderedBeforeRead && (isInitial || afterSource)
                         }
                     })
                     When(operationOrder.isSubset(of: total))
@@ -186,34 +202,57 @@ package struct InnerSerialModel: Sendable {
             let registerValues = free.union(requests)
             let completedReads = operationIDs.filter { i in operationQueues[i.proc][i.idx].recordFields.contains("source") }
             let domainsMatch: Expr<Bool> = registerFile.keys == processes && operationQueues.keys == processes
-            let registersMatch: Expr<Bool> = processes.allSatisfy { p in registerFile[p].keys == registers
-                && registers.allSatisfy { r in registerValues.contains(registerFile[p][r])
-                    && operationIDs.filter { i in i.proc == p && registerAt[i] == r }.count
-                        == If(registerFile[p][r].op == "Free", then: 0, else: 1)
+            let registersMatch: Expr<Bool> = processes.allSatisfy { (p: WithValue<Atom>) -> Expr<Bool> in
+                let keysMatch: Expr<Bool> = registerFile[p].keys == registers
+                let valuesMatch: Expr<Bool> = registers.allSatisfy { (r: WithValue<Atom>) -> Expr<Bool> in
+                    let validValue: Expr<Bool> = registerValues.contains(registerFile[p][r])
+                    let activeCount: Expr<Int> = operationIDs.filter { i in
+                        i.proc == p && registerAt[i] == r
+                    }.count
+                    let isFree: Expr<Bool> = registerFile[p][r].op == "Free"
+                    let expectedCount: Expr<Int> = If(isFree, then: 0, else: 1)
+                    let countMatches: Expr<Bool> = activeCount == expectedCount
+                    return validValue && countMatches
                 }
+                return keysMatch && valuesMatch
             }
             let edgesArePairs: Expr<Bool> = operationOrder.allSatisfy { edge in
                 edge.count == 2 && operationIDs.contains(edge[1]) && operationIDs.contains(edge[2])
             }
-            let requestsMatch: Expr<Bool> = operationIDs.allSatisfy { i in
-                addresses.contains(requestAt[i].adr) && values.contains(requestAt[i].val)
-                    && Set<String>(["Rd", "Wr"]).contains(requestAt[i].op)
-                    && If(registerAt[i] == Atom.done,
-                        then: If(completedReads.contains(i), then: requestAt[i].op == "Rd", else: requestAt[i].op == "Wr"),
-                        else: registers.contains(registerAt[i]) && !completedReads.contains(i)
-                            && registerFile[i.proc][registerAt[i]].adr == requestAt[i].adr
-                            && registerFile[i.proc][registerAt[i]].op == requestAt[i].op
-                            && registerFile[i.proc][registerAt[i]].val == requestAt[i].val)
+            let requestsMatch: Expr<Bool> = operationIDs.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
+                let request: Expr<RegisterValue> = requestAt[i]
+                let register: Expr<Atom> = registerAt[i]
+                let validAddress: Expr<Bool> = addresses.contains(request.adr)
+                let validValue: Expr<Bool> = values.contains(request.val)
+                let validOperation: Expr<Bool> = Set<String>(["Rd", "Wr"]).contains(request.op)
+                let isDone: Expr<Bool> = register == Atom.done
+                let isCompletedRead: Expr<Bool> = completedReads.contains(i)
+                let isRead: Expr<Bool> = request.op == "Rd"
+                let isWrite: Expr<Bool> = request.op == "Wr"
+                let finishedMatches: Expr<Bool> = If(isCompletedRead, then: isRead, else: isWrite)
+                let validRegister: Expr<Bool> = registers.contains(register)
+                let current: Expr<RegisterValue> = registerFile[i.proc][register].expr
+                let sameAddress: Expr<Bool> = current.adr == request.adr
+                let sameOperation: Expr<Bool> = current.op == request.op
+                let sameValue: Expr<Bool> = current.val == request.val
+                let pendingMatches: Expr<Bool> = validRegister && !isCompletedRead && sameAddress && sameOperation && sameValue
+                let statusMatches: Expr<Bool> = If(isDone, then: finishedMatches, else: pendingMatches)
+                return validAddress && validValue && validOperation && statusMatches
             }
-            let readsMatch: Expr<Bool> = completedReads.allSatisfy { i in
-                If(operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source == Origin.second(initialWrite),
-                    then: requestAt[i].val == initialValue,
-                    else: operationIDs.contains { w in
-                        w.proc == operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source.assuming(OperationID.self).proc
-                            && w.idx == operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source.assuming(OperationID.self).idx
-                            && requestAt[w].op == "Wr" && requestAt[w].adr == requestAt[i].adr
-                            && requestAt[w].val == requestAt[i].val
-                    })
+            let readsMatch: Expr<Bool> = completedReads.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
+                let read: Expr<ReadOperation> = operationQueues[i.proc][i.idx].assuming(ReadOperation.self)
+                let fromInitial: Expr<Bool> = read.source == Origin.second(initialWrite)
+                let matchesInitial: Expr<Bool> = requestAt[i].val == initialValue
+                let matchesWriter: Expr<Bool> = operationIDs.contains { (w: WithValue<OperationID>) -> Expr<Bool> in
+                    let writer: Expr<OperationID> = read.source.assuming(OperationID.self)
+                    let sameProcess: Expr<Bool> = w.proc == writer.proc
+                    let sameIndex: Expr<Bool> = w.idx == writer.idx
+                    let isWrite: Expr<Bool> = requestAt[w].op == "Wr"
+                    let sameAddress: Expr<Bool> = requestAt[w].adr == requestAt[i].adr
+                    let sameValue: Expr<Bool> = requestAt[w].val == requestAt[i].val
+                    return sameProcess && sameIndex && isWrite && sameAddress && sameValue
+                }
+                return If(fromInitial, then: matchesInitial, else: matchesWriter)
             }
             Invariant("DataInvariant") {
                 domainsMatch && registersMatch && edgesArePairs && requestsMatch && readsMatch
