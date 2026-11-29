@@ -85,13 +85,16 @@ package struct InnerSerialModel: Sendable {
                     When(ids.allSatisfy { i in ids.allSatisfy { j in
                         i.proc != j.proc || i.idx >= j.idx || total.contains(TupleExpr<OperationID>.literal(i, j))
                     } })
-                    let reads = ids.filter { i in operationQueues[i.proc][i.idx].recordFields.contains("source") }
+                    let reads: Expr<Set<OperationID>> = ids.filter { i in
+                        operationQueues[i.proc][i.idx].recordFields.contains("source")
+                    }
                     When(reads.allSatisfy { i in
                         !ids.contains { j in
                             let writesSameAddress: Expr<Bool> = requestsAfter[j].op == "Wr"
                                 && requestsAfter[j].adr == requestsAfter[i].adr
                             let orderedBeforeRead: Expr<Bool> = total.contains(TupleExpr<OperationID>.literal(j, i))
-                            let source = operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source
+                            let entry: Expr<QueueEntry> = operationQueues[i.proc][i.idx].expr
+                            let source: Expr<Origin> = entry.assuming(ReadOperation.self).source
                             let afterSource: Expr<Bool> = ids.contains { sourceID in
                                 let origin = source.assuming(OperationID.self)
                                 let isSource: Expr<Bool> = sourceID.proc == origin.proc && sourceID.idx == origin.idx
@@ -135,30 +138,40 @@ package struct InnerSerialModel: Sendable {
             }
             let completeWrite: AtomicStep = Do(Step.completeWrite, over: processes, registers) { proc, reg in
                 When(registerFile[proc][reg].op == "Wr")
-                let idx = Select(from: IntRange(1, through: operationQueues[proc].count)) { i in
+                let idx: Expr<Int> = Select(from: IntRange(1, through: operationQueues[proc].count)) { i in
                     registerAt[OperationID.expression(proc: proc, idx: i)] == reg
                 }
-                let id = OperationID.expression(proc: proc, idx: idx)
-                let done = QueueEntry.first(Operation.expression(req: RegisterValue.expression(adr: requestAt[id].adr, val: requestAt[id].val, op: requestAt[id].op), reg: Atom.done))
-                let queue = SequenceMapping(length: operationQueues[proc].count) { i in If(i == idx, then: done, else: operationQueues[proc][i]) }
+                let id: Expr<OperationID> = OperationID.expression(proc: proc, idx: idx)
+                let done: Expr<QueueEntry> = QueueEntry.first(Operation.expression(
+                    req: RegisterValue.expression(adr: requestAt[id].adr, val: requestAt[id].val, op: requestAt[id].op),
+                    reg: Atom.done))
+                let queue: Expr<[QueueEntry]> = SequenceMapping(length: operationQueues[proc].count) { i in
+                    If(i == idx, then: done, else: operationQueues[proc][i])
+                }
                 registerFile[proc][reg].op.set("Free")
                 operationQueues[proc].set(queue)
                 extendOperationOrder()
             }
             let completeRead: AtomicStep = Do(Step.completeRead, over: processes, registers) { proc, reg in
-                let req = registerFile[proc][reg]
+                let req: Expr<RegisterValue> = registerFile[proc][reg].expr
                 When(req.op == "Rd")
-                let idx = Select(from: IntRange(1, through: operationQueues[proc].count)) { i in
+                let idx: Expr<Int> = Select(from: IntRange(1, through: operationQueues[proc].count)) { i in
                     registerAt[OperationID.expression(proc: proc, idx: i)] == reg
                 }
-                let writes = operationIDs.filter { w in requestAt[w].op == "Wr" && requestAt[w].adr == req.adr }
-                let sources = writes.mapping { w in Origin.first(w) }.inserting(Origin.second(initialWrite))
+                let writes: Expr<Set<OperationID>> = operationIDs.filter { w in
+                    requestAt[w].op == "Wr" && requestAt[w].adr == req.adr
+                }
+                let sources: Expr<Set<Origin>> = writes.mapping { w in Origin.first(w) }.inserting(Origin.second(initialWrite))
                 With(sources) { src in
-                    let val = If(src == Origin.second(initialWrite), then: initialValue,
-                        else: requestAt[Select(from: writes) { w in w.proc == src.assuming(OperationID.self).proc && w.idx == src.assuming(OperationID.self).idx }].val)
-                    let reply = RegisterValue.expression(adr: req.adr, val: val, op: "Rd")
-                    let done = QueueEntry.second(ReadOperation.expression(req: reply, reg: Atom.done, source: src))
-                    let queue = SequenceMapping(length: operationQueues[proc].count) { i in If(i == idx, then: done, else: operationQueues[proc][i]) }
+                    let val: Expr<Atom> = If(src == Origin.second(initialWrite), then: initialValue,
+                        else: requestAt[Select(from: writes) { w in
+                            w.proc == src.assuming(OperationID.self).proc && w.idx == src.assuming(OperationID.self).idx
+                        }].val)
+                    let reply: Expr<RegisterValue> = RegisterValue.expression(adr: req.adr, val: val, op: "Rd")
+                    let done: Expr<QueueEntry> = QueueEntry.second(ReadOperation.expression(req: reply, reg: Atom.done, source: src))
+                    let queue: Expr<[QueueEntry]> = SequenceMapping(length: operationQueues[proc].count) { i in
+                        If(i == idx, then: done, else: operationQueues[proc][i])
+                    }
                     registerFile[proc][reg].val.set(val)
                     registerFile[proc][reg].op.set("Free")
                     operationQueues[proc].set(queue)
