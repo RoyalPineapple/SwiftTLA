@@ -303,7 +303,13 @@ jobs:
           FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
         run: |
           chmod +x .build/validation-bin/tlc-validate
-          ./scripts/setup-finite-graph-tools.sh --tool-root "$FINITE_GRAPH_TOOL_ROOT"
+          setup_args=(--tool-root "$FINITE_GRAPH_TOOL_ROOT")
+          community_modules=$(jq -r --arg id "$CASE_ID" \
+            'any(.cases[]; .id == $id and .referenceCommunityModules == true)' Verification/FiniteGraph/cases.json)
+          if [ "$community_modules" = true ]; then
+            setup_args+=(--with-community-modules)
+          fi
+          ./scripts/setup-finite-graph-tools.sh "${setup_args[@]}"
       - name: Record exact source revision
         run: |
           mkdir -p .build/validation-evidence

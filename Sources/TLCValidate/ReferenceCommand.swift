@@ -71,17 +71,21 @@ func runReference(arguments: [String]) throws {
 }
 
 private func referenceCommunityJar(for caseID: String, projectRoot: URL, toolsRoot: URL) throws -> PinnedTLCModuleJar? {
-    struct Lock: Decodable {
-        struct Jar: Decodable { let sha256: String }
-        let schema: String
-        let jar: Jar
-    }
     let inputs = projectRoot.appendingPathComponent("Verification/FiniteGraph")
     let registryURL = inputs.appendingPathComponent("cases.json")
     guard FileManager.default.fileExists(atPath: registryURL.path),
           try decode(FiniteGraphManifest.self, at: registryURL).cases.contains(where: { $0.id == caseID && $0.referenceCommunityModules })
     else { return nil }
-    let lock = try decode(Lock.self, at: inputs.appendingPathComponent("community-modules.json"))
+    return try pinnedReferenceCommunityJar(projectRoot: projectRoot, toolsRoot: toolsRoot)
+}
+
+func pinnedReferenceCommunityJar(projectRoot: URL, toolsRoot: URL) throws -> PinnedTLCModuleJar {
+    struct Lock: Decodable {
+        struct Jar: Decodable { let sha256: String }
+        let schema: String
+        let jar: Jar
+    }
+    let lock = try decode(Lock.self, at: projectRoot.appendingPathComponent("Verification/FiniteGraph/community-modules.json"))
     guard lock.schema == "PinnedCommunityModules" else {
         throw ValidationCLIError.invalidManifest("expected the pinned Community Modules release")
     }

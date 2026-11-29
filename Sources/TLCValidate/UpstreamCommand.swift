@@ -135,6 +135,7 @@ func runUpstream(arguments: [String]) -> Never {
                 throw UpstreamCommandError.invalidToolchain
             }
             let pin = try referencePin(from: lock, javaArchive: archive, toolRoot: toolRoot)
+            let supplementalJar = try referenceSupplement(for: declaration, projectRoot: root, toolsRoot: toolRoot)
             let rendered = try declaration.renderModel()
             let reference = try TLCProcessRequest.declaredBundle(
                 root: inputPath(declaration.module, within: inputRoot),
@@ -172,7 +173,8 @@ func runUpstream(arguments: [String]) -> Never {
                         reference: reference, expectedModuleSHA256: declaration.moduleSHA256,
                         expectedCFGSHA256: declaration.cfgSHA256,
                         maximumStates: declaration.exploration.maximumStateLimit,
-                        decisive: declaration.comparisonMode == .decisiveCounterexample, pin: pin))
+                        decisive: declaration.comparisonMode == .decisiveCounterexample, pin: pin,
+                        referenceSupplement: supplementalJar))
                 }
             }
             exit(0)
@@ -207,6 +209,7 @@ func runUpstream(arguments: [String]) -> Never {
         var failures = 0
         for declaration in selected {
             do {
+                let supplementalJar = try referenceSupplement(for: declaration, projectRoot: root, toolsRoot: toolRoot)
                 let rendered = try declaration.renderModel()
                 let reference = try TLCProcessRequest.declaredBundle(
                     root: inputPath(declaration.module, within: inputRoot),
@@ -258,7 +261,7 @@ func runUpstream(arguments: [String]) -> Never {
                         decisive: declaration.comparisonMode == .decisiveCounterexample,
                         tools: tools, pin: pin, to: output.appendingPathComponent(declaration.id),
                         spoolExecutable: validationExecutableURL(),
-                        generatedOracle: generatedOracle)
+                        generatedOracle: generatedOracle, referenceSupplement: supplementalJar)
                     print("upstream \(declaration.id): \(report.result)")
                     if report.result != "exact" { failures += 1 }
                 }
@@ -272,4 +275,13 @@ func runUpstream(arguments: [String]) -> Never {
         fputs("upstream: \(error)\n", stderr)
         exit(2)
     }
+}
+
+private func referenceSupplement(for declaration: FiniteGraphManifest.Case, projectRoot: URL,
+                                 toolsRoot: URL) throws -> PinnedTLCModuleJar? {
+    guard declaration.referenceCommunityModules else { return nil }
+    guard declaration.comparisonMode == .exhaustive || declaration.comparisonMode == .decisiveCounterexample else {
+        throw ValidationCLIError.invalidManifest("unsupported Community Modules comparison mode for \(declaration.id)")
+    }
+    return try pinnedReferenceCommunityJar(projectRoot: projectRoot, toolsRoot: toolsRoot)
 }
