@@ -5867,7 +5867,7 @@
         {
           "path": "specifications/ewd687a/MCEWD687a.tla",
           "role": "configured root",
-          "reason": "Counters matches the published initial state, 18,028 reachable states, 111,223 distinct labeled transitions, and all five selected checks in local native and generated-TLA comparisons. The published inputs use the pinned Community Modules implementation of Graphs.",
+          "reason": "Counters matches the published initial state, 18,028 reachable states, 111,223 distinct labeled transitions, and all five selected checks in local native and generated-TLA comparisons using stock pinned TLC.",
           "implementations": ["Sources/UpstreamParity/Examples/DijkstraScholten.swift"],
           "dispositionComplete": false
         }

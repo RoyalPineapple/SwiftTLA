@@ -5700,8 +5700,7 @@
       },
       "moduleSHA256": "477da942e332af07b818c3edcd78cb1245704874f7e86e66231aabc4f624b432",
       "cfgSHA256": "4bee1fd66133fdce483541881f94222dc23ff035db2f658a9c363ea0b72de722",
-      "timeoutSeconds": 3600,
-      "referenceCommunityModules": true
+      "timeoutSeconds": 3600
     }
   ]
 }
