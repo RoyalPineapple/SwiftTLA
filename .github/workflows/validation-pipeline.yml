@@ -58,7 +58,7 @@ jobs:
     runs-on: ${{ inputs.preview_xcode && 'xcode-27' || 'macos-15' }}
     env:
       DEVELOPER_DIR: ${{ inputs.preview_xcode && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.preview_xcode && 90 || 45 }}
     outputs:
       batches: ${{ steps.cases.outputs.batches }}
     steps:
@@ -107,10 +107,12 @@ jobs:
           key: validation-binary-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.key }}-${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/retain-native-initial-source.py') }}
       - name: Build validator for this revision
         if: steps.binary-cache.outputs.cache-hit != 'true'
+        env:
+          BUILD_JOBS: ${{ inputs.preview_xcode && 3 || 1 }}
         run: |
           set -euo pipefail
           native_source_build_started=$(python3 -c 'import time; print(time.time_ns())')
-          swift build --configuration release --product tlc-validate -Xswiftc -warnings-as-errors -Xswiftc -g -j 1
+          swift build --configuration release --product tlc-validate -Xswiftc -warnings-as-errors -Xswiftc -g -j "$BUILD_JOBS"
           python3 scripts/retain-native-initial-source.py capture "$native_source_build_started"
       - name: Verify cached or built executable and compiler input
         run: |
