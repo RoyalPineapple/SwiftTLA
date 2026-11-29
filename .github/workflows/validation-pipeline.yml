@@ -58,7 +58,7 @@ jobs:
     runs-on: ${{ inputs.preview_xcode && 'xcode-27' || 'macos-15' }}
     env:
       DEVELOPER_DIR: ${{ inputs.preview_xcode && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
-    timeout-minutes: ${{ inputs.preview_xcode && 90 || 45 }}
+    timeout-minutes: ${{ inputs.preview_xcode && (inputs.case_id != '' && 120 || 90) || 45 }}
     outputs:
       batches: ${{ steps.cases.outputs.batches }}
     steps:
