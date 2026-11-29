@@ -163,37 +163,38 @@ package struct InnerSerialModel: Sendable {
             WeakFairness(eachOf: [completeRead, completeWrite])
             let registerValues = free.union(requests)
             let completedReads = operationIDs.filter { i in operationQueues[i.proc][i.idx].recordFields.contains("source") }
+            let domainsMatch: Expr<Bool> = registerFile.keys == processes && operationQueues.keys == processes
+            let registersMatch: Expr<Bool> = processes.allSatisfy { p in registerFile[p].keys == registers
+                && registers.allSatisfy { r in registerValues.contains(registerFile[p][r])
+                    && operationIDs.filter { i in i.proc == p && registerAt[i] == r }.count
+                        == If(registerFile[p][r].op == "Free", then: 0, else: 1)
+                }
+            }
+            let edgesArePairs: Expr<Bool> = operationOrder.allSatisfy { edge in
+                edge.count == 2 && operationIDs.contains(edge[1]) && operationIDs.contains(edge[2])
+            }
+            let requestsMatch: Expr<Bool> = operationIDs.allSatisfy { i in
+                addresses.contains(requestAt[i].adr) && values.contains(requestAt[i].val)
+                    && Set<String>(["Rd", "Wr"]).contains(requestAt[i].op)
+                    && If(registerAt[i] == Atom.done,
+                        then: If(completedReads.contains(i), then: requestAt[i].op == "Rd", else: requestAt[i].op == "Wr"),
+                        else: registers.contains(registerAt[i]) && !completedReads.contains(i)
+                            && registerFile[i.proc][registerAt[i]].adr == requestAt[i].adr
+                            && registerFile[i.proc][registerAt[i]].op == requestAt[i].op
+                            && registerFile[i.proc][registerAt[i]].val == requestAt[i].val)
+            }
+            let readsMatch: Expr<Bool> = completedReads.allSatisfy { i in
+                If(operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source == Origin.second(initialWrite),
+                    then: requestAt[i].val == initialValue,
+                    else: operationIDs.contains { w in
+                        w.proc == operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source.assuming(OperationID.self).proc
+                            && w.idx == operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source.assuming(OperationID.self).idx
+                            && requestAt[w].op == "Wr" && requestAt[w].adr == requestAt[i].adr
+                            && requestAt[w].val == requestAt[i].val
+                    })
+            }
             Invariant("DataInvariant") {
-                registerFile.keys == processes && operationQueues.keys == processes
-                    && processes.allSatisfy { p in registerFile[p].keys == registers
-                        && registers.allSatisfy { r in registerValues.contains(registerFile[p][r])
-                            && operationIDs.filter { i in i.proc == p && registerAt[i] == r }.count
-                                == If(registerFile[p][r].op == "Free", then: 0, else: 1)
-                        }
-                    }
-                    && operationOrder.allSatisfy { edge in
-                        edge.count == 2 && operationIDs.contains(edge[1]) && operationIDs.contains(edge[2])
-                    }
-                    && operationIDs.allSatisfy { i in
-                        addresses.contains(requestAt[i].adr) && values.contains(requestAt[i].val)
-                            && Set<String>(["Rd", "Wr"]).contains(requestAt[i].op)
-                            && If(registerAt[i] == Atom.done,
-                                then: If(completedReads.contains(i), then: requestAt[i].op == "Rd", else: requestAt[i].op == "Wr"),
-                                else: registers.contains(registerAt[i]) && !completedReads.contains(i)
-                                    && registerFile[i.proc][registerAt[i]].adr == requestAt[i].adr
-                                    && registerFile[i.proc][registerAt[i]].op == requestAt[i].op
-                                    && registerFile[i.proc][registerAt[i]].val == requestAt[i].val)
-                    }
-                    && completedReads.allSatisfy { i in
-                        If(operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source == Origin.second(initialWrite),
-                            then: requestAt[i].val == initialValue,
-                            else: operationIDs.contains { w in
-                                w.proc == operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source.assuming(OperationID.self).proc
-                                    && w.idx == operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source.assuming(OperationID.self).idx
-                                    && requestAt[w].op == "Wr" && requestAt[w].adr == requestAt[i].adr
-                                    && requestAt[w].val == requestAt[i].val
-                            })
-                    }
+                domainsMatch && registersMatch && edgesArePairs && requestsMatch && readsMatch
             }
             Constraint(processes.allSatisfy { p in operationQueues[p].count <= maxQueueLength })
             // Index -1 identifies a register obligation. MCNat starts at zero.

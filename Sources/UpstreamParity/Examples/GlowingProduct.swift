@@ -37,7 +37,7 @@ package struct GlowingProductModel: Sendable {
                 tee.set("TooHot")
                 primer.set(primer + hybrids)
                 longTemplate.set(longTemplate + longHybrid + shortLongDouble + 2 * longLongDouble)
-                shortTemplate.set(shortTemplate + shortHybrid + shortLongDouble + tinyShortDouble)
+                shortTemplate.set(shortTemplate.expr + shortHybrid + shortLongDouble + tinyShortDouble)
                 tinyTemplate.set(tinyTemplate + tinyHybrid + tinyShortDouble + 2 * product)
                 longHybrid.set(0)
                 shortHybrid.set(0)

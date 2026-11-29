@@ -332,9 +332,10 @@ extension NativeSwiftEmitter {
             equality = "return " + equal(value, "lhs", "rhs")
             hashing = hash(value, "value", into: "hasher")
         } else if cases.isEmpty {
-            equality = "return " + (includingPublicState ? "(lhs.state == rhs.state) && " : "") + fields.map {
+            let comparisons = (includingPublicState ? ["lhs.state == rhs.state"] : []) + fields.map {
                 equal($0.type, "lhs." + member($0.name), "rhs." + member($0.name))
-            }.joined(separator: " && ")
+            }
+            equality = (comparisons.map { "guard \($0) else { return false }" } + ["return true"]).joined(separator: "\n")
             hashing = (includingPublicState ? "hasher.combine(state)\n" : "")
                 + fields.map { hash($0.type, "self." + member($0.name), into: "hasher") }.joined(separator: "\n")
         } else {
