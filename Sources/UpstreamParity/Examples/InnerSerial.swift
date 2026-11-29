@@ -52,19 +52,19 @@ package struct InnerSerialModel: Sendable {
             let values = scope.parameter(tlaName: "Val", as: Set<Atom>.self, in: Subsets(of: Set<Atom>([Atom.v1, Atom.v2])))
             let initialWrite = scope.parameter(tlaName: "InitWr_1", as: Atom.self, in: Set<Atom>([Atom.initWr]))
             let maxQueueLength = scope.parameter(tlaName: "MaxQLen", as: Int.self, in: 1...1)
-            let free = addresses.flatMapping { a in values.mapping { v in RegisterValue.expression(adr: a, val: v, op: "Free") } }
-            let requests = addresses.flatMapping { a in values.flatMapping { v in
+            let free: Expr<Set<RegisterValue>> = addresses.flatMapping { a in values.mapping { v in RegisterValue.expression(adr: a, val: v, op: "Free") } }
+            let requests: Expr<Set<RegisterValue>> = addresses.flatMapping { a in values.flatMapping { v in
                 Set<String>(["Rd", "Wr"]).mapping { op in RegisterValue.expression(adr: a, val: v, op: op) }
             } }
             let registerFile = scope.sharedVar(tlaName: "regFile", initiallyIn: Functions(from: processes, to: Functions(from: registers, to: free)))
             let operationQueues = scope.sharedVar(tlaName: "opQ", initial: Dictionary<Atom, [QueueEntry]>.mapping(over: processes) { _ in [QueueEntry]() })
             let operationOrder = scope.sharedVar(tlaName: "opOrder", initial: Set<TupleExpr<OperationID>>())
-            let extendOperationOrder = Macro {
-                let ids = processes.flatMapping { p in
+            let extendOperationOrder: StatementMacro<Void> = Macro {
+                let ids: Expr<Set<OperationID>> = processes.flatMapping { p in
                     IntRange(1, through: operationQueues[p].count).mapping { i in OperationID.expression(proc: p, idx: i) }
                 }
-                let edges = ids.flatMapping { i in ids.mapping { j in TupleExpr<OperationID>.literal(i, j) } }
-                let requestsAfter = Dictionary<OperationID, RegisterValue>.mapping(over: ids) { i in
+                let edges: Expr<Set<TupleExpr<OperationID>>> = ids.flatMapping { i in ids.mapping { j in TupleExpr<OperationID>.literal(i, j) } }
+                let requestsAfter: Expr<Dictionary<OperationID, RegisterValue>> = Dictionary<OperationID, RegisterValue>.mapping(over: ids) { i in
                     If(operationQueues[i.proc][i.idx].recordFields.contains("source"),
                         then: operationQueues[i.proc][i.idx].assuming(ReadOperation.self).req,
                         else: operationQueues[i.proc][i.idx].assuming(Operation.self).req)
@@ -86,14 +86,17 @@ package struct InnerSerialModel: Sendable {
                     let reads = ids.filter { i in operationQueues[i.proc][i.idx].recordFields.contains("source") }
                     When(reads.allSatisfy { i in
                         !ids.contains { j in
-                            requestsAfter[j].op == "Wr" && requestsAfter[j].adr == requestsAfter[i].adr
-                                && total.contains(TupleExpr<OperationID>.literal(j, i))
-                                && (operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source == Origin.second(initialWrite)
-                                    || ids.contains { sourceID in
-                                        sourceID.proc == operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source.assuming(OperationID.self).proc
-                                            && sourceID.idx == operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source.assuming(OperationID.self).idx
-                                            && total.contains(TupleExpr<OperationID>.literal(sourceID, j))
-                                    })
+                            let writesSameAddress: Expr<Bool> = requestsAfter[j].op == "Wr"
+                                && requestsAfter[j].adr == requestsAfter[i].adr
+                            let orderedBeforeRead: Expr<Bool> = total.contains(TupleExpr<OperationID>.literal(j, i))
+                            let source = operationQueues[i.proc][i.idx].assuming(ReadOperation.self).source
+                            let afterSource: Expr<Bool> = ids.contains { sourceID in
+                                let origin = source.assuming(OperationID.self)
+                                let isSource: Expr<Bool> = sourceID.proc == origin.proc && sourceID.idx == origin.idx
+                                return isSource && total.contains(TupleExpr<OperationID>.literal(sourceID, j))
+                            }
+                            return writesSameAddress && orderedBeforeRead
+                                && (source == Origin.second(initialWrite) || afterSource)
                         }
                     })
                     When(operationOrder.isSubset(of: total))
@@ -103,15 +106,15 @@ package struct InnerSerialModel: Sendable {
                     }
                 }
             }
-            let operationIDs = processes.flatMapping { p in
+            let operationIDs: Expr<Set<OperationID>> = processes.flatMapping { p in
                 IntRange(1, through: operationQueues[p].count).mapping { idx in OperationID.expression(proc: p, idx: idx) }
             }
-            let requestAt = Dictionary<OperationID, RegisterValue>.mapping(over: operationIDs) { i in
+            let requestAt: Expr<Dictionary<OperationID, RegisterValue>> = Dictionary<OperationID, RegisterValue>.mapping(over: operationIDs) { i in
                 If(operationQueues[i.proc][i.idx].recordFields.contains("source"),
                     then: operationQueues[i.proc][i.idx].assuming(ReadOperation.self).req,
                     else: operationQueues[i.proc][i.idx].assuming(Operation.self).req)
             }
-            let registerAt = Dictionary<OperationID, Atom>.mapping(over: operationIDs) { i in
+            let registerAt: Expr<Dictionary<OperationID, Atom>> = Dictionary<OperationID, Atom>.mapping(over: operationIDs) { i in
                 If(operationQueues[i.proc][i.idx].recordFields.contains("source"),
                     then: operationQueues[i.proc][i.idx].assuming(ReadOperation.self).reg,
                     else: operationQueues[i.proc][i.idx].assuming(Operation.self).reg)
@@ -124,7 +127,7 @@ package struct InnerSerialModel: Sendable {
                 operationQueues[proc].set(queued)
                 extendOperationOrder()
             }
-            let completeWrite = Do(Step.completeWrite, over: processes, registers) { proc, reg in
+            let completeWrite: AtomicStep = Do(Step.completeWrite, over: processes, registers) { proc, reg in
                 When(registerFile[proc][reg].op == "Wr")
                 let idx = Select(from: IntRange(1, through: operationQueues[proc].count)) { i in
                     registerAt[OperationID.expression(proc: proc, idx: i)] == reg
@@ -136,7 +139,7 @@ package struct InnerSerialModel: Sendable {
                 operationQueues[proc].set(queue)
                 extendOperationOrder()
             }
-            let completeRead = Do(Step.completeRead, over: processes, registers) { proc, reg in
+            let completeRead: AtomicStep = Do(Step.completeRead, over: processes, registers) { proc, reg in
                 let req = registerFile[proc][reg]
                 When(req.op == "Rd")
                 let idx = Select(from: IntRange(1, through: operationQueues[proc].count)) { i in
