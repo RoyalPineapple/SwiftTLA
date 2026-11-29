@@ -54,7 +54,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     outputs:
-      cases: ${{ steps.cases.outputs.cases }}
+      batches: ${{ steps.cases.outputs.batches }}
     steps:
       - name: Validate immutable candidate
         run: '[[ "$SWIFT_TLA_SHA" =~ ^[0-9a-f]{40}$ ]]'
@@ -140,7 +140,9 @@ jobs:
               })
           ')
           test "$(jq 'length' <<< "$cases")" -gt 0
-          echo "cases=$cases" >> "$GITHUB_OUTPUT"
+          # GitHub allows at most 256 entries in each job matrix.
+          batches=$(jq -c '[range(0; length; 256) as $start | {number: (1 + $start / 256), cases: .[$start:$start + 256]}]' <<< "$cases")
+          echo "batches=$batches" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v6
         with:
           name: validation-binary-${{ env.SWIFT_TLA_SHA }}-${{ github.run_id }}
@@ -152,19 +154,17 @@ jobs:
           overwrite: true
 
   case-validation:
-    name: Validate ${{ matrix.case.id }}
+    name: Validation batch ${{ matrix.batch.number }}
     needs: prepare
     if: ${{ needs.prepare.result == 'success' }}
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 1
       matrix:
-        case: ${{ fromJSON(needs.prepare.outputs.cases) }}
-    uses: ./.github/workflows/validation-case.yml
+        batch: ${{ fromJSON(needs.prepare.outputs.batches) }}
+    uses: ./.github/workflows/validation-batch.yml
     with:
-      case_id: ${{ matrix.case.id }}
-      native_enabled: ${{ matrix.case.native }}
-      upstream_enabled: ${{ matrix.case.upstream }}
+      cases: ${{ toJSON(matrix.batch.cases) }}
       swift_tla_sha: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || inputs.swift_tla_sha || github.sha }}
       admission_mode: ${{ inputs.admission_mode || 'candidate' }}
       profile_native: ${{ inputs.profile_native || false }}
