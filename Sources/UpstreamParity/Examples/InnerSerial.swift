@@ -44,7 +44,7 @@ package struct InnerSerialModel: Sendable {
         case extendOperationOrder = "Internal"
     }
     package static var spec: TLASpec {
-        #spec("MCInnerSerial") { scope in
+        #spec("MCInnerSerial") { (scope: SpecificationScope) in
             Extends(.naturals, .sequences, .finiteSets)
             let processes = scope.parameter(tlaName: "Proc", as: Set<Atom>.self, in: Subsets(of: Set<Atom>([Atom.p1, Atom.p2])))
             let registers = scope.parameter(tlaName: "Reg", as: Set<Atom>.self, in: Subsets(of: Set<Atom>([Atom.r1])))
@@ -65,9 +65,11 @@ package struct InnerSerialModel: Sendable {
                 }
                 let edges: Expr<Set<TupleExpr<OperationID>>> = ids.flatMapping { i in ids.mapping { j in TupleExpr<OperationID>.literal(i, j) } }
                 let requestsAfter: Expr<Dictionary<OperationID, RegisterValue>> = Dictionary<OperationID, RegisterValue>.mapping(over: ids) { i in
-                    If(operationQueues[i.proc][i.idx].recordFields.contains("source"),
-                        then: operationQueues[i.proc][i.idx].assuming(ReadOperation.self).req,
-                        else: operationQueues[i.proc][i.idx].assuming(Operation.self).req)
+                    let queue: Expr<[QueueEntry]> = operationQueues[i.proc].expr
+                    let entry: Expr<QueueEntry> = queue[i.idx]
+                    let isRead: Expr<Bool> = entry.recordFields.contains("source")
+                    return If(isRead, then: entry.assuming(ReadOperation.self).req,
+                        else: entry.assuming(Operation.self).req)
                 }
                 With(Subsets(of: edges)) { total in
                     When(ids.allSatisfy { i in !total.contains(TupleExpr<OperationID>.literal(i, i)) })
@@ -110,14 +112,18 @@ package struct InnerSerialModel: Sendable {
                 IntRange(1, through: operationQueues[p].count).mapping { idx in OperationID.expression(proc: p, idx: idx) }
             }
             let requestAt: Expr<Dictionary<OperationID, RegisterValue>> = Dictionary<OperationID, RegisterValue>.mapping(over: operationIDs) { i in
-                If(operationQueues[i.proc][i.idx].recordFields.contains("source"),
-                    then: operationQueues[i.proc][i.idx].assuming(ReadOperation.self).req,
-                    else: operationQueues[i.proc][i.idx].assuming(Operation.self).req)
+                let queue: Expr<[QueueEntry]> = operationQueues[i.proc].expr
+                let entry: Expr<QueueEntry> = queue[i.idx]
+                let isRead: Expr<Bool> = entry.recordFields.contains("source")
+                return If(isRead, then: entry.assuming(ReadOperation.self).req,
+                    else: entry.assuming(Operation.self).req)
             }
             let registerAt: Expr<Dictionary<OperationID, Atom>> = Dictionary<OperationID, Atom>.mapping(over: operationIDs) { i in
-                If(operationQueues[i.proc][i.idx].recordFields.contains("source"),
-                    then: operationQueues[i.proc][i.idx].assuming(ReadOperation.self).reg,
-                    else: operationQueues[i.proc][i.idx].assuming(Operation.self).reg)
+                let queue: Expr<[QueueEntry]> = operationQueues[i.proc].expr
+                let entry: Expr<QueueEntry> = queue[i.idx]
+                let isRead: Expr<Bool> = entry.recordFields.contains("source")
+                return If(isRead, then: entry.assuming(ReadOperation.self).reg,
+                    else: entry.assuming(Operation.self).reg)
             }
             let initialValue = Select(from: values) { _ in true }
             Do(Step.issueRequest, over: processes, requests, registers) { proc, req, reg in
