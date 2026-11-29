@@ -5632,6 +5632,76 @@
       "moduleSHA256": "ebdb5e9c6469fb1afc3b12198e1e2159b3ff3fa76d7bd15e5e11dce92b72313c",
       "cfgSHA256": "259100c5161cf1e04dce4c9898957c5ff7ba81f790c840396a2a7b5e618eb044",
       "timeoutSeconds": 3600
+    },
+    {
+      "id": "ewd687a-counters",
+      "sourceModel": "dijkstra-scholten",
+      "scenario": "Counters",
+      "module": "dijkstra-scholten/MCEWD687a.tla",
+      "configuration": "dijkstra-scholten/MCEWD687a.cfg",
+      "imports": [
+        "dijkstra-scholten/EWD687a.tla",
+        "die-hardest/FiniteSetsExt.tla",
+        "kvsnap/Folds.tla",
+        "kvsnap/Functions.tla",
+        "dijkstra-scholten/Graphs.tla",
+        "bounded-btree/Relation.tla",
+        "tcp/SequencesExt.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "MCEWD687a",
+          "importedModule": "EWD687a"
+        },
+        {
+          "importingModule": "EWD687a",
+          "importedModule": "Graphs"
+        },
+        {
+          "importingModule": "Graphs",
+          "importedModule": "SequencesExt"
+        },
+        {
+          "importingModule": "Graphs",
+          "importedModule": "Relation"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "FiniteSetsExt"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd687a/MCEWD687a.tla",
+        "sha256": "477da942e332af07b818c3edcd78cb1245704874f7e86e66231aabc4f624b432"
+      },
+      "exploration": {
+        "maximumStateLimit": 1000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "477da942e332af07b818c3edcd78cb1245704874f7e86e66231aabc4f624b432",
+      "cfgSHA256": "4bee1fd66133fdce483541881f94222dc23ff035db2f658a9c363ea0b72de722",
+      "timeoutSeconds": 3600,
+      "referenceCommunityModules": true
     }
   ]
 }

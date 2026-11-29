@@ -97,3 +97,4 @@ Verification/FiniteGraph/fixtures/simplified-fast-paxos/* whitespace=-blank-at-e
 Verification/FiniteGraph/fixtures/test-mc-reachability/* whitespace=-blank-at-eol
 Verification/FiniteGraph/fixtures/yoyo/* whitespace=-blank-at-eol
 Verification/FiniteGraph/fixtures/bounded-btree/* whitespace=-blank-at-eol,-blank-at-eof
+Verification/FiniteGraph/fixtures/dijkstra-scholten/*.tla -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

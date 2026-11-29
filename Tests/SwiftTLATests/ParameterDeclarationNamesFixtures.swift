@@ -45,3 +45,26 @@ struct UpstreamDeclarationNames {
         }
     }
 }
+
+@TLAModel
+struct ParameterAndModelValueNames {
+    enum Node: String, CaseIterable, FiniteTLAValueDomain {
+        case leader = "Leader", other = "Other"
+        static let finiteValues = allCases
+        static var defaultValue: Self { .leader }
+        var tlaValue: TLAValue { .constant(rawValue) }
+    }
+
+    static var spec: TLASpec {
+        #spec("ParameterAndModelValueNames") { scope in
+            let nodes = Node.all.assuming(Set<Node>.self)
+            let leader = scope.parameter(tlaName: "Leader", as: Node.self, in: nodes)
+            let fixed = scope.sharedVar(initial: Node.leader)
+            let selected = scope.sharedVar(initial: leader)
+            Invariant("Fixed") { fixed == Node.leader }
+            Invariant("Selected") { selected == leader }
+            Validation("Same") { Bind(leader, to: Node.leader) }
+            Validation("Different") { Bind(leader, to: Node.other) }
+        }
+    }
+}

@@ -5832,8 +5832,8 @@
     {
       "path": "specifications/ewd687a",
       "name": "EWD687a: Detecting Termination in Distributed Computations",
-      "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "audit": "Counters locally compared",
+      "gap": "Counters has exact local parity. Hosted admission, the animation configuration, and disposition of the remaining modules are open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -5867,8 +5867,8 @@
         {
           "path": "specifications/ewd687a/MCEWD687a.tla",
           "role": "configured root",
-          "reason": "Published configuration binding.",
-          "implementations": [],
+          "reason": "Counters matches the published initial state, 18,028 reachable states, 111,223 distinct labeled transitions, and all five selected checks in local native and generated-TLA comparisons. The published inputs use the pinned Community Modules implementation of Graphs.",
+          "implementations": ["Sources/UpstreamParity/Examples/DijkstraScholten.swift"],
           "dispositionComplete": false
         }
       ],
@@ -5891,10 +5891,16 @@
           "module": "specifications/ewd687a/MCEWD687a.tla",
           "configuration": "specifications/ewd687a/MCEWD687a.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/DijkstraScholten.swift",
+              "scenario": "Counters",
+              "caseID": "ewd687a-counters"
+            }
+          ],
           "evidence": []
         }
       ],

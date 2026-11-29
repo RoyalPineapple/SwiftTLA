@@ -56,6 +56,7 @@ private let upstreamModelRegistrations: [ModelRegistration] = [
     .init(id: "one-step-byzantine-consensus", scenarios: { try OneStepByzantineConsensusModel.validationScenarios() }),
     .init(id: "transactional-key-value-store", scenarios: { try TransactionalKeyValueStoreModel.validationScenarios() }),
     .init(id: "dining-philosophers", scenarios: { try DiningPhilosophersModel.validationScenarios() }),
+    .init(id: "dijkstra-scholten", scenarios: { try DijkstraScholtenModel.validationScenarios() }),
     .init(id: "dijkstra-mutex", scenarios: { try DijkstraMutexModel.validationScenarios() }),
     .init(id: "ewd840", scenarios: { try EWD840Model.validationScenarios() }),
     .init(id: "ewd840-anim", scenarios: { try EWD840AnimationModel.validationScenarios() }),

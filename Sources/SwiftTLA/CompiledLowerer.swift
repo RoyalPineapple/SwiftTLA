@@ -121,7 +121,7 @@ struct CompiledLowerer {
     }
 
     func bindings(reserving importedNames: Set<String>, operatorReservations: Set<String>,
-        avoiding moduleDeclarations: Set<String>) -> CompiledBindingTable {
+        avoiding moduleDeclarations: Set<String>, aliasingModelValues: Set<String>) -> CompiledBindingTable {
         var names = binderNames
         var operations = operatorNames
         var unavailable = reservedRenderedNames.union(modelValueNames).union(importedNames)
@@ -139,8 +139,10 @@ struct CompiledLowerer {
             unavailable.insert(renamed)
         }
         let parameterIDs = Set(layout.parameters.map(\.binder))
+        let exactParameters = Set(layout.parameters.filter { $0.reference.tlaName != nil }.map(\.binder))
         for (binder, name) in binderNames.sorted(by: { $0.key.ordinal < $1.key.ordinal })
-            where modelValueNames.contains(name) || importedDeclarations.contains(name)
+            where (modelValueNames.contains(name) && !(exactParameters.contains(binder) && aliasingModelValues.contains(name)))
+                || importedDeclarations.contains(name)
                 || (parameterIDs.contains(binder)
                     && (reservedRenderedNames.contains(name) || operatorReservations.contains(name)
                         || tlaDeclarationStem(name) != name)) {

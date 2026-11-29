@@ -52,6 +52,31 @@ import Testing
         }
     }
 
+    @Test("a configured parameter and a model value can share their published spelling")
+    func modelValueCollision() throws {
+        let scenarios = try ParameterAndModelValueNames.validationScenarios()
+        try #require(scenarios.count == 2)
+        for scenario in scenarios {
+            let selected = scenario.configuration.leader
+            let machine = try #require(scenario.initialMachines().first)
+            #expect(machine.state.fixed == .leader)
+            #expect(machine.state.selected == selected)
+            let output = try scenario.render().tlaBundle
+            #expect(output.cfg.split(separator: "\n").filter { $0.hasPrefix("CONSTANT Leader = ") } ==
+                ["CONSTANT Leader = \(selected.rawValue)"])
+            let assignments = output.cfg.split(separator: "\n")
+            let valueBinding = try #require(assignments.first {
+                $0.hasPrefix("CONSTANT ") && !$0.hasPrefix("CONSTANT Leader = ") && $0.hasSuffix(" = Leader")
+            })
+            let valueSymbol = valueBinding.dropFirst("CONSTANT ".count).dropLast(" = Leader".count)
+            let domain = try #require(output.tla.split(separator: "\n").first { $0.hasPrefix("ASSUME Leader \\in") })
+            #expect(domain.contains("{\(valueSymbol), Other}"))
+            #expect(!domain.contains("{Leader, Other}"))
+            #expect(output.tla.contains("fixed = \(valueSymbol)"))
+            #expect(output.tla.contains("selected = Leader"))
+        }
+    }
+
     @Test("parameter labels appear in typed configuration and compilation reports")
     func exposesParameterDisplayNames() throws {
         let compiled = try LabeledParametersModel.spec.compile()
