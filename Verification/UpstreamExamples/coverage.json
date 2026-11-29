@@ -6198,7 +6198,7 @@
       "path": "specifications/ewd998",
       "name": "EWD998: Termination Detection in a Ring with Asynchronous Message Delivery",
       "audit": "Pinned AsyncTerminationDetection, EWD998, EWD998Chan, EWD998ChanID, EWD998PCal, ChanID export/ShiViz, ChanTrace, the source-defined opts variants and orchestration harness, and the Folds/Utils helpers inspected; remaining source-defined variants still need disposition audits",
-      "gap": "AsyncTerminationDetection has a typed #spec scenario and historical complete hosted parity. EWD998Small is registered for N=3 and awaits hosted comparison. The N=4 EWD998 TLC oracle timed out after three hours on PR #394 SHA a7500dc2 with 119,465,720 distinct states and no complete graph; no parity or capacity claim follows. Other configurations and source-defined variants remain open.",
+      "gap": "AsyncTerminationDetection has a typed #spec scenario and historical complete hosted parity. EWD998Small is registered for N=3 and awaits hosted comparison. EWD998Chan matched the pinned N=3 graph and selected refinement locally. The N=4 EWD998 TLC oracle timed out after three hours on PR #394 SHA a7500dc2 with 119,465,720 distinct states and no complete graph; no parity or capacity claim follows. Other configurations and source-defined variants remain open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -6264,8 +6264,10 @@
         {
           "path": "specifications/ewd998/EWD998Chan.tla",
           "role": "configured root",
-          "reason": "Deferred to the EWD998 family-specific PR. Earlier focused runs are historical diagnostics, not implementation or admission evidence for this revision.",
-          "implementations": [],
+          "reason": "The published N=3 configuration has a typed scenario. Local validation matched the complete labeled graph and both selected checks, including EWD998Spec. Hosted validation is pending.",
+          "implementations": [
+            "Sources/UpstreamParity/Examples/EWD998SequenceChannel.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -6405,12 +6407,17 @@
           "module": "specifications/ewd998/EWD998Chan.tla",
           "configuration": "specifications/ewd998/EWD998Chan.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
-          "evidence": [],
-          "gap": "Deferred to the EWD998 family-specific PR; prior focused results and the incomplete N=4 run do not qualify this revision."
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/EWD998SequenceChannel.swift",
+              "scenario": "Upstream",
+              "caseID": "ewd998-chan-0"
+            }
+          ],
+          "evidence": []
         },
         {
           "module": "specifications/ewd998/EWD998ChanID.tla",

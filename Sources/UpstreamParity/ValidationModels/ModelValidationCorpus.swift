@@ -52,6 +52,7 @@ private let upstreamModelRegistrations: [ModelRegistration] = [
     .init(id: "guerraoui-atomic-commit", scenarios: { try GuerraouiAtomicCommitModel.validationScenarios() }),
     .init(id: "lamport-distributed-mutex", scenarios: { try LamportDistributedMutexModel.validationScenarios() }),
     .init(id: "safra-termination", scenarios: { try SafraTerminationDetectionModel.validationScenarios() }),
+    .init(id: "ewd998-sequence-channel", scenarios: { try EWD998SequenceChannel.validationScenarios() }),
     .init(id: "one-step-byzantine-consensus", scenarios: { try OneStepByzantineConsensusModel.validationScenarios() }),
     .init(id: "transactional-key-value-store", scenarios: { try TransactionalKeyValueStoreModel.validationScenarios() }),
     .init(id: "dining-philosophers", scenarios: { try DiningPhilosophersModel.validationScenarios() }),

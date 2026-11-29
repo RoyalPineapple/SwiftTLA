@@ -543,10 +543,19 @@ extension NativeSwiftEmitter {
             let parameters = try elements.enumerated().map { "\(fieldName(type, index: $0.offset)) _field\($0.offset): \(try swiftType($0.element))" }.joined(separator: ", ")
             let assignments = elements.indices.map { "self.\(fieldName(type, index: $0)) = _field\($0)" }.joined(separator: "\n")
             let typeAccess = access(type)
+            let formalFields: [String]
+            switch type {
+            case .record(let fields), .nominalRecord(_, let fields):
+                formalFields = elements.allSatisfy { [.int, .bool, .string].contains($0) } ? fields.map(\.name) : []
+            default:
+                formalFields = []
+            }
+            let formalConformance = formalFields.isEmpty ? "" : ", SwiftTLA._GeneratedRecordValue"
+            let formalMembers = formalFields.isEmpty ? "" : "\n" + RecordValueMacro.formalMembers(fields: formalFields, access: memberAccess)
             var value = try nativeDeclarations("""
-            \(typeAccess)struct NativeRecord\(index): Hashable, Sendable {
+            \(typeAccess)struct NativeRecord\(index): Hashable, Sendable\(formalConformance) {
                 \(fields)
-                \(memberAccess)init(\(parameters)) { \(assignments) }
+                \(memberAccess)init(\(parameters)) { \(assignments) }\(formalMembers)
             }
             """)
             try addStructuralIdentity(to: &value, fields: elements.enumerated().map {

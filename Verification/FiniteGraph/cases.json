@@ -5555,6 +5555,83 @@
       "moduleSHA256": "e17b34c769b096b638fa472198b9e52490145dd02ef3eff66b8fa00b0c734019",
       "cfgSHA256": "70e81dc54d02f8c23b64858f1cf943a0834d1eeaef3e170622b4c460d0c13ffd",
       "timeoutSeconds": 120
+    },
+    {
+      "id": "ewd998-chan-0",
+      "sourceModel": "ewd998-sequence-channel",
+      "scenario": "Upstream",
+      "module": "ewd998/EWD998Chan.tla",
+      "configuration": "ewd998/EWD998Chan.cfg",
+      "imports": [
+        "ewd998/EWD998.tla",
+        "ewd998/Utils.tla",
+        "ewd998/AsyncTerminationDetection.tla",
+        "kvsnap/Functions.tla",
+        "kvsnap/Folds.tla",
+        "yoyo/SequencesExt.tla",
+        "die-hardest/FiniteSetsExt.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "EWD998Chan",
+          "importedModule": "EWD998"
+        },
+        {
+          "importingModule": "EWD998Chan",
+          "importedModule": "Utils"
+        },
+        {
+          "importingModule": "EWD998",
+          "importedModule": "AsyncTerminationDetection"
+        },
+        {
+          "importingModule": "EWD998",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "Utils",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "EWD998Chan",
+          "importedModule": "SequencesExt"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "FiniteSetsExt"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Functions"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd998/EWD998Chan.tla",
+        "sha256": "ebdb5e9c6469fb1afc3b12198e1e2159b3ff3fa76d7bd15e5e11dce92b72313c"
+      },
+      "exploration": {
+        "maximumStateLimit": 2000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "ebdb5e9c6469fb1afc3b12198e1e2159b3ff3fa76d7bd15e5e11dce92b72313c",
+      "cfgSHA256": "259100c5161cf1e04dce4c9898957c5ff7ba81f790c840396a2a7b5e618eb044",
+      "timeoutSeconds": 3600
     }
   ]
 }
