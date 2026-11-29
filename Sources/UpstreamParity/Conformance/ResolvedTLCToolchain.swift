@@ -10,7 +10,7 @@ package struct ResolvedTLCToolchain: Sendable {
     let armJava = toolRoot.appendingPathComponent("java-arm64/Contents/Home/bin/java")
     let architecture = FileManager.default.fileExists(atPath: armJava.path) ? "arm64" : "x86_64"
     java = toolRoot.appendingPathComponent("java-\(architecture)/Contents/Home/bin/java")
-    jar = toolRoot.appendingPathComponent("downloads/tla2tools.jar")
+    jar = toolRoot.appendingPathComponent("downloads/stock-tlc/tla2tools.jar")
     bridgeJar = toolRoot.appendingPathComponent("bridge.jar")
     let archive = toolRoot.appendingPathComponent("downloads/temurin-\(architecture).tar.gz")
     let sources = Dictionary(uniqueKeysWithValues: pin.bridgeSourceHashes.keys.map { ($0, projectRoot.appendingPathComponent($0)) })

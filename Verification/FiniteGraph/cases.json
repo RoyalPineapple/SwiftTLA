@@ -5637,9 +5637,10 @@
       "id": "ewd687a-counters",
       "sourceModel": "dijkstra-scholten",
       "scenario": "Counters",
-      "module": "dijkstra-scholten/MCEWD687a.tla",
-      "configuration": "dijkstra-scholten/MCEWD687a.cfg",
+      "module": "dijkstra-scholten/MCEWD687aStock.tla",
+      "configuration": "dijkstra-scholten/MCEWD687aStock.cfg",
       "imports": [
+        "dijkstra-scholten/MCEWD687a.tla",
         "dijkstra-scholten/EWD687a.tla",
         "die-hardest/FiniteSetsExt.tla",
         "kvsnap/Folds.tla",
@@ -5649,6 +5650,10 @@
         "tcp/SequencesExt.tla"
       ],
       "dependencies": [
+        {
+          "importingModule": "MCEWD687aStock",
+          "importedModule": "MCEWD687a"
+        },
         {
           "importingModule": "MCEWD687a",
           "importedModule": "EWD687a"
@@ -5698,8 +5703,8 @@
         "maximumStateLimit": 1000000,
         "symmetryReduction": "disabled"
       },
-      "moduleSHA256": "477da942e332af07b818c3edcd78cb1245704874f7e86e66231aabc4f624b432",
-      "cfgSHA256": "4bee1fd66133fdce483541881f94222dc23ff035db2f658a9c363ea0b72de722",
+      "moduleSHA256": "49de502bf9652f56c241c3194c602e1afa36de74594db78b77af290fbda43688",
+      "cfgSHA256": "177f00ef1a6a043e17cef72d3412dfdd9db707b40ad023e50622cbddd8d6fb27",
       "timeoutSeconds": 3600
     }
   ]
