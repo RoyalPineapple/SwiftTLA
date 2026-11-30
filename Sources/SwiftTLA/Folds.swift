@@ -1,7 +1,6 @@
 /// A source-faithful port of the TLA+ Community Modules `Folds` module.
 ///
-/// Import `Folds.module` for its general set-folding operator. The typed `Fold`
-/// facade uses `FunctionsModule.module`.
+/// Import `Folds.module` for its general set-folding operator.
 public enum Folds {
     /// The `Folds.tla` source module.
     public static let module = TLASpec("Folds") {

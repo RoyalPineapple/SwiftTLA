@@ -1641,6 +1641,7 @@ struct CompiledLowerer {
                     if let issue = lambda.sourceIssue {
                         throw issue.compilationDiagnostic(stage: .binding, path: "\(path).operator")
                     }
+                    requiredStandardModules.insert(.naturals)
                     let nested = try bind(lambda.parameters, at: "\(path).parameters", scope: scope)
                     let parameters = try lambda.parameters.map { try bound($0, in: nested, at: path) }
                     schedule([(lambda.body, "\(path).body"), (initial, "\(path).initial"), (sequence, "\(path).sequence")], at: path, scope: scope, childScopes: [nested, scope, scope], build: {

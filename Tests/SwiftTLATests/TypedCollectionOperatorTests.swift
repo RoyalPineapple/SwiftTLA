@@ -195,19 +195,19 @@ private struct ContextualCollectionModel {
 
 @TLAModel
 private struct FoldGeneratedModel {
-    enum Step: String, CaseIterable { case sum, sumFunction }
+    enum Step: String, CaseIterable { case fold, sumFunction }
 
     static var spec: TLASpec {
         #spec("FoldGeneratedModel") {
             Import(FunctionsModule.module)
             let foldGeneratedModel = Algorithm(label: "FoldGeneratedModel", scoped: { scope in
-                let values = scope.sharedVar(_name: "values", initial: TupleExpr<Int>.literal(1, 2, 3))
+                let values = scope.sharedVar(_name: "values", initial: TupleExpr<Int>.literal(1, 2, 2, 3))
                 let total = scope.sharedVar(_name: "total", initial: 0)
                 let function = scope.sharedVar(initial: [0: 2, 1: -3, 2: 4])
                 let functionTotal = scope.sharedVar(initial: 0)
-                Do(Step.sum) {
-                    Assign(total, to: Fold(values.expr, startingWith: 0) { element, accumulated in
-                        element + accumulated
+                Do(Step.fold) {
+                    Assign(total, to: Fold(values.expr, startingWith: 4) { element, accumulated in
+                        element - accumulated
                     })
                 }
                 Do(Step.sumFunction) {
@@ -584,9 +584,9 @@ private struct FoldGeneratedModel {
                 body: .subtract(.variable("element"), .variable("accumulated"))
             ),
             initial: .int(4),
-            sequence: .tupleLiteral([.int(1), .int(2)])
+            sequence: .tupleLiteral([.int(1), .int(2), .int(2), .int(3)])
         )
-        #expect(try compiledValue(ordered) == .int(3))
+        #expect(try compiledValue(ordered) == .int(2))
     }
 
     @Test("Sequence membership finds a value at any position and evaluates the argument on an empty sequence")
@@ -636,16 +636,18 @@ private struct FoldGeneratedModel {
         #expect(rendered.contains("SubSeq(<<2, 1, 2>>, 1, 2)"))
     }
 
-    @Test("generated machines preserve formal fold behavior")
-    func generatedMachineUsesFormalFold() throws {
+    @Test("Sequence folds process duplicate positions from right to left")
+    func generatedMachineFoldsEveryPositionFromTheRight() throws {
         var machine = try FoldGeneratedModel.makeMachine()
-        try machine.send(.sum)
-        let compilation = try FoldGeneratedModel.spec.compile()
+        try machine.send(.fold)
+        #expect(machine.state.total == 2)
 
-        #expect(machine.state.total == 6)
-        #expect(try compilation.render().tlaBundle.tla.contains("FoldFunction(LAMBDA"))
-        #expect(try compilation.render().plusCalBundle().root.tla.contains("FoldFunction(LAMBDA"))
-        #expect(try compilation.render().tlaBundle.imports.map(\.name) == ["Folds", "Functions"])
+        let rendered = try FoldGeneratedModel.spec.compile().render()
+        let suffixRule = #"(\w+)\[(\w+) \\in 1\.\.\(Len\((\w+)\) \+ 1\)\] == IF \2 > Len\(\3\) THEN \w+ ELSE \w+\(\3\[\2\], \1\[\2 \+ 1\]\) IN \1\[1\]"#
+        for source in [rendered.tlaBundle.tla, try rendered.plusCalBundle().root.tla] {
+            #expect(source.range(of: suffixRule, options: .regularExpression) != nil)
+        }
+        #expect(rendered.tlaBundle.imports.map(\.name) == ["Folds", "Functions"])
     }
 
     @Test("generated integer-function sums agree with the imported formal operator")
@@ -654,7 +656,7 @@ private struct FoldGeneratedModel {
         let bundle = try FoldGeneratedModel.spec.compile().render().tlaBundle
         #expect(bundle.tla.contains("SumFunctionOnSet("))
         #expect(bundle.imports.map(\.name) == ["Folds", "Functions"])
-        try machine.send(.sum)
+        try machine.send(.fold)
         try machine.send(.sumFunction)
         #expect(machine.state.functionTotal == 3)
     }

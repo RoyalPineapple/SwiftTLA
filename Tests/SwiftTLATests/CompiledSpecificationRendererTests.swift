@@ -304,7 +304,6 @@ struct CompiledSpecificationRendererTests {
             (.caseExpr(hasOtherwise: true), ["a", "b", "c", "d", "e", "f", "g"], "(IF a THEN b ELSE (IF c THEN d ELSE CASE e -> f [] OTHER -> g))"),
             (.caseExpr(hasOtherwise: false), ["a", "b"], "CASE a -> b"),
             (.except, ["table", "key", "value"], "[table EXCEPT ![key] = value]"),
-            (.foldFunction([binder]), ["body", "initial", "sequence"], "FoldFunction(LAMBDA item : body, initial, sequence)"),
             (.letValue(binder), ["value", "body"], "(LET item == value IN body)")
         ]
         for (operation, operands, expected) in cases {

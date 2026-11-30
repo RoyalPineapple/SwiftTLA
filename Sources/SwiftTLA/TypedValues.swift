@@ -1296,12 +1296,10 @@ extension TypedExpression where ExpressionValue: FormalSequenceValue {
   }
 }
 
-/// Combines a formal function with the upstream `Functions.FoldFunction` operator.
+/// Folds a sequence from its last position to its first.
 ///
-/// The closure builds a `LAMBDA` in the specification. The upstream operator
-/// selects a function-domain member with `CHOOSE`, so the operation must be
-/// independent of that selection order. Import `FunctionsModule.module`
-/// into the surrounding specification so TLC receives the upstream operator.
+/// Each step calls `combine` with the element and the result so far. An empty
+/// sequence returns the initial value.
 public func Fold<Sequence: FormalSequenceValue, Result: TLAValueType, Combined: TypedExpression<Result>>(
   _ sequence: some TypedExpression<Sequence>,
   startingWith initial: some TypedExpression<Result>,

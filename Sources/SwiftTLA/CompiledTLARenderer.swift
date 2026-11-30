@@ -1529,7 +1529,7 @@ struct CompiledTLARenderer {
             .union(layout.actions.map(\.renderedName))
             .union(stateNames.values)
         var nextDivisionName = 0
-        var nextChoiceName = 0
+        var nextLocalName = 0
 
         func divisionName(_ role: String) -> String {
             var name = "__\(moduleName)_\(role)\(nextDivisionName)"
@@ -1538,16 +1538,16 @@ struct CompiledTLARenderer {
             return name
         }
 
-        func choiceName(_ role: String) -> String {
-            var name = "__\(moduleName)_\(role)\(nextChoiceName)"
-            nextChoiceName += 1
+        func localName(_ role: String) -> String {
+            var name = "__\(moduleName)_\(role)\(nextLocalName)"
+            nextLocalName += 1
             while occupied.contains(name) { name += "_" }
             return name
         }
 
         func schedule(_ operation: CompiledOperation, _ operands: [CompiledExpression]) throws {
             let syntax = try operation.tlaSyntax(operandCount: operands.count,
-                binderName: binderName, recordName: { choiceName("record") })
+                binderName: binderName, recordName: { localName("record") })
             for part in syntax.reversed() {
                 switch part {
                 case .text(let text): tasks.append(.text(text))
@@ -1746,6 +1746,22 @@ struct CompiledTLARenderer {
                     schedule([.expression(expression.children[0]), .text(" IN (LET \(divisor) == "),
                         .expression(expression.children[1]),
                         .text(" IN (IF \(divisor) < 0 THEN (-\(dividend)) \\div (-\(divisor)) ELSE \(dividend) \\div \(divisor))))")])
+                case .foldFunction(let binders):
+                    guard binders.count == 2, expression.children.count == 3 else {
+                        throw CompiledValueType.diagnostic("rendering.fold", "sequence fold requires two parameters, a body, a base, and a sequence")
+                    }
+                    let sequence = localName("foldSequence")
+                    let base = localName("foldBase")
+                    let combine = localName("foldCombine")
+                    let fold = localName("foldSuffix")
+                    let index = localName("foldIndex")
+                    let parameters = try binders.map(binderName).joined(separator: ", ")
+                    parts.append("(LET \(sequence) == ")
+                    schedule([.expression(expression.children[2]), .text(" \(base) == "), .expression(expression.children[1]),
+                        .text(" \(combine)(\(parameters)) == "), .expression(expression.children[0]),
+                        .text(" \(fold)[\(index) \\in 1..(Len(\(sequence)) + 1)] == "
+                            + "IF \(index) > Len(\(sequence)) THEN \(base) "
+                            + "ELSE \(combine)(\(sequence)[\(index)], \(fold)[\(index) + 1]) IN \(fold)[1])")])
                 case .choose(let binder) where expression.resultType == .int || expression.resultType == .bool
                     || expression.resultType == .array(.int) || expression.resultType == .array(.bool)
                     || choiceMembers(expression) != nil:
@@ -1753,16 +1769,16 @@ struct CompiledTLARenderer {
                         throw CompiledValueType.diagnostic("rendering.choose", "choice requires a domain and predicate")
                     }
                     let member = try binderName(binder)
-                    let candidates = choiceName("choiceCandidates")
-                    let other = choiceName("choiceOther")
+                    let candidates = localName("choiceCandidates")
+                    let other = localName("choiceOther")
                     let least: String
                     if let ordered = try canonicalLeastPredicate(expression.resultType, member, other) {
                         least = ordered
                     } else if let members = choiceMembers(expression) {
                         least = try rankedLeastPredicate(members, member, other)
                     } else if expression.resultType == .array(.int) || expression.resultType == .array(.bool) {
-                        let index = choiceName("choiceIndex")
-                        let prefix = choiceName("choicePrefix")
+                        let index = localName("choiceIndex")
+                        let prefix = localName("choicePrefix")
                         let equalPrefix = "(\\A \(prefix) \\in 1..(\(index) - 1) : \(member)[\(prefix)] = \(other)[\(prefix)])"
                         let less = expression.resultType == .array(.int)
                             ? "\(member)[\(index)] < \(other)[\(index)]"
@@ -1777,7 +1793,7 @@ struct CompiledTLARenderer {
                     schedule([.expression(expression.children[0]), .text(" : "),
                         .expression(expression.children[1]),
                         .text("} IN (CHOOSE \(member) \\in \(candidates) : (\\A \(other) \\in \(candidates) : \(least))))")])
-                case .add, .subtract, .multiply, .modulo, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .and, .or, .in, .subset, .union, .intersection, .setDifference, .tupleDynamicAccess, .tupleAppend, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .sequenceSelect, .functionApply, .functionSet, .randomSubset, .randomElement, .setSum, .integerRange, .negate, .not, .printT, .printReturning, .cardinality, .powerSet, .sequenceSet, .tupleLength, .tupleHead, .tupleTail, .domain, .sequenceFromSet, .sequenceFromFunction, .ifThenElse, .setFilter, .tupleLiteral, .tupleAccess, .recordLiteral, .recordAccess, .functionLiteral, .except, .caseExpr, .forAll, .exists, .choose, .foldFunction, .letValue:
+                case .add, .subtract, .multiply, .modulo, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .and, .or, .in, .subset, .union, .intersection, .setDifference, .tupleDynamicAccess, .tupleAppend, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .sequenceSelect, .functionApply, .functionSet, .randomSubset, .randomElement, .setSum, .integerRange, .negate, .not, .printT, .printReturning, .cardinality, .powerSet, .sequenceSet, .tupleLength, .tupleHead, .tupleTail, .domain, .sequenceFromSet, .sequenceFromFunction, .ifThenElse, .setFilter, .tupleLiteral, .tupleAccess, .recordLiteral, .recordAccess, .functionLiteral, .except, .caseExpr, .forAll, .exists, .choose, .letValue:
                     try schedule(expression.operation, expression.children)
 
                 }
@@ -2176,9 +2192,6 @@ extension CompiledOperation {
             parts = [.text("(\\E \(try binderName(binder)) \\in "), .operand(0), .text(" : "), .operand(1), .text(")")]
         case .choose(let binder):
             parts = [.text("(CHOOSE \(try binderName(binder)) \\in "), .operand(0), .text(" : "), .operand(1), .text(")")]
-        case .foldFunction(let binders):
-            parts = [.text("FoldFunction(LAMBDA \(try binders.map(binderName).joined(separator: ", ")) : "),
-                .operand(0), .text(", "), .operand(1), .text(", "), .operand(2), .text(")")]
         case .letValue(let binder):
             parts = [.text("(LET \(try binderName(binder)) == "), .operand(0), .text(" IN "), .operand(1), .text(")")]
         default:
