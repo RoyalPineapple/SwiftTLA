@@ -1486,6 +1486,9 @@ package enum StraightLineAssignmentCheck {
             if orderedControl != nil { throw mismatch() }
             return nil
         }
+
+        // The optional projected route may still carry a sequential control frame.
+        let control = orderedControl ?? projectedProgram?.layout.programCounterID()
         func scalar(_ type: CompiledValueType?) -> Bool { type == .int || type == .bool }
         func parameterType(_ binding: CompiledActionBinding) -> CompiledValueType? {
             guard let members = binding.literalMembers, let first = members.first else { return nil }
@@ -1514,12 +1517,12 @@ package enum StraightLineAssignmentCheck {
             switch expression.operation {
             case .add, .divide, .modulo: return expression.children.count == 2 ? .int : nil
             case .equal:
-                guard let orderedControl, expression.children.count == 2,
-                      expression.children[0].operation == .stateVariable(orderedControl),
+                guard let control, expression.children.count == 2,
+                      expression.children[0].operation == .stateVariable(control),
                       case .controlLocation = expression.children[1].operation else { return nil }
                 return .bool
             case .controlLocation:
-                return orderedControl != nil && expression.children.isEmpty ? .controlLocation : nil
+                return control != nil && expression.children.isEmpty ? .controlLocation : nil
             case .stateVariable(let id):
                 guard expression.children.isEmpty else { return nil }
                 guard let type = variableTypes[id] else { return nil }
@@ -1597,7 +1600,7 @@ package enum StraightLineAssignmentCheck {
                     guard let type = expressionType(value, bindings: bindings,
                                   reads: &usedVariables),
                           scalar(type) || (projectedProgram != nil && isRead(value))
-                              || (orderedControl == id && type == .controlLocation),
+                              || (control == id && type == .controlLocation),
                           variableTypes[id] == type || (variableTypes[id] == .unknown
                               && resolvedVariableTypes[id] == type) else { return try unsupportedShape() }
                     usedVariables.insert(id)
