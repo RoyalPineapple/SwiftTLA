@@ -3,7 +3,7 @@ EXTENDS SeedCompilerPreservation, SeedFrontendRegistration
 
 \* Proof target and composition interface. Constants that interpret production
 \* operations still need an actual-source interpretation and proof at Revision.
-CONSTANTS Revision, AuthoredInput, FrontendAccepts(_, _), CompilerReturns(_, _, _),
+CONSTANTS Revision, AuthoredInput, FrontendAccepts(_, _), CompilerOutcome(_, _),
           ActualIR(_, _, _, _), ActualSwift(_, _, _, _), ActualTLAAndCFG(_, _, _, _, _),
           DecodedPacket(_, _, _), SourceJudgments(_), Derivation(_, _),
           ActualAcceptanceCases(_), BoundAcceptanceCase(_, _, _),
@@ -14,6 +14,13 @@ CONSTANTS Revision, AuthoredInput, FrontendAccepts(_, _), CompilerReturns(_, _, 
 \* Specialize the domain here so every child observes the same source and packet.
 Inputs == {AuthoredInput}
 Accepted == {p \in Inputs : FrontendAccepts(Revision,p)}
+\* A dynamic input selects one invocation. Its externally interpreted
+\* compiler-continuation outcome owns the packet returned by that call.
+CompilerReturns(revision, input, packet) ==
+    LET outcome == CompilerOutcome(revision, input)
+    IN /\ outcome.kind = "returned"
+       /\ packet = outcome.value
+
 Returns(p,packet) == CompilerReturns(Revision,p,packet)
 CompilationIsTotal == \A p \in Accepted : \E packet : Returns(p,packet)
 
