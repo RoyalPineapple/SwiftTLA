@@ -1059,13 +1059,25 @@ package enum ConditionalActionEvidence {
                     """#
                 }
             }.joined(separator: "\n")
+            let rootFacts = integers.enumerated().map { row, capture in
+                let index = row + 1
+                return """
+                            <5>root\(index). \(table).roots[\(index)] = \(table).terms[\(index)][\(capture.plan.kinds.count)]
+                                BY ONLY SMT DEF \(table), \(table)Values
+                    """
+            }.joined(separator: "\n")
+            let rootPremises = ["<5>domain"] + integers.indices.map { "<5>root\($0 + 1)" }
+                + integers.enumerated().map { "<4>canonicalRow\($0 + 1)Node\($1.plan.kinds.count)" }
             let canonicalFrame = wide ? #"""
                 <3>decodedFrame. ASSUME \#(name)Pass
                     PROVE /\ (\#(name)Frame <=> ConditionalConfiguredMaterializes(ConditionalReachedProjectedPostState(\#(arm))))
                           /\ ConditionalReachedProjectedPostState(\#(arm)) = ConditionalDecodeState(ConditionalRawPostState(\#(arm)))
                 \#(canonicalNodes)
                     <4>roots. \A row \in DOMAIN \#(table).roots : \#(table).roots[row] \in ConfiguredValues
-                        BY ONLY \#(previousFacts.joined(separator: ", ")), SMT DEF \#(table), \#(table)Values
+                        <5>domain. DOMAIN \#(table).roots = 1..\#(count)
+                            BY ONLY SMT DEF \#(table), \#(table)Values
+                \#(rootFacts)
+                        <5>. QED BY ONLY \#(rootPremises.joined(separator: ", ")), SMT
                     <4>reachedRoots. \A row \in DOMAIN \#(table).roots :
                         \#(name)ReachedTerms[row][\#(table).plans[row].count] = <<ConfiguredDecode(\#(table).roots[row])>>
                         BY ONLY \#(name)Pass, <4>roots, SMT DEF \#(name)ReachedTerms, \#(name)Pass,
@@ -1100,11 +1112,48 @@ package enum ConditionalActionEvidence {
                     let guardName = "\(table).guards\(coordinate)"
                     let prefix = precedingGuards.isEmpty ? "TRUE" : precedingGuards.joined(separator: " /\\ ")
                     let suffix = "R\(row + 1)N\(node + 1)"
-                    func rule(on label: String, shows conclusion: String) -> String {
+                    func rule(
+                        on label: String, shows conclusion: String, literal: Int? = nil,
+                        predecessor: (row: Int, root: Int)? = nil
+                    ) -> String {
                         let facts = (["ConditionalTypedState"] + priorObservations
                             + ["ConfiguredPhysicalAddRefinesSignedAddition", "SMT"]).joined(separator: ", ")
                         priorObservations.append(label)
                         clauses.append("(\(prefix)) => \(conclusion)")
+                        if let literal {
+                            let mathematicalLiteral = TLAValue.int(literal).description
+                            let term = capture.terms[node]
+                            let guardDefinitions = precedingGuards.isEmpty ? "" : ", \(table), \(table)Values"
+                            return #"""
+                    \#(label). (\#(prefix)) => \#(conclusion)
+                        <3>wire. \#(table).terms\#(coordinate) = \#(term)
+                            BY ONLY SMT DEF \#(table), \#(table)Values
+                        <3>ghost. \#(mathematicalTable).terms\#(coordinate) = \#(mathematicalLiteral)
+                            BY ONLY SMT DEF \#(mathematicalTable), \#(mathematicalTable)Values
+                        <3>canonical. \#(term) \in ConfiguredValues
+                            BY ONLY SMT DEF ConfiguredValues, ConfiguredHigh, ConfiguredLimb
+                        <3>value. ConfiguredDecode(\#(term)) = \#(mathematicalLiteral)
+                            BY ONLY SMT DEF ConfiguredDecode
+                        <3>. QED BY ONLY <3>wire, <3>ghost, <3>canonical, <3>value, SMT DEF \#(name)ReachedTerms\#(guardDefinitions)
+                    """#
+                        }
+                        if let predecessor {
+                            let prior = "[\(predecessor.row)][\(predecessor.root)]"
+                            let fact = "<4>valueR\(predecessor.row)N\(predecessor.root)"
+                            let guardCondition = precedingGuards.isEmpty ? "" : "(\(prefix)) => "
+                            let guardDefinitions = precedingGuards.isEmpty ? "" : ", \(table), \(table)Values"
+                            return #"""
+                    \#(label). (\#(prefix)) => \#(conclusion)
+                        <3>wireRoute. \#(table).terms\#(coordinate) = \#(table).terms\#(prior)
+                            BY ONLY SMT DEF \#(table), \#(table)Values
+                        <3>ghostRoute. \#(mathematicalTable).terms\#(coordinate) = \#(mathematicalTable).terms\#(prior)
+                            BY ONLY SMT DEF \#(mathematicalTable), \#(mathematicalTable)Values
+                        <3>valueRoute. \#(guardCondition)\#(name)ReachedTerms\#(coordinate) =
+                                        \#(name)ReachedTerms\#(prior)
+                            BY ONLY SMT DEF \#(name)ReachedTerms\#(guardDefinitions)
+                        <3>. QED BY ONLY \#(fact), <3>wireRoute, <3>ghostRoute, <3>valueRoute, SMT
+                    """#
+                        }
                         return #"""
                     \#(label). (\#(prefix)) => \#(conclusion)
                         BY ONLY \#(facts)
@@ -1120,8 +1169,23 @@ package enum ConditionalActionEvidence {
                         precedingGuards.append(guardName)
                     }
                     let pass = capture.additionNodes.contains(node + 1) ? "\(guardName) => " : ""
+                    let literal: Int?
+                    if capture.plan.kinds[node] == .string("literal"), case .int(let value) = capture.plan.literals[node] {
+                        literal = value
+                    } else {
+                        literal = nil
+                    }
+                    let predecessor: (row: Int, root: Int)?
+                    if case .tuple(let reference) = capture.plan.reads[node], reference.count == 2,
+                       reference[0] == .string("capture"), case .int(let earlier) = reference[1],
+                       earlier > 0, earlier <= row {
+                        predecessor = (earlier, integers[earlier - 1].plan.kinds.count)
+                    } else {
+                        predecessor = nil
+                    }
                     result.append(rule(on: "<4>value" + suffix,
-                        shows: "(\(pass)\(table).terms\(coordinate) \\in ConfiguredValues /\\ \(name)ReachedTerms\(coordinate) = <<\(mathematicalTable).terms\(coordinate)>>)"))
+                        shows: "(\(pass)\(table).terms\(coordinate) \\in ConfiguredValues /\\ \(name)ReachedTerms\(coordinate) = <<\(mathematicalTable).terms\(coordinate)>>)",
+                        literal: literal, predecessor: predecessor))
                     return result
                 }
             }.joined(separator: "\n")
