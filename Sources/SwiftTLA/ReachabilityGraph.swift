@@ -20,6 +20,9 @@ public protocol StateMachine: Sendable {
     func _visitFormalProjection<Sink: _NativeProjectionSink>(of snapshot: Snapshot, into sink: inout Sink) throws -> Bool
     /// Reconstructs an independently sampled initial state at the formal JSON boundary.
     func selectedInitialMachine(from formalJSON: TLAJSONStateProjection) throws -> Self?
+    static var authoredBranchLocations: [Int: AuthoredBranchLocation] { get }
+    var configurationForReport: String? { get }
+    func describeForReport(_ snapshot: Snapshot) throws -> String
     func formalCall(for action: Action) throws -> FormalActionCall
     static var formalPropertyNames: [Property: String] { get }
     static var propertyDisplayNames: [Property: String] { get }
@@ -66,6 +69,8 @@ public protocol StateMachine: Sendable {
 }
 
 extension StateMachine {
+    public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
+
     @_documentation(visibility: internal)
     public func _visitFormalProjection<Sink: _NativeProjectionSink>(of snapshot: Snapshot, into sink: inout Sink) throws -> Bool { false }
 }
@@ -241,6 +246,13 @@ public struct SafetyCounterexample<Machine: StateMachine>: Sendable {
     public let trace: [(action: Machine.Action?, state: Machine.Snapshot)]
     public let checking: ModelChecks<Machine.Property>
     let configurationSource: Machine
+    var branchIDs: [Int: Int] = [:]
+    var locations: [Int: AuthoredBranchLocation] = [:]
+
+    /// Zero is the starting snapshot. A transition can lack an unambiguous authored arm.
+    public func branch(at step: Int) -> AuthoredBranchLocation? {
+        branchIDs[step].flatMap { locations[$0] }
+    }
 
     public var unevaluatedProperties: Set<Machine.Property> {
         checking.properties.subtracting(violations.compactMap {
@@ -254,6 +266,8 @@ public enum NativeCheckResult<Machine: StateMachine>: Sendable {
     case counterexample(SafetyCounterexample<Machine>)
     case exhausted(ReachabilityGraph<Machine>)
 }
+
+struct NativeReportLimit: Error {}
 
 private struct NativeCheckStopped<Machine: StateMachine>: Error {
     let counterexample: SafetyCounterexample<Machine>
@@ -276,9 +290,9 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     public private(set) var refinementFailures: [Machine.Property: RefinementFailure<Machine.Snapshot, Machine.Action>] = [:]
     public private(set) var temporalResults: [Machine.Property: TemporalAnalysis<Machine.Snapshot, Machine.Action?>] = [:]
     private var checker: LivenessChecker<Machine.Snapshot, Machine.Action, Int>?
-    private let selectedFairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
+    let selectedFairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
     private let fairnessEnabledness: [Int: [Machine.Snapshot: Bool]]
-    private let fairnessFailure: (any Error)?
+    let fairnessFailure: (any Error)?
     public let initialStates: Set<Machine.Snapshot>
     public let transitions: [Machine.Snapshot: [(action: Machine.Action, target: Machine.Snapshot)]]
     public let checking: ModelChecks<Machine.Property>
@@ -305,10 +319,10 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
 
     package static func check(initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Machine.Property>?, behavior: ModelBehavior,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?) throws -> NativeCheckResult<Machine> {
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?, reportingLimit: Bool = false) throws -> NativeCheckResult<Machine> {
         do {
             return .exhausted(try Self(initialMachines: initialMachines, maximumStates: maximumStates,
-                                      checking: checking, behavior: behavior, fairness: fairness, stopOnViolation: true))
+                                      checking: checking, behavior: behavior, fairness: fairness, stopOnViolation: true, reportingLimit: reportingLimit))
         } catch let stopped as NativeCheckStopped<Machine> {
             return .counterexample(stopped.counterexample)
         }
@@ -331,7 +345,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
 
     private init(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>?,
         behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
-        stopOnViolation: Bool, stopOnReachability: Machine.Property? = nil) throws {
+        stopOnViolation: Bool, stopOnReachability: Machine.Property? = nil, reportingLimit: Bool = false) throws {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         guard let initialMachine = initialMachines.first else { throw ExplorationError.noInitialStates }
         var context = CheckingContext(registers: try initialMachine.initialCheckingRegisters())
@@ -362,12 +376,16 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         var reachabilityTargets = Dictionary(uniqueKeysWithValues: reachabilityProperties.map { ($0, Set<Machine.Snapshot>()) })
         let initialRoots = Set(initialMachines.map(\.snapshot))
         let retainPredecessors = stopOnViolation || stopOnReachability != nil
+        let locations = stopOnViolation ? Machine.authoredBranchLocations : [:]
+        let recordsBranches = !locations.isEmpty
+        var incomingArms: [Machine.Snapshot: Int] = [:]
+        var candidateArm: Int?
         func path(to snapshot: Machine.Snapshot,
                   from predecessor: (source: Machine.Snapshot, action: Machine.Action)? = nil)
             -> [(action: Machine.Action?, state: Machine.Snapshot)] {
             var path: [(action: Machine.Action?, state: Machine.Snapshot)] = []
             var current = snapshot
-            if !initialRoots.contains(snapshot), predecessors[snapshot] == nil, let predecessor {
+            if let predecessor {
                 path.append((predecessor.action, current))
                 current = predecessor.source
             }
@@ -381,9 +399,17 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         func stop(_ snapshot: Machine.Snapshot, failures: [SafetyViolation<Machine.Property>],
                   from predecessor: (source: Machine.Snapshot, action: Machine.Action)? = nil) throws {
             guard stopOnViolation, !failures.isEmpty else { return }
-            throw NativeCheckStopped(counterexample: SafetyCounterexample<Machine>(
-                violations: failures, trace: path(to: snapshot, from: predecessor), checking: checking,
-                configurationSource: initialMachine))
+            let trace = path(to: snapshot, from: predecessor)
+            var witness = SafetyCounterexample<Machine>(violations: failures, trace: trace, checking: checking,
+                                                        configurationSource: initialMachine)
+            if recordsBranches {
+                witness.locations = locations
+                for index in trace.indices.dropFirst() {
+                    witness.branchIDs[index] = index == trace.count - 1 && predecessor != nil
+                        ? candidateArm : incomingArms[trace[index].state]
+                }
+            }
+            throw NativeCheckStopped(counterexample: witness)
         }
         func checkDiscoveredState(_ machine: Machine, atLevel level: Int,
                                   from predecessor: (source: Machine.Snapshot, action: Machine.Action)? = nil) throws {
@@ -425,9 +451,13 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             if let index = transitions.index(forKey: snapshot) {
                 return transitions.keys[index]
             }
-            guard transitions.count < maximumStates else { throw ExplorationError.stateLimitExceeded(maximumStates) }
+            guard transitions.count < maximumStates else {
+                if reportingLimit { throw NativeReportLimit() }
+                throw ExplorationError.stateLimitExceeded(maximumStates)
+            }
             transitions[snapshot] = []
             if retainPredecessors { predecessors[snapshot] = predecessor }
+            if recordsBranches, predecessor != nil { incomingArms[snapshot] = candidateArm }
             try recordReachability(machine)
             pending.append(machine)
             return snapshot
@@ -454,7 +484,13 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             }
             let machine = currentLayer.removeLast()
             try Task.checkCancellation()
+            if recordsBranches { context.startRecordingBranchYields() }
             var successors = try machine.successors(checking: &context)
+            let origins = recordsBranches ? context.finishRecordingBranchYields().filter(\.retained) : []
+            candidateArm = nil
+            var originIndex = 0
+            var acceptedArms: [Int?] = []
+            let hasOrigins = recordsBranches && !origins.isEmpty && origins.count == successors.count
             // In decisive mode discovery already checked this snapshot at its expansion level.
             var failures: [SafetyViolation<Machine.Property>] = []
             if !stopOnViolation {
@@ -471,6 +507,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             // Fairness observes all enabled actions, including successors excluded by a constraint.
             let enabledSuccessors = fairnessFailure == nil && !scopes.isEmpty ? successors : []
             try successors.removeAll { successor in
+                if hasOrigins { candidateArm = origins[originIndex].arm; originIndex += 1 }
                 try checkDiscoveredState(successor.machine, atLevel: successorLevel, from: (machine.snapshot, successor.action))
                 guard try machine.satisfiesActionConstraint(to: successor.machine, checking: &context) else {
                     try recordBoundaryViolations(successor.machine, atLevel: successorLevel,
@@ -481,10 +518,13 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                     try recordBoundaryViolations(successor.machine, atLevel: successorLevel, from: (machine.snapshot, successor.action))
                     return true
                 }
+                if hasOrigins { acceptedArms.append(candidateArm) }
                 return false
             }
+            originIndex = 0
             let edges = try successors.map { successor in
-                (action: successor.action,
+                if hasOrigins { candidateArm = acceptedArms[originIndex]; originIndex += 1 }
+                return (action: successor.action,
                  target: try discover(successor.machine, from: (machine.snapshot, successor.action)))
             }
             transitions[machine.snapshot] = edges

@@ -196,15 +196,25 @@ struct GeneratedMachineDocumentationTests {
             #expect(clock.state.hour == hour)
             #expect(try clock.violatedInvariants(checking: [.ValidHour], atLevel: 1).isEmpty)
         }
-        guard case .counterexample(let witness) = try clock.check(
-            properties: [.ValidHour], checkDeadlock: false, maximumStates: 2
-        ) else {
+        let report = try clock.checkReport(properties: [.ValidHour], checkDeadlock: false, maximumStates: 2)
+        #expect(report.description.contains(".tick → hour: 24"))
+        guard case .counterexample(let witness) = report.outcome else {
             Issue.record("Expected one tick from 23 to violate ValidHour")
             return
         }
         #expect(witness.violations == [.invariant(.ValidHour)])
         #expect(witness.trace.map(\.action) == [nil, .tick])
         #expect(try clock.replay(witness).state.hour == 24)
+    }
+
+    @Test("the README clock report identifies the midnight start and the ten-state limit")
+    func clockReport() throws {
+        let clock = try ClockModel.makeMachine(.init(hour: 23, minute: 59, second: 59))
+        let report = try clock.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
+        #expect(report.description.contains("INCOMPLETE"))
+        #expect(report.description.contains("validTime  UNDETERMINED"))
+        #expect(report.description.contains("hour: 23, minute: 59, second: 59"))
+        #expect(report.startingSnapshots == [clock.snapshot])
     }
 
     @Test("two tick sends cross midnight and advance one more second")

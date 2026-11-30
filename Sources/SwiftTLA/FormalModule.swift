@@ -651,7 +651,7 @@ package struct FormalModuleClosure: Sendable {
 
     func actionFreeNames(_ action: ActionExpr) -> Set<String> {
       switch action {
-      case .assign(_, let value), .guard_(let value):
+      case .assign(_, let value), .guard_(let value), .authoredGuard(let value, _):
         return value.freeVariableNames
       case .unchanged:
         return []

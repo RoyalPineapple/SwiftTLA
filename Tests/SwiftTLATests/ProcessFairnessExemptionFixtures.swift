@@ -72,3 +72,28 @@ struct ScenarioFairnessSelectionModel: Sendable {
         }
     }
 }
+
+@TLAModel
+struct WaitingLockModel {
+    enum Step: String, CaseIterable { case grantBob }
+
+    static var spec: TLASpec {
+        #spec { scope in
+            let bobOwns = scope.sharedVar(initial: false)
+            Algorithm("serveWaitingClient") {
+                Each(Set<Int>([0]), fairness: .weak) { _ in
+                    Do(Step.grantBob, when: !bobOwns) {
+                        bobOwns.set(true)
+                        Goto(Step.grantBob)
+                    }
+                }
+            }
+            let eventuallyOwns = Temporal(.eventually(bobOwns))
+            let noGrantAssumption = FairnessProfile(excluding: [Step.grantBob])
+            noGrantAssumption
+            Validation("weakGrant") {}.checking(only: [eventuallyOwns]).checkingDeadlock(false)
+            Validation("noFairness") {}.usingFairness(noGrantAssumption)
+                .checking(only: [eventuallyOwns]).checkingDeadlock(false)
+        }
+    }
+}

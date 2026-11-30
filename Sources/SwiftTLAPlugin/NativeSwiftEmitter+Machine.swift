@@ -113,6 +113,7 @@ extension NativeSwiftEmitter {
             """)
         }
         declarations += try nativeDeclarations("""
+        public func describeForReport(_ snapshot: Snapshot) -> \(nativeStringType) { snapshot.state._nativeReportFields }
         public func hasSameConfiguration(as other: Self) -> \(nativeBoolType) {
             \(program.layout.parameters.isEmpty ? "true" : "configuration == other.configuration")
         }
@@ -622,9 +623,20 @@ extension NativeSwiftEmitter {
             }
             return "guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result.\(name), other.\(name)) else { return nil }"
         }.joined(separator: "\n")
+        let armMembers = branchLocations.isEmpty ? "" : """
+            var arm: \(nativeIntType)?
+            func entering(_ arm: \(nativeIntType)) -> Self {
+                var result = self
+                result.arm = self.arm == nil ? arm : -1
+                return result
+            }
+        """
+        let locations = branchLocations.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: ",\n")
         let updated = executionState { "\(variable($0)) ?? \(stateValue($0))" }
         let declarations = try nativeDeclarations("""
+        \(locations.isEmpty ? "" : "public static var authoredBranchLocations: [\(nativeIntType): SwiftTLA.AuthoredBranchLocation] { [\(locations)] }")
         private struct _Updates: Sendable {
+            \(armMembers)
             \(fields)
             func merging(_ other: Self) -> Self? {
                 var result = self
@@ -636,14 +648,15 @@ extension NativeSwiftEmitter {
             }
         }
         """)
+        let updates = declarations.first { $0.as(StructDeclSyntax.self)?.name.text == "_Updates" }
         try verifyGeneratedUpdateMergeOutput(
-            declarations.first, slots: program.layout.variables.map { variable($0.id) },
+            updates, slots: program.layout.variables.map { variable($0.id) },
             recordTypes: Dictionary(uniqueKeysWithValues: try program.layout.variables.compactMap { slot -> (String, String)? in
                 let type = program.variableTypes[slot.id]!
                 return containsSourceNominal(type) ? (variable(slot.id), try swiftType(type)) : nil
             }))
         try verifyGeneratedUpdateApplyOutput(
-            declarations.first,
+            updates,
             publicFields: model.api.variables.map {
                 (label: $0.argumentLabel, field: $0.swiftIdentifier, slot: variable($0.id))
             },
@@ -1148,10 +1161,11 @@ extension NativeSwiftEmitter {
                 let expectedRead = stateMemberNames[variableID].map { "state.state.\($0)" } ?? "state.\(slot)"
                 writes.append((id: id, slot: slot, value: expectedRead))
             case .guard_(let predicate):
+                let passed = predicate.authoredArmOffset.map { "updates.entering(\($0))" } ?? "updates"
                 if let constant = predicate.booleanConstant {
-                    body = constant ? "try emit(updates)" : "return"
+                    body = constant ? "try emit(\(passed))" : "return"
                 } else {
-                    body = "guard \(try expression(predicate)) else { return }\ntry emit(updates)"
+                    body = "guard \(try expression(predicate)) else { return }\ntry emit(\(passed))"
                 }
             case .existsAction(let binding, let domainExpression, let child):
                 let element = program.bindingTypes[binding]!
@@ -1335,7 +1349,17 @@ extension NativeSwiftEmitter {
         }.joined(separator: ", ")
         let arguments = action.bindings.map { "\(binder($0.binder)): \(binder($0.binder))" }.joined(separator: ", ")
         let single = action.body.emitsAtMostOneCandidate
-        let emit = single ? "try visit(updates.applying(to: state))" : """
+        let recordOrigins = !branchLocations.isEmpty
+        let singleYield = recordOrigins ? "yields?.append(.init(arm: updates.arm, retained: true))\n" : ""
+        let emit = single ? singleYield + "try visit(updates.applying(to: state))" : recordOrigins ? """
+        let candidate = updates.applying(to: state)
+        let retained = !emitted.contains(candidate)
+        yields?.append(.init(arm: updates.arm, retained: retained))
+        if retained {
+            emitted.append(candidate)
+            try visit(candidate)
+        }
+        """ : """
         let candidate = updates.applying(to: state)
         if !emitted.contains(candidate) {
             emitted.append(candidate)
@@ -1358,6 +1382,7 @@ extension NativeSwiftEmitter {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             \(direct)
             \(single ? "" : "var emitted: [Snapshot] = []")
+            \(recordOrigins ? "var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil\ndefer { if let yields { context?._appendBranchYields(yields) } }" : "")
             return try _visitUpdates\(action.id.ordinal)(from: state\(arguments.isEmpty ? "" : ", " + arguments)\(configurationArguments), checking: &context) { updates in
                 \(emit)
             }
@@ -1366,7 +1391,7 @@ extension NativeSwiftEmitter {
         try verifyGeneratedSuccessorOutput(declaration, body: action.body, actionID: action.id.ordinal,
             parameters: parameters, arguments: arguments,
             configurationParameters: configurationParameters,
-            configurationArguments: configurationArguments, usesCollectionCommit: usesCollectionCommit)
+            configurationArguments: configurationArguments, usesCollectionCommit: usesCollectionCommit, recordsBranchOrigins: recordOrigins)
         return declaration
     }
 
@@ -3635,11 +3660,19 @@ func verifyGeneratedActionWriteOutput(
         }
     }
     for guardNode in guards {
-        guard let tokens = bodies[guardNode.id], let bindings = parameters[guardNode.id] else {
+        guard var tokens = bodies[guardNode.id], let bindings = parameters[guardNode.id] else {
             throw invalid("native.action.guard.\(guardNode.id)",
                 "a generated guard with its compiled bindings", "missing guard body or bindings")
         }
         let expected: [String]?
+        // Check the arm identity before comparing the existing guard and its success continuation.
+        if let offset = guardNode.predicate.authoredArmOffset, guardNode.predicate.booleanConstant != false {
+            let suffix = ["try", "emit", "(", "updates", ".", "entering", "(", String(offset), ")", ")"]
+            guard tokens.suffix(suffix.count).elementsEqual(suffix) else {
+                throw invalid("native.action.guard.origin", "the producing guard's authored arm", "missing or changed arm")
+            }
+            tokens.replaceSubrange((tokens.count - suffix.count)..., with: ["try", "emit", "(", "updates", ")"])
+        }
         var actualGuard = tokens
         if let constant = guardNode.predicate.booleanConstant {
             expected = constant ? ["try", "emit", "(", "updates", ")"] : ["return"]

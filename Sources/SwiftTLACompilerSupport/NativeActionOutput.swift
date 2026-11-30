@@ -117,10 +117,20 @@ package func verifyGeneratedValidationDelegationOutput(_ declaration: DeclSyntax
 
 package func verifyGeneratedSuccessorOutput(
     _ declaration: DeclSyntax?, body: CompiledActionExpr, actionID: Int, parameters: String, arguments: String,
-    configurationParameters: String, configurationArguments: String, usesCollectionCommit: Bool = false
+    configurationParameters: String, configurationArguments: String, usesCollectionCommit: Bool = false, recordsBranchOrigins: Bool = false
 ) throws {
     let single = body.emitsAtMostOneCandidate
-    let callback = single ? "try visit(updates.applying(to: state))" : """
+    let recordOrigins = recordsBranchOrigins
+    let singleYield = recordOrigins ? "yields?.append(.init(arm: updates.arm, retained: true))\n" : ""
+    let callback = single ? singleYield + "try visit(updates.applying(to: state))" : recordOrigins ? """
+    let candidate = updates.applying(to: state)
+    let retained = !emitted.contains(candidate)
+    yields?.append(.init(arm: updates.arm, retained: retained))
+    if retained {
+        emitted.append(candidate)
+        try visit(candidate)
+    }
+    """ : """
     let candidate = updates.applying(to: state)
     if !emitted.contains(candidate) {
         emitted.append(candidate)
@@ -142,6 +152,7 @@ package func verifyGeneratedSuccessorOutput(
                                                   _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
         \(direct)
         \(single ? "" : "var emitted: [Snapshot] = []")
+        \(recordOrigins ? "var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil\ndefer { if let yields { context?._appendBranchYields(yields) } }" : "")
         return try _visitUpdates\(actionID)(from: state\(arguments.isEmpty ? "" : ", " + arguments)\(configurationArguments), checking: &context) { updates in
             \(callback)
         }

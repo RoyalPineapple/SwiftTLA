@@ -136,17 +136,11 @@ Replay follows those steps and returns a clock at the failure. The starting cloc
 
 ```swift
 let start = try ClockModel.makeMachine(.init(hour: 23, minute: 59, second: 59))
-do {
-    let result = try start.check(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
-    switch result {
-    case .counterexample(let witness):
-        let failedClock = try start.replay(witness)
-        print(failedClock.state)
-    case .exhausted:
-        print("validTime held in every reachable state from this start.")
-    }
-} catch ExplorationError.stateLimitExceeded(let limit) {
-    print("Reached the limit of \(limit) states. The check is incomplete.")
+let report = try start.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
+print(report)
+if case .counterexample(let witness) = report.outcome {
+    let failedClock = try start.replay(witness)
+    print(failedClock.state)
 }
 ```
 

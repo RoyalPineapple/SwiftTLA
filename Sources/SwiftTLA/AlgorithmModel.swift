@@ -802,7 +802,7 @@ package indirect enum AlgorithmStatementModel: Sendable, Equatable {
     }
 
     case rejected(AlgorithmDiagnosticCode)
-    case when(StateExpr)
+    case when(StateExpr, armOffset: Int? = nil)
     case assert(StateExpr)
     case set(target: AlgorithmLValueModel, value: StateExpr)
     case parallel([AlgorithmAssignmentModel])
@@ -929,7 +929,7 @@ func scheduleAtomicStatements(
                 + [.init(target: .root(update.target), value: .variable(update.binding))]
             return [.letBinding(variable: update.binding, value: updated,
                 schedule(suffix, assignments: pending, replacements: next))]
-        case .when(.value(.bool(false))) where retainingDisabledTargets:
+        case .when(.value(.bool(false)), _) where retainingDisabledTargets:
             // The guard drops the pending writes, but checked captures before it can still fail.
             for assignment in assignments {
                 if case .variable(let capture) = assignment.value { displace(capture, assignment.target.root) }

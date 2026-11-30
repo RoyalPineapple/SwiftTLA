@@ -345,7 +345,7 @@ package indirect enum CompiledActionExpr: Sendable {
         switch self {
         case .assign(let id, let value): return .assign(id, try transform(value))
         case .unchanged(let id): return .unchanged(id)
-        case .guard_(let predicate): return .guard_(try transform(predicate))
+        case .guard_(let predicate): return .guard_(try transform(predicate).recordingArm(predicate.authoredArmOffset))
         case .existsAction(let id, let domain, let body):
             return .existsAction(id, try transform(domain), try body.map(transform))
         case .define(let id, let value, let body):

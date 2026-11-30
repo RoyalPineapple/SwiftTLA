@@ -6,6 +6,7 @@ import Foundation
 
 
 final class ParserSession {
+    var locateArm: ((FunctionCallExprSyntax) -> Int?)?
     var sourceModelTypeName: String?
     var symmetryDeclarations: [SymmetrySetDecl] = []
     var symmetryDeclarationOffsets: [Int] = []

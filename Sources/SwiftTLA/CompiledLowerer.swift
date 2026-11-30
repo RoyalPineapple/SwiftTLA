@@ -942,7 +942,7 @@ struct CompiledLowerer {
             switch statement {
             case .rejected(let diagnostic):
                 throw invalidAuthoredPlusCalStatement(diagnostic.rawValue, at: statementPath)
-            case .when(let expression):
+            case .when(let expression, _):
                 return .when(try lower(expression, at: "\(statementPath).condition", scope: scope))
             case .assert(let expression):
                 return .assert(try lower(expression, at: "\(statementPath).condition", scope: scope))
@@ -2221,6 +2221,8 @@ struct CompiledLowerer {
                     ))
                 case .unchanged(let target):
                     lowered.append(try .unchanged(assignmentTarget(target, scope: scope, at: "\(taskPath).unchanged")))
+                case .authoredGuard(let condition, let offset):
+                    lowered.append(try .guard_(lower(condition, at: "\(taskPath).guard", scope: scope).recordingArm(offset)))
                 case .guard_(let condition):
                     lowered.append(try .guard_(lower(condition, at: "\(taskPath).guard", scope: scope)))
                 case .existsAction(let name, let set, let body):

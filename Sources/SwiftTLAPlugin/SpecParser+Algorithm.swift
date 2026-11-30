@@ -1701,7 +1701,7 @@ extension ParserSession {
                     var guards: [AlgorithmStatementModel] = []
                     for argument in branch.arguments {
                         guard let predicate = decodeAlgorithmStateExpression(argument.expression, scope: scope) else { return nil }
-                        guards.append(.when(predicate))
+                        guards.append(.when(predicate, armOffset: guards.isEmpty ? locateArm?(branch) : nil))
                     }
                     guard let updates = parseAlgorithmStatements(body.statements, processParameter: processParameter,
                         macros: macros, scope: scope) else { return nil }

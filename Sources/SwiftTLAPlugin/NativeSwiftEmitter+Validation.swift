@@ -155,7 +155,7 @@ extension NativeSwiftEmitter {
             public let behavior: ModelBehavior
             let selectedSymmetry: \(nativeStringType)?
             let selectedFairnessProfile: \(nativeIntType)?
-            let selectedFairnessProfileName: \(nativeStringType)?
+            public let selectedFairnessProfileName: \(nativeStringType)?
             let selectedView: \(nativeIntType)?
             let selectedPostcondition: \(nativeIntType)?
             public let postconditionName: \(nativeStringType)?

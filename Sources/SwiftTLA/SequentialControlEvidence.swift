@@ -153,10 +153,10 @@ package struct SequentialControlEvidence: Sendable {
         var observed: [Observation] = []
         while let statement = remaining.popFirst() {
             switch statement {
-            case .when(.value(.bool(false))):
+            case .when(.value(.bool(false)), _):
                 return [.init(observations: observed + [.guardValue(.value(.bool(false)))], control: .disabled)]
-            case .when(.value(.bool(true))): continue
-            case .when(let condition): observed.append(.guardValue(condition))
+            case .when(.value(.bool(true)), _): continue
+            case .when(let condition, _): observed.append(.guardValue(condition))
             case .set(.root(let target), let value): observed.append(.write(target, value))
             case .parallel(let assignments):
                 for assignment in assignments {

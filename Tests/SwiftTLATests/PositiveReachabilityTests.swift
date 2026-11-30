@@ -4,6 +4,27 @@ import UpstreamParity
 @testable import SwiftTLAPlugin
 
 struct PositiveReachabilityTests {
+    @Test("one native report keeps the selected invariant and the path to each positive goal")
+    func reportSelectedGoals() throws {
+        let counter = try ConfiguredCounter.makeMachine(configuration: .init(limit: 2, stopAtLimit: true))
+        let report = try counter.checkReport(properties: [.Bounded, .AtLimit], checkDeadlock: false, maximumStates: 10)
+        guard case .reached(let path, false) = report.goals[.AtLimit] else {
+            Issue.record("Expected an interior witness for AtLimit")
+            return
+        }
+        #expect(path.map { $0.state.state.value } == [0, 1, 2])
+        #expect(report.description.contains("Bounded  HELD"))
+        #expect(report.description.contains("AtLimit  REACHED"))
+        #expect(throws: ExplorationError.invalidStateLimit(0)) {
+            try counter.checkReport(properties: [.AtLimit], checkDeadlock: false, maximumStates: 0)
+        }
+        for target in [0, 2, 3] {
+            let start = try ReachabilityCounter.makeMachine(configuration: .init(target: target, exploredThrough: 1))
+            let goal = try start.checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 10)
+            #expect(goal.description.contains([0: "at start", 2: "matched at constraint boundary", 3: "UNREACHABLE"][target]!))
+        }
+    }
+
     @Test("positive predicates and parameter bindings survive typed lowering")
     func retainsPositivePredicate() throws {
         let compilation = try ReachabilityCounter.spec.compile()

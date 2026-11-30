@@ -5,12 +5,59 @@ import SwiftTLAMacros
 @testable import SwiftTLAPlugin
 
 struct ProcessFairnessExemptionTests {
+    @Test("an outstanding request can stutter forever unless its grant is weakly fair")
+    func reportWaitingLock() throws {
+        let scenarios = try WaitingLockModel.validationScenarios()
+        let fair = try #require(scenarios.first { $0.name == "weakGrant" }).checkReport(maximumStates: 10)
+        let empty = try #require(scenarios.first { $0.name == "noFairness" }).checkReport(maximumStates: 10)
+        guard case .exhausted(let fairGraph) = fair.outcome, case .exhausted(let emptyGraph) = empty.outcome else {
+            Issue.record("Expected complete graphs for both configurations")
+            return
+        }
+        #expect(fairGraph.initialStates == emptyGraph.initialStates)
+        #expect(fairGraph.transitions.keys == emptyGraph.transitions.keys)
+        for (state, edges) in fairGraph.transitions {
+            #expect(emptyGraph.transitions[state]?.map(\.action) == edges.map(\.action))
+            #expect(emptyGraph.transitions[state]?.map(\.target) == edges.map(\.target))
+        }
+        #expect(fairGraph.behavior == emptyGraph.behavior)
+        #expect(fair.checking.properties == empty.checking.properties)
+        #expect(fair.effectiveFairness?.map(\.isStrong) == [false])
+        #expect(empty.effectiveFairness?.isEmpty == true)
+        #expect(fairGraph.temporalResults[.eventuallyOwns]?.status == .satisfied)
+        let violation = try #require(emptyGraph.temporalResults[.eventuallyOwns])
+        #expect(violation.status == .violated)
+        let lasso = try #require(violation.witness)
+        #expect(lasso.cycle.first == lasso.cycle.last)
+        #expect(lasso.cycle.allSatisfy { !$0.state.bobOwns })
+        #expect(!lasso.cycleActions.isEmpty && lasso.cycleActions.allSatisfy { $0 == nil })
+        #expect(empty.description.contains("Repeat forever"))
+        #expect(empty.description.contains("unchanged (implicit stutter)"))
+    }
+
     @Test("a validation scenario can select a narrower fairness obligation without changing actions")
     func scenarioFairnessSelection() throws {
         let scenarios = try ScenarioFairnessSelectionModel.validationScenarios()
         #expect(scenarios.map(\.name) == ["strict", "relaxed"])
-        let strict = try scenarios[0].explore(maximumStates: 10)
-        let relaxed = try scenarios[1].explore(maximumStates: 10)
+        let strictReport = try scenarios[0].checkReport(maximumStates: 10)
+        let relaxedReport = try scenarios[1].checkReport(maximumStates: 10)
+        guard case .exhausted(let strict) = strictReport.outcome,
+              case .exhausted(let relaxed) = relaxedReport.outcome else {
+            Issue.record("Expected both scenarios to exhaust")
+            return
+        }
+        for (scenario, report) in zip(scenarios, [strictReport, relaxedReport]) {
+            let start = try #require(scenario.initialMachines().first)
+            let scopes = try scenario.fairnessConditions(on: start)
+            #expect(report.effectiveFairness?.map(\.name) == scopes.map(\.name))
+            #expect(report.effectiveFairness?.map(\.isStrong) == scopes.map(\.isStrong))
+            #expect(report.effectiveFairness?.map(\.usesProjection) == scopes.map { $0.changes != nil })
+        }
+        #expect(strictReport.description.contains("SATISFIED"))
+        #expect(relaxedReport.description.contains("Repeat forever"))
+        #expect(relaxedReport.description.contains("unchanged (implicit stutter)"))
+        let limited = try scenarios[0].checkReport(maximumStates: 1)
+        #expect(limited.description.contains("UNDETERMINED"))
         #expect(strict.temporalResults[.Entered]?.status == .satisfied)
         #expect(relaxed.temporalResults[.Entered]?.status == .violated)
         struct Edge: Hashable {

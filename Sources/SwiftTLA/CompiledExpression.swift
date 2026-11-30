@@ -100,6 +100,7 @@ package struct CompiledExpression: Hashable, Sendable {
     private final class Occurrence: Sendable {}
     // Copies share identity; the token owns no expression children.
     private let identity = Occurrence()
+    package private(set) var authoredArmOffset: Int?
     package let operation: CompiledOperation
     package let resultType: CompiledValueType
     package let children: [Self]
@@ -109,6 +110,12 @@ package struct CompiledExpression: Hashable, Sendable {
         self.operation = operation
         self.resultType = resultType
         self.children = children
+    }
+
+    func recordingArm(_ offset: Int?) -> Self {
+        var copy = self
+        copy.authoredArmOffset = offset
+        return copy
     }
 
     package func hasSameOccurrence(as other: Self) -> Bool {

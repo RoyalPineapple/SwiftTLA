@@ -84,6 +84,7 @@ public protocol ModelValidationScenario: Sendable {
     func render() throws -> RenderedSpecification
     var formalPropertyNames: [Property: String] { get }
     var usesView: Bool { get }
+    var selectedFairnessProfileName: String? { get }
     /// Custom implementations must forward the supplied fairness scopes to native traversal.
     func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
@@ -150,6 +151,7 @@ extension ModelValidationScenario {
 
     public var checkingMode: ValidationCheckingMode { .exhaustive }
     public var usesView: Bool { false }
+    public var selectedFairnessProfileName: String? { nil }
     public var postconditionName: String? { nil }
     public var postconditionExpectation: ValidationExpectation? { nil }
 
@@ -228,12 +230,23 @@ extension ModelValidationScenario {
         try machine.fairnessConditions()
     }
 
-    public func check(maximumStates: Int) throws -> NativeCheckResult<Machine> {
+    private func nativeCheckInputs() throws -> ([Machine], [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?) {
         guard !usesView else { throw ExplorationError.viewRequiresStreamingValidation }
         let initial = try initialMachines()
         let fairness = behavior == .specification ? try initial.first.map { try fairnessConditions(on: $0) } : nil
+        return (initial, fairness)
+    }
+
+    public func check(maximumStates: Int) throws -> NativeCheckResult<Machine> {
+        let (initial, fairness) = try nativeCheckInputs()
         return try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
                                     checking: checking, behavior: behavior, fairness: fairness)
+    }
+
+    public func checkReport(maximumStates: Int) throws -> NativeCheckReport<Machine> {
+        let (initial, fairness) = try nativeCheckInputs()
+        return try NativeCheckReport(initial: initial, checking: checking, maximumStates: maximumStates,
+                                     behavior: behavior, fairness: fairness, scenario: displayName, profile: selectedFairnessProfileName)
     }
 
     public func explore(maximumStates: Int) throws -> ReachabilityGraph<Machine> {

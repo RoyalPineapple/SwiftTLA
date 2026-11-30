@@ -984,7 +984,7 @@ package struct CompiledTypeChecker: Sendable {
             variables[id] = try CompiledValueType.merge(variables[id] ?? .unknown, checked.resultType)
             return .assign(id, checked)
         case .unchanged(let id): return .unchanged(id)
-        case .guard_(let expression): return .guard_(try checkOperand(expression, expected: .bool))
+        case .guard_(let expression): return .guard_(try checkOperand(expression, expected: .bool).recordingArm(expression.authoredArmOffset))
         case .and(let lhs, let rhs): return .and(try checkAction(lhs), try checkAction(rhs))
         case .or(let lhs, let rhs): return .or(try checkAction(lhs), try checkAction(rhs))
         case .ifElse(let condition, let lhs, let rhs):

@@ -13,7 +13,7 @@ enum SelectedActionFailureEvidence {
             source: authoredText, modelName: "SelectedChecksModel")
         guard authored.steps.count == 1, let step = authored.steps.first,
               step.loopCondition == nil, step.statements.count == 3,
-              case .when(.equal(.variable(let read), .value(.int(let compared)))) = step.statements[0],
+              case .when(.equal(.variable(let read), .value(.int(let compared))), _) = step.statements[0],
               case .set(.root(let target), .value(.int(let written))) = step.statements[1],
               case .goto(let destination) = step.statements[2],
               destination == step.label,

@@ -15,6 +15,7 @@ let nativeStringValueType = "SwiftTLA._NativeString"
 /// Translates the resolved compiler program into typed Swift expressions.
 /// This object exists only while expanding the macro.
 struct NativeSwiftEmitter {
+    var branchLocations: [Int: String] = [:]
     let model: MacroCompilation
     var program: CompiledProgram { model.program }
     let typeDeclarations: NativeTypeDeclarations

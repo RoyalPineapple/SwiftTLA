@@ -330,6 +330,10 @@ evaluation errors throw. Temporal checking and independent equivalence validatio
 remain separate; empty safety results do not establish liveness or equivalence.
 
 For a worked safety check, see [check and replay a midnight tick](../README.md#check-and-replay-a-midnight-tick).
+Print the result of `machine.checkReport(properties:checkDeadlock:maximumStates:)` for a summary of one search. A counterexample retains the typed witness for `machine.replay(_:)`. Its `branch(at:)` lookup gives the build-time source range of a recorded `Either` arm. Step zero is the starting state.
+
+A selected `Reachable` goal reports a path, including a match at a constraint boundary, or reports unreachable after exhaustion. An early stop can leave a goal undetermined. Use `scenario.checkReport(maximumStates:)` for configured temporal properties. On exhaustion the report lists the effective fairness scopes. A temporal counterexample shows the prefix and repeating cycle, including implicit stuttering.
+
 Use `machine.check(properties:checkDeadlock:maximumStates:)` to explore from the
 machine's current snapshot, including its control state. To explore from several
 starts together, pass them to `ReachabilityGraph.check(initialMachines:maximumStates:checking:)`.
