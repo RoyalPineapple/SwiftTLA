@@ -10,8 +10,7 @@ struct TraceReplayCounter {
         #spec("TraceReplayCounter") { scope in
             let x = scope.sharedVar(initial: 0)
             Do(Step.Next) { Assign(x, to: x + 1) }
-            let BelowThree = Invariant()
-            BelowThree { x < 3 }
+            let BelowThree = Invariant("BelowThree") { x < 3 }
             let infinite = Validation(label: "Infinite") {}.expect(BelowThree, .violated)
             infinite
         }
@@ -25,8 +24,7 @@ struct TraceReplayInitialFailure {
         #spec("TraceReplayInitialFailure") { scope in
             let x = scope.sharedVar(initial: 3)
             Do(Step.Next) { Assign(x, to: x + 1) }
-            let BelowThree = Invariant()
-            BelowThree { x < 3 }
+            let BelowThree = Invariant("BelowThree") { x < 3 }
             let initialFailure = Validation(label: "Initial failure") {}.expect(BelowThree, .violated)
             initialFailure
         }
@@ -53,14 +51,10 @@ struct TraceReplayQueries {
         #spec("TraceReplayQueries") { scope in
             let x = scope.sharedVar(initial: 0)
             Do(Step.Next) { Assign(x, to: x + 1) }
-            let BelowThree = Invariant()
-            BelowThree { x < 3 }
-            let Started = Reachable()
-            Started { x == 0 }
-            let ReachedTwo = Reachable()
-            ReachedTwo { x == 2 }
-            let Later = Reachable()
-            Later { x == 4 }
+            let BelowThree = Invariant("BelowThree") { x < 3 }
+            Reachable("Started") { x == 0 }
+            Reachable("ReachedTwo") { x == 2 }
+            Reachable("Later") { x == 4 }
             let mixedQueries = Validation(label: "Mixed queries") {}.expect(BelowThree, .violated)
             mixedQueries
         }

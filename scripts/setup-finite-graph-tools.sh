@@ -252,8 +252,9 @@ seed_from_cache() {
     fi
 }
 
-mkdir -p "$TOOL_ROOT/downloads" "$TOOL_ROOT/bridge-classes"
-TLC_JAR="$TOOL_ROOT/downloads/tla2tools.jar"
+mkdir -p "$TOOL_ROOT/downloads/stock-tlc" "$TOOL_ROOT/bridge-classes"
+# TLC's manifest loads Community Modules JARs next to tla2tools.jar.
+TLC_JAR="$TOOL_ROOT/downloads/stock-tlc/tla2tools.jar"
 JAVA_ARCHIVE="$TOOL_ROOT/downloads/temurin-${ARCHITECTURE}.tar.gz"
 if [ "$WITH_COMMUNITY_MODULES" = true ]; then
     COMMUNITY_VALUES="$(read_community_lock)" || fail "invalid community module pin"

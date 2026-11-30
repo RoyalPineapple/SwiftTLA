@@ -32,7 +32,7 @@ struct SequentialLoopControlTests {
         for (source, successors) in graph.transitions {
             let successor = try #require(successors.first)
             #expect(successor.target.state.hr == (source.state.hr == 12 ? 1 : source.state.hr + 1))
-            #expect(successor.action == .HCnxt)
+            #expect(successor.action == .tick)
         }
         let run = try NativeScenarioRun(scenario, maximumStates: 12)
         try run.validateExpectations()

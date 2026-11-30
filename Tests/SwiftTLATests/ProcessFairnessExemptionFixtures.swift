@@ -8,8 +8,7 @@ struct ProcessFairnessExemptionModel: Sendable {
     static var spec: TLASpec {
         #spec("ProcessFairnessExemption") { scope in
             let entered = scope.sharedVar(initial: false)
-            let Entered = Temporal()
-            Entered(.eventually(entered))
+            Temporal("Entered", .eventually(entered))
             let processFairnessExemption = Algorithm(label: "ProcessFairnessExemption") {
                 Each(Set<Int>([0]), fairness: .weak(excluding: [Step.ncs])) { member in
                     While(Step.ncs, true) { Goto(Step.cs) }
@@ -52,7 +51,6 @@ struct ScenarioFairnessSelectionModel: Sendable {
     static var spec: TLASpec {
         #spec("ScenarioFairnessSelection") { scope in
             let entered = scope.sharedVar(initial: false)
-            let Entered = Temporal()
             let algorithm = Algorithm(label: "ScenarioFairnessSelection") {
                 Each(Set<Int>([0]), fairness: .weak) { _ in
                     Do(Step.ncs) { Goto(Step.cs) }
@@ -63,7 +61,7 @@ struct ScenarioFairnessSelectionModel: Sendable {
                 }
             }
             algorithm
-            Entered(.eventually(entered))
+            let Entered = Temporal(.eventually(entered))
             let mayWait = FairnessProfile(excluding: [Step.ncs])
             mayWait
             let strict = Validation {}.checking(only: [Entered]).checkingDeadlock(false)
@@ -71,6 +69,31 @@ struct ScenarioFairnessSelectionModel: Sendable {
             let relaxed = Validation {}.usingFairness(mayWait).checking(only: [Entered])
                 .checkingDeadlock(false).expect(Entered, .violated)
             relaxed
+        }
+    }
+}
+
+@TLAModel
+struct WaitingLockModel {
+    enum Step: String, CaseIterable { case grantBob }
+
+    static var spec: TLASpec {
+        #spec { scope in
+            let bobOwns = scope.sharedVar(initial: false)
+            Algorithm("serveWaitingClient") {
+                Each(Set<Int>([0]), fairness: .weak) { _ in
+                    Do(Step.grantBob, when: !bobOwns) {
+                        bobOwns.set(true)
+                        Goto(Step.grantBob)
+                    }
+                }
+            }
+            let eventuallyOwns = Temporal(.eventually(bobOwns))
+            let noGrantAssumption = FairnessProfile(excluding: [Step.grantBob])
+            noGrantAssumption
+            Validation("weakGrant") {}.checking(only: [eventuallyOwns]).checkingDeadlock(false)
+            Validation("noFairness") {}.usingFairness(noGrantAssumption)
+                .checking(only: [eventuallyOwns]).checkingDeadlock(false)
         }
     }
 }

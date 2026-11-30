@@ -4,10 +4,10 @@ import Testing
 struct InvariantInitialStatesTests {
     @Test("initial-state selection rejects foreign and duplicate invariant handles")
     func rejectsInvalidSelections() throws {
-        let owned = Invariant(_name: "Owned")
-        let foreign = Invariant(_name: "Owned")
+        let owned = Invariant("Owned") { true }
+        let foreign = Invariant("Owned") { true }
         let foreignSelection = TLASpec("ForeignSelection") {
-            owned { true }
+            owned
             InitialStates(satisfying: foreign)
         }
         do {
@@ -19,7 +19,7 @@ struct InvariantInitialStatesTests {
         }
 
         let duplicateSelection = TLASpec("DuplicateSelection") {
-            owned { true }
+            owned
             InitialStates(satisfying: owned)
             InitialStates(satisfying: owned)
         }

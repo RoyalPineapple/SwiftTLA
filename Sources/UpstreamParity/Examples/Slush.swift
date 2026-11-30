@@ -94,7 +94,6 @@ package struct SlushModel: Sendable {
             let finished = SlushLoopProcess.mapping { pid in
                 Message.second(Termination.expression(type: MessageKind.termination, pid: pid))
             }
-            let typeInvariant = Invariant("TypeInvariant")
 
             Algorithm("Slush") { scope in
                 let pick = scope.sharedVar(initial: Dictionary<ID, Color>.mapping(over: Node) { _ in NoColor })
@@ -179,7 +178,7 @@ package struct SlushModel: Sendable {
                     }
                 }
 
-                typeInvariant {
+                Invariant("TypeInvariant") {
                     Functions(from: Node, to: colors.inserting(NoColor)).contains(pick)
                     message.allSatisfy { m in
                         finished.contains(m) || (envelopes.contains(m) && colors.contains(m.assuming(Exchange.self).color) &&

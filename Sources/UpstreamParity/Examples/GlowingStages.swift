@@ -55,8 +55,7 @@ package struct GlowingStagesModel: Sendable {
             WeakFairness(cool)
             WeakFairness(extend)
 
-            let TypeOK = Invariant()
-            TypeOK {
+            let TypeOK = Invariant {
                 Set<String>(["Warm", "Hot", "TooHot"]).contains(tee)
                 primer >= 0 && dna >= 0 && template >= 0 && hybrid >= 0 && cycle >= 0
                 Set<String>(["init", "ready", "annealed", "extended", "denatured"]).contains(stage)
@@ -72,8 +71,7 @@ package struct GlowingStagesModel: Sendable {
                 Map(\.template, from: template)
                 Map(\.hybrid, from: hybrid)
             }
-            let primerDepleted = Temporal()
-            primerDepleted(.eventually(primer == 0))
+            Eventually("primerDepleted", primer == 0)
 
             Validation("Upstream") {
                 Bind(DNA, to: 5)

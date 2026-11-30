@@ -36,7 +36,6 @@ package struct PrisonerSingleSwitchModel: Sendable {
                 then: SetExpr<Light>.literal(.off, .on),
                 else: SetExpr<Light>.literal(.off)))
             let visitedPrisoners = scope.sharedVar(tlaName: "has_visited", initial: Set<String>())
-            let Terminating = Temporal()
 
             let visitSwitchRoom = Do(Step.visitSwitchRoom, over: prisoners) { prisoner in
                 If(prisoner == designatedCounter) {
@@ -63,7 +62,7 @@ package struct PrisonerSingleSwitchModel: Sendable {
                     && visitedPrisoners.isSubset(of: prisoners)
             }
             Invariant("VictoryOK") { !announced || visitedPrisoners == prisoners }
-            Terminating(.eventually(announced))
+            Eventually("Terminating", announced)
 
             Validation("prisonerValidation", label: "Prisoner") {
                 Bind(prisoners, to: ["Alice", "Bob", "Eve"])

@@ -13,8 +13,7 @@ struct SetStepMachine {
                 When(seen.contains(1))
                 Assign(seen, to: seen.removing(1))
             }
-            let bounded = Invariant()
-            bounded { seen.isEmpty || seen.contains(1) }
+            Invariant("bounded") { seen.isEmpty || seen.contains(1) }
         }
     }
 }
@@ -30,8 +29,7 @@ struct ArrayStepMachine {
                 When(values.count < 2)
                 Assign(values, to: values.appending(1))
             }
-            let bounded = Invariant()
-            bounded { values.count <= 2 }
+            Invariant("bounded") { values.count <= 2 }
         }
     }
 }
@@ -48,8 +46,7 @@ struct SequenceConcatenationMachine {
                 When(front.count == 1)
                 Assign(front, to: front.concatenating(back))
             }
-            let bounded = Invariant()
-            bounded { front.count <= 3 && back.count == 2 }
+            Invariant("bounded") { front.count <= 3 && back.count == 2 }
         }
     }
 }
@@ -130,8 +127,7 @@ struct FiniteInitialStepMachine {
                 When(phase == 1)
                 Assign(phase, to: 2)
             }
-            let knownPhase = Invariant()
-            knownPhase { phase == 1 || phase == 2 }
+            Invariant("knownPhase") { phase == 1 || phase == 2 }
         }
     }
 }

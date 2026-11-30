@@ -7,53 +7,47 @@ import SwiftTLAMacros
 @TLAModel
 package struct FindHighestModel: Sendable {
     private enum Step: String, CaseIterable {
-        case lb
+        case scanNextValue = "lb"
     }
 
     package static var spec: TLASpec {
         #spec("Highest") { model in
             Extends(.integers)
-            let MaxLength = model.parameter(as: Int.self, in: 3...3)
-            let MaxNat = model.parameter(as: Int.self, in: 4...4)
+            let maxLength = model.parameter(tlaName: "MaxLength", as: Int.self, in: 3...3)
+            let maxNat = model.parameter(tlaName: "MaxNat", as: Int.self, in: 4...4)
             Algorithm("Highest") { scope in
-                let f = scope.sharedVar(initiallyIn: Sequences(
-                    of: IntRange(0, through: MaxNat),
-                    lengths: IntRange(0, through: MaxNat)
+                let values = scope.sharedVar(tlaName: "f", initiallyIn: Sequences(
+                    of: IntRange(0, through: maxNat),
+                    lengths: IntRange(0, through: maxNat)
                 ))
-                let h = scope.sharedVar(initial: -1)
-                let i = scope.sharedVar(initial: 1)
+                let highest = scope.sharedVar(tlaName: "h", initial: -1)
+                let nextIndex = scope.sharedVar(tlaName: "i", initial: 1)
 
-                While(Step.lb, i <= f.count) {
-                    h.set(If(h >= f[i], then: h, else: f[i]))
-                    i += 1
+                While(Step.scanNextValue, nextIndex <= values.count) {
+                    highest.set(If(highest >= values[nextIndex], then: highest, else: values[nextIndex]))
+                    nextIndex += 1
                 }
 
-                StateConstraint(f.count <= MaxLength)
+                StateConstraint(values.count <= maxLength)
                 Invariant("TypeOK") {
-                    f.count <= MaxNat
-                    IntRange(1, through: f.count).allSatisfy { index in
-                        f[index] >= 0 && f[index] <= MaxNat
-                    }
-                    i >= 1 && i <= f.count + 1 && i <= MaxNat
-                    h >= -1 && h <= MaxNat
+                    values.count <= maxNat
+                    values.allSatisfy { value in value >= 0 && value <= maxNat }
+                    nextIndex >= 1 && nextIndex <= values.count + 1 && nextIndex <= maxNat
+                    highest >= -1 && highest <= maxNat
                 }
                 Invariant("InductiveInvariant") {
-                    IntRange(1, through: i - 1).allSatisfy { index in
-                        f[index] <= h
-                    }
+                    values.prefix(length: nextIndex - 1).allSatisfy { value in value <= highest }
                 }
                 Invariant("DoneIndexValue") {
-                    (!Finished()) || i == f.count + 1
+                    (!Finished()) || nextIndex == values.count + 1
                 }
                 Invariant("Correctness") {
-                    (!Finished()) || IntRange(1, through: f.count).allSatisfy { index in
-                        f[index] <= h
-                    }
+                    (!Finished()) || !values.contains { value in value > highest }
                 }
             }
             Validation("MCFindHighest") {
-                Bind(MaxLength, to: 3)
-                Bind(MaxNat, to: 4)
+                Bind(maxLength, to: 3)
+                Bind(maxNat, to: 4)
             }
         }
     }

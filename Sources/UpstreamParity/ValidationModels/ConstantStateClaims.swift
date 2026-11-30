@@ -8,11 +8,6 @@ package struct ConstantStateClaims {
     package static var spec: TLASpec {
         #spec { scope in
             let enabled = scope.parameter(as: Bool.self)
-            let trueInvariant = Invariant()
-            let falseInvariant = Invariant()
-            let initialWitness = Reachable()
-            let absentWitness = Reachable()
-            let configuredWitness = Reachable()
             let Loop = Algorithm(scoped: { algorithm in
                 let value = algorithm.sharedVar(initial: 0)
                 Do(Step.stay) {
@@ -21,11 +16,11 @@ package struct ConstantStateClaims {
                 }
             })
             Loop
-            trueInvariant { true }
-            falseInvariant { false }
-            initialWitness { true }
-            absentWitness { false }
-            configuredWitness { enabled }
+            Invariant("trueInvariant") { true }
+            let falseInvariant = Invariant { false }
+            Reachable("initialWitness") { true }
+            let absentWitness = Reachable { false }
+            let configuredWitness = Reachable { enabled }
             let Enabled = Validation { Bind(enabled, to: true) }
                 .expect(falseInvariant, .violated)
                 .expect(absentWitness, .violated)

@@ -76,6 +76,14 @@ public struct RecordValueMacro: ExtensionMacro, MemberMacro {
         guard let record = declaration.as(StructDeclSyntax.self) else { return [] }
         let access = accessPrefix(for: record, in: context)
         let fields = try recordFields(record).map(\.name)
+        return [try ExtensionDeclSyntax("""
+        extension \(type): SwiftTLA._GeneratedRecordValue {
+            \(raw: formalMembers(fields: fields, access: access))
+        }
+        """)]
+    }
+
+    static func formalMembers(fields: [String], access: String) -> String {
         let defaults = fields.map { "\($0): Self._formalRecordDefault(for: \\Self.`\($0)`)" }.joined(separator: ", ")
         let shapes = fields.map { ".init(name: \(String(reflecting: $0)), shape: Self._formalRecordShape(for: \\Self.`\($0)`))" }.joined(separator: ", ")
         let values = fields.map { ".init(\(String(reflecting: $0)), self.`\($0)`.tlaValue)" }.joined(separator: ", ")
@@ -88,20 +96,18 @@ public struct RecordValueMacro: ExtensionMacro, MemberMacro {
         let fieldNames = fields.map {
             "if keyPath == \\Self.`\($0)` { return \(String(reflecting: $0)) }"
         }.joined(separator: "\n")
-        return [try ExtensionDeclSyntax("""
-        extension \(type): SwiftTLA._GeneratedRecordValue {
-            \(raw: access)static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
-                \(raw: fieldNames)
-                return nil
-            }
-            \(raw: access)static var defaultValue: Self { Self(\(raw: defaults)) }
-            \(raw: access)static var formalValueShape: SwiftTLA.FormalValueShape { .record([\(raw: shapes)]) }
-            \(raw: access)var tlaValue: SwiftTLA.TLAValue { .record(SwiftTLA.TLARecord([\(raw: values)])) }
-            \(raw: access)init?(formalValue: SwiftTLA.TLAValue) {
-                guard \(raw: guards) else { return nil }
-                self.init(\(raw: arguments))
-            }
+        return """
+        \(access)static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
+            \(fieldNames)
+            return nil
         }
-        """)]
+        \(access)static var defaultValue: Self { Self(\(defaults)) }
+        \(access)static var formalValueShape: SwiftTLA.FormalValueShape { .record([\(shapes)]) }
+        \(access)var tlaValue: SwiftTLA.TLAValue { .record(SwiftTLA.TLARecord([\(values)])) }
+        \(access)init?(formalValue: SwiftTLA.TLAValue) {
+            guard \(guards) else { return nil }
+            self.init(\(arguments))
+        }
+        """
     }
 }

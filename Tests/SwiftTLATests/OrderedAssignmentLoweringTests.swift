@@ -2484,15 +2484,13 @@ struct OrderedAssignmentLoweringTests {
     @Test("Generated ordered Int validation retains initial failures and selected checks")
     func orderedIntValidationKeepsInitialOutcomes() throws {
         let specification = #spec("OrderedIntValidationOutput") {
-            let selected = Invariant()
-            let omitted = Invariant()
             let algorithm = Algorithm(scoped: { scope in
                 let value = scope.sharedVar(initial: 1)
                 Do(OrderedAssignmentStep.`switch`) { Assign(value, to: value + 1) }
             })
             algorithm
-            selected { true }
-            omitted { false }
+            let selected = Invariant { true }
+            let omitted = Invariant { false }
             let validation = Validation(label: "Check") {}
                 .checking(only: [selected]).checkingDeadlock(false)
             validation

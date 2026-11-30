@@ -29,8 +29,6 @@ struct ConfiguredSequenceMachine {
     static var spec: TLASpec {
         #spec("ConfiguredSequenceMachine") { scope in
             let maximum = scope.parameter(as: Int.self, in: 0...2)
-            let lengthPreserved = Invariant()
-            let rotationsPreserveLength = Invariant()
             Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: maximum))
             let worker = Algorithm(label: "Worker", scoped: { algorithm in
                 let sequence = algorithm.sharedVar(initiallyIn: ZSequences.sequences(over: Set<Int>([0, 1])))
@@ -38,8 +36,8 @@ struct ConfiguredSequenceMachine {
                 Do(Step.rotate) {
                     Assign(sequence, to: ZSequences.rotation(of: sequence, leftBy: 1))
                 }
-                lengthPreserved { ZSequences.length(of: sequence) == length }
-                rotationsPreserveLength {
+                Invariant("lengthPreserved") { ZSequences.length(of: sequence) == length }
+                Invariant("rotationsPreserveLength") {
                     ForAll(in: ZSequences.rotations(of: sequence)) { rotation in
                         ZSequences.length(of: rotation.seq) == length && rotation.shift >= 0
                     }

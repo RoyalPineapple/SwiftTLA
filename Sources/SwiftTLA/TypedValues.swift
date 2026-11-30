@@ -909,14 +909,22 @@ package func formalSequenceContains(_ sequence: StateExpr, _ element: StateExpr)
     .exists(.setLiteral([element]), sought, .exists(positions, index, match)))
 }
 
-package func formalSequenceQuantifier(_ sequence: StateExpr, parameter: String, predicate: StateExpr, all: Bool) -> StateExpr {
-  let names = sequence.freeVariableNames.union(predicate.freeVariableNames).union([parameter])
+package enum SequenceTraversal { case allSatisfy, contains, map }
+
+package func formalSequenceTraversal(_ operation: SequenceTraversal, _ sequence: StateExpr, parameter: String, body: StateExpr) -> StateExpr {
+  let names = sequence.freeVariableNames.union(body.freeVariableNames).union([parameter])
   let receiver = StateExpr.freshBoundName("__sequence", avoiding: names)
   let index = StateExpr.freshBoundName("__index", avoiding: names)
   let positions = StateExpr.integerRange(.int(1), .tupleLength(.variable(receiver)))
   let element = StateExpr.tupleDynamicAccess(.variable(receiver), .variable(index))
-  let body = StateExpr.letValue(parameter, element, predicate)
-  return .letValue(receiver, sequence, all ? .forAll(positions, index, body) : .exists(positions, index, body))
+  let bound = StateExpr.letValue(parameter, element, body)
+  let result: StateExpr
+  switch operation {
+  case .allSatisfy: result = .forAll(positions, index, bound)
+  case .contains: result = .exists(positions, index, bound)
+  case .map: result = .sequenceFromFunction(.functionLiteral(positions, index, bound))
+  }
+  return .letValue(receiver, sequence, result)
 }
 
 extension TypedExpression where ExpressionValue: FormalSequenceValue {
@@ -926,7 +934,7 @@ extension TypedExpression where ExpressionValue: FormalSequenceValue {
     file: StaticString = #fileID, line: UInt = #line, column: UInt = #column,
     _ predicate: (WithValue<ExpressionValue.Element>) -> Predicate
   ) -> Expr<Bool> {
-    sequenceQuantifier(all: true, parameter: generatedBinderName(file: file, line: line, column: column), predicate)
+    sequenceQuantifier(.allSatisfy, parameter: generatedBinderName(file: file, line: line, column: column), predicate)
   }
 
   /// Searches in sequence order, stopping at the first match.
@@ -935,14 +943,14 @@ extension TypedExpression where ExpressionValue: FormalSequenceValue {
     file: StaticString = #fileID, line: UInt = #line, column: UInt = #column,
     where predicate: (WithValue<ExpressionValue.Element>) -> Predicate
   ) -> Expr<Bool> {
-    sequenceQuantifier(all: false, parameter: generatedBinderName(file: file, line: line, column: column), predicate)
+    sequenceQuantifier(.contains, parameter: generatedBinderName(file: file, line: line, column: column), predicate)
   }
 
   private func sequenceQuantifier<Predicate: TypedExpression<Bool>>(
-    all: Bool, parameter: String, _ predicate: (WithValue<ExpressionValue.Element>) -> Predicate
+    _ operation: SequenceTraversal, parameter: String, _ predicate: (WithValue<ExpressionValue.Element>) -> Predicate
   ) -> Expr<Bool> {
     let element = WithValue<ExpressionValue.Element>(expression: .variable(parameter))
-    return Expr(formalSequenceQuantifier(stateExpr, parameter: parameter, predicate: predicate(element).stateExpr, all: all))
+    return Expr(formalSequenceTraversal(operation, stateExpr, parameter: parameter, body: predicate(element).stateExpr))
   }
 
   @_disfavoredOverload
@@ -1277,6 +1285,26 @@ extension TypedExpression where ExpressionValue: FormalSequenceValue {
 }
 
 extension TypedExpression where ExpressionValue: FormalSequenceValue {
+  /// Transforms every element in sequence order.
+  @_disfavoredOverload
+  public func map<Result: TypedExpression>(
+    file: StaticString = #fileID, line: UInt = #line, column: UInt = #column,
+    _ transform: (WithValue<ExpressionValue.Element>) -> Result
+  ) -> Expr<[Result.ExpressionValue]> {
+    let parameter = generatedBinderName(file: file, line: line, column: column)
+    let element = WithValue<ExpressionValue.Element>(expression: .variable(parameter))
+    return Expr(formalSequenceTraversal(.map, stateExpr, parameter: parameter, body: transform(element).stateExpr))
+  }
+
+  /// Keeps matching elements in sequence order, including duplicates.
+  @_disfavoredOverload
+  public func filter<Predicate: TypedExpression<Bool>>(
+    file: StaticString = #fileID, line: UInt = #line, column: UInt = #column,
+    _ predicate: (WithValue<ExpressionValue.Element>) -> Predicate
+  ) -> Expr<ExpressionValue> {
+    selecting(file: file, line: line, column: column, where: predicate)
+  }
+
   /// Counts matching positions, including repeated values.
   public func count<Predicate: TypedExpression<Bool>>(
     file: StaticString = #fileID, line: UInt = #line, column: UInt = #column,

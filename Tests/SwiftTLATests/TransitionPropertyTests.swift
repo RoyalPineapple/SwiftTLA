@@ -119,8 +119,7 @@ struct TransitionPropertyTests {
         let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         { scope in
             let value = scope.sharedVar(initial: 0)
-            let claim = Temporal()
-            claim(\(condition))
+            Temporal("claim", \(condition))
             let check = Validation(label: "Check") {}
             check
         }

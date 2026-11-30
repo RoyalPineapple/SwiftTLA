@@ -134,8 +134,7 @@ package struct APGermanDataModel: Sendable {
                 chan2[i].data.set(noData)
             }
 
-            let TypeOK = Invariant()
-            TypeOK {
+            let TypeOK = Invariant {
                 cache.keys == nodes && nodes.allSatisfy { i in
                     Set<String>(["I", "S", "E"]).contains(cache[i].state) && payloads.contains(cache[i].data)
                 }
@@ -154,32 +153,26 @@ package struct APGermanDataModel: Sendable {
                 nodes.contains(curPtr) || curPtr == noNode
                 data.contains(memData) && data.contains(auxData)
             }
-            let Coherence = Invariant()
-            Coherence {
+            let Coherence = Invariant {
                 nodes.allSatisfy { i in nodes.allSatisfy { j in
                     i == j || ((cache[i].state != "E" || cache[j].state == "I") &&
                             (cache[i].state != "S" || cache[j].state == "I" || cache[j].state == "S"))
                 } }
             }
-            let DataProp = Invariant()
-            DataProp {
+            let DataProp = Invariant {
                 exGntd || memData == auxData
                 nodes.allSatisfy { i in cache[i].state == "I" || cache[i].data == auxData }
             }
-            let TransactionConsistency = Invariant()
-            TransactionConsistency { (curCmd == "Empty") == (curPtr == noNode) }
-            let DirectoryAccurate = Invariant()
-            DirectoryAccurate {
+            let TransactionConsistency = Invariant { (curCmd == "Empty") == (curPtr == noNode) }
+            let DirectoryAccurate = Invariant {
                 nodes.allSatisfy { i in (cache[i].state != "S" && cache[i].state != "E") || shrSet.contains(i) }
             }
-            let ExclusiveIsolation = Invariant()
-            ExclusiveIsolation {
+            let ExclusiveIsolation = Invariant {
                 nodes.allSatisfy { i in cache[i].state != "E" || (exGntd && nodes.allSatisfy { j in
                     i == j || (cache[j].state == "I" && !grants.contains(chan2[j].cmd) && chan3[j].cmd != "InvAck")
                 }) }
             }
-            let WritebackCarriesLatest = Invariant()
-            WritebackCarriesLatest {
+            let WritebackCarriesLatest = Invariant {
                 nodes.allSatisfy { i in
                     chan3[i].cmd != "InvAck" || curCmd == "Empty" || !exGntd ||
                         (chan3[i].data == auxData && nodes.allSatisfy { j in

@@ -46,7 +46,8 @@ package struct SchedulingAllocatorModel: Sendable {
                 When(clients.allSatisfy { other in alloc[other].intersection(granted).isEmpty })
                 With(positions) { i in
                     When(sched[i] == client)
-                    When(IntRange(1, through: i - 1).allSatisfy { j in unsat[sched[j]].intersection(granted).isEmpty })
+                    let earlierRequests = sched.prefix(length: i - 1).map { queued in unsat[queued] }
+                    When(earlierRequests.allSatisfy { request in request.intersection(granted).isEmpty })
                     sched.set(If(granted == unsat[client], then: sched.removing(at: i), else: sched))
                     alloc[client].set(alloc[client].union(granted))
                     unsat[client].set(unsat[client].subtracting(granted))
@@ -73,8 +74,7 @@ package struct SchedulingAllocatorModel: Sendable {
             WeakFairness(eachOf: [allocate])
             WeakFairness(schedule)
 
-            let typeInvariant = Invariant("TypeInvariant")
-            typeInvariant {
+            let typeInvariant = Invariant("TypeInvariant") {
                 positions.allSatisfy { i in clients.contains(sched[i]) }
                 unsat.keys == clients
                 alloc.keys == clients
@@ -82,14 +82,12 @@ package struct SchedulingAllocatorModel: Sendable {
                     unsat[client].isSubset(of: resources) && alloc[client].isSubset(of: resources)
                 }
             }
-            let mutex = Invariant("ResourceMutex")
-            mutex {
+            let mutex = Invariant("ResourceMutex") {
                 clients.allSatisfy { first in
                     clients.allSatisfy { second in first == second || alloc[first].intersection(alloc[second]).isEmpty }
                 }
             }
-            let allocatorInvariant = Invariant("AllocatorInvariant")
-            allocatorInvariant {
+            let allocatorInvariant = Invariant("AllocatorInvariant") {
                 positions.allSatisfy { i in !unsat[sched[i]].isEmpty }
                 waiting.allSatisfy { client in !unsat[client].isEmpty }
                 positions.allSatisfy { i in
@@ -98,22 +96,19 @@ package struct SchedulingAllocatorModel: Sendable {
                 positions.allSatisfy { i in
                     unsat[sched[i]].allSatisfy { resource in
                         clients.allSatisfy { client in !alloc[client].contains(resource) }
-                            || IntRange(1, through: i - 1).contains { j in
-                                unsat[sched[j]].contains(resource) || alloc[sched[j]].contains(resource)
+                            || sched.prefix(length: i - 1).contains { earlier in
+                                unsat[earlier].contains(resource) || alloc[earlier].contains(resource)
                             }
                             || clients.contains { client in !sched.contains(client) && alloc[client].contains(resource) }
                     }
                 }
             }
-            let ClientsWillReturn = Temporal()
-            ClientsWillReturn(forEach: clients) { client in .leadsTo(unsat[client].isEmpty, alloc[client].isEmpty) }
-            let ClientsWillObtain = Temporal()
-            ClientsWillObtain(forEach: clients) { client in .all([
+            let ClientsWillReturn = Temporal(forEach: clients) { client in .leadsTo(unsat[client].isEmpty, alloc[client].isEmpty) }
+            let ClientsWillObtain = Temporal(forEach: clients) { client in .all([
                 .leadsTo(unsat[client].contains(Resource.r1), alloc[client].contains(Resource.r1)),
                 .leadsTo(unsat[client].contains(Resource.r2), alloc[client].contains(Resource.r2)),
             ]) }
-            let InfOftenSatisfied = Temporal()
-            InfOftenSatisfied(forEach: clients) { client in .alwaysEventually(unsat[client].isEmpty) }
+            let InfOftenSatisfied = Temporal(forEach: clients) { client in .alwaysEventually(unsat[client].isEmpty) }
             let simple = Instance(of: SimpleAllocatorModel.self) {
                 Bind(\.clients, projecting: clients)
                 Bind(\.resources, projecting: resources)

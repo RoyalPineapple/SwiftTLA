@@ -73,8 +73,7 @@ package struct ReadersWritersModel {
             WeakFairness(grantNextRequest)
             WeakFairness(releaseAnyActiveActor)
 
-            let typeOK = Invariant("TypeOK")
-            typeOK {
+            let typeOK = Invariant("TypeOK") {
                 readers.isSubset(of: actors)
                 writers.isSubset(of: actors)
                 requestQueue.allSatisfy { request in
@@ -82,13 +81,11 @@ package struct ReadersWritersModel {
                         && actors.contains(request.actor)
                 }
             }
-            let safety = Invariant("Safety")
-            safety {
+            let safety = Invariant("Safety") {
                 readers.isEmpty || writers.isEmpty
                 writers.count <= 1
             }
-            let Liveness = Temporal()
-            Liveness(forEach: actors) { actor in .all([
+            let Liveness = Temporal(forEach: actors) { actor in .all([
                 .alwaysEventually(readers.contains(actor)), .alwaysEventually(writers.contains(actor)),
                 .alwaysEventually(!readers.contains(actor)), .alwaysEventually(!writers.contains(actor)),
             ]) }

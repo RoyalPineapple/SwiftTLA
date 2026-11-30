@@ -18,55 +18,48 @@ package struct MajorityModel: Sendable {
     package static var spec: TLASpec {
         #spec("Majority") { scope in
             Extends(.integers, .sequences, .finiteSets)
-            let Value = scope.parameter(as: Set<Element>.self,
+            let choices = scope.parameter(tlaName: "Value", as: Set<Element>.self,
                 in: Set<Set<Element>>([Set<Element>([Element.A, Element.B, Element.C])]))
             let bound = scope.parameter(as: Int.self, in: 0...5)
-            Assume(Value.count > 0 && bound >= 0)
-            let seq = scope.sharedVar(initiallyIn: Sequences(of: Value, lengths: IntRange(0, through: bound)))
-            let i = scope.sharedVar(initial: 1)
-            let cand = scope.sharedVar(initiallyIn: Value)
-            let cnt = scope.sharedVar(initial: 0)
+            Assume(choices.count > 0 && bound >= 0)
+            let votes = scope.sharedVar(tlaName: "seq", initiallyIn: Sequences(of: choices, lengths: IntRange(0, through: bound)))
+            let nextVote = scope.sharedVar(tlaName: "i", initial: 1)
+            let candidate = scope.sharedVar(tlaName: "cand", initiallyIn: choices)
+            let balance = scope.sharedVar(tlaName: "cnt", initial: 0)
 
-            Do(Step.next, when: i <= seq.count) {
-                If(cnt == 0) {
-                    cand.set(seq[i])
-                    cnt.set(1)
+            Do(Step.next, when: nextVote <= votes.count) {
+                If(balance == 0) {
+                    candidate.set(votes[nextVote])
+                    balance.set(1)
                 } else: {
-                    If(cand == seq[i]) { cnt += 1 }
-                    else: { cnt.set(cnt - 1) }
+                    If(candidate == votes[nextVote]) { balance += 1 }
+                    else: { balance.set(balance - 1) }
                 }
-                i += 1
+                nextVote += 1
             }
             WeakFairnessNext()
 
             Invariant("TypeOK") {
-                seq.count <= bound && i >= 1 && i <= seq.count + 1 && cnt >= 0
-                    && Value.contains(cand)
-                    && IntRange(1, through: seq.count).allSatisfy { index in
-                        Value.contains(seq[index.expr])
-                    }
+                votes.count <= bound && nextVote >= 1 && nextVote <= votes.count + 1 && balance >= 0
+                    && choices.contains(candidate)
+                    && votes.allSatisfy { vote in choices.contains(vote) }
             }
             Invariant("Correct") {
-                i <= seq.count || Value.allSatisfy { value in
-                    2 * IntRange(1, through: seq.count).filter { index in
-                        seq[index.expr] == value
-                    }.count <= seq.count || value == cand
+                nextVote <= votes.count || choices.allSatisfy { value in
+                    2 * votes.count(where: { $0 == value }) <= votes.count || value == candidate
                 }
             }
-            let candidateOccurrences = IntRange(1, through: i - 1).filter { index in
-                seq[index.expr] == cand
-            }.count
+            let countedVotes = votes.prefix(length: nextVote - 1)
+            let candidateOccurrences = countedVotes.count(where: { $0 == candidate })
             Invariant("Inv") {
-                cnt <= candidateOccurrences
-                    && 2 * (candidateOccurrences - cnt) <= i - 1 - cnt
-                    && Value.allSatisfy { value in
-                        value == cand || 2 * IntRange(1, through: i - 1).filter { index in
-                            seq[index.expr] == value
-                        }.count <= i - 1 - cnt
+                balance <= candidateOccurrences
+                    && 2 * (candidateOccurrences - balance) <= nextVote - 1 - balance
+                    && choices.allSatisfy { value in
+                        value == candidate || 2 * countedVotes.count(where: { $0 == value }) <= nextVote - 1 - balance
                     }
             }
             Validation("MCMajority") {
-                Bind(Value, to: Set<Element>([Element.A, Element.B, Element.C]))
+                Bind(choices, to: Set<Element>([Element.A, Element.B, Element.C]))
                 Bind(bound, to: 5)
             }.checkingDeadlock(false)
         }

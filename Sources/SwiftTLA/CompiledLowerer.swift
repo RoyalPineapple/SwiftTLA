@@ -121,7 +121,7 @@ struct CompiledLowerer {
     }
 
     func bindings(reserving importedNames: Set<String>, operatorReservations: Set<String>,
-        avoiding moduleDeclarations: Set<String>) -> CompiledBindingTable {
+        avoiding moduleDeclarations: Set<String>, aliasingModelValues: Set<String>) -> CompiledBindingTable {
         var names = binderNames
         var operations = operatorNames
         var unavailable = reservedRenderedNames.union(modelValueNames).union(importedNames)
@@ -139,8 +139,10 @@ struct CompiledLowerer {
             unavailable.insert(renamed)
         }
         let parameterIDs = Set(layout.parameters.map(\.binder))
+        let exactParameters = Set(layout.parameters.filter { $0.reference.tlaName != nil }.map(\.binder))
         for (binder, name) in binderNames.sorted(by: { $0.key.ordinal < $1.key.ordinal })
-            where modelValueNames.contains(name) || importedDeclarations.contains(name)
+            where (modelValueNames.contains(name) && !(exactParameters.contains(binder) && aliasingModelValues.contains(name)))
+                || importedDeclarations.contains(name)
                 || (parameterIDs.contains(binder)
                     && (reservedRenderedNames.contains(name) || operatorReservations.contains(name)
                         || tlaDeclarationStem(name) != name)) {
@@ -402,7 +404,8 @@ struct CompiledLowerer {
         }
         let compiledFairness: [CompiledFairnessCondition] = fairness.map { condition in
             .init(scope: condition.scope, isStrong: condition.isStrong, projection: condition.projection,
-                enabledActions: condition.projection.map { predicate($0).enabledActions } ?? [])
+                preserved: condition.preserved, enabledActions: [condition.projection, condition.preserved]
+                    .compactMap { $0 }.reduce(into: Set<ActionID>()) { $0.formUnion(predicate($1).enabledActions) })
         }
         let fairnessProfiles = try lowerFairnessProfiles(spec.fairnessProfiles, base: compiledFairness)
         let stateProperties = statePropertyBodies.map { property in
@@ -492,6 +495,10 @@ struct CompiledLowerer {
         guard names.allSatisfy({ !$0.isEmpty }), Set(names).count == names.count else {
             throw invalid("declarations", "duplicate or empty scenario name")
         }
+        let actionNames = spec.publicActionDeclarations.map(\.reference.name)
+        guard actionNames.allSatisfy({ !$0.isEmpty }), Set(actionNames).count == actionNames.count else {
+            throw invalid("declarations", "duplicate or empty public action expectation name")
+        }
         let profileNames = spec.fairnessProfiles.map(\.name)
         guard profileNames.allSatisfy({ !$0.isEmpty }), Set(profileNames).count == profileNames.count else {
             throw invalid("fairness", "duplicate or empty fairness profile name")
@@ -545,6 +552,11 @@ struct CompiledLowerer {
                 selectedSymmetry = symmetry
             } else {
                 selectedSymmetry = nil
+            }
+            let interactions = scenario.publicActionSelections
+            guard Set(interactions).count == interactions.count,
+                  Set(interactions).isSubset(of: Set(spec.publicActionDeclarations.map(\.reference))) else {
+                throw invalid(scenario.name, "duplicate or foreign public action expectation")
             }
             let selectedReferences = scenario.propertySelections.first
             if let selectedReferences {
@@ -620,7 +632,7 @@ struct CompiledLowerer {
                 }
                 expectations[property.id] = expectation.expected
             }
-            scenarios.append(.init(name: scenario.name, displayLabel: scenario.displayLabel,
+            scenarios.append(.init(publicActionNames: interactions.map(\.name), name: scenario.name, displayLabel: scenario.displayLabel,
                 bindings: bindings, expectations: expectations,
                 deadlockExpectation: scenario.deadlockExpectations.first, checks: checks, checkDeadlock: checkDeadlock,
                 behavior: scenario.behaviorSelections.first ?? .specification,
@@ -939,7 +951,7 @@ struct CompiledLowerer {
             switch statement {
             case .rejected(let diagnostic):
                 throw invalidAuthoredPlusCalStatement(diagnostic.rawValue, at: statementPath)
-            case .when(let expression):
+            case .when(let expression, _):
                 return .when(try lower(expression, at: "\(statementPath).condition", scope: scope))
             case .assert(let expression):
                 return .assert(try lower(expression, at: "\(statementPath).condition", scope: scope))
@@ -1170,7 +1182,9 @@ struct CompiledLowerer {
         case .projected(let condition, let projection):
             let base = try lower(condition, actions: actions, sourceActions: sourceActions, at: path)
             let value = try lower(projection, at: "\(path).projection", scope: rootScope)
-            return .init(scope: base.scope, isStrong: base.isStrong, projection: value)
+            return .init(scope: base.scope, isStrong: base.isStrong, projection: value, preserved: base.preserved)
+        case .weakFairnessNextPreserving(let value):
+            return .init(scope: .next, isStrong: false, preserved: try lower(value, at: "\(path).preserving", scope: rootScope))
         case .weakFairnessNext:
             return .init(scope: .next, isStrong: false)
         case .strongFairnessNext:
@@ -2217,6 +2231,8 @@ struct CompiledLowerer {
                     ))
                 case .unchanged(let target):
                     lowered.append(try .unchanged(assignmentTarget(target, scope: scope, at: "\(taskPath).unchanged")))
+                case .authoredGuard(let condition, let offset):
+                    lowered.append(try .guard_(lower(condition, at: "\(taskPath).guard", scope: scope).recordingArm(offset)))
                 case .guard_(let condition):
                     lowered.append(try .guard_(lower(condition, at: "\(taskPath).guard", scope: scope)))
                 case .existsAction(let name, let set, let body):

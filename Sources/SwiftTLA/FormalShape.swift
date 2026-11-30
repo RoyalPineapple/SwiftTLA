@@ -121,7 +121,9 @@ public indirect enum FormalValueShape: Hashable, Sendable {
         case .integer: return "\(value) \\in Int"
         case .boolean: return "\(value) \\in BOOLEAN"
         case .string: return "\(value) \\in STRING"
-        case .finite(_, let values): return "\(value) \\in {\(values.map(\.description).joined(separator: ", "))}"
+        case .finite(_, let values):
+            let members = try values.map { try renderFinite?(CompiledValue(formal: $0)) ?? $0.description }
+            return "\(value) \\in {\(members.joined(separator: ", "))}"
         case .set(let item):
             let elementType: CompiledValueType?
             if case .set(let element)? = sourceType { elementType = element }

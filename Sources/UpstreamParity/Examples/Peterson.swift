@@ -30,8 +30,7 @@ package struct PetersonModel: ParameterlessGeneratedModel {
     package static var spec: TLASpec {
         #spec("Peterson") {
             Extends(.integers)
-            let TypeOK = Invariant()
-            let Inv = Invariant()
+
             Algorithm("Peterson") { scope in
                 let c = scope.sharedVar(initial: Function<Process, Bool>.literal(
                     (.one, false), (.two, false)
@@ -70,7 +69,7 @@ package struct PetersonModel: ParameterlessGeneratedModel {
                     }
                 }
 
-                TypeOK {
+                let TypeOK = Invariant {
                     Process.all.contains(turn)
                     Process.all.allSatisfy { process in
                         (c[process] == false || c[process] == true)
@@ -79,7 +78,7 @@ package struct PetersonModel: ParameterlessGeneratedModel {
                 }
 
                 let holders = Process.all.filter { process in process.isAt(anyOf: Step.criticalSection, .clearInterestFlag) }
-                Inv {
+                let Inv = Invariant {
                     Process.all.allSatisfy { process in
                         c[process] == process.isAt(anyOf: Step.giveOtherProcessPriority, .awaitPermissionToEnter, .criticalSection, .clearInterestFlag)
                     }
@@ -90,6 +89,8 @@ package struct PetersonModel: ParameterlessGeneratedModel {
                     }
                     holders.count <= 1
                 }
+                Validation("safety", label: "PetersonSafety") {}.checking(only: [TypeOK, Inv])
+                Validation("published", label: "Peterson") {}
             }
             let L = Instance(of: LockModel.self) {}
             let lockPC = Dictionary<Process, String>.mapping(over: Process.all) { process in
@@ -102,8 +103,7 @@ package struct PetersonModel: ParameterlessGeneratedModel {
                 Map(\.lock, from: If(held, then: 0, else: 1))
                 Map(\.pc, projecting: lockPC)
             }
-            Validation("safety", label: "PetersonSafety") {}.checking(only: [TypeOK, Inv])
-            Validation("published", label: "Peterson") {}
+
         }
     }
 }

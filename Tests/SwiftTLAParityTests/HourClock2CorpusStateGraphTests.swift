@@ -17,7 +17,7 @@ struct HourClock2CorpusStateGraphTests {
         for machine in initial {
             let edges = try #require(graph.transitions[machine.snapshot])
             let edge = try #require(edges.first)
-            #expect(edge.action == .HCnxt2)
+            #expect(edge.action == .tick)
             #expect(edge.target.state.hr == machine.state.hr % 12 + 1)
             var dispatched = machine
             try dispatched.send(edge.action)

@@ -15,6 +15,7 @@ let nativeStringValueType = "SwiftTLA._NativeString"
 /// Translates the resolved compiler program into typed Swift expressions.
 /// This object exists only while expanding the macro.
 struct NativeSwiftEmitter {
+    var branchLocations: [Int: String] = [:]
     let model: MacroCompilation
     var program: CompiledProgram { model.program }
     let typeDeclarations: NativeTypeDeclarations
@@ -266,6 +267,7 @@ struct NativeSwiftEmitter {
         case (.set(let values), .set(let element)):
             return "\(try swiftType(type))([\(try values.sorted().map { try literal($0, as: element) }.joined(separator: ", "))])"
         case (.tuple(let values), .array(let element)):
+            if values.isEmpty { return "\(try swiftType(type))()" }
             return "[\(try values.map { try literal($0, as: element) }.joined(separator: ", "))]"
         case (.tuple(let values), .dictionary) where values.isEmpty:
             return "\(try swiftType(type))()"
@@ -787,8 +789,9 @@ struct NativeSwiftEmitter {
             return try booleanExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .ifThenElse:
             return try conditionalExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        case .boundValue, .enabledAction,
-             .assertView, .convert, .equal, .notEqual,
+        case .boundValue, .assertView, .convert:
+            return try referenceExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        case .enabledAction, .equal, .notEqual,
              .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual:
             return try scalarExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .tupleAppend:
@@ -947,6 +950,33 @@ struct NativeSwiftEmitter {
         """
     }
 
+    private mutating func referenceExpression(
+        _ node: CompiledExpression, state: String, substitutions: [BinderID: String],
+        activeFunctions: Set<ResolvedFunctionID>
+    ) throws -> String {
+        switch node.operation {
+        case .boundValue(let id):
+            if state == "nextState.", let binding = successorBindings[id] {
+                return try self.expression(binding.value, state: state, substitutions: binding.substitutions,
+                    activeFunctions: activeFunctions)
+            }
+            let sourceType = nativeBinderTypes[id] ?? program.bindingTypes[id]
+            if let substitution = substitutions[id] {
+                return try projected(substitution, from: sourceType ?? node.resultType, to: node.resultType)
+            }
+            if let parameter = program.layout.parameters.first(where: { $0.binder == id }) {
+                return try projected("configuration.`\(parameter.reference.name)`",
+                    from: sourceType ?? node.resultType, to: node.resultType)
+            }
+            return try projected(binder(id), from: sourceType ?? node.resultType, to: node.resultType)
+        case .convert:
+            return try projected(self.expression(node.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions), from: node.children[0].resultType, to: node.resultType)
+        case .assertView:
+            return try checkedView(self.expression(node.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions), from: node.children[0].resultType, to: node.resultType)
+        default: throw unsupported("reference expression")
+        }
+    }
+
     private mutating func scalarExpression(
         _ id: CompiledExpression, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
@@ -1046,20 +1076,6 @@ struct NativeSwiftEmitter {
             """
         }
         switch expression {
-        case .boundValue(let id):
-            if state == "nextState.", let binding = successorBindings[id] {
-                return try self.expression(binding.value, state: state, substitutions: binding.substitutions,
-                    activeFunctions: activeFunctions)
-            }
-            let sourceType = nativeBinderTypes[id] ?? program.bindingTypes[id]
-            if let substitution = substitutions[id] {
-                return try projected(substitution, from: sourceType ?? node.resultType, to: node.resultType)
-            }
-            if let parameter = program.layout.parameters.first(where: { $0.binder == id }) {
-                return try projected("configuration.`\(parameter.reference.name)`",
-                    from: sourceType ?? node.resultType, to: node.resultType)
-            }
-            return try projected(binder(id), from: sourceType ?? node.resultType, to: node.resultType)
         case .enabledAction(let id):
             guard !state.isEmpty else { throw unsupported("enabledness without a state") }
             let snapshot = state.hasSuffix(".") ? String(state.dropLast()) : state
@@ -1067,10 +1083,6 @@ struct NativeSwiftEmitter {
             let checking = checkingContextName.map { ", checking: &\($0)" } ?? ""
             let selected = node.children.isEmpty ? "" : ", for: \(try emit(0))"
             return "(try Self._isEnabled\(id.ordinal)(in: \(snapshot)\(selected)\(arguments)\(checking)))"
-        case .convert:
-            return try projected(emit(0), from: childType(0), to: node.resultType)
-        case .assertView:
-            return try checkedView(emit(0), from: childType(0), to: node.resultType)
         case .equal:
             if let match = try dictionaryDomainEquality(0) ?? dictionaryDomainEquality(1) { return match }
             if let structural = try nominalEquality(negated: false) { return structural }
@@ -1107,6 +1119,22 @@ struct NativeSwiftEmitter {
         return "(\(try emit(0)) ? \(try emit(1)) : \(try emit(2)))"
     }
 
+    func nominalMembership(domain: String, element: CompiledValueType,
+                           candidate: String, candidateType: CompiledValueType) throws -> String {
+        let order = try crossOrdering(element, candidateType)
+        let reverse = element == candidateType ? "_recordOrder" : try crossOrdering(candidateType, element)
+        return """
+        (try { () throws -> \(nativeBoolType) in
+            let _recordDomain = \(domain)
+            let _recordCandidate = \(candidate)
+            let _recordOrder = \(order)
+            return _recordDomain.contains { _recordMember in
+                !(_recordOrder(_recordMember, _recordCandidate) || (\(reverse))(_recordCandidate, _recordMember))
+            }
+        }())
+        """
+    }
+
     private mutating func membershipExpression(
         _ node: CompiledExpression, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
@@ -1117,19 +1145,8 @@ struct NativeSwiftEmitter {
         if let members = try nominalSetElements(node.children[1], state: state,
             substitutions: substitutions, activeFunctions: activeFunctions) {
             guard case .set(let element) = node.children[1].resultType else { throw unsupported("record membership") }
-            let candidateType = node.children[0].resultType
-            let order = try crossOrdering(element, candidateType)
-            let reverse = element == candidateType ? "_recordOrder" : try crossOrdering(candidateType, element)
-            return """
-            (try { () throws -> \(nativeBoolType) in
-                let _recordDomain = \(members)
-                let _recordCandidate = \(try emit(0))
-                let _recordOrder = \(order)
-                return _recordDomain.contains { _recordMember in
-                    !(_recordOrder(_recordMember, _recordCandidate) || (\(reverse))(_recordCandidate, _recordMember))
-                }
-            }())
-            """
+            return try nominalMembership(domain: members, element: element,
+                candidate: emit(0), candidateType: node.children[0].resultType)
         }
         if hasSymbolicMembership(node.children[1]) {
             let ownsDepth = !hasDepthScope
@@ -1216,6 +1233,40 @@ struct NativeSwiftEmitter {
         return declarations.isEmpty ? body : (declarations + ["return \(body)"]).joined(separator: "\n")
     }
 
+    private mutating func setAlgebraExpression(
+        _ root: CompiledExpression, state: String, substitutions: [BinderID: String],
+        activeFunctions: Set<ResolvedFunctionID>
+    ) throws -> String {
+        func method(_ node: CompiledExpression) -> String? {
+            switch node.operation {
+            case .union: "union"
+            case .intersection: "intersection"
+            case .setDifference: "subtracting"
+            default: nil
+            }
+        }
+        var statements: [String] = []
+        let nested = root.children.contains { method($0) != nil }
+        func operand(_ node: CompiledExpression) throws -> String {
+            let value: String
+            if let operation = method(node), expressionValues[node] == nil {
+                let left = try operand(node.children[0])
+                let right = try operand(node.children[1])
+                value = "(\(left).\(operation)(\(right)))"
+            } else {
+                value = try expression(node, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            }
+            guard nested else { return value }
+            let name = "_setOperand\(statements.count)"
+            statements.append("let \(name): \(try swiftType(node.resultType)) = \(value)")
+            return name
+        }
+        // Keep source grouping and left-to-right evaluation without nesting the generated Swift.
+        let result = try operand(root)
+        guard nested else { return result }
+        return "(try { () throws -> \(try swiftType(root.resultType)) in\n\(statements.joined(separator: "\n"))\nreturn \(result)\n}())"
+    }
+
     private mutating func collectionExpression(
         _ id: CompiledExpression, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
@@ -1286,12 +1337,8 @@ struct NativeSwiftEmitter {
                     activeFunctions: activeFunctions)
             }
             return "(\(try emit(0)).isSubset(of: \(try emit(1))))"
-        case .union:
-            return "(\(try emit(0)).union(\(try emit(1))))"
-        case .intersection:
-            return "(\(try emit(0)).intersection(\(try emit(1))))"
-        case .setDifference:
-            return "(\(try emit(0)).subtracting(\(try emit(1))))"
+        case .union, .intersection, .setDifference:
+            return try setAlgebraExpression(node, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .cardinality: return "(\(try members(0)).count)"
         case .integerRange: return "(try SwiftTLA._NativeMachineOperations.integerRange(\(try emit(0)), \(try emit(1))))"
         case .setFilter(let binding):
@@ -1531,13 +1578,13 @@ struct NativeSwiftEmitter {
     ) throws -> String {
         let type = node.resultType
         switch type {
+        case .array where node.children.isEmpty, .dictionary where node.children.isEmpty:
+            return "\(try swiftType(type))()"
         case .array:
             let elements = try node.children.map { child in
                 try expression(child, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
             }
             return "[\(elements.joined(separator: ", "))]"
-        case .dictionary where node.children.isEmpty:
-            return "\(try swiftType(type))()"
         case .tuple:
             let constructor = try swiftType(type)
             let fields = try node.children.enumerated().map { index, child in
@@ -1845,28 +1892,36 @@ struct NativeSwiftEmitter {
         return array
     }
 
-    /// Recognize the one-based range and element binding emitted by formalSequenceQuantifier.
-    private mutating func arrayQuantifier(
-        receiver: CompiledExpression, binding: BinderID, quantifier: CompiledExpression,
+    /// Recognize the one-based range and element binding emitted by formalSequenceTraversal.
+    private mutating func arrayTraversal(
+        receiver: CompiledExpression, binding: BinderID, traversal: CompiledExpression,
         state: String, substitutions: [BinderID: String], activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String? {
         guard case .array(let elementType) = receiver.resultType else { return nil }
         let index: BinderID
         let method: String
-        switch quantifier.operation {
-        case .forAll(let binding): (index, method) = (binding, "allSatisfy")
-        case .exists(let binding): (index, method) = (binding, "contains")
-        default: return nil
+        let iteration: CompiledExpression
+        if case .sequenceFromFunction = traversal.operation {
+            iteration = traversal.children[0]
+            guard case .functionLiteral(let binding) = iteration.operation else { return nil }
+            (index, method) = (binding, "map")
+        } else {
+            iteration = traversal
+            switch iteration.operation {
+            case .forAll(let binding): (index, method) = (binding, "allSatisfy")
+            case .exists(let binding): (index, method) = (binding, "contains")
+            default: return nil
+            }
         }
-        let range = quantifier.children[0], body = quantifier.children[1]
+        let range = iteration.children[0], body = iteration.children[1]
         guard case .letValue(let element) = body.operation,
               let arrayReference = indexedArray(range, index: index, lookup: body.children[0]),
               arrayReference.operation == .boundValue(binding), arrayReference.resultType == receiver.resultType
         else { return nil }
 
-        // Keep the indexed form if the predicate observes either hidden binder or changes evaluation context.
-        let predicate = body.children[1]
-        var pending = [predicate]
+        // Keep the indexed form if the closure observes either hidden binder or changes evaluation context.
+        let closureBody = body.children[1]
+        var pending = [closureBody]
         while let node = pending.popLast() {
             switch node.operation {
             case .boundValue(let id) where id == binding || id == index: return nil
@@ -1878,8 +1933,8 @@ struct NativeSwiftEmitter {
         let array = try expression(receiver, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         let previous = nativeBinderTypes.updateValue(elementType, forKey: element)
         defer { nativeBinderTypes[element] = previous }
-        let test = try expression(predicate, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        return "(try (\(array)).\(method) { (\(binder(element)): \(try swiftType(elementType))) throws -> \(nativeBoolType) in \(test) })"
+        let result = try expression(closureBody, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        return "(try (\(array)).\(method) { (\(binder(element)): \(try swiftType(elementType))) throws -> \(try swiftType(closureBody.resultType)) in \(result) })"
     }
 
     private mutating func controlExpression(
@@ -1902,7 +1957,7 @@ struct NativeSwiftEmitter {
             body += hasOtherwise ? "return \(try emit(node.children.count - 1))" : "throw NativeMachineEvaluationError.noMatchingCase"
             return "(try { () throws -> \(try swiftType(result)) in\n\(body)\n}())"
         case .letValue(let binding):
-            if let direct = try arrayQuantifier(receiver: node.children[0], binding: binding, quantifier: node.children[1],
+            if let direct = try arrayTraversal(receiver: node.children[0], binding: binding, traversal: node.children[1],
                 state: state, substitutions: substitutions, activeFunctions: activeFunctions) {
                 return direct
             }

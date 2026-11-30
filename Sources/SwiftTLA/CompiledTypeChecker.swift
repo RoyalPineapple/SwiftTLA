@@ -334,7 +334,7 @@ package struct CompiledTypeChecker: Sendable {
                         causedBy: diagnostic)
                 }
             }
-            return CompiledValidationScenario(name: scenario.name, displayLabel: scenario.displayLabel,
+            return CompiledValidationScenario(publicActionNames: scenario.publicActionNames, name: scenario.name, displayLabel: scenario.displayLabel,
                 bindings: values,
                 expectations: scenario.expectations, deadlockExpectation: scenario.deadlockExpectation,
                 checks: scenario.checks, checkDeadlock: scenario.checkDeadlock, behavior: scenario.behavior,
@@ -984,7 +984,7 @@ package struct CompiledTypeChecker: Sendable {
             variables[id] = try CompiledValueType.merge(variables[id] ?? .unknown, checked.resultType)
             return .assign(id, checked)
         case .unchanged(let id): return .unchanged(id)
-        case .guard_(let expression): return .guard_(try checkOperand(expression, expected: .bool))
+        case .guard_(let expression): return .guard_(try checkOperand(expression, expected: .bool).recordingArm(expression.authoredArmOffset))
         case .and(let lhs, let rhs): return .and(try checkAction(lhs), try checkAction(rhs))
         case .or(let lhs, let rhs): return .or(try checkAction(lhs), try checkAction(rhs))
         case .ifElse(let condition, let lhs, let rhs):
@@ -1448,7 +1448,12 @@ package struct CompiledTypeChecker: Sendable {
                         operandFrames.append([:])
                         let asserted = try inputs.types.resolve(shape)
                         let value = expression.children[0]
-                        let hint: CompiledValueType = if case .tupleLiteral = value.operation { asserted } else { .unknown }
+                        let hint: CompiledValueType
+                        if case .tupleLiteral = value.operation {
+                            hint = try inputs.types.declaredView(shape, in: expected) ?? asserted
+                        } else {
+                            hint = .unknown
+                        }
                         pending.append(contentsOf: [
                             .finishAssertView(shape, expected: expected),
                             .discard, .retainOperand(0), .check(value, expected: hint)

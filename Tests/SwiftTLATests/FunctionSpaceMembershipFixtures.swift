@@ -8,12 +8,11 @@ struct ConfiguredFunctionDomainModel {
     static var spec: TLASpec {
         #spec("ConfiguredFunctionDomainModel") { scope in
             let size = scope.parameter(as: Int.self, in: 0...2)
-            let total = Invariant()
             let worker = Algorithm(label: "Worker", scoped: { algorithm in
                 let values = algorithm.sharedVar(initiallyIn: Functions(
                     from: IntRange(0, through: size - 1), to: Set<Int>([0, 1])))
                 Do(Step.keep) { Assign(values, to: values) }
-                total { Functions(from: IntRange(0, through: size - 1), to: Set<Int>([0, 1])).contains(values) }
+                Invariant("total") { Functions(from: IntRange(0, through: size - 1), to: Set<Int>([0, 1])).contains(values) }
             })
             worker
             let empty = Validation(label: "Empty") { Bind(size, to: 0) }

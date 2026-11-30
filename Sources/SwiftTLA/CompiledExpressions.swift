@@ -345,7 +345,7 @@ package indirect enum CompiledActionExpr: Sendable {
         switch self {
         case .assign(let id, let value): return .assign(id, try transform(value))
         case .unchanged(let id): return .unchanged(id)
-        case .guard_(let predicate): return .guard_(try transform(predicate))
+        case .guard_(let predicate): return .guard_(try transform(predicate).recordingArm(predicate.authoredArmOffset))
         case .existsAction(let id, let domain, let body):
             return .existsAction(id, try transform(domain), try body.map(transform))
         case .define(let id, let value, let body):
@@ -522,17 +522,21 @@ package struct CompiledFairnessCondition: Sendable {
     package let scope: Scope
     package let isStrong: Bool
     package let projection: CompiledExpression?
+    package let preserved: CompiledExpression?
     package let enabledActions: Set<ActionID>
 
-    package init(scope: Scope, isStrong: Bool, projection: CompiledExpression? = nil, enabledActions: Set<ActionID> = []) {
+    package init(scope: Scope, isStrong: Bool, projection: CompiledExpression? = nil,
+                 preserved: CompiledExpression? = nil, enabledActions: Set<ActionID> = []) {
         self.scope = scope
         self.isStrong = isStrong
         self.projection = projection
+        self.preserved = preserved
         self.enabledActions = enabledActions
     }
 
     package func map(_ transform: (CompiledExpression) throws -> CompiledExpression) rethrows -> Self {
-        try .init(scope: scope, isStrong: isStrong, projection: projection.map(transform), enabledActions: enabledActions)
+        try .init(scope: scope, isStrong: isStrong, projection: projection.map(transform),
+                  preserved: preserved.map(transform), enabledActions: enabledActions)
     }
 }
 

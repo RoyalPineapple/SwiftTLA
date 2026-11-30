@@ -39,9 +39,9 @@ struct GameOfLifeCorpusConfigurationTests {
         var machine = try GameOfLifeModel.makeMachine(
             .init(grid: grid(vertical)), configuration: scenario.configuration)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        try machine.send(.Next)
+        try machine.send(.advanceGeneration)
         #expect(machine.state.grid == grid(horizontal))
-        try machine.send(.Next)
+        try machine.send(.advanceGeneration)
         #expect(machine.state.grid == grid(vertical))
     }
 }

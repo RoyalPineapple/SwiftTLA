@@ -66,7 +66,7 @@ extension NativeSwiftEmitter {
                 \(body.joined(separator: "\n"))
             }
         }
-        \(includeStoredConfiguration ? "public let configuration: Configuration" : "")
+        \(includeStoredConfiguration ? "public let configuration: Configuration\npublic var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }" : "")
         """)
         try addStructuralIdentity(to: &declarations, fields: parameters.map {
             (name: $0.reference.name, type: program.bindingTypes[$0.binder]!)

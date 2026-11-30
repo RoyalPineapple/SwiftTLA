@@ -449,7 +449,7 @@ package enum StraightLineAssignmentCheck {
                         }
                         guard let name, stateRoots.contains(name) else { return nil }
                         results.append([.init(writes: [name: .prior(name)])])
-                    case .guard_(let predicate):
+                    case .guard_(let predicate), .authoredGuard(let predicate, _):
                         guard let term = boolean(predicate, bindings: bindings) else { return nil }
                         results.append(Delta(writes: [:]).requiring(term, value: true).map { [$0] } ?? [])
                     case .define(let name, let expression, let body):
@@ -519,7 +519,7 @@ package enum StraightLineAssignmentCheck {
                 switch task {
                 case .action(let node):
                     switch node {
-                    case .assign, .unchanged, .guard_:
+                    case .assign, .unchanged, .guard_, .authoredGuard:
                         results.append([[.action(node)]])
                     case .and(let left, let right):
                         pending.append(.conjunction)
@@ -541,7 +541,7 @@ package enum StraightLineAssignmentCheck {
                     let right = results.removeLast()
                     let left = results.removeLast()
                     results.append(left.flatMap { prefix in
-                        if prefix.last == .action(.guard_(.value(.bool(false)))) { return [prefix] }
+                        if case .action(let last) = prefix.last, last.isDisabledGuard { return [prefix] }
                         return right.map { prefix + $0 }
                     })
                 case .alternative:
@@ -1218,7 +1218,7 @@ package enum StraightLineAssignmentCheck {
             case (.assign(let target, _), .assign(let id, _)),
                  (.unchanged(let target), .unchanged(let id)):
                 guard targetID(target) == id else { throw frameMismatch() }
-            case (.guard_, .guard_): break
+            case (.guard_, .guard_), (.authoredGuard, .guard_): break
             case (.existsAction(_, _, let child), .existsAction(_, _, let lowered)),
                  (.define(_, _, let child), .define(_, _, let lowered)):
                 actionPairs.append((child, lowered))
@@ -1254,7 +1254,7 @@ package enum StraightLineAssignmentCheck {
             case .and(let left, let right), .or(let left, let right):
                 pendingSource.append(right)
                 pendingSource.append(left)
-            case .guard_(let predicate):
+            case .guard_(let predicate), .authoredGuard(let predicate, _):
                 guard simple(predicate, reads: &readNames, checkingBodyBinderOrdinals: checkingBodyBinderOrdinals)
                 else { return nil }
             case .assign(.named, let expression), .assign(.programCounter, let expression):
@@ -1402,6 +1402,8 @@ package enum StraightLineAssignmentCheck {
                 case (.or(let left, let right), .or(let compiledLeft, let compiledRight)):
                     pending.append(.pair(right, compiledRight))
                     pending.append(.pair(left, compiledLeft))
+                case (.authoredGuard(let predicate, let offset), .guard_(let value)):
+                    guard offset == value.authoredArmOffset, matching(predicate, value, bindings: bindings) else { throw mismatch() }
                 case (.guard_(let predicate), .guard_(let value)):
                     guard matching(predicate, value, bindings: bindings) else { throw mismatch() }
                 case (.ifElse(let predicate, let yes, let no),

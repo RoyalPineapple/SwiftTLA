@@ -6,10 +6,12 @@ import Foundation
 
 
 final class ParserSession {
+    var locateArm: ((FunctionCallExprSyntax) -> Int?)?
     var sourceModelTypeName: String?
     var symmetryDeclarations: [SymmetrySetDecl] = []
     var symmetryDeclarationOffsets: [Int] = []
     var stateDeclarationOffsets: [String: [Int]] = [:]
+    var authoredActionNames: [String: String] = [:]
     var actionDeclarationOffsets: [String: [Int]] = [:]
     var processDomainOffsets: [Int] = []
     var propertyDeclarationOffsets: [String: [Int]] = [:]
@@ -30,7 +32,12 @@ final class ParserSession {
         return offsets[0]
     }
 
-    func recordActionDeclaration(named name: String, at call: FunctionCallExprSyntax) {
+    func recordActionDeclaration(label: String, procedure: String? = nil, at call: FunctionCallExprSyntax) {
+        let prefix = procedure.map { "procedure.\($0)." } ?? ""
+        let name = prefix + label
+        if let member = call.arguments.first?.expression.as(MemberAccessExprSyntax.self) {
+            authoredActionNames[name] = prefix + member.declName.baseName.sourceIdentifierName
+        }
         actionDeclarationOffsets[name, default: []].append(
             call.positionAfterSkippingLeadingTrivia.utf8Offset)
     }
@@ -323,6 +330,7 @@ final class ParserSession {
     var allowsUnboundValueNames = true
     struct SpecBindings {
         var statementMacros: [String: AlgorithmMacroDefinition] = [:]
+        var publicActions: [String: ParsedPublicAction] = [:]
         var properties: [String: any ModelProperty] = [:]
         var parameters: [String: ActionBinding] = [:]
         var actions: [String: NamedAction] = [:]
@@ -893,7 +901,7 @@ final class ParserSession {
             return nil
         }
         if let sequencePredicate, let sequence = bindings.first {
-            return formalSequenceQuantifier(sequence.domain, parameter: sequence.name, predicate: predicate, all: sequencePredicate == .allSatisfy)
+            return formalSequenceTraversal(sequencePredicate == .allSatisfy ? .allSatisfy : .contains, sequence.domain, parameter: sequence.name, body: predicate)
         }
         for binding in bindings.reversed() {
             predicate = name == "ForAll"
@@ -1596,7 +1604,7 @@ final class ParserSession {
                   let value = decodeTypedFacadeValue(valueSyntax, scope: scope, expectedEnumType: selection.type?.enumerationType)
             else { return nil }
             return .partialFunctionOverriding(base, key: selection.selector, value: value)
-        case "filter", "filtering", "mapping", "flatMapping":
+        case "filter", "filtering", "map", "mapping", "flatMapping":
             guard let closure = collectionClosure(in: call) else {
                 algorithmParseFailure = algorithmParseFailure
                     ?? "\(access.declName.baseName.sourceIdentifierName) requires one typed closure."
@@ -1612,7 +1620,13 @@ final class ParserSession {
                 return nil
             }
             switch access.declName.baseName.sourceIdentifierName {
-            case "filter", "filtering": return .setFilter(base, closure.binder, expression)
+            case "filter":
+                if case .array = baseType { return .sequenceSelect(base, closure.binder, expression) }
+                return .setFilter(base, closure.binder, expression)
+            case "map":
+                guard case .array = baseType else { return nil }
+                return formalSequenceTraversal(.map, base, parameter: closure.binder, body: expression)
+            case "filtering": return .setFilter(base, closure.binder, expression)
             case "flatMapping": return .unionAll(.setMap(expression, closure.binder, base))
             default: return .setMap(expression, closure.binder, base)
             }
@@ -2362,6 +2376,13 @@ final class ParserSession {
                 return typedFacadeValueType(body, scope: bodyScope).map(CompiledValueType.array)
             default: break
             }
+        }
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           member.declName.baseName.sourceIdentifierName == "map",
+           let base = member.base, case .array(let element) = typedFacadeValueType(base, scope: scope),
+           let closure = collectionClosure(in: call) {
+            let bodyScope = scope.extending(binding: closure.sourceName, to: .variable(closure.binder), shape: element)
+            return .array(typedFacadeValueType(closure.body, scope: bodyScope) ?? .unknown)
         }
         if let type = typedFacadeType(call.calledExpression) {
             return typedFacadeValueType(type)
@@ -3448,6 +3469,12 @@ extension ParserSession {
             return name == "WeakFairness" ? .weakFairnessActionGroup(names)
                 : .strongFairnessActionGroup(names)
         }
+        if name == "WeakFairnessNext", arguments.count == 2,
+           arguments[0].label?.text == "on", arguments[1].label?.text == "preserving",
+           let projection = decodeTypedFacadeValue(arguments[0].expression, scope: scope),
+           let preserved = decodeTypedFacadeValue(arguments[1].expression, scope: scope) {
+            return .projected(.weakFairnessNextPreserving(preserved), projection)
+        }
         let offset = hasAction ? 1 : 0
         guard arguments.count == offset || arguments.count == offset + 1 else { return nil }
         let eachAction = hasAction && arguments.first?.label?.text == "each"
@@ -3469,6 +3496,10 @@ extension ParserSession {
         }
         if eachAction, arguments.count > offset { return nil }
         guard arguments.count > offset else { return condition }
+        if name == "WeakFairnessNext", arguments[offset].label?.text == "preserving",
+           let value = decodeTypedFacadeValue(arguments[offset].expression, scope: scope) {
+            return .weakFairnessNextPreserving(value)
+        }
         guard arguments[offset].label?.text == "on",
               let projection = decodeTypedFacadeValue(arguments[offset].expression, scope: scope) else { return nil }
         return .projected(condition, projection)

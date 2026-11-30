@@ -12,10 +12,8 @@ struct DecisiveCounter {
             let value = scope.sharedVar(initial: start)
             Do(Step.advance, when: unbounded || value < 2) { Assign(value, to: value + 1) }
             Do(Step.jump, when: value == 0) { Assign(value, to: 2) }
-            let belowThree = Invariant()
-            belowThree { value < 3 }
-            let nonnegative = Temporal()
-            nonnegative(.always(value >= 0))
+            let belowThree = Invariant { value < 3 }
+            Temporal("nonnegative", .always(value >= 0))
             let infinite = Validation(label: "Infinite") { Bind(start, to: 0); Bind(unbounded, to: true) }
                 .expect(belowThree, .violated)
             infinite
@@ -47,8 +45,7 @@ struct DecisiveConstraintCounter {
                 StateConstraint(value < 2)
             }
             counter
-            let belowTwo = Invariant()
-            belowTwo { value < 2 }
+            let belowTwo = Invariant { value < 2 }
             let boundary = Validation(label: "Boundary") {}.expect(belowTwo, .violated)
             boundary
         }

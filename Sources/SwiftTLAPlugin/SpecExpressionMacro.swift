@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import Foundation
 import SwiftDiagnostics
 import SwiftTLA
@@ -127,9 +128,13 @@ public struct SpecExpressionMacro: ExpressionMacro {
 
 }
 
+let completePropertyConstructors: Set<String> = [
+    "Invariant", "Reachable", "Always", "Eventually", "AlwaysEventually", "EventuallyAlways", "LeadsTo", "Temporal"
+]
+
 /// Expand completed top-level declarations into result-builder components. Keep the original
 /// binding token for diagnostics and lexical receipts. An explicit registration keeps its position.
-func specBuilderItems(in closure: ClosureExprSyntax) -> [(syntax: CodeBlockItemSyntax, binding: TokenSyntax?)] {
+func specBuilderItems(in closure: ClosureExprSyntax, algorithm: Bool = false) -> [(syntax: CodeBlockItemSyntax, binding: TokenSyntax?)] {
     let explicit = Set(closure.statements.compactMap { item -> String? in
         item.item.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName
     })
@@ -142,9 +147,10 @@ func specBuilderItems(in closure: ClosureExprSyntax) -> [(syntax: CodeBlockItemS
             guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
                   !explicit.contains(identifier.sourceIdentifierName),
                   let call = binding.initializer?.value.as(FunctionCallExprSyntax.self) else { continue }
+            if algorithm, !parser.isCompletePropertyDeclaration(call) && parser.validationRoot(call) == nil { continue }
             switch parser.compilerGrammarName(in: call.calledExpression) {
-            case "Do", "Algorithm", "Refinement", "Instance", "FairnessProfile", "Symmetry": break
-            case "Invariant" where call.trailingClosure != nil: break
+            case "Do", "Algorithm", "Refinement", "Instance", "FairnessProfile", "Symmetry", "Expect": break
+            case _ where parser.isCompletePropertyDeclaration(call): break
             default: guard parser.validationRoot(call) != nil else { continue }
             }
             let reference = DeclReferenceExprSyntax(baseName: identifier.trimmed)
@@ -156,6 +162,7 @@ func specBuilderItems(in closure: ClosureExprSyntax) -> [(syntax: CodeBlockItemS
 }
 
 private final class DSLRewriter: SyntaxRewriter {
+    private let parser = ParserSession()
     private let context: any MacroExpansionContext
     private let parameterScope: String?
     private static let helperNames: Set<String> = [
@@ -245,13 +252,16 @@ private final class DSLRewriter: SyntaxRewriter {
                 binding.initializer?.value = ExprSyntax(boundCall)
                 return binding
             }
-            if constructor == "Invariant", call.arguments.isEmpty, call.trailingClosure != nil {
+            if let constructor, (constructor == "Expect" || completePropertyConstructors.contains(constructor)),
+               !parser.isMissingPropertyCondition(call),
+               call.arguments.first?.expression.is(StringLiteralExprSyntax.self) != true || call.arguments.first?.label != nil {
                 guard node.bindingSpecifier.text == "let" else {
                     context.diagnose(Diagnostic(node: Syntax(source), message: PropertyBindingDiagnostic()))
                     return binding
                 }
                 call.leftParen = .leftParenToken()
-                call.arguments = [LabeledExprSyntax(expression: StringLiteralExprSyntax(content: name))]
+                call.arguments = LabeledExprListSyntax([LabeledExprSyntax(expression: StringLiteralExprSyntax(content: name),
+                    trailingComma: call.arguments.isEmpty ? nil : .commaToken())] + Array(call.arguments))
                 call.rightParen = .rightParenToken()
                 binding.initializer?.value = ExprSyntax(call)
                 return binding
@@ -270,29 +280,6 @@ private final class DSLRewriter: SyntaxRewriter {
                 let argument = LabeledExprSyntax(label: .identifier("_name"), colon: .colonToken(),
                     expression: StringLiteralExprSyntax(content: name), trailingComma: .commaToken())
                 call.arguments = LabeledExprListSyntax([argument] + Array(call.arguments))
-                binding.initializer?.value = ExprSyntax(call)
-                return binding
-            }
-            if let constructor,
-               ["Invariant", "Reachable", "Always", "Eventually", "AlwaysEventually", "EventuallyAlways", "LeadsTo", "Temporal"].contains(constructor),
-               call.arguments.allSatisfy({ $0.label?.text == "label" }), call.trailingClosure == nil {
-                if !call.arguments.isEmpty {
-                    guard call.arguments.count == 1,
-                          let label = call.arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-                          !label.isEmpty else {
-                        context.diagnose(Diagnostic(node: Syntax(source), message: PropertyLabelDiagnostic()))
-                        return binding
-                    }
-                }
-                guard node.bindingSpecifier.text == "let" else {
-                    context.diagnose(Diagnostic(node: Syntax(source), message: PropertyBindingDiagnostic()))
-                    return binding
-                }
-                var arguments = Array(call.arguments)
-                if !arguments.isEmpty { arguments[arguments.count - 1].trailingComma = .commaToken() }
-                arguments.append(LabeledExprSyntax(label: .identifier("_name"), colon: .colonToken(),
-                    expression: StringLiteralExprSyntax(content: name)))
-                call.arguments = LabeledExprListSyntax(arguments)
                 binding.initializer?.value = ExprSyntax(call)
                 return binding
             }
@@ -345,7 +332,27 @@ private final class DSLRewriter: SyntaxRewriter {
                 context.diagnose(Diagnostic(node: error.node, message: error))
             }
         }
+        if let kind = parser.compilerGrammarName(in: node.calledExpression),
+           completePropertyConstructors.contains(kind) {
+            let labels = node.arguments.filter { $0.label?.text == "label" }
+            if !labels.isEmpty && (labels.count != 1 || labels.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue?.isEmpty != false) {
+                context.diagnose(Diagnostic(node: Syntax(node), message: PropertyLabelDiagnostic()))
+            }
+        }
         var visited = super.visit(node).as(FunctionCallExprSyntax.self) ?? node
+        if ["Algorithm", "Each", "Process"].contains(parser.compilerGrammarName(in: node.calledExpression) ?? ""),
+           let original = ModelSpecificationSyntax.algorithmBody(node) {
+            let items = specBuilderItems(in: original, algorithm: true)
+            if items.count != original.statements.count, var body = ModelSpecificationSyntax.algorithmBody(visited) {
+                var statements = body.statements.makeIterator()
+                body.statements = CodeBlockItemListSyntax(items.map { $0.binding == nil ? statements.next()! : $0.syntax })
+                if visited.trailingClosure != nil {
+                    visited.trailingClosure = body
+                } else if let index = visited.arguments.firstIndex(where: { $0.label?.text == "scoped" }) {
+                    visited.arguments[index].expression = ExprSyntax(body)
+                }
+            }
+        }
         if let name = helperName(in: node), name == "Bind" || name == "Map",
            visited.arguments.contains(where: { $0.label?.text == "_fieldName" }) == false,
            let keyPath = node.arguments.first?.expression.as(KeyPathExprSyntax.self),

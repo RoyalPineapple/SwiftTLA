@@ -61,7 +61,7 @@ struct UpstreamParityTests {
                 try ChannelModel.makeMachine(.init(chan: .init(ack: 1, rdy: 0, val: datum)),
                     configuration: configuration)
             }
-            let actions = configuration.Data.map { ChannelModel.Action.Send(d: $0) } + [.Rcv]
+            let actions = configuration.Data.map { ChannelModel.Action.send(d: $0) } + [.receive]
             var states: Set<ChannelModel.Snapshot> = []
             var edges: Set<Edge> = []
             while let machine = pending.popLast() {
@@ -123,7 +123,7 @@ struct UpstreamParityTests {
             }
             var states: Set<AsynchInterfaceModel.Snapshot> = []
             var edges: Set<Edge> = []
-            let actions: [AsynchInterfaceModel.Action] = [.Send, .Rcv]
+            let actions: [AsynchInterfaceModel.Action] = [.send, .receive]
             while let machine = pending.popLast() {
                 guard states.insert(machine.snapshot).inserted else { continue }
                 try #require(states.count <= 4 * count)
@@ -307,8 +307,9 @@ struct UpstreamParityTests {
 
     @Test("Parallel Reachable bounded source port checks its generated machine")
     func parallelReachableBoundedPort() throws {
+        let scenario = try #require(ParallelReachableModel.validationScenarios().first)
         let graph = try ReachabilityGraph(
-            initialMachines: ParallelReachableModel.initialMachines(),
+            initialMachines: scenario.initialMachines(),
             maximumStates: Example.parallelReachable.maximumStateLimit
         )
         #expect(graph.transitions.count == Example.parallelReachable.expectedDistinct)

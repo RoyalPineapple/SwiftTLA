@@ -46,23 +46,18 @@ package struct CoffeeCanModel: Sendable {
             let Termination = Do(Step.termination, when: beanCount == 1) { Skip() }
             WeakFairnessNext()
 
-            let typeInvariant = Invariant("TypeInvariant")
-            typeInvariant {
+            let typeInvariant = Invariant("TypeInvariant") {
                 can.black >= 0 && can.black <= MaxBeanCount
                     && can.white >= 0 && can.white <= MaxBeanCount
             }
-            let MonotonicDecrease = Temporal()
-            let EventuallyTerminates = Temporal()
-            let LoopInvariant = Temporal()
-            let TerminationHypothesis = Temporal()
-            MonotonicDecrease(.alwaysStep(on: can) { before, after in
+            Temporal("MonotonicDecrease", .alwaysStep(on: can) { before, after in
                 after.black + after.white < before.black + before.white
             })
-            EventuallyTerminates(.eventually(Termination.enabled))
-            LoopInvariant(.alwaysStep(on: can) { before, after in
+            Eventually("EventuallyTerminates", Termination.enabled)
+            Temporal("LoopInvariant", .alwaysStep(on: can) { before, after in
                 (before.white % 2 == 0) == (after.white % 2 == 0)
             })
-            TerminationHypothesis(.conditional(can.white % 2 == 0,
+            Temporal("TerminationHypothesis", .conditional(can.white % 2 == 0,
                 then: .eventually(can.black == 1 && can.white == 0),
                 else: .eventually(can.black == 0 && can.white == 1)))
 

@@ -39,7 +39,7 @@ package struct CompiledBehavior: Sendable {
                 let bindings = try scenario.bindings.mapValues(transform)
                 let view = try scenario.view.map(transform)
                 let postcondition = try scenario.postcondition.map(transform)
-                return .init(name: scenario.name, displayLabel: scenario.displayLabel,
+                return .init(publicActionNames: scenario.publicActionNames, name: scenario.name, displayLabel: scenario.displayLabel,
                     bindings: bindings, expectations: scenario.expectations,
                     deadlockExpectation: scenario.deadlockExpectation,
                     checks: scenario.checks, checkDeadlock: scenario.checkDeadlock,
@@ -84,6 +84,7 @@ package struct CompiledFairnessProfile: Sendable {
 }
 
 package struct CompiledValidationScenario: Sendable {
+    package let publicActionNames: [String]
     package let name: String
     package let displayLabel: String?
     package let bindings: [BinderID: CompiledExpression]

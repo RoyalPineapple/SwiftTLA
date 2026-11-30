@@ -15,11 +15,10 @@ private struct IdentitySensitiveSymmetryModel {
         #spec {
             let members = Symmetry(Set(Member.all))
             members
-            let staysA = Invariant()
             let algorithm = Algorithm(scoped: { scope in
                 let member = scope.sharedVar(initial: Member.a)
                 Do(Step.advance) { Assign(member, to: Member.b) }
-                staysA { member == Member.a }
+                Invariant("staysA") { member == Member.a }
             })
             algorithm
         }

@@ -74,6 +74,9 @@ public struct CameraWorkflow {
                 }
                 Invariant("validPhase") { phase == Phase.starting || phase == Phase.live || phase == Phase.recording || phase == Phase.stopping || phase == Phase.playing }
             }
+            let recordBeforeReady = Expect(sending: .record, from: .init(phase: .starting),
+                                           toFailWith: .noMatchingSuccessor)
+            Validation("cameraStart") {}.checking(only: [recordBeforeReady])
         }
     }
 }

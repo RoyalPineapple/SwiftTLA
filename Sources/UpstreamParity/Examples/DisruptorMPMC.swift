@@ -85,7 +85,7 @@ package struct DisruptorMPMCModel: Sendable {
                 When(pc[reader] == "Advance" && FormalCall(as: Bool.self, "IsPublished", sequence))
                 pc[reader].set("Access")
                 ringBuffer.readers[slotIndex].insert(reader)
-                consumed[reader].set(consumed[reader].appending(ringBuffer.slots[slotIndex].assuming(Int.self)))
+                consumed[reader].append(ringBuffer.slots[slotIndex].assuming(Int.self))
             }
             let endRead = Do(Step.endRead, over: readers) { reader in
                 let sequence = read[reader] + 1
@@ -98,14 +98,12 @@ package struct DisruptorMPMCModel: Sendable {
             WeakFairness(each: beginRead)
             WeakFairness(each: endRead)
             Constraint(nextSequence <= maxPublished)
-            let NoDataRaces = Invariant()
-            NoDataRaces {
+            let NoDataRaces = Invariant {
                 indices.allSatisfy { i in
                     (ringBuffer.readers[i].isEmpty || ringBuffer.writers[i].isEmpty) && ringBuffer.writers[i].count <= 1
                 }
             }
-            let TypeOk = Invariant()
-            TypeOk {
+            let TypeOk = Invariant {
                 ringBuffer.slots.keys == indices && ringBuffer.readers.keys == indices && ringBuffer.writers.keys == indices
                 indices.allSatisfy { i in
                     (ringBuffer.slots[i] == Slot.second(emptySlot) || Int.all.contains(ringBuffer.slots[i].assuming(Int.self))) &&
@@ -115,8 +113,8 @@ package struct DisruptorMPMCModel: Sendable {
                 Functions(from: indices, to: Bool.all).contains(published)
                 Functions(from: readers, to: Int.all).contains(read)
                 Functions(from: threads, to: Set<String>(["Advance", "Access"])).contains(pc)
-                consumed.keys == readers && readers.allSatisfy { r in
-                    IntRange(1, through: consumed[r].count).allSatisfy { i in consumed[r][i] >= 0 }
+                consumed.keys == readers && readers.allSatisfy { reader in
+                    consumed[reader].allSatisfy { sequence in sequence >= 0 }
                 }
             }
             let subjects = readers.flatMapping { r in IntRange(0, through: maxPublished - 1).mapping { i in
@@ -132,8 +130,7 @@ package struct DisruptorMPMCModel: Sendable {
                         && FormalCall(as: Bool.self, "IsPublished", claimedSequence[writer])
                 }
             }
-            let Liveliness = Temporal()
-            Liveliness(forEach: subjects) { pair in
+            Temporal("Liveliness", forEach: subjects) { pair in
                 .eventuallyAlways(pair.sequence > availableSequence || (consumed[pair.reader].count >= pair.sequence + 1 &&
                     consumed[pair.reader][pair.sequence + 1] == pair.sequence))
             }

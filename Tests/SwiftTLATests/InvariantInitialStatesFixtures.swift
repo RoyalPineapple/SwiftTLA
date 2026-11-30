@@ -7,7 +7,7 @@ struct InvariantInitialStatesModel: Sendable {
 
     static var spec: TLASpec {
         #spec("InvariantInitialStates") {
-            let AllowedInitial = Invariant()
+
             let invariantInitialStates = Algorithm(label: "InvariantInitialStates", scoped: { scope in
                 let value = scope.sharedVar(initiallyIn: 0...1)
                 Each(Set<Int>([1, 2]), scoped: { (_: ProcessIdentifier<Int>, scope: ProcessScope) in
@@ -15,10 +15,11 @@ struct InvariantInitialStatesModel: Sendable {
                     Do(Step.idle) { Assign(choice, to: choice) }
                     Do(Step.active) { Assign(choice, to: choice) }
                 })
-                AllowedInitial { value == 1 && At(Step.active, Expr<Int>(1)) }
+                let AllowedInitial = Invariant { value == 1 && At(Step.active, Expr<Int>(1)) }
+                InitialStates(satisfying: AllowedInitial)
             })
             invariantInitialStates
-            InitialStates(satisfying: AllowedInitial)
+
         }
     }
 }

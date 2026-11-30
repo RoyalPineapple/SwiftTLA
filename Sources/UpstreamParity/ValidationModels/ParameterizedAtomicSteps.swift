@@ -11,7 +11,6 @@ package struct ParameterizedAtomicSteps: Sendable {
                 in: Set<Set<Int>>([Set<Int>([]), Set<Int>([0]), Set<Int>([0, 1])]))
             let value = scope.sharedVar(initial: 0)
             let copied = scope.sharedVar(initial: 0)
-            let ordered = Invariant()
             Do(Step.select, over: members) { member in
                 Assign(value, to: member)
                 Assign(copied, to: value)
@@ -23,7 +22,7 @@ package struct ParameterizedAtomicSteps: Sendable {
                 Assign(copied, to: value)
                 Assert(copied == destination)
             }
-            ordered { value == copied && value >= 0 && value <= 1 }
+            Invariant("ordered") { value == copied && value >= 0 && value <= 1 }
             let Empty = Validation { Bind(members, to: Set<Int>([])) }.expectDeadlock(.violated)
             Empty
             let One = Validation { Bind(members, to: Set<Int>([0])) }

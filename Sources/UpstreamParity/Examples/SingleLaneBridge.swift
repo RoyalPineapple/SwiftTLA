@@ -55,8 +55,6 @@ package struct SingleLaneBridgeModel: Sendable {
                 })
             let WaitingBeforeBridge = scope.sharedVar(initial: Array<Car>([]))
             let CarsInBridge = Cars.filter { car in Bridge.contains(Location[car]) }
-            let CarsInBridgeExitBridge = Temporal()
-            let CarsEnterBridge = Temporal()
 
             let moveOutside = Do(Step.moveOutsideBridge, over: Cars) { car in
                 let next = If(CarsRight.contains(car),
@@ -102,8 +100,7 @@ package struct SingleLaneBridgeModel: Sendable {
             WeakFairness(each: moveInside)
             WeakFairness(enterBridge)
 
-            let invariants = Invariant("Invariants")
-            invariants {
+            let invariants = Invariant("Invariants") {
                 Cars.allSatisfy { first in
                     Cars.allSatisfy { second in
                         !(Bridge.contains(Location[first])
@@ -122,13 +119,13 @@ package struct SingleLaneBridgeModel: Sendable {
                     && WaitingBeforeBridge.count <= Cars.count
             }
 
-            CarsInBridgeExitBridge(.all([
+            let CarsInBridgeExitBridge = Temporal(.all([
                 Bridge.contains(Location[Car.rightOne]).leadsTo(!Bridge.contains(Location[Car.rightOne])),
                 Bridge.contains(Location[Car.rightTwo]).leadsTo(!Bridge.contains(Location[Car.rightTwo])),
                 Bridge.contains(Location[Car.leftOne]).leadsTo(!Bridge.contains(Location[Car.leftOne])),
                 Bridge.contains(Location[Car.leftTwo]).leadsTo(!Bridge.contains(Location[Car.leftTwo])),
             ]))
-            CarsEnterBridge(.all([
+            let CarsEnterBridge = Temporal(.all([
                 (!Bridge.contains(Location[Car.rightOne])).leadsTo(Bridge.contains(Location[Car.rightOne])),
                 (!Bridge.contains(Location[Car.rightTwo])).leadsTo(Bridge.contains(Location[Car.rightTwo])),
                 (!Bridge.contains(Location[Car.leftOne])).leadsTo(Bridge.contains(Location[Car.leftOne])),

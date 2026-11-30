@@ -29,10 +29,9 @@ struct ScopedInvariantTests {
 
     @Test("missing, duplicate, and bare forward definitions are rejected", arguments: 0..<3)
     func rejectsInvalidRegistration(variant: Int) throws {
-        let registration = ["", "safe { true }\nsafe { false }", "safe"][variant]
+        let registration = ["", "let safe = Invariant { true }\nsafe\nsafe", "let safe = Invariant()"][variant]
         let parsed = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         {
-            let safe = Invariant()
             \(registration)
             let check = Validation(label: "Check") {}.checking(only: [safe])
             check
@@ -43,12 +42,10 @@ struct ScopedInvariantTests {
 
     @Test("a handle names its declaration and survives direct builder registration")
     func registersSameReference() throws {
-        let handle = Invariant(_name: "safe")
-        let predicate = handle { true }
-        #expect(handle.reference == predicate.reference)
-        #expect(predicate.name == "safe")
+        let handle = Invariant("safe") { true }
+        #expect(handle.name == "safe")
         let spec = TLASpec("Direct") {
-            predicate
+            handle
             Validation("Check") {}.checking(only: [handle])
         }
         let compiled = try spec.compile()

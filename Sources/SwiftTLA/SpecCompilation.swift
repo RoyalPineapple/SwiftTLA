@@ -262,6 +262,7 @@ struct CompiledModuleMetadata: Sendable {
     let constants: [ConstantDecl]
     let formalParameters: [FormalModuleParameter]
     var modelValueNames: Set<String>
+    let modelValueSymbols: [String: String]
     let extendsModules: [StandardModule]
     var imports: [String]
     let symmetrySets: [SymmetrySet]
@@ -273,11 +274,13 @@ struct CompiledModuleMetadata: Sendable {
 
     func constantDeclaration(including additionalNames: [String]) -> String? {
         let formalConstants = formalParameters.filter { $0.kind == .constant }.map(\.name)
-        let names = Set(constants.map(\.name) + formalConstants + additionalNames).union(modelValueNames).sorted()
+        let symbols = modelValueNames.map { modelValueSymbols[$0] ?? $0 }
+        let names = Set(constants.map(\.name) + formalConstants + additionalNames).union(symbols).sorted()
         return names.isEmpty ? nil : "CONSTANTS \(names.joined(separator: ", "))"
     }
 
-    init(source: TLASpec, modelValueNames: Set<String>, reserving names: Set<String>) {
+    init(source: TLASpec, modelValueNames: Set<String>, reserving names: Set<String>,
+        aliasingModelValues: Set<String>) {
         self.modelValueNames = modelValueNames
         name = source.name
         var occupied = names.union(source.constants.map(\.name))
@@ -290,6 +293,14 @@ struct CompiledModuleMetadata: Sendable {
             occupied.insert(name)
             return .init(name, constant.value)
         }
+        var symbols: [String: String] = [:]
+        occupied.formUnion(modelValueNames)
+        for name in aliasingModelValues.sorted() {
+            let symbol = StateExpr.freshBoundName("\(name)__modelValue", avoiding: occupied)
+            symbols[name] = symbol
+            occupied.insert(symbol)
+        }
+        modelValueSymbols = symbols
         formalParameters = source.formalParameters
         extendsModules = source.extendsModules
         imports = source.imports.map(\.name)
@@ -491,10 +502,11 @@ public struct CompiledSpecification: Sendable {
         )
         try renderedBundle.validateDeclaredClosure()
         let renderer = CompiledTLARenderer(moduleName: rootModule.moduleName,
-            reservedNames: metadata.modelValueNames.union(metadata.constants.map(\.name)).union(metadata.formalParameters.map(\.name)),
+            reservedNames: metadata.modelValueNames.union(metadata.modelValueSymbols.values)
+                .union(metadata.constants.map(\.name)).union(metadata.formalParameters.map(\.name)),
             layout: module.layout, bindings: module.bindings,
             operators: module.semantics.operators, actions: module.semantics.behavior.actions, functions: [], moduleNames: moduleNames,
-            parameterDomains: module.semantics.behavior.parameterDomains)
+            parameterDomains: module.semantics.behavior.parameterDomains, modelValueSymbols: metadata.modelValueSymbols)
         let algorithm = try module.authoredAlgorithm.map { authored in
             try metadata.authoredPlusCalModule(
                 algorithm: authored.plan, declarationOrder: authored.declarations,
@@ -531,6 +543,7 @@ public struct CompiledSpecification: Sendable {
 
 /// Verification output rendered once and reusable by exporters and TLC checks.
 public struct RenderedSpecification: Sendable {
+    public private(set) var unevaluatedPublicActions: [String] = []
     public let tlaBundle: TLAModuleBundle
     fileprivate let configuration: TLCConfiguration
     private let constantValues: [ConstantDecl]
@@ -713,7 +726,8 @@ public struct RenderedSpecification: Sendable {
             temporalObligations: _generatedTemporalObligations)
     }
 
-    private static func renamingModelValues(_ value: TLAValue, names: [String: String]) -> TLAValue {
+    static func renamingModelValues(_ value: TLAValue, names: [String: String]) -> TLAValue {
+        guard !names.isEmpty else { return value }
         switch value {
         case .constant(let name): return .constant(names[name] ?? name)
         case .set(let values): return .set(Set(values.map { renamingModelValues($0, names: names) }))
@@ -1019,7 +1033,7 @@ public struct RenderedSpecification: Sendable {
     /// Converts model-owned check identities at the formal export boundary.
     public func selectingChecks<Property: Hashable & Sendable>(_ checks: ModelChecks<Property>, formalPropertyNames: [Property: String],
         behavior: ModelBehavior? = nil, symmetry: String? = nil, fairnessProfile: String? = nil,
-        view: String? = nil, postcondition: String? = nil) throws -> Self {
+        view: String? = nil, postcondition: String? = nil, unevaluatedPublicActions: [String] = []) throws -> Self {
         let names = try Set(checks.properties.map { property in
             guard let name = formalPropertyNames[property] else {
                 throw CompilationDiagnostic(code: .unknownReference, stage: .rendering, path: "check selection",
@@ -1075,7 +1089,7 @@ public struct RenderedSpecification: Sendable {
         } else {
             selectedPlusCal = try renderedPlusCalModuleBundle.map { try selectedBundle($0, using: selected) }
         }
-        return try .init(tlaBundle: bundle(tlaBundle, using: selected), configuration: selected,
+        var result = try Self(tlaBundle: bundle(tlaBundle, using: selected), configuration: selected,
             constantValues: constantValues, parameterNames: parameterNames,
             configurationNamespaceSources: configurationNamespaceSources,
             configurationDefinitionNames: configurationDefinitionNames, refinementBundle: refinementBundle,
@@ -1085,6 +1099,8 @@ public struct RenderedSpecification: Sendable {
             renderedPlusCalProfiles: renderedPlusCalProfiles,
             fairnessProfileOperators: fairnessProfileOperators,
             temporalObligations: temporalObligations.filter { names.contains($0.key) })
+        result.unevaluatedPublicActions = unevaluatedPublicActions
+        return result
     }
 
     /// Selects declared checks for an independent validation pass without rendering the model again.
@@ -1596,8 +1612,13 @@ public extension TLASpec {
             if let postcondition = scenario.postconditionName { operatorReservations.insert(postcondition) }
         }
         operatorReservations.formUnion(knownModelValues)
+        // A requested parameter name owns the TLA symbol. The model value keeps
+        // its name in data and gets a separate declaration for use in expressions.
+        let aliasedModelValues = lowerer.modelValueNames.intersection(layout.parameters.compactMap {
+            $0.reference.tlaName
+        }).subtracting(knownModelValues)
         let bindings = lowerer.bindings(reserving: importedNames.union(knownModelValues), operatorReservations: operatorReservations,
-            avoiding: moduleDeclarations)
+            avoiding: moduleDeclarations, aliasingModelValues: aliasedModelValues)
         var occupied = renderedDeclarationNames(includingActions: false, includingVariables: false, includingProperties: false)
             .union(importedNames)
             .union(tlaPredefinedIdentifierNames)
@@ -1682,7 +1703,8 @@ public extension TLASpec {
             .union(authoredAlgorithm == nil ? [] : ["Terminating"])
         return CompiledModule(
             metadata: .init(source: self, modelValueNames: lowerer.modelValueNames,
-                reserving: constantReservations), layout: layout, bindings: resolvedBindings, semantics: semantics,
+                reserving: constantReservations, aliasingModelValues: aliasedModelValues),
+            layout: layout, bindings: resolvedBindings, semantics: semantics,
             orderedActionBodyBinderOrdinals: lowerer.orderedActionBodyBinderOrdinals,
             orderedSequentialAssignmentTargets: lowerer.orderedSequentialAssignmentTargets,
             refinements: resolvedRefinements, generatedRefinements: resolvedGenerated,
@@ -2396,6 +2418,7 @@ private struct CanonicalSpecificationEncoder {
             return node("projectedFairness", [canonicalFairness(condition), alphaKey(projection)])
         case .weakFairness(let action): return node("weakFairness", [action])
         case .strongFairness(let action): return node("strongFairness", [action])
+        case .weakFairnessNextPreserving(let value): return node("weakFairnessNextPreserving", [alphaKey(value)])
         case .weakFairnessNext: return node("weakFairnessNext", [])
         case .strongFairnessNext: return node("strongFairnessNext", [])
         case .weakFairnessActionCall(let action): return node("weakFairnessActionCall", [canonicalActionCall(action)])
@@ -2459,11 +2482,13 @@ extension CompiledProgram {
         var metadata = moduleMetadata
         metadata.modelValueNames = exportedModelValueNames
         let renderer = CompiledTLARenderer(moduleName: declarations.moduleName,
-            reservedNames: metadata.modelValueNames.union(metadata.constants.map(\.name)),
+            reservedNames: metadata.modelValueNames.union(metadata.modelValueSymbols.values).union(metadata.constants.map(\.name)),
             layout: layout, bindings: .init(binders: binderNames), operators: .init(),
             actions: behavior.actions, functions: functions, enums: enums, moduleNames: declarations.moduleNames,
-            parameterDomains: behavior.parameterDomains)
-        let constants = metadata.constants.sorted { $0.name < $1.name }.map { "ASSUME \($0.name) = \($0.value)" }
+            parameterDomains: behavior.parameterDomains, modelValueSymbols: metadata.modelValueSymbols)
+        let constants = metadata.constants.sorted { $0.name < $1.name }.map {
+            "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
+        }
         let prelude = try constants + renderer.resolvedFunctionDefinitions()
             + formalModuleReplacements.map(renderer.formalModuleReplacement) + renderer.assumptions(behavior)
         let selectedAlgorithm = fairnessProfile.map { authoredAlgorithm.selecting($0, layout: layout) }
@@ -2492,10 +2517,10 @@ extension CompiledProgram {
         let moduleNames = moduleImports.names(for: moduleMetadata.imports,
             rootName: moduleName, namespace: false, configured: !formalModuleReplacements.isEmpty, reserving: [])
         let renderer = CompiledTLARenderer(moduleName: moduleNames[moduleMetadata.name]!,
-            reservedNames: exportedModelValueNames.union(moduleMetadata.constants.map(\.name)),
+            reservedNames: exportedModelValueNames.union(moduleMetadata.modelValueSymbols.values).union(moduleMetadata.constants.map(\.name)),
             layout: layout, bindings: .init(binders: binderNames), operators: .init(),
             actions: behavior.actions, functions: functions, enums: enums, moduleNames: moduleNames,
-            parameterDomains: behavior.parameterDomains)
+            parameterDomains: behavior.parameterDomains, modelValueSymbols: moduleMetadata.modelValueSymbols)
         return try renderer.state(value.expression)
     }
 
@@ -2543,10 +2568,10 @@ extension CompiledProgram {
         }
         metadata.modelValueNames = modelValues
         var renderer = CompiledTLARenderer(moduleName: renderedName,
-            reservedNames: metadata.modelValueNames.union(metadata.constants.map(\.name)),
+            reservedNames: metadata.modelValueNames.union(metadata.modelValueSymbols.values).union(metadata.constants.map(\.name)),
             layout: layout, bindings: .init(binders: binderNames), operators: .init(),
             actions: behavior.actions, functions: functions, enums: enums, moduleNames: moduleNames,
-            parameterDomains: behavior.parameterDomains,
+            parameterDomains: behavior.parameterDomains, modelValueSymbols: metadata.modelValueSymbols,
             // A by-name operand can be evaluated fewer times by record-set membership.
             groupTotalRecordFields: structuralPath.isEmpty && metadata.imports.isEmpty && refinements.isEmpty
                 && formalModuleReplacements.isEmpty && metadata.symmetrySets.isEmpty
@@ -2694,10 +2719,11 @@ private extension CompiledModuleMetadata {
         let refinements = module.refinements
         let requiredStandardModules = module.requiredStandardModules
         let renderer = CompiledTLARenderer(moduleName: name,
-            reservedNames: modelValueNames.union(constants.map(\.name)).union(formalParameters.map(\.name)),
+            reservedNames: modelValueNames.union(modelValueSymbols.values)
+                .union(constants.map(\.name)).union(formalParameters.map(\.name)),
             layout: layout, bindings: bindings,
             operators: semantics.operators, actions: semantics.behavior.actions, functions: [], moduleNames: moduleNames,
-            parameterDomains: semantics.behavior.parameterDomains)
+            parameterDomains: semantics.behavior.parameterDomains, modelValueSymbols: modelValueSymbols)
         let definitions = try semantics.operators.formalDefinitionIDs.prefix(formalDefinitionCount).map(renderer.formalDefinition)
         let instances = try semantics.moduleInstances.map(renderer.moduleInstance)
         let renderedRefinements = try refinements.map(renderer.refinement)
@@ -2837,7 +2863,8 @@ private extension CompiledModuleMetadata {
                 required: orderedIntProofActionNames.contains(rendered.sourceName), enums: renderer.enums)
         }
         try StraightLineRenderedActionCheck.verifyFiniteInvocations(behavior,
-            layout: layout, binders: renderer.bindings.binders, module: directOutput.source)
+            layout: layout, binders: renderer.bindings.binders, module: directOutput.source,
+            renderState: { try renderer.state($0) })
         let renderedConfiguration = configuration.includingIntrinsicInvariant(directOutput.evaluationInvariant)
         try StraightLineRenderedActionCheck.verifyCheckingConfiguration(renderedConfiguration,
             rendered: renderedConfiguration.render(usesSymmetryReduction: false),
@@ -2924,7 +2951,7 @@ private extension CompiledModuleMetadata {
         if let declaration = constantDeclaration(including: try layout.parameters.map { try renderer.binderName($0.binder) }) {
             lines.append(declaration)
             for constant in constants.sorted(by: { $0.name < $1.name }) {
-                lines.append("ASSUME \(constant.name) = \(constant.value)")
+                lines.append("ASSUME \(constant.name) = \(RenderedSpecification.renamingModelValues(constant.value, names: modelValueSymbols))")
             }
             lines.append("")
         }
@@ -3224,7 +3251,7 @@ private extension CompiledModuleMetadata {
                     if case .record = $0 { return true }
                     return false
                 }):
-                    try values.map { try $0.rendered(using: layout).description }
+                    try values.map { try renderer.literal($0) }
                 case .setLiteral where unionMembers || literal.children.contains(where: isRecord):
                     try literal.children.map { try renderer.state($0) }
                 default: nil
@@ -3663,7 +3690,7 @@ private extension CompiledModuleMetadata {
             )
         }
         for name in modelValueNames.subtracting(constants.map(\.name)).sorted() {
-            lines.append("CONSTANT \(name) = \(name)")
+            lines.append("CONSTANT \(modelValueSymbols[name] ?? name) = \(name)")
         }
         if behavior.constraint != nil { lines.append("CONSTRAINT StateConstraint") }
         if behavior.actionConstraint != nil { lines.append("ACTION_CONSTRAINT ActionConstraint") }

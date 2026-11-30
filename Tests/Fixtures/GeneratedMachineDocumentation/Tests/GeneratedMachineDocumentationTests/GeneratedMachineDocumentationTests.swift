@@ -127,9 +127,42 @@ struct GeneratedMachineDocumentationTests {
         #expect(bundle.cfg.contains("SPECIFICATION Spec"))
     }
 
+    @Test("clockSafety selects the clock’s single validTime declaration")
+    func clockSafetySelection() throws {
+        let built = try ClockModel.spec.compile()
+        #expect(built.description.invariants == ["validTime"])
+        #expect(ClockModel.Property.allCases == [.validTime])
+        #expect(ClockModel.formalPropertyNames == [.validTime: "validTime"])
+
+        let scenarios = try ClockModel.validationScenarios()
+        let selected = try #require(scenarios.first { $0.name == "clockSafety" })
+        let interaction = try #require(scenarios.first { $0.name == "clockCorrectness" })
+        let results = try interaction.checkPublicActions()
+        #expect(results.map(\.name) == ["midnightRollover"])
+        #expect(results.map(\.verdict) == [.passed])
+        #expect(try selected.checkPublicActions().isEmpty)
+        let nativeOnly = try interaction.render()
+        #expect(nativeOnly.unevaluatedPublicActions == ["midnightRollover"])
+        #expect(try nativeOnly.tlaBundle.root == selected.render().tlaBundle.root)
+        #expect(selected.checking.properties == [.validTime])
+        let builtModule = try built.render().tlaBundle.root
+        let defaultModule = try ClockModel.render().tlaBundle.root
+        let selectedModule = try selected.render().tlaBundle.root
+        let definitions = builtModule.tla.split(separator: "\n").filter { $0.hasPrefix("validTime ==") }
+        #expect(definitions.count == 1)
+        let predicate = try #require(definitions.first)
+        for module in [defaultModule, selectedModule] {
+            #expect(module.tla.split(separator: "\n").filter { $0.hasPrefix("validTime ==") } == [predicate])
+            let cfg = try #require(module.cfg)
+            #expect(cfg.split(separator: "\n").filter { $0.hasPrefix("INVARIANT ") } == [
+                "INVARIANT __SwiftTLAEvaluationOK", "INVARIANT validTime"
+            ])
+        }
+    }
+
     @Test("the clock tick selects the ordinary, minute, hour, and midnight updates",
           arguments: [(12, 59, 58, 12, 59, 59), (16, 19, 59, 16, 20, 0),
-                      (12, 59, 59, 13, 0, 0), (23, 59, 59, 0, 0, 0)])
+                      (12, 59, 59, 13, 0, 0)])
     func readmeClockRollovers(_ time: (Int, Int, Int, Int, Int, Int)) throws {
         let initial = ClockModel.State(hour: time.0, minute: time.1, second: time.2)
         var machine = try ClockModel.makeMachine(initial)
@@ -143,11 +176,10 @@ struct GeneratedMachineDocumentationTests {
     @Test("an inclusive hour range preserves the explicit bounds and their midnight failure")
     func hourRangePreservesBounds() throws {
         let explicit = #spec("HourRangeFixture") {
-            let ValidHour = Invariant()
             let clock = Algorithm { scope in
                 let hour = scope.sharedVar(initial: -1)
                 Loop(HourRangeFixture.Step.tick) { hour += 1 }
-                ValidHour { hour >= 0 && hour <= 23 }
+                Invariant("ValidHour") { hour >= 0 && hour <= 23 }
             }
             clock
         }
@@ -171,15 +203,25 @@ struct GeneratedMachineDocumentationTests {
             #expect(clock.state.hour == hour)
             #expect(try clock.violatedInvariants(checking: [.ValidHour], atLevel: 1).isEmpty)
         }
-        guard case .counterexample(let witness) = try clock.check(
-            properties: [.ValidHour], checkDeadlock: false, maximumStates: 2
-        ) else {
+        let report = try clock.checkReport(properties: [.ValidHour], checkDeadlock: false, maximumStates: 2)
+        #expect(report.description.contains(".tick → hour: 24"))
+        guard case .counterexample(let witness) = report.outcome else {
             Issue.record("Expected one tick from 23 to violate ValidHour")
             return
         }
         #expect(witness.violations == [.invariant(.ValidHour)])
         #expect(witness.trace.map(\.action) == [nil, .tick])
         #expect(try clock.replay(witness).state.hour == 24)
+    }
+
+    @Test("the README clock report identifies the midnight start and the ten-state limit")
+    func clockReport() throws {
+        let clock = try ClockModel.makeMachine(.init(hour: 23, minute: 59, second: 59))
+        let report = try clock.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
+        #expect(report.description.contains("INCOMPLETE"))
+        #expect(report.description.contains("validTime  UNDETERMINED"))
+        #expect(report.description.contains("hour: 23, minute: 59, second: 59"))
+        #expect(report.startingSnapshots == [clock.snapshot])
     }
 
     @Test("two tick sends cross midnight and advance one more second")

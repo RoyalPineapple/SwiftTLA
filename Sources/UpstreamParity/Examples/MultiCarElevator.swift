@@ -183,8 +183,7 @@ package struct MultiCarElevator: Sendable {
             WeakFairness(each: stopElevator)
             StrongFairness(each: dispatchElevator)
 
-            let TypeInvariant = Invariant()
-            TypeInvariant {
+            let TypeInvariant = Invariant {
                 PersonState.keys == Person && ElevatorState.keys == Elevator
                 ActiveElevatorCalls.isSubset(of: ElevatorCall)
                 Person.allSatisfy { p in Floor.contains(PersonState[p].destination)
@@ -194,8 +193,7 @@ package struct MultiCarElevator: Sendable {
                     && Direction.inserting("Stationary").contains(ElevatorState[e].direction)
                     && ElevatorState[e].buttonsPressed.isSubset(of: Floor) }
             }
-            let SafetyInvariant = Invariant()
-            SafetyInvariant {
+            let SafetyInvariant = Invariant {
                 Elevator.allSatisfy { e in ElevatorState[e].buttonsPressed.allSatisfy { f in
                     Person.contains { p in PersonState[p].location == Location.second(e) && PersonState[p].destination == f } } }
                 Person.allSatisfy { p in Elevator.allSatisfy { e in PersonState[p].location != Location.second(e)
@@ -203,7 +201,6 @@ package struct MultiCarElevator: Sendable {
                     || ElevatorState[e].direction == FormalCall(as: String.self, "GetDirection", ElevatorState[e].floor, PersonState[p].destination) } }
                 ActiveElevatorCalls.allSatisfy { c in !FormalCall(as: Set<PersonID>.self, "PeopleWaiting", c.floor, c.direction).isEmpty }
             }
-            let TemporalInvariant = Temporal()
             // Calls use floors 1...FloorCount. Floor zero tags a person's arrival obligation.
             let callSubjects = ElevatorCall.mapping { c in
                 LivenessSubject.expression(floor: c.floor, direction: c.direction, person: PersonID.p1)
@@ -211,7 +208,7 @@ package struct MultiCarElevator: Sendable {
             let subjects = callSubjects.union(Person.mapping { p in
                 LivenessSubject.expression(floor: 0, direction: "", person: p)
             })
-            TemporalInvariant(forEach: subjects) { s in
+            let TemporalInvariant = Temporal(forEach: subjects) { s in
                 .conditional(s.floor == 0,
                     then: .leadsTo(PersonState[s.person].waiting,
                         PersonState[s.person].location == Location.first(PersonState[s.person].destination)),

@@ -3430,15 +3430,17 @@
     {
       "path": "specifications/bcastByz",
       "name": "Asynchronous Reliable Broadcast",
-      "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "audit": "Registered bcastByz.cfg, bcastByzNoBcast.cfg with pinned upstream inputs.",
+      "gap": "Hosted comparison is pending for the newly registered configurations.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/bcastByz/bcastByz.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/ByzantineBroadcast.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -3447,20 +3449,32 @@
           "module": "specifications/bcastByz/bcastByz.tla",
           "configuration": "specifications/bcastByz/bcastByz.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/ByzantineBroadcast.swift",
+              "scenario": "Broadcast",
+              "caseID": "bcastbyz-bcastbyz"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/bcastByz/bcastByz.tla",
           "configuration": "specifications/bcastByz/bcastByzNoBcast.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/ByzantineBroadcast.swift",
+              "scenario": "NoBroadcast",
+              "caseID": "bcastbyz-bcastbyznobcast"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -3484,7 +3498,9 @@
           "path": "specifications/bcastFolklore/bcastFolklore.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/FolkloreBroadcast.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -3503,10 +3519,16 @@
           "module": "specifications/bcastFolklore/bcastFolklore.tla",
           "configuration": "specifications/bcastFolklore/bcastFolklore.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/FolkloreBroadcast.swift",
+              "scenario": "Upstream",
+              "caseID": "bcastfolklore"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -3515,23 +3537,27 @@
     {
       "path": "specifications/bosco",
       "name": "The Bosco Byzantine Consensus Algorithm",
-      "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "audit": "partial source and pinned-configuration audit",
+      "gap": "Both published configurations use the FourProcesses scenario. The local comparison covers three complete layers of bosco. Full graph and hosted comparisons remain open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/bosco/APbosco.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
-          "dispositionComplete": false
+          "implementations": [
+            "Sources/UpstreamParity/Examples/Bosco.swift"
+          ],
+          "dispositionComplete": true
         },
         {
           "path": "specifications/bosco/bosco.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
-          "dispositionComplete": false
+          "implementations": [
+            "Sources/UpstreamParity/Examples/Bosco.swift"
+          ],
+          "dispositionComplete": true
         }
       ],
       "configurations": [
@@ -3539,20 +3565,32 @@
           "module": "specifications/bosco/APbosco.tla",
           "configuration": "specifications/bosco/APbosco.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "symbolic",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/Bosco.swift",
+              "scenario": "FourProcesses",
+              "caseID": "bosco-apbosco"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/bosco/bosco.tla",
           "configuration": "specifications/bosco/bosco.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/Bosco.swift",
+              "scenario": "FourProcesses",
+              "caseID": "bosco-bosco"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -3562,7 +3600,7 @@
       "path": "specifications/braf",
       "name": "Buffered Random Access File",
       "audit": "pinned source, embedded module closure, configuration, and published graph counts inspected; implementation and hosted parity pending",
-      "gap": "The configured BufferedRandomAccessFile module shares one TLA file with its RandomAccessFile refinement target and Common array definitions. No typed Swift model or hosted evidence exists. The port must retain the 0-indexed [elems: Seq] array representation, nondeterministic SetLength pointer, all eight state variables and action parameters, the RAF substitution mapping, five selected invariants, nine selected temporal/refinement properties, symmetry, alias, and default deadlock checking. A smaller graph or invariant-only check is not configuration parity.",
+      "gap": "The buffered file and its abstract refinement target have typed Swift ports. Local checks cover five invariants, Safety and the concrete graph up to symbol symmetry. Eight additional temporal properties and the published alias remain open.",
       "sourceAudit": {
         "upstreamCommit": "ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10",
         "embeddedModules": ["BufferedRandomAccessFile", "RandomAccessFile", "Common"],
@@ -3587,7 +3625,10 @@
           "path": "specifications/braf/BufferedRandomAccessFile.tla",
           "role": "configured root",
           "reason": "Configured root; the same file also defines the RandomAccessFile refinement target and Common helper module, both required by the root's module closure.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/BufferedRandomAccessFile.swift",
+            "Sources/UpstreamParity/Examples/RandomAccessFile.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -3603,7 +3644,13 @@
           "evidence": []
         }
       ],
-      "partialCases": []
+      "partialCases": [
+        {
+          "caseID": "diagnostic-buffered-random-access-file-bufferedfile",
+          "implementation": "Sources/UpstreamParity/Examples/BufferedRandomAccessFile.swift",
+          "reason": "The diagnostic scenario checks Safety and the five selected invariants. The published configuration also selects eight other temporal properties and an alias."
+        }
+      ]
     },
     {
       "path": "specifications/btree",
@@ -3632,7 +3679,9 @@
           "path": "specifications/btree/MCbtree.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/BoundedBTree.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -3641,10 +3690,16 @@
           "module": "specifications/btree/MCbtree.tla",
           "configuration": "specifications/btree/MCbtree.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/BoundedBTree.swift",
+              "scenario": "Upstream",
+              "caseID": "btree-bounded"
+            }
+          ],
           "evidence": []
         },
         {
@@ -4078,8 +4133,8 @@
     {
       "path": "specifications/cf1s-folklore",
       "name": "One-Step Consensus with Zero-Degradation",
-      "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "audit": "Registered cf1s_folklore.cfg with pinned upstream inputs.",
+      "gap": "Hosted comparison is pending for the newly registered configurations.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -4093,7 +4148,9 @@
           "path": "specifications/cf1s-folklore/cf1s_folklore.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/OneStepByzantineConsensus.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -4102,10 +4159,16 @@
           "module": "specifications/cf1s-folklore/cf1s_folklore.tla",
           "configuration": "specifications/cf1s-folklore/cf1s_folklore.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/OneStepByzantineConsensus.swift",
+              "scenario": "Upstream",
+              "caseID": "cf1s-folklore-cf1s-folklore"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -4284,7 +4347,9 @@
           "path": "specifications/CheckpointCoordination/MCCheckpointCoordination.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/CheckpointCoordination.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -4293,20 +4358,32 @@
           "module": "specifications/CheckpointCoordination/MCCheckpointCoordination.tla",
           "configuration": "specifications/CheckpointCoordination/MCCheckpointCoordination.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/CheckpointCoordination.swift",
+              "scenario": "Upstream",
+              "caseID": "checkpoint-coordination"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/CheckpointCoordination/MCCheckpointCoordination.tla",
           "configuration": "specifications/CheckpointCoordination/MCCheckpointCoordinationFailure.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "safety failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/CheckpointCoordination.swift",
+              "scenario": "IncorrectLease",
+              "caseID": "checkpoint-coordination-failure"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -4655,7 +4732,9 @@
           "path": "specifications/dag-consensus/BlockDagTest.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/BlockDAGAssumptions.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -4676,7 +4755,9 @@
           "path": "specifications/dag-consensus/TLCSailfish1.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/SailfishConsensus.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -4699,20 +4780,32 @@
           "module": "specifications/dag-consensus/BlockDagTest.tla",
           "configuration": "specifications/dag-consensus/BlockDagTest.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/BlockDAGAssumptions.swift",
+              "scenario": "Upstream",
+              "caseID": "dag-consensus-blockdagtest"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/dag-consensus/TLCSailfish1.tla",
           "configuration": "specifications/dag-consensus/TLCSailfish1.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/SailfishConsensus.swift",
+              "scenario": "ThreeNodes",
+              "caseID": "sailfish-1"
+            }
+          ],
           "evidence": []
         },
         {
@@ -5739,8 +5832,8 @@
     {
       "path": "specifications/ewd687a",
       "name": "EWD687a: Detecting Termination in Distributed Computations",
-      "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "audit": "Counters locally compared",
+      "gap": "Counters has exact local parity. Hosted admission, the animation configuration, and disposition of the remaining modules are open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -5774,8 +5867,8 @@
         {
           "path": "specifications/ewd687a/MCEWD687a.tla",
           "role": "configured root",
-          "reason": "Published configuration binding.",
-          "implementations": [],
+          "reason": "The stock TLC adapter binds Graphs!AreConnectedIn to the published Graphs module's finite ConnectionsIn operator. It retains the published model, constants, state constraint, and all five selected checks.",
+          "implementations": ["Sources/UpstreamParity/Examples/DijkstraScholten.swift"],
           "dispositionComplete": false
         }
       ],
@@ -5798,10 +5891,16 @@
           "module": "specifications/ewd687a/MCEWD687a.tla",
           "configuration": "specifications/ewd687a/MCEWD687a.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/DijkstraScholten.swift",
+              "scenario": "Counters",
+              "caseID": "ewd687a-counters"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -6105,7 +6204,7 @@
       "path": "specifications/ewd998",
       "name": "EWD998: Termination Detection in a Ring with Asynchronous Message Delivery",
       "audit": "Pinned AsyncTerminationDetection, EWD998, EWD998Chan, EWD998ChanID, EWD998PCal, ChanID export/ShiViz, ChanTrace, the source-defined opts variants and orchestration harness, and the Folds/Utils helpers inspected; remaining source-defined variants still need disposition audits",
-      "gap": "AsyncTerminationDetection has a typed #spec scenario and historical complete hosted parity. The broader EWD998 family is deferred to a family-specific PR. The N=4 EWD998 TLC oracle timed out after three hours on PR #394 SHA a7500dc2 with 119,465,720 distinct states and no complete graph; no parity or capacity claim follows. Other configurations and source-defined variants remain open.",
+      "gap": "AsyncTerminationDetection has a typed #spec scenario and historical complete hosted parity. EWD998Small is registered for N=3 and awaits hosted comparison. EWD998Chan matched the pinned N=3 graph and selected refinement locally. The N=4 EWD998 TLC oracle timed out after three hours on PR #394 SHA a7500dc2 with 119,465,720 distinct states and no complete graph; no parity or capacity claim follows. Other configurations and source-defined variants remain open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -6155,8 +6254,10 @@
         {
           "path": "specifications/ewd998/EWD998.tla",
           "role": "configured root",
-          "reason": "Deferred to the EWD998 family-specific PR. Earlier focused runs are historical diagnostics, not implementation or admission evidence for this revision.",
-          "implementations": [],
+          "reason": "EWD998Small uses the published Safra token and process actions. The other configurations of this module remain open.",
+          "implementations": [
+            "Sources/UpstreamParity/Examples/SafraTerminationDetection.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -6169,8 +6270,10 @@
         {
           "path": "specifications/ewd998/EWD998Chan.tla",
           "role": "configured root",
-          "reason": "Deferred to the EWD998 family-specific PR. Earlier focused runs are historical diagnostics, not implementation or admission evidence for this revision.",
-          "implementations": [],
+          "reason": "The published N=3 configuration has a typed scenario. Local validation matched the complete labeled graph and both selected checks, including EWD998Spec. Hosted validation is pending.",
+          "implementations": [
+            "Sources/UpstreamParity/Examples/EWD998SequenceChannel.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -6293,10 +6396,16 @@
           "module": "specifications/ewd998/EWD998.tla",
           "configuration": "specifications/ewd998/EWD998Small.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/SafraTerminationDetection.swift",
+              "scenario": "Small",
+              "caseID": "ewd998-ewd998small"
+            }
+          ],
           "evidence": [],
           "gap": "Deferred to the EWD998 family-specific PR; prior focused results and the incomplete N=4 run do not qualify this revision."
         },
@@ -6304,12 +6413,17 @@
           "module": "specifications/ewd998/EWD998Chan.tla",
           "configuration": "specifications/ewd998/EWD998Chan.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
-          "evidence": [],
-          "gap": "Deferred to the EWD998 family-specific PR; prior focused results and the incomplete N=4 run do not qualify this revision."
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/EWD998SequenceChannel.swift",
+              "scenario": "Upstream",
+              "caseID": "ewd998-chan-0"
+            }
+          ],
+          "evidence": []
         },
         {
           "module": "specifications/ewd998/EWD998ChanID.tla",
@@ -7063,7 +7177,7 @@
       "path": "specifications/KeyValueStore",
       "name": "Snapshot Key-Value Store",
       "audit": "reference inputs audited",
-      "gap": "The MCKVsnap fixture removes upstream TxIdSymmetric symmetry. Three MCKVS safety configurations lack exact cases. Small declares no symmetry, unlike Medium and Large. APKeyValueStore has no configuration at the pin. Ordinary operation records have complete hosted evidence for the no-symmetry fixture, but the exact upstream configuration, helper coverage, and duplicate configuration remain unresolved. The newer resolved generated export still needs its own hosted comparison.",
+      "gap": "The MCKVsnap fixture removes upstream TxIdSymmetric symmetry. MCKVSSafetySmall is registered with its published unsymmetrized configuration. Medium and Large still need exact cases with TxIdSymmetric. APKeyValueStore has no configuration at the pin. Ordinary operation records have complete hosted evidence for the no-symmetry fixture, but the exact upstream configuration, helper coverage, and duplicate configuration remain unresolved. The newer resolved generated export still needs its own hosted comparison.",
       "recordMigrationPrerequisite": {
         "configuration": "specifications/KeyValueStore/MCKVsnap.cfg",
         "criteria": ["AC-13", "AC-17", "AC-19"],
@@ -7127,14 +7241,18 @@
           "path": "specifications/KeyValueStore/MCKVS.tla",
           "role": "configured root",
           "reason": "All three configurations select TypeInvariant and TxLifecycle. Key/Val/TxId counts are Small 2/2/3, Medium 3/3/2, and Large 3/2/3. Only Medium and Large select TxIdSymmetric.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/TransactionalKeyValueStore.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/KeyValueStore/MCKVsnap.tla",
           "role": "configured root",
           "reason": "The configuration binds two keys, three transaction IDs, and NoVal as model values. It selects TxIdSymmetric, TypeOK, SnapshotIsolation, and Termination. Serialization and BaitInv are commented out.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/CanonicalCorpus/KVsnap.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -7172,20 +7290,32 @@
           "module": "specifications/KeyValueStore/MCKVS.tla",
           "configuration": "specifications/KeyValueStore/MCKVSSafetySmall.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/TransactionalKeyValueStore.swift",
+              "scenario": "Small",
+              "caseID": "keyvaluestore-mckvssafetysmall"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/KeyValueStore/MCKVsnap.tla",
           "configuration": "specifications/KeyValueStore/MCKVsnap.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/CanonicalCorpus/KVsnap.swift",
+              "scenario": "MCKVsnap",
+              "caseID": "keyvaluestore-mckvsnap"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -7260,8 +7390,8 @@
     {
       "path": "specifications/lamport_mutex",
       "name": "Distributed Mutual Exclusion",
-      "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "audit": "Registered MCLamportMutex.cfg with pinned upstream inputs.",
+      "gap": "Hosted comparison is pending for the newly registered configurations. Other configurations remain open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -7289,7 +7419,9 @@
           "path": "specifications/lamport_mutex/MCLamportMutex.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/LamportDistributedMutex.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -7308,10 +7440,16 @@
           "module": "specifications/lamport_mutex/MCLamportMutex.tla",
           "configuration": "specifications/lamport_mutex/MCLamportMutex.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/LamportDistributedMutex.swift",
+              "scenario": "Upstream",
+              "caseID": "mc-lamport-mutex"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -7900,16 +8038,18 @@
     {
       "path": "specifications/MisraReachability",
       "name": "Misra Reachability Algorithm",
-      "audit": "MCReachable checked locally against the published configuration",
-      "gap": "MCReachable locally matched the complete upstream graph, all five invariants, Termination and deadlock. Other published configurations and hosted evidence remain open.",
+      "audit": "partial source and pinned-configuration audit",
+      "gap": "MCReachable, MCParReach and APParReach have complete local graph comparisons. Other configurations and hosted parity remain open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/MisraReachability/APParReach.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
-          "dispositionComplete": false
+          "implementations": [
+            "Sources/UpstreamParity/Examples/APParallelReachability.swift"
+          ],
+          "dispositionComplete": true
         },
         {
           "path": "specifications/MisraReachability/APReachable.tla",
@@ -7922,14 +8062,18 @@
           "path": "specifications/MisraReachability/MCParReach.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
-          "dispositionComplete": false
+          "implementations": [
+            "Sources/UpstreamParity/Examples/ParallelReachable.swift"
+          ],
+          "dispositionComplete": true
         },
         {
           "path": "specifications/MisraReachability/MCReachabilityTest.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/ReachabilityAssumptions.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -7943,10 +8087,13 @@
         },
         {
           "path": "specifications/MisraReachability/ParReach.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
-          "dispositionComplete": false
+          "role": "behavior dependency",
+          "reason": "The configured root imports the state machine defined in this module.",
+          "implementations": [
+            "Sources/UpstreamParity/Examples/APParallelReachability.swift",
+            "Sources/UpstreamParity/Examples/ParallelReachable.swift"
+          ],
+          "dispositionComplete": true
         },
         {
           "path": "specifications/MisraReachability/ParReachProofs.tla",
@@ -8000,30 +8147,48 @@
           "module": "specifications/MisraReachability/APParReach.tla",
           "configuration": "specifications/MisraReachability/APParReach.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "symbolic",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/APParallelReachability.swift",
+              "scenario": "APParReach",
+              "caseID": "ap-par-reach"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/MisraReachability/MCParReach.tla",
           "configuration": "specifications/MisraReachability/MCParReach.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/ParallelReachable.swift",
+              "scenario": "Upstream",
+              "caseID": "mc-par-reach"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/MisraReachability/MCReachabilityTest.tla",
           "configuration": "specifications/MisraReachability/MCReachabilityTestAllGraphs.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/ReachabilityAssumptions.swift",
+              "scenario": "AllGraphs",
+              "caseID": "misra-reachability-all"
+            }
+          ],
           "evidence": []
         },
         {
@@ -8283,10 +8448,16 @@
           "module": "specifications/MultiCarElevator/Elevator.tla",
           "configuration": "specifications/MultiCarElevator/ElevatorLivenessLarge.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/MultiCarElevator.swift",
+              "scenario": "ElevatorLivenessLarge",
+              "caseID": "elevator-liveness-large"
+            }
+          ],
           "evidence": []
         },
         {
@@ -8319,10 +8490,16 @@
           "module": "specifications/MultiCarElevator/Elevator.tla",
           "configuration": "specifications/MultiCarElevator/ElevatorSafetyMedium.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/MultiCarElevator.swift",
+              "scenario": "ElevatorSafetyMedium",
+              "caseID": "elevator-safety-medium"
+            }
+          ],
           "evidence": []
         },
         {
@@ -8347,23 +8524,27 @@
     {
       "path": "specifications/MultiPaxos-SMR",
       "name": "MultiPaxos in SMR-Style",
-      "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "audit": "partial source and pinned-configuration audit",
+      "gap": "Small has a local graph comparison under replica symmetry. The larger configuration and hosted parity remain open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/MultiPaxos-SMR/MultiPaxos_MC.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
-          "dispositionComplete": false
+          "implementations": [
+            "Sources/UpstreamParity/Examples/MultiPaxosSMR.swift"
+          ],
+          "dispositionComplete": true
         },
         {
           "path": "specifications/MultiPaxos-SMR/MultiPaxos.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
-          "dispositionComplete": false
+          "role": "behavior dependency",
+          "reason": "The configured root imports the state machine defined in this module.",
+          "implementations": [
+            "Sources/UpstreamParity/Examples/MultiPaxosSMR.swift"
+          ],
+          "dispositionComplete": true
         }
       ],
       "configurations": [
@@ -8381,10 +8562,16 @@
           "module": "specifications/MultiPaxos-SMR/MultiPaxos_MC.tla",
           "configuration": "specifications/MultiPaxos-SMR/MultiPaxos_MC_small.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/MultiPaxosSMR.swift",
+              "scenario": "Small",
+              "caseID": "multipaxos-smr-multipaxos-mc-small"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -8512,7 +8699,7 @@
       "path": "specifications/NanoBlockchain",
       "name": "Nano Blockchain Protocol",
       "audit": "partial source and pinned-configuration audit",
-      "gap": "Small and Medium use one typed Swift model with the published VIEW and five block variants. Large, hosted evidence and disposition of the unselected balance operators remain open.",
+      "gap": "Small, Medium and Large use one typed Swift model with the published VIEW and five block variants. Large graph parity, hosted evidence and disposition of the unselected balance operators remain open.",
       "sourceAudit": {
         "swiftSourceSHA": "bba219f340df1f4354de6d1f2ec7a6fe011cfed9",
         "implementation": "Sources/UpstreamParity/Examples/NanoBlockchain.swift",
@@ -8553,10 +8740,16 @@
           "configurationSHA256": "da1cf666fb693335057fc9e93d4a56b2b2f7ea244410dabe09bf7351d0f395d1",
           "requiredHashDomain": ["h1", "h2", "h3", "h4", "h5"],
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/NanoBlockchain.swift",
+              "scenario": "Large",
+              "caseID": "nano-large"
+            }
+          ],
           "evidence": []
         },
         {
@@ -8609,7 +8802,9 @@
           "path": "specifications/nbacc_ray97/nbacc_ray97.tla",
           "role": "configured root",
           "reason": "The only published root owns Init, the atomic Step(self) relation, subset-valued message receives, nondeterministic failure-detector updates, conditional commit/abort/crash behavior, a selective weak-fairness obligation, and TypeOK. No helper TLA module or second configuration is declared by the pinned manifest.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/RaynalAtomicCommit.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -8618,10 +8813,16 @@
           "module": "specifications/nbacc_ray97/nbacc_ray97.tla",
           "configuration": "specifications/nbacc_ray97/nbacc_ray97.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/RaynalAtomicCommit.swift",
+              "scenario": "Upstream",
+              "caseID": "nbacc-ray97-nbacc-ray97"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -8630,22 +8831,26 @@
     {
       "path": "specifications/nbacg_guer01",
       "name": "Asynchronous Non-Blocking Atomic Commitment with Failure Detectors",
-      "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "audit": "Registered APnbacg_guer01.cfg, nbacg_guer01.cfg with pinned upstream inputs.",
+      "gap": "Hosted comparison is pending for the newly registered configurations.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/nbacg_guer01/APnbacg_guer01.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/GuerraouiAtomicCommit.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/nbacg_guer01/nbacg_guer01.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/GuerraouiAtomicCommit.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -8654,20 +8859,32 @@
           "module": "specifications/nbacg_guer01/APnbacg_guer01.tla",
           "configuration": "specifications/nbacg_guer01/APnbacg_guer01.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "symbolic",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/GuerraouiAtomicCommit.swift",
+              "scenario": "AP",
+              "caseID": "ap-nbacg-guer01"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/nbacg_guer01/nbacg_guer01.tla",
           "configuration": "specifications/nbacg_guer01/nbacg_guer01.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/GuerraouiAtomicCommit.swift",
+              "scenario": "Upstream",
+              "caseID": "nbacg-guer01-nbacg-guer01"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -8700,14 +8917,18 @@
           "path": "specifications/Paxos/MCPaxos.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/TuringPaxos.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/Paxos/MCVoting.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/TuringVoting.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -8746,20 +8967,32 @@
           "module": "specifications/Paxos/MCPaxos.tla",
           "configuration": "specifications/Paxos/MCPaxos.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/TuringPaxos.swift",
+              "scenario": "MCPaxos",
+              "caseID": "paxos-mcpaxos"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/Paxos/MCVoting.tla",
           "configuration": "specifications/Paxos/MCVoting.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/TuringVoting.swift",
+              "scenario": "MCVoting",
+              "caseID": "paxos-mcvoting"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -9255,7 +9488,9 @@
           "path": "specifications/SimplifiedFastPaxos/Paxos.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/SimplifiedPaxos.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -9274,10 +9509,16 @@
           "module": "specifications/SimplifiedFastPaxos/Paxos.tla",
           "configuration": "specifications/SimplifiedFastPaxos/Paxos.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/SimplifiedPaxos.swift",
+              "scenario": "published",
+              "caseID": "simplifiedfastpaxos-paxos"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -9540,7 +9781,7 @@
       "path": "specifications/SpanningTree",
       "name": "Span Tree Exercise",
       "audit": "SpanTree and SpanTreeTest4Nodes matched their pinned originals locally on initial states, reachable states, labeled transitions, TypeOK, Safety and Liveness.",
-      "gap": "The symbolic APSpanTree configuration matched its pinned original locally using TLC on its four reachable states and TypeOK. SpanTreeRandom and SpanTreeTest5Nodes remain open. Hosted parity for these ports is pending.",
+      "gap": "The symbolic APSpanTree configuration matched its pinned original locally using TLC on its four reachable states and TypeOK. The five-node scenario uses the same all-graphs model. Its exhaustive upstream comparison and SpanTreeRandom remain open. Hosted parity for these ports is pending.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -9581,7 +9822,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/AllFourNodeSpanTrees.swift"
+            "Sources/UpstreamParity/Examples/AllGraphSpanTrees.swift"
           ],
           "dispositionComplete": false
         }
@@ -9638,7 +9879,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/AllFourNodeSpanTrees.swift",
+              "file": "Sources/UpstreamParity/Examples/AllGraphSpanTrees.swift",
               "scenario": "Upstream",
               "caseID": "span-tree-four"
             }
@@ -9649,10 +9890,16 @@
           "module": "specifications/SpanningTree/SpanTreeTest.tla",
           "configuration": "specifications/SpanningTree/SpanTreeTest5Nodes.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "unknown",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/AllGraphSpanTrees.swift",
+              "scenario": "FiveNodes",
+              "caseID": "span-tree-five"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -10590,10 +10837,16 @@
           "module": "specifications/SpecifyingSystems/CachingMemory/MCWriteThroughCache.tla",
           "configuration": "specifications/SpecifyingSystems/CachingMemory/MCWriteThroughCache.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/WriteThroughCache.swift",
+              "scenario": "Upstream",
+              "caseID": "mc-write-through-cache"
+            }
+          ],
           "evidence": []
         },
         {
@@ -11062,8 +11315,8 @@
     {
       "path": "specifications/tcp",
       "name": "TCP as defined in RFC 9293",
-      "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "audit": "partial source and pinned-configuration audit",
+      "gap": "MCtcp has a typed port. Hosted parity and the three symbolic configurations remain open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -11084,8 +11337,10 @@
           "path": "specifications/tcp/MCtcp.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
-          "dispositionComplete": false
+          "implementations": [
+            "Sources/UpstreamParity/Examples/TCP.swift"
+          ],
+          "dispositionComplete": true
         },
         {
           "path": "specifications/tcp/tcp_proof.tla",
@@ -11096,10 +11351,12 @@
         },
         {
           "path": "specifications/tcp/tcp.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
-          "dispositionComplete": false
+          "role": "behavior dependency",
+          "reason": "MCtcp imports this connection state machine and supplies its finite initial states and constraints.",
+          "implementations": [
+            "Sources/UpstreamParity/Examples/TCP.swift"
+          ],
+          "dispositionComplete": true
         }
       ],
       "configurations": [
@@ -11117,10 +11374,16 @@
           "module": "specifications/tcp/MCtcp.tla",
           "configuration": "specifications/tcp/MCtcp.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/TCP.swift",
+              "scenario": "Upstream",
+              "caseID": "tcp-mctcp"
+            }
+          ],
           "evidence": []
         },
         {
@@ -11269,14 +11532,18 @@
           "path": "specifications/TLC/TestGraphs.tla",
           "role": "configured root",
           "reason": "This harness instantiates TLCMC with the selected graph, counterexamples, and a true constraint. K selects workers through IOEnv and defaults to 1. The configuration selects Termination, Live, and Refinement and binds null as a model value.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/OrderedGraphChecker.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/TLC/TestMCReachability.tla",
           "role": "configured root",
           "reason": "This harness instantiates MCReachability with the selected graph and violation set. The configuration selects Termination and Live. It does not select the TLCMC refinement property.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/AbstractGraphChecker.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -11320,7 +11587,7 @@
             { "environment": { "GRAPH": "6", "K": "1" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "6", "K": "2" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "6", "K": "3" }, "status": "missing", "implementations": [], "evidence": [] },
-            { "environment": { "GRAPH": "7", "K": "1" }, "status": "missing", "implementations": [], "evidence": [] },
+            { "environment": { "GRAPH": "7", "K": "1" }, "status": "implemented", "implementations": [{"file": "Sources/UpstreamParity/Examples/OrderedGraphChecker.swift", "scenario": "Upstream", "caseID": "tlc-test-graphs"}], "evidence": [] },
             { "environment": { "GRAPH": "7", "K": "2" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "7", "K": "3" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "8", "K": "1" }, "status": "missing", "implementations": [], "evidence": [] },
@@ -11367,7 +11634,7 @@
             { "environment": { "GRAPH": "4" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "5" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "6" }, "status": "missing", "implementations": [], "evidence": [] },
-            { "environment": { "GRAPH": "7" }, "status": "missing", "implementations": [], "evidence": [] },
+            { "environment": { "GRAPH": "7" }, "status": "implemented", "implementations": [{"file": "Sources/UpstreamParity/Examples/AbstractGraphChecker.swift", "scenario": "Upstream", "caseID": "tlc-test-mc-reachability"}], "evidence": [] },
             { "environment": { "GRAPH": "8" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "9" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "10" }, "status": "missing", "implementations": [], "evidence": [] },
@@ -11516,7 +11783,9 @@
           "path": "specifications/transaction_commit/PaxosCommit.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/PaxosCommit.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -11589,10 +11858,16 @@
           "module": "specifications/transaction_commit/PaxosCommit.tla",
           "configuration": "specifications/transaction_commit/PaxosCommit.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/PaxosCommit.swift",
+              "scenario": "published",
+              "caseID": "transaction-commit-paxoscommit"
+            }
+          ],
           "evidence": []
         },
         {
@@ -11743,29 +12018,35 @@
     {
       "path": "specifications/YoYo",
       "name": "Yo-Yo Leader Election",
-      "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "audit": "Registered MCYoYoNoPruning.cfg, MCYoYoPruning.cfg with pinned upstream inputs.",
+      "gap": "Hosted comparison is pending for the newly registered configurations. Other configurations remain open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/YoYo/MCYoYoNoPruning.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/YoYoNoPruning.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/YoYo/MCYoYoPruning.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/YoYoPruning.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/YoYo/YoYoAllGraphs.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamParity/Examples/YoYoAllGraphs.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -11788,30 +12069,48 @@
           "module": "specifications/YoYo/MCYoYoNoPruning.tla",
           "configuration": "specifications/YoYo/MCYoYoNoPruning.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/YoYoNoPruning.swift",
+              "scenario": "Upstream",
+              "caseID": "yoyo-mcyoyonopruning"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/YoYo/MCYoYoPruning.tla",
           "configuration": "specifications/YoYo/MCYoYoPruning.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/YoYoPruning.swift",
+              "scenario": "Upstream",
+              "caseID": "yoyo-mcyoyopruning"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/YoYo/YoYoAllGraphs.tla",
           "configuration": "specifications/YoYo/YoYoAllGraphs.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamParity/Examples/YoYoAllGraphs.swift",
+              "scenario": "Upstream",
+              "caseID": "yoyo-all-graphs"
+            }
+          ],
           "evidence": []
         }
       ],

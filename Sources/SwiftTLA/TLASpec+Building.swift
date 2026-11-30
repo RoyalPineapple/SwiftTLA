@@ -57,9 +57,13 @@ extension TLASpec {
           bindings: a.bindings
         ))
       } else if let algorithm = comp as? Algorithm {
+        validationScenarios += algorithm.validations
+        initialInvariantSelections += algorithm.initialSelections.map(\.invariant)
         sourceAlgorithms.append(algorithm)
       } else if let step = comp as? AtomicStep {
         sourceAtomicSteps.append(step)
+      } else if let action = comp as? any PublicActionDeclaration {
+        publicActionDeclarations.append(action)
       } else if let scenario = comp as? ValidationDeclaration {
         validationScenarios.append(scenario)
       } else if let profile = comp as? FairnessProfileDecl {
@@ -70,10 +74,8 @@ extension TLASpec {
         initialInvariantSelections.append(initial.invariant)
       } else if let property = comp as? ReachableDecl {
         reachabilityProperties.append(.init(name: property.name, body: property.body, reference: property.reference))
-      } else if let quantified = comp as? QuantifiedTemporalDeclaration {
-        temporalProperties.append(quantified.property)
       } else if let t = comp as? TemporalDecl {
-        temporalProperties.append(NamedTemporal(name: t.name, expr: t.expr, bindings: [], reference: t.reference))
+        temporalProperties.append(NamedTemporal(name: t.name, expr: t.expr, bindings: t.bindings, reference: t.reference))
       } else if let f = comp as? FairnessDecl {
         fairness.append(f.condition)
       } else if let c = comp as? ConstantDecl {
@@ -243,6 +245,7 @@ extension TLASpec {
     lowered.actionConstraints = actionConstraints
     lowered.parameters = parameters
     lowered.checkingRegisters = checkingRegisters
+    lowered.publicActionDeclarations = publicActionDeclarations
     lowered.validationScenarios = validationScenarios
     lowered.generatedModelInstances = generatedModelInstances
     lowered.generatedRefinements = generatedRefinements
@@ -458,7 +461,7 @@ struct AuthoredPlusCalDeclarationOrder: Sendable {
 package func assignedVars(_ e: ActionExpr) -> Set<ActionTarget> {
   switch e {
   case .assign(let target, _): return [target]
-  case .unchanged, .guard_: return []
+  case .unchanged, .guard_, .authoredGuard: return []
   case .and(let a, let b): return assignedVars(a).union(assignedVars(b))
   case .or(let a, let b): return assignedVars(a).union(assignedVars(b))
   case .ifElse(_, let t, let e): return assignedVars(t).union(assignedVars(e))

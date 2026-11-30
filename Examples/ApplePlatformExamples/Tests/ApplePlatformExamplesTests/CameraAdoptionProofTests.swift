@@ -20,18 +20,10 @@ final class CameraAdoptionProofTests: XCTestCase {
     }
 
     func testRejectedTypedActionPreservesGeneratedState() throws {
-        var machine = try CameraWorkflow.makeMachine()
-        let before = machine.state
-
-        XCTAssertThrowsError(try machine.send(.record)) { error in
-            guard let generatedError = error as? GeneratedMachineError else {
-                return XCTFail("Expected a generated-machine rejection, got \(error).")
-            }
-            guard case .noMatchingSuccessor = generatedError else {
-                return XCTFail("Expected no matching successor, got \(generatedError).")
-            }
-        }
-        XCTAssertEqual(machine.state, before)
+        let scenario = try XCTUnwrap(CameraWorkflow.validationScenarios().first)
+        let observed = try scenario.checkPublicActions()
+        XCTAssertEqual(observed.map(\.name), ["recordBeforeReady"])
+        XCTAssertEqual(observed.map(\.verdict), [.passed])
     }
 
     func testGeneratedActorSerializesConcurrentDuplicateRecords() async throws {

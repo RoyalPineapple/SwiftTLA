@@ -480,8 +480,8 @@ struct GeneratedAtomicUpdateProofTests {
 
                 let renamed = try GeneratedScalarConditionalProofModel.initialMachines()
                 if var machine = renamed.first(where: { $0.state.left < $0.state.right }) {
-                    try machine.send(.action_rawValue)
-                    let label = try machine.formalCall(for: .action_rawValue)
+                    try machine.send(.choose)
+                    let label = try machine.formalCall(for: .choose)
                     let expected = GeneratedScalarConditionalProofModel.State(left: 2, right: 3, selected: true)
                     print("renamed label \(label.name == "rawValue" && label.arguments.isEmpty && machine.state == expected)")
                 } else {

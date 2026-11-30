@@ -87,8 +87,7 @@ struct ConditionalTemporalTests {
     func rejectsMalformedCondition(_ expression: String) throws {
         let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         {
-            let claim = Temporal()
-            claim(\(expression))
+            Temporal("claim", \(expression))
             let check = Validation(label: "Check") {}
             check
         }
@@ -99,19 +98,14 @@ struct ConditionalTemporalTests {
         }
     }
 
-    @Test("composed temporal handles require exactly one registered definition", arguments: [
-        "claim",
-        "claim(.always(true))\nclaim(.always(true))",
-        "let selected = Validation(label: \"Selected\") {}.checking(only: [claim])\nselected",
-        "let expected = Validation(label: \"Expected\") {}.expect(claim, .satisfied)\nexpected"
+    @Test("composed temporal properties require a complete, uniquely registered declaration", arguments: [
+        "let claim = Temporal()",
+        "let claim = Temporal(.always(true))\nclaim\nclaim",
+        "Validation(\"Selected\") {}.checking(only: [claim])",
+        "Validation(\"Expected\") {}.expect(claim, .satisfied)"
     ])
-    func rejectsInvalidRegistration(_ registration: String) throws {
-        let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
-        {
-            let claim = Temporal()
-            \(registration)
-        }
-        """))
+    func rejectsInvalidRegistration(_ declaration: String) throws {
+        let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("{ \(declaration) }"))
         #expect(throws: (any Error).self) { try spec.compile() }
     }
 
@@ -120,7 +114,7 @@ struct ConditionalTemporalTests {
         let build = try buildExternalConsumer("InvalidModelProperty")
         #expect(build.status != 0)
         let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-        for line in [58, 59, 60, 61, 62] {
+        for line in [50, 51, 52, 53, 54] {
             #expect(errors.contains { $0.contains("InvalidModelProperty.swift:\(line):") },
                 "Missing composed temporal rejection: \(errors.joined(separator: "\n"))")
         }

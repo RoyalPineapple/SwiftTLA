@@ -639,6 +639,15 @@ package enum TLCReferenceInspector {
     directory: URL
   )
     throws -> TLCReferenceArtifacts {
+    // The pinned TLC manifest can extend the Java classpath with adjacent JARs.
+    let jarDirectories = Set([artifacts.jar.deletingLastPathComponent(),
+      artifacts.jar.resolvingSymlinksInPath().deletingLastPathComponent()])
+    for directory in jarDirectories {
+      for name in ["CommunityModules-deps.jar", "CommunityModules.jar"]
+        where FileManager.default.fileExists(atPath: directory.appendingPathComponent(name).path) {
+        throw FiniteGraphCaseError.pinMismatch("implicit TLC classpath entry: \(name)")
+      }
+    }
     let manifest = try executeProcess(
       executable: URL(fileURLWithPath: "/usr/bin/unzip"),
       arguments: ["-p", artifacts.jar.path, "META-INF/MANIFEST.MF"], directory: directory,

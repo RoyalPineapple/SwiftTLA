@@ -16,7 +16,6 @@ public struct GeneratedTypedSurface {
 
   static var spec: TLASpec {
     #spec("GeneratedTypedSurface") {
-      let ConsistentCount = Invariant()
       let generatedTypedSurface = Algorithm(label: "GeneratedTypedSurface", scoped: { scope in
         let value = scope.sharedVar(initial: 0)
         let packet = scope.sharedVar(initial: Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"))
@@ -30,7 +29,7 @@ public struct GeneratedTypedSurface {
           Assign(archive, to: archive.union(SetExpr<Packet>.literal(
             Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"))))
         }
-        ConsistentCount { packet.count == value && archive.cardinality == 2 }
+        Invariant("ConsistentCount") { packet.count == value && archive.cardinality == 2 }
       })
       generatedTypedSurface
     }

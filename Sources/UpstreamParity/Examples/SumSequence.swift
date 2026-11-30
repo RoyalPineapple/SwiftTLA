@@ -16,7 +16,6 @@ package struct SumSequenceModel: Sendable {
         #spec("SumSequence") { model in
             Extends(.integers)
             let Values = model.parameter(as: Set<Int>.self, in: Subsets(of: Int.all))
-            let Termination = Eventually()
             Algorithm("SumSequence", fairness: .weak) { scope in
                 let seq = scope.sharedVar(initiallyIn: Sequences(of: Values))
                 let sum = scope.sharedVar(initial: 0)
@@ -51,7 +50,7 @@ package struct SumSequenceModel: Sendable {
                 Invariant("PCorrect") {
                     !Finished() || sum == sums.second()
                 }
-                Termination(Finished())
+                Eventually("Termination", Finished())
             }
         }
     }

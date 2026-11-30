@@ -55,8 +55,7 @@ package struct SpanningModel: Sendable {
             }
             WeakFairnessNext()
 
-            let typeOK = Invariant("TypeOK")
-            typeOK {
+            let typeOK = Invariant("TypeOK") {
                 Proc.allSatisfy { node in
                     prnt[node] == missing || Proc.contains { parent in
                         prnt[node] == Parent.first(parent) && nbrs.contains(Pair<Int, Int>.literal(node, parent))

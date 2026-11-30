@@ -7,15 +7,15 @@ struct PetersonCorpusExecutionTests {
     func turnBreaksContention() throws {
         var machine = try PetersonModel.makeMachine()
         for process in PetersonModel.Process.allCases {
-            try machine.send(.a0(process: process))
-            try machine.send(.a1(process: process))
-            try machine.send(.a2(process: process))
+            try machine.send(.noncriticalSection(process: process))
+            try machine.send(.raiseInterestFlag(process: process))
+            try machine.send(.giveOtherProcessPriority(process: process))
         }
         #expect(machine.state.turn == .one)
-        #expect(try machine.isEnabled(.a3(process: .one)))
-        #expect(try !machine.isEnabled(.a3(process: .two)))
-        try machine.send(.a3(process: .one))
-        #expect(try machine.isEnabled(.cs(process: .one)))
+        #expect(try machine.isEnabled(.awaitPermissionToEnter(process: .one)))
+        #expect(try !machine.isEnabled(.awaitPermissionToEnter(process: .two)))
+        try machine.send(.awaitPermissionToEnter(process: .one))
+        #expect(try machine.isEnabled(.criticalSection(process: .one)))
     }
 
     @Test("Peterson native exploration preserves the complete formal graph without deadlock")

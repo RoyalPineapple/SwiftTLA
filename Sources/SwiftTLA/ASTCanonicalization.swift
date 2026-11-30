@@ -182,7 +182,7 @@ private func actionKey(_ action: ActionExpr, environment: [String: String], next
                 parts.append("assign(\(variable),\(state(value)))")
             case .unchanged(let variable):
                 parts.append("unchanged(\(variable))")
-            case .guard_(let condition):
+            case .guard_(let condition), .authoredGuard(let condition, _):
                 parts.append("guard(\(state(condition)))")
             case .existsAction(let variable, let set, let body):
                 let setKey = state(set)
@@ -223,7 +223,7 @@ private func scheduleKeyOperands(
         case (.and, .and(let left, let right)), (.or, .or(let left, let right)):
             pending.append(right)
             pending.append(left)
-        case (.and, .guard_(let condition)):
+        case (.and, .guard_(let condition)), (.and, .authoredGuard(let condition, _)):
             var conditions = [condition]
             while let candidate = conditions.popLast() {
                 if case .and(let left, let right) = candidate {

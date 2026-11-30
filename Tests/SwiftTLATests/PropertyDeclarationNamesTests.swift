@@ -13,7 +13,7 @@ struct PropertyDeclarationNamesTests {
         ] {
             let spec = SpecParser.parseSpecClosure(named: "AnonymousProperty", try parseSpecTestClosure(source))
             let diagnostic = try #require(spec.diagnostics.first)
-            #expect(diagnostic.message.contains("Bind the property handle to an immutable let"))
+            #expect(diagnostic.message.contains("Supply the property condition in its declaration."))
             #expect(diagnostic.sourceSpan.location != .unavailable)
             #expect(throws: SourceParseDiagnostic.self) { try spec.compile() }
         }
@@ -78,7 +78,7 @@ struct PropertyDeclarationNamesTests {
         let build = try buildExternalConsumer("InvalidModelProperty")
         #expect(build.status != 0)
         let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-        for line in [42, 43, 51, 52] {
+        for line in [37, 38, 44, 45] {
             #expect(errors.contains {
                 $0.contains("InvalidModelProperty.swift:\(line):")
                     && $0.contains("A property label requires one nonempty string literal without interpolation.")
@@ -126,8 +126,7 @@ struct PropertyDeclarationNamesTests {
     func rejectsInvalidLabels(arguments: String) throws {
         let spec = SpecParser.parseSpecClosure(named: "InvalidLabel", try parseSpecTestClosure("""
         {
-            let safe = Invariant(\(arguments))
-            safe { true }
+            let safe = Invariant(\(arguments)) { true }
         }
         """))
         #expect(throws: (any Error).self) { try spec.compile() }
@@ -140,8 +139,7 @@ struct PropertyDeclarationNamesTests {
             try SpecParser.parseSpecClosure(named: "LabelIdentity", parseSpecTestClosure("""
             { scope in
                 let count = scope.sharedVar(initial: 0)
-                let \(name) = \(kind)(label: "\(label)")
-                \(kind == "Always" ? "\(name)(count == 0)" : "\(name) { count == 0 }")
+                let \(name) = \(kind)(label: "\(label)"\(kind == "Always" ? ", count == 0)" : ") { count == 0 }")
             }
             """)).compile()
         }

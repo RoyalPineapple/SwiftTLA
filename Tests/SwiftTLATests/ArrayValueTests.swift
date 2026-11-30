@@ -30,6 +30,31 @@ struct ArrayValueTests {
         }
     }
 
+    @Test("array filtering and mapping retain order and duplicates and stop on the first error")
+    func transformsInOrder() throws {
+        for (input, kept, flags) in [
+            ([Int](), [Int](), [Bool]()),
+            ([3, 1, 2, 1], [1, 1], [false, true, true])
+        ] {
+            var machine = try ArrayPredicateSearchMachine.makeMachine(configuration: .init(input: input))
+            try machine.send(.filter)
+            try machine.send(.map)
+            #expect(machine.state.kept == kept)
+            #expect(machine.state.matches == flags)
+            let mapped = input.expr.filter { $0 != 2 }.map { 1 % $0 == 0 }
+            #expect(try compiledValue(mapped.stateExpr) == .tuple(flags.map(TLAValue.bool)))
+        }
+        for (input, error): ([Int], NativeMachineEvaluationError) in [
+            ([1, 0, -1], .divisionByZero), ([1, -1, 0], .negativeModuloDivisor(-1))
+        ] {
+            var machine = try ArrayPredicateSearchMachine.makeMachine(configuration: .init(input: input))
+            let before = machine.snapshot
+            #expect(throws: error) { try machine.send(.filter) }
+            #expect(throws: error) { try machine.send(.map) }
+            #expect(machine.snapshot == before)
+        }
+    }
+
     @Test("injective choices compose directly with ordinary Swift array expressions")
     func injectiveSequenceUsesArray() {
         let values = Set<Int>([1, 2]).expr

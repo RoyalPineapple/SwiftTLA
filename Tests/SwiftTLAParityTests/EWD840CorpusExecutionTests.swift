@@ -33,10 +33,10 @@ struct EWD840CorpusExecutionTests {
         let machine = try #require(EWD840Model.initialMachines(configuration: configuration).first)
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 1)
-        #expect(conditions[0].matches(.InitiateProbe))
-        #expect(conditions[0].matches(.PassToken(i: 1)))
-        #expect(!conditions[0].matches(.SendMsg(i: 1)))
-        #expect(!conditions[0].matches(.Deactivate(i: 1)))
+        #expect(conditions[0].matches(.initiateProbe))
+        #expect(conditions[0].matches(.passToken(i: 1)))
+        #expect(!conditions[0].matches(.sendMessage(i: 1)))
+        #expect(!conditions[0].matches(.deactivate(i: 1)))
         let rendered = try EWD840Model.render(configuration: configuration)
         let obligations = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.contains("WF_") }
         #expect(obligations.count == 1)
@@ -51,7 +51,7 @@ struct EWD840CorpusExecutionTests {
         let initial = try EWD840Model.initialMachines(configuration: configuration)
         for machine in initial {
             for node in 0..<configuration.N {
-                let action = EWD840Model.Action.Deactivate(i: node)
+                let action = EWD840Model.Action.deactivate(i: node)
                 let active = try #require(machine.state.active[node] as Bool?)
                 #expect(try machine.isEnabled(action) == active)
                 guard active else { continue }
@@ -83,7 +83,7 @@ struct EWD840CorpusExecutionTests {
             $0.state.active[0] == true && $0.state.active[1] == false && $0.state.active[2] == false
         })
         let outgoing = try #require(native.transitions[sender.snapshot])
-        let sends = outgoing.filter { $0.action == .SendMsg(i: 0) }
+        let sends = outgoing.filter { $0.action == .sendMessage(i: 0) }
         #expect(sends.count == 2)
         #expect(sends.contains { $0.target.state.active[1] == true && $0.target.state.active[2] == false })
         #expect(sends.contains { $0.target.state.active[1] == false && $0.target.state.active[2] == true })

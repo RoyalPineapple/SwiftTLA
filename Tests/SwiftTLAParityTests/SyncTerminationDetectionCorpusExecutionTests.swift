@@ -13,7 +13,7 @@ struct SyncTerminationDetectionCorpusExecutionTests {
         })
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 100)
         let outcomes = try #require(graph.transitions[source.snapshot])
-            .filter { $0.action == .Terminate(node: 0) }
+            .filter { $0.action == .terminate(node: 0) }
         #expect(outcomes.count == 2)
         #expect(outcomes.allSatisfy {
             $0.target.state.active[0] == false && $0.target.state.active[1] == false
@@ -30,7 +30,7 @@ struct SyncTerminationDetectionCorpusExecutionTests {
         })
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 100)
         let outcomes = try #require(graph.transitions[source.snapshot])
-            .filter { $0.action == .Wakeup(node: 0, destination: 1) }
+            .filter { $0.action == .wakeUp(node: 0, destination: 1) }
         #expect(outcomes.count == 1)
         #expect(outcomes[0].target.state.active[1] == true)
 

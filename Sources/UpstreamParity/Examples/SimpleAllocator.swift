@@ -65,15 +65,12 @@ package struct SimpleAllocatorModel: Sendable {
                     clients.allSatisfy { second in first == second || alloc[first].intersection(alloc[second]).isEmpty }
                 }
             }
-            let ClientsWillReturn = Temporal()
-            ClientsWillReturn(forEach: clients) { client in .leadsTo(unsat[client].isEmpty, alloc[client].isEmpty) }
-            let ClientsWillObtain = Temporal()
-            ClientsWillObtain(forEach: clients) { client in .all([
+            Temporal("ClientsWillReturn", forEach: clients) { client in .leadsTo(unsat[client].isEmpty, alloc[client].isEmpty) }
+            Temporal("ClientsWillObtain", forEach: clients) { client in .all([
                 .leadsTo(unsat[client].contains(Resource.r1), alloc[client].contains(Resource.r1)),
                 .leadsTo(unsat[client].contains(Resource.r2), alloc[client].contains(Resource.r2)),
             ]) }
-            let InfOftenSatisfied = Temporal()
-            InfOftenSatisfied(forEach: clients) { client in .alwaysEventually(unsat[client].isEmpty) }
+            Temporal("InfOftenSatisfied", forEach: clients) { client in .alwaysEventually(unsat[client].isEmpty) }
             Validation("published", label: "SimpleAllocator") {
                 Bind(clients, to: Set<Client>([.c1, .c2, .c3]))
                 Bind(resources, to: Set<Resource>([.r1, .r2]))

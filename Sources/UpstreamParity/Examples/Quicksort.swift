@@ -14,7 +14,6 @@ package struct QuicksortModel: Sendable {
             let Values = model.parameter(as: Set<Int>.self,
                 in: Set<Set<Int>>([Set<Int>([1, 2, 3])]))
             let MaxSeqLen = model.parameter(as: Int.self, in: 4...4)
-            let Termination = Temporal()
             Algorithm("Quicksort", fairness: .weak) { scope in
                 let seq = scope.sharedVar(initiallyIn: Sequences(
                     of: Values, lengths: IntRange(1, through: MaxSeqLen)))
@@ -101,7 +100,7 @@ package struct QuicksortModel: Sendable {
                         }
                     }
                 }
-                Termination(.eventually(Finished()))
+                Eventually("Termination", Finished())
             }
             Validation("MCQuicksort") {
                 Bind(Values, to: Set<Int>([1, 2, 3]))

@@ -113,6 +113,7 @@ extension NativeSwiftEmitter {
             """)
         }
         declarations += try nativeDeclarations("""
+        public func describeForReport(_ snapshot: Snapshot) -> \(nativeStringType) { snapshot.state._nativeReportFields }
         public func hasSameConfiguration(as other: Self) -> \(nativeBoolType) {
             \(program.layout.parameters.isEmpty ? "true" : "configuration == other.configuration")
         }
@@ -219,6 +220,9 @@ extension NativeSwiftEmitter {
             """)
             try verifyGeneratedCommitOutput(entry, helpers: commitHelpers, routes: collectionActions, configurationArguments: appendedArguments)
             declarations.append(entry)
+        }
+        if model.hasPublicActionDeclarations {
+            declarations.append("typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>")
         }
         declarations += try propertyDeclarations(configurationParameters: appendedParameters)
         declarations += try refinementDeclarations(nested: nested)
@@ -332,9 +336,10 @@ extension NativeSwiftEmitter {
             equality = "return " + equal(value, "lhs", "rhs")
             hashing = hash(value, "value", into: "hasher")
         } else if cases.isEmpty {
-            equality = "return " + (includingPublicState ? "(lhs.state == rhs.state) && " : "") + fields.map {
+            let comparisons = (includingPublicState ? ["lhs.state == rhs.state"] : []) + fields.map {
                 equal($0.type, "lhs." + member($0.name), "rhs." + member($0.name))
-            }.joined(separator: " && ")
+            }
+            equality = (comparisons.map { "guard \($0) else { return false }" } + ["return true"]).joined(separator: "\n")
             hashing = (includingPublicState ? "hasher.combine(state)\n" : "")
                 + fields.map { hash($0.type, "self." + member($0.name), into: "hasher") }.joined(separator: "\n")
         } else {
@@ -542,10 +547,19 @@ extension NativeSwiftEmitter {
             let parameters = try elements.enumerated().map { "\(fieldName(type, index: $0.offset)) _field\($0.offset): \(try swiftType($0.element))" }.joined(separator: ", ")
             let assignments = elements.indices.map { "self.\(fieldName(type, index: $0)) = _field\($0)" }.joined(separator: "\n")
             let typeAccess = access(type)
+            let formalFields: [String]
+            switch type {
+            case .record(let fields), .nominalRecord(_, let fields):
+                formalFields = elements.allSatisfy { [.int, .bool, .string].contains($0) } ? fields.map(\.name) : []
+            default:
+                formalFields = []
+            }
+            let formalConformance = formalFields.isEmpty ? "" : ", SwiftTLA._GeneratedRecordValue"
+            let formalMembers = formalFields.isEmpty ? "" : "\n" + RecordValueMacro.formalMembers(fields: formalFields, access: memberAccess)
             var value = try nativeDeclarations("""
-            \(typeAccess)struct NativeRecord\(index): Hashable, Sendable {
+            \(typeAccess)struct NativeRecord\(index): Hashable, Sendable\(formalConformance) {
                 \(fields)
-                \(memberAccess)init(\(parameters)) { \(assignments) }
+                \(memberAccess)init(\(parameters)) { \(assignments) }\(formalMembers)
             }
             """)
             try addStructuralIdentity(to: &value, fields: elements.enumerated().map {
@@ -612,9 +626,20 @@ extension NativeSwiftEmitter {
             }
             return "guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result.\(name), other.\(name)) else { return nil }"
         }.joined(separator: "\n")
+        let armMembers = branchLocations.isEmpty ? "" : """
+            var arm: \(nativeIntType)?
+            func entering(_ arm: \(nativeIntType)) -> Self {
+                var result = self
+                result.arm = self.arm == nil ? arm : -1
+                return result
+            }
+        """
+        let locations = branchLocations.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: ",\n")
         let updated = executionState { "\(variable($0)) ?? \(stateValue($0))" }
         let declarations = try nativeDeclarations("""
+        \(locations.isEmpty ? "" : "public static var authoredBranchLocations: [\(nativeIntType): SwiftTLA.AuthoredBranchLocation] { [\(locations)] }")
         private struct _Updates: Sendable {
+            \(armMembers)
             \(fields)
             func merging(_ other: Self) -> Self? {
                 var result = self
@@ -626,14 +651,15 @@ extension NativeSwiftEmitter {
             }
         }
         """)
+        let updates = declarations.first { $0.as(StructDeclSyntax.self)?.name.text == "_Updates" }
         try verifyGeneratedUpdateMergeOutput(
-            declarations.first, slots: program.layout.variables.map { variable($0.id) },
+            updates, slots: program.layout.variables.map { variable($0.id) },
             recordTypes: Dictionary(uniqueKeysWithValues: try program.layout.variables.compactMap { slot -> (String, String)? in
                 let type = program.variableTypes[slot.id]!
                 return containsSourceNominal(type) ? (variable(slot.id), try swiftType(type)) : nil
             }))
         try verifyGeneratedUpdateApplyOutput(
-            declarations.first,
+            updates,
             publicFields: model.api.variables.map {
                 (label: $0.argumentLabel, field: $0.swiftIdentifier, slot: variable($0.id))
             },
@@ -1138,10 +1164,11 @@ extension NativeSwiftEmitter {
                 let expectedRead = stateMemberNames[variableID].map { "state.state.\($0)" } ?? "state.\(slot)"
                 writes.append((id: id, slot: slot, value: expectedRead))
             case .guard_(let predicate):
+                let passed = predicate.authoredArmOffset.map { "updates.entering(\($0))" } ?? "updates"
                 if let constant = predicate.booleanConstant {
-                    body = constant ? "try emit(updates)" : "return"
+                    body = constant ? "try emit(\(passed))" : "return"
                 } else {
-                    body = "guard \(try expression(predicate)) else { return }\ntry emit(updates)"
+                    body = "guard \(try expression(predicate)) else { return }\ntry emit(\(passed))"
                 }
             case .existsAction(let binding, let domainExpression, let child):
                 let element = program.bindingTypes[binding]!
@@ -1242,12 +1269,22 @@ extension NativeSwiftEmitter {
             "\(binder($0.binder)): \(try swiftType(program.bindingTypes[$0.binder]!))"
         }.joined(separator: ", ")
         let parts = try actionFunctions(action)
-        let declaration = DeclSyntax(stringLiteral: """
+        let source = """
         private static func _visitUpdates\(action.id.ordinal)(from state: Snapshot\(parameters.isEmpty ? "" : ", " + parameters)\(configurationParameters), checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
             \(parts.source)
         }
-        """)
+        """
+        // SwiftParser defaults to 20 levels in Debug and 256 in Release. Generated visitors use the Release limit in both.
+        var parser = Parser(source, maximumNestingLevel: 256)
+        let file = SourceFileSyntax.parse(from: &parser)
+        guard !file.hasError, file.statements.count == 1,
+              let declaration = file.statements.first?.item.as(DeclSyntax.self) else {
+            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+                path: "native.action.visitor.\(action.id.ordinal)", expected: "one valid Swift declaration",
+                actual: file.hasMaximumNestingLevelOverflow ? "parser nesting limit exceeded" : "invalid generated Swift",
+                nextSafeAction: "Report this native code generation failure.")
+        }
         try verifyGeneratedActionWriteOutput(declaration, action: action.body, program: program,
             stateFields: stateMemberNames, parts: parts.writes, conditions: parts.conditions,
             requireScalarLeaves: isTotalScalarAssignment(action.body)
@@ -1280,7 +1317,13 @@ extension NativeSwiftEmitter {
                 let name = binder(binding.binder)
                 let domain = try actionDomain(binding, state: "state.")
                 loops += "for \(name) in \(domain) {\n"
-                if unary { loops += "if let selected, selected != \(name) { continue }\n" }
+                if unary {
+                    let type = program.bindingTypes[binding.binder]!
+                    let mismatch = typeDeclarations.identityElements.firstIndex(of: type).map {
+                        "!_SetIdentity\($0).equal(selected, \(name))"
+                    } ?? "selected != \(name)"
+                    loops += "if let selected, \(mismatch) { continue }\n"
+                }
                 closing += "}\n"
                 arguments.append("\(name): \(name)")
             }
@@ -1309,7 +1352,17 @@ extension NativeSwiftEmitter {
         }.joined(separator: ", ")
         let arguments = action.bindings.map { "\(binder($0.binder)): \(binder($0.binder))" }.joined(separator: ", ")
         let single = action.body.emitsAtMostOneCandidate
-        let emit = single ? "try visit(updates.applying(to: state))" : """
+        let recordOrigins = !branchLocations.isEmpty
+        let singleYield = recordOrigins ? "yields?.append(.init(arm: updates.arm, retained: true))\n" : ""
+        let emit = single ? singleYield + "try visit(updates.applying(to: state))" : recordOrigins ? """
+        let candidate = updates.applying(to: state)
+        let retained = !emitted.contains(candidate)
+        yields?.append(.init(arm: updates.arm, retained: retained))
+        if retained {
+            emitted.append(candidate)
+            try visit(candidate)
+        }
+        """ : """
         let candidate = updates.applying(to: state)
         if !emitted.contains(candidate) {
             emitted.append(candidate)
@@ -1332,6 +1385,7 @@ extension NativeSwiftEmitter {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             \(direct)
             \(single ? "" : "var emitted: [Snapshot] = []")
+            \(recordOrigins ? "var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil\ndefer { if let yields { context?._appendBranchYields(yields) } }" : "")
             return try _visitUpdates\(action.id.ordinal)(from: state\(arguments.isEmpty ? "" : ", " + arguments)\(configurationArguments), checking: &context) { updates in
                 \(emit)
             }
@@ -1340,7 +1394,7 @@ extension NativeSwiftEmitter {
         try verifyGeneratedSuccessorOutput(declaration, body: action.body, actionID: action.id.ordinal,
             parameters: parameters, arguments: arguments,
             configurationParameters: configurationParameters,
-            configurationArguments: configurationArguments, usesCollectionCommit: usesCollectionCommit)
+            configurationArguments: configurationArguments, usesCollectionCommit: usesCollectionCommit, recordsBranchOrigins: recordOrigins)
         return declaration
     }
 
@@ -1359,11 +1413,13 @@ extension NativeSwiftEmitter {
             public func formalCall(for action: Action) throws -> FormalActionCall {}
             """)
         }
+        var domainDeclarations: [DeclSyntax] = []
         var visitorCases: [String] = []
         var formalCases: [String] = []
         var candidateEnumeration: [String] = []
         for api in model.api.actions {
             let action = program[api.compiledAction]
+            var domainParameters: [String] = []
             var pattern: [String] = []
             var invocation: [String] = []
             var visitorValidations: [String] = []
@@ -1374,29 +1430,29 @@ extension NativeSwiftEmitter {
             for (binding, apiBinding) in zip(action.bindings, api.bindings) {
                 let name = binder(binding.binder)
                 let type = program.bindingTypes[binding.binder]!
-                let recordMembers = try nominalSetElements(binding.domain, state: "_execution.")
-                let domain = try recordMembers ?? actionDomain(binding, state: "_execution.")
                 if apiBinding.isPublic {
                     pattern.append("\(apiBinding.swiftIdentifier): let \(name)")
                     actionArguments.append("\(apiBinding.swiftIdentifier): \(name)")
-                }
-                let argumentValue: String
-                if apiBinding.isPublic {
-                    argumentValue = name
-                } else {
-                    guard let value = binding.literalMembers?.first else {
-                        throw unsupported("a hidden action argument requires a literal singleton domain")
-                    }
-                    argumentValue = try literal(value, as: type)
-                }
-                formalArguments.append(try formalValue(argumentValue, type: type))
-                if apiBinding.isPublic {
+                    formalArguments.append(try formalValue(name, type: type))
                     let membership: String
-                    if recordMembers != nil {
-                        let candidate = CompiledExpression(operation: .boundValue(binding.binder), resultType: type, children: [])
-                        membership = try expression(.init(operation: .in, resultType: .bool, children: [candidate, binding.domain]),
-                            state: "_execution.", substitutions: [binding.binder: name])
+                    let domain: String
+                    if case .set(let element) = binding.domain.resultType,
+                       let recordMembers = try nominalSetElements(binding.domain, state: "_execution.") {
+                        // Parse the domain once outside the nested visitor switch and candidate loops.
+                        let helper = "_actionDomain\(binding.binder.ordinal)"
+                        let generated = try nativeDeclarations("""
+                        private func \(helper)(\(domainParameters.joined(separator: ", "))) throws -> [\(try swiftType(element))] {
+                            return \(recordMembers)
+                        }
+                        """)
+                        guard generated.count == 1, !generated[0].hasError else {
+                            throw unsupported("unparsable action domain for \(action.id.ordinal).\(binding.sourceName)")
+                        }
+                        domainDeclarations += generated
+                        domain = "(try \(helper)(\(invocation.joined(separator: ", "))))"
+                        membership = try nominalMembership(domain: domain, element: element, candidate: name, candidateType: type)
                     } else {
+                        domain = try actionDomain(binding, state: "_execution.")
                         membership = "\(domain).contains(\(name))"
                     }
                     visitorValidations.append("guard \(membership) else { return [] }")
@@ -1404,8 +1460,13 @@ extension NativeSwiftEmitter {
                     loops += "for \(name) in \(domain) {\n"
                     closing += "}\n"
                 } else {
-                    invocation.append("\(name): \(argumentValue)")
+                    guard let members = binding.literalMembers, members.count == 1, let value = members.first else {
+                        throw unsupported("a hidden action argument requires a literal singleton domain")
+                    }
+                    invocation.append("\(name): \(try literal(value, as: type))")
+                    formalArguments.append(try formalLiteral(value))
                 }
+                domainParameters.append("\(name): \(try swiftType(type))")
             }
             let label = ".\(api.swiftIdentifier)" + (pattern.isEmpty ? "" : "(\(pattern.joined(separator: ", ")))")
             let formalName = program.layout.actions[action.id.ordinal].renderedName
@@ -1595,7 +1656,7 @@ extension NativeSwiftEmitter {
             },
             configurationArguments: configurationArguments,
             boundRoutes: scalarBoundRoutes(program: program, actions: model.api.actions))
-        return declarations
+        return declarations + domainDeclarations
     }
 
     mutating func propertyDeclarations(configurationParameters: String) throws -> [DeclSyntax] {
@@ -1773,11 +1834,17 @@ extension NativeSwiftEmitter {
             let name: String
             let matcher: String
             let changes: String
-            if let projection = condition.projection {
+            if condition.projection != nil || condition.preserved != nil {
+                let changed = try condition.projection.map {
+                    "\(try expression($0)) != \(try expression($0, state: "nextState."))"
+                } ?? "state != nextState"
+                let preserved = try condition.preserved.map {
+                    "\(try expression($0)) == \(try expression($0, state: "nextState."))"
+                }
                 let function = "_fairnessChanges\(suffix)_\(index)"
                 declarations += try nativeDeclarations("""
                 private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
-                    \(try expression(projection)) != \(try expression(projection, state: "nextState."))
+                    \(preserved.map { "guard \(changed) else { return false }\nreturn \($0)" } ?? changed)
                 }
                 """)
                 changes = "{ \(captureList)state, nextState in try Self.\(function)(in: state, nextState: nextState\(arguments)) }"
@@ -3596,11 +3663,19 @@ func verifyGeneratedActionWriteOutput(
         }
     }
     for guardNode in guards {
-        guard let tokens = bodies[guardNode.id], let bindings = parameters[guardNode.id] else {
+        guard var tokens = bodies[guardNode.id], let bindings = parameters[guardNode.id] else {
             throw invalid("native.action.guard.\(guardNode.id)",
                 "a generated guard with its compiled bindings", "missing guard body or bindings")
         }
         let expected: [String]?
+        // Check the arm identity before comparing the existing guard and its success continuation.
+        if let offset = guardNode.predicate.authoredArmOffset, guardNode.predicate.booleanConstant != false {
+            let suffix = ["try", "emit", "(", "updates", ".", "entering", "(", String(offset), ")", ")"]
+            guard tokens.suffix(suffix.count).elementsEqual(suffix) else {
+                throw invalid("native.action.guard.origin", "the producing guard's authored arm", "missing or changed arm")
+            }
+            tokens.replaceSubrange((tokens.count - suffix.count)..., with: ["try", "emit", "(", "updates", ")"])
+        }
         var actualGuard = tokens
         if let constant = guardNode.predicate.booleanConstant {
             expected = constant ? ["try", "emit", "(", "updates", ")"] : ["return"]

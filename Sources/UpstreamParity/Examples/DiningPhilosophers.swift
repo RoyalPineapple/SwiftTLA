@@ -36,9 +36,6 @@ package struct DiningPhilosophersModel: Sendable {
     package static var spec: TLASpec {
         #spec("DiningPhilosophers") {
             Extends(.integers)
-            let TypeOK = Invariant()
-            let ExclusiveAccess = Invariant()
-            let NobodyStarves = AlwaysEventually()
 
             Algorithm("DiningPhilosophers") { scope in
                 let forks = scope.sharedVar(initial: Function<Philosopher, Fork>.literal(
@@ -49,6 +46,19 @@ package struct DiningPhilosophersModel: Sendable {
                     (Philosopher.five, Fork(holder: Philosopher.five, clean: false))
                 ))
 
+                let ExclusiveAccess = Invariant {
+                    Philosopher.all.allSatisfy { first in
+                        Philosopher.all.allSatisfy { second in
+                            first == second
+                                || !(At(Step.eat, first) && At(Step.eat, second)
+                                    && ((first == Philosopher.one && second == Philosopher.two)
+                                        || (first == Philosopher.two && second == Philosopher.three)
+                                        || (first == Philosopher.three && second == Philosopher.four)
+                                        || (first == Philosopher.four && second == Philosopher.five)
+                                        || (first == Philosopher.five && second == Philosopher.one)))
+                        }
+                    }
+                }
                 Each(Philosopher.all, fairness: .weak) { philosopher, scope in
                     let hungry = scope.localVar(initial: true)
 
@@ -117,9 +127,9 @@ package struct DiningPhilosophersModel: Sendable {
                         Goto(Step.loop)
                     }
 
-                    NobodyStarves(!hungry)
+                    AlwaysEventually("NobodyStarves", !hungry)
 
-                    TypeOK {
+                    let TypeOK = Invariant {
                         (forks[philosopher].holder == .one
                             || forks[philosopher].holder == .two
                             || forks[philosopher].holder == .three
@@ -128,26 +138,16 @@ package struct DiningPhilosophersModel: Sendable {
                             && (hungry == true || hungry == false)
                             && philosopher.isAt(anyOf: Step.loop, .think, .eat)
                     }
+                    Validation("NP5") {}
+                    Validation("apNP5", label: "AP NP5") {}
+                        .checking(only: [TypeOK, ExclusiveAccess])
+                        .behavior(.initialAndNext)
                 }
 
-                ExclusiveAccess {
-                    Philosopher.all.allSatisfy { first in
-                        Philosopher.all.allSatisfy { second in
-                            first == second
-                                || !(At(Step.eat, first) && At(Step.eat, second)
-                                    && ((first == Philosopher.one && second == Philosopher.two)
-                                        || (first == Philosopher.two && second == Philosopher.three)
-                                        || (first == Philosopher.three && second == Philosopher.four)
-                                        || (first == Philosopher.four && second == Philosopher.five)
-                                        || (first == Philosopher.five && second == Philosopher.one)))
-                        }
-                    }
-                }
+                ExclusiveAccess
+
             }
-            Validation("NP5") {}
-            Validation("apNP5", label: "AP NP5") {}
-                .checking(only: [TypeOK, ExclusiveAccess])
-                .behavior(.initialAndNext)
+
         }
     }
 }

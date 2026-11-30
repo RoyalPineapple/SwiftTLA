@@ -76,7 +76,7 @@ package struct DisruptorSPMCModel: Sendable {
                 When(pc[reader] == "Advance" && published >= sequence)
                 pc[reader].set("Access")
                 ringBuffer.readers[slotIndex].insert(reader)
-                consumed[reader].set(consumed[reader].appending(ringBuffer.slots[slotIndex].assuming(Int.self)))
+                consumed[reader].append(ringBuffer.slots[slotIndex].assuming(Int.self))
             }
             let endRead = Do(Step.endRead, over: readers) { reader in
                 let sequence = read[reader] + 1
@@ -102,15 +102,14 @@ package struct DisruptorSPMCModel: Sendable {
                 }
                 Int.all.contains(published) && Functions(from: readers, to: Int.all).contains(read)
                 Functions(from: threads, to: Set<String>(["Advance", "Access"])).contains(pc)
-                consumed.keys == readers && readers.allSatisfy { r in
-                    IntRange(1, through: consumed[r].count).allSatisfy { i in consumed[r][i] >= 0 }
+                consumed.keys == readers && readers.allSatisfy { reader in
+                    consumed[reader].allSatisfy { sequence in sequence >= 0 }
                 }
             }
             let subjects = readers.flatMapping { r in IntRange(0, through: maxPublished - 1).mapping { i in
                 ReadPosition.expression(reader: r, sequence: i)
             } }
-            let Liveliness = Temporal()
-            Liveliness(forEach: subjects) { pair in
+            Temporal("Liveliness", forEach: subjects) { pair in
                 .eventuallyAlways(pair.sequence > published || (consumed[pair.reader].count >= pair.sequence + 1 &&
                     consumed[pair.reader][pair.sequence + 1] == pair.sequence))
             }

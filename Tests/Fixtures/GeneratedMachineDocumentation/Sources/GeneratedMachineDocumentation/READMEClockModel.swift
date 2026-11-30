@@ -38,11 +38,21 @@ public struct ClockModel: Sendable {
                 }
             }
 
-            Invariant("validTime") {
+            let validTime = Invariant {
                 (0...23).contains(hour)
                 (0...59).contains(minute)
                 (0...59).contains(second)
             }
+
+            let midnightRollover = Expect(
+                sending: .tick,
+                from: .init(hour: 23, minute: 59, second: 59),
+                toProduce: .init(hour: 0, minute: 0, second: 0)
+            )
+            Validation("clockCorrectness") {}.checking(only: [validTime, midnightRollover])
+
+            Validation("clockSafety") {}
+                .checking(only: [validTime])
         }
     }
 }

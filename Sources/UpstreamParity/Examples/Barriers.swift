@@ -29,10 +29,6 @@ package struct BarriersModel: Sendable {
             Assume(processCount > 0)
             let processes = IntRange(1, through: processCount)
             let secondGatePermits = scope.sharedVar(tlaName: "gate_2", initial: 0)
-            let TypeOK = Invariant()
-            let LockInv = Invariant()
-            let Inv = Invariant()
-            let FlushInv = Invariant()
 
             Algorithm("barriers") { scope in
                 let lock = scope.sharedVar(initial: 1)
@@ -72,7 +68,7 @@ package struct BarriersModel: Sendable {
                     }
                 }
 
-                TypeOK {
+                Invariant("TypeOK") {
                     (0...1).contains(lock)
                     firstGatePermits >= 0
                     secondGatePermits >= 0
@@ -94,7 +90,7 @@ package struct BarriersModel: Sendable {
                         .openSecondGate, .unlockAfterDeparture
                     )
                 }
-                LockInv {
+                Invariant("LockInv") {
                     lockHolders.count <= 1
                     lockHolders.isEmpty || lock == 0
                 }
@@ -128,7 +124,7 @@ package struct BarriersModel: Sendable {
                         .passFirstGate, .lockForDeparture, .countDeparture
                     )
                 }
-                Inv {
+                Invariant("Inv") {
                     IntRange(0, through: processCount).contains(firstGatePermits)
                     IntRange(0, through: processCount).contains(secondGatePermits)
                     arrivalCount == arrivedProcesses.count
@@ -157,7 +153,7 @@ package struct BarriersModel: Sendable {
                             })
                     }
                 }
-                FlushInv {
+                Invariant("FlushInv") {
                     firstGatePermits <= 0 || firstGatePermits == firstChamber.count
                     secondGatePermits <= 0 || secondGatePermits == secondChamber.count
                 }

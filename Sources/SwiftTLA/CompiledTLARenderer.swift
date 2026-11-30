@@ -413,6 +413,7 @@ struct CompiledTLARenderer {
     var enums: CompiledEnums = .init()
     var moduleNames: [String: String] = [:]
     var parameterDomains: [BinderID: CompiledExpression] = [:]
+    var modelValueSymbols: [String: String] = [:]
     var groupTotalRecordFields = false
     var configuredInt64: ConfiguredInt64?
 
@@ -420,6 +421,10 @@ struct CompiledTLARenderer {
         try configuredInt64?.checkingView(fragment) ?? fragment
     }
     private let finiteCandidateCache = FiniteCandidateCache()
+
+    func literal(_ value: CompiledValue) throws -> String {
+        RenderedSpecification.renamingModelValues(try value.rendered(using: layout), names: modelValueSymbols).description
+    }
 
     func assumptions(_ behavior: CompiledBehavior) throws -> [String] {
         var result = try layout.parameters.map { parameter in
@@ -1077,7 +1082,7 @@ struct CompiledTLARenderer {
     private func rankedLeastPredicate(_ members: [CompiledValue], _ member: String, _ other: String) throws -> String {
         func rank(_ value: String) throws -> String {
             let cases = try members.enumerated().map { index, member in
-                "\(value) = \(try member.rendered(using: layout)) -> \(index)"
+                "\(value) = \(try literal(member)) -> \(index)"
             }.joined(separator: " [] ")
             return "(CASE \(cases))"
         }
@@ -1144,7 +1149,7 @@ struct CompiledTLARenderer {
                                        sourceType: CompiledValueType, recordInput: CompiledValueType? = nil) throws -> String {
         try shape.predicate(for: value, sourceType: sourceType, recordInput: recordInput,
             namedMembers: { enums.domains[$0]?.sorted() },
-            renderFinite: { try $0.rendered(using: layout).description })
+            renderFinite: literal)
     }
 
     func expressionEvaluationFailures(
@@ -1559,7 +1564,11 @@ struct CompiledTLARenderer {
         let vars = try condition.projection.map { "(\(try state($0)))" } ?? vars
         switch condition.scope {
         case .next:
-            action = "Next"
+            if let value = condition.preserved {
+                action = "Next /\\ UNCHANGED (\(try state(value)))"
+            } else {
+                action = "Next"
+            }
         case .action(let id):
             action = try actionReference(id)
         case .actionGroup(let ids):
@@ -1864,7 +1873,7 @@ struct CompiledTLARenderer {
                     try schedule(expression.operation, expression.children)
                 case .value(.integer(let value)) where configuredInt64 != nil:
                     parts.append(ConfiguredInt64.literal(value))
-                case .value(let value): parts.append(try value.rendered(using: layout).description)
+                case .value(let value): parts.append(try literal(value))
                 case .integerSet: parts.append("Int")
                 case .stateVariable(let variable): parts.append(try stateNames[variable] ?? variableName(variable))
                 case .boundValue(let binder): parts.append(try binderName(binder))
@@ -2229,7 +2238,7 @@ struct CompiledTLARenderer {
         guard !action.bindings.isEmpty else { return name }
         let parameters = try action.bindings.map { try binderName($0.binder) }
         let domains = try zip(parameters, action.bindings).map { parameter, binding in
-            let domain = try binding.literalMembers.map { try CompiledValue.set(Set($0)).rendered(using: layout).description }
+            let domain = try binding.literalMembers.map { try literal(.set(Set($0))) }
                 ?? state(binding.domain)
             return "\(parameter) \\in \(domain)"
         }

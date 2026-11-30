@@ -89,7 +89,7 @@ Generated scenarios conform to `ModelValidationScenario`, which supplies shared
 exploration through the generated machine.
 By default, typed `expectations` include every property, with `.satisfied` as the
 expected outcome. `.expect(propertyHandle, .violated)` overrides one expectation.
-The property handle must appear in the specification body to register its declaration.
+A complete bound claim registers at its declaration. Use the binding to select it in a validation.
 
 `.checking(only: [propertyHandle])` selects specific registered properties.
 An empty array selects no properties. `.checkingDeadlock(false)` disables the

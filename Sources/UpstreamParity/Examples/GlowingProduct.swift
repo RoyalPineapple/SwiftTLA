@@ -28,17 +28,21 @@ package struct GlowingProductModel: Sendable {
             let stage = scope.sharedVar(initial: "init")
             let cycle = scope.sharedVar(initial: 0)
 
-            let templates = longTemplate + shortTemplate + tinyTemplate
-            let hybrids = longHybrid + shortHybrid + tinyHybrid
-            let doubles = longLongDouble + shortLongDouble + tinyShortDouble + product
+            let templates: Expr<Int> = longTemplate.expr + shortTemplate.expr + tinyTemplate
+            let hybrids: Expr<Int> = longHybrid.expr + shortHybrid.expr + tinyHybrid
+            let doubles: Expr<Int> = longLongDouble.expr + shortLongDouble.expr + tinyShortDouble.expr + product
 
             let heat = Do(Step.heat, when: tee == "Hot" && (stage == "init" || stage == "extended")) {
                 stage.set("denatured")
                 tee.set("TooHot")
-                primer.set(primer + hybrids)
-                longTemplate.set(longTemplate + longHybrid + shortLongDouble + 2 * longLongDouble)
-                shortTemplate.set(shortTemplate + shortHybrid + shortLongDouble + tinyShortDouble)
-                tinyTemplate.set(tinyTemplate + tinyHybrid + tinyShortDouble + 2 * product)
+                let nextPrimer: Expr<Int> = primer + hybrids
+                primer.set(nextPrimer)
+                let nextLongTemplate: Expr<Int> = longTemplate.expr + longHybrid.expr + shortLongDouble.expr + 2 * longLongDouble.expr
+                longTemplate.set(nextLongTemplate)
+                let nextShortTemplate: Expr<Int> = shortTemplate.expr + shortHybrid.expr + shortLongDouble.expr + tinyShortDouble
+                shortTemplate.set(nextShortTemplate)
+                let nextTinyTemplate: Expr<Int> = tinyTemplate.expr + tinyHybrid.expr + tinyShortDouble.expr + 2 * product.expr
+                tinyTemplate.set(nextTinyTemplate)
                 longHybrid.set(0)
                 shortHybrid.set(0)
                 tinyHybrid.set(0)
@@ -54,7 +58,7 @@ package struct GlowingProductModel: Sendable {
             let anneal = Do(Step.anneal, when: tee == "Hot" && stage == "ready") {
                 With(IntRange(0, through: longTemplate), IntRange(0, through: shortTemplate),
                      IntRange(0, through: tinyTemplate)) { long, short, tiny in
-                    let count = long + short + tiny
+                    let count: Expr<Int> = long + short + tiny
                     When(count >= 1 && count <= primer)
                     tee.set("Warm")
                     stage.set("annealed")
@@ -62,18 +66,18 @@ package struct GlowingProductModel: Sendable {
                     longTemplate.set(longTemplate - long)
                     shortTemplate.set(shortTemplate - short)
                     tinyTemplate.set(tinyTemplate - tiny)
-                    longHybrid.set(longHybrid + long)
-                    shortHybrid.set(shortHybrid + short)
-                    tinyHybrid.set(tinyHybrid + tiny)
+                    longHybrid.set(longHybrid.expr + long)
+                    shortHybrid.set(shortHybrid.expr + short)
+                    tinyHybrid.set(tinyHybrid.expr + tiny)
                 }
             }
             let extend = Do(Step.extend, when: tee == "Warm" && stage == "annealed") {
                 stage.set("extended")
                 cycle += 1
                 tee.set("Hot")
-                shortLongDouble.set(shortLongDouble + longHybrid)
-                tinyShortDouble.set(tinyShortDouble + shortHybrid)
-                product.set(product + tinyHybrid)
+                shortLongDouble.set(shortLongDouble.expr + longHybrid)
+                tinyShortDouble.set(tinyShortDouble.expr + shortHybrid)
+                product.set(product.expr + tinyHybrid)
                 longHybrid.set(0)
                 shortHybrid.set(0)
                 tinyHybrid.set(0)
@@ -84,8 +88,7 @@ package struct GlowingProductModel: Sendable {
             WeakFairness(cool)
             WeakFairness(extend)
 
-            let TypeOK = Invariant()
-            TypeOK {
+            Invariant("TypeOK") {
                 Set<String>(["Warm", "Hot", "TooHot"]).contains(tee)
                 primer >= 0 && cycle >= 0
                 longTemplate >= 0 && shortTemplate >= 0 && tinyTemplate >= 0
@@ -107,8 +110,7 @@ package struct GlowingProductModel: Sendable {
                 Map(\.stage, projecting: stage)
                 Map(\.cycle, from: cycle)
             }
-            let primerDepleted = Temporal()
-            primerDepleted(.eventually(primer == 0))
+            Eventually("primerDepleted", primer == 0)
 
             Validation("Upstream") {
                 Bind(DNA, to: 5)

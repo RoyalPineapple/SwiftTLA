@@ -53,7 +53,7 @@ package struct BoundedFIFOModel: Sendable {
             }
             Do(Step.enqueue, when: `in`.rdy != `in`.ack) {
                 `in`.ack.set(1 - `in`.ack)
-                q.set(q.appending(`in`.val))
+                q.append(`in`.val)
             }
             Do(Step.dequeue, when: !q.isEmpty && out.rdy == out.ack) {
                 out.val.set(q.head())
@@ -66,10 +66,8 @@ package struct BoundedFIFOModel: Sendable {
             Constraint(!constrainQueue || q.count <= qLen)
             let channelsAreValid = Message.contains(`in`.val) && (0...1).contains(`in`.rdy) && (0...1).contains(`in`.ack)
                 && Message.contains(out.val) && (0...1).contains(out.rdy) && (0...1).contains(out.ack)
-            let TypeInvariant = Invariant()
-            TypeInvariant { channelsAreValid && Sequences(of: Message).contains(q) }
-            let ChannelTypeInvariants = Invariant()
-            ChannelTypeInvariants { channelsAreValid && q.count <= qLen }
+            let TypeInvariant = Invariant { channelsAreValid && Sequences(of: Message).contains(q) }
+            let ChannelTypeInvariants = Invariant { channelsAreValid && q.count <= qLen }
             Validation("Upstream") {
                 Bind(Message, to: Set<Datum>([Datum.m1, Datum.m2, Datum.m3]))
                 Bind(qLen, to: 3)

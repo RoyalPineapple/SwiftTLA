@@ -16,7 +16,6 @@ package struct QueensModel: Sendable {
             Assume(N > 0)
             let todo = scope.sharedVar(initial: Set<[Int]>([Array<Int>([])]))
             let sols = scope.sharedVar(initial: Set<[Int]>([]))
-            let Termination = Temporal()
 
             Do(Step.placeQueen) {
                 With(todo) { queens in
@@ -54,8 +53,7 @@ package struct QueensModel: Sendable {
                         }
                     }
                 }
-            let typeInvariant = Invariant("TypeInvariant")
-            typeInvariant {
+            let typeInvariant = Invariant("TypeInvariant") {
                 todo.allSatisfy { placement in
                     placement.count < N && IntRange(1, through: placement.count).allSatisfy { row in
                         IntRange(1, through: N).contains(placement[row])
@@ -67,14 +65,12 @@ package struct QueensModel: Sendable {
                     }
                 }
             }
-            let invariant = Invariant("Invariant")
-            invariant {
+            let invariant = Invariant("Invariant") {
                 sols.isSubset(of: solutions)
                 !todo.isEmpty || solutions.isSubset(of: sols)
             }
-            let noSolutions = Invariant("NoSolutions")
-            noSolutions { sols.isEmpty }
-            Termination(.eventually(todo.isEmpty))
+            let noSolutions = Invariant("NoSolutions") { sols.isEmpty }
+            Eventually("Termination", todo.isEmpty)
             Validation("FourQueens") { Bind(N, to: 4) }
                 .checking(only: [typeInvariant, invariant, noSolutions])
                 .checkingDeadlock(false)

@@ -46,10 +46,9 @@ struct ScopedReachabilityTests {
 
     @Test("missing, duplicate, bare, and non-Boolean definitions fail compilation", arguments: 0..<4)
     func rejectsInvalidDefinition(variant: Int) throws {
-        let definition = ["", "goal { true }\ngoal { false }", "goal", "goal { 1 }"][variant]
+        let definition = ["", "let goal = Reachable { true }\ngoal\ngoal", "let goal = Reachable()", "let goal = Reachable { 1 }"][variant]
         let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         {
-            let goal = Reachable()
             \(definition)
             let check = Validation(label: "Check") {}.expect(goal, .satisfied)
             check
@@ -63,13 +62,11 @@ struct ScopedReachabilityTests {
 
     @Test("direct builders retain reachability identity through sequential lowering")
     func retainsIdentity() throws {
-        let goal = Reachable(_name: "Goal")
-        let predicate = goal { true }
-        #expect(predicate.reference == goal.reference)
+        let goal = Reachable("Goal") { true }
         let spec = TLASpec("Sequential") {
             Algorithm("Worker") {
                 Do(ScopedReachabilityClaims.Step.visit) { Skip() }
-                predicate
+                goal
             }
             Validation("Check") {}.checking(only: [goal])
         }
@@ -81,10 +78,10 @@ struct ScopedReachabilityTests {
 
     @Test("equal names cannot substitute a foreign reachability handle")
     func rejectsForeignIdentity() throws {
-        let own = Reachable(_name: "Goal")
-        let foreign = Reachable(_name: "Goal")
+        let own = Reachable("Goal") { true }
+        let foreign = Reachable("Goal") { true }
         let spec = TLASpec("Foreign") {
-            own { true }
+            own
             Validation("Check") {}.expect(foreign, .satisfied)
         }
         #expect(throws: (any Error).self) { try spec.compile() }
@@ -95,7 +92,7 @@ struct ScopedReachabilityTests {
         let build = try buildExternalConsumer("InvalidModelProperty")
         #expect(build.status != 0)
         let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-        for line in [38, 39] {
+        for line in [33, 34] {
             #expect(errors.contains { $0.contains("InvalidModelProperty.swift:\(line):") },
                 "Missing reachability rejection: \(errors.joined(separator: "\n"))")
         }

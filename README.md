@@ -91,11 +91,21 @@ public struct ClockModel: Sendable {
                 }
             }
 
-            Invariant("validTime") {
+            let validTime = Invariant {
                 (0...23).contains(hour)
                 (0...59).contains(minute)
                 (0...59).contains(second)
             }
+
+            let midnightRollover = Expect(
+                sending: .tick,
+                from: .init(hour: 23, minute: 59, second: 59),
+                toProduce: .init(hour: 0, minute: 0, second: 0)
+            )
+            Validation("clockCorrectness") {}.checking(only: [validTime, midnightRollover])
+
+            Validation("clockSafety") {}
+                .checking(only: [validTime])
         }
     }
 }
@@ -103,12 +113,13 @@ public struct ClockModel: Sendable {
 
 Each successful `send(.tick)` runs the loop body once. The next tick needs another send.
 
-Select `.validTime` to check that the hour, minute, and second are all in range at startup and after every tick the checker explores.
+The `validTime` claim describes every legal clock state. The `clockSafety` validation selects that claim for a run. Its empty closure supplies no parameter bindings. Below, `makeMachine` chooses a particular starting time.
 
 The ranges in `sharedVar(initiallyIn:)` describe the allowed **starting values**.
 `validTime` asks a separate question about **reached values**. For example,
 an incorrect midnight update can write hour 24 even though the author allowed
-only hours 0 through 23 at startup.
+only hours 0 through 23 at startup. For a model with several processes, see
+how [Dijkstra selects safety and liveness separately](Documentation/DSLDesign.md#declaring-and-selecting-an-invariant).
 
 ## Run the generated machine
 
@@ -132,17 +143,11 @@ Replay follows those steps and returns a clock at the failure. The starting cloc
 
 ```swift
 let start = try ClockModel.makeMachine(.init(hour: 23, minute: 59, second: 59))
-do {
-    let result = try start.check(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
-    switch result {
-    case .counterexample(let witness):
-        let failedClock = try start.replay(witness)
-        print(failedClock.state)
-    case .exhausted:
-        print("validTime held in every reachable state from this start.")
-    }
-} catch ExplorationError.stateLimitExceeded(let limit) {
-    print("Reached the limit of \(limit) states. The check is incomplete.")
+let report = try start.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
+print(report)
+if case .counterexample(let witness) = report.outcome {
+    let failedClock = try start.replay(witness)
+    print(failedClock.state)
 }
 ```
 

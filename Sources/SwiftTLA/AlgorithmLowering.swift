@@ -954,8 +954,8 @@ enum AlgorithmLowerer {
                     StateExpr.substituteVariable(name, with: .recursiveCall(name, []), in: $0))
             })
         }
-        func guarded(_ condition: StateExpr, _ body: Result) -> Result {
-            (.and(.guard_(condition), body.action), body.assertions.map { .or(.not(condition), $0) })
+        func guarded(_ condition: StateExpr, _ body: Result, armOffset: Int?) -> Result {
+            (.and(armOffset.map { .authoredGuard(condition, armOffset: $0) } ?? .guard_(condition), body.action), body.assertions.map { .or(.not(condition), $0) })
         }
         func run(_ remaining: ArraySlice<AlgorithmStatementModel>, _ values: [String: StateExpr]) -> Result {
             guard let statement = remaining.first else {
@@ -985,8 +985,8 @@ enum AlgorithmLowerer {
                     }
                 }
                 return run(rest, next)
-            case .when(let condition):
-                return guarded(scoped(condition), run(rest, values))
+            case .when(let condition, let offset):
+                return guarded(scoped(condition), run(rest, values), armOffset: offset)
             case .assert(let condition):
                 let tail = run(rest, values)
                 return (tail.action, [scoped(condition)] + tail.assertions)

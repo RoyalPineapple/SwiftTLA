@@ -36,9 +36,7 @@ package struct BackupTransactionManagerModel: Sendable {
             let resourceManagers = scope.parameter(tlaName: "RM", as: Set<Manager>.self, in: Subsets(of: Manager.all.assuming(Set<Manager>.self)))
             let resourceManagersMayFail = scope.parameter(tlaName: "RMMAYFAIL", as: Bool.self)
             let transactionManagerMayFail = scope.parameter(tlaName: "TMMAYFAIL", as: Bool.self)
-            let typeOK = Invariant("TypeOK")
-            let consistency = Invariant("Consistency")
-            let Termination = Temporal()
+
             Algorithm("protocolSteps") { scope in
                 let resourceManagerStates = scope.sharedVar(tlaName: "rmState", initial: Dictionary<Manager, Phase>.mapping(over: resourceManagers) { _ in Phase.working })
                 let coordinatorDecision = scope.sharedVar(tlaName: "tmState", initial: Decision.undecided)
@@ -98,18 +96,19 @@ package struct BackupTransactionManagerModel: Sendable {
                     Do(Step.recordBackupAbort) { coordinatorDecision.set(Decision.abort) }
                 }
 
-                typeOK {
+                let typeOK = Invariant("TypeOK") {
                     Functions(from: resourceManagers, to: SetExpr<Phase>.literal(.working, .prepared, .committed, .aborted, .failed)).contains(resourceManagerStates)
                     SetExpr<Decision>.literal(.undecided, .commit, .abort, .hidden).contains(coordinatorDecision)
                 }
-                consistency { !anyCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager] == Phase.aborted } }
-                Termination(.eventually(resourceManagers.allSatisfy { manager in Finished(manager) } && Finished(0) && Finished(10)))
+                let consistency = Invariant("Consistency") { !anyCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager] == Phase.aborted } }
+                Eventually("Termination", resourceManagers.allSatisfy { manager in Finished(manager) } && Finished(0) && Finished(10))
+                Validation("threeManagers") {
+                    Bind(resourceManagers, to: Set<Manager>([.rm1, .rm2, .rm3]))
+                    Bind(resourceManagersMayFail, to: true)
+                    Bind(transactionManagerMayFail, to: true)
+                }.checking(only: [typeOK, consistency])
             }
-            Validation("threeManagers") {
-                Bind(resourceManagers, to: Set<Manager>([.rm1, .rm2, .rm3]))
-                Bind(resourceManagersMayFail, to: true)
-                Bind(transactionManagerMayFail, to: true)
-            }.checking(only: [typeOK, consistency])
+
         }
     }
 }

@@ -37,8 +37,7 @@ package struct TowerOfHanoiModel: Sendable {
                     })
                 }
             }
-            let notSolved = Invariant("NotSolved")
-            notSolved { towers.at(pegCount) != allDisksMask }
+            let notSolved = Invariant("NotSolved") { towers.at(pegCount) != allDisksMask }
 
             Validation("FiveDisks") {
                 Bind(diskCount, to: 5)

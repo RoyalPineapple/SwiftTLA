@@ -90,7 +90,6 @@ private struct AmbiguousExecutionChoice {
     enum Step: String, CaseIterable { case select }
     static var spec: TLASpec {
         #spec {
-            let BelowTwo = Invariant()
             let ambiguousExecutionChoice = Algorithm(label: "AmbiguousExecutionChoice", scoped: { scope in
                 let selected = scope.sharedVar(initiallyIn: 0...1)
                 While(Step.select, true) {
@@ -100,7 +99,7 @@ private struct AmbiguousExecutionChoice {
                     }
                 }
                 StateConstraint(selected <= 2)
-                BelowTwo { selected < 2 }
+                Invariant("BelowTwo") { selected < 2 }
             })
             ambiguousExecutionChoice
         }

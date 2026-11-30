@@ -57,7 +57,7 @@ struct DieHardestParallelCorpusCheckingTests {
                 }
             })
             #expect(Set(transitions.map { $0.target.state }) == expected)
-            #expect(transitions.allSatisfy { $0.action == (freeze ? .NextParallelFreeze : .NextParallel) })
+            #expect(transitions.allSatisfy { $0.action == (freeze ? .nextParallelFreeze : .nextParallel) })
         }
         #expect(graph.deadlockedStates.isEmpty)
         guard case .counterexample(let result) = try scenario.check(maximumStates: 100_000) else {
