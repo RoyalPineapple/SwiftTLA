@@ -16,6 +16,61 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+CONFIGURED_INTEGER_PROOF_RULES = "Verification/Semantics/CompilerOutput/ConfiguredInt64EmittedRules.tla.inc"
+
+
+def configured_integer_proof(module, contents, rules, proof_module=None):
+    """Bind refinement rules to the model's actual local helper names and bytes."""
+    marker = rb"\* SwiftTLA configured integers: int64-v1"
+    if contents.splitlines()[:2] != [f"---- MODULE {module} ----".encode(), marker]:
+        raise ValueError(f"expected configured int64 module attachment: {module}")
+    instances = re.findall(rb"^LOCAL ([A-Za-z_][A-Za-z0-9_]*)Math == INSTANCE Integers$", contents, re.M)
+    end = re.search(rb"^={4,}[^\S\r\n]*\r?\n?\Z", contents, re.M)
+    if len(instances) != 1 or end is None:
+        raise ValueError(f"ambiguous configured int64 operators or module delimiter: {module}")
+    prefix = instances[0]
+    if contents.splitlines().count(b"LOCAL " + prefix + b"Seq == INSTANCE Sequences") != 1:
+        raise ValueError(f"missing configured int64 sequence instance in {module}")
+    references = set(re.findall(rb"\bWide([A-Z][A-Za-z]*)\b", rules))
+    for reference in references - {b"Math", b"Seq"}:
+        name = prefix + reference
+        if len(re.findall(rb"^LOCAL " + name + rb"\(", contents, re.M)) != 1:
+            raise ValueError(f"missing configured int64 helper {name.decode()} in {module}")
+    proof_rules = re.sub(rb"\bWide([A-Z][A-Za-z]*)\b", lambda match: prefix + match[1], rules)
+    proof = contents[:end.start()] + b"\n" + proof_rules + b"\n" + contents[end.start():]
+    if proof_module is not None:
+        _, newline, body = proof.partition(b"\n")
+        proof = f"---- MODULE {proof_module} ----".encode() + newline + body
+    return proof, prefix.decode()
+
+
+def retain_configured_integer_proofs(root, packet, attached):
+    rules = root / CONFIGURED_INTEGER_PROOF_RULES
+    rules_bytes = rules.read_bytes()
+    records = {}
+    for module in ("ConfiguredWideIntegerSuccess", "GeneratedMixedPrefixOverflowModel"):
+        directory = packet / "configured-int64" / module
+        directory.mkdir(parents=True)
+        for extension in ("tla", "cfg"):
+            name = f"{module}.{extension}"
+            source = attached[name]
+            if source.is_symlink():
+                raise ValueError(f"unexpected configured int64 attachment link: {name}")
+            shutil.copyfile(source, directory / name)
+        emitted = directory / f"{module}.tla"
+        config = directory / f"{module}.cfg"
+        proof = directory / f"{module}Proof.tla"
+        candidate, prefix = configured_integer_proof(module, emitted.read_bytes(), rules_bytes)
+        proof.write_bytes(candidate)
+        records[module] = {
+            "emitted": str(emitted.relative_to(packet)), "emittedSHA256": digest(emitted),
+            "configuration": str(config.relative_to(packet)), "configurationSHA256": digest(config),
+            "candidate": str(proof.relative_to(packet)), "candidateSHA256": digest(proof),
+            "helperPrefix": prefix, "rulesSHA256": hashlib.sha256(rules_bytes).hexdigest(),
+        }
+    return records
+
+
 def ordered_action_failure_has_location(occurrence):
     if not isinstance(occurrence, dict):
         return False
@@ -619,6 +674,7 @@ def main():
                             "|ChoiceEvaluationFailureTests/conjunctiveAlternativesKeepBranchwiseFailureOrder"
                             "|GeneratedAtomicUpdateProofTests/conditionalOverflowKeepsTheSelectedArmHistory"
                             "|GeneratedAtomicUpdateProofTests/sharedConditionalWriteSelectsOrStops"
+                            "|ConfiguredWideIntegerOutcomeTests"
                             "|SequentialLoopControlTests/preservesCompletion"
                             "|ProcedureLoweringTests/callReturnRestoresFrame"
                             "|ProcedureLoweringTests/eachProcessesIsolateProcedureFrames"
@@ -971,6 +1027,7 @@ def main():
             attached_source = Path(swift_source).name
             catalog_module = "SwiftTLAOrderedAssignmentCatalogOrderedCopy"
             attached = {path.name: path for path in ordered_copy_attachments.iterdir()}
+            receipt["configuredInt64Proofs"] = retain_configured_integer_proofs(root, packet, attached)
             conditional_variants = (
                 ("GeneratedScalarConditionalOverflowProofModel", "conditional-overflow",
                  "conditionalOverflowKeepsTheSelectedArmHistory", "conditionalOverflowHistory",
@@ -999,10 +1056,29 @@ def main():
                 files = {name: attached.pop(name) for name in variant_names}
                 if any(path.is_symlink() or not path.is_file() or not path.stat().st_size for path in files.values()):
                     raise ValueError(f"invalid selected conditional input for {variant}")
-                action_imports = f"EXTENDS {variant}, TLAPS, Sequences, " + ", ".join(
-                    Path(name).stem for name in companions)
+                companion_names = ", ".join(Path(name).stem for name in companions)
+                action_lines = files[variant_proof + ".tla"].read_text().splitlines()
+                action_imports = f"EXTENDS {variant}, TLAPS, Sequences, {companion_names}"
+                physical_module = variant + "ConfiguredPhysical"
+                physical_imports = f"EXTENDS {physical_module}, TLAPS, Sequences, {companion_names}"
+                if action_lines[1:2] == [physical_imports]:
+                    emitted = files[f"{variant}.tla"]
+                    template = (root / CONFIGURED_INTEGER_PROOF_RULES).read_bytes()
+                    if hashlib.sha256(template).hexdigest() != inputs[CONFIGURED_INTEGER_PROOF_RULES]:
+                        raise ValueError("configured integer proof rules differ from the captured source")
+                    physical, prefix = configured_integer_proof(variant, emitted.read_bytes(), template, physical_module)
+                    physical_path = imports / f"{physical_module}.tla"
+                    with physical_path.open("xb") as proof_file:
+                        proof_file.write(physical)
+                    physical_sha = digest(physical_path)
+                    proof_hashes.append(f"{physical_sha}  {physical_path.relative_to(packet)}\n")
+                    receipt.setdefault("configuredInt64ConditionalProofs", {})[variant] = {
+                        "emittedSHA256": digest(emitted), "physicalModule": physical_path.name,
+                        "physicalSHA256": physical_sha, "helperPrefix": prefix,
+                    }
+                    action_imports = physical_imports
                 configured_lines = files[variant_configured].read_text().splitlines()
-                if (files[variant_proof + ".tla"].read_text().splitlines()[1:2] != [action_imports]
+                if (action_lines[1:2] != [action_imports]
                         or configured_lines[1:2] != [f"EXTENDS {variant_proof}, CallerInputPageBlock1"]
                         or configured_lines.count(f"LOCAL ConditionalSend == INSTANCE {send_module}") != 1):
                     raise ValueError(f"conditional action/configured proof imports do not match {variant}")
