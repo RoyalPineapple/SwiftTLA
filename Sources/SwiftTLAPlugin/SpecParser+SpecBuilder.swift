@@ -116,6 +116,20 @@ extension ParserSession {
         return components
     }
 
+    func parseScopedValidationBinding(_ item: CodeBlockItemSyntax, into components: inout TLASpec) -> Bool {
+        if let reference = item.item.as(DeclReferenceExprSyntax.self),
+           let validation = specBindings.validations[reference.baseName.sourceIdentifierName] {
+            components.validationScenarios.append(validation)
+            return true
+        }
+        guard let declaration = item.item.as(VariableDeclSyntax.self),
+              declaration.bindings.count == 1, let binding = declaration.bindings.first,
+              let call = binding.initializer?.value.as(FunctionCallExprSyntax.self),
+              validationRoot(call) != nil else { return false }
+        parseLocalDeclaration(declaration, into: &components)
+        return true
+    }
+
     private func parseLocalDeclaration(
         _ declaration: VariableDeclSyntax,
         into components: inout TLASpec,

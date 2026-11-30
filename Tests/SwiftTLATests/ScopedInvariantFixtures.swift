@@ -20,10 +20,12 @@ struct ScopedInvariantMachine {
                         Goto(Step.visit)
                     }
                     let unvisited = Invariant { visited == false }
-                    Validation("all", label: "All") { Bind(nodes, to: Set<Int>([1, 2])) }.expect(unvisited, .violated)
-                    Validation("selected", label: "Selected") { Bind(nodes, to: Set<Int>([1, 2])) }.checking(only: [stable, top])
+                    let all = Validation(label: "All") { Bind(nodes, to: Set<Int>([1, 2])) }.expect(unvisited, .violated)
+                    all
                 })
+                let selected = Validation(label: "Selected") { Bind(nodes, to: Set<Int>([1, 2])) }.checking(only: [stable, top])
                 stable
+                selected
             })
             visits
             top

@@ -344,7 +344,12 @@ extension ParserSession {
         var localMacroNames: Set<String> = []
         let outerConstants = constants
         let outerPropertyBindings = specBindings.properties
-        defer { specBindings.properties = outerPropertyBindings }
+        let outerValidations = specBindings.validations
+        specBindings.validations = [:]
+        defer {
+            specBindings.properties = outerPropertyBindings
+            specBindings.validations = outerValidations
+        }
         let outerSourceScope = sourceScope
         let outerAllowsUnboundNames = allowsUnboundValueNames
         allowsUnboundValueNames = false
@@ -356,6 +361,10 @@ extension ParserSession {
         }
         var localProperties: [String: any ModelProperty] = [:]
         for (statement, _) in specBuilderItems(in: closure, algorithm: true) {
+            if parseScopedValidationBinding(statement, into: &components) {
+                recordCopyEvent(nil)
+                continue
+            }
             if case .decl(let declaration) = statement.item, let variable = declaration.as(VariableDeclSyntax.self),
                variable.bindings.count == 1, let binding = variable.bindings.first,
                let local = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
@@ -949,10 +958,16 @@ extension ParserSession {
         var processMacros = macros
         var localMacroNames: Set<String> = []
         let outerProperties = specBindings.properties
-        defer { specBindings.properties = outerProperties }
+        let outerValidations = specBindings.validations
+        specBindings.validations = [:]
+        defer {
+            specBindings.properties = outerProperties
+            specBindings.validations = outerValidations
+        }
         var localProperties: [String: any ModelProperty] = [:]
         for (index, item) in specBuilderItems(in: closure, algorithm: true).enumerated() {
             let statement = item.syntax
+            if parseScopedValidationBinding(statement, into: &specification) { continue }
             if case .decl(let declaration) = statement.item, let variable = declaration.as(VariableDeclSyntax.self),
                variable.bindings.count == 1, let binding = variable.bindings.first,
                let local = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
