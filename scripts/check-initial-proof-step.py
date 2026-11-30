@@ -16,8 +16,6 @@ import sys
 import tempfile
 
 
-from initial_proof_binding import validate_instance_initializers
-
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -306,6 +304,7 @@ def main():
     for field, path in bindings.items():
         if digest(path) != preparation[field]:
             raise ValueError(f"retained packet mismatch: {field}")
+    from initial_proof_binding import validate_instance_initializers
     validate_instance_initializers(packet / "case", preparation, original)
     copy_modules = preparation.get("scalarCopyProofSHA256", {})
     if any(not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", module)
