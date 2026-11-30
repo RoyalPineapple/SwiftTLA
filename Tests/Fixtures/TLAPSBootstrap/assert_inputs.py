@@ -230,6 +230,19 @@ with tempfile.TemporaryDirectory(prefix="swifttla-proof-two-inputs-") as directo
     text += "".join(Path(item["path"]).read_text() for item in caller["pageModules"])
     assert "CompilerInput" not in text
     assert "CallerInputByte[0 + j - 1] = <<255, 0, 10>>[j]" in text
+    receipt = {"byteInput": helper, "callerByteInput": caller}
+    proof_runner["verify_byte_inputs"](receipt)
+    for path in (second, Path(caller["retainedPath"]), Path(caller["modulePath"]),
+                 Path(caller["pageModules"][0]["path"])):
+        contents = path.read_bytes()
+        path.write_bytes(contents + b"!")
+        try:
+            proof_runner["verify_byte_inputs"](receipt)
+        except ValueError as error:
+            assert "callerByteInput changed" in str(error), error
+        else:
+            raise AssertionError(f"changed second proof input was accepted: {path.name}")
+        path.write_bytes(contents)
     try:
         proof_runner["load_byte_input"](second, work, [1], "Other")
     except ValueError:

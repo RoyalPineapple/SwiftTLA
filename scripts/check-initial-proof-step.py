@@ -220,6 +220,18 @@ def load_byte_input(source, directory, pages, prefix="CompilerInput"):
             "semanticTransformationsChecked": False}
 
 
+def verify_byte_inputs(receipt):
+    for key in ("byteInput", "callerByteInput"):
+        if key not in receipt:
+            continue
+        binding = receipt[key]
+        if (digest(Path(binding["path"])) != binding["sha256"]
+                or digest(Path(binding["retainedPath"])) != binding["sha256"]
+                or digest(Path(binding["modulePath"])) != binding["moduleSHA256"]
+                or any(digest(Path(item["path"])) != item["sha256"] for item in binding["pageModules"])):
+            raise ValueError(f"{key} changed during focused check")
+
+
 def copy_proof_imports(candidate, target, reserved):
     """Retain explicit sibling module bytes; importing a theorem does not check its proof."""
     directory = candidate.with_suffix(".imports")
@@ -409,13 +421,7 @@ def main():
     for item in receipt["additionalProofInputs"]:
         if digest(Path(item["path"])) != item["sha256"] or digest(Path(item["retainedPath"])) != item["sha256"]:
             raise ValueError("proof import changed during focused check")
-    if byte_source is not None:
-        binding = receipt["byteInput"]
-        if (digest(byte_source) != binding["sha256"]
-                or digest(Path(binding["retainedPath"])) != binding["sha256"]
-                or digest(Path(binding["modulePath"])) != binding["moduleSHA256"]
-                or any(digest(Path(item["path"])) != item["sha256"] for item in binding["pageModules"])):
-            raise ValueError("byte input changed during focused check")
+    verify_byte_inputs(receipt)
     (output / "result.json").write_text(json.dumps(receipt, indent=2) + "\n")
     print(receipt["status"], flush=True)
     return 0 if receipt["status"] == "FOCUSED_PASS_DEPENDENCIES_UNCHECKED" else 1
