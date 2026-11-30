@@ -795,12 +795,17 @@ struct NativeSwiftEmitter {
             return try appendExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .in:
             return try membershipExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        case .setLiteral, .tupleLiteral, .subset, .union,
+        case .tupleLiteral:
+            return try tupleLiteralExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        case .tupleAccess(let index):
+            return try tupleAccessExpression(id.children[0], index: index, state: state,
+                substitutions: substitutions, activeFunctions: activeFunctions)
+        case .setLiteral, .subset, .union,
              .intersection, .setDifference, .cardinality, .integerRange, .setFilter,
              .setMap, .forAll, .exists, .choose, .sequenceFromSet, .sequenceFromFunction,
              .powerSet, .sequenceSet, .unionAll, .functionSet, .randomSubset, .randomElement, .setSum:
             return try collectionExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        case .foldFunction, .sequenceSelect, .tupleAccess, .tupleDynamicAccess, .tupleRemoving, .tuplePrefix,
+        case .foldFunction, .sequenceSelect, .tupleDynamicAccess, .tupleRemoving, .tuplePrefix,
              .tupleLength, .tupleHead, .tupleTail, .tupleConcatenate:
             return try sequenceExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .domain, .functionLiteral, .functionApply:
@@ -1271,16 +1276,6 @@ struct NativeSwiftEmitter {
         case .setLiteral:
             guard case .set = node.resultType else { throw unsupported("set literal") }
             return "\(try swiftType(node.resultType))([\(try node.children.indices.map { try emit($0) }.joined(separator: ", "))])"
-        case .tupleLiteral:
-            let result = node.resultType
-            switch result {
-            case .array: return "[\(try node.children.indices.map { try emit($0) }.joined(separator: ", "))]"
-            case .dictionary where node.children.isEmpty:
-                return "\(try swiftType(node.resultType))()"
-            case .tuple:
-                return "\(try swiftType(result))(\(try node.children.indices.map { index in fieldArgument(try emit(index), type: result, index: index) }.joined(separator: ", ")))"
-            default: throw unsupported("tuple literal")
-            }
         case .subset:
             if hasSymbolicMembership(node.children[1]) {
                 let subsets = CompiledExpression(operation: .powerSet,
@@ -1530,6 +1525,44 @@ struct NativeSwiftEmitter {
         return parts.joined()
     }
 
+    private mutating func tupleLiteralExpression(
+        _ node: CompiledExpression, state: String, substitutions: [BinderID: String],
+        activeFunctions: Set<ResolvedFunctionID>
+    ) throws -> String {
+        let type = node.resultType
+        switch type {
+        case .array:
+            let elements = try node.children.map { child in
+                try expression(child, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            }
+            return "[\(elements.joined(separator: ", "))]"
+        case .dictionary where node.children.isEmpty:
+            return "\(try swiftType(type))()"
+        case .tuple:
+            let constructor = try swiftType(type)
+            let fields = try node.children.enumerated().map { index, child in
+                let value = try expression(child, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+                return fieldArgument(value, type: type, index: index)
+            }
+            return "\(constructor)(\(fields.joined(separator: ", ")))"
+        default:
+            throw unsupported("tuple literal")
+        }
+    }
+
+    private mutating func tupleAccessExpression(
+        _ receiver: CompiledExpression, index: Int, state: String, substitutions: [BinderID: String],
+        activeFunctions: Set<ResolvedFunctionID>
+    ) throws -> String {
+        let source = receiver.resultType
+        let value = try expression(receiver, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        if case .tuple = source {
+            return fieldRead(value, type: source, index: index - 1)
+        }
+        let elements = try nativeSequenceElements(value, source: source)
+        return "(try SwiftTLA._NativeMachineOperations.sequenceElement(\(elements), at: \(index)))"
+    }
+
     private mutating func sequenceExpression(
         _ id: CompiledExpression, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
@@ -1554,14 +1587,6 @@ struct NativeSwiftEmitter {
             let source = childType(0)
             let elements = try nativeSequenceElements(emit(0), source: source)
             return "(try \(elements).filter { (\(binder(binding))) throws -> \(nativeBoolType) in \(try emit(1)) })"
-        case .tupleAccess(let index):
-            let source = childType(0)
-            if case .tuple = source {
-                let field = fieldRead(try emit(0), type: source, index: index - 1)
-                return field
-            }
-            let elements = try nativeSequenceElements(emit(0), source: source)
-            return "(try SwiftTLA._NativeMachineOperations.sequenceElement(\(elements), at: \(index)))"
         case .tupleDynamicAccess:
             let source = childType(0)
             let element = try nativeSequenceElementType(source)
