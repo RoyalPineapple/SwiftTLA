@@ -23,6 +23,7 @@ usage: scripts/local-validation.sh static
        scripts/local-validation.sh proof-prepare <output-directory> compiler-expansion-sil
        scripts/local-validation.sh proof-prepare <output-directory> compiler-expansion-function
        scripts/local-validation.sh proof-prepare <output-directory> compiler-expansion-helper
+       scripts/local-validation.sh proof-prepare <output-directory> compiler-expansion-native-artifact-field
 EOF
     exit 64
 }
@@ -106,8 +107,13 @@ readonly common_git_dir="$(git rev-parse --git-common-dir)"
 readonly worktree_git_dir="$(git rev-parse --absolute-git-dir)"
 readonly product_lock="$worktree_git_dir/swifttla-product-cache.advisory.lock"
 prepare_products=false
+read_products=false
 if [[ "$mode" == proof-prepare && "${proof_arguments[1]}" != compiler-expansion* ]]; then
     prepare_products=true
+    exec 7>>"$product_lock"
+fi
+if [[ "$mode" == proof-prepare && "${proof_arguments[1]}" == compiler-expansion-native-artifact-field ]]; then
+    read_products=true
     exec 7>>"$product_lock"
 fi
 if [[ "$mode" == xcode-test ]]; then
@@ -194,7 +200,7 @@ lock_started=$SECONDS
 exec 9>>"$lock_file"
 set +e
 # Block in the kernel. The lock stays on the shell's open file description.
-python3 - "$lock_wait_seconds" "$mode" "$prepare_products" <<'PYTHON'
+python3 - "$lock_wait_seconds" "$mode" "$prepare_products" "$read_products" <<'PYTHON'
 import fcntl
 import signal
 import sys
@@ -213,6 +219,9 @@ if sys.argv[2] == "xcode-test":
 elif sys.argv[3] == "true":
     timeout_status = 77
     fcntl.flock(7, fcntl.LOCK_EX)
+elif sys.argv[4] == "true":
+    timeout_status = 77
+    fcntl.flock(7, fcntl.LOCK_SH)
 PYTHON
 lock_status=$?
 set -e

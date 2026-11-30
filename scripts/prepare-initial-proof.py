@@ -509,6 +509,87 @@ def check_sil_tokens():
             raise AssertionError("unsupported scope text silently classified")
 
 
+def compiler_representation_command(compiler, scratch, primary, others, mode, *, module):
+    sdk = subprocess.check_output(["xcrun", "--show-sdk-path"], text=True).strip()
+    return [str(compiler), "-frontend", mode, "-primary-file", str(primary),
+            *(str(p) for p in others), "-parse-as-library", "-module-name", module,
+            "-package-name", "swifttla", "-swift-version", "5", "-target", "arm64-apple-macos14.0", "-sdk", sdk,
+            "-DSWIFT_PACKAGE", "-DDEBUG", "-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE", "-DXcode",
+            "-warnings-as-errors", "-enable-experimental-feature", "StrictConcurrency",
+            "-enable-experimental-feature", "DebugDescriptionMacro", "-enable-testing",
+            "-module-cache-path", str(scratch / "compiler-module-cache")]
+
+
+def capture_native_artifact_field(root, scratch, output):
+    """Retain the real typed field selection and a same-type replacement control."""
+    git_dir = Path(subprocess.check_output(["git", "rev-parse", "--absolute-git-dir"], text=True).strip())
+    products = (git_dir / "swifttla-product-cache/.build/out/Products/Debug").resolve(strict=True)
+    manifest = (root / "Package.swift").read_text()
+    inventory = re.search(r"let nativeCompilerSources = \[(.*?)\]", manifest, re.S)
+    if inventory is None:
+        raise ValueError("the real native compiler target lacks an explicit source inventory")
+    relative = Path("Sources/SwiftTLAPlugin")
+    sources = [root / relative / name for name in re.findall(r'"([^"]+\.swift)"', inventory[1])]
+    primary = root / relative / "MacroCompilation.swift"
+    if len(set(sources)) != len(sources) or primary not in sources:
+        raise ValueError("public paired artifact method lacks its real target source")
+    compiler = Path(subprocess.check_output(["xcrun", "--find", "swift-frontend"], text=True).strip())
+    module_roots = sorted(products.glob("*.swiftmodule"))
+    dependencies = sorted(child for module in module_roots for child in
+        ([module] if module.is_file() else module.rglob("*")) if child.is_file())
+    required = {"SwiftTLA.swiftmodule", "SwiftTLACompilerSupport.swiftmodule", "SwiftSyntax.swiftmodule"}
+    if not required <= {p.name for p in module_roots}:
+        raise ValueError("build the actual native compiler target dependencies first")
+    observed = [*sources, *dependencies, root / "Package.swift"]
+    hashes = {str(f): digest(f) for f in observed}
+    output.mkdir(parents=True)
+    alternate = output / "negative" / primary.name
+    alternate.parent.mkdir()
+    original = primary.read_bytes()
+    (output / primary.name).write_bytes(original)
+    mutations = (
+        (b"    package let program: CompiledProgram\n", b"    package let program: CompiledProgram\n    let comparisonProgram: CompiledProgram\n"),
+        (b"        self.program = program\n", b"        self.program = program\n        self.comparisonProgram = program\n"),
+        (b"let tla = try compilation.program.renderModule()", b"let tla = try compilation.comparisonProgram.renderModule()"),
+    )
+    changed = original
+    for old, new in mutations:
+        if changed.count(old) != 1:
+            raise ValueError("the actual primary does not match the negative control boundary")
+        changed = changed.replace(old, new)
+    alternate.write_bytes(changed)
+    receipt = {
+        "scope": "COMPILER_REPRESENTATION_DIAGNOSTIC_NOT_PROOF",
+        "sourceRevision": subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip(),
+        "compilerSHA256": digest(compiler), "inputs": hashes,
+        "sourceWorkingTree": subprocess.check_output(["git", "status", "--porcelain"], text=True),
+        "negativePrimary": {"file": str(alternate), "sha256": digest(alternate)},
+        "compilerAssumptionRemoved": False, "interpretationProved": False, "runs": [],
+    }
+    receipt_path = output / "capture.json"
+    for label, file in (("primary", primary), ("negative", alternate)):
+        for mode, suffix in (("-dump-ast", "ast"), ("-emit-silgen", "sil")):
+            command = compiler_representation_command(
+                compiler, scratch, file, [f for f in sources if f != primary], mode,
+                module="SwiftTLANativeCompiler") + ["-I", str(products)]
+            capture = output / (label + "." + suffix)
+            diagnostics = output / (label + "." + suffix + ".log")
+            with capture.open("wb") as stream, diagnostics.open("wb") as log:
+                process = subprocess.run(command, cwd=root, stdout=stream, stderr=log)
+            receipt["runs"].append({"name": capture.name, "command": command, "exitCode": process.returncode,
+                                    "sha256": digest(capture), "diagnosticSHA256": digest(diagnostics)})
+            receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
+            if process.returncode:
+                raise ValueError("actual native compiler artifact field capture failed")
+    if (hashes != {str(f): digest(f) for f in observed}
+            or digest(compiler) != receipt["compilerSHA256"]
+            or digest(alternate) != receipt["negativePrimary"]["sha256"]):
+        raise ValueError("actual native compiler capture inputs changed")
+    receipt["inputsUnchanged"] = True
+    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
+    print(output, flush=True)
+
+
 def capture_compiler_expansion(root, scratch, output, sil=False, named_function=None):
     """Retain resolved Swift declarations; this does not certify their interpretation."""
     source = root / "Sources/SwiftTLA/StraightLineAssignmentCheck.swift"
@@ -518,19 +599,12 @@ def capture_compiler_expansion(root, scratch, output, sil=False, named_function=
         raise ValueError("certificate builder is missing from the actual module")
     inputs = {str(path.relative_to(root)): digest(path) for path in sources}
     compiler = Path(subprocess.check_output(["xcrun", "--find", "swift-frontend"], text=True).strip())
-    sdk = subprocess.check_output(["xcrun", "--show-sdk-path"], text=True).strip()
     # Only the primary file's body is typechecked/dumped; other actual module
     # sources supply declarations. No copied facade or replacement declarations.
     # JSON dumps omit local declaration identities; text dumps retain their
     # declaration locations, needed to distinguish same-spelled local bindings.
-    command = [str(compiler), "-frontend", "-emit-sil" if sil else "-dump-ast",
-               "-primary-file", str(source)] + [str(p) for p in sources if p != source] + [
-        "-parse-as-library", "-module-name", "SwiftTLA", "-package-name", "swifttla",
-        "-swift-version", "5", "-target", "arm64-apple-macos14.0", "-sdk", sdk,
-        "-DSWIFT_PACKAGE", "-DDEBUG", "-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE", "-DXcode",
-        "-warnings-as-errors", "-enable-experimental-feature", "StrictConcurrency",
-        "-enable-experimental-feature", "DebugDescriptionMacro", "-enable-testing",
-        "-module-cache-path", str(scratch / "compiler-module-cache")]
+    command = compiler_representation_command(compiler, scratch, source, [p for p in sources if p != source],
+                                              "-emit-sil" if sil else "-dump-ast", module="SwiftTLA")
     if named_function:
         command += ["-Xllvm", f"-sil-print-function={named_function}",
                     "-Xllvm", "-sil-print-after=MandatoryInlining"]
@@ -605,6 +679,9 @@ def main():
     selection = sys.argv[5:]
     if selection and (selection != ["ordered-copy-actions"] or sys.argv[4].startswith("compiler-expansion")):
         raise ValueError("ordered-copy-actions requires a checked proof input")
+    if sys.argv[4] == "compiler-expansion-native-artifact-field":
+        capture_native_artifact_field(root, scratch, output)
+        return
     if sys.argv[4] in ["compiler-expansion", "compiler-expansion-sil", "compiler-expansion-function", "compiler-expansion-helper"]:
         capture_compiler_expansion(root, scratch, output,
                                    sil=sys.argv[4] != "compiler-expansion",
