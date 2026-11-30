@@ -69,25 +69,49 @@ PROOF
             source == SwiftSourceArray(view, count)
             next == CompilerTraversalNext(view, state)
             expanded == ReviewedSwiftExpansionIteration(old.pending, source, old)
-<1>step. /\ ReviewedSwiftCompilerIteration(source, old) = SwiftCompilerStorage(view, count, next)
-         /\ ReviewedExpansionOperationSafety(view, count, state)
-    BY ONLY ReviewedCompilerIterationDerivesTraversalStep, SMT DEF frame, origin, old, source, next
+<1>step. ReviewedSwiftCompilerIteration(source, old) = SwiftCompilerStorage(view, count, next)
+    BY ReviewedCompilerIterationDerivesTraversalStep DEF old, source, next
+<1>safety. ReviewedExpansionOperationSafety(view, count, state)
+    BY ReviewedCompilerIterationDerivesTraversalStep DEF frame, origin
+<1>progress. LET step == CompilerTraversalNext(view, state)
+             IN /\ CompilerTraversalInvariant(view, step)
+                /\ <<frame.node, frame.expanded>> \in
+                    CompilerRemainingTasks(view, state.opened, state.done)
+                /\ CompilerRemainingTasks(view, step.opened, step.done) =
+                    CompilerRemainingTasks(view, state.opened, state.done) \ {<<frame.node, frame.expanded>>}
+    BY CompilerTraversalStepPreservesInvariantsAndMakesProgress DEF frame
 <1>invariant. CompilerTraversalInvariant(view, next)
-    BY ONLY CompilerTraversalStepPreservesInvariantsAndMakesProgress, SMT DEF next
-<1>inputs. /\ old.pending.count = state.height
-            /\ old.pending.items[state.height - 1] = <<origin, FALSE>>
-            /\ source.count = count /\ origin \in 1..count
-            /\ source.items[origin - 1] = [kind |-> "add", payload |-> 0, left |-> left, right |-> right]
-            /\ rest.count \in Nat /\ rest.count + 3 <= SwiftIntMax
-    BY ONLY <1>step, IntegerDomain, SMT DEF old, source, rest, SwiftCompilerStorage,
-        SwiftPendingArray, SwiftSourceArray, SwiftArrayRemovingLast, ReviewedExpansionOperationSafety,
-        origin, frame, left, right
+    BY ONLY <1>progress DEF next
+<1>offsets. /\ state.height - 1 \in 0..(state.height - 1)
+             /\ (state.height - 1) + 1 = state.height
+             /\ origin - 1 \in 0..(count - 1)
+             /\ (origin - 1) + 1 = origin
+    BY <1>safety, IntegerDomain, SMT DEF ReviewedExpansionOperationSafety, origin, frame
+<1>project. /\ old.pending.count = state.height
+             /\ old.pending.items[state.height - 1] = <<origin, frame.expanded>>
+    BY ONLY <1>offsets DEF old, SwiftCompilerStorage, SwiftPendingArray, origin, frame
+<1>originType. /\ origin \in 1..count /\ frame.expanded \in BOOLEAN
+    BY PendingCompilerFramesHaveFreshEmissionOrigins, SMT
+        DEF CompilerTraversalInvariant, CompilerOccurrenceTree, origin, frame
+<1>pending. /\ old.pending.count = state.height
+             /\ old.pending.items[state.height - 1] = <<origin, FALSE>>
+    BY <1>project, <1>originType DEF frame
+<1>node. /\ source.count = count
+          /\ source.items[origin - 1] = [kind |-> "add", payload |-> 0, left |-> left, right |-> right]
+    BY ONLY <1>offsets, view.kinds[state.pending[state.height].node] = "add" DEF source, SwiftSourceArray, origin, frame, left, right
+<1>room. /\ rest.count \in Nat /\ rest.count + 3 <= SwiftIntMax
+    BY <1>pending, <1>safety, IntegerDomain, SMT
+    DEF rest, SwiftArrayRemovingLast, ReviewedExpansionOperationSafety
 <1>helper. ReviewedSwiftExpansionHelper(rest, origin, left, right, old) =
            [pending |-> SwiftExtendPending(rest, suffix), control |-> "normal", untouched |-> old]
-    BY ONLY <1>inputs, ReviewedHelperDerivesThreeAppends,
+    BY ONLY <1>room, ReviewedHelperDerivesThreeAppends,
         ExtendingPendingByTheGeneratedFramesIsThreeAppends, SMT DEF suffix
+<1>returned. expanded =
+    [pending |-> SwiftExtendPending(rest, suffix), control |-> "continue", untouched |-> old]
+    BY ONLY <1>pending, <1>node, <1>originType, <1>helper, state.height > 0
+    DEF expanded, rest, ReviewedSwiftExpansionIteration
 <1>whole. ReviewedSwiftCompilerIteration(source, old) = GeneratedExpansionCallerStep(old, suffix)
-    BY ONLY <1>inputs, <1>helper, SMT DEF old, source, rest, expanded,
-        ReviewedSwiftCompilerIteration, ReviewedSwiftExpansionIteration, GeneratedExpansionCallerStep
-<1>. QED BY ONLY <1>step, <1>invariant, <1>whole DEF old, next, suffix, origin, left, right, frame
+    BY ONLY <1>pending, <1>node, <1>originType, <1>returned, state.height > 0
+    DEF expanded, rest, ReviewedSwiftCompilerIteration, GeneratedExpansionCallerStep
+<1>. QED BY ONLY <1>step, <1>safety, <1>invariant, <1>whole DEF old, next, suffix, origin, left, right, frame
 ====
