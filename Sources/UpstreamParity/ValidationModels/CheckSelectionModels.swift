@@ -7,7 +7,7 @@ struct SelectedChecksModel {
 
     static var spec: TLASpec {
         #spec("SelectedChecks") { scope in
-            let value = scope.sharedVar(initial: 0)
+            let value = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(0, 1))
             let Advance = Algorithm {
                 Do(Step.advance, when: value == 0) {
                     Assign(value, to: 1)
@@ -26,7 +26,9 @@ struct SelectedChecksModel {
             let All = Validation {}
                 .expect(initiallyZero, .violated).expect(staysZero, .violated).expectDeadlock(.violated)
             All
-            let Selected = Validation {}.checking(only: [safe, reached]).checkingDeadlock(false)
+            let advancesFromZero = Expect(sending: .advance, from: .init(value: 0), toProduce: .init(value: 1))
+            let rejectsAfterAdvance = Expect(sending: .advance, from: .init(value: 1), toFailWith: .noMatchingSuccessor)
+            let Selected = Validation {}.checking(only: [safe, advancesFromZero, reached, rejectsAfterAdvance]).checkingDeadlock(false)
             Selected
             let graphOnly = Validation(label: "Graph only") {}.checking(only: []).checkingDeadlock(false)
             graphOnly

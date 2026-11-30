@@ -1431,7 +1431,11 @@ def main():
             selection_files = json.loads((selection / "files.json").read_text())
             expected = {"authored-model.swift", f"{module}.tla", f"{module}.cfg",
                         f"{proof_module}.tla", f"{module}.native.bin", f"{module}.native.profile.json"}
-            if (set(selection_files) != expected
+            extra = set(selection_files) - expected
+            companion_names = {Path(name).stem for name in extra
+                               if re.fullmatch(rf"{re.escape(module)}__Expect[0-9]+_*[.](tla|cfg)", name)}
+            companions = {f"{name}.{extension}" for name in companion_names for extension in ("tla", "cfg")}
+            if (extra != companions or set(selection_files) != expected | companions
                     or selection_files["authored-model.swift"] != inputs[selection_model]
                     or any(path.is_symlink() or checksum != digest(path)
                            for key, checksum in selection_files.items() for path in [selection / key])):

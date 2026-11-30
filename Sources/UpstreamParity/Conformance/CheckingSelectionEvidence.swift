@@ -12,9 +12,18 @@ package enum CheckingSelectionEvidence {
         let floor: (field: String, minimum: Int)?
     }
 
+    private struct AuthoredPublicAction {
+        let name: String
+        let action: String
+        let arguments: [TLAValue]
+        let start: [String: Int]
+        let target: [String: Int]?
+    }
+
     private struct AuthoredSelection {
         let declarations: [Declaration]
         let handles: [String]
+        let publicActions: [AuthoredPublicAction]
         let deadlockOverrides: [Bool]
     }
 
@@ -48,6 +57,9 @@ package enum CheckingSelectionEvidence {
             $0.name == scenario.name
         }, "compiled scenario")
         let rendered = try scenario.render()
+        guard authored.publicActions.map(\.name) == compiledScenario.publicActionNames,
+              compiledScenario.publicActionNames == rendered.publicActionChecks.map(\.name)
+        else { throw invalid("selected public action companions") }
         let inputs = try CompiledTypeInputs(compilation: compiled,
             types: CompiledTypeContext(enums: .init(), formalNames: [:])) { spelling in
                 guard ["Int", "Swift.Int"].contains(spelling) else { throw invalid("state type") }
@@ -66,6 +78,8 @@ package enum CheckingSelectionEvidence {
         else { throw invalid("configured render TLA bytes") }
         guard rendered.actions == compilerRender.renderedActions else { throw invalid("configured render action inventory") }
         guard let cfg = root.cfg else { throw invalid("configured render has no CFG") }
+        let companions = try publicActionCompanions(authored.publicActions, rendered: rendered,
+            compilerRender: compilerRender, layout: program.layout, baseCFG: cfg)
         guard scenario.checkingMode == .exhaustive else { throw invalid("configured render checking mode") }
         guard scenario.behavior == .specification else { throw invalid("configured render behavior") }
         guard !scenario.usesView else { throw invalid("configured render view") }
@@ -112,6 +126,10 @@ package enum CheckingSelectionEvidence {
             guard let ordinal = nativeOrdinals[property] else { throw invalid("native selected property case") }
             return .int(ordinal)
         }
+        let formalChecks = try Set(scenario.checking.properties.map { property in
+            guard let name = scenario.formalPropertyNames[property] else { throw invalid("selected formal property name") }
+            return TLAValue.string(name)
+        })
         let nativeInvariants = try nativeIDs(Scenario.Machine.invariantProperties, ordinals: nativeOrdinals)
         let nativeReachability = try nativeIDs(Scenario.Machine.reachabilityProperties, ordinals: nativeOrdinals)
         let complete = try configurationChecks(cfg)
@@ -182,6 +200,9 @@ package enum CheckingSelectionEvidence {
         ActualNativeInvariants == \(nativeInvariants)
         ActualNativeReachability == \(nativeReachability)
         ActualNativeDeadlock == \(TLAValue.bool(scenario.checking.checkDeadlock))
+        ActualNativeFormalChecks == \(TLAValue.set(formalChecks))
+        ActualSelectedPublicActions == \(TLAValue.tuple(rendered.publicActionChecks.map { .string($0.name) }))
+        ActualPublicActionCompanions == \(TLAValue.tuple(companions.rows))
         ActualCFGIntrinsicInvariants == \(TLAValue.set(Set(rendered.intrinsicInvariantNames.map(TLAValue.string))))
         ActualRendererInvariants == \(TLAValue.set(Set(rendered.invariantNames.map(TLAValue.string))))
         ActualRendererReachability == \(TLAValue.set(Set(rendered.reachabilityNames.map(TLAValue.string))))
@@ -193,12 +214,15 @@ package enum CheckingSelectionEvidence {
         ====
 
         """
-        let files = [
+        var files = [
             "authored-model.swift": authoredSource,
             root.name + ".tla": Data(root.tla.utf8),
             root.name + ".cfg": Data(cfg.utf8),
             (proofName + ".tla"): Data(definitions.utf8),
         ]
+        for (name, contents) in companions.files {
+            guard files.updateValue(contents, forKey: name) == nil else { throw invalid("companion artifact name collision") }
+        }
         for (name, contents) in files {
             try contents.write(to: output.appendingPathComponent(name), options: .atomic)
         }
@@ -262,6 +286,7 @@ package enum CheckingSelectionEvidence {
         guard let specification = try ModelSpecificationSyntax.find(in: model.memberBlock.members, defaultName: modelName)
         else { throw invalid("authored specification") }
         var declared: [String: Declaration] = [:]
+        var declaredPublicActions: [String: FunctionCallExprSyntax] = [:]
         var registered: [Declaration] = []
         var scenarios: [ExprSyntax] = []
         let kinds: [String: CompiledDeclaration.Kind] = [
@@ -275,6 +300,11 @@ package enum CheckingSelectionEvidence {
                let initializer = binding.initializer?.value {
                 let name = identifier(token)
                 if name == "Selected" { scenarios.append(initializer) }
+                if let call = initializer.as(FunctionCallExprSyntax.self),
+                   reference(call.calledExpression) == "Expect" {
+                    guard declaredPublicActions.updateValue(call, forKey: name) == nil
+                    else { throw invalid("authored public action declaration") }
+                }
                 if let call = initializer.as(FunctionCallExprSyntax.self),
                    let function = reference(call.calledExpression), let kind = kinds[function] {
                     guard let first = call.arguments.first, first.label == nil,
@@ -297,6 +327,7 @@ package enum CheckingSelectionEvidence {
         let scenario = try unique(scenarios, "authored scenario declaration")
         var remaining = scenario
         var properties: [String]?
+        var publicActions: [String] = []
         var overrides: [Bool] = []
         while let call = remaining.as(FunctionCallExprSyntax.self),
               let member = call.calledExpression.as(MemberAccessExprSyntax.self),
@@ -307,11 +338,15 @@ package enum CheckingSelectionEvidence {
             case "checking":
                 guard properties == nil, argument.label?.text == "only",
                       let array = argument.expression.as(ArrayExprSyntax.self) else { throw invalid("authored checking(only:)") }
-                properties = try array.elements.map { element in
+                let handles = try array.elements.map { element in
                     guard let name = reference(element.expression),
-                          registered.contains(where: { $0.binding == name }) else { throw invalid("authored selected handle") }
+                          declaredPublicActions[name] != nil || registered.contains(where: { $0.binding == name })
+                    else { throw invalid("authored selected handle") }
                     return name
                 }
+                guard Set(handles).count == handles.count else { throw invalid("duplicate authored selected handle") }
+                publicActions = handles.filter { declaredPublicActions[$0] != nil }
+                properties = handles.filter { declaredPublicActions[$0] == nil }
             case "checkingDeadlock":
                 guard overrides.isEmpty, argument.label == nil,
                       let flag = argument.expression.as(BooleanLiteralExprSyntax.self) else { throw invalid("authored checkingDeadlock") }
@@ -328,7 +363,125 @@ package enum CheckingSelectionEvidence {
         let catalog = registered.filter { $0.kind == .invariant }
             + registered.filter { $0.kind == .reachability }
             + registered.filter { $0.kind == .temporalProperty }
-        return .init(declarations: catalog, handles: properties, deadlockOverrides: overrides)
+        let actions = try publicActions.map { name in
+            guard let call = declaredPublicActions[name] else { throw invalid("missing authored public action") }
+            return try authoredPublicAction(name, call)
+        }
+        return .init(declarations: catalog, handles: properties, publicActions: actions, deadlockOverrides: overrides)
+    }
+
+    private static func authoredPublicAction(_ name: String, _ expect: FunctionCallExprSyntax) throws -> AuthoredPublicAction {
+        func member(_ expression: ExprSyntax) -> String? {
+            guard let access = expression.as(MemberAccessExprSyntax.self), access.base == nil else { return nil }
+            return identifier(access.declName.baseName)
+        }
+        func integer(_ expression: ExprSyntax) throws -> Int {
+            guard let value = Int(expression.trimmedDescription.replacingOccurrences(of: "_", with: "")) else {
+                throw invalid("authored public action scalar integer")
+            }
+            return value
+        }
+        func state(_ expression: ExprSyntax) throws -> [String: Int] {
+            guard let call = expression.as(FunctionCallExprSyntax.self),
+                  member(call.calledExpression) == "init" else { throw invalid("authored public action state") }
+            return try Dictionary(call.arguments.map { argument in
+                guard let label = argument.label else { throw invalid("authored public action state field") }
+                return (identifier(label), try integer(argument.expression))
+            }, uniquingKeysWith: { _, _ in throw invalid("duplicate authored public action state field") })
+        }
+        let arguments = Array(expect.arguments)
+        guard arguments.count == 3, arguments[0].label?.text == "sending", arguments[1].label?.text == "from"
+        else { throw invalid("authored public action arguments") }
+        let action: String
+        let operands: [TLAValue]
+        if let invocation = arguments[0].expression.as(FunctionCallExprSyntax.self),
+           let step = member(invocation.calledExpression) {
+            action = step
+            operands = try invocation.arguments.map { try .int(integer($0.expression)) }
+        } else if let step = member(arguments[0].expression) {
+            action = step
+            operands = []
+        } else {
+            throw invalid("authored public action step")
+        }
+        let target: [String: Int]?
+        switch arguments[2].label?.text {
+        case "toProduce":
+            target = try state(arguments[2].expression)
+        case "toFailWith" where member(arguments[2].expression) == "noMatchingSuccessor":
+            target = nil
+        default:
+            throw invalid("authored public action outcome")
+        }
+        return .init(name: name, action: action, arguments: operands,
+                     start: try state(arguments[1].expression), target: target)
+    }
+
+    private static func publicActionCompanions(_ authored: [AuthoredPublicAction], rendered: RenderedSpecification,
+        compilerRender: RenderedModule, layout: CompiledLayout, baseCFG: String) throws
+        -> (rows: [TLAValue], files: [String: Data]) {
+        guard !authored.isEmpty else { return ([], [:]) }
+        // This receipt interprets physical scalar integer fields. A tagged
+        // scalar requires a separate binding for the authored state literals.
+        guard !rendered.tlaBundle.usesConfiguredInt64,
+              case .compiled(let identity, _, _) = rendered.tlaBundle.provenance
+        else { throw invalid("public action companion physical state representation") }
+        let fields = layout.variables.filter { $0.declaration.origin == .source }
+        let names = Set(fields.map(\.declaration.name))
+        func statePredicate(_ state: [String: Int]) throws -> String {
+            guard Set(state.keys) == names else { throw invalid("public action companion state fields") }
+            return try fields.reduce("TRUE") { predicate, field in
+                guard let value = state[field.declaration.name] else { throw invalid("public action companion state value") }
+                return "\(predicate) /\\ \(field.formalName) = \(TLAValue.int(value))"
+            }
+        }
+        func call(_ name: String, _ arguments: [TLAValue]) -> String {
+            arguments.isEmpty ? name : "\(name)(\(arguments.map(\.description).joined(separator: ", ")))"
+        }
+        var rows: [TLAValue] = []
+        var files: [String: Data] = [:]
+        for (expect, check) in zip(authored, rendered.publicActionChecks) {
+            let action = try unique(rendered.actions.filter {
+                $0.sourceName == expect.action && $0.arguments == expect.arguments
+            }, "public action companion formal invocation")
+            let invocation = call(action.emittedBaseName, action.arguments)
+            let guardName = compilerRender.actionFailureOperators[action.emittedBaseName]
+            let failure = guardName.map { call($0, action.arguments) } ?? "FALSE"
+            let module = check.bundle.root.name
+            let phase = module + "Sent"
+            let initName = module + "Init"
+            let nextName = module + "Next"
+            let expected = try expect.target.map(statePredicate) ?? "FALSE"
+            let enabled = expect.target == nil ? "TRUE" : "ENABLED (\(invocation))"
+            let cardinality = expect.target == nil ? 1 : 2
+            let sourceLines = [
+                "---- MODULE \(module) ----",
+                "EXTENDS \(rendered.tlaBundle.root.name), TLC",
+                "VARIABLE \(phase)",
+                "\(initName) == (\(try statePredicate(expect.start))) /\\ Init /\\ \(phase) = FALSE",
+                "\(nextName) == ~\(phase) /\\ \(invocation) /\\ \(phase)' = TRUE",
+                "\(check.invariant) == IF \(phase) THEN (\(expected)) ELSE (~(\(failure)) /\\ \(enabled))",
+                "\(check.postcondition) == TLCGet(\"stats\").distinct = \(cardinality)",
+                "====",
+            ]
+            let constants = baseCFG.split(separator: "\n").filter { $0.hasPrefix("CONSTANT ") }.map(String.init)
+            let directives = constants + ["INIT \(initName)", "NEXT \(nextName)", "CHECK_DEADLOCK FALSE",
+                                          "INVARIANT \(check.invariant)", "POSTCONDITION \(check.postcondition)"]
+            guard asciiIdentifier(module), check.invariant == module + "Outcome", check.postcondition == module + "Cardinality",
+                  check.bundle.root.tla.split(separator: "\n").map(String.init) == sourceLines,
+                  let cfg = check.bundle.root.cfg, cfg == directives.joined(separator: "\n") + "\n",
+                  case .compiled(let companionIdentity, _, _) = check.bundle.provenance, companionIdentity == identity,
+                  check.bundle.imports == rendered.tlaBundle.files.map({ .init(name: $0.name, tla: $0.tla) }),
+                  files.updateValue(Data(check.bundle.root.tla.utf8), forKey: module + ".tla") == nil,
+                  files.updateValue(Data(cfg.utf8), forKey: module + ".cfg") == nil
+            else { throw invalid("public action companion output") }
+            rows.append(record([("expectation", .string(check.name)), ("module", .string(module)),
+                                ("action", .string(action.emittedBaseName)), ("arguments", .tuple(action.arguments)),
+                                ("failureGuard", .string(guardName ?? "")), ("invariant", .string(check.invariant)),
+                                ("postcondition", .string(check.postcondition)),
+                                ("outcome", .string(expect.target == nil ? "noMatchingSuccessor" : "success"))]))
+        }
+        return (rows, files)
     }
 
     private static func invariantFloor(_ call: FunctionCallExprSyntax, kind: CompiledDeclaration.Kind)
@@ -457,20 +610,26 @@ package enum CheckingSelectionEvidence {
         let cfgPages = Array(1...((cfgBytes.count + 15) / 16))
         let tlaBytes = Array(rendered.tlaBundle.root.tla.utf8)
         var tlaPages: Set<Int> = []
-        func span(name: String, checking needle: [UInt8]) throws -> TLAValue {
+        struct RenderedSpan {
+            let row: TLAValue
+            let offset: Int
+            let length: Int
+        }
+        func span(name: String, checking needle: [UInt8]) throws -> RenderedSpan {
             let offset = try unique(tlaBytes.indices.filter { index in
                 index + needle.count <= tlaBytes.count && tlaBytes[index..<(index + needle.count)].elementsEqual(needle)
             }, "rendered declaration span")
             tlaPages.formUnion((offset / 16 + 1)...((offset + needle.count - 1) / 16 + 1))
-            return record([("name", .string(name)), ("offset", .int(offset)), ("prefix", byteVector(needle))])
+            let row = record([("name", .string(name)), ("offset", .int(offset)), ("prefix", byteVector(needle))])
+            return RenderedSpan(row: row, offset: offset, length: needle.count)
         }
-        let spans = try rendered.reachabilityNames.sorted().map { name -> TLAValue in
+        let spans = try rendered.reachabilityNames.sorted().map { name -> RenderedSpan in
             guard asciiIdentifier(name) else { throw invalid("rendered reachability identifier") }
             return try span(name: name, checking: Array("\n\(name) == ~(".utf8))
         }
         let actionSpans = try actionLines.map { declaration -> TLAValue in
             let name = declaration.prefix { $0 != " " }
-            return try span(name: String(name), checking: Array("\n\(declaration)\n".utf8))
+            return try span(name: String(name), checking: Array("\n\(declaration)\n".utf8)).row
         }
         func references(_ prefix: String, pages: [Int]) -> [String] {
             pages.map { "\(prefix)Page\($0)" }
@@ -478,6 +637,50 @@ package enum CheckingSelectionEvidence {
         func blocks(_ prefix: String, pages: [Int]) -> [String] {
             Set(pages.map { ($0 - 1) / 64 + 1 }).sorted().map { "\(prefix)PageBlock\($0)" }
         }
+        let reachabilityProof = spans.enumerated().map { (index, span) in
+            let ordinal = index + 1
+            let ending = span.offset + span.length
+            let pages = (span.offset / 16)..<((ending + 15) / 16)
+            let fragments = pages.map { page in
+                let pageOffset = page * 16
+                let pageEnd = min(pageOffset + 16, tlaBytes.count)
+                let begin = max(span.offset, pageOffset) - span.offset + 1
+                let end = min(ending, pageEnd) - span.offset
+                let pageName = "page\(page + 1)"
+                return #"""
+                <2>\#(pageName). \A byte \in \#(begin)..\#(end) : CompilerInputByte[\#(span.offset) + byte - 1] = span.prefix[byte]
+                    <3>. DEFINE expected == \#(byteVector(tlaBytes[pageOffset..<pageEnd]))
+                    <3>actual. \A j \in 1..\#(pageEnd - pageOffset) : CompilerInputByte[\#(pageOffset) + j - 1] = expected[j]
+                        BY ONLY CompilerInputPageBlock\#(page / 64 + 1)AtFileOffsets DEF expected
+                    <3>match. \A byte \in \#(begin)..\#(end) : expected[\#(span.offset - pageOffset) + byte] = span.prefix[byte]
+                        BY ONLY SMT DEF expected, span, ReachabilityNegationSpans
+                    <3>. QED BY ONLY <3>actual, <3>match, SMT
+                """#
+            }.joined(separator: "\n").split(separator: "\n").map { "    " + $0 }.joined(separator: "\n")
+            let pagesAtOffsets = pages.map { "<2>page\($0 + 1)" }.joined(separator: ", ")
+            return #"""
+            <1>span\#(ordinal). RenderedBytesAt(ReachabilityNegationSpans[\#(ordinal)])
+                <2>. DEFINE span == ReachabilityNegationSpans[\#(ordinal)]
+            \#(fragments)
+                <2>extent. /\ span.offset = \#(span.offset)
+                            /\ DOMAIN span.prefix = 1..\#(span.length)
+                            /\ \#(ending) <= CompilerInputSize
+                    BY ONLY SMT DEF span, ReachabilityNegationSpans, CompilerInputSize
+                <2>projection. \A byte \in DOMAIN span.prefix :
+                    /\ span.offset + byte - 1 \in 0..(CompilerInputSize - 1)
+                    /\ CompilerInputByte[span.offset + byte - 1] = span.prefix[byte]
+                    <3>. TAKE byte \in DOMAIN span.prefix
+                    <3>domain. byte \in 1..\#(span.length)
+                        BY ONLY (byte \in DOMAIN span.prefix), <2>extent, SMT
+                    <3>physical. span.offset + byte - 1 \in 0..(CompilerInputSize - 1)
+                        BY ONLY <3>domain, <2>extent, SMT DEF CompilerInputSize
+                    <3>byte. CompilerInputByte[\#(span.offset) + byte - 1] = span.prefix[byte]
+                        BY ONLY <3>domain, \#(pagesAtOffsets), SMT
+                    <3>. QED BY ONLY <3>physical, <3>byte, <2>extent, SMT
+                <2>. QED BY ONLY <2>projection DEF RenderedBytesAt
+            """#
+        }.joined(separator: "\n")
+        let checkedReachabilitySpans = spans.indices.map { "<1>span\($0 + 1), " }.joined()
         let cfgBlocks = blocks("CallerInput", pages: cfgPages)
         let tlaBlocks = blocks("CompilerInput", pages: tlaPages.sorted())
         var cfgLineDefinitions: [String] = []
@@ -656,7 +859,7 @@ package enum CheckingSelectionEvidence {
         ActualCFGPropertyDirectives == IF CFGBytesMatch THEN CFGSymbolNames("PROPERTY") ELSE {}
         ActualCFGDeadlock == IF CFGBytesMatch THEN CFGDeadlockCode ELSE "unsupported"
 
-        ReachabilityNegationSpans == \#(TLAValue.tuple(spans))
+        ReachabilityNegationSpans == \#(TLAValue.tuple(spans.map(\.row)))
         RenderedBytesAt(span) ==
             \A byte \in DOMAIN span.prefix :
                 /\ span.offset + byte - 1 \in 0..(CompilerInputSize - 1)
@@ -667,7 +870,9 @@ package enum CheckingSelectionEvidence {
 
         THEOREM ActualTLAReachabilitySpansStartWithNegation ==
             \A index \in DOMAIN ReachabilityNegationSpans : RenderedBytesAt(ReachabilityNegationSpans[index])
-        BY ONLY \#(tlaFacts) DEF RenderedBytesAt, ReachabilityNegationSpans, CompilerInputSize
+        PROOF
+        \#(reachabilityProof)
+        <1>. QED BY ONLY \#(checkedReachabilitySpans)SMT DEF ReachabilityNegationSpans
 
         RenderedActionDeclarationSpans == \#(TLAValue.tuple(actionSpans))
         THEOREM ActualTLAHasTheCheckedActionDeclarations ==
@@ -731,8 +936,13 @@ package enum CheckingSelectionEvidence {
             <2>source. /\ Position(property) \in DOMAIN AuthoredProperties
                        /\ AuthoredProperties[Position(property)].name = property
                 BY ONLY (property \in Declarations), SMT DEF Position, Declarations
+            <2>unique. \A index \in DOMAIN AuthoredProperties :
+                  AuthoredProperties[index].name = property => index = Position(property)
+                BY ONLY (property \in Declarations), <2>source, SMT DEF AuthoredProperties
+            <2>contents. \A index \in 1..Len(SourceCatalog) : SourceCatalog[index] = AuthoredProperties[index].name
+                BY ONLY <1>length, <1>catalog, SMT DEF SourceCatalog
             <2>choice. (CHOOSE index \in 1..Len(SourceCatalog) : SourceCatalog[index] = property) = Position(property)
-                BY ONLY <1>length, <1>catalog, <2>source, SMT DEF Position, SourceCatalog
+                BY ONLY <1>length, <1>catalog, <2>source, <2>unique, <2>contents, SMT
             <2>. QED BY ONLY <2>source, <2>choice DEF Selection!CatalogOrdinal
         <1>inventories. /\ DOMAIN ActualCompiledCatalog = DOMAIN AuthoredProperties
                         /\ DOMAIN ActualNativeCatalog = DOMAIN AuthoredProperties
@@ -781,8 +991,33 @@ package enum CheckingSelectionEvidence {
             {property \in SourceReachability : ActualFormalNames[property] \in CFGInvariants},
             ActualCFGDeadlock)
 
+        \* RenderedSpecification.selectingChecks takes these two inputs to the
+        \* ordinary TLC selector before building separate public action checks.
+        FormalSelectionProjection(request) ==
+            [checks |-> request.checks, deadlock |-> request.deadlock]
+
+        THEOREM FormalSelectionProjectionErasesNativeExpectations ==
+            ASSUME NEW checks, NEW deadlock, NEW first, NEW second
+            PROVE FormalSelectionProjection([checks |-> checks, deadlock |-> deadlock, publicActions |-> first])
+                  = FormalSelectionProjection([checks |-> checks, deadlock |-> deadlock, publicActions |-> second])
+        BY DEF FormalSelectionProjection
+
+        LOCAL FormalRequestWithExpectations(names) ==
+            [checks |-> ActualNativeFormalChecks, deadlock |-> ActualNativeDeadlock, publicActions |-> names]
+
+        OrdinaryCFGSelectionIgnoresNativeExpectations ==
+            \A names :
+                FormalSelectionProjection(FormalRequestWithExpectations(names)) =
+                    [checks |-> CFGInvariants, deadlock |-> ActualCFGDeadlock]
+
+        SelectedPublicActionCompanionsHaveTheRequestedNames ==
+            [index \in DOMAIN ActualPublicActionCompanions |-> ActualPublicActionCompanions[index].expectation]
+                = ActualSelectedPublicActions
+
         THEOREM ActualCatalogAndSelectionSupplyTheCheckingPremises ==
             /\ SourceSelection = NativeSelection
+            /\ OrdinaryCFGSelectionIgnoresNativeExpectations
+            /\ SelectedPublicActionCompanionsHaveTheRequestedNames
             /\ SourceSelection = CFGSelection
             /\ ActualCFGPropertyDirectives = {}
             /\ ActualRendererInvariants = {ActualFormalNames[property] : property \in CFGSelection.invariants}
@@ -798,16 +1033,42 @@ package enum CheckingSelectionEvidence {
             BY ONLY SMT DEF AuthoredSelectedHandles, HandleValues, AuthoredProperties, SourceInvariants, SourceReachability,
                 SourceDeadlockDefault, AuthoredDeadlockOverrides, AuthoredDeadlockChoice, Selection!SourceDeadlockSelection
         <1>selection. SourceSelection = LoweredSelection
-            BY ONLY ActualLayoutConstructsTheAuthoredPropertyCatalog, <1>inputs,
-                Selection!ConstructorSelectionSuppliesTheCheckingSignature, SMT
-                DEF SourceSelection, LoweredSelection, ChosenLoweredProperties, ChosenLoweredIDs, ChosenSourceProperties
+            <2>handles. /\ SourceHandles \in [Declarations -> (HandleValues \cup {""})]
+                        /\ ActualReferences \in [Declarations -> (HandleValues \cup {""})]
+                BY ONLY ActualLayoutConstructsTheAuthoredPropertyCatalog, SMT
+            <2>members. \A property \in Declarations :
+                  (ActualAllocation[property] \in ChosenLoweredIDs) <=> (property \in ChosenSourceProperties)
+                <3>. TAKE property \in Declarations
+                <3>. QED BY ONLY ActualLayoutConstructsTheAuthoredPropertyCatalog, <1>inputs, <2>handles,
+                    (property \in Declarations), Selection!CatalogSelectionPreservesIdentity, SMT
+                    DEF ChosenLoweredIDs, ChosenSourceProperties
+            <2>selected. ChosenLoweredProperties = ChosenSourceProperties
+                BY ONLY <2>members, SMT DEF ChosenLoweredProperties, ChosenSourceProperties,
+                    Selection!SourcePropertySelection
+            <2>deadlock. AuthoredDeadlockChoice = Selection!LoweredDeadlockSelection(SourceDeadlockDefault, AuthoredDeadlockOverrides)
+                BY ONLY <1>inputs, SMT DEF AuthoredDeadlockChoice, SourceDeadlockDefault, AuthoredDeadlockOverrides,
+                    Selection!LoweredDeadlockSelection
+            <2>. QED BY ONLY <2>selected, <2>deadlock, SMT DEF SourceSelection, LoweredSelection
         <1>ids. /\ ActualCompiledChecks = ChosenLoweredIDs
                 /\ ActualNativeChecks = ActualCompiledChecks
                 /\ ActualCompiledDeadlock = Selection!LoweredDeadlockSelection(SourceDeadlockDefault, AuthoredDeadlockOverrides)
                 /\ ActualNativeDeadlock = ActualCompiledDeadlock
-            BY ONLY SMT DEF ActualCompiledChecks, ChosenLoweredIDs, Selection!LoweredPropertySelection, SourceCatalog,
-                ActualReferences, ActualAllocation, Position, AuthoredProperties, Declarations, ActualCompiledCatalog,
-                AuthoredSelectedHandles, ActualNativeChecks, ActualCompiledDeadlock, Selection!LoweredDeadlockSelection,
+            <2>slots. \A index \in DOMAIN ActualCompiledCatalog : Position(ActualCompiledCatalog[index].name) = index
+                BY ONLY SMT DEF Position, AuthoredProperties, ActualCompiledCatalog
+            <2>len. 1..Len(SourceCatalog) = DOMAIN ActualCompiledCatalog
+                BY ONLY SMT DEF SourceCatalog, ActualCompiledCatalog, AuthoredProperties
+            <2>fields. \A index \in DOMAIN ActualCompiledCatalog :
+                  /\ SourceCatalog[index] = ActualCompiledCatalog[index].name
+                  /\ ActualAllocation[SourceCatalog[index]] = ActualCompiledCatalog[index].ordinal
+                  /\ ActualReferences[SourceCatalog[index]] = ActualCompiledCatalog[index].ref
+                BY ONLY <2>slots, SMT DEF SourceCatalog, ActualAllocation, ActualReferences,
+                    AuthoredProperties, Declarations, ActualCompiledCatalog
+            <2>rows. ActualCompiledChecks =
+                {ActualCompiledCatalog[index].ordinal : index \in
+                    {position \in DOMAIN ActualCompiledCatalog : ActualCompiledCatalog[position].ref \in AuthoredSelectedHandles}}
+                BY ONLY SMT DEF ActualCompiledChecks, ActualCompiledCatalog, AuthoredSelectedHandles
+            <2>. QED BY ONLY <2>len, <2>fields, <2>rows, SMT DEF ChosenLoweredIDs, Selection!LoweredPropertySelection,
+                ActualCompiledChecks, ActualNativeChecks, ActualCompiledDeadlock, Selection!LoweredDeadlockSelection,
                 SourceDeadlockDefault, AuthoredDeadlockOverrides, ActualNativeDeadlock
         <1>kinds. /\ {property \in Declarations : ActualAllocation[property] \in ActualNativeInvariants} = SourceInvariants
                   /\ {property \in Declarations : ActualAllocation[property] \in ActualNativeReachability} = SourceReachability
@@ -837,7 +1098,17 @@ package enum CheckingSelectionEvidence {
             BY ONLY <1>directives, SMT DEF CFGSelection, Selection!CheckingSignature, SourceInvariants, SourceReachability,
                 ActualFormalNames, ActualRendererInvariants, ActualRendererReachability, ActualCompiledCatalog,
                 Position, AuthoredProperties, Declarations
-        <1>. QED BY ONLY <1>selection, <1>native, <1>cfg, <1>directives, <1>cfgKinds, SMT
+        <1>projection. FormalSelectionProjection(FormalRequestWithExpectations(ActualSelectedPublicActions))
+                  = [checks |-> CFGInvariants, deadlock |-> ActualCFGDeadlock]
+            BY ONLY <1>directives, SMT DEF FormalSelectionProjection, FormalRequestWithExpectations,
+                ActualNativeFormalChecks, ActualRendererInvariants, ActualRendererReachability
+        <1>erasure. OrdinaryCFGSelectionIgnoresNativeExpectations
+            BY ONLY <1>projection, FormalSelectionProjectionErasesNativeExpectations, SMT
+                DEF OrdinaryCFGSelectionIgnoresNativeExpectations, FormalRequestWithExpectations
+        <1>companions. SelectedPublicActionCompanionsHaveTheRequestedNames
+            BY ONLY SMT DEF SelectedPublicActionCompanionsHaveTheRequestedNames,
+                ActualPublicActionCompanions, ActualSelectedPublicActions
+        <1>. QED BY ONLY <1>selection, <1>native, <1>cfg, <1>directives, <1>cfgKinds, <1>erasure, <1>companions, SMT
 
         NativeActionFailureEvents == Selection!ActionFailureEventSet(ActualNativeOrderedActionHistory)
 
@@ -992,8 +1263,8 @@ package enum CheckingSelectionEvidence {
             /\ RenderedActionDeclarationSpans[row].name = RenderedTotalActionOperands[row].name
             BY ONLY ActualTLAHasTheCheckedActionDeclarations, SMT
                 DEF RenderedTotalActionOperands, RenderedActionDeclarationSpans
-        <1>operands. \A row \in DOMAIN RenderedTotalActionOperands,
-                        index \in DOMAIN RenderedTotalActionOperands[row].demands :
+        <1>operands. \A row \in DOMAIN RenderedTotalActionOperands :
+                        \A index \in DOMAIN RenderedTotalActionOperands[row].demands :
             RenderedActionOperandIsDefined(snapshot, RenderedTotalActionOperands[row].demands[index])
             BY SMT DEF RenderedTotalActionOperands, RenderedActionOperandIsDefined, SelectedTypedActionState,
                 TotalActionIntegers, TotalActionMinimum, TotalActionMaximum, TotalActionIntegerFields,

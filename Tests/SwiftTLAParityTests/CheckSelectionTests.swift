@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
@@ -47,6 +48,23 @@ struct CheckSelectionTests {
         #expect(rendered.tlaBundle.tla == (try SelectedChecksModel.render()).tlaBundle.tla)
         #expect(scenario.checking.properties == [.Safe, .Reached])
         #expect(scenario.expectations == [.Safe: .satisfied, .Reached: .satisfied])
+        #expect(rendered.publicActionChecks.map(\.name) == ["advancesFromZero", "rejectsAfterAdvance"])
+        let results = try scenario.checkPublicActions()
+        #expect(results.map(\.verdict) == [.passed, .passed])
+        #expect(throws: GeneratedMachineError.invalidInitialState) {
+            try SelectedChecksModel.makeMachine(.init(value: 2))
+        }
+
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: output) }
+        let source = projectURL("Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift")
+        try CheckingSelectionEvidence.prepare(authoredSource: Data(contentsOf: source), to: output)
+        let companionFiles = rendered.publicActionChecks.flatMap { check in
+            [check.bundle.root.name + ".tla", check.bundle.root.name + ".cfg"]
+        }
+        for name in ["files.json", "SelectedChecks.tla", "SelectedChecks.cfg", "SwiftTLAActualCheckingSelection.tla"] + companionFiles {
+            Attachment.record(Array(try Data(contentsOf: output.appendingPathComponent(name))), named: name)
+        }
     }
 
     @Test("unselected predicates are not evaluated")
