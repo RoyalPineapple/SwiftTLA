@@ -91,31 +91,89 @@ PROOF
             next == CompilerTraversalNext(view, state)
             expands == view.kinds[origin] = "add" /\ ~frame.expanded
 <1>domain. /\ origin \in 1..count /\ count \in Nat
-    BY ONLY PendingCompilerFramesHaveFreshEmissionOrigins, SMT
-        DEF origin, frame, CompilerTraversalInvariant, CompilerOccurrenceTree
+    PROOF
+    <2>tree. /\ DOMAIN view.kinds = 1..count /\ count \in Nat
+        BY ONLY CompilerOccurrenceTree(view, count), SMT DEF CompilerOccurrenceTree
+    <2>stages. CompilerOccurrenceStages(view, state.height, state.pending, state.opened, state.done)
+        BY ONLY CompilerTraversalInvariant(view, state) DEF CompilerTraversalInvariant
+    <2>certificate. /\ CertificateConstructionInvariant(view, state.current)
+                     /\ \A node \in DOMAIN view.kinds : (state.current.inverse[node] > 0) <=> (node \in state.done)
+        BY ONLY CompilerTraversalInvariant(view, state) DEF CompilerTraversalInvariant
+    <2>top. origin \in DOMAIN view.kinds
+        BY ONLY CompilerOccurrenceTree(view, count), <2>stages, <2>certificate, state.height > 0,
+            PendingCompilerFramesHaveFreshEmissionOrigins, SMT DEF origin, frame
+    <2>. QED BY ONLY <2>tree, <2>top, SMT
 <1>selection. /\ storage.pending.count = state.height
                /\ storage.pending.items[state.height - 1] = <<origin, frame.expanded>>
                /\ source.count = count
                /\ source.items[origin - 1].kind = view.kinds[origin]
-    BY ONLY <1>domain, state.height > 0, SMT DEF storage, source, SwiftCompilerStorage, SwiftPendingArray,
-        SwiftSourceArray, origin, frame
+    PROOF
+    <2>stages. CompilerOccurrenceStages(view, state.height, state.pending, state.opened, state.done)
+        BY ONLY CompilerTraversalInvariant(view, state) DEF CompilerTraversalInvariant
+    <2>height. state.height \in Nat
+        BY ONLY <2>stages DEF CompilerOccurrenceStages
+    <2>pendingOffset. /\ state.height - 1 \in 0..(state.height - 1)
+                       /\ (state.height - 1) + 1 = state.height
+        BY ONLY <2>height, state.height > 0, SMT
+    <2>sourceOffset. /\ origin - 1 \in 0..(count - 1)
+                      /\ (origin - 1) + 1 = origin
+        BY ONLY <1>domain, SMT
+    <2>saved. storage.pending = SwiftPendingArray(state.height, state.pending)
+        BY ONLY DEF storage, SwiftCompilerStorage
+    <2>pending. /\ SwiftPendingArray(state.height, state.pending).count = state.height
+                 /\ SwiftPendingArray(state.height, state.pending).items[state.height - 1] =
+                        <<origin, frame.expanded>>
+        BY ONLY <2>pendingOffset, SMT DEF SwiftPendingArray, origin, frame
+    <2>source. /\ source.count = count
+                /\ source.items[origin - 1].kind = view.kinds[origin]
+        BY ONLY <2>sourceOffset, SMT DEF source, SwiftSourceArray
+    <2>. QED BY ONLY <2>saved, <2>pending, <2>source, SMT
 <1>reviewed. ReviewedSwiftCompilerIteration(source, storage) = SwiftCompilerStorage(view, count, next)
-    BY ONLY ReviewedCompilerIterationDerivesTraversalStep, SMT DEF storage, source, next
+    BY ONLY CompilerOccurrenceTree(view, count), (count <= SwiftIntMax),
+        CompilerTraversalInvariant(view, state), (state.height > 0),
+        (state.completed.height <= state.current.emitted.count),
+        ReviewedCompilerIterationDerivesTraversalStep, SMT DEF storage, source, next
 <1>expand. CASE expands
     PROOF
     <2>inputs. /\ origin \in SeedIntValues /\ left \in SeedIntValues /\ right \in SeedIntValues
                /\ source.items[origin-1].left = left /\ source.items[origin-1].right = right
-        BY ONLY <1>domain, <1>expand, CompilerOccurrenceTree(view, count), count <= SwiftIntMax,
-            SwiftIntMax = SeedIntMax, SMT DEF expands, origin, left, right, source, SwiftSourceArray,
-            CompilerOccurrenceTree, SeedIntValues, SeedIntMin
+        PROOF
+        <3>kind. view.kinds[origin] = "add"
+            BY ONLY <1>expand DEF expands
+        <3>children. /\ left \in (origin + 1)..count /\ right \in (origin + 1)..count
+            BY ONLY <1>domain, <3>kind, CompilerOccurrenceTree(view, count), SMT
+                DEF CompilerOccurrenceTree, left, right
+        <3>bounds. 1..count \subseteq SeedIntValues
+            <4>min. SeedIntMin \in Int /\ SeedIntMin <= 1
+                BY ONLY SMT DEF SeedIntMin
+            <4>max. SeedIntMax \in Int /\ count <= SeedIntMax
+                BY ONLY IntegerDomain, count <= SwiftIntMax, SwiftIntMax = SeedIntMax, SMT DEF IntegerDomain
+            <4>. QED BY ONLY <3>children, <1>domain, <4>min, <4>max, SMT DEF SeedIntValues
+        <3>typed. /\ origin \in SeedIntValues /\ left \in SeedIntValues /\ right \in SeedIntValues
+            BY ONLY <1>domain, <3>children, <3>bounds, SMT
+        <3>offset. /\ origin - 1 \in 0..(count - 1) /\ (origin - 1) + 1 = origin
+            BY ONLY <1>domain, SMT
+        <3>row. /\ source.items[origin-1].left = left /\ source.items[origin-1].right = right
+            BY ONLY <3>offset, <3>kind, SMT DEF source, SwiftSourceArray, left, right
+        <3>. QED BY ONLY <3>typed, <3>row, PTL
     <2>native. ActualGeneratedSingleton(origin, left, right) = CompilerGeneratedExpansionSuffix(origin, left, right)
         BY ONLY <2>inputs, InstalledGeneratedSingletonPushesInCompilerOrder, SMT
     <2>existing. GeneratedExpansionCallerStep(storage, CompilerGeneratedExpansionSuffix(origin, left, right)) =
                  SwiftCompilerStorage(view, count, next)
-        BY ONLY <1>expand, GeneratedSuffixPreservesTheExistingCompilerTraversalStep, SMT
+        BY ONLY CompilerOccurrenceTree(view, count), (count <= SwiftIntMax),
+            CompilerTraversalInvariant(view, state), (state.height > 0),
+            (state.completed.height <= state.current.emitted.count), <1>expand,
+            GeneratedSuffixPreservesTheExistingCompilerTraversalStep, SMT
             DEF expands, origin, frame, left, right, storage, next
-    <2>. QED BY ONLY <1>domain, <1>selection, <1>expand, <2>inputs, <2>native, <2>existing, SMT
-        DEF GeneratedCompilerIteration, expands, storage, source, next
+    <2>frame. /\ storage.pending.count # 0
+              /\ storage.pending.items[storage.pending.count - 1] = <<origin, frame.expanded>> /\ ~frame.expanded
+        BY ONLY state.height > 0, <1>selection, <1>expand, SMT DEF expands
+    <2>route. /\ origin \in 1..source.count /\ source.items[origin-1].kind = "add"
+        BY ONLY <1>domain, <1>selection, <1>expand, SMT DEF expands
+    <2>iteration. GeneratedCompilerIteration(source, storage) =
+        GeneratedExpansionCallerStep(storage, ActualGeneratedSingleton(origin, left, right))
+        BY ONLY <2>frame, <2>route, <2>inputs, SMT DEF GeneratedCompilerIteration
+    <2>. QED BY ONLY <2>iteration, <2>native, <2>existing, SMT
 <1>emit. CASE ~expands
     BY ONLY <1>domain, <1>selection, <1>emit, <1>reviewed, state.height > 0, SMT
         DEF GeneratedCompilerIteration, expands, storage, source, next
