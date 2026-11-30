@@ -756,8 +756,22 @@ PROOF
                 BY ONLY <4>index,<1>cells,IsaM("blast")
             <4>. QED BY ONLY <4>index,<4>cell,<3>range,<1>length,SMT DEF n,rhs
         <3>. QED BY ONLY <3>base,<3>prior
-    <2>. QED BY ONLY <2>domain,<2>pointwise,IsaM("rule fcnCong, simp_all"),SMT
-        DEF witness,rhs,n
+    <2>bodies. \A j \in 1..(n+1) :
+        (IF j=n+1 THEN base ELSE h[n+1-j]) =
+        (IF j>n THEN base ELSE combine[xs[j]][witness[j+1]])
+        <3>. TAKE j \in 1..(n+1)
+        <3>left. witness[j]=IF j=n+1 THEN base ELSE h[n+1-j]
+            BY ONLY (j \in 1..(n+1)),IsaM("simp") DEF witness
+        <3>right. rhs[j]=IF j>n THEN base ELSE combine[xs[j]][witness[j+1]]
+            BY ONLY (j \in 1..(n+1)),IsaM("simp") DEF rhs,n
+        <3>member. j \in DOMAIN witness
+            BY ONLY (j \in 1..(n+1)),IsaM("simp") DEF witness
+        <3>. QED BY ONLY <3>left,<3>right,<3>member,<2>pointwise,Zenon,SMT
+    <2>constructors.
+        [j \in 1..(n+1) |-> IF j=n+1 THEN base ELSE h[n+1-j]] =
+        [j \in 1..(n+1) |-> IF j>n THEN base ELSE combine[xs[j]][witness[j+1]]]
+        BY ONLY <2>bodies,IsaM("rule fcnCong, auto")
+    <2>. QED BY ONLY <2>constructors DEF witness,rhs,n
 <1>witness. FoldSuffixEquation(xs,base,combine,witness)
     BY ONLY <1>extensional DEF FoldSuffixEquation,rhs
 <1>exists. \E f : FoldSuffixEquation(xs,base,combine,f)

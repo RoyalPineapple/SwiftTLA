@@ -214,28 +214,30 @@ THEOREM BoundedNonemptyIndicesHaveALast ==
     ASSUME NEW n \in Nat, NEW indices, indices \subseteq 1..n, indices # {}
     PROVE \E j \in indices : \A h \in indices : h<=j
 PROOF
-<1>. DEFINE prefix(i) == indices \cap 1..i
-            HasGreatest(i) == prefix(i) # {} =>
-                \E j \in prefix(i) : \A h \in prefix(i) : h<=j
-<1>zero. HasGreatest(0) BY ONLY SMT DEF HasGreatest,prefix
-<1>extend. ASSUME NEW i \in Nat, HasGreatest(i) PROVE HasGreatest(i+1)
-    <2>added. CASE i+1 \in indices
-        <3>maximal. /\ i+1 \in prefix(i+1) /\ \A h \in prefix(i+1) : h<=i+1
-            BY ONLY <2>added,(i \in Nat),SMT DEF prefix
-        <3>. QED BY ONLY <3>maximal,SMT DEF HasGreatest
-    <2>kept. CASE i+1 \notin indices
-        <3>same. prefix(i+1)=prefix(i)
-            BY ONLY <2>kept,(i \in Nat),SMT DEF prefix
-        <3>. QED BY ONLY <3>same,HasGreatest(i) DEF HasGreatest
-    <2>. QED BY ONLY <2>added,<2>kept
-<1>step. \A i \in Nat : HasGreatest(i) => HasGreatest(i+1)
-    BY ONLY <1>extend
-<1>all. \A i \in Nat : HasGreatest(i)
-    BY ONLY <1>zero,<1>step,NatInduction,Isa
-<1>result. HasGreatest(n) BY ONLY <1>all,(n \in Nat),SMT
-<1>same. prefix(n)=indices
-    BY ONLY (indices \subseteq 1..n),SMT DEF prefix
-<1>. QED BY ONLY <1>result,<1>same,(indices # {}),SMT DEF HasGreatest
+<1>. DEFINE PresentDistance(d) == n-d \in indices
+<1>member. PICK j \in indices : TRUE
+    BY ONLY (indices # {}),SMT
+<1>distance. /\ n-j \in Nat /\ PresentDistance(n-j)
+    BY ONLY (j \in indices),(indices \subseteq 1..n),(n \in Nat),SMT DEF PresentDistance
+<1>some. PICK candidate \in Nat : PresentDistance(candidate)
+    BY ONLY <1>distance,SMT
+<1>. HIDE DEF PresentDistance
+<1>least. PICK d \in Nat : /\ PresentDistance(d)
+                           /\ \A k \in 0..(d-1) : ~PresentDistance(k)
+    BY ONLY <1>some,SmallestNatural
+<1>selected. n-d \in indices
+    BY ONLY <1>least DEF PresentDistance
+<1>last. \A h \in indices : h<=n-d
+    <2>. TAKE h \in indices
+    <2>. SUFFICES ASSUME h>n-d PROVE FALSE BY SMT
+    <2>bounds. h \in 1..n
+        BY ONLY (h \in indices),(indices \subseteq 1..n),SMT
+    <2>interval. n-h \in 0..(d-1)
+        BY ONLY <2>bounds,(h>n-d),(n \in Nat),(d \in Nat),SMT
+    <2>closer. PresentDistance(n-h)
+        BY ONLY (h \in indices),SMT DEF PresentDistance
+    <2>. QED BY ONLY <2>interval,<2>closer,<1>least,SMT
+<1>. QED BY ONLY <1>selected,<1>last,SMT
 
 THEOREM DecodedOperandNamesItsAuthoredLocation ==
     ASSUME NEW input, NEW r, LocatedReadScope(input,r),
