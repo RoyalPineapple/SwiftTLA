@@ -442,6 +442,8 @@ enum OrderedRHSPhysicalAction {
         guard action.bindings.isEmpty,
               let label = program.layout.actions.first(where: { $0.id == action.id }),
               let text = actionText(in: module, named: label.renderedName),
+              let moduleView = try? ConfiguredInt64.checkingModuleComponents(module),
+              let checkedText = actionText(in: moduleView.view, named: label.renderedName),
               let tokens = StraightLineRenderedActionCheck.tokens(text)
         else { return nil }
         let fields = program.layout.variables
@@ -449,7 +451,7 @@ enum OrderedRHSPhysicalAction {
         let rawNames = Dictionary(uniqueKeysWithValues: fields.map { ($0.id, $0.declaration.name) })
         var remaining = action.body
         var physical = tokens[...]
-        var scope = CaptureScope(reads: originalReads(fields))
+        var scope = CaptureScope(reads: originalReads(fields), wide: moduleView.wire)
         guard let shared = leadingConditionalCaptures(&physical, body: &remaining, scope: &scope,
                   rawNames: rawNames, program: program, retainingDefinitions: retainingDefinitions),
               case .ifElse(let predicate, let yes, let no) = remaining,
@@ -464,12 +466,12 @@ enum OrderedRHSPhysicalAction {
         // Do not treat a present guard as a correct one. Match the checked scalar
         // guard/definedness and failure-gating constructions against the same text.
         do {
-            try StraightLineRenderedActionCheck.verify(action.body, rendered: text, layout: program.layout,
+            try StraightLineRenderedActionCheck.verify(action.body, rendered: checkedText, layout: program.layout,
                 binders: program.binderNames, moduleName: program.moduleName, required: true, enums: program.enums)
         } catch { return nil }
         return .init(sharedDefinitions: shared.definitions, sharedCaptures: shared.captures,
-                     selectionBody: physical.joined(separator: " "), condition: condition,
-                     predicate: split.condition.joined(separator: " "), ifTrue: first, ifFalse: second)
+                     selectionBody: sourceText(physical), condition: condition,
+                     predicate: sourceText(split.condition), ifTrue: first, ifFalse: second)
     }
 
     private static func actionText(in module: String, named action: String) -> String? {
@@ -489,7 +491,7 @@ enum OrderedRHSPhysicalAction {
                                 additionGuards: [String]) -> Capture {
         var guards = Array(repeating: "TRUE", count: expression.terms.count)
         for (node, guardText) in zip(expression.additionNodes, additionGuards) { guards[node - 1] = guardText }
-        return .init(binding: name, rhs: rhs.joined(separator: " "), plan: expression.plan,
+        return .init(binding: name, rhs: sourceText(rhs), plan: expression.plan,
                      terms: expression.terms, starts: expression.starts, guards: guards,
                      additionNodes: expression.additionNodes)
     }
@@ -497,6 +499,7 @@ enum OrderedRHSPhysicalAction {
     private struct CaptureScope {
         var reads: [String: TLAValue]
         var positions: [BinderID: Int] = [:]
+        var wide: ConfiguredInt64? = nil
     }
 
     private static func comparison(_ text: ArraySlice<String>, predicate: CompiledExpression,
@@ -507,10 +510,25 @@ enum OrderedRHSPhysicalAction {
         case .equal: comparison = ("equal", "=")
         default: return nil
         }
+        let lhs: ArraySlice<String>
+        let rhs: ArraySlice<String>
+        if let wire = scope.wide, predicate.operation == .lessThan {
+            let call = text.first == "(" ? parentheses(text) ?? text : text
+            guard call.first == wire.less, let inside = parentheses(call.dropFirst()) else { return nil }
+            var separator = inside.startIndex
+            if let tagged = taggedLiteral(inside) { separator = tagged.end + 1 }
+            else { separator += 1 }
+            guard inside.indices.contains(separator), inside[separator] == "," else { return nil }
+            lhs = inside[..<separator]
+            rhs = inside[(separator + 1)...]
+        } else {
+            guard let inside = parentheses(text), let separator = inside.firstIndex(of: comparison.symbol) else { return nil }
+            lhs = inside[..<separator]
+            rhs = inside[(separator + 1)...]
+        }
         guard predicate.resultType == .bool, predicate.children.count == 2,
-              let inside = parentheses(text), let separator = inside.firstIndex(of: comparison.symbol),
-              let left = expression(inside[..<separator], bindings: scope.reads, allowingBooleans: true),
-              let right = expression(inside[(separator + 1)...], bindings: scope.reads, allowingBooleans: true),
+              let left = expression(lhs, bindings: scope.reads, allowingBooleans: true, wide: scope.wide),
+              let right = expression(rhs, bindings: scope.reads, allowingBooleans: true, wide: scope.wide),
               left.plan.kinds.count == 1, right.plan.kinds.count == 1,
               matches(left.plan, predicate.children[0], rawNames: rawNames, captures: scope.positions, program: program),
               matches(right.plan, predicate.children[1], rawNames: rawNames, captures: scope.positions, program: program)
@@ -542,7 +560,7 @@ enum OrderedRHSPhysicalAction {
                   inside[inside.startIndex] == "LET", inside[inside.startIndex + 2] == "==",
                   let expectedName = program.binderNames[binder], inside[inside.startIndex + 1] == expectedName,
                   let end = inside.dropFirst(3).firstIndex(of: "IN"),
-                  let decoded = expression(inside[(inside.startIndex + 3)..<end], bindings: scope.reads, allowingBooleans: true),
+                  let decoded = expression(inside[(inside.startIndex + 3)..<end], bindings: scope.reads, allowingBooleans: true, wide: scope.wide),
                   matches(decoded.plan, value, rawNames: rawNames, captures: scope.positions, program: program),
                   let guards = guardTexts(guardTokens, count: decoded.additionNodes.count),
                   scope.reads[expectedName] == nil, scope.positions[binder] == nil else { return nil }
@@ -567,7 +585,7 @@ enum OrderedRHSPhysicalAction {
         var physical = tokens
         guard let local = leadingConditionalCaptures(&physical, body: &remaining, scope: &scope,
                   rawNames: rawNames, program: program, retainingDefinitions: retainingDefinitions) else { return nil }
-        let frame = physical.joined(separator: " ")
+        let frame = sourceText(physical)
         var pending: [FramePart] = [.action(remaining)]
         var writes: [String: TLAValue] = [:]
         var order: [String] = []
@@ -599,7 +617,7 @@ enum OrderedRHSPhysicalAction {
         }
         guard physical.isEmpty, writes.count == names.count else { return nil }
         return .init(definitions: local.definitions, action: .init(captures: local.captures, writes: writes), writeOrder: order,
-                     body: tokens.joined(separator: " "), frame: frame)
+                     body: sourceText(tokens), frame: frame)
     }
 
     private enum FramePart {
@@ -704,11 +722,12 @@ enum OrderedRHSPhysicalAction {
     }
 
     private static func expression(_ input: ArraySlice<String>,
-                                   bindings: [String: TLAValue], allowingBooleans: Bool = false) -> Expression? {
+                                   bindings: [String: TLAValue], allowingBooleans: Bool = false,
+                                   wide: ConfiguredInt64? = nil) -> Expression? {
         var nodes: [Node] = []
         var spans: [ClosedRange<Int>] = []
         var parts: [Part] = []
-        var opens: [(part: Int, token: Int)] = []
+        var opens: [(part: Int, token: Int, separator: String)] = []
         func append(_ node: Node, span: ClosedRange<Int>) {
             parts.append(.node(nodes.count))
             nodes.append(node)
@@ -719,22 +738,32 @@ enum OrderedRHSPhysicalAction {
             return nil
         }
 
-        for offset in input.indices {
+        var offset = input.startIndex
+        while offset < input.endIndex {
+            defer { offset += 1 }
             let token = input[offset]
             switch token {
-            case "(":
-                opens.append((parts.count, offset))
+            case let operatorName where operatorName == wide?.add:
+                guard input.indices.contains(offset + 1), input[offset + 1] == "(" else { return nil }
+                opens.append((parts.count, offset, ","))
+                offset += 1
+            case "<" where wide != nil:
+                guard let value = taggedLiteral(input[offset...]) else { return nil }
+                append(.literal(.int(value.value)), span: offset...value.end)
+                offset = value.end
+            case "(" where wide == nil:
+                opens.append((parts.count, offset, "+"))
             case ")":
                 guard let open = opens.popLast() else { return nil }
                 let group = Array(parts[open.part...])
                 parts.removeSubrange(open.part...)
                 switch group.count {
                 case 3:
-                    guard case .node(let first) = group[0], case .token("+") = group[1],
+                    guard case .node(let first) = group[0], case .token(let separator) = group[1], separator == open.separator,
                           case .node(let second) = group[2] else { return nil }
                     append(.addition(first, second), span: open.token...offset)
                 case 5: // The normal renderer prints wide integer literals in base 10^9 chunks.
-                    guard case .node(let high) = group[0], case .token("*") = group[1],
+                    guard wide == nil, case .node(let high) = group[0], case .token("*") = group[1],
                           case .node(let radix) = group[2], literal(radix) == 1_000_000_000,
                           case .token(let operatorToken) = group[3], ["+", "-"].contains(operatorToken),
                           case .node(let low) = group[4], let lowValue = literal(low),
@@ -748,11 +777,11 @@ enum OrderedRHSPhysicalAction {
                 default:
                     return nil
                 }
-            case "+", "*", "-":
-                guard !opens.isEmpty else { return nil }
+            case "+", "*", "-", ",":
+                guard !opens.isEmpty, wide == nil || token == "," else { return nil }
                 parts.append(.token(token))
             default:
-                if let value = Int(token), String(value) == token {
+                if wide == nil, let value = Int(token), String(value) == token {
                     append(.literal(.int(value)), span: offset...offset)
                 } else if allowingBooleans, token == "TRUE" || token == "FALSE" {
                     append(.literal(.bool(token == "TRUE")), span: offset...offset)
@@ -781,7 +810,7 @@ enum OrderedRHSPhysicalAction {
         var terms: [String] = [], starts: [Int] = [], additionNodes: [Int] = []
         for index in order.reversed() {
             let position = kinds.count + 1
-            terms.append(input[spans[index]].joined(separator: " "))
+            terms.append(sourceText(input[spans[index]]))
             switch nodes[index] {
             case .literal(let value):
                 starts.append(position)
@@ -813,6 +842,39 @@ enum OrderedRHSPhysicalAction {
         return .init(plan: plan, terms: terms, starts: starts, additionNodes: additionNodes)
     }
 
+    private static func taggedLiteral(_ tokens: ArraySlice<String>) -> (value: Int, end: Int)? {
+        let start = tokens.startIndex
+        guard tokens.count >= 13, tokens[start] == "<", tokens[start + 1] == "<",
+              tokens[start + 2] == "\"\(ConfiguredInt64.tag)\"",
+              [3, 5, 7, 9].allSatisfy({ tokens[start + $0] == "," }),
+              tokens[start + 11] == ">", tokens[start + 12] == ">" else { return nil }
+        let limbs = [4, 6, 8, 10].compactMap { offset -> Int? in
+            let token = tokens[start + offset]
+            guard let limb = Int(token), String(limb) == token else { return nil }
+            return limb
+        }
+        guard let value = ConfiguredInt64.checkedLiteralValue(limbs) else { return nil }
+        return (value, start + 12)
+    }
+
+    // The straight-line tokenizer represents the tuple delimiter as two angle
+    // tokens. Restore delimiters outside quoted strings when retaining terms.
+    private static func sourceText(_ tokens: ArraySlice<String>) -> String {
+        var pieces: [String] = []
+        var index = tokens.startIndex
+        while index < tokens.endIndex {
+            let token = tokens[index]
+            index += 1
+            if (token == "<" || token == ">"), index < tokens.endIndex, tokens[index] == token {
+                pieces.append(token + token)
+                index += 1
+            } else {
+                pieces.append(token)
+            }
+        }
+        return pieces.joined(separator: " ")
+    }
+
     private static func additionGuards(_ tokens: [String], before definition: Int, count: Int) -> [String]? {
         guard definition >= 2, tokens[definition - 1] == "(" else { return nil }
         let then = definition - 2
@@ -837,12 +899,12 @@ enum OrderedRHSPhysicalAction {
     private static func guardTexts(_ tokens: ArraySlice<String>?, count: Int) -> [String]? {
         guard count > 0 else { return tokens == nil ? [] : nil }
         guard let condition = tokens else { return nil }
-        if count == 1 { return [condition.joined(separator: " ")] }
+        if count == 1 { return [sourceText(condition)] }
 
         var remainder = condition
         var guards: [String] = []
         while let split = conditional(remainder), split.no.elementsEqual(["FALSE"]) {
-            guards.append(split.condition.joined(separator: " "))
+            guards.append(sourceText(split.condition))
             remainder = split.yes
         }
         guard guards.count == count, remainder.elementsEqual(["TRUE"]) else { return nil }

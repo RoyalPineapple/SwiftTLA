@@ -421,6 +421,32 @@ public struct CompiledSpecification: Sendable {
     fileprivate let imports: [CompiledModule]
     fileprivate let provenance: TLAModuleBundle.Provenance
 
+    private func configuredScalarProgram() -> CompiledProgram? {
+        guard imports.isEmpty, refinements.isEmpty, authoredAlgorithm == nil,
+              layout.parameters.isEmpty, layout.checkingRegisters.isEmpty,
+              !layout.variables.isEmpty,
+              layout.variables.allSatisfy({ variable in
+                  switch variable.resolvedValueType {
+                  case .int?, .bool?: true
+                  case nil: variable.generatedSwiftType == "Int" || variable.generatedSwiftType == "Bool"
+                  default: false
+                  }
+              }) else { return nil }
+        // Nominal type information lives in the macro. This route needs only built-in scalars.
+        guard let inputs = try? CompiledTypeInputs(compilation: self,
+            types: CompiledTypeContext(enums: .init(), formalNames: [:]),
+            resolveSourceType: { name in
+                switch name {
+                case "Int": .int
+                case "Bool": .bool
+                default: throw CompiledValueType.diagnostic("rendering.int64", "expected a scalar type")
+                }
+            }),
+            let program = try? CompiledProgram(inputs: inputs), program.isEligibleForConfiguredInt64
+        else { return nil }
+        return program
+    }
+
     /// Render verification artifacts from the existing program without compiling it again.
     public func render() throws -> RenderedSpecification {
         guard module.generatedRefinements.isEmpty else {
@@ -432,7 +458,12 @@ public struct CompiledSpecification: Sendable {
         let metadata = module.metadata
         let moduleNames = moduleImports.names(for: imports.map { $0.metadata.name },
             rootName: metadata.name, namespace: false, configured: false, reserving: [])
-        let rootModule = try metadata.renderModule(module, moduleNames: moduleNames)
+        let rootModule: RenderedModule
+        if let program = configuredScalarProgram() {
+            rootModule = try program.renderModule()
+        } else {
+            rootModule = try metadata.renderModule(module, moduleNames: moduleNames)
+        }
         guard rootModule.symbolicActions.isEmpty else {
             throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .rendering,
                 path: "export.\(metadata.name).actions",
@@ -737,8 +768,16 @@ public struct RenderedSpecification: Sendable {
         let stateBindings = try substitutions(state, names: Abstract.RefinementState.fieldIdentities, kind: "state")
         var bindings = try substitutions(parameters, names: Abstract.Configuration.fieldIdentities, kind: "parameters")
             + stateBindings
+        // INSTANCE substitutions are authored mathematical TLA expressions, including integer literals.
+        func refinementOperands(in bundle: TLAModuleBundle) throws -> TLAModuleBundle {
+            guard bundle.usesConfiguredInt64 else { return bundle }
+            let root = bundle.root
+            return TLAModuleBundle(root: .init(name: root.name,
+                tla: try ConfiguredInt64.checkingModuleView(root.tla), cfg: root.cfg),
+                imports: bundle.imports, provenance: bundle.provenance)
+        }
         let renderedTarget = try abstract.render(configuration: abstractConfiguration)
-        let target = renderedTarget.refinementBundle
+        let target = try refinementOperands(in: renderedTarget.refinementBundle)
         guard case .compiled(let targetIdentity, let targetOwnership, let targetDependencies) = target.provenance else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
                 path: "refinements.\(name).abstract", expected: "a generated compiled abstract model",
@@ -810,7 +849,8 @@ public struct RenderedSpecification: Sendable {
             linkedInstance += "_"
         }
         let existingInstance = sourceLines.contains(Substring("\(linkedInstance) == \(instanceBody)"))
-        func linked(_ source: TLAModuleBundle) throws -> TLAModuleBundle {
+        func linked(_ original: TLAModuleBundle) throws -> TLAModuleBundle {
+            let source = try refinementOperands(in: original)
             guard let end = source.root.tla.range(of: "====", options: .backwards),
                   case .compiled(let rootIdentity, let rootOwnership, let rootDependencies) = source.provenance else {
                 throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
@@ -2502,7 +2542,7 @@ extension CompiledProgram {
             }
         }
         metadata.modelValueNames = modelValues
-        let renderer = CompiledTLARenderer(moduleName: renderedName,
+        var renderer = CompiledTLARenderer(moduleName: renderedName,
             reservedNames: metadata.modelValueNames.union(metadata.constants.map(\.name)),
             layout: layout, bindings: .init(binders: binderNames), operators: .init(),
             actions: behavior.actions, functions: functions, enums: enums, moduleNames: moduleNames,
@@ -2511,6 +2551,13 @@ extension CompiledProgram {
             groupTotalRecordFields: structuralPath.isEmpty && metadata.imports.isEmpty && refinements.isEmpty
                 && formalModuleReplacements.isEmpty && metadata.symmetrySets.isEmpty
                 && requiredStandardModules.union(metadata.extendsModules).isSubset(of: [.integers, .naturals, .finiteSets, .sequences]))
+        if structuralPath.isEmpty && isEligibleForConfiguredInt64 {
+            let occupied = reserved.union(binderNames.values).union(modelValues)
+                .union(layout.actions.map(\.renderedName)).union(moduleNames.values)
+            var prefix = "__\(renderedName)_Int64"
+            while occupied.contains(where: { $0.hasPrefix(prefix) }) { prefix += "_" }
+            renderer.configuredInt64 = ConfiguredInt64(prefix: prefix)
+        }
         var imports: [TLAModuleFile] = []
         var ownership: [TLAModuleBundle.OwnershipEntry] = []
         var dependencies: [TLAModuleBundle.ModuleDependency] = []
@@ -2734,7 +2781,7 @@ private extension CompiledModuleMetadata {
                 try StraightLineRenderedActionCheck.verifyStructure(compiled.body,
                     rendered: renderedBody, renderer: renderer)
             }
-            try StraightLineRenderedActionCheck.verify(compiled.body, rendered: renderedBody,
+            try StraightLineRenderedActionCheck.verify(compiled.body, rendered: renderer.checkingView(renderedBody),
                 layout: layout, binders: renderer.bindings.binders,
                 moduleName: renderer.moduleName,
                 reservedNames: renderer.reservedNames.union(renderer.bindings.operatorNames.values),
@@ -2776,13 +2823,15 @@ private extension CompiledModuleMetadata {
             importedNames: importedNames,
             instancesAfterBehavior: instancesAfterBehavior
         )
+        let checkedSource = try renderer.checkingView(directOutput.source)
+        let checkedFailures = try directOutput.evaluationFailureDeclarations.map(renderer.checkingView)
         for index in behavior.enabledActionIndices {
             let rendered = directModuleActions[index]
             guard !rendered.sourceName.isEmpty else { continue }
             try StraightLineRenderedActionCheck.verifyDeclaration(behavior.actions[index],
-                named: rendered.renderedName, body: rendered.renderedBody,
-                module: directOutput.source, layout: layout, binders: renderer.bindings.binders,
-                failureDeclarations: directOutput.evaluationFailureDeclarations,
+                named: rendered.renderedName, body: renderer.checkingView(rendered.renderedBody),
+                module: checkedSource, layout: layout, binders: renderer.bindings.binders,
+                failureDeclarations: checkedFailures,
                 moduleName: renderer.moduleName,
                 reservedNames: renderer.reservedNames.union(renderer.bindings.operatorNames.values),
                 required: orderedIntProofActionNames.contains(rendered.sourceName), enums: renderer.enums)
@@ -2793,14 +2842,25 @@ private extension CompiledModuleMetadata {
         try StraightLineRenderedActionCheck.verifyCheckingConfiguration(renderedConfiguration,
             rendered: renderedConfiguration.render(usesSymmetryReduction: false),
             requiringSourceDefaultDeadlock: sourceSpecDefaultDeadlockWitness && !orderedIntProofActionNames.isEmpty)
+        var mathematicalRenderer = renderer
+        mathematicalRenderer.configuredInt64 = nil
         try StraightLineRenderedActionCheck.verifyEvaluationSelection(behavior,
-            module: directOutput.source,
-            failureDeclarations: directOutput.evaluationFailureDeclarations,
+            module: checkedSource, failureDeclarations: checkedFailures,
             evaluationInvariant: directOutput.evaluationInvariant,
-            configuration: renderedConfiguration, renderer: renderer)
+            configuration: renderedConfiguration, renderer: mathematicalRenderer)
+        var source = directOutput.source
+        if let integers = renderer.configuredInt64 {
+            var lines = source.components(separatedBy: "\n")
+            guard let imports = lines.firstIndex(where: { $0.hasPrefix("EXTENDS ") }) else {
+                throw CompiledValueType.diagnostic("rendering.int64", "expected a module declaration")
+            }
+            lines.insert(integers.definitions, at: imports + 1)
+            lines.insert(ConfiguredInt64.declaration, at: 1)
+            source = lines.joined(separator: "\n")
+        }
         return RenderedModule(
             moduleName: name, moduleNames: renderer.moduleNames,
-            renderedModuleSource: directOutput.source, constantValues: constants,
+            renderedModuleSource: source, constantValues: constants,
             evaluationFailureDeclarations: directOutput.evaluationFailureDeclarations,
             initialEvaluationFailure: directOutput.initialFailureAggregate,
             initialEvaluationFailureRecord: directOutput.initialFailureRecord,
@@ -2848,7 +2908,8 @@ private extension CompiledModuleMetadata {
         lines.append("---- MODULE \(name) ----")
 
         let symmetryModule: [StandardModule] = symmetrySets.isEmpty ? [] : [.tlc]
-        let modules = ((extendsModules + [.finiteSets, .sequences] + requiredStandardModules.sorted { $0.rawValue < $1.rawValue } + symmetryModule)
+        let integerModule: [StandardModule] = renderer.configuredInt64 == nil ? [] : [.integers]
+        let modules = ((extendsModules + [.finiteSets, .sequences] + integerModule + requiredStandardModules.sorted { $0.rawValue < $1.rawValue } + symmetryModule)
             .map(\.rawValue)
             + importedNames)
             .reduce(into: [String]()) { names, module in
@@ -3112,6 +3173,7 @@ private extension CompiledModuleMetadata {
         }.map(\.id))
         // Keep exact Swift bounds lazy for TLC's Int32-valued states.
         func intStatePredicate(_ name: String) -> String {
+            if let integers = renderer.configuredInt64 { return "\(integers.inRange)(\(name))" }
             let small = "(\(name) >= \(TLAValue.int(Int(Int32.min)).description) /\\ \(name) <= \(TLAValue.int(Int(Int32.max)).description))"
             let allowed = "\(name) \\in \(TLAValue.int(Int.min).description)..\(TLAValue.int(Int.max).description)"
             return "(IF \(small) THEN TRUE ELSE \(allowed))"
@@ -3573,7 +3635,7 @@ private extension CompiledModuleMetadata {
                     initialization, named: variable.formalName, layout: layout) else { return nil }
             return (variable.formalName, predicate)
         })
-        try verifyRenderedInitialConjunction(source, predicates: initialPredicates,
+        try verifyRenderedInitialConjunction(renderer.checkingView(source), predicates: initialPredicates.map(renderer.checkingView),
             expectedIntLiterals: expectedIntLiterals,
             expectedControlLocations: expectedControlLocations,
             expectedIntPredicates: expectedIntPredicates,

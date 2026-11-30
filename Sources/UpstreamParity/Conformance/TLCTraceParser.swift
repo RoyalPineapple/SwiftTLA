@@ -14,7 +14,11 @@ package enum TLCTraceError: Error, Equatable, Sendable {
 }
 
 package struct TLCTraceParser: Sendable {
-    package init() {}
+    private let decodesConfiguredInt64: Bool
+
+    package init(decodesConfiguredInt64: Bool = false) {
+        self.decodesConfiguredInt64 = decodesConfiguredInt64
+    }
 
     package func parseCounterexample(_ data: Data, states knownStates: some Collection<CanonicalState>,
         renderedActions: [RenderedAction] = []) throws -> GraphTrace {
@@ -289,6 +293,11 @@ package struct TLCTraceParser: Sendable {
     private func matchesJSON(_ raw: Any, value: CanonicalValue) -> Bool {
         switch value {
         case .integer(let expected):
+            if decodesConfiguredInt64, let parts = raw as? [Any], parts.count == 5,
+               parts.first as? String == ConfiguredInt64.tag {
+                let limbs = parts.dropFirst().compactMap(Self.jsonInteger)
+                return CanonicalValue.configuredInt64(limbs) == expected
+            }
             guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
                   !CFNumberIsFloatType(number), let actual = Int(number.stringValue) else { return false }
             return actual == expected
@@ -297,10 +306,14 @@ package struct TLCTraceParser: Sendable {
             return number.boolValue == expected
         case .string(let expected), .constant(let expected):
             guard let actual = raw as? String else { return false }
+            if decodesConfiguredInt64, case .string = value {
+                return FormalStringEncoding.decode(actual)?.utf8.elementsEqual(expected.utf8) == true
+            }
             return actual.utf8.elementsEqual(expected.utf8)
         case .orderedTuple(let values):
             if values.isEmpty, let object = raw as? [String: Any], object.isEmpty { return true }
             guard let array = raw as? [Any], array.count == values.count else { return false }
+            if decodesConfiguredInt64, array.first as? String == ConfiguredInt64.tag { return false }
             return zip(array, values).allSatisfy { matchesJSON($0, value: $1) }
         case .orderedSet(let values):
             guard let array = raw as? [Any], array.count == values.count else { return false }
@@ -308,18 +321,32 @@ package struct TLCTraceParser: Sendable {
         case .orderedRecord(let fields):
             guard let object = raw as? [String: Any], object.count == fields.count else { return false }
             return fields.allSatisfy { field in
-                guard let index = object.index(forKey: field.name) else { return false }
+                let encoded = decodesConfiguredInt64 ? FormalStringEncoding.encode(field.name) : field.name
+                guard let index = object.index(forKey: encoded) else { return false }
                 let entry = object[index]
-                return entry.key.utf8.elementsEqual(field.name.utf8)
+                return entry.key.utf8.elementsEqual(encoded.utf8)
                     && matchesJSON(entry.value, value: field.value)
             }
         case .orderedFunction(let entries):
             guard let object = raw as? [String: Any], object.count == entries.count else { return false }
             return matchesUnordered(Array(object), values: entries) { field, entry in
-                let keyMatches = entry.key == .string(field.key) || (try? TLCValueParser.parse(field.key)) == entry.key
-                return keyMatches && matchesJSON(field.value, value: entry.value)
+                let parsed = try? TLCValueParser.parse(field.key)
+                let formalKey = if decodesConfiguredInt64 {
+                    parsed.flatMap { try? $0.decodingConfiguredValues(formalStrings: true, int64: true) }
+                } else {
+                    parsed
+                }
+                let stringKey = decodesConfiguredInt64 ? FormalStringEncoding.decode(field.key) : field.key
+                return (stringKey.map(CanonicalValue.string) == entry.key || formalKey == entry.key)
+                    && matchesJSON(field.value, value: entry.value)
             }
         }
+    }
+
+    private static func jsonInteger(_ raw: Any) -> Int? {
+        guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+              !CFNumberIsFloatType(number) else { return nil }
+        return Int(number.stringValue)
     }
 
     /// Find a bijection: erased JSON values can match more than one typed member.

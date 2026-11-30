@@ -27,6 +27,9 @@ final class CanonicalBinaryState {
     private static final String STRING_PREFIX = "__SwiftTLA_UTF8_V1__";
     private static final boolean DECODE_FORMAL_STRINGS =
             "utf8-v1".equals(System.getProperty("swifttla.tlc.string-encoding"));
+    private static final String INT64_TAG = STRING_PREFIX + "INT64";
+    private static final boolean DECODE_CONFIGURED_INT64 =
+            "int64-v1".equals(System.getProperty("swifttla.tlc.integer-encoding"));
     private static final Comparator<byte[]> BYTES = Arrays::compareUnsigned;
 
     private CanonicalBinaryState() { }
@@ -77,10 +80,16 @@ final class CanonicalBinaryState {
             tag = 4;
             payload.write(utf8(((ModelValue) input).val.toString()));
         } else if (input instanceof TupleValue) {
-            tag = 6;
             Value[] members = ((TupleValue) input).elems;
-            payload.writeInt(members.length);
-            for (Value member : members) { payload.write(value(member)); }
+            Long integer = configuredInt64OrNull(input);
+            if (integer != null) {
+                tag = 1;
+                payload.writeLong(integer);
+            } else {
+                tag = 6;
+                payload.writeInt(members.length);
+                for (Value member : members) { payload.write(value(member)); }
+            }
         } else if (input instanceof RecordValue) {
             RecordValue record = (RecordValue) input;
             if (record.names.length == 0) { return value(new TupleValue(new Value[0])); }
@@ -119,6 +128,36 @@ final class CanonicalBinaryState {
             }
         }
         return wrap(tag, bytes.toByteArray());
+    }
+
+    private static Long configuredInt64OrNull(Value input) throws IOException {
+        if (!DECODE_CONFIGURED_INT64) { return null; }
+        Value tuple = input instanceof FcnRcdValue ? input.toTuple() : input;
+        if (!(tuple instanceof TupleValue)) { return null; }
+        Value[] members = ((TupleValue) tuple).elems;
+        if (members.length == 0 || !(members[0] instanceof StringValue)
+                || !INT64_TAG.equals(((StringValue) members[0]).val.toString())) { return null; }
+        return configuredInt64(members);
+    }
+
+    private static long configuredInt64(Value[] members) throws IOException {
+        if (members.length != 5) {
+            throw new IOException("malformed configured Int64");
+        }
+        long result = 0;
+        for (int index = 1; index < members.length; index++) {
+            if (!(members[index] instanceof IntValue)) {
+                throw new IOException("malformed configured Int64 limb");
+            }
+            int limb = ((IntValue) members[index]).val;
+            int minimum = index == 1 ? Short.MIN_VALUE : 0;
+            int maximum = index == 1 ? Short.MAX_VALUE : 65535;
+            if (limb < minimum || limb > maximum) {
+                throw new IOException("out-of-range configured Int64 limb");
+            }
+            result = result * 65536 + limb;
+        }
+        return result;
     }
 
     private static String decodeFormalString(String value) throws IOException {
@@ -174,15 +213,15 @@ final class CanonicalBinaryState {
         boolean record = true;
         String[] names = new String[values.length];
         for (int index = 0; index < keys.length; index++) {
-            if (keys[index] instanceof IntValue) {
-                int ordinal = ((IntValue) keys[index]).val;
-                if (ordinal < 1 || ordinal > values.length || indexed[ordinal - 1] != null) {
+            if (tuple) {
+                Long ordinal = keys[index] instanceof IntValue
+                        ? Long.valueOf(((IntValue) keys[index]).val) : configuredInt64OrNull(keys[index]);
+                if (ordinal == null || ordinal < 1 || ordinal > values.length
+                        || indexed[ordinal.intValue() - 1] != null) {
                     tuple = false;
                 } else {
-                    indexed[ordinal - 1] = values[index];
+                    indexed[ordinal.intValue() - 1] = values[index];
                 }
-            } else {
-                tuple = false;
             }
             if (keys[index] instanceof StringValue) {
                 String name = ((StringValue) keys[index]).val.toString();

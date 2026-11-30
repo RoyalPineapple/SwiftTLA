@@ -191,6 +191,8 @@ package struct TLCProcessRequest: Equatable, Sendable {
   ) -> [String] {
     let stringEncodingOptions = bundle.usesFormalStringEncoding
       ? ["-Dswifttla.tlc.string-encoding=utf8-v1"] : []
+    let integerEncodingOptions = bundle.usesConfiguredInt64
+      ? ["-Dswifttla.tlc.integer-encoding=int64-v1"] : []
     let graphOptions = invocation == .finiteGraph ? [
       "-Dswifttla.tlc.graph.path=\(graphEvents.path)",
       "-Dswifttla.tlc.graph.run-id=\(runID.uuidString.lowercased())",
@@ -205,6 +207,7 @@ package struct TLCProcessRequest: Equatable, Sendable {
       ? "tlc2.TLC" : "org.swifttla.conformance.TLCEvaluationOutput"
     let argumentGroups: [[String]] = [
       stringEncodingOptions,
+      integerEncodingOptions,
       graphOptions,
       evaluationOptions,
       ["-cp", classpath, mainClass],
@@ -433,7 +436,8 @@ package struct TLCProcessCapture: Sendable {
 
   package init(reading request: TLCProcessRequest, outcome: TLCExecutionOutcome, retainedIn directory: URL) throws {
     let reader = TLCGraphReader(finiteGraphCase: request.finiteGraphCase,
-      decodesFormalStrings: request.bundle.usesFormalStringEncoding)
+      decodesFormalStrings: request.bundle.usesFormalStringEncoding,
+      decodesConfiguredInt64: request.bundle.usesConfiguredInt64)
     let stream = try reader.parse(contentsOf: directory.appendingPathComponent("graph-events.jsonl"))
     guard stream.runID == request.runID else {
       throw TLCGraphEventError.invalidRecord(line: 1, reason: "run ID")

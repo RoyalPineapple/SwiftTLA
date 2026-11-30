@@ -54,7 +54,7 @@ package struct NativeCounterexampleRun: Sendable {
                     throw EvidenceFormatError.invalidField(record: "counterexample", field: "different decisive check")
                 }
             }
-            let replay = try TLCTraceParser().replayCounterexample(data,
+            let replay = try TLCTraceParser(decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64).replayCounterexample(data,
                 initialMachines: initialMachines, renderedActions: rendered.actions,
                 maximumStates: maximumStates, checkingDeadlock: outcome == .deadlock)
             let check: ModelCheck

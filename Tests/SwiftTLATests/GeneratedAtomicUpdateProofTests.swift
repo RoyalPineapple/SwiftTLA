@@ -426,6 +426,10 @@ struct GeneratedAtomicUpdateProofTests {
         let program = compilation.program
         let rendered = try program.renderModule()
         let tla = rendered.renderedModuleSource
+        let configuration = try rendered.configuration.render(usesSymmetryReduction: false)
+        Attachment.record(Array(authored.utf8), named: "\(modelName).swift")
+        Attachment.record(Array(tla.utf8), named: "\(modelName).tla")
+        Attachment.record(Array(configuration.utf8), named: "\(modelName).cfg")
         let history = tla.split(separator: "\n").filter { $0.hasPrefix("__SwiftTLAActionFailureHistory0 == ") }
         #expect(history.count == 1)
 
@@ -487,6 +491,7 @@ struct GeneratedAtomicUpdateProofTests {
         }
         """#)
         try #require(client.status == 0, Comment(rawValue: client.output))
+        Attachment.record(Array(client.output.utf8), named: "\(modelName)NativeObservations.txt")
         #expect(client.output.split(separator: "\n").map(String.init) == [
             "success true",
             "send overflow true",
@@ -565,6 +570,16 @@ struct GeneratedAtomicUpdateProofTests {
         let action = try #require(program.behavior.actions.first)
         let label = try #require(program.layout.actions.first { $0.id == action.id }?.renderedName)
         let physical = try #require(OrderedRHSPhysicalAction.decodeConditional(in: tla, action: action, program: program))
+        let wire = try #require(try ConfiguredInt64.checkingModuleComponents(tla).wire)
+        let leftName = try #require(program.layout.variables.first { $0.declaration.name == "left" }).formalName
+        let rightName = try #require(program.layout.variables.first { $0.declaration.name == "right" }).formalName
+        let selector = "\(wire.less)(\(leftName), \(rightName))"
+        let actionLine = try #require(tla.split(separator: "\n").first { $0.hasPrefix("\(label) == ") })
+        let selectorRange = try #require(actionLine.range(of: "IF \(selector) THEN"))
+        let swappedSelector = "IF \(wire.less)(\(rightName), \(leftName)) THEN"
+        let swapped = tla.replacingCharacters(in: selectorRange, with: swappedSelector)
+        #expect(OrderedRHSPhysicalAction.decodeConditional(in: swapped, action: action, program: program) == nil)
+
         let captures = physical.ifFalse.action.captures
         try #require(captures.count == 5)
         let earlier = captures[0], latest = captures[2], addition = captures[3]
@@ -574,12 +589,16 @@ struct GeneratedAtomicUpdateProofTests {
 
         // Redirect only the evaluated RHS. The earlier writer has the same value.
         let declarationText = try #require(tla.split(separator: "\n").first { $0.hasPrefix("\(label) == ") })
-        let increment = try #require(program.layout.variables.first { $0.declaration.name == "increment" }).formalName
-        let rhs = "LET \(addition.binding) == ((\(latest.binding) + \(increment)) + 2) IN"
-        try #require(declarationText.components(separatedBy: rhs).count == 2)
-        let occurrence = try #require(declarationText.range(of: rhs))
-        let redirected = "LET \(addition.binding) == ((\(earlier.binding) + \(increment)) + 2) IN"
-        let corrupted = tla.replacingCharacters(in: occurrence, with: redirected)
+        let definition = "LET \(addition.binding) == "
+        try #require(declarationText.components(separatedBy: definition).count == 2)
+        let start = try #require(declarationText.range(of: definition)).upperBound
+        let remainder = declarationText[start...]
+        let end = try #require(remainder.range(of: " IN")).lowerBound
+        let physicalRHS = remainder[..<end]
+        let rhsTokens = try #require(StraightLineRenderedActionCheck.tokens(String(physicalRHS)))
+        try #require(rhsTokens.filter { $0 == latest.binding }.count == 1)
+        let physicalOperand = try #require(physicalRHS.range(of: latest.binding))
+        let corrupted = tla.replacingCharacters(in: physicalOperand, with: earlier.binding)
         #expect(OrderedRHSPhysicalAction.decodeConditional(in: corrupted, action: action, program: program) == nil)
 
         func nativeLocal(_ binding: String) throws -> String {
@@ -611,8 +630,11 @@ struct GeneratedAtomicUpdateProofTests {
             #expect(diagnostic.actual.contains("expected \(latestLocal), actual \(earlierLocal) "))
         }
 
-        recordConditionalProof(modelName: modelName, authored: authored, native: native, tla: tla,
-            configuration: proof.configuration, modules: [(proof.name, proof.bytes), proof.configured, proof.domain] + proof.arms)
+        #expect(proof.configuration == configuration)
+        Attachment.record(Array(native.utf8), named: "\(modelName)NativeMembers.swift")
+        for module in [(proof.name, proof.bytes), proof.configured, proof.domain] + proof.arms {
+            Attachment.record(Array(module.1), named: "\(module.0).tla")
+        }
     }
 
     @Test("Both output matchers reject the same redirected read despite agreeing with each other")

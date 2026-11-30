@@ -8,7 +8,7 @@ package enum TLCEvaluationOutputError: Error, Equatable {
 package struct TLCEvaluationOutput: Sendable {
     package let prints: [AssumptionPrint<CanonicalValue>]
 
-    package init(reading url: URL) throws {
+    package init(reading url: URL, decodesConfiguredInt64: Bool = false) throws {
         let bytes = Array(try Data(contentsOf: url))
         let magic = Array("STLAOUT1".utf8) + [UInt8(1)]
         guard bytes.starts(with: magic) else {
@@ -31,7 +31,7 @@ package struct TLCEvaluationOutput: Sendable {
                 }
                 offset = end
                 do {
-                    prints.append(try TLCValueParser.parsePrint(text))
+                    prints.append(try TLCValueParser.parsePrint(text, decodesConfiguredInt64: decodesConfiguredInt64))
                 } catch {
                     throw TLCEvaluationOutputError.malformed("printed TLA value")
                 }

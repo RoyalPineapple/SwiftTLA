@@ -414,6 +414,11 @@ struct CompiledTLARenderer {
     var moduleNames: [String: String] = [:]
     var parameterDomains: [BinderID: CompiledExpression] = [:]
     var groupTotalRecordFields = false
+    var configuredInt64: ConfiguredInt64?
+
+    func checkingView(_ fragment: String) throws -> String {
+        try configuredInt64?.checkingView(fragment) ?? fragment
+    }
     private let finiteCandidateCache = FiniteCandidateCache()
 
     func assumptions(_ behavior: CompiledBehavior) throws -> [String] {
@@ -1436,6 +1441,9 @@ struct CompiledTLARenderer {
             return ("(IF \(small) THEN TRUE ELSE \(lhs) # \(swiftIntMinimum))", "<<\(lhs)>>", .negation)
         }
         let rhs = try state(expression.children[1], stateNames: stateNames)
+        if expression.operation == .add, let configuredInt64 {
+            return ("\(configuredInt64.canAdd)(\(lhs), \(rhs))", "<<\(lhs), \(rhs)>>", .addition)
+        }
         let smallLimit = expression.operation == .multiply ? 40000 : 1000000000
         let small = "(\(lhs) >= -\(smallLimit) /\\ \(lhs) <= \(smallLimit) /\\ \(rhs) >= -\(smallLimit) /\\ \(rhs) <= \(smallLimit))"
         let exact: String
@@ -1745,6 +1753,24 @@ struct CompiledTLARenderer {
         }
 
         func schedule(_ operation: CompiledOperation, _ operands: [CompiledExpression]) throws {
+            if let configuredInt64 {
+                let name: String? = switch operation {
+                case .add: configuredInt64.add
+                case .lessThan: configuredInt64.less
+                case .lessOrEqual: configuredInt64.lessEqual
+                case .greaterThan: configuredInt64.greater
+                case .greaterOrEqual: configuredInt64.greaterEqual
+                default: nil
+                }
+                if let name {
+                    guard operands.count == 2 else {
+                        throw CompiledValueType.diagnostic("rendering.int64", "expected two operands")
+                    }
+                    schedule([.text(name + "("), .expression(operands[0]), .text(", "),
+                        .expression(operands[1]), .text(")")])
+                    return
+                }
+            }
             let syntax = try operation.tlaSyntax(operandCount: operands.count,
                 binderName: binderName, recordName: { localName("record") })
             for part in syntax.reversed() {
@@ -1770,7 +1796,13 @@ struct CompiledTLARenderer {
                 let member = parts[start...].joined()
                 parts.replaceSubrange(start..., with: [member])
             case .finishSet(let start):
-                let members = parts[start...].sorted().joined(separator: ", ")
+                let members: String
+                if let configuredInt64 {
+                    let keyed = try parts[start...].map { (try configuredInt64.checkingView($0), $0) }
+                    members = keyed.sorted { $0.0 < $1.0 }.map { $0.1 }.joined(separator: ", ")
+                } else {
+                    members = parts[start...].sorted().joined(separator: ", ")
+                }
                 parts.replaceSubrange(start..., with: ["{\(members)}"])
             case .formalArgument(let argument):
                 switch argument {
@@ -1830,6 +1862,8 @@ struct CompiledTLARenderer {
                     tasks.append(.expression(value))
                 case .nextState, .stutteringStep:
                     try schedule(expression.operation, expression.children)
+                case .value(.integer(let value)) where configuredInt64 != nil:
+                    parts.append(ConfiguredInt64.literal(value))
                 case .value(let value): parts.append(try value.rendered(using: layout).description)
                 case .integerSet: parts.append("Int")
                 case .stateVariable(let variable): parts.append(try stateNames[variable] ?? variableName(variable))

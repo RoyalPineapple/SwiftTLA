@@ -22,7 +22,7 @@ enum UpstreamReferenceCache {
             captureEvaluations: request.evaluationOutput != nil, supplementalJar: request.supplementalJar)
         let fields = ["reference-execution-v1", request.caseID, request.bundle.root.name, input,
             String(request.bundle.usesFormalStringEncoding),
-            String(request.timeout)]
+            String(request.timeout)] + (request.bundle.usesConfiguredInt64 ? ["int64-v1"] : [])
         let key = SHA256.hex(try JSONEncoder().encode(fields))
         let fm = FileManager.default
         try fm.createDirectory(at: cache, withIntermediateDirectories: true)

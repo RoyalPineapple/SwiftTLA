@@ -68,6 +68,28 @@ struct TLCGraphReaderTests {
     #expect(try TLCValueParser.parse(#""1..1""#) == .string("1..1"))
   }
 
+  @Test("configured integer capture preserves typed keys and escaped marker tuples")
+  func parsesConfiguredInt64WithoutCollidingWithAuthoredValues() throws {
+    let tag = ConfiguredInt64.tag
+    let maximum = "<<\"\(tag)\", 32767, 65535, 65535, 65535>>"
+    let minimum = "<<\"\(tag)\", -32768, 0, 0, 0>>"
+    let lookalike = "<<\"\(FormalStringEncoding.encode(tag))\", 32767, 65535, 65535, 65535>>"
+    let expectedTuple = CanonicalValue.tuple([.string(tag), .integer(32767),
+        .integer(65535), .integer(65535), .integer(65535)])
+    #expect(try TLCValueParser.parsePrint(maximum) == .value(expectedTuple))
+    let expected = try CanonicalValue.function([
+      .init(key: .integer(Int.max), value: .set([.integer(Int.min), expectedTuple])),
+    ])
+    #expect(try TLCValueParser.parsePrint("(\(maximum) :> {\(minimum), \(lookalike)})",
+        decodesConfiguredInt64: true) == .value(expected))
+
+    for limbs in ["32768, 0, 0, 0", "-32769, 0, 0, 0", "0, 0, 0, 65536", "0, 0, FALSE, 0", "0, 0, 0"] {
+      #expect(throws: TLCGraphEventError.self) {
+        try TLCValueParser.parsePrint("<<\"\(tag)\", \(limbs)>>", decodesConfiguredInt64: true)
+      }
+    }
+  }
+
   @Test("malformed or unrepresentable TLC intervals cannot become graph evidence")
   func rejectsInvalidIntegerIntervals() throws {
     for value in ["1..", "1..2..3", "0..9223372036854775807", "-9223372036854775808..0"] {

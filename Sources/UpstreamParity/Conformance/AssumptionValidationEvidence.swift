@@ -91,7 +91,7 @@ package enum AssumptionValidationEvidence {
             timeout: timeout, tools: tools, pin: pin, workRoot: work,
             retained: retained, invocation: .propertyCheck, renderedActions: [], process: process,
             captureEvaluations: true)
-        let evaluatedValues = try capturedValues(in: retained)
+        let evaluatedValues = try capturedValues(in: retained, decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64)
         let report = TLCAssumptionReport(
             schema: "swifttla.tlc-assumption", caseID: id, scenario: scenario.name,
             verdict: try verdict(outcome, id: id),
@@ -117,10 +117,22 @@ package enum AssumptionValidationEvidence {
               left.moduleSHA256 == right.moduleSHA256, left.cfgSHA256 == right.cfgSHA256 else {
             throw AssumptionValidationError.invalidEvidence("assumption report identity")
         }
-        try verifyProcess(oracle.appendingPathComponent("tlc/tlc-process.json"),
+        let decodedInt64 = try verifyProcess(oracle.appendingPathComponent("tlc/tlc-process.json"),
             id: id, verdict: right.verdict, moduleSHA256: right.moduleSHA256,
             cfgSHA256: right.cfgSHA256)
-        guard right.evaluatedValues == (try capturedValues(in: oracle.appendingPathComponent("tlc"))) else {
+        if decodedInt64 {
+            let inputDirectory = oracle.appendingPathComponent("generated-input")
+            let markedRoot = try FileManager.default.contentsOfDirectory(at: inputDirectory, includingPropertiesForKeys: nil)
+                .filter { $0.pathExtension == "tla" }
+                .map { try Data(contentsOf: $0) }
+                .contains { bytes in
+                    SHA256.hex(bytes) == right.moduleSHA256
+                        && String(data: bytes, encoding: .utf8).map(ConfiguredInt64.isDeclared(in:)) == true
+                }
+            guard markedRoot else { throw AssumptionValidationError.invalidEvidence("TLC integer encoding") }
+        }
+        guard right.evaluatedValues == (try capturedValues(in: oracle.appendingPathComponent("tlc"),
+            decodesConfiguredInt64: decodedInt64)) else {
             throw AssumptionValidationError.invalidEvidence("TLC evaluated values")
         }
         let difference: String? = if left.verdict != right.verdict {
@@ -217,7 +229,7 @@ package enum AssumptionValidationEvidence {
         try verifyProcess(referenceOutput.appendingPathComponent("tlc-process.json"),
             id: id, verdict: right, moduleSHA256: expectedModuleSHA256,
             cfgSHA256: expectedCFGSHA256)
-        let generatedValues = try capturedValues(in: generatedOutput)
+        let generatedValues = try capturedValues(in: generatedOutput, decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64)
         let upstreamValues = try capturedValues(in: referenceOutput)
         let difference: String? = if left != right {
             "assumption verdict"
@@ -269,13 +281,15 @@ package enum AssumptionValidationEvidence {
         }
     }
 
-    private static func capturedValues(in directory: URL) throws -> [String] {
-        try TLCEvaluationOutput(reading: directory.appendingPathComponent("tlc-evaluation.bin"))
+    private static func capturedValues(in directory: URL, decodesConfiguredInt64: Bool = false) throws -> [String] {
+        try TLCEvaluationOutput(reading: directory.appendingPathComponent("tlc-evaluation.bin"),
+            decodesConfiguredInt64: decodesConfiguredInt64)
             .prints.map { encodePrint($0, canonicalize: { $0 }) }
     }
 
+    @discardableResult
     private static func verifyProcess(_ url: URL, id: String, verdict: ValidationVerdict,
-        moduleSHA256: String, cfgSHA256: String) throws {
+        moduleSHA256: String, cfgSHA256: String) throws -> Bool {
         let data = try Data(contentsOf: url)
         guard let process = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               process["caseID"] as? String == id,
@@ -291,6 +305,7 @@ package enum AssumptionValidationEvidence {
                   && $0["sha256"] == cfgSHA256 }) else {
             throw AssumptionValidationError.invalidEvidence("TLC process receipt")
         }
+        return arguments.contains("-Dswifttla.tlc.integer-encoding=int64-v1")
     }
 
     private static func write<T: Encodable>(_ report: T, in directory: URL,
