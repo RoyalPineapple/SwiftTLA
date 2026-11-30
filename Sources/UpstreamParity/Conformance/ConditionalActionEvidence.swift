@@ -230,8 +230,9 @@ package enum ConditionalActionEvidence {
     struct ConditionalHistoryInput {
         struct Shared {
             let integerInput: (name: String, bytes: Data)
-            let scheduledReads: [AuthoredCopySyntax.ScheduledIntReads]
             let captures: [OrderedRHSPhysicalAction.Capture]
+            let integerPositions: [Int]
+            let evaluation: TLAValue
             let origins: [ConditionalAssignmentOrigin]
         }
 
@@ -309,7 +310,7 @@ package enum ConditionalActionEvidence {
               keys.contains(.string(lhs.declaration.name)), keys.contains(.string(rhs.declaration.name))
         else { throw invalid }
         let sharedNames = try shared.map { definition in
-            guard let name = program.binderNames[definition.binder], definition.rhs.resultType == .int else { throw invalid }
+            guard let name = program.binderNames[definition.binder] else { throw invalid }
             return "_\(name)_\(definition.binder.ordinal)"
         }
         func selectorOperand(_ field: CompiledVariableLayout) throws -> (route: TLAValue, tokens: [String]) {
@@ -379,23 +380,17 @@ package enum ConditionalActionEvidence {
 
         let sharedOrigins = try bind(source.sharedWrites, firstDefinitions.prefix(sharedCount), shared,
                                      regions.first?.bindings.prefix(sharedCount))
-        guard sharedOrigins.allSatisfy({ roles[$0.target.ordinal] == .int }) else { throw invalid }
-        let sharedInput: ConditionalHistoryInput.Shared?
-        if sharedCount == 0 {
-            sharedInput = nil
-        } else {
-            let scheduled = (0..<sharedCount).map { index in
-                AuthoredCopySyntax.ScheduledRHS(program: program, definition: firstDefinitions[index], compiled: shared[index],
-                    target: sharedOrigins[index].target, terms: continuation.prefix[index])
-            }
-            let name = integerModule + "Shared"
-            let rows = try source.integerAssignmentProof(arm: 0, positions: Array(0..<sharedCount), parsed: parsed,
-                integerFields: integerFields, scheduled: scheduled, name: name, domain: integerDomain,
-                prefix: "ConditionalSharedIntegerSource")
-            sharedInput = .init(integerInput: (name, Data(rows.module.utf8)), scheduledReads: rows.scheduledReads,
-                                captures: physical.sharedCaptures, origins: sharedOrigins)
+        let sharedIntegerPositions = sharedOrigins.indices.filter { roles[sharedOrigins[$0].target.ordinal] == .int }
+        let sharedSlots = Dictionary(uniqueKeysWithValues: sharedIntegerPositions.enumerated().map {
+            ($0.element + 1, $0.offset + 1)
+        })
+        let compactSelector = try [left.route, right.route].map {
+            try OrderedRHSPhysicalAction.Plan.compactingCaptureRead($0, slots: sharedSlots, before: sharedCount + 1)
         }
-
+        guard case .tuple(let nativeSelector) = nativeComparison, nativeSelector.count == 3 else { throw invalid }
+        let compactNativeSelector = try nativeSelector.dropFirst().map {
+            try OrderedRHSPhysicalAction.Plan.compactingCaptureRead($0, slots: sharedSlots, before: sharedCount + 1)
+        }
         let descriptors = try source.arms.enumerated().map { arm, localWrites -> ConditionalOverflowArm in
             let writes = source.sharedWrites + localWrites
             let decoded = arm == 0 ? physical.ifTrue : physical.ifFalse
@@ -416,15 +411,18 @@ package enum ConditionalActionEvidence {
             let origins = sharedOrigins + localOrigins
             let compiled = shared + localDefinitions
             let integerPositions = origins.indices.filter { roles[origins[$0].target.ordinal] == .int }
-            let scheduledIntegers = integerPositions.map { index in
-                AuthoredCopySyntax.ScheduledRHS(program: program, definition: definitions[index], compiled: compiled[index],
-                    target: origins[index].target, terms: scheduled.captures[index])
+            let compactSlots = Dictionary(uniqueKeysWithValues: integerPositions.enumerated().map { ($0.element + 1, $0.offset + 1) })
+            let scheduledIntegers = try integerPositions.map { index in
+                let terms = try scheduled.captures[index].map {
+                    try OrderedRHSPhysicalAction.Plan.compactingCaptureRead($0, slots: compactSlots, before: index + 1)
+                }
+                return AuthoredCopySyntax.ScheduledRHS(program: program, definition: definitions[index], compiled: compiled[index],
+                    target: origins[index].target, terms: terms)
             }
             let sourceName = integerModule + "Arm" + String(arm + 1)
             let sourceModule = try source.integerAssignmentProof(arm: arm, positions: integerPositions, parsed: parsed,
                 integerFields: integerFields, scheduled: scheduledIntegers, name: sourceName, domain: integerDomain,
                 prefix: integerSourcePrefixes[arm])
-            let compactSlots = Dictionary(uniqueKeysWithValues: integerPositions.enumerated().map { ($0.element + 1, $0.offset + 1) })
             let integerCaptures = try integerPositions.map { index -> OrderedRHSPhysicalAction.Capture in
                 let capture = physicalCaptures[index]
                 let plan = try capture.plan.compactingCaptureReads(compactSlots, before: index + 1)
@@ -458,6 +456,11 @@ package enum ConditionalActionEvidence {
             let finalRoutes = TLAValue.function(authoredRoutes)
             // The compiled source names use the existing ASCII declaration gate.
             // The write trace uses those names and the actual returned LET identities.
+            guard definitions.enumerated().allSatisfy({ index, definition in
+                definition.update.binding.utf8.elementsEqual(definition.name.utf8)
+                    && (index == 0 ? definition.update.predecessor == nil
+                        : definition.update.predecessor?.utf8.elementsEqual(definitions[index - 1].name.utf8) == true)
+            }) else { throw invalid }
             var priorSlots: [String: Int] = [:]
             var incomingRoutes: [TLAValue] = []
             let bindingWrites = try integerPositions.enumerated().map { slot, index -> TLAValue in
@@ -466,14 +469,6 @@ package enum ConditionalActionEvidence {
                 guard write.binding.utf8.elementsEqual(definition.name.utf8),
                       integerFields.contains(where: { $0.utf8.elementsEqual(write.target.utf8) }),
                       priorSlots[write.binding] == nil else { throw invalid }
-                let predecessor: Int
-                if let binding = write.predecessor {
-                    guard let slot = priorSlots[binding], definitions[integerPositions[slot - 1]].name.utf8.elementsEqual(binding.utf8)
-                    else { throw invalid }
-                    predecessor = slot
-                } else {
-                    predecessor = 0
-                }
                 let entries = try integerFields.map { root -> (TLAValue, TLAValue) in
                     let key = TLAValue.string(root)
                     guard let replacement = definition.incomingBindings[root] else {
@@ -487,7 +482,7 @@ package enum ConditionalActionEvidence {
                 priorSlots[write.binding] = slot + 1
                 return .record([
                     "target": .string(write.target),
-                    "predecessor": .int(predecessor),
+                    "predecessor": .int(slot),
                     "binding": .string(write.binding),
                 ])
             }
@@ -503,6 +498,28 @@ package enum ConditionalActionEvidence {
               zip([native.ifTrue, native.ifFalse], [physical.ifTrue, physical.ifFalse]).allSatisfy({ nativeArm, physicalArm in
                   nativeArm.capturePlans.count == physical.captures(in: physicalArm).count
               }) else { throw invalid }
+
+        let sharedInput: ConditionalHistoryInput.Shared?
+        if sharedCount == 0 {
+            sharedInput = nil
+        } else {
+            guard let first = descriptors.first, case .tuple(let evaluation) = first.evaluation else { throw invalid }
+            let scheduled = try sharedIntegerPositions.map { index in
+                let terms = try continuation.prefix[index].map {
+                    try OrderedRHSPhysicalAction.Plan.compactingCaptureRead($0, slots: sharedSlots, before: index + 1)
+                }
+                return AuthoredCopySyntax.ScheduledRHS(program: program, definition: firstDefinitions[index],
+                    compiled: shared[index], target: sharedOrigins[index].target, terms: terms)
+            }
+            let name = integerModule + "Shared"
+            let rows = try source.integerAssignmentProof(arm: 0, positions: sharedIntegerPositions, parsed: parsed,
+                integerFields: integerFields, scheduled: scheduled, name: name, domain: integerDomain,
+                prefix: "ConditionalSharedIntegerSource")
+            sharedInput = .init(integerInput: (name, Data(rows.module.utf8)),
+                                captures: Array(first.integerCaptures.prefix(sharedIntegerPositions.count)),
+                                integerPositions: sharedIntegerPositions,
+                                evaluation: .tuple(Array(evaluation.prefix(sharedCount))), origins: sharedOrigins)
+        }
 
         let nativeRows = try zip([native.ifTrue, native.ifFalse], descriptors).map { arm, descriptor in
             try arm.integerTrace(positions: descriptor.integerPositions)
@@ -533,7 +550,7 @@ package enum ConditionalActionEvidence {
                   !evidence.sites.isEmpty, evidence.events.count == evidence.sites.count,
                   evidence.sites.allSatisfy({ probe in
                       switch probe.owner {
-                      case .sharedPrefix: return probe.row > 0 && probe.row <= sharedCount
+                      case .sharedPrefix: return sharedIntegerPositions.contains(probe.row - 1)
                       case .arm(let arm):
                           return descriptors.indices.contains(arm) && probe.row > sharedCount
                               && descriptors[arm].integerPositions.contains(probe.row - 1)
@@ -555,8 +572,8 @@ package enum ConditionalActionEvidence {
         let initialClauses = initialFields.compactMap { field, sourceField in sourceField.initializer?.predicate(for: field.formalName) }
         let initialPredicate = initialClauses.count == fields.count ? initialClauses.joined(separator: " /\\ ") : nil
         return .init(shared: sharedInput, arms: descriptors, source: source,
-                     routedSelector: .tuple([predicate[0], left.route, right.route]), physical: physical,
-                     native: native, nativeComparison: nativeComparison, nativeRows: .tuple(nativeRows),
+                     routedSelector: .tuple([predicate[0]] + compactSelector), physical: physical,
+                     native: native, nativeComparison: .tuple([nativeSelector[0]] + compactNativeSelector), nativeRows: .tuple(nativeRows),
                      failureOutput: failureOutput, fields: fields, integers: integers, booleans: booleans,
                      integerKeys: keys, integerFields: integerFields, integerDomain: integerDomain,
                      actionLayout: actionLayout, firstBodyBinder: bodyBinderOrdinals.lowerBound,
@@ -904,12 +921,8 @@ package enum ConditionalActionEvidence {
             let prefixTable = physical.sharedCaptures.isEmpty ? "" :
                 ", ConditionalSharedTable, ConditionalSharedTableValues, Arithmetic!RenderedAssignmentsPass, Arithmetic!EveryRenderedGuardPasses, "
                 + physical.sharedCaptures.indices.map { "ConditionalSharedTablePlan\($0 + 1)" }.joined(separator: ", ")
-            let actualIntegers = Array(captures.prefix(count))
-            let actualSuffix = Array(captures.dropFirst(count))
-            let integerTuple = scoped(actualIntegers, tuple(actualIntegers.map(\.binding)))
-            let suffixTuple = scoped(actualSuffix, tuple(actualSuffix.map(\.binding)))
-            let orderedTuple = tuple(actualIntegers.indices.map { "integerRoots[\($0 + 1)]" }
-                + actualSuffix.indices.map { "booleanSuffix[\($0 + 1)]" })
+            let integerPositions = descriptors[index].integerPositions
+            let integerTuple = scoped(captures, tuple(integerPositions.map { captures[$0].binding }))
             let definitions = #"""
             LOCAL \#(name)Body == \#(physical.sharedScope(local.body))
             LOCAL \#(name)Pass == \#(scoped(integers, passed))
@@ -944,29 +957,22 @@ package enum ConditionalActionEvidence {
                         DEF Arithmetic!RenderedAssignmentsPass, Arithmetic!EveryRenderedGuardPasses
                 <3>frame. \#(name)Frame <=>
                     ConditionalStateAfter = Arithmetic!CopyMaterializedState(ConditionalStateKeys, ConditionalStateBefore,
-                        \#(table).roots \o ConditionalSourceRows[\#(arm)].suffix, ConditionalPhysicalRoutes(\#(arm)))
-                    <4>captures. \#(name)Captures = \#(table).roots \o ConditionalSourceRows[\#(arm)].suffix
+                        ConditionalEvaluationValues(ConditionalSourceRows[\#(arm)].evaluation, \#(table).roots),
+                        ConditionalPhysicalRoutes(\#(arm)))
+                    <4>captures. \#(name)Captures =
+                        ConditionalEvaluationValues(ConditionalSourceRows[\#(arm)].evaluation, \#(table).roots)
                         <5>. DEFINE integerRoots == \#(integerTuple)
-                                    booleanSuffix == \#(suffixTuple)
-                                    orderedValues == \#(orderedTuple)
-                                    captureValues == {orderedValues[i] : i \in 1..\#(captures.count)}
-                        <5>physicalOrder. \#(name)Captures = orderedValues
-                            BY ONLY SMT DEF \#(name)Captures, orderedValues, integerRoots, booleanSuffix
-                        <5>rootValues. integerRoots = \#(table)Values.roots
-                            BY ONLY SMT DEF integerRoots, \#(table)Values
-                        <5>rootColumn. \#(table).roots = \#(table)Values.roots
-                            BY ONLY DEF \#(table)
-                        <5>suffixValues. booleanSuffix = ConditionalSourceRows[\#(arm)].suffix
-                            BY ONLY SMT DEF booleanSuffix, ConditionalSourceRows
-                        <5>integers. /\ integerRoots \in Seq(captureValues) /\ Len(integerRoots) = \#(count)
-                            BY ONLY SeqDef, LenProperties, EmptySeq, SMT DEF integerRoots, captureValues, orderedValues
-                        <5>booleans. /\ booleanSuffix \in Seq(captureValues) /\ Len(booleanSuffix) = \#(actualSuffix.count)
-                            BY ONLY SeqDef, LenProperties, EmptySeq, SMT DEF booleanSuffix, captureValues, orderedValues
-                        <5>ordered. /\ orderedValues \in Seq(captureValues) /\ Len(orderedValues) = \#(captures.count)
-                            BY ONLY SeqDef, LenProperties, EmptySeq, SMT DEF orderedValues, captureValues
-                        <5>concat. orderedValues = integerRoots \o booleanSuffix
-                            BY ONLY <5>integers, <5>booleans, <5>ordered, ConcatProperties, SeqEqual, SMT DEF orderedValues
-                        <5>. QED BY ONLY <5>physicalOrder, <5>rootValues, <5>rootColumn, <5>suffixValues, <5>concat, SMT
+                                    evaluation == ConditionalSourceRows[\#(arm)].evaluation
+                        <5>roots. integerRoots = \#(table).roots
+                            BY ONLY SMT DEF integerRoots, \#(table), \#(table)Values
+                        <5>domain. DOMAIN \#(name)Captures = DOMAIN evaluation
+                            BY ONLY SMT DEF \#(name)Captures, evaluation, ConditionalSourceRows
+                        <5>values. \A i \in DOMAIN evaluation :
+                            \#(name)Captures[i] =
+                                IF evaluation[i].kind = "integer" THEN integerRoots[evaluation[i].slot]
+                                ELSE evaluation[i].value
+                            BY ONLY SMT DEF \#(name)Captures, evaluation, ConditionalSourceRows, integerRoots
+                        <5>. QED BY ONLY <5>roots, <5>domain, <5>values, SMT DEF ConditionalEvaluationValues
                     <4>physical. \#(name)Frame <=>
                         ConditionalStateAfter = Arithmetic!CopyMaterializedState(ConditionalStateKeys, ConditionalStateBefore,
                             \#(name)Captures, ConditionalPhysicalRoutes(\#(arm)))
@@ -1119,6 +1125,9 @@ package enum ConditionalActionEvidence {
         let definitions = #"""
         ConditionalSharedRows == ConditionalSharedIntegerSourceRows
         ConditionalSharedCount == \#(sourceCount)
+        ConditionalSharedPhysicalCount == \#(shared.origins.count)
+        ConditionalSharedEvaluation == \#(shared.evaluation)
+        ConditionalSharedIntegerPositions == \#(TLAValue.tuple(shared.integerPositions.map { .int($0 + 1) }))
         \#(conditionalRawTable(sharedTable, shared.captures, sharedPlans))
         """#
         let projectedColumns = ["plans", "starts", "terms", "guards", "roots"].map { column in
@@ -1162,6 +1171,12 @@ package enum ConditionalActionEvidence {
             <2>plans. DOMAIN ConditionalSharedTable.plans = 1..ConditionalSharedCount
                 BY ONLY SMT DEF ConditionalSharedTable, ConditionalSharedCount
             <2>. QED BY ONLY <2>source, <2>length, <2>plans
+        <1>sharedMixedOrder.
+            /\ Arithmetic!MixedAssignmentOrder(ConditionalSharedEvaluation, ConditionalSharedIntegerPositions)
+            /\ DOMAIN ConditionalSharedIntegerPositions = DOMAIN ConditionalSharedRows
+            /\ DOMAIN ConditionalSharedOrigins = DOMAIN ConditionalSharedEvaluation
+            BY ONLY <1>sharedRows, IsaM("auto"), SMT DEF Arithmetic!MixedAssignmentOrder,
+                ConditionalSharedEvaluation, ConditionalSharedIntegerPositions, ConditionalSharedOrigins, ConditionalSharedCount
         <1>sharedTargets. \A i \in DOMAIN ConditionalSharedRows :
             ConditionalSharedRows[i].target = ConditionalSharedIntegerSourceTargets[i]
             BY ONLY \#(source)RowsProjectInventoryPlans, SMT DEF ConditionalSharedRows
@@ -1230,12 +1245,27 @@ package enum ConditionalActionEvidence {
             nativeRows: input.nativeRows, tables: tables, planNames: planNames, sharedPrefix: input.shared != nil)
         func tuple(_ values: [String]) -> String { "<<\(values.joined(separator: ", "))>>" }
 
-        let coordinates = tuple(probes.map { probe in
+        // The probe decoder returns LET positions. The arithmetic history indexes only integer rows.
+        let compactRows = try probes.map { probe in
+            switch probe.owner {
+            case .sharedPrefix:
+                guard let slot = input.shared?.integerPositions.firstIndex(of: probe.row - 1) else {
+                    throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+                }
+                return slot + 1
+            case .arm(let arm):
+                guard let slot = arms[arm].integerPositions.firstIndex(of: probe.row - 1) else {
+                    throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+                }
+                return slot + 1
+            }
+        }
+        let coordinates = tuple(zip(probes, compactRows).map { probe, row in
             let owner: String = switch probe.owner {
             case .sharedPrefix: "<<>>"
             case .arm(let arm): String(arm + 1)
             }
-            return "<<\(owner), \(probe.row), \(probe.node)>>"
+            return "<<\(owner), \(row), \(probe.node)>>"
         })
         let beforeFrames = tuple(probes.map { probe in
             let captures: [OrderedRHSPhysicalAction.Capture]
@@ -1245,7 +1275,7 @@ package enum ConditionalActionEvidence {
                 captures = input.physical.sharedCaptures
                 origins = "ConditionalSharedOrigins"
             case .arm(let arm):
-                captures = arms[arm].integerCaptures
+                captures = input.physical.captures(in: arm == 0 ? input.physical.ifTrue : input.physical.ifFalse)
                 origins = "ConditionalAssignmentOrigins(\(arm + 1))"
             }
             let prefix = captures.prefix(probe.row - 1)
@@ -1365,10 +1395,11 @@ package enum ConditionalActionEvidence {
                             BY ONLY <3>arm\#(arm + 1), <2>shape, \#(source)RowsProjectEmittedColumns, SMT
                                 DEF rows, ConditionalIntegerRows
                         <6>compiled. \A position \in 1..Len(rows) :
-                            /\ \#(targetColumn)[position] = ConditionalSourceRows[arm].targets[position].field
+                            /\ \#(targetColumn)[position] = ConditionalSourceRows[arm].targets[ConditionalIntegerPosition(arm, position)].field
                             /\ ConditionalIntegerFieldNames[\#(targetColumn)[position]] = \#(source)Targets[position]
                             BY ONLY <3>arm\#(arm + 1), <5>range, SMT
-                                DEF \#(targetColumn), ConditionalIntegerFieldNames, ConditionalSourceRows, \#(source)Targets
+                                DEF \#(targetColumn), ConditionalIntegerFieldNames, ConditionalSourceRows, \#(source)Targets,
+                                    ConditionalIntegerPosition, ConditionalIntegerPositions
                         <6>. QED BY ONLY <6>source, <6>compiled, SMT
                     <5>. DEFINE maps == \#(mapsColumn)
                                 writes == \#(writesColumn)
@@ -1407,7 +1438,7 @@ package enum ConditionalActionEvidence {
                                     LET id == loweredReadIDs[index][origin]
                                     IN IF kinds[origin] # "read" THEN <<>>
                                        ELSE IF id[1] = "state" THEN <<"state", ConditionalIntegerFieldNames[id[2]]>>
-                                       ELSE <<"capture", Arithmetic!AssignmentBinderSlot(ConditionalNativeRows[\#(arm + 1)].declarations, id[2])>>]
+                                       ELSE <<"capture", Arithmetic!AssignmentBinderSlot(definitionBinders, id[2])>>]
                     <5>certificate. Arithmetic!AssignmentRhsCertificate(rows[index])
                         BY ONLY <1>integerRows, (arm \in ConditionalArms), (index \in DOMAIN rows), SMT
                             DEF rows, Arithmetic!SupportedAssignmentList
@@ -1439,10 +1470,8 @@ package enum ConditionalActionEvidence {
                             Arithmetic!AssignmentBinderSlot(definitionBinders, loweredReadIDs[index][origin][2]) =
                                 scheduled[index][origin][2]
                         BY ONLY <5>returnedReads, <5>distinctBinders, Arithmetic!UniqueAssignmentBinderResolvesToItsSlot, SMT
-                    <5>declarations. ConditionalNativeRows[\#(arm + 1)].declarations = definitionBinders
-                        BY ONLY IsaM("simp"), SMT DEF ConditionalNativeRows, definitionBinders, \#(bindersColumn)
                     <5>readProjection. \A origin \in DOMAIN kinds : resolved[origin] = scheduled[index][origin]
-                        BY ONLY <5>returnedReads, <5>bindingSlots, <5>declarations, SMT DEF resolved
+                        BY ONLY <5>returnedReads, <5>bindingSlots, SMT DEF resolved
                     <5>. DEFINE incoming(origin) == \#(returnedMapsColumn)[index][readKeys[origin]]
                                 writer(origin) == IF incoming(origin)[1] = "state" THEN 0 ELSE incoming(origin)[2]
                     <5>acceptedReads. \A origin \in DOMAIN kinds : kinds[origin] = "read" =>
@@ -1719,8 +1748,8 @@ package enum ConditionalActionEvidence {
             <3>. DEFINE writes\#(arm) == \#(arms[index].targets)
             <3>project\#(arm). ConditionalSourceRows[\#(arm)].targets = writes\#(arm)
                 BY ONLY IsaM("simp") DEF ConditionalSourceRows, writes\#(arm)
-            <3>keys\#(arm). \A i \in \#(range) : writes\#(arm)[i].target = \#(source)Targets[i]
-                BY ONLY SMT DEF writes\#(arm), \#(source)Targets
+            <3>keys\#(arm). \A i \in \#(range) : writes\#(arm)[ConditionalIntegerPosition(\#(arm), i)].target = \#(source)Targets[i]
+                BY ONLY SMT DEF writes\#(arm), \#(source)Targets, ConditionalIntegerPosition, ConditionalIntegerPositions
             <3>arm\#(arm). CASE arm = \#(arm)
                 BY ONLY <3>arm\#(arm), <3>authored\#(arm), <3>project\#(arm), <3>keys\#(arm), SMT
                     DEF rows, ConditionalIntegerRows
@@ -1731,7 +1760,7 @@ package enum ConditionalActionEvidence {
         }
         let probeWitnesses = probeSites.enumerated().map { index, sites in
             let probeByCoordinate = Dictionary(uniqueKeysWithValues: sites.map {
-                ([probes[$0].row, probes[$0].node], $0 + 1)
+                ([compactRows[$0], probes[$0].node], $0 + 1)
             })
             return TLAValue.tuple(arms[index].integerCaptures.enumerated().map { row, capture in
                 .tuple(capture.plan.kinds.indices.map { node in .int(probeByCoordinate[[row + 1, node + 1]] ?? 0) })
@@ -1851,6 +1880,9 @@ package enum ConditionalActionEvidence {
                 LET terminal == history[Len(rows)]
                 IN /\ Arithmetic!AssignmentListHistory(FALSE, ConditionalBefore, rows, history)
                    /\ Arithmetic!AssignmentListHistory(TRUE, ConditionalBefore, rows, history)
+                   /\ (terminal.failure # <<>> =>
+                       Arithmetic!MixedAssignmentFailureMeaning(rows, history, ConditionalSourceRows[arm].evaluation,
+                           ConditionalIntegerPositions[arm], ConditionalAssignmentOrigins(arm), Len(rows)))
         \#(selectedObservation)           /\ ConditionalNativeHistory(TRUE) = ConditionalOrderedFailure(arm, terminal)
                    /\ (ConditionalPhysicalStep <=> ConditionalOrderedStep(arm, terminal))
                    /\ (ConditionalNativeStep <=> ConditionalOrderedStep(arm, terminal))
@@ -1863,15 +1895,24 @@ package enum ConditionalActionEvidence {
         ConditionalIntegerTable(arm) ==
             IF arm = 1 THEN \#(tables[0]) ELSE \#(tables[1])
         \#(originDefinitions)
-        ConditionalFailurePrefix(arm, completed) ==
-            [i \in DOMAIN completed |->
-                LET origin == ConditionalAssignmentOrigins(arm)[i]
-                IN [binding |-> origin.binding, target |-> origin.field, value |-> completed[i]]]
+        LOCAL ConditionalIntegerPositions == \#(TLAValue.tuple(arms.map {
+            .tuple($0.integerPositions.map { .int($0 + 1) })
+        }))
+        ConditionalIntegerPosition(arm, row) == ConditionalIntegerPositions[arm][row]
+        \* Keep every authored occurrence in order. Integer slots fetch compact history values.
+        \* Boolean literals carry their own value and add no arithmetic failure site.
+        ConditionalEvaluationValues(evaluation, completed) ==
+            [i \in DOMAIN evaluation |->
+                IF evaluation[i].kind = "integer" THEN completed[evaluation[i].slot]
+                ELSE evaluation[i].value]
+        ConditionalFailurePrefix(arm, row, completed) ==
+            Arithmetic!MixedAssignmentFailurePrefix(ConditionalSourceRows[arm].evaluation,
+                ConditionalIntegerPositions[arm], ConditionalAssignmentOrigins(arm), row, completed)
         ConditionalLabeledFailure(arm, row, payload, completed) ==
-            LET origin == ConditionalAssignmentOrigins(arm)[row]
+            LET origin == ConditionalAssignmentOrigins(arm)[ConditionalIntegerPosition(arm, row)]
             IN <<[source |-> ConditionalEntry, action |-> ConditionalActionOrdinal, branch |-> arm - 1,
                   site |-> origin.binding, target |-> origin.field, payload |-> payload,
-                  before |-> ConditionalFailurePrefix(arm, completed)]>>
+                  before |-> ConditionalFailurePrefix(arm, row, completed)]>>
         ConditionalOrderedFailure(arm, terminal) ==
             IF terminal.failure = <<>> THEN <<>>
             ELSE ConditionalLabeledFailure(arm, terminal.failure.site, terminal.failure.payload, terminal.completed)
@@ -1910,10 +1951,13 @@ package enum ConditionalActionEvidence {
                 ? "ConditionalAssignmentOrigins, ConditionalSourceRows" : "ConditionalSharedOrigins, ConditionalAssignmentOrigins"
             let ownerName = input.shared == nil ? "arm" : "owner"
             let selectedOrigin = input.shared == nil ? "ConditionalAssignmentOrigins(arm)" : "ConditionalProbeOrigins(owner)"
+            let assignmentPosition = input.shared == nil ? "ConditionalIntegerPosition(arm, place[2])"
+                : "ConditionalProbeAssignmentPosition(owner, place[2])"
             let branch = input.shared == nil ? "arm - 1" : #"IF owner = <<>> THEN <<>> ELSE owner - 1"#
             let branchDefinition = input.shared == nil ? "" : "\n            branch == \(branch)"
             let branchValue = input.shared == nil ? branch : "branch"
-            let joinDefinitions = input.shared == nil ? "" : ", ConditionalProbeOrigins"
+            let joinDefinitions = ", ConditionalIntegerPosition, ConditionalIntegerPositions"
+                + (input.shared == nil ? "" : ", ConditionalProbeOrigins, ConditionalProbeAssignmentPosition, ConditionalSharedIntegerPositions")
             let originFacts = origins.prefix(probe.row).enumerated().map { position, origin in
                 "\(originOperator)[\(position + 1)] = [binding |-> \(origin.binder.ordinal), field |-> \(origin.target.ordinal)]"
             }
@@ -1942,11 +1986,11 @@ package enum ConditionalActionEvidence {
                 <3>payload. \#(event) =
                     LET place == ConditionalProbePositions[\#(index)]
                         \#(ownerName) == place[1]
-                        origin == \#(selectedOrigin)[place[2]]\#(branchDefinition)
+                        origin == \#(selectedOrigin)[\#(assignmentPosition)]\#(branchDefinition)
                     IN <<[source |-> ConditionalEntry, action |-> ConditionalActionOrdinal, branch |-> \#(branchValue),
                           site |-> origin.binding, target |-> origin.field, payload |-> ConditionalProbePayloads[\#(index)],
                           before |-> ConditionalProbeBefore[\#(index)]]>>
-                    <4>position. ConditionalProbePositions[\#(index)] = <<\#(owner), \#(probe.row), \#(probe.node)>>
+                    <4>position. ConditionalProbePositions[\#(index)] = <<\#(owner), \#(compactRows[offset]), \#(probe.node)>>
                         BY ONLY SMT DEF ConditionalProbePositions
                     <4>labels. /\ ConditionalEntry = \#(entry)
                                /\ ConditionalActionOrdinal = \#(input.actionLayout.id.ordinal)
@@ -1973,7 +2017,7 @@ package enum ConditionalActionEvidence {
         LOCAL ConditionalExportedProbe(p) ==
             LET place == ConditionalProbePositions[p]
                 arm == place[1]
-                origin == ConditionalAssignmentOrigins(arm)[place[2]]
+                origin == ConditionalAssignmentOrigins(arm)[ConditionalIntegerPosition(arm, place[2])]
             IN IF ConditionalProbeGuards[p] THEN
                 <<[source |-> ConditionalEntry, action |-> ConditionalActionOrdinal, branch |-> arm - 1,
                   site |-> origin.binding, target |-> origin.field, payload |-> ConditionalProbePayloads[p],
@@ -1988,15 +2032,16 @@ package enum ConditionalActionEvidence {
             IF owner = <<>> THEN ConditionalSharedCount ELSE Len(ConditionalIntegerRows(owner))
         LOCAL ConditionalProbeOrigins(owner) ==
             IF owner = <<>> THEN ConditionalSharedOrigins ELSE ConditionalAssignmentOrigins(owner)
-        LOCAL ConditionalProbeFailurePrefix(owner, completed) ==
-            LET origins == ConditionalProbeOrigins(owner)
-            IN [i \in DOMAIN completed |->
-                LET origin == origins[i]
-                IN [binding |-> origin.binding, target |-> origin.field, value |-> completed[i]]]
+        LOCAL ConditionalProbeAssignmentPosition(owner, row) ==
+            IF owner = <<>> THEN ConditionalSharedIntegerPositions[row] ELSE ConditionalIntegerPosition(owner, row)
+        LOCAL ConditionalProbeFailurePrefix(owner, row, completed) ==
+            IF owner # <<>> THEN ConditionalFailurePrefix(owner, row, completed)
+            ELSE Arithmetic!MixedAssignmentFailurePrefix(ConditionalSharedEvaluation,
+                    ConditionalSharedIntegerPositions, ConditionalSharedOrigins, row, completed)
         LOCAL ConditionalExportedProbe(p) ==
             LET place == ConditionalProbePositions[p]
                 owner == place[1]
-                origin == ConditionalProbeOrigins(owner)[place[2]]
+                origin == ConditionalProbeOrigins(owner)[ConditionalProbeAssignmentPosition(owner, place[2])]
                 branch == IF owner = <<>> THEN <<>> ELSE owner - 1
             IN IF ConditionalProbeGuards[p] THEN
                 <<[source |-> ConditionalEntry, action |-> ConditionalActionOrdinal, branch |-> branch,
@@ -2020,7 +2065,8 @@ package enum ConditionalActionEvidence {
         if let shared = input.shared {
             let inventory = try conditionalSharedInventory(input, nativePlanNames: Array(native.captureNames[0].prefix(shared.captures.count)))
             let selector = conditionalSharedSelectorProof(input)
-            let failure = try conditionalSharedFailureProof(native: input.native, sharedCount: shared.captures.count,
+            let failure = try conditionalSharedFailureProof(native: input.native, physicalCount: shared.origins.count,
+                integerPositions: shared.integerPositions,
                 guardNames: probes.map(\.failed.name),
                 overflow: failureOutput.map { (aggregate: $0.aggregate, evaluationCheck: $0.evaluationCheck) },
                 actionName: input.actionLayout.renderedName,
@@ -2053,7 +2099,7 @@ package enum ConditionalActionEvidence {
             IN /\ Arithmetic!RenderedAssignmentsPass(raw,
                       IF arm = 1 THEN \#(arms[0].integerCaptures.count) ELSE \#(arms[1].integerCaptures.count))
                /\ ConditionalStateAfter = Arithmetic!CopyMaterializedState(ConditionalStateKeys, ConditionalStateBefore,
-                      raw.roots \o row.suffix, ConditionalPhysicalRoutes(arm))
+                      ConditionalEvaluationValues(row.evaluation, raw.roots), ConditionalPhysicalRoutes(arm))
         \#(native.definitions)
         \#(failureObservation)ConditionalOrderedStep(arm, terminal) ==
             terminal.failure = <<>> /\ ConditionalStateAfter = ConditionalSourceSuccessor(arm, terminal)
@@ -2080,7 +2126,7 @@ package enum ConditionalActionEvidence {
             IN /\ Arithmetic!SupportedAssignmentList(rows)
                /\ Len(rows) = IF arm = 1 THEN \#(arms[0].integerCaptures.count) ELSE \#(arms[1].integerCaptures.count)
                /\ DOMAIN rows = DOMAIN raw.plans
-               /\ \A i \in DOMAIN rows : rows[i].target = ConditionalSourceRows[arm].targets[i].target
+               /\ \A i \in DOMAIN rows : rows[i].target = ConditionalSourceRows[arm].targets[ConditionalIntegerPosition(arm, i)].target
             <2>. TAKE arm \in ConditionalArms
             <2>. DEFINE rows == ConditionalIntegerRows(arm)
                         raw == ConditionalIntegerTable(arm)
@@ -2097,10 +2143,17 @@ package enum ConditionalActionEvidence {
                 <3>physical. DOMAIN raw.plans = IF arm = 1 THEN \#(ranges[0]) ELSE \#(ranges[1])
                     BY ONLY <2>cases, <3>plans1, <3>plans2, SMT DEF raw, ConditionalIntegerTable
                 <3>. QED BY ONLY <3>source, <3>physical
-            <2>targets. \A i \in DOMAIN rows : rows[i].target = ConditionalSourceRows[arm].targets[i].target
+            <2>targets. \A i \in DOMAIN rows : rows[i].target = ConditionalSourceRows[arm].targets[ConditionalIntegerPosition(arm, i)].target
                 \#(targetsProofs)
                 <3>. QED BY ONLY <2>cases, <3>arm1, <3>arm2, SMT
             <2>. QED BY ONLY <2>support, <2>length, <2>domains, <2>targets
+        <1>mixedOrder. \A arm \in ConditionalArms :
+            /\ Arithmetic!MixedAssignmentOrder(ConditionalSourceRows[arm].evaluation, ConditionalIntegerPositions[arm])
+            /\ DOMAIN ConditionalIntegerPositions[arm] = DOMAIN ConditionalIntegerRows(arm)
+            /\ DOMAIN ConditionalAssignmentOrigins(arm) = DOMAIN ConditionalSourceRows[arm].evaluation
+            BY ONLY <1>shape, <1>integerRows, IsaM("auto"), SMT
+                DEF Arithmetic!MixedAssignmentOrder, ConditionalSourceRows, ConditionalIntegerPositions,
+                    ConditionalAssignmentOrigins, ConditionalIntegerRows, \#(sources[0])Rows, \#(sources[1])Rows
         <1>integerInventory. \A arm \in ConditionalArms :
             Arithmetic!RenderedAssignmentInventory(ConditionalIntegerRows(arm), ConditionalBefore,
                                                     ConditionalIntegerTable(arm))
@@ -2229,6 +2282,7 @@ package enum ConditionalActionEvidence {
         \#(probeInventoryCases)
             \#(inventoryLevel). QED BY ONLY \#(inventoryLevel)cases, \#(inventoryLevel)arm1, \#(inventoryLevel)arm2, SMT
         """#
+        let sharedCaptures = input.shared?.captures ?? []
         let probeValues = failureOutput.map { _ in
             let shared = input.shared != nil
             let owner = shared ? "owner" : "arm"
@@ -2236,25 +2290,26 @@ package enum ConditionalActionEvidence {
             let sourceRows = shared
                 ? "IF owner = <<>> THEN ConditionalSharedRows ELSE ConditionalIntegerRows(owner)"
                 : "ConditionalIntegerRows(arm)"
-            let frame = shared ? "ConditionalProbeFailurePrefix(owner, completed)" : "ConditionalFailurePrefix(arm, completed)"
+            let frame = shared ? "ConditionalProbeFailurePrefix(owner, row, completed)" : "ConditionalFailurePrefix(arm, row, completed)"
             let tableSelectors = shared ? "ConditionalProbeTable, ConditionalIntegerTable" : "ConditionalIntegerTable"
-            let frameDefinitions = shared
-                ? "ConditionalProbeFailurePrefix, ConditionalProbeOrigins, ConditionalSharedOrigins, ConditionalAssignmentOrigins"
-                : "ConditionalFailurePrefix, ConditionalAssignmentOrigins, ConditionalSourceRows"
+            let frameDefinitions = "ConditionalFailurePrefix, ConditionalAssignmentOrigins, ConditionalSourceRows, "
+                + "ConditionalIntegerPosition, ConditionalIntegerPositions, Arithmetic!MixedAssignmentFailurePrefix, "
+                + "Arithmetic!MixedAssignmentPrefixValues"
+                + (shared ? ", ConditionalProbeFailurePrefix, ConditionalSharedOrigins, ConditionalSharedEvaluation, ConditionalSharedIntegerPositions" : "")
             let payloadCases = probes.enumerated().map { index, probe in
                 let position = index + 1
                 let ownerValue: String
                 let table: String
                 let plan: String
                 let capture: OrderedRHSPhysicalAction.Capture
-                let row = probe.row
+                let row = compactRows[index]
                 let node = probe.node
                 switch probe.owner {
                 case .sharedPrefix:
                     ownerValue = "<<>>"
                     table = "ConditionalSharedTable"
                     plan = sharedPlanNames[row - 1]
-                    capture = input.physical.sharedCaptures[row - 1]
+                    capture = sharedCaptures[row - 1]
                 case .arm(let arm):
                     ownerValue = String(arm + 1)
                     table = tables[arm]
@@ -2342,7 +2397,7 @@ package enum ConditionalActionEvidence {
                 }
                 let place = index + 1
                 let arm = armIndex + 1
-                let row = probe.row
+                let row = compactRows[index]
                 let node = probe.node
                 let captures = arms[armIndex].integerCaptures
                 let table = tables[armIndex]
@@ -2605,7 +2660,8 @@ package enum ConditionalActionEvidence {
         let positionMatch = input.shared == nil ? "" : ", ConditionalJoinedProbePosition, ConditionalSharedCount"
         let probePath = input.shared == nil ? "" : ", ConditionalProbeTable, ConditionalProbeCount"
         let probePrefix = input.shared == nil ? "" : ", ConditionalProbeFailurePrefix, ConditionalProbeOrigins, ConditionalFailurePrefix"
-        let probeOrigin = input.shared == nil ? "" : ", ConditionalProbeOrigins, ConditionalAssignmentOrigins"
+        let probeOrigin = ", ConditionalAssignmentOrigins, ConditionalIntegerPosition, ConditionalIntegerPositions"
+            + (input.shared == nil ? "" : ", ConditionalProbeOrigins, ConditionalProbeAssignmentPosition, ConditionalSharedIntegerPositions")
         let physicalSteps = failureOutput != nil ? #"""
         <1>physicalHistory. ActualConditionalHistory = ConditionalSourceHistory
             <2>. DEFINE arm == ConditionalSelectedArm
@@ -2649,9 +2705,24 @@ package enum ConditionalActionEvidence {
                     <4>label. ActualConditionalHistory = ConditionalExportedProbe(p)
                         BY ONLY <4>probe, <4>fires, <1>probeOne
                     <4>data. /\ ConditionalProbePayloads[p] = terminal.failure.payload
-                               /\ ConditionalProbeBefore[p] = ConditionalFailurePrefix(arm, terminal.completed)
+                               /\ ConditionalProbeBefore[p] = ConditionalFailurePrefix(arm, row, terminal.completed)
                         BY ONLY <4>probe, <4>fires, <4>result, \#(prefixMatch)<1>probeValues, SMT DEF rows, raw\#(probePath)\#(probePrefix)
-                    <4>. QED BY ONLY \#(prefixPassed)\#(prefixMatch)<4>label, <4>data, <4>fires, <4>probe, <4>result, SMT
+                    <4>prefix. LET positions == ConditionalIntegerPositions[arm]
+                                   source == ConditionalSourceRows[arm].evaluation
+                                   values == Arithmetic!MixedAssignmentPrefixValues(source, terminal.completed,
+                                                                                      positions[row] - 1)
+                               IN /\ DOMAIN values = 1..(positions[row] - 1)
+                                  /\ \A i \in DOMAIN values : source[i].kind = "integer" =>
+                                         source[i].slot \in DOMAIN terminal.completed
+                        <5>scope. /\ arm \in ConditionalArms
+                                   /\ row \in DOMAIN ConditionalIntegerPositions[arm]
+                                   /\ Arithmetic!MixedAssignmentOrder(ConditionalSourceRows[arm].evaluation,
+                                                                        ConditionalIntegerPositions[arm])
+                                   /\ DOMAIN terminal.completed = 1..(row - 1)
+                            BY ONLY <4>row, <4>result, <1>selector, <1>mixedOrder, SMT
+                                DEF arm, rows, last, Arithmetic!HistoryPrefix
+                        <5>. QED BY ONLY <5>scope, Arithmetic!PrecedingMixedOccurrencesUseOnlyCompletedIntegers, SMT
+                    <4>. QED BY ONLY \#(prefixPassed)\#(prefixMatch)<4>label, <4>data, <4>prefix, <4>fires, <4>probe, <4>result, SMT
                         DEF ConditionalExportedProbe, ConditionalSourceHistory, arm, terminal, ConditionalOrderedFailure, ConditionalLabeledFailure,
                             Arithmetic!RenderedAssignmentFailure\#(probeOrigin)
                 <3>. QED BY ONLY <3>pass, <3>fail, SMT
@@ -2708,7 +2779,7 @@ package enum ConditionalActionEvidence {
                 <3>complete. terminal.completed = raw.roots
                     BY ONLY <3>captured, <3>rootFrame, SMT DEF Arithmetic!HistoryPrefix
                 <3>successor. Arithmetic!CopyMaterializedState(ConditionalStateKeys, ConditionalStateBefore,
-                    raw.roots \o ConditionalSourceRows[arm].suffix, ConditionalPhysicalRoutes(arm)) =
+                    ConditionalEvaluationValues(ConditionalSourceRows[arm].evaluation, raw.roots), ConditionalPhysicalRoutes(arm)) =
                         ConditionalSourceSuccessor(arm, terminal)
                     BY ONLY <3>complete, <1>selector, <1>finalRoutes, SMT DEF arm, ConditionalSourceSuccessor
                 <3>. QED BY ONLY \#(prefixPassed)<2>pass, <2>length, <3>captured, <3>successor, <1>tableStep, SMT
@@ -2728,16 +2799,23 @@ package enum ConditionalActionEvidence {
         <1>certified. ConditionalObservationUsesOrderedRows
             <2>. DEFINE arm == ConditionalSelectedArm
                         rows == ConditionalIntegerRows(arm)
+            <2>prefixMeaning. ConditionalIntegerTerminal(arm).failure # <<>> =>
+                Arithmetic!MixedAssignmentFailureMeaning(rows, ConditionalIntegerRun(arm),
+                    ConditionalSourceRows[arm].evaluation, ConditionalIntegerPositions[arm],
+                    ConditionalAssignmentOrigins(arm), Len(rows))
+                BY ONLY <1>selector, <1>mixedOrder, <1>integerRows, <1>integerEntry, <1>integerRuns,
+                    Arithmetic!MixedAssignmentHistoryLiftsTheExactFirstFailurePrefix, SMT
+                    DEF arm, rows, ConditionalIntegerTerminal, Arithmetic!SupportedAssignmentList
             <2>exists. \E history :
         \#(selectedHistoryBody)
                 <3>. WITNESS ConditionalIntegerRun(arm)
         """# + "\n"
         let certification = failureOutput != nil ? #"""
-                <3>. QED BY ONLY \#(prefixPassed)<1>selector, <1>integerRuns, <1>physicalHistory, <1>nativeHistory, <1>step, <1>nativeSuccess, SMT
+                <3>. QED BY ONLY <2>prefixMeaning, \#(prefixPassed)<1>selector, <1>integerRuns, <1>physicalHistory, <1>nativeHistory, <1>step, <1>nativeSuccess, SMT
                     DEF ConditionalIntegerTerminal, ConditionalSourceHistory, ConditionalSourceStep, arm, rows
             <2>. QED BY ONLY <2>exists, \#(prefixPassed)SMT DEF ConditionalObservationUsesOrderedRows, arm, rows
         """# : #"""
-                <3>. QED BY ONLY \#(prefixPassed)<1>selector, <1>integerRuns, <1>total, <1>nativeHistory, <1>step, <1>nativeSuccess, SMT
+                <3>. QED BY ONLY <2>prefixMeaning, \#(prefixPassed)<1>selector, <1>integerRuns, <1>total, <1>nativeHistory, <1>step, <1>nativeSuccess, SMT
                     DEF ConditionalIntegerTerminal, ConditionalSourceStep, arm, rows
             <2>. QED BY ONLY <2>exists, \#(prefixPassed)SMT DEF ConditionalObservationUsesOrderedRows, arm, rows
         """#
@@ -2756,7 +2834,7 @@ package enum ConditionalActionEvidence {
             return #"""
             <2>arm\#(arm). CASE arm = \#(arm)
                 BY ONLY <2>arm\#(arm), <1>count, EmptySeq, SeqDef, IsaM("auto"), SMT
-                    DEF suffix, routes, row, ConditionalSourceRows, ConditionalStateKeys, ConditionalLayoutIntKeys
+                    DEF evaluation, routes, row, ConditionalSourceRows, ConditionalStateKeys, ConditionalLayoutIntKeys
             """#
         }.joined(separator: "\n        ")
         let roleFacts = arms.indices.map { "<2>arm\($0 + 1)" }.joined(separator: ", ")
@@ -2780,9 +2858,9 @@ package enum ConditionalActionEvidence {
                     terminal == ConditionalIntegerTerminal(arm)
                     row == ConditionalSourceRows[arm]
                     completed == terminal.completed
-                    suffix == row.suffix
+                    evaluation == row.evaluation
                     routes == row.finalRoutes
-                    captures == completed \o suffix
+                    captures == ConditionalEvaluationValues(evaluation, completed)
                     values(key) == IF key \in ConditionalLayoutIntKeys THEN ConditionalIntValues ELSE BOOLEAN
         \#(reachedArm)<1>arm. arm = 1 \/ arm = 2
             BY ONLY \#(reach)SMT DEF arm, ConditionalSelectedArm, \#(armDefinitions)
@@ -2803,7 +2881,7 @@ package enum ConditionalActionEvidence {
                        /\ ConditionalStateAfter = Arithmetic!CopyMaterializedState(
                               ConditionalStateKeys, ConditionalStateBefore, captures, routes)
             BY ONLY ConditionalSourceStep DEF ConditionalSourceStep, ConditionalOrderedStep, ConditionalSourceSuccessor,
-                arm, terminal, row, completed, suffix, routes, captures
+                arm, terminal, row, completed, evaluation, routes, captures
         <1>terminal. terminal \in Arithmetic!AssignmentPrefixStates
             BY ONLY <1>count, <1>history, SMT DEF terminal, history, last, ConditionalIntegerTerminal,
                 Arithmetic!AssignmentListHistory
@@ -2816,23 +2894,15 @@ package enum ConditionalActionEvidence {
         <1>length. Len(completed) = last
             BY ONLY <1>prefix, <1>transition, SMT DEF Arithmetic!AssignmentPrefixMeaning,
                 terminal, history, last, ConditionalIntegerTerminal, completed
-        <1>roles. /\ suffix \in Seq(BOOLEAN)
-                  /\ \A key \in ConditionalStateKeys :
-                         routes[key] = <<"state", key>> \/
-                         (IF key \in ConditionalLayoutIntKeys
-                          THEN \E i \in 1..last : routes[key] = <<"capture", i>>
-                          ELSE \E i \in 1..Len(suffix) : routes[key] = <<"capture", last + i>>)
+        <1>roles. \A key \in ConditionalStateKeys :
+                routes[key] = <<"state", key>> \/
+                (\E i \in DOMAIN evaluation :
+                    /\ routes[key] = <<"capture", i>>
+                    /\ IF key \in ConditionalLayoutIntKeys
+                       THEN evaluation[i].kind = "integer" /\ evaluation[i].slot \in 1..last
+                       ELSE evaluation[i].kind = "boolean" /\ evaluation[i].value \in BOOLEAN)
             \#(roleCases)
             <2>. QED BY ONLY <1>arm, \#(roleFacts), SMT
-        <1>concatInputs. /\ completed \in Seq(ConditionalIntValues \cup BOOLEAN)
-                         /\ suffix \in Seq(ConditionalIntValues \cup BOOLEAN)
-            BY ONLY <1>completed, <1>roles, SeqMonotonic, SMT
-        <1>concat. \A i \in 1..(Len(completed) + Len(suffix)) :
-            captures[i] = IF i <= Len(completed) THEN completed[i] ELSE suffix[i - Len(completed)]
-            BY ONLY <1>concatInputs, ConcatProperties, SMT DEF captures
-        <1>captured. /\ \A i \in 1..last : captures[i] \in ConditionalIntValues
-                     /\ \A i \in 1..Len(suffix) : captures[last + i] \in BOOLEAN
-            BY ONLY <1>concat, <1>length, <1>completed, <1>roles, ElementOfSeq, LenProperties, SMT
         <1>before. \A key \in ConditionalStateKeys : ConditionalStateBefore[key] \in values(key)
             BY ONLY ConditionalTypedState, SMT DEF values, ConditionalTypedState, ConditionalStateBefore,
                 ConditionalLayoutIntKeys, ConditionalStateKeys
@@ -2842,7 +2912,8 @@ package enum ConditionalActionEvidence {
                 Arithmetic!CopyReferenceValue(ConditionalStateBefore, captures, routes[key])
                 BY ONLY (key \in ConditionalStateKeys), <1>transition, SMT DEF Arithmetic!CopyMaterializedState
             <2>. QED BY ONLY (key \in ConditionalStateKeys), <2>field, <1>roles, <1>before,
-                <1>captured, SMT DEF values, Arithmetic!CopyReferenceValue
+                <1>completed, <1>length, ElementOfSeq, LenProperties, SMT
+                    DEF values, captures, ConditionalEvaluationValues, Arithmetic!CopyReferenceValue
         <1>. QED BY ONLY <1>after, SMT DEF values, ConditionalTypedState, ConditionalStateAfter,
             ConditionalLayoutIntKeys, ConditionalStateKeys
         """#

@@ -12,14 +12,16 @@ enum OrderedRHSPhysicalAction {
         let right: [TLAValue]
 
         func compactingCaptureReads(_ slots: [Int: Int], before position: Int) throws -> Self {
-            let reads = try reads.map { read -> TLAValue in
-                guard case .tuple(let parts) = read, parts.first == .string("capture") else { return read }
-                guard parts.count == 2, case .int(let physical) = parts[1],
-                      physical < position, let compact = slots[physical]
-                else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
-                return .tuple([.string("capture"), .int(compact)])
-            }
+            let reads = try reads.map { try Self.compactingCaptureRead($0, slots: slots, before: position) }
             return .init(kinds: kinds, literals: literals, reads: reads, left: left, right: right)
+        }
+
+        static func compactingCaptureRead(_ read: TLAValue, slots: [Int: Int], before position: Int) throws -> TLAValue {
+            guard case .tuple(let parts) = read, parts.first == .string("capture") else { return read }
+            guard parts.count == 2, case .int(let physical) = parts[1],
+                  physical < position, let compact = slots[physical]
+            else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+            return .tuple([.string("capture"), .int(compact)])
         }
     }
 

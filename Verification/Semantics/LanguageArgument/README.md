@@ -4,6 +4,8 @@ Start with [the English argument for M3 and M4](m3-m4-english-proofs.md). Its [t
 
 [EachAcceptedInputConsumesItsOwnInitializationDomain](ArbitraryProgramPreservation.tla) specializes the composition to a free authored input. The keys come from that input’s declarations. The input can have any supported form or declaration count. The capstone chooses the domain once, before invoking its children. The per-input theorem directly consumes that capstone.
 
+The [production contract index](production-contracts.md) follows all 42 original contracts to their production owners, returned values and consuming parents. The baseline has 185 open clause groups.
+
 ## Follow one read through both compilers
 
 Fix the authored program, configuration, component index, assignment index, RHS occurrence and valid entry before looking at the output. The frontend must return the declarations in those scopes. Count evaluations from the authored assignments. The scheduler substitutes in the pre-write scope, allocates a distinct binder and wraps the recursively returned suffix. A final assignment to the same field may replace a pending commit; it cannot delete an earlier evaluation. Follow the indexed LET's value through the actual lowerer, frame completion, type refinement, resolver and comparison. The resulting operand must carry the declaration of the latest strictly earlier write, or the entry field, along with the value obtained via its actual conversion. The program that writes 7 twice tests identity as well as value.

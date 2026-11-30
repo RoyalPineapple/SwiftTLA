@@ -1,0 +1,264 @@
+# Production contract index
+
+The arbitrary-input theorem at the batch baseline `9ba38112` takes all 42 original contracts through its hypotheses. **0 of 42** have a complete production instance. The inventory below groups outstanding work into 185 clauses at production boundaries. One clause may need several proof steps. Keep the original contract ID when subdividing a clause.
+
+A producer must start at independently accepted source and configuration, return the actual value consumed by the next operation, and discharge its contract on matching transitive proofs. For a missing producer, the listed implementation owns the work and the named parent identifies its first consumer. The conditioned results in the proof index remain available.
+
+The approved foundations are documented Swift and standard-library operation semantics, the previously reviewed interpretation of the named Swift fragments, exact-byte loading, and the stated external parser, TLA+, TLC and proof-tool semantics. Repository-owned syntax selection, case decoding, binding, emitter interpretation, run selection and report decoding stay under their original IDs.
+
+## Gate A · Contracts 1–22
+
+Counts below are the numbered production clauses in each entry. A clause groups related formula fields at one boundary. These counts do not measure TLAPS obligations or proof completion. Formula locations are under `Verification/Semantics/LanguageArgument`. Focused receipt names refer to the historical packet identified in that directory's README. A checked derivation is recorded with its remaining producer premises.
+
+### 1. `RegistrationDeclarationOperations` · 5 clauses
+
+1. Spec macro parser, builder and inferred registration rewrite supply the finite authored declaration sequence and order.
+2. Builder starts the registration projection empty with the input names.
+3. Each accepted declaration append supplies its actual fresh ID and owner and rebases the visible scope at that position.
+4. The prefix scope trace and returned declaration projection come from the same accepted builder/lowering invocation.
+5. The final accumulated rows are exactly the returned rows, with all synthesized registrations accounted for by their source owner.
+
+Gap: bind parser/builder intermediate and terminal values to `RegistrationRowsAt` and `RegistrationScopesAt` universally. Consumer: `SeedFrontendRegistration.RegistrationDeclarationPrefixesSupplyTheSeedReturn` → `SeedRegistrationSuppliesNonPrimitiveOperations` → `CompleteCompilerArgument` registration step.
+
+### 2. `SeedNonDeclarationOperations` · 14 clauses
+
+1. `TLASpec.compile` / `CompiledLowerer.lower(spec:)`: accepted start, decreasing step rank, terminal actual IR return.
+2. `scheduleAtomicStatements` → lowered LET/define → refined typecheck/retry → resolver: entry names, fresh binders, target and site, pre-write read scope, updated lookup, retained ordered rows.
+3. Compiled expression construction: returned root and ordered child occurrences with well-founded rank.
+4. Evaluator: actual environments, literal/read/add meaning and reached operand order.
+5. Child return: the exact result consumed at the parent's reached occurrence.
+6. Assignment execution: each successful prefix extends its target; first error stores site, operands and reached prefix and stops the suffix.
+7. Reached read: resolved ID, source/target type, conversion and incoming value for that same operand.
+8. Non-block read: initializer, selector or invocation scope supplied by the actual entry.
+9. Recursive expression walk: scope transitions that make each reached child's environment available.
+10. Initialization: declaration order, staged values/failures, final state and hidden defaults.
+11. Action lowering/evaluation: owner, arguments, guard/body, branch/frame and labeled edge including failures.
+12. Compiled action catalog and observation: entry states, invocations and projected controls and reports.
+13. Execution: actual labeled edges, administrative cuts and failure annotations for finite runs.
+14. Infinite run interface: progress/rank and fairness under both directions of the relation.
+
+Gap: actual caller/return bindings across the listed operations. Historical seed parent checks use shared contracts as premises; indexed scheduler and branch-shaped packet checks cover narrower input boundaries. Consumers: `SeedSharedCompiler.SeedCompilerReachesAnActualReturn`, `ReturnedSeedReadsUseTheLatestAuthoredDeclarationAndValue`, `SharedSeedRunObservationsFollowEdgesAndCuts` → `SharedSeedOperationsSupplyCompilerAndReadContracts`.
+
+### 3. `SeedPrimitiveConstructorCoverage` · 2 clauses
+
+1. Parser/lowerer route each non-literal/read/add seed expression occurrence to its admitted primitive token and eligible reached operand sequence, including bounds.
+2. Action lowering routes every non-block seed invocation's reached children to its admitted control token and input shape.
+
+Gap: invert accepted syntax and derive coverage at actual overload/type/control branches, including skipped children. Consumer: `SeedPrimitiveBindings.SeedPrimitiveAdaptersAgreeOnAdmittedOperations` → `SeedOperationsFromPrimitiveAdapters`.
+
+### 4. `SeedPrimitiveAdapterBindings` · 2 clauses
+
+1. Per reached expression the returned typed operator token equals its independently authored token. The actual evaluator's typed operands and output match the primitive result, including first child error.
+2. Per reached non-block action the returned control token equals its authored token. The controller's actual child results produce the required branch, continuation or termination.
+
+Gap: production adapter per token, especially formal equality, index translation and control-location decoding. Consumer: `SeedPrimitiveBindings.SeedPrimitiveAdaptersAgreeOnAdmittedOperations` → `SeedOperationsFromPrimitiveAdapters`.
+
+### 5. `SeedTLAPhysicalBindings` · 14 clauses
+
+1. `CompiledTLARenderer` returned read nodes expose actual declaration IDs from emitted lexical scope, for the independently inventoried authored reads.
+2. Slot decoding retains actual enclosing block and arm.
+3. Prior declaration site column identifies earlier authored occurrences independently of the requested read.
+4. Exporter start, actual traversal, decreasing rank and successful module/CFG return are bound.
+5. Actual state field or LET supplies stored value and conversion under returned operand types.
+6. Range guard and failure relation use reached addition and its actual ordered operands.
+7. Emitted literals and constructor children identify the returned IR operands and reached results.
+8. A returned branch retains chronological captures, target updates, first overflow and no successor on failure.
+9. Init and branch finalizers consume the actual reached queries.
+10. Catalog/disjunct decoding yields labels, arguments, all edges and failure occurrences.
+11. Selector, transfer, back-edge, stop and check observations agree on the required controls.
+12. Actual module observation composes returned initial, invocation, step and run rows.
+13. CFG selects actual requested behavior, constraints, and property names.
+14. Every named selected predicate has its actual IR-related definition.
+
+Gap: theorem for arbitrary physical output and full seed syntax. Historical receipt `lines-14-45-pxepi5__` checks `SeedCompilerPreservation.ConfiguredSeedCompilerPreservesAuthoredMeaning` with premises. Gate B's mixed order checks are separate evidence. Consumers: `SeedBackendOutputs.SeedTLABackendContracts` and `EmittedCFGSelectsTheIRBehaviorAndChecks` → configured seed parent.
+
+### 6. `SeedSwiftPhysicalBindings` · 14 clauses
+
+1. Actual generated Swift reads expose declaration identity via the physical state field or local binder.
+2. Decoded slot ownership retains enclosing block and arm.
+3. Earlier site column is read from emitted declarations and independently matches source occurrence identity.
+4. `NativeSwiftEmitter` actual start, progress and return produce the loaded generated Swift.
+5. The physical declaration supplies the value and conversion from the typechecked operand.
+6. Checked-add helper supplies ordered operands and overflow payload.
+7. Emitted literals, child sites and reached control match the returned IR constructors.
+8. The branch returns ordered captures, frame and full preceding prefix at first failure.
+9. Generated initialization and branch completion consume the actual evaluated queries.
+10. Actual dispatch and visitor expose all eligible arguments, edges and failure occurrences.
+11. Transfer, back-edge, termination, control state and checker observation agree.
+12. The runtime observation composes actual initial, candidates, steps and runs.
+13. Visitor callback occurrences and failure sequence feed generated `send` with cardinality, rollback and exact commit.
+14. Public dispatch and checker visitor resolve to the same body origin; rejected calls preserve their reply contract.
+
+Gap: arbitrary-output read/conversion and complete code paths. Historical `lines-46-77-ilkxr3qw` checks `SeedCompilerPreservation.GeneratedSeedCompilerPreservesAuthoredMeaning` with premises. Paired wrong-writer mutation is a finite regression. Consumers: `SeedBackendOutputs.SeedSwiftBackendContracts` and `GeneratedPublicRoutesUseThePreservedVisitorAndCommitPolicy` → generated seed parent.
+
+### 7. `FrontendRoutesCoverAccepted` · 4 clauses
+
+1. Spec parser/macro and runtime builder identify the production acceptance branch for arbitrary accepted source, configuration and dependencies.
+2. That branch inverts to an authored derivation with the correct complete judgment inventory and root.
+3. Each child judgment has lower natural rank and an applicable constructor rule.
+4. Scope, binding identity, placement and synthesized owner match the independently authored judgments.
+
+Gap: acceptance inversion and constructor coverage over actual acceptance paths. The `BoundMilestonesSupplyWholeLanguagePreservation` QED carries this premise through to `EveryAcceptedSpecPreservesMeaning`; it does not derive it.
+
+### 8. `AcceptanceRoutesFeedTheMilestones` · 5 clauses
+
+1. Each actual expression query identifies an accepted derivation node and its expression family.
+2. Each action query identifies its derivation node and constructor.
+3. Initializer schedule and hidden-declaration judgments are present in the same derivation.
+4. Each requested check has its own judgment in that derivation.
+5. Every actual returned packet exposes exactly the required certificate-consumer sites.
+
+Gap: relate actual parser/builder/lowering occurrences and configuration selectors to this inventory. The `BoundMilestonesSupplyWholeLanguagePreservation` QED carries this premise through to `EveryAcceptedSpecPreservesMeaning`.
+
+### 9. `CompilationIsTotal` · 1 clause
+
+1. For every accepted input at the fixed revision, the actual compiler and both emission paths return a complete packet. The bound input includes dependencies and requested configuration.
+
+Gap: derive the quantified totality of real returns through `TLASpec.compile`, native emission and module/CFG export. The historical whole-language and per-input receipts retain it as a premise. Consumer: `WholeLanguagePreservation.BoundMilestonesSupplyWholeLanguagePreservation`, especially `compileInit` and `machine`.
+
+The baseline has an executable counterexample. The authored `StateDependentStringCandidateFailuresModel` builds a native machine. Its `pick` reports division by zero. Exporting the same model throws `unsupportedCanonicalCandidateOrder`. The macro emits a throwing `render` when the renderer cannot order the failed candidates in a state-dependent set of strings. The existing test `ChoiceEvaluationFailureTests.stateDependentStringCandidateFailureOrder` exercises both operations and passed on the mixed-write candidate. This falsifies contract 9 for this input. Contract 10 still has to identify all products of an invocation that returns them.
+
+### 10. `EveryReturnBindsItsProducts` · 5 clauses
+
+1. The actual returned packet carries the same fixed revision.
+2. Its IR is the return of the lowerer for that exact input.
+3. Its generated Swift is the actual Swift product from that invocation.
+4. Its TLA module and CFG are the matched export pair for that invocation.
+5. Its decoded observations come from those products under the selected configuration.
+
+Gap: bind actual returns and independently justify decoders. Byte capture supplies identity. The `BoundMilestonesSupplyWholeLanguagePreservation` QED carries product correspondence through as a premise to `EveryAcceptedSpecPreservesMeaning`, as does the historical capstone receipt.
+
+### 11. `ProductionDriverAdapterBinding` · 4 clauses
+
+1. The qualified seed revision predates and differs from the production revision.
+2. The seed lowering, TLA and Swift relations identify actual returns at that earlier revision.
+3. Each production certificate request yields an admitted seed input and finds the paired artifacts, including the exact generated driver invoked.
+4. Preservation of both seed observations supplies the actual request's driver step relation over root, reads, syntax and weight.
+
+Gap: the integer path of `StraightLineAssignmentCheck.orderedIntPlan` calls handwritten `orderedIntCertificate`; the generated caller/qualification binding is missing. Consumer: `WholeLanguagePreservation.SeedObservationsSupplyTheProductionDriver`.
+
+### 12. `ProductionPassInputsAndReturns` · 3 clauses
+
+1. The actual certificate request supplies supported root, terms, syntax, weights, bound names, reads, fallback and checked size limit.
+2. The production caller enters the exact generated driver at `Start(root, reads)`.
+3. A terminal driven state returns that driver's actual source, nodes, origins and indices arrays as the production certificate.
+
+Gap: universal actual request inputs and production entry/return; the handwritten caller remains. Consumer: `WholeLanguagePreservation.TheActualM5ReturnSuppliesTheCertificateConsumer`, using `ProductionCertificatePass.ForwardingTheFirstDriverReturnSuppliesTheExpressionCertificate`.
+
+### 13. `CertificateConsumersUseProductionReturn` · 2 clauses
+
+1. Each real initializer or RHS certificate consumer occurrence resolves to a request in the production invocation inventory.
+2. The arrays consumed at that site equal the returned production certificate for the same request.
+
+Gap: generated caller is absent and consumption of its return by the accepted sites is open. Consumer: `WholeLanguagePreservation.ProductionCertificatesReachTheirConsumerOccurrences`.
+
+### 14. `Expr!AcceptedExpressionsCovered` · 4 clauses
+
+1. Accepted expression programs have a compiler return.
+2. The actual expression query inventory divides into natural-ranked and other semantic queries.
+3. Every query has an accepted constructor family, including synthesized conversions at their true occurrence.
+4. Each ranked query has natural rank and its reached child queries belong to the inventory with strictly smaller ranks where ranked.
+
+Gap: exhaustiveness from the parser/lowerer and actual recursive/effectful query routes. Consumer: `ExpressionOutcomePreservation.RankedQueriesPreserveExpressionOutcomes` → `ConstructorRulesPreserveEveryAcceptedExpression`.
+
+### 15. `Expr!ShortCircuitBindings` · 5 clauses
+
+1. The compiled evaluator/emitter's left operand is the independently authored child in the dependency set.
+2. A successful left child is Boolean.
+3. For a reached right child, the emitted occurrence and its environment match the authored right query in the dependency set.
+4. Authored AND/OR yield the ordered reached traces and propagated child outcomes.
+5. Actual Swift Boolean branch and TLA IF plus guarded failure collection yield the same rule on physical child observations.
+
+Gap: arbitrary actual right call, guards and child meanings. `BooleanBranchLoweringContract.matches` checks constructor and scheduled child identities. Consumer: `ExpressionOutcomePreservation.ReachedOperandRulesSupplyConstructorInduction` at its short-circuit case. `ActualConjunctionPreservesReachedChildResults` is a separate focused rule.
+
+### 16. `Expr!StrictOperatorBindings` · 4 clauses
+
+1. Actual strict left operand selects the authored child.
+2. Success reaches the authored right child with matching physical occurrence and a typed primitive law on both successful child values.
+3. Authored observation applies the primitive to that pair and retains the first failure without later evaluation.
+4. Actual native helper/evaluator and TLA operator receive the same ordered values and produce the corresponding result, failure and trace.
+
+Gap: pin actual operator paths to the formulas per operand type, including index shift and physical failure operands. Consumer: `ExpressionOutcomePreservation.ReachedOperandRulesSupplyConstructorInduction`, using `PhysicalPrimitiveContractsDetermineTheAuthoredResult`.
+
+### 17. `Expr!DivisorFirstBindings` · 5 clauses
+
+1. Actual divisor-first evaluator and emitted path select the independently authored divisor query.
+2. A successful divisor selects the matching dividend query; ordered successful values are mathematical integers.
+3. Bind the physical primitive for zero, negative modulo divisor and minimum integer divided by minus one.
+4. Bind signed normal-path semantics: TLA positive-divisor floor band and Swift truncation plus sign/remainder correction.
+5. Authored and actual observations use the corresponding divisor-first strict pair equations, retaining failure order.
+
+Gap: actual quotient/remainder, ordered evaluation and emitted failure guards across the accepted division paths. Consumer: `ExpressionOutcomePreservation.ReachedOperandRulesSupplyConstructorInduction`, using the signed quotient and remainder lemmas.
+
+### 18. `Expr!FiniteQuantifierBindings` · 5 clauses
+
+1. Finite Boolean `forAll`/`exists` select the same authored and actual domain query.
+2. Bind the actual domain value and each per-member predicate occurrence with the exact bound member.
+3. Authored total predicates produce the independent truth function; actual predicates supply the corresponding physical Boolean table.
+4. Configured TLA output returns bounded truth over its actual domain and predicate.
+5. Native scan visits an enumeration with exactly the same members and returns the specified decision.
+
+Gap: derive domain and actual per-member projection and totality. Reached predicate errors and `choose` require their distinct execution rules. Consumer: `ExpressionOutcomePreservation.ReachedOperandRulesSupplyConstructorInduction`, using `FiniteScanEqualsBoundedTruth`.
+
+### 19. `Expr!FiniteFoldBindings` · 6 clauses
+
+1. `foldFunction` selects the same actual and authored sequence occurrence, supplying ordered members including duplicates.
+2. Resolve the base operand against the same member environment and bind both successful initial accumulator values.
+3. The authored fold trace descends through indices and stops at the first error.
+4. A total configured TLA fold binds the rendered suffix recurrence, per-index table call and suffix result; the other route binds the actual recorded descending trace and terminal observation.
+5. Each reached combiner call identifies the same source query with member then accumulator, including types and bindings.
+6. The authored terminal trace result supplies the full source observation.
+
+Evidence: `lines-784-819-raacg25m` and `lines-926-1051-dc8sxcs_` check descending-trace and expression parent portions with their premises. `RenderedFoldTemplateEvidence` identifies renderer bytes for the total template. Gap: actual returned call/site, setup and failing combiner on each route. Consumer: `ExpressionOutcomePreservation.ReachedOperandRulesSupplyConstructorInduction` via `RenderedFoldSuffixUsesDescendingIndices` and `MatchingFoldCallsPreserveEveryAccumulatorAndFirstFailure`.
+
+### 20. `Expr!ConstructorExecutionBindings` · 4 clauses
+
+1. Uncovered ranked and unranked queries map independently authored observations to their semantic evaluation denotation.
+2. The actual evaluator or emitted route supplies the physical evaluation denotation under the same query and mode.
+3. For each related state, actual and authored transitions lift one another in both directions, preserving configuration, bindings and control.
+4. Both directions preserve replies on related paths, including termination, failure and observable effects.
+
+Gap: actual machine start, transition, reply, allowed divergence and capability observations for the remaining constructor families. Consumer: `ExpressionConstructorExecution.EvaluationRulesSupplyRemainingExpressionConstructors` → `CompilerExpressionExecutionContractsCompose`.
+
+### 21. `Expr!ExecutionReportsRespectMode` · 2 clauses
+
+1. Each admitted query/mode has an actual report from the physical evaluator or configured path.
+2. Every such returned report is allowed by the authored mode, including capability and context effects. A finite membership query and bulk enumeration of an unbounded sequence domain have different admitted reports.
+
+Gap: connect actual report branches and mode selection to the independent allowable results. Consumer: `ExpressionConstructorExecution.CompilerExpressionExecutionContractsCompose` → `BoundMilestonesSupplyWholeLanguagePreservation`.
+
+### 22. `OperandBindings` · 4 clauses
+
+1. Each reached initializer/action/checker operand in the returned machine has the same occurrence, declaration, overload and environment as its authored site.
+2. The occurrence identifies a query in the accepted expression inventory.
+3. The authored consumer operand is the meaning of that query.
+4. The operand actually used by the returned machine or configured checker is that route's observed result for the query.
+
+Gap: derive physical site routing from actual slot, action and checker consumers of the same packet. Historical seed read receipts and paired controls give a bounded identity handoff. Consumer: `WholeLanguagePreservation.ExpressionQueriesSupplyTheirActualConsumerOperands` → `ReachedInitializerOperandsDetermineTheActualSlots`, `ReachedActionOperandsAndChildrenDetermineTheActualNode` and `SelectedCheckingUsesTheAuthoredMachine`.
+
+### Initialization, action, and checking contracts (23–42)
+
+**20 original contracts remain open in this section. The ledger records 71 open clause bundles.** Each numbered row is one original conjunct of `WholeLanguageOperationBindings`. Each lettered clause is one open proof bundle, counted once across all quantified inputs and routes. Clauses that describe one return or observation together count as one bundle. A row remains open until its production theorem supplies every clause to the listed consumer on the same inputs. The consumers below are theorem statements in the live argument. A conditional consumer, a regression, or a source-template check by itself does not discharge the production bundle.
+
+| ID and premise | Swift owner and actual value or return | Open clause bundles and missing production theorem | Actual consumer |
+| --- | --- | --- | --- |
+| 23 `Init!WellFoundedDeclarationDependencies` | `CompiledLowerer.orderedInitializations` reads `layout.variables`, rejects missing initializers, complete-state requirements, and cycles, and returns ordered typed pairs. | **a.** Prove the ordered IDs enumerate the independently authored initialization declarations exactly once, including applicable hidden declarations. **b.** Bind the authored dependency map to the declared key domain, excluding entry-bound references. **c.** Derive a natural decreasing dependency rank on the accepted arithmetic domain. A production acceptance theorem must derive all three from the actual lowering route. | `Init!CompilerStepsPreserveCompleteArithmeticInitialization`, through `ReconstructedPairOrderSuppliesInitialization` and the stable-order derivation. |
+| 24 `Init!RequirementAndScheduleOperations` | `CompiledExpression.stateRequirements` in `CompiledExpressions.swift` returns requirements. `CompiledLowerer.orderedInitializations` intersects variable IDs with declared IDs, selects the first ready remaining declaration, appends its typed pair, and returns the list. | **a.** Bind layout order and the `ReadsOf` domain to authored declarations. **b.** Derive the well-formed occurrence tree and its source read set, including nested operator requirements. **c.** Identify the requirement traversal's terminal found set with the actual returned IDs within the theorem's supported assumptions. **d.** Derive the scan equation for the returned list, including its empty case, first-ready choice, and unchanged typed RHS in each pair. A theorem that binds both actual returns is missing. | `Init!SourceReadsDetermineSchedulerDependencies` and `Init!ReconstructedPairOrderSuppliesInitialization`, used by `Init!CompilerStepsPreserveCompleteArithmeticInitialization`. |
+| 25 `Init!TerminalReturnOperations` | Generated `_initialStates` in `NativeSwiftEmitter+Machine.swift` returns `_nativeInitialOutcomes(states:failures:)`. `SpecCompilation.swift` exports initial guards, singular failure records when eligible, and the aggregate event set where present. | **a.** Derive an ordered terminal branch sequence from the actual visits. **b.** Identify availability and decoding of the physical TLA failure channel, including the absent-aggregate route. **c.** Derive bidirectional record/event coverage with site, ordered operands and prefix identities. **d.** Derive the actual TLA initial-state projection and the order/multiplicity conditions for decoding its event set. **e.** Bind the native arrays to the accumulator after visiting every terminal occurrence. A physical collector theorem must supply these on the same packet. | `Init!TerminalReturnOperationsSupplyTheCollectors` and `Init!ArithmeticBranchCollectionPreservesOccurrenceOrder`, used by `Init!CompilerStepsPreserveCompleteArithmeticInitialization`. |
+| 26 `ArithmeticEntriesOnTheSameReturn` | Generated `initialOutcomes` and selected initialization use `_initialStates`. `NativeSwiftEmitter+Validation.swift` routes generated scenario initialization. `SpecCompilation.renderModule` returns the TLA module and configuration for the configured path. | **a.** Identify independent authored initial outcomes with the completed arithmetic prefix. **b.** Bind every route to the matching initialization return, with initialized runtime states in that route's state domain. **c.** Prove the entry-state and failure projections equal the packet's physical initialization result. A same-packet route theorem for public dispatch, checker visitor, and configured TLA is missing. | `InitializerRoutesSupplyTheActualMachineEntry`, using `Init!ReturnedInitialStatesAndFailuresSupplyTheMachineEntry`. |
+| 27 `PhysicalInitializerSlotBindings` | Generated `initialStateSource` and `initialBody` form the Swift slot and branch code. `SpecCompilation.renderModule` renders initialization predicates, LETs, and dependency and failure guards. | **a.** Derive the singleton initial live branch and entry environment. **b.** Bind each physical key and ordinal to the returned schedule's declaration. **c.** Derive the per-prefix stage sequence, including failure carry and successful extension. **d.** Identify each reached operand site and decode the actual and authored slot outcome there. An implementation-linked slot-return theorem must supply these equations before operand preservation can be used. | `ReachedInitializerOperandsDetermineTheActualSlots` derives `Init!InitializerSlotEquations`; `Init!SlotReturnsExtendOnlySuccessfulPrefixes` consumes them. |
+| 28 `Init!TerminalBranchesImplementSelection` | The emitter finishes generated `_initialStates` by materializing `Snapshot` and testing the selected initial predicate. The rendered initialization conjunction and failure guards in `SpecCompilation.swift` govern the TLA route. | **a.** Derive the one-terminal-row-per-stage-position equation from the actual visit or predicate. **b.** Derive selection kind at each position, including dropped versus failing branches. **c.** Prove complete terminal fields and hidden control on success. **d.** Prove the reached terminal failure event is preserved verbatim in the decoded model. A theorem connecting those physical outputs to `SelectInitialBranch` is missing. | `Init!MaterializationAndCollectionDetermineThePhysicalReturn`, used by `Init!CompilerStepsPreserveCompleteArithmeticInitialization`. |
+| 29 `OtherEntriesOnTheSameReturn` | `CompiledRuntime.initialOutcomes`, generated `_initialStates`/sampling routes, and `SpecCompilation.renderModule` implement non-arithmetic initialization, including domain expansion, selected predicates and hidden defaults. | **a.** Prove `CompleteOtherInitialization` for each accepted non-arithmetic constructor in its reached environment. **b.** Bind all actual entry routes to that return and runtime-state domain. **c.** Prove their projected states and failures equal the branch decoder's observations. **d.** Prove that decoder's complete result equals independently authored initialization on each route. Production coverage and return theorems for the remaining forms are missing. | `InitializerRoutesSupplyTheActualMachineEntry`. |
+| 30 `PhysicalActionConstructorBindings` | `AlgorithmLowering.lower` and `CompiledLowerer.lower` produce the typed actions consumed by `CompiledActionEnumerator.execute`, `NativeSwiftEmitter.actionFunctions`, and `CompiledTLARenderer.action`. | **a.** Locate the reached ordered operand sites. **b.** Bind the ordered child list to the covered query children. **c.** Bind the actual node kind and pre-write frame. **d.** Establish the independently authored constructor equation. **e.** Derive the actual visitor or rendered-node equation on its actual operands and children, including merges, transfers and failure effects. Missing production lemmas are per constructor, with no one-program substitution for a general rule. | `ReachedActionOperandsAndChildrenDetermineTheActualNode`, feeding `Machine!ActionAndControlLocalOperationsCompose`. |
+| 31 `Machine!BranchReturnBindings` | `CompiledActionEnumerator.execute`, generated `actionFunctions` branch continuations and `_visitUpdatesN`, plus `CompiledTLARenderer.action` and `evaluationFailures`. | **a.** Bind the reached guard outcome and pre-branch frame. **b.** Prove guard disable/success/failure on those inputs. **c.** Prove a conditional visits only the selected covered child, or emits the discriminator failure with its prefix. **d.** Prove both alternative arm identities and the union of successes with the ordered concatenation of reached failure events. A physical branch-selection/recording theorem must bridge the actual returns, including routes that expose only a first error. | `Machine!BranchReturnRulesSupplyTheActionInduction`, used by `Machine!ActionAndControlLocalOperationsCompose`. |
+| 32 `Machine!ActionQueryCoverage` | `AlgorithmLowering.lower`, `CompiledLowerer.lower`, and the emitted part functions produce action trees and continuation calls after synthesis. | **a.** Establish every queried authored or synthesized node's kind belongs to `ActionKinds`. **b.** Derive coverage of every actual reached child query in the same program and scope. **c.** Construct a natural rank decreasing on those child calls, with execution-level loops and recursive transfers accounted for as steps. A production-to-authored query inventory theorem is missing. | `Machine!PhysicalActionNodesPreserveAuthoredOutcomes`, used by the action/control composition. |
+| 33 `Machine!CatalogRowsBindProducedBodies` | `CompiledLowerer.lower` assembles actions and IDs; `NativeSwiftEmitter+Machine.swift` emits typed action routes and body visitors, and `SpecCompilation.renderModule` emits named actions and `Next`. | **a.** For each actual catalog row, derive its owner and show its body is the body produced for that owner before dispatch selection, including synthesized actions. A catalog construction theorem must bind all three routes. | `Machine!DispatchSelectsTheBodyProducedForTheAuthoredInvocation`. |
+| 34 `Machine!CandidateEnumerationAndLookup` | Generated `_visitActionCandidates`, `actionDomain`, `formalCall(for:)`, and per-action switch dispatch; configured action declarations and binders in `CompiledTLARenderer` and `SpecCompilation`. | **a.** Bind the projected state to an authored state. **b.** Derive candidate invocation coverage in both directions with formal argument identity. **c.** Prove the actual lookup index exists and belongs to the authored owner for each candidate. A theorem must connect actual parameter enumeration and lookup on each route, including record-domain equality. | `Machine!DispatchSelectsTheBodyProducedForTheAuthoredInvocation` and `Machine!CompiledDispatchPreservesLabeledOutcomes`. |
+| 35 `Machine!ProducedBodyExecutesItsRoot` | `CompiledLowerer.lower(_:id:)` produces compiled bodies; generated `updateFunction` and `successorFunction` execute their root; rendered declarations call the body produced by `CompiledTLARenderer.action`. | **a.** Derive the authored root query belongs to the covered inventory. **b.** Bind the actual body entry (state, argument tuple, captured bindings and checking context) to that root and derive the body observation from the reached node. A theorem for actual body entry and return is missing. | `Machine!CompiledDispatchPreservesLabeledOutcomes`. |
+| 36 `Machine!ActualDispatchRunsTheSelectedBody` | Generated `_visitSuccessors(for:checking:_:)` dispatches to `_visitSuccessorsN`; checker switches pass callbacks and context; `SpecCompilation` forms configured action invocation through `Next` or the selected behavior. | **a.** Derive the observed return from the exact selected catalog body at the actual entry query, including reached successor callbacks and failures. The selected-body equation needs a producer over actual dispatch, including the configured run. | `Machine!CompiledDispatchPreservesLabeledOutcomes`. |
+| 37 `Machine!PublicVisitorOccurrenceBinding` | Generated `_SendOutcome.record`, `_sendOutcome`, `selected`, and `_applySelected` count callbacks, prioritize the recorded evaluation failure, and update `_execution` only after selection succeeds. | **a.** Type and project the actual callback sequence and independent authored occurrence sequence. **b.** Tie their respective member sets to their full observations. **c.** Prove an occurrence correspondence preserving cardinality, including equal-valued repeated callbacks. **d.** Derive actual public reply and unchanged-state/commit behavior from the recorder, selection, and failures. Existing cardinality lemmas and token checks need a production callback-to-occurrence theorem on arbitrary supported actions. | `Machine!PublicSendUsesTheAuthoredInvocationOutcome`. |
+| 38 `Machine!TargetProjection` | Generated `_Updates.applying(to:)` and `_visitSuccessorsN` form returned snapshots; `CompiledActionEnumerator.execute` applies typed assignments; rendered predicates observe primed fields. | **a.** Prove each raw returned target is within the runtime-state domain. **b.** Prove projecting all raw targets yields exactly the successor observation, with hidden control and preserved fields. A physical materialization/projection theorem is needed per route. | `Machine!InitialAndActionObservationsPreserveFiniteLabeledExecutions`. |
+| 39 `Machine!RunAndSegmentBindings` | `AlgorithmLowering` builds PC, frame writes and transferred actions. `SpecCompilation.renderModule` and `NativeSwiftEmitter+Machine.swift` emit stutter, selected action, and fairness logic; `LivenessChecker` uses graph enabled/taken facts. | **a.** Bind raw run sets, well-typed edges, and projected start sets. **b.** Identify silent edges and derive a strictly decreasing natural administrative rank there. **c.** Lift each authored step from every related representative through a finite visible leg. **d.** Project every physical visible leg to an authored edge. **e.** Bind the selected weak/strong kind and authored and generated enabled/taken streams to their actual states and labeled edges. **f.** Prove the leg aggregation equations for taken and weak/strong enabledness. Physical graph/run and fairness-decoration producers are missing. | `Machine!FiniteLegObservationsSupplySegmentFairness` and `Machine!FiniteLegRulesConstructBothMatchingRuns`, used by `Machine!ActionAndControlLocalOperationsCompose`. |
+| 40 `CheckRoutesBindTheSameMachine` | `ValidationScenario` and emitted `runValidation` route checks to `MachineValidator`; `TLCConfiguration.selecting`/`render` and `GeneratedTLCOracle.capture` run the selected generated bundle. | **a.** Bind actual configuration execution, decoded selection and authored selection. **b.** Bind the source checking model's requests, domain, claims and observed failure set to authored inputs. **c.** Bind initial and failure observations on both routes to machine entry. **d.** Prove the full runtime-state view image is the authored checking domain. **e.** Bind both labeled edge relations to the same actual dispatch/selection and the independent authored invocation relation. A theorem connecting scenario routing to the exact machine inputs is missing. | `TheMachinePreservesTheDecodersCheckingInputs`, feeding `TheMachineInputsSupplyTheExhaustedCheckingParent` and `SelectedCheckingUsesTheAuthoredMachine`. |
+| 41 `CheckCallCoverage` | `ValidationScenario.runValidation` and generated scenario APIs invoke native validation. `GeneratedTLCOracle.capture` and `TLCPropertyCheck.captureAll` own configured checker calls and results. | **a.** For every independently required route on a returned packet, produce its actual return at the check call, including a permitted diagnostic where applicable. A physical check-call coverage theorem is missing. | `SelectedCheckingUsesTheAuthoredMachine`, via `AllCheckingReturnsPreserved`. |
+| 42 `CheckingModeAdapters` | `MachineValidator.runWithIdentity` inspects callbacks and appends fresh identities, `LivenessChecker.fairComponents` and `RefinementChecker.check` examine graph results, and `GeneratedTLCOracle`/ `TLCPropertyCheck` decode TLC termination, properties, and traces. | **a.** Decode the actual raw return and its admissible mode. **b.** Bind an exhaustive receipt to this same return and prove input typing. **c.** Derive the indexed visit/failure sequence and its source origins, preserving order and coverage. **d.** Bind every selected invariant/reachability claim to its actual reached predicate call. **e.** Prove actual native callback rows, identity insertions and complete batches, or the configured TLC batch and edge receipt, including edges to known states. **f.** Classify report versus diagnostic and prove exact selected rows and justified verdict evidence, including replayable concrete witnesses and mode bounds. **g.** Derive that a diagnostic was encountered at the stated stage and is allowed to replace a report. Production adapter theorems must supply those facts. `Checking!NativeInspectionsSupplyTheCompletedEdgeRows` can turn bound native callbacks into complete edge rows. It still requires actual callback inputs and does not supply queue storage. | `TheMachineInputsSupplyTheExhaustedCheckingParent` and `Checking!SelectedRowsComposeForTheWholeProgram`, used by `SelectedCheckingUsesTheAuthoredMachine`. |

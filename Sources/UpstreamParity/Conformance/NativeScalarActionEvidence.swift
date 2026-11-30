@@ -128,6 +128,13 @@ private enum ActionCapture {
         }
     }
 
+    var nativeType: String {
+        switch self {
+        case .reference(let reference, _, _): reference.type
+        case .expression: nativeIntTypeTokens.joined()
+        }
+    }
+
     var nodeReadTokens: [[String]] {
         switch self {
         case .reference(_, _, let tokens): [tokens]
@@ -1315,7 +1322,7 @@ extension OrderedRHSPhysicalAction.Plan {
 }
 
 struct NativeConditionalArmOutput {
-    let captures: [(binder: BinderID?, plan: OrderedRHSPhysicalAction.Plan)]
+    let captures: [(binder: BinderID, type: CompiledValueType, plan: OrderedRHSPhysicalAction.Plan)]
     var capturePlans: [OrderedRHSPhysicalAction.Plan] { captures.map { $0.plan } }
     let writeOrder: [String]
     let writes: [String: TLAValue]
@@ -1326,20 +1333,35 @@ struct NativeConditionalArmOutput {
         try conditionalArmOperands(capturePlans, writeOrder: writeOrder, writes: writes, failureAppendSites: failureAppendSites)
     }
 
-    func integerTrace(count: Int) throws -> TLAValue {
+    func integerTrace(positions: [Int]) throws -> TLAValue {
         let invalid = InitialFailureEvidenceError.unsupportedGeneratedOutput
-        let output = try materialization(after: count)
-        let declarations = try self.captures.prefix(count).map { capture in
-            guard let binder = capture.binder else { throw invalid }
-            return TLAValue.int(binder.ordinal)
+        var rows: [ArithmeticCapturePlan] = []
+        var declarations: [TLAValue] = []
+        var integerPositions: [Int] = []
+        var integerSlots: [Int: Int] = [:]
+        var evaluation: [TLAValue] = []
+        var sites: [(compact: Int, physical: Int)] = []
+        for (offset, capture) in captures.enumerated() {
+            let plan = capture.plan
+            let position = offset + 1
+            if capture.type == .bool {
+                guard plan.kinds == [.string("literal")],
+                      let value = plan.literals.first, case .bool = value else { throw invalid }
+                evaluation.append(.record(["kind": .string("boolean"), "slot": .int(0), "value": value]))
+            } else {
+                rows.append(try plan.compactingCaptureReads(integerSlots, before: position))
+                declarations.append(.int(capture.binder.ordinal))
+                integerPositions.append(position)
+                let slot = rows.count
+                integerSlots[position] = slot
+                evaluation.append(.record(["kind": .string("integer"), "slot": .int(slot), "value": .bool(false)]))
+                if plan.kinds.contains(.string("add")) { sites.append((slot, position)) }
+            }
         }
-        let captures = capturePlans.prefix(count)
-        let sites = captures.enumerated().compactMap { index, plan in
-            plan.kinds.contains(.string("add")) ? index + 1 : nil
-        }
-        guard sites == failureAppendSites, sites.count == failureCalls.count else { throw invalid }
+        guard integerPositions.map({ $0 - 1 }) == positions,
+              sites.map(\.physical) == failureAppendSites, sites.count == failureCalls.count else { throw invalid }
         let callbacks = try zip(sites, failureCalls).map { site, call -> (TLAValue, TLAValue) in
-            guard call.before.count == site - 1 else { throw invalid }
+            guard call.before.count == site.physical - 1 else { throw invalid }
             // The visitor decoder already matched every callback local to its lexical capture.
             let before = call.before.enumerated().map { index, binding in
                 TLAValue.record(["binding": .int(binding.binding), "target": .int(binding.target), "slot": .int(index + 1)])
@@ -1348,27 +1370,16 @@ struct NativeConditionalArmOutput {
             case .arm(let ordinal): .int(ordinal)
             case .sharedPrefix: .tuple([])
             }
-            return (.int(site), .record(["action": .int(call.action), "branch": branch,
+            return (.int(site.compact), .record(["action": .int(call.action), "branch": branch,
                 "site": .int(call.site), "target": .int(call.target), "before": .tuple(before)]))
-        }
-        return .record(["declarations": .tuple(declarations), "captures": .tuple(captures.map { $0.integerRecord }),
-            "callbacks": .function(Dictionary(uniqueKeysWithValues: callbacks)),
-            "suffix": output.suffix, "writes": output.writes])
-    }
-
-    func materialization(after slot: Int) throws -> (suffix: TLAValue, writes: TLAValue) {
-        let invalid = InitialFailureEvidenceError.unsupportedGeneratedOutput
-        guard slot >= 0, slot <= capturePlans.count else { throw invalid }
-        let suffix = try capturePlans.dropFirst(slot).map { plan -> TLAValue in
-            guard plan.kinds == [.string("literal")], let value = plan.literals.first,
-                  case .bool = value else { throw invalid }
-            return value
         }
         let pending = try writeOrder.map { target -> TLAValue in
             guard let reference = writes[target] else { throw invalid }
             return .tuple([.string(target), reference])
         }
-        return (.tuple(suffix), .tuple(pending))
+        return .record(["declarations": .tuple(declarations), "captures": .tuple(rows.map { $0.integerRecord }),
+            "integerPositions": .tuple(integerPositions.map(TLAValue.int)), "evaluation": .tuple(evaluation),
+            "callbacks": .function(Dictionary(uniqueKeysWithValues: callbacks)), "writes": .tuple(pending)])
     }
 }
 
@@ -1566,7 +1577,17 @@ func nativeConditionalActionPlans(_ source: String, program: CompiledProgram, pr
             let columns = capture.columns
             let decoded = OrderedRHSPhysicalAction.Plan(kinds: columns.kinds, literals: columns.literals,
                 reads: try columns.reads.map(renamedRead), left: columns.left, right: columns.right)
-            return (bindersByLocal[Array(capture.declaredLocal.utf8)], decoded)
+            let binder = bindersByLocal[Array(capture.declaredLocal.utf8)]
+            let type: CompiledValueType
+            switch capture.nativeType {
+            case boolType: type = .bool
+            case nativeIntTypeTokens.joined(): type = .int
+            default: throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+            }
+            guard let binder, program.bindingTypes[binder] == type else {
+                throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+            }
+            return (binder, type, decoded)
         }
         return .init(captures: captures, writeOrder: order, writes: writes,
                      failureAppendSites: plan.failureAppendSites, failureCalls: plan.conditionalFailureCalls)
@@ -2389,13 +2410,14 @@ func conditionalNativeOutputProof(writeOrders: [[String]], nativeRows: TLAValue,
     let captureNames = planRows.map(\.names)
     let callbackPlanDefinitions = captureNames.flatMap { $0 }.map { ", " + $0 }.joined()
     let nativePlanCases = planRows.map(\.steps).joined(separator: "\n")
-    let suffixSteps = arms.map { arm in
+    let evaluationSteps = arms.map { arm in
         #"""
-            <2>suffix\#(arm). ConditionalNativeRows[\#(arm)].suffix = ConditionalSourceRows[\#(arm)].suffix
-                BY ONLY IsaM("simp") DEF ConditionalNativeRows, ConditionalSourceRows
+            <2>evaluation\#(arm). /\ ConditionalNativeRows[\#(arm)].evaluation = ConditionalSourceRows[\#(arm)].evaluation
+                              /\ ConditionalNativeRows[\#(arm)].integerPositions = ConditionalIntegerPositions[\#(arm)]
+                BY ONLY IsaM("simp") DEF ConditionalNativeRows, ConditionalSourceRows, ConditionalIntegerPositions
         """#
     }.joined(separator: "\n")
-    let suffixFacts = arms.map { "<2>suffix\($0)" }.joined(separator: ", ")
+    let evaluationFacts = arms.map { "<2>evaluation\($0)" }.joined(separator: ", ")
     let writeRoleSteps = zip(arms, writeOrders).map { arm, order in
         let renderedKeys = TLAValue.tuple(order.map(TLAValue.string))
         let keySet = "{\(order.map { String(describing: TLAValue.string($0)) }.joined(separator: ", "))}"
@@ -2444,13 +2466,16 @@ func conditionalNativeOutputProof(writeOrders: [[String]], nativeRows: TLAValue,
     let history = #"""
         LET arm == ConditionalNativeSelectedArm
             result == ConditionalNativeIntegerResult(arm)
-            calls == ConditionalNativeRows[arm].callbacks
+            row == ConditionalNativeRows[arm]
+            calls == row.callbacks
         IN IF ~recording \/ result.failure = <<>> THEN <<>>
            ELSE IF result.failure.site \notin DOMAIN calls THEN <<>>
            ELSE LET call == calls[result.failure.site]
+                    values == Arithmetic!MixedAssignmentPrefixValues(row.evaluation, result.completed,
+                                row.integerPositions[result.failure.site] - 1)
                     before == [i \in DOMAIN call.before |->
                         LET capture == call.before[i]
-                        IN [binding |-> capture.binding, target |-> capture.target, value |-> result.completed[capture.slot]]]
+                        IN [binding |-> capture.binding, target |-> capture.target, value |-> values[capture.slot]]]
                 IN <<[source |-> ConditionalEntry, action |-> call.action, branch |-> call.branch, site |-> call.site,
                       target |-> call.target, payload |-> result.failure.payload, before |-> before]>>
     """#
@@ -2494,7 +2519,7 @@ func conditionalNativeOutputProof(writeOrders: [[String]], nativeRows: TLAValue,
 
     ConditionalMerge == INSTANCE NativePendingWriteFold WITH Vars <- ConditionalStateKeys, Values <- ConditionalIntValues \cup BOOLEAN, ActionLabels <- {ConditionalActionOrdinal}, FailureValues <- {}, NoFailure <- <<>>
     ConditionalNativeCompleted(arm) ==
-        ConditionalNativeIntegerResult(arm).completed \o ConditionalNativeRows[arm].suffix
+        ConditionalEvaluationValues(ConditionalNativeRows[arm].evaluation, ConditionalNativeIntegerResult(arm).completed)
     ConditionalNativeWrites(arm) ==
         LET raw == ConditionalNativeRows[arm].writes
             completed == ConditionalNativeCompleted(arm)
@@ -2505,7 +2530,7 @@ func conditionalNativeOutputProof(writeOrders: [[String]], nativeRows: TLAValue,
     ConditionalSourceSuccessor(arm, terminal) ==
         LET row == ConditionalSourceRows[arm]
         IN Arithmetic!CopyMaterializedState(ConditionalStateKeys, ConditionalStateBefore,
-                terminal.completed \o row.suffix, row.finalRoutes)
+                ConditionalEvaluationValues(row.evaluation, terminal.completed), row.finalRoutes)
     LOCAL ConditionalNativeMaterializes(arm, after) ==
         /\ after = [key \in ConditionalStateKeys |-> after[key]]
         /\ ConditionalMerge!NativePendingMergesEmit(ConditionalStateKeys, ConditionalStateBefore, after,
@@ -2521,8 +2546,8 @@ func conditionalNativeOutputProof(writeOrders: [[String]], nativeRows: TLAValue,
     """#
     let nativeGateFact = sharedPrefix ? "<1>nativePrefixPass, " : ""
     let queueGateFacts = sharedPrefix ? nativeGateFact + "<1>prefixPass, " : ""
-    let callbackBranch = sharedPrefix ? "(IF site <= ConditionalSharedCount THEN <<>> ELSE arm - 1)" : "arm - 1"
-    let callbackCountDefinition = sharedPrefix ? ", ConditionalSharedCount" : ""
+    let callbackBranch = sharedPrefix ? "(IF position <= ConditionalSharedPhysicalCount THEN <<>> ELSE arm - 1)" : "arm - 1"
+    let callbackCountDefinition = sharedPrefix ? ", ConditionalSharedPhysicalCount" : ""
     let afterSharedFailure = sharedPrefix
         ? "\n           /\\ (ConditionalSharedTerminal.failure = <<>> => ConditionalSharedCount < terminal.failure.site)" : ""
     let afterSharedFailureGoal = sharedPrefix
@@ -2602,6 +2627,11 @@ func conditionalNativeOutputProof(writeOrders: [[String]], nativeRows: TLAValue,
             <3>. QED BY ONLY (arm \in ConditionalArms), <1>nativePlans, <1>integerRows, <3>physical, SMT
                 DEF plan, raw, rows
         <2>. QED BY ONLY <2>result, <2>count DEF ConditionalNativeIntegerResult, ConditionalIntegerTerminal, plan, rows, history
+    <1>nativeEvaluation. \A arm \in ConditionalArms :
+        /\ ConditionalNativeRows[arm].evaluation = ConditionalSourceRows[arm].evaluation
+        /\ ConditionalNativeRows[arm].integerPositions = ConditionalIntegerPositions[arm]
+    \#(evaluationSteps)
+        <2>. QED BY ONLY <1>shape, \#(evaluationFacts), SMT
     <1>nativeCallbacks. \A arm \in ConditionalArms :
         LET calls == ConditionalNativeRows[arm].callbacks
             plans == ConditionalNativeRows[arm].captures
@@ -2609,15 +2639,16 @@ func conditionalNativeOutputProof(writeOrders: [[String]], nativeRows: TLAValue,
         IN /\ DOMAIN calls = {site \in DOMAIN plans : \E n \in 1..plans[site].count : plans[site].kinds[n] = "add"}
            /\ \A site \in DOMAIN calls :
                   LET call == calls[site]
+                      position == ConditionalIntegerPosition(arm, site)
                   IN /\ call.action = ConditionalActionOrdinal /\ call.branch = \#(callbackBranch)
-                     /\ call.site = targets[site].binding /\ call.target = targets[site].field
-                     /\ DOMAIN call.before = 1..(site - 1)
+                     /\ call.site = targets[position].binding /\ call.target = targets[position].field
+                     /\ DOMAIN call.before = 1..(position - 1)
                      /\ \A i \in DOMAIN call.before :
                             /\ call.before[i].binding = targets[i].binding
                             /\ call.before[i].target = targets[i].field
                             /\ call.before[i].slot = i
         BY ONLY <1>shape, IsaM("simp"), SMT
-            DEF ConditionalNativeRows, ConditionalAssignmentOrigins, ConditionalSourceRows, ConditionalActionOrdinal\#(callbackCountDefinition)\#(callbackPlanDefinitions)
+            DEF ConditionalNativeRows, ConditionalAssignmentOrigins, ConditionalSourceRows, ConditionalIntegerPosition, ConditionalIntegerPositions, ConditionalActionOrdinal\#(callbackCountDefinition)\#(callbackPlanDefinitions)
     <1>integerFailureSites. \A arm \in ConditionalArms :
         LET terminal == ConditionalIntegerTerminal(arm)
         IN terminal.failure # <<>> =>
@@ -2672,6 +2703,7 @@ func conditionalNativeOutputProof(writeOrders: [[String]], nativeRows: TLAValue,
                 DEF arm, terminal, result, ConditionalNativeHistory, ConditionalOrderedFailure, Arithmetic!NativeAssignmentPrefix
         <2>failure. CASE terminal.failure # <<>>
             <3>. DEFINE slot == terminal.failure.site
+                        position == ConditionalIntegerPosition(arm, slot)
                         call == calls[slot]
             <3>site. /\ slot \in DOMAIN calls
                       /\ DOMAIN terminal.completed = 1..(slot - 1)
@@ -2682,26 +2714,36 @@ func conditionalNativeOutputProof(writeOrders: [[String]], nativeRows: TLAValue,
                 BY ONLY <2>failure, <2>replay, <1>selector, <1>integerFailureSites, \#(callbackSiteFact)SMT
                     DEF arm, terminal, result, calls, slot, Arithmetic!NativeAssignmentPrefix
             <3>metadata. /\ call.action = ConditionalActionOrdinal /\ call.branch = arm - 1
-                          /\ call.site = origins[slot].binding /\ call.target = origins[slot].field
-                          /\ DOMAIN call.before = DOMAIN terminal.completed
-                          /\ \A i \in DOMAIN terminal.completed :
+                          /\ call.site = origins[position].binding /\ call.target = origins[position].field
+                          /\ DOMAIN call.before = 1..(position - 1)
+                          /\ \A i \in DOMAIN call.before :
                                  /\ call.before[i].binding = origins[i].binding
                                  /\ call.before[i].target = origins[i].field
                                  /\ call.before[i].slot = i
-                BY ONLY <1>selector, <3>site, <1>nativeCallbacks, SMT DEF arm, calls, call, origins
-            <3>. QED BY ONLY <3>site, <3>metadata, <1>selected, \#(nativeGateFact)SMT
+                BY ONLY <1>selector, <3>site, <1>nativeCallbacks, SMT DEF arm, calls, call, origins, position
+            <3>prefix. LET row == ConditionalNativeRows[arm]
+                           values == Arithmetic!MixedAssignmentPrefixValues(row.evaluation, result.completed, position - 1)
+                       IN /\ DOMAIN values = DOMAIN call.before
+                          /\ \A i \in DOMAIN call.before : row.evaluation[i].kind = "integer" =>
+                                 row.evaluation[i].slot \in DOMAIN result.completed
+                <4>input. /\ Arithmetic!MixedAssignmentOrder(ConditionalNativeRows[arm].evaluation,
+                                            ConditionalNativeRows[arm].integerPositions)
+                           /\ slot \in DOMAIN ConditionalNativeRows[arm].integerPositions
+                    BY ONLY <3>site, <1>selector, <1>mixedOrder, <1>nativeEvaluation, SMT
+                        DEF arm, calls, position, ConditionalIntegerPosition
+                <4>. QED BY ONLY <4>input, <3>site, <3>metadata,
+                    Arithmetic!PrecedingMixedOccurrencesUseOnlyCompletedIntegers, SMT DEF position, ConditionalIntegerPosition
+            <3>. QED BY ONLY <3>site, <3>metadata, <3>prefix, <1>selector, <1>nativeEvaluation, <1>selected, \#(nativeGateFact)SMT
                 DEF arm, terminal, result, call, calls, origins, slot, ConditionalNativeHistory,
-                    ConditionalOrderedFailure, ConditionalLabeledFailure, ConditionalFailurePrefix
+                    ConditionalOrderedFailure, ConditionalLabeledFailure, ConditionalFailurePrefix, position,
+                    ConditionalIntegerPosition, Arithmetic!MixedAssignmentFailurePrefix
         <2>. QED BY ONLY <2>success, <2>failure, SMT
     """#
     let materializationInventory = #"""
-    <1>nativeSuffix. \A arm \in ConditionalArms :
-        ConditionalNativeRows[arm].suffix = ConditionalSourceRows[arm].suffix
-    \#(suffixSteps)
-        <2>. QED BY ONLY <1>shape, \#(suffixFacts), SMT
     <1>nativeCompleted. \A arm \in ConditionalArms :
-        ConditionalNativeCompleted(arm) = ConditionalIntegerTerminal(arm).completed \o ConditionalSourceRows[arm].suffix
-        BY ONLY <1>nativeReplay, <1>nativeSuffix, SMT DEF ConditionalNativeCompleted, Arithmetic!NativeAssignmentPrefix
+        ConditionalNativeCompleted(arm) = ConditionalEvaluationValues(
+            ConditionalSourceRows[arm].evaluation, ConditionalIntegerTerminal(arm).completed)
+        BY ONLY <1>nativeReplay, <1>nativeEvaluation, SMT DEF ConditionalNativeCompleted, Arithmetic!NativeAssignmentPrefix
     <1>nativeWriteRoles. \A arm \in ConditionalArms :
         LET raw == ConditionalNativeRows[arm].writes
             routes == ConditionalSourceRows[arm].finalRoutes
@@ -2806,16 +2848,16 @@ func conditionalNativeOutputProof(writeOrders: [[String]], nativeRows: TLAValue,
 /// Bind the preselection observation to the independently decoded TLA probes
 /// and the single native visitor path ending at the selector.
 func conditionalSharedFailureProof(
-    native: NativeConditionalActionOutput, sharedCount: Int, guardNames: [String],
+    native: NativeConditionalActionOutput, physicalCount: Int, integerPositions: [Int], guardNames: [String],
     overflow: (aggregate: String, evaluationCheck: String)?, actionName: String, tableDefinitions: [String]
 ) throws -> (planDefinitions: String, collectorDefinitions: String, observationDefinition: String,
              inventorySteps: String, failureSteps: String) {
-    guard sharedCount > 0, native.sharedPrefix.capturePlans.count == sharedCount,
+    guard physicalCount > 0, native.sharedPrefix.capturePlans.count == physicalCount,
           (overflow == nil) == guardNames.isEmpty,
           overflow != nil || native.sharedPrefix.failureAppendSites.isEmpty else {
         throw InitialFailureEvidenceError.unsupportedGeneratedOutput
     }
-    let trace = try native.sharedPrefix.integerTrace(count: sharedCount)
+    let trace = try native.sharedPrefix.integerTrace(positions: integerPositions)
     let tables = (["ConditionalSharedTable"] + tableDefinitions).joined(separator: ", ")
     let planDefinitions = #"""
     ConditionalNativeSharedPlan == \#(trace)
@@ -2826,12 +2868,10 @@ func conditionalSharedFailureProof(
     let collectorDefinitions = #"""
     ConditionalSharedEvent(terminal) ==
         IF terminal.failure = <<>> THEN <<>>
-        ELSE LET origin == ConditionalSharedOrigins[terminal.failure.site]
-                 completed == terminal.completed
-                 before == [i \in DOMAIN completed |-> [
-                     binding |-> ConditionalSharedOrigins[i].binding,
-                     target |-> ConditionalSharedOrigins[i].field,
-                     value |-> completed[i]]]
+        ELSE LET slot == terminal.failure.site
+                 origin == ConditionalSharedOrigins[ConditionalSharedIntegerPositions[slot]]
+                 before == Arithmetic!MixedAssignmentFailurePrefix(ConditionalSharedEvaluation,
+                     ConditionalSharedIntegerPositions, ConditionalSharedOrigins, slot, terminal.completed)
              IN <<[source |-> ConditionalEntry, action |-> ConditionalActionOrdinal, branch |-> <<>>,
                    site |-> origin.binding, target |-> origin.field, payload |-> terminal.failure.payload, before |-> before]>>
     ConditionalNativeSharedHistory(recording) ==
@@ -2839,10 +2879,14 @@ func conditionalSharedFailureProof(
             calls == ConditionalNativeSharedPlan.callbacks
         IN IF ~recording \/ result.failure = <<>> THEN <<>>
            ELSE IF result.failure.site \notin DOMAIN calls THEN <<>>
-           ELSE LET call == calls[result.failure.site]
+           ELSE LET slot == result.failure.site
+                    call == calls[slot]
+                    row == ConditionalNativeSharedPlan
+                    values == Arithmetic!MixedAssignmentPrefixValues(row.evaluation, result.completed,
+                        row.integerPositions[slot] - 1)
                     before == [i \in DOMAIN call.before |-> [
                         binding |-> call.before[i].binding, target |-> call.before[i].target,
-                        value |-> result.completed[call.before[i].slot]]]
+                        value |-> values[call.before[i].slot]]]
                 IN <<[source |-> ConditionalEntry, action |-> call.action, branch |-> call.branch,
                       site |-> call.site, target |-> call.target, payload |-> result.failure.payload, before |-> before]>>
     ConditionalNativeSharedVisitorOutput ==
@@ -2858,21 +2902,28 @@ func conditionalSharedFailureProof(
             ConditionalSharedTerminal, ConditionalNativeSharedResult
     <1>nativePrefixReach. ConditionalSharedTerminal.failure = <<>> => ConditionalNativeAfterSharedPrefix
         BY ONLY <1>sharedNativeReplay, SMT DEF ConditionalNativeAfterSharedPrefix, Arithmetic!NativeAssignmentPrefix
+    <1>sharedNativeEvaluation.
+        /\ ConditionalNativeSharedPlan.evaluation = ConditionalSharedEvaluation
+        /\ ConditionalNativeSharedPlan.integerPositions = ConditionalSharedIntegerPositions
+        BY ONLY IsaM("simp"), SMT DEF ConditionalNativeSharedPlan, ConditionalSharedEvaluation,
+            ConditionalSharedIntegerPositions
     <1>sharedNativeCallbacks.
         LET calls == ConditionalNativeSharedPlan.callbacks
             plans == ConditionalNativeSharedPlan.captures
         IN /\ DOMAIN calls = {slot \in DOMAIN plans : \E node \in 1..plans[slot].count : plans[slot].kinds[node] = "add"}
            /\ \A slot \in DOMAIN calls :
                  LET call == calls[slot]
+                     position == ConditionalSharedIntegerPositions[slot]
                  IN /\ call.action = ConditionalActionOrdinal /\ call.branch = <<>>
-                    /\ call.site = ConditionalSharedOrigins[slot].binding
-                    /\ call.target = ConditionalSharedOrigins[slot].field
-                    /\ DOMAIN call.before = 1..(slot - 1)
+                    /\ call.site = ConditionalSharedOrigins[position].binding
+                    /\ call.target = ConditionalSharedOrigins[position].field
+                    /\ DOMAIN call.before = 1..(position - 1)
                     /\ \A i \in DOMAIN call.before :
                            /\ call.before[i].binding = ConditionalSharedOrigins[i].binding
                            /\ call.before[i].target = ConditionalSharedOrigins[i].field
                            /\ call.before[i].slot = i
-        BY ONLY IsaM("simp"), SMT DEF ConditionalNativeSharedPlan, ConditionalSharedOrigins, ConditionalActionOrdinal
+        BY ONLY IsaM("simp"), SMT DEF ConditionalNativeSharedPlan, ConditionalSharedOrigins,
+            ConditionalSharedIntegerPositions, ConditionalActionOrdinal
     """#
     guard let overflow else {
         let failureSteps = #"""
@@ -2890,6 +2941,9 @@ func conditionalSharedFailureProof(
     ConditionalSharedFailureObservations ==
         /\ ConditionalSharedTerminal.failure # <<>>
         /\ ConditionalNativeSharedResult.failure # <<>>
+        /\ Arithmetic!MixedAssignmentFailureMeaning(ConditionalSharedRows, ConditionalSharedRun,
+                ConditionalSharedEvaluation, ConditionalSharedIntegerPositions,
+                ConditionalSharedOrigins, ConditionalSharedCount)
         /\ ActualConditionalHistory = ConditionalSharedEvent(ConditionalSharedTerminal)
         /\ ConditionalNativeHistory(TRUE) = ConditionalSharedEvent(ConditionalSharedTerminal)
         /\ ConditionalNativeHistory(FALSE) = <<>>
@@ -2932,12 +2986,18 @@ func conditionalSharedFailureProof(
             BY ONLY <2>first, <2>node, <2>reached, <1>probeInventory, SMT DEF raw, count
         <2>fires. ConditionalProbeGuards[p]
             BY ONLY <2>chosen, <2>node, <1>probeReach, SMT DEF raw, count
+        <2>meaning. Arithmetic!MixedAssignmentFailureMeaning(rows, ConditionalSharedRun,
+                          ConditionalSharedEvaluation, ConditionalSharedIntegerPositions, ConditionalSharedOrigins, count)
+            BY ONLY <1>sharedRows, <1>sharedRun, <1>sharedMixedOrder, <1>integerEntry,
+                (terminal.failure # <<>>), Arithmetic!MixedAssignmentHistoryLiftsTheExactFirstFailurePrefix,
+                SMT DEF terminal, rows, count, ConditionalSharedTerminal
         <2>eventData. /\ ConditionalProbePayloads[p] = terminal.failure.payload
-                      /\ ConditionalProbeBefore[p] = ConditionalProbeFailurePrefix(<<>>, terminal.completed)
+                      /\ ConditionalProbeBefore[p] = ConditionalProbeFailurePrefix(<<>>, slot, terminal.completed)
             BY ONLY <2>chosen, <2>fires, <2>reached, <1>probeValues, SMT DEF rows, raw
         <2>history. ActualConditionalHistory = ConditionalSharedEvent(terminal)
             BY ONLY <2>chosen, <2>fires, <2>eventData, <2>reached, <1>probeOne, (terminal.failure # <<>>), SMT
-                DEF ConditionalExportedProbe, ConditionalSharedEvent, ConditionalProbeFailurePrefix
+                DEF ConditionalExportedProbe, ConditionalSharedEvent, ConditionalProbeFailurePrefix,
+                    ConditionalProbeAssignmentPosition, ConditionalProbeOrigins, ConditionalSharedOrigins, ConditionalSharedIntegerPositions
         <2>checking. ~ConditionalSelectedEvaluationCheck
             BY ONLY <2>chosen, <2>fires, SMT DEF ConditionalSelectedEvaluationCheck, \#(guardDefinitions)
         <2>physicalDisabled. ~ConditionalPhysicalStep
@@ -2956,9 +3016,10 @@ func conditionalSharedFailureProof(
                    /\ ConditionalNativeSharedHistory(FALSE) = <<>>
                    /\ ConditionalNativeSharedVisitorOutput =
                           [callbacks |-> <<>>, reasons |-> <<terminal.failure.payload>>]
-            BY ONLY <2>caught, <2>reached, <1>sharedNativeCallbacks, (terminal.failure # <<>>), SMT DEF
-                calls, result, ConditionalSharedEvent, ConditionalNativeSharedHistory, ConditionalNativeSharedVisitorOutput
-        <2>. QED BY ONLY <2>caught, <2>history, <2>failed, <2>checking, <2>physicalDisabled, <2>disabled, <2>native,
+            BY ONLY <2>caught, <2>reached, <1>sharedNativeCallbacks, <1>sharedNativeEvaluation, (terminal.failure # <<>>), SMT DEF
+                calls, result, ConditionalSharedEvent, ConditionalNativeSharedHistory, ConditionalNativeSharedVisitorOutput,
+                Arithmetic!MixedAssignmentFailurePrefix
+        <2>. QED BY ONLY <2>caught, <2>meaning, <2>history, <2>failed, <2>checking, <2>physicalDisabled, <2>disabled, <2>native,
             (terminal.failure # <<>>), SMT DEF terminal, result, raw, count, ConditionalSharedFailureObservations,
             ConditionalNativeAfterSharedPrefix, ConditionalNativeStep, ConditionalNativeHistory, ConditionalNativeVisitorOutput,
             ConditionalCertifiedVisitorOutput

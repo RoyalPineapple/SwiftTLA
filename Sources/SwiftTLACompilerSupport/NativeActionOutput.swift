@@ -185,7 +185,8 @@ private func nativeAlternativeFailureRecordingSource(regions: [AlternativeFailur
         return prefix + "site: \(site.ordinal), target: \(region.bindings[position].target.ordinal), "
             + "before: [\(before.joined(separator: ", "))], reason: failure)"
     }
-    if let region = regions.first, let position = region.sharedIndex(of: site) {
+    if let region = regions.first(where: { $0.sharedIndex(of: site) != nil }),
+       let position = region.sharedIndex(of: site) {
         return recording(in: region, at: position,
             prefix: "SwiftTLA._recordNativeSharedPrefixFailure(&context, action: \(action), ")
     }

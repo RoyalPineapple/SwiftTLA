@@ -58,8 +58,8 @@ struct GeneratedAtomicUpdateProofTests {
             .filter { $0.tokenKind != .endOfFile }.map(\.text)
         let originalArm = try nativeConditionalActionPlans(original, program: program, predicate: predicate).ifTrue
         let changedArm = try nativeConditionalActionPlans(changed, program: program, predicate: predicate).ifTrue
-        guard case .record(let originalTrace) = try originalArm.integerTrace(count: 3),
-              case .record(let changedTrace) = try changedArm.integerTrace(count: 3) else {
+        guard case .record(let originalTrace) = try originalArm.integerTrace(positions: [0, 1, 2]),
+              case .record(let changedTrace) = try changedArm.integerTrace(positions: [0, 1, 2]) else {
             Issue.record("Expected decoded native assignment histories")
             return
         }
@@ -83,7 +83,7 @@ struct GeneratedAtomicUpdateProofTests {
         }
     }
 
-    @Test("A shared conditional write feeds the selector and can fail before selection")
+    @Test("A shared Boolean survives overflow before conditional selection")
     func sharedConditionalWriteSelectsOrStops() throws {
         let owner = packageRoot().appendingPathComponent(
             "Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift")
@@ -104,11 +104,6 @@ struct GeneratedAtomicUpdateProofTests {
                 \(field)
                 let increment = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(-2, 0, 9223372036854775807))
                 """)
-            .replacingOccurrences(of: prefix, with: """
-                Assign(right, to: 3)
-                Assign(left, to: left + increment)
-                \(prefix)
-                """)
             .replacingOccurrences(of: trueWrite, with: """
                 Assign(right, to: 9223372036854775807 + right)
                 \(trueWrite)
@@ -117,6 +112,12 @@ struct GeneratedAtomicUpdateProofTests {
                 Assign(right, to: 4)
                 Assign(right, to: right)
                 \(falseWrite)
+                """)
+            .replacingOccurrences(of: prefix, with: """
+                Assign(selected, to: true)
+                Assign(right, to: 3)
+                Assign(left, to: left + increment)
+                \(prefix)
                 """)
         let declaration = try #require(Parser.parse(source: variant).statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
@@ -132,6 +133,15 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(history.components(separatedBy: "branch |-> <<>>").count == 2)
         #expect(history.components(separatedBy: "branch |-> 0").count == 2)
         #expect(!history.contains("branch |-> 1"))
+
+        let physical = try #require(OrderedRHSPhysicalAction.decodeConditional(in: module.renderedModuleSource,
+            action: action, program: program, retainingDefinitions: true))
+        let events = try #require(physical.overflowProbes(in: module, actionOrdinal: action.id.ordinal,
+            namedHistory: "__SwiftTLAActionFailureHistory\(action.id.ordinal)",
+            regions: action.body.orderedAlternativeFailureRegions, program: program))
+        #expect(events.sites.map(\.owner) == [.sharedPrefix, .arm(0)])
+        #expect(events.sites.map(\.row) == [3, 4])
+        #expect(physical.sharedCaptures.first?.plan.literals == [.bool(true)])
 
         let client = try runExternalGeneratedConsumer(variant + #"""
 
@@ -163,8 +173,8 @@ struct GeneratedAtomicUpdateProofTests {
                           failure.action == 0, failure.reason == reason, failure.location == expectedLocation,
                           failure.target == (prefix ? 0 : 1),
                           failure.before.map(\.binding).elementsEqual((failure.site - failure.before.count)..<failure.site),
-                          failure.before.map(\.target) == (prefix ? [1] : [1, 0]),
-                          failure.before.map(\.value) == (prefix ? [.int(3)] : [.int(3), .int(2)])
+                          failure.before.map(\.target) == (prefix ? [2, 1] : [2, 1, 0]),
+                          failure.before.map(\.value) == (prefix ? [.bool(true), .int(3)] : [.bool(true), .int(3), .int(2)])
                     else { fatalError("Unexpected local failure observation") }
                     do {
                         try attempted.send(.choose)
@@ -250,6 +260,136 @@ struct GeneratedAtomicUpdateProofTests {
         }
     }
 
+    @Test("Nested alternatives retain both reached failures with their own mixed prefixes")
+    func nestedAlternativesKeepSeparateFailureHistories() throws {
+        let fixture = packageRoot().appendingPathComponent(
+            "Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift")
+        let original = try String(contentsOf: fixture, encoding: .utf8)
+        let model = "GeneratedNestedAlternativeOverflowModel"
+        let firstWrite = "Assign(selected, to: true)"
+        try #require(original.components(separatedBy: firstWrite).count == 2)
+        let selected = "let selected = scope.sharedVar(initial: false)"
+        try #require(original.components(separatedBy: selected).count == 2)
+        let authored = original
+            .replacingOccurrences(of: "GeneratedScalarConditionalProofModel", with: model)
+            .replacingOccurrences(of: "initiallyIn: SetExpr<Int>.literal(2, 4)", with: "initial: 2")
+            .replacingOccurrences(of: selected, with: selected + "\n            let increment = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(1, 2))")
+            .replacingOccurrences(of: firstWrite, with: """
+                Either {
+                    Assign(selected, to: true)
+                    Assign(left, to: 7)
+                    When(increment == 1)
+                    Assign(right, to: 9223372036854775807 + increment)
+                } or: {
+                    Assign(left, to: 9)
+                    Assign(selected, to: false)
+                    When(increment == 1)
+                    Assign(right, to: 9223372036854775807 + increment)
+                }
+                """)
+        let declaration = try #require(Parser.parse(source: authored).statements.compactMap {
+            $0.item.as(StructDeclSyntax.self)
+        }.first)
+        let compilation = try TLASpecVerifier.parseAndVerify(declaration)
+        let program = compilation.program
+        let rendered = try program.renderModule()
+        let action = try #require(program.behavior.actions.first)
+        let name = "__SwiftTLAActionFailureHistory\(action.id.ordinal)"
+        let module = rendered.renderedModuleSource
+        let history = String(try #require(module.split(separator: "\n").first { $0.hasPrefix(name + " == ") }))
+        #expect(history.components(separatedBy: "[source |-> ").count == 3)
+
+        let run = try runExternalGeneratedConsumer(authored + #"""
+
+        @main struct ObserveNestedAlternatives {
+            static func main() throws {
+                let machines = try GeneratedNestedAlternativeOverflowModel.initialMachines()
+                guard let machine = machines.first(where: { $0.state.increment == 1 }),
+                      let disabled = machines.first(where: { $0.state.increment == 2 })
+                else { fatalError("Missing initial states") }
+                let suppressed = try MachineValidator.run(initialMachines: [disabled], maximumStates: 1,
+                    checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
+                guard suppressed.edges == 0, suppressed.completion == .exhausted,
+                      (suppressed.orderedActionFailureHistory ?? []).isEmpty
+                else { fatalError("False guard evaluated a suffix") }
+                let reason = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
+                var reasons: [NativeMachineEvaluationError] = []
+                let outcome = try MachineValidator.run(initialMachines: [machine], maximumStates: 1,
+                    checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { event in
+                    if case .evaluationFailure(_, .choose, let failure) = event { reasons.append(failure) }
+                }
+                guard outcome.edges == 0, outcome.completion == .evaluationFailure(reason),
+                      reasons == [reason, reason],
+                      let rows = outcome.orderedActionFailureHistory, rows.count == 2
+                else { fatalError("Expected two reached failures and no successor") }
+                let first = rows[0].failure, second = rows[1].failure
+                guard case .arm(let firstArm) = first.location, case .arm(let secondArm) = second.location,
+                      firstArm != secondArm, first.site != second.site,
+                      first.target == 1, second.target == 1,
+                      first.before.map(\.target) == [2, 0], second.before.map(\.target) == [0, 2],
+                      first.before.map(\.value) == [.bool(true), .int(7)],
+                      second.before.map(\.value) == [.int(9), .bool(false)],
+                      Set((first.before + second.before).map(\.binding) + [first.site, second.site]).count == 6,
+                      first.reason == reason, second.reason == reason
+                else { fatalError("Nested failures lost their scoped typed prefixes") }
+                var attempted = machine
+                do {
+                    try attempted.send(.choose)
+                    fatalError("A failed action returned a successor")
+                } catch let failure as NativeMachineEvaluationError {
+                    guard failure == reason, attempted.state == machine.state
+                    else { fatalError("Public send lost the first error or changed the state") }
+                }
+                for (arm, event) in [(firstArm, first), (secondArm, second)] {
+                    print([arm, event.site] + event.before.map(\.binding))
+                }
+            }
+        }
+        """#)
+        try #require(run.status == 0, Comment(rawValue: run.output))
+        let identities = run.output.split(separator: "\n").map { line in
+            line.split { !$0.isNumber }.compactMap { Int($0) }
+        }
+        try #require(identities.count == 2 && identities.allSatisfy { $0.count == 4 })
+        for row in identities {
+            #expect(history.contains("branch |-> \(row[0]), site |-> \(row[1]),"))
+        }
+        let increment = try #require(program.layout.variables.first { $0.declaration.name == "increment" }).formalName
+        let check = #"""
+        NestedFailureRows(history) ==
+               /\ Len(history) = 2
+               /\ __SwiftTLAOverflowFailure0
+               /\ ~__SwiftTLAOverflowFailure0_1
+               /\ history[1].branch = \#(identities[0][0])
+               /\ history[2].branch = \#(identities[1][0])
+               /\ history[1].site = \#(identities[0][1])
+               /\ history[2].site = \#(identities[1][1])
+               /\ \A i \in 1..2 :
+                      /\ history[i].action = 0 /\ history[i].target = 1
+                      /\ history[i].payload = <<"integerOverflow", "addition", <<9223372036854775807, 1>>>>
+               /\ history[1].before = <<[binding |-> \#(identities[0][2]), target |-> 2, value |-> TRUE],
+                                         [binding |-> \#(identities[0][3]), target |-> 0, value |-> 7]>>
+               /\ history[2].before = <<[binding |-> \#(identities[1][2]), target |-> 0, value |-> 9],
+                                         [binding |-> \#(identities[1][3]), target |-> 2, value |-> FALSE]>>
+
+        NestedFailureRegression ==
+            LET history == \#(name)
+            IN /\ ~ENABLED Next
+               /\ IF \#(increment) = 2
+                   THEN /\ history = <<>>
+                        /\ ~__SwiftTLAOverflowFailure0
+                        /\ ~__SwiftTLAOverflowFailure0_1
+                   ELSE NestedFailureRows(history)
+
+        """#
+        let end = try #require(module.range(of: "\n====", options: .backwards))
+        var configuredModule = module
+        configuredModule.insert(contentsOf: "\n" + check + "\n", at: end.lowerBound)
+        let cfg = "INIT Init\nNEXT Next\nINVARIANT NestedFailureRegression\nCHECK_DEADLOCK FALSE\n"
+        Attachment.record(Array(configuredModule.utf8), named: "\(model).tla")
+        Attachment.record(Array(cfg.utf8), named: "\(model).cfg")
+    }
+
     @Test("Conditional overflow records the first failing addition and its preceding writes")
     func conditionalOverflowKeepsTheSelectedArmHistory() throws {
         let owner = packageRoot().appendingPathComponent(
@@ -275,11 +415,8 @@ struct GeneratedAtomicUpdateProofTests {
         ] {
             let finalWrite = "Assign(selected, to: \(flag))"
             try #require(authored.components(separatedBy: finalWrite).count == 2)
-            let writes = prefix + [
-                "Assign(\(local), to: 9223372036854775807)",
-                "Assign(\(target), to: \(expression))",
-                finalWrite,
-            ]
+            let arithmetic = ["Assign(\(local), to: 9223372036854775807)", "Assign(\(target), to: \(expression))"]
+            let writes = flag == "true" ? prefix + [finalWrite] + arithmetic : prefix + arithmetic + [finalWrite]
             authored = authored.replacingOccurrences(of: finalWrite, with: writes.joined(separator: "\n                    "))
         }
         let declaration = try #require(Parser.parse(source: authored).statements.compactMap {
@@ -325,8 +462,11 @@ struct GeneratedAtomicUpdateProofTests {
                         let f = event.failure
                         guard case .arm(let branch) = f.location else { fatalError("Expected a reached arm") }
                         let before = f.before.map { binding in
-                            guard case .int(let value) = binding.value else { fatalError("Expected an integer write") }
-                            return "\(binding.target)=\(value)"
+                            switch binding.value {
+                            case .int(let value): return "\(binding.target)=\(value)"
+                            case .bool(let value): return "\(binding.target)=\(value)"
+                            default: fatalError("Unexpected preceding write")
+                            }
                         }.joined(separator: ",")
                         let bindings = f.before.map(\.binding)
                         let orderedBindings = f.site >= bindings.count && bindings.elementsEqual((f.site - bindings.count)..<f.site)
@@ -351,7 +491,7 @@ struct GeneratedAtomicUpdateProofTests {
             "success true",
             "send overflow true",
             "entry 2 increment 1 edges 0 overflow true",
-            "branch 0 target 1 before 0=13,0=\(Int.max) ordered true reason true",
+            "branch 0 target 1 before 0=13,2=true,0=\(Int.max) ordered true reason true",
             "send overflow true",
             "entry 4 increment 0 edges 0 overflow true",
             "branch 1 target 0 before 1=\(Int.max),0=17,1=\(Int.max) ordered true reason true",

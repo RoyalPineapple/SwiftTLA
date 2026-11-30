@@ -72,6 +72,7 @@ package struct AlternativeFailureRegion {
     fileprivate typealias Binding = (binder: BinderID, target: VariableID)
 
     package let armOrdinal: Int
+    fileprivate var observesWholeAction = false
     fileprivate let body: CompiledActionExpr
     package let sharedBindingCount: Int
     fileprivate let selector: CompiledExpression?
@@ -89,19 +90,23 @@ package struct AlternativeFailureRegion {
 
 package extension CompiledActionExpr {
     var orderedAlternativeFailureRegions: [AlternativeFailureRegion] {
-        alternativeFailureRegions()
+        let flat = alternativeFailureRegions()
+        return flat.isEmpty ? nestedAlternativeFailureRegions(counter: nil) : flat
     }
 
     func orderedAlternativeFailureRegions(afterControlGuardOf counter: VariableID?) -> [AlternativeFailureRegion] {
         guard let counter,
               case .and(.guard_(let entry), let choice) = self,
-              case .ifElse = choice,
               entry.operation == .equal, entry.children.count == 2,
               entry.children[0].operation == .stateVariable(counter),
               case .controlLocation = entry.children[1].operation else {
             return orderedAlternativeFailureRegions
         }
-        return choice.alternativeFailureRegions(entryGuard: entry, counter: counter)
+        if case .ifElse = choice {
+            let flat = choice.alternativeFailureRegions(entryGuard: entry, counter: counter)
+            if !flat.isEmpty { return flat }
+        }
+        return choice.nestedAlternativeFailureRegions(counter: counter)
     }
 
     private func alternativeFailureRegions(entryGuard: CompiledExpression? = nil, counter: VariableID? = nil)
@@ -239,6 +244,117 @@ package extension CompiledActionExpr {
         else { return [] }
         return [first.region, second.region]
     }
+    // The flat adapter keeps its existing arm identities. For a nested fork,
+    // number its scoped arms when visiting each choice, before visiting its children.
+    private func nestedAlternativeFailureRegions(counter: VariableID?) -> [AlternativeFailureRegion] {
+        typealias Definition = (binder: BinderID, value: CompiledExpression, arm: Int?)
+        var nextArm = 0
+        var sawNestedFork = false
+        var regions: [AlternativeFailureRegion] = []
+        var sites: [BinderID: Int] = [:]
+
+        func isScalar(_ value: CompiledExpression) -> Bool {
+            guard value.children.isEmpty, value.resultType == .int || value.resultType == .bool else { return false }
+            switch value.operation {
+            case .value(.integer), .value(.boolean), .stateVariable, .boundValue: return true
+            default: return false
+            }
+        }
+
+        func isScalarTest(_ value: CompiledExpression) -> Bool {
+            guard value.resultType == .bool else { return false }
+            if isScalar(value) { return true }
+            return (value.operation == .lessThan || value.operation == .equal)
+                && value.children.count == 2
+                && value.children.allSatisfy { $0.resultType == .int && isScalar($0) }
+        }
+
+        func isAssignmentValue(_ value: CompiledExpression) -> Bool {
+            var pending = [value]
+            while let part = pending.popLast() {
+                if isScalar(part) { continue }
+                guard part.isObservedAlternativeIntegerOperation, part.children.count == 2 else { return false }
+                pending.append(contentsOf: part.children)
+            }
+            return true
+        }
+
+        func retain(_ frame: CompiledActionExpr, definitions: [Definition]) -> Bool {
+            var pending = [frame]
+            var targets: [BinderID: VariableID] = [:]
+            while let part = pending.popLast() {
+                switch part {
+                case .and(let left, let right):
+                    pending.append(right)
+                    pending.append(left)
+                case .assign(let target, let value) where target == counter:
+                    guard value.children.isEmpty else { return false }
+                    switch value.operation {
+                    case .controlLocation: break
+                    case .stateVariable(let id) where id == target: break
+                    default: return false
+                    }
+                case .assign(let target, let value) where isScalar(value):
+                    if case .boundValue(let binder) = value.operation,
+                       targets.updateValue(target, forKey: binder) != nil { return false }
+                case .guard_(let test) where test.children.isEmpty && test.booleanConstant != nil:
+                    break
+                case .unchanged:
+                    break
+                default:
+                    return false
+                }
+            }
+            var bindings: [AlternativeFailureRegion.Binding] = []
+            for definition in definitions {
+                let terminal = targets[definition.binder]
+                guard let target = definition.binder.displacedAssignmentTarget ?? terminal,
+                      terminal == nil || terminal == target else { return false }
+                bindings.append((definition.binder, target))
+                guard definition.value.isObservedAlternativeIntegerOperation else { continue }
+                if let index = sites[definition.binder] {
+                    let previous = regions[index]
+                    guard previous.bindings.elementsEqual(bindings, by: { $0.binder == $1.binder && $0.target == $1.target }),
+                          previous.armOrdinal == (definition.arm ?? 0) else { return false }
+                } else {
+                    sites[definition.binder] = regions.count
+                    regions.append(.init(armOrdinal: definition.arm ?? 0, observesWholeAction: true, body: self,
+                        sharedBindingCount: definition.arm == nil ? bindings.count : 0,
+                        selector: nil, entryGuard: nil, bindings: bindings))
+                }
+            }
+            return true
+        }
+
+        var pending: [(node: CompiledActionExpr, definitions: [Definition], arm: Int?)] = [(self, [], nil)]
+        while let (node, definitions, arm) = pending.popLast() {
+            let first: CompiledActionExpr
+            let second: CompiledActionExpr
+            switch node {
+            case .define(let binder, let value, let body):
+                guard isAssignmentValue(value) else { return [] }
+                pending.append((body, definitions + [(binder, value, arm)], arm))
+                continue
+            case .and(.guard_(let condition), let body) where isScalarTest(condition):
+                pending.append((body, definitions, arm))
+                continue
+            case .ifElse(let condition, let yes, let no):
+                guard isScalarTest(condition) else { return [] }
+                (first, second) = (yes, no)
+            case .or(let left, let right):
+                (first, second) = (left, right)
+            default:
+                guard retain(node, definitions: definitions) else { return [] }
+                continue
+            }
+            sawNestedFork = sawNestedFork || arm != nil
+            pending.append((second, definitions, nextArm + 1))
+            pending.append((first, definitions, nextArm))
+            nextArm += 2
+        }
+        return sawNestedFork ? regions : []
+    }
+
 }
 
 package extension CompiledExpression {
@@ -578,7 +694,20 @@ struct CompiledTLARenderer {
         }
 
         var events: [String] = []
-        if let first = regions.first, first.selector != nil, first.sharedBindingCount > 0 {
+        if first.observesWholeAction {
+            guard let failures = try? evaluationFailures(action, retainingAllRHSBindings: true) else { return nil }
+            for failure in failures {
+                guard let binding = failure.observedBinding, let region = regions.first(where: {
+                    $0.sharedIndex(of: binding) != nil || $0.index(of: binding) != nil
+                }) else { return nil }
+                let shared = region.sharedIndex(of: binding)
+                guard let site = shared ?? region.index(of: binding),
+                      let observed = event(failure, in: region, site: site,
+                        branch: shared == nil ? String(region.armOrdinal) : "<<>>", reached: failure.predicate)
+                else { return nil }
+                events.append(observed)
+            }
+        } else if first.selector != nil, first.sharedBindingCount > 0 {
             // Walk the complete action so prior LETs enclose the selector and a failing
             // shared definition suppresses all later definitions and both alternatives.
             guard let failures = try? evaluationFailures(action, retainingAllRHSBindings: true) else { return nil }
@@ -717,10 +846,14 @@ struct CompiledTLARenderer {
             guard let selection = try selectedCondition(condition) else {
                 return conditionFailures
             }
-            return try conditionFailures + evaluationFailures(body, retainingRHSBindings: retainingRHSBindings).map {
-                let predicate = "((\(selection.predicate)) = TRUE /\\ \($0.predicate))"
+            return try conditionFailures + evaluationFailures(body, retainingRHSBindings: retainingRHSBindings,
+                retainingAllRHSBindings: retainingAllRHSBindings).map {
+                let predicate = retainingAllRHSBindings
+                    ? "(IF \(selection.predicate) THEN \($0.predicate) ELSE FALSE)"
+                    : "((\(selection.predicate)) = TRUE /\\ \($0.predicate))"
                 return .init(predicate: selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate,
-                    operands: $0.operands, kind: $0.kind, rhsBindingsBefore: $0.rhsBindingsBefore)
+                    operands: $0.operands, kind: $0.kind, rhsBindingsBefore: $0.rhsBindingsBefore,
+                    observedBinding: $0.observedBinding)
             }
         case .and(let lhs, let rhs):
             let leftFailures = try evaluationFailures(lhs, retainingRHSBindings: retainingRHSBindings)
@@ -732,6 +865,10 @@ struct CompiledTLARenderer {
                     rhsBindingsBefore: $0.rhsBindingsBefore)
             }
         case .or(let lhs, let rhs):
+            if retainingAllRHSBindings {
+                return try evaluationFailures(lhs, retainingAllRHSBindings: true)
+                    + evaluationFailures(rhs, retainingAllRHSBindings: true)
+            }
             let left = try evaluationFailures(lhs)
             let earlier = try anyFailurePredicate(lhs)
             let right = try evaluationFailures(rhs).map { failure in
