@@ -2984,8 +2984,17 @@ func conditionalSharedFailureProof(
                 raw, count, Arithmetic!RenderedAssignmentHistoryAt, Arithmetic!RenderedAssignmentFailure
         <2>chosen. PICK p \in DOMAIN ConditionalProbePositions : ConditionalProbePositions[p] = <<<<>>, slot, node>>
             BY ONLY <2>first, <2>node, <2>reached, <1>probeInventory, SMT DEF raw, count
+        <2>coordinates. /\ ConditionalProbePositions[p][1] = <<>>
+                          /\ ConditionalProbePositions[p][2] = slot
+                          /\ ConditionalProbePositions[p][3] = node
+            BY ONLY <2>chosen, SMT
+        <2>selectors. /\ ConditionalProbeTable(ConditionalProbePositions[p][1]) = raw
+                        /\ ConditionalProbeCount(ConditionalProbePositions[p][1]) = count
+            BY ONLY <2>coordinates, SMT DEF ConditionalProbeTable, ConditionalProbeCount, raw, count
+        <2>guard. ConditionalProbeGuards[p] <=> Arithmetic!RenderedAssignmentFailsAt(raw, count, slot, node)
+            BY ONLY (p \in DOMAIN ConditionalProbePositions), <1>probeReach, <2>coordinates, <2>selectors, SMT
         <2>fires. ConditionalProbeGuards[p]
-            BY ONLY <2>chosen, <2>node, <1>probeReach, SMT DEF raw, count
+            BY ONLY <2>guard, <2>node, PTL
         <2>meaning. Arithmetic!MixedAssignmentFailureMeaning(rows, ConditionalSharedRun,
                           ConditionalSharedEvaluation, ConditionalSharedIntegerPositions, ConditionalSharedOrigins, count)
             BY ONLY <1>sharedRows, <1>sharedRun, <1>sharedMixedOrder, <1>integerEntry,
