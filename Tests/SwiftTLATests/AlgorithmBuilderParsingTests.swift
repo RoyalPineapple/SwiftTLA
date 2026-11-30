@@ -869,10 +869,15 @@ import SwiftTLAMacros
             ("`index` == 0", [0], { $0 == 0 })
         ]
         for (condition, selected, matches) in cases {
+            var evaluatedIndices: [Int] = []
+            func includes(_ index: Int) -> Bool {
+                evaluatedIndices.append(index)
+                return matches(index)
+            }
             let built = #spec("FilteredBuilder") { scope in
                 Constant("index", 99)
                 let count = scope.sharedVar(initial: 0)
-                for index in 0...3 where matches(index) {
+                for index in 0...3 where includes(index) {
                     SwiftTLA.Action("step\(index)") { count.becomes(1) }
                 }
                 SwiftTLA.Action("tail") { count.becomes(2) }
@@ -880,13 +885,17 @@ import SwiftTLAMacros
             let expected = selected.map { "step\($0)" } + ["tail"]
             let expectedValues = selected.map { _ in 1 } + [2]
             #expect(built.actions.map(\.name) == expected)
+            #expect(evaluatedIndices == [0, 1, 2, 3])
             let builtCompilation = try built.compile()
+            let rendered = try builtCompilation.render()
+            #expect(rendered.actions.map(\.sourceName) == expected)
             let builtRuntime = CompiledRuntime(compilation: builtCompilation)
             let builtInitial = try #require(try builtRuntime.initialStates().first)
             let builtCount = try #require(builtCompilation.layout.testVariableID(named: "count"))
             #expect(try builtRuntime.successors(from: builtInitial).map {
                 try $0.state.value(for: builtCount)
             } == expectedValues.map(CompiledValue.integer))
+            #expect(evaluatedIndices == [0, 1, 2, 3])
 
             let filter = condition.isEmpty ? "" : " where \(condition)"
             let syntax = Parser.parse(source: """
