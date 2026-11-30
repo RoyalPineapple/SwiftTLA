@@ -13,7 +13,7 @@ usage() {
     cat >&2 <<'EOF'
 usage: scripts/local-validation.sh static
        scripts/local-validation.sh port-build [1|4] [debug|release]
-       scripts/local-validation.sh swiftpm-test <test-filter> [1|4]
+       scripts/local-validation.sh swiftpm-test <test-filter> [1|4] [attachments-directory]
        scripts/local-validation.sh xcode-test <test-identifier>
        scripts/local-validation.sh proof-step <retained-packet> <first-line> <last-line> [candidate-proof [byte-input [caller-byte-input]]]
        append --also <first-line> <last-line> [candidate-proof [byte-input [caller-byte-input]]] for each additional independent selection from that packet (two workers)
@@ -59,9 +59,15 @@ case "$mode" in
         [[ $# -eq 1 ]] || usage
         ;;
     swiftpm-test)
-        [[ ( $# -eq 2 || $# -eq 3 ) && -n "${2:-}" && "$2" != -* && "${3-1}" =~ ^(1|4)$ ]] || usage
+        [[ $# -ge 2 && $# -le 4 && -n "${2:-}" && "$2" != -* && "${3-1}" =~ ^(1|4)$ ]] || usage
         selector="$2"
         build_jobs="${3-1}"
+        attachment_arguments=()
+        if [[ $# -eq 4 ]]; then
+            [[ -d "$4" && ! -L "$4" ]] || fail "attachments directory must exist and must not be a symlink"
+            attachments_dir="$(cd -- "$4" && pwd -P)"
+            attachment_arguments=(--attachments-path "$attachments_dir")
+        fi
         ;;
     xcode-test)
         [[ $# -eq 2 && -n "${2:-}" && "${2:-}" != -* ]] || usage
@@ -479,7 +485,8 @@ PYTHON
             ) &
             ;;
         swiftpm-test)
-            swift test -Xswiftc -warnings-as-errors --disable-automatic-resolution --filter "$selector" -j "$build_jobs" --scratch-path "$build_dir" &
+            swift test -Xswiftc -warnings-as-errors --disable-automatic-resolution --filter "$selector" -j "$build_jobs" \
+                --scratch-path "$build_dir" ${attachment_arguments[@]+"${attachment_arguments[@]}"} &
             ;;
         xcode-test)
             package_scheme="$(basename "$package_dir")-Package"
