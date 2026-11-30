@@ -77,7 +77,18 @@ CONSTANTS ArithmeticInputs, Decls(_), ReadsOf(_), EntryOf(_), Ordinal(_, _), Eva
           SlotOutcome(_, _, _, _)
 CONSTANTS RequirementNodes(_,_), InitialFailureOutput(_), RecordPrefixOrder(_,_), LayoutNames(_),
           RecordSite(_,_), RecordPayload(_,_)
-Init == INSTANCE ArithmeticInitializationPreservation WITH Inputs <- ArithmeticInputs
+InitializerKeys(p) == {Decls(p)[i] : i \in DOMAIN Decls(p)}
+AbsentInitializerSite(p) == CHOOSE x : x \notin InitializerKeys(p)
+Init(p) == INSTANCE ArithmeticInitializationPreservation
+    WITH Inputs <- {p}, Keys <- InitializerKeys(p), NoInitialSite <- AbsentInitializerSite(p)
+
+THEOREM InitializerAbsenceIsOutsideThisProgram ==
+    ASSUME NEW p
+    PROVE /\ NoFailure \notin FailureValues /\ AbsentInitializerSite(p) \notin InitializerKeys(p)
+    BY ONLY OptionalAbsenceIsOutsideThePayloadDomains,NoSetContainsEverything,Zenon DEF AbsentInitializerSite
+
+ArithmeticInitializationPreserved ==
+    \A p \in ArithmeticInputs : Init(p)!ArithmeticInitializationPreserved
 
 CONSTANTS AuthoredStates(_), RuntimeStates(_, _), StateView(_, _, _), AuthoredInvocations(_, _),
           AuthoredOwner(_, _), Catalog(_, _), Candidates(_, _, _), SelectedIndex(_, _, _, _),
@@ -106,9 +117,9 @@ ArithmeticDomainMatchesAcceptance ==
     ArithmeticInputs = {p \in Accepted : InitialUsesArithmetic(p)}
 ArithmeticEntriesOnTheSameReturn ==
     \A p \in ArithmeticInputs : \A packet : Returns(p,packet) =>
-      \A order : Init!AuthoredInitializerOrder(p,order) =>
+      \A order : Init(p)!AuthoredInitializerOrder(p,order) =>
         /\ SourceInitial(p) =
-           Init!CompleteInitialObservation(p,Init!AuthoredInitializerPrefix(p,order,Len(order)))
+           Init(p)!CompleteInitialObservation(p,Init(p)!AuthoredInitializerPrefix(p,order,Len(order)))
         /\ \A route \in Machine!MachineRoutes :
           /\ RouteUsesInitialization(packet,route,Side(route))
           /\ RuntimeInitial(packet,route) \subseteq RuntimeStates(packet,route)
@@ -130,12 +141,35 @@ OtherEntriesOnTheSameReturn ==
         /\ OtherInitialResult(packet,Side(route)) = SourceInitial(p)
 
 THEOREM InitializerRoutesSupplyTheActualMachineEntry ==
-    ASSUME ArithmeticDomainMatchesAcceptance, Init!ArithmeticInitializationPreserved,
+    ASSUME ArithmeticDomainMatchesAcceptance, ArithmeticInitializationPreserved,
            ArithmeticEntriesOnTheSameReturn, OtherEntriesOnTheSameReturn
     PROVE Machine!InitialObservationHandoff
-    BY Init!ReturnedInitialStatesAndFailuresSupplyTheMachineEntry, SMT
-       DEF ArithmeticDomainMatchesAcceptance, Init!ArithmeticInitializationPreserved,
-           ArithmeticEntriesOnTheSameReturn, OtherEntriesOnTheSameReturn, Machine!InitialObservationHandoff
+PROOF
+<1>. SUFFICES ASSUME NEW p \in Accepted, NEW packet, Returns(p,packet), NEW route \in Machine!MachineRoutes
+    PROVE /\ RuntimeInitial(packet,route) \subseteq RuntimeStates(packet,route)
+          /\ Machine!ViewImage(packet,route,RuntimeInitial(packet,route)) = SourceInitial(p).states
+          /\ InitialErrors(packet,route) = SourceInitial(p).failures
+    BY DEF Machine!InitialObservationHandoff
+<1>arithmetic. CASE p \in ArithmeticInputs
+    <2>initial. Init(p)!ArithmeticInitializationPreserved
+        BY ONLY <1>arithmetic,ArithmeticInitializationPreserved,SMT DEF ArithmeticInitializationPreserved
+    <2>order. PICK order : Init(p)!AuthoredInitializerOrder(p,order)
+        BY ONLY <2>initial,SMT DEF Init!ArithmeticInitializationPreserved
+    <2>same. LET side == Side(route)
+             IN /\ SourceInitial(p)=Init(p)!CompleteInitialObservation(p,Init(p)!AuthoredInitializerPrefix(p,order,Len(order)))
+                /\ RuntimeInitial(packet,route) \subseteq RuntimeStates(packet,route)
+                /\ Machine!ViewImage(packet,route,RuntimeInitial(packet,route))=PhysicalResult(packet,side).states
+                /\ InitialErrors(packet,route)=PhysicalResult(packet,side).failures
+        BY ONLY <1>arithmetic,<2>order,Returns(p,packet),(route \in Machine!MachineRoutes),
+            ArithmeticEntriesOnTheSameReturn,SMT DEF ArithmeticEntriesOnTheSameReturn
+    <2>route. Side(route) \in Init(p)!InitializationBackends
+        BY ONLY (route \in Machine!MachineRoutes),SMT DEF Side,Machine!MachineRoutes,Init!InitializationBackends
+    <2>. QED BY ONLY <2>initial,<2>order,<2>same,<2>route,Returns(p,packet),
+             InitializerAbsenceIsOutsideThisProgram,Init(p)!ReturnedInitialStatesAndFailuresSupplyTheMachineEntry,SMT DEF Machine!ViewImage
+<1>other. CASE p \notin ArithmeticInputs
+    BY ONLY <1>other,(p \in Accepted),Returns(p,packet),(route \in Machine!MachineRoutes),
+        OtherEntriesOnTheSameReturn,SMT DEF OtherEntriesOnTheSameReturn
+<1>. QED BY ONLY <1>arithmetic,<1>other,IsaM("blast")
 
 \* M5. The seed relation uses a pinned earlier compiler, not CompilerReturns
 \* at Revision. The loaded generated driver must be the one from its verified
@@ -523,17 +557,17 @@ InitOperandRoute(side) == IF side = "swift" THEN "swiftPublicDispatch" ELSE side
 CONSTANTS InitializerOperandSite(_, _, _, _, _), DecodeInitializerOperand(_)
 PhysicalInitializerSlotBindings ==
     \A p \in ArithmeticInputs : \A packet : Returns(p,packet) =>
-      \A side \in Init!InitializationBackends :
+      \A side \in Init(p)!InitializationBackends :
         LET order == ReturnedOrder(packet)
             route == InitOperandRoute(side)
-        IN /\ PhysicalStage(packet,side,0) = <<Init!LiveInitializerBranch(EntryOf(p),<<>>)>>
+        IN /\ PhysicalStage(packet,side,0) = <<Init(p)!LiveInitializerBranch(EntryOf(p),<<>>)>>
            /\ \A i \in 1..Len(order) :
                LET prev == PhysicalStage(packet,side,i-1)
                    key == order[i]
                IN /\ SlotKey(packet,side,i) = key
                   /\ SlotOrdinal(packet,side,i) = Ordinal(p,key)
                   /\ PhysicalStage(packet,side,i) =
-                       [j \in 1..Len(prev) |-> Init!PhysicalSlotBranch(packet,side,i,prev[j])]
+                       [j \in 1..Len(prev) |-> Init(p)!PhysicalSlotBranch(packet,side,i,prev[j])]
                   /\ \A b \in {prev[j] : j \in DOMAIN prev} :
                        b.kind = "live" =>
                          LET site == InitializerOperandSite(p,packet,side,i,b)
@@ -544,7 +578,7 @@ PhysicalInitializerSlotBindings ==
 
 THEOREM ReachedInitializerOperandsDetermineTheActualSlots ==
     ASSUME ArithmeticDomainMatchesAcceptance, ReachedOperandsPreserved, PhysicalInitializerSlotBindings
-    PROVE Init!InitializerSlotEquations
+    PROVE \A p \in ArithmeticInputs : Init(p)!InitializerSlotEquations
     BY SMT DEF ArithmeticDomainMatchesAcceptance, ReachedOperandsPreserved, PhysicalInitializerSlotBindings,
                Init!InitializerSlotEquations, Init!InitializationBackends, InitOperandRoute, Machine!MachineRoutes
 
@@ -597,12 +631,12 @@ WholeLanguageLocalBindings ==
     /\ Expr!ExecutionReportsRespectMode
     /\ OperandBindings
     /\ ArithmeticDomainMatchesAcceptance
-    /\ Init!WellFoundedDeclarationDependencies
-    /\ Init!RequirementAndScheduleOperations
-    /\ Init!TerminalReturnOperations
+    /\ \A p \in ArithmeticInputs : Init(p)!WellFoundedDeclarationDependencies
+    /\ \A p \in ArithmeticInputs : Init(p)!RequirementAndScheduleOperations
+    /\ \A p \in ArithmeticInputs : Init(p)!TerminalReturnOperations
     /\ ArithmeticEntriesOnTheSameReturn
     /\ PhysicalInitializerSlotBindings
-    /\ Init!TerminalBranchesImplementSelection
+    /\ \A p \in ArithmeticInputs : Init(p)!TerminalBranchesImplementSelection
     /\ OtherEntriesOnTheSameReturn
     /\ PhysicalActionConstructorBindings
     /\ Machine!BranchReturnBindings
@@ -635,14 +669,22 @@ PROOF
     BY OptionalAbsenceIsOutsideThePayloadDomains, Expr!CompilerExpressionExecutionContractsCompose
 <1>operands. ReachedOperandsPreserved
     BY <1>expressions, OperandBindings, ExpressionQueriesSupplyTheirActualConsumerOperands
-<1>slots. Init!InitializerSlotEquations
+<1>slots. \A p \in ArithmeticInputs : Init(p)!InitializerSlotEquations
     BY <1>operands, ReachedInitializerOperandsDetermineTheActualSlots
 <1>constructors. \A kind \in Machine!ActionKinds : Machine!ActionConstructorStep(kind)
     BY <1>operands, ReachedActionOperandsAndChildrenDetermineTheActualNode
-<1>compileInit. Init!EveryArithmeticInputCompiles
+<1>compileInit. \A p \in ArithmeticInputs : Init(p)!EveryArithmeticInputCompiles
     BY SMT DEF Init!EveryArithmeticInputCompiles, CompilationIsTotal, ArithmeticDomainMatchesAcceptance
-<1>init. Init!ArithmeticInitializationPreserved
-    BY OptionalAbsenceIsOutsideThePayloadDomains, <1>compileInit, <1>slots, Init!CompilerStepsPreserveCompleteArithmeticInitialization
+<1>init. ArithmeticInitializationPreserved
+    <2>. SUFFICES ASSUME NEW p \in ArithmeticInputs PROVE Init(p)!ArithmeticInitializationPreserved
+        BY DEF ArithmeticInitializationPreserved
+    <2>absence. /\ NoFailure \notin FailureValues /\ AbsentInitializerSite(p) \notin InitializerKeys(p)
+        BY ONLY InitializerAbsenceIsOutsideThisProgram
+    <2>bindings. /\ Init(p)!EveryArithmeticInputCompiles /\ Init(p)!InitializerSlotEquations
+                 /\ Init(p)!WellFoundedDeclarationDependencies /\ Init(p)!RequirementAndScheduleOperations
+                 /\ Init(p)!TerminalBranchesImplementSelection /\ Init(p)!TerminalReturnOperations
+        BY <1>compileInit,<1>slots,(p \in ArithmeticInputs),IsaM("blast")
+    <2>. QED BY ONLY <2>absence,<2>bindings,Init(p)!CompilerStepsPreserveCompleteArithmeticInitialization,PTL
 <1>entry. Machine!InitialObservationHandoff
     BY <1>init, InitializerRoutesSupplyTheActualMachineEntry
 <1>machine. Machine!CompleteActionAndControlPreservation
