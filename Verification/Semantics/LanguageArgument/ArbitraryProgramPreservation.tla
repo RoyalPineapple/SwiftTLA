@@ -16,7 +16,7 @@ THEOREM EachAcceptedInputConsumesItsOwnInitializationDomain ==
     ASSUME RegistrationDeclarationOperations, SeedNonDeclarationOperations,
            SeedPrimitiveConstructorCoverage, SeedPrimitiveAdapterBindings,
            SeedTLAPhysicalBindings, SeedSwiftPhysicalBindings,
-           Program!WholeLanguageLocalBindings, FrontendAccepts(Revision,AuthoredInput)
+           Program!WholeLanguageOperationBindings, FrontendAccepts(Revision,AuthoredInput)
     PROVE /\ AuthoredInput \in Program!Accepted
           /\ Program!ArithmeticDomainMatchesAcceptance
           /\ \E packet : CompilerReturns(Revision,AuthoredInput,packet)
@@ -26,10 +26,12 @@ PROOF
     BY ONLY FrontendAccepts(Revision,AuthoredInput),SMT DEF Program!Accepted
 <1>domain. Program!ArithmeticDomainMatchesAcceptance
     BY ONLY SMT DEF Program!ArithmeticDomainMatchesAcceptance,Program!Accepted,ArithmeticCase
+<1>bindings. Program!WholeLanguageLocalBindings
+    BY ONLY Program!WholeLanguageOperationBindings,<1>domain,PTL DEF Program!WholeLanguageLocalBindings
 <1>composition. Program!EveryAcceptedSpecPreservesMeaning
     BY RegistrationDeclarationOperations, SeedNonDeclarationOperations,
        SeedPrimitiveConstructorCoverage, SeedPrimitiveAdapterBindings,
-       SeedTLAPhysicalBindings, SeedSwiftPhysicalBindings, Program!WholeLanguageLocalBindings,
+       SeedTLAPhysicalBindings, SeedSwiftPhysicalBindings, <1>bindings,
        Program!CompleteCompilerArgument
 <1>return. \E packet : CompilerReturns(Revision,AuthoredInput,packet)
     BY ONLY <1>input,<1>composition,SMT

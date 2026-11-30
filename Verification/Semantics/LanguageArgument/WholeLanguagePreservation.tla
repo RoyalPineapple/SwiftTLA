@@ -587,7 +587,7 @@ THEOREM ReachedActionOperandsAndChildrenDetermineTheActualNode ==
 \* Conditional composition is not implementation closure. These obligations
 \* are intentionally theorem premises so a missing constructor cannot be
 \* declared proved by the capstone instance.
-WholeLanguageLocalBindings ==
+WholeLanguageOperationBindings ==
     /\ FrontendRoutesCoverAccepted
     /\ AcceptanceRoutesFeedTheMilestones
     /\ CompilationIsTotal
@@ -602,7 +602,6 @@ WholeLanguageLocalBindings ==
     /\ Expr!ConstructorExecutionBindings
     /\ Expr!ExecutionReportsRespectMode
     /\ OperandBindings
-    /\ ArithmeticDomainMatchesAcceptance
     /\ Init!WellFoundedDeclarationDependencies
     /\ Init!RequirementAndScheduleOperations
     /\ Init!TerminalReturnOperations
@@ -625,12 +624,14 @@ WholeLanguageLocalBindings ==
     /\ CheckCallCoverage
     /\ CheckingModeAdapters
 
+WholeLanguageLocalBindings == WholeLanguageOperationBindings /\ ArithmeticDomainMatchesAcceptance
+
 THEOREM BoundMilestonesSupplyWholeLanguagePreservation ==
     ASSUME WholeLanguageLocalBindings,
            SeedTLATranslationPreservesMeaning, SeedSwiftTranslationPreservesMeaning
     PROVE EveryAcceptedSpecPreservesMeaning
 PROOF
-<1>. USE DEF WholeLanguageLocalBindings
+<1>. USE DEF WholeLanguageLocalBindings, WholeLanguageOperationBindings
 <1>seed. FixedSeedSuppliesProductionDriver
     BY SeedObservationsSupplyTheProductionDriver
 <1>productionCertificates. ProductionSuppliesExpressionCertificates
