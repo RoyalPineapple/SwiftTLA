@@ -25,7 +25,7 @@ PROOF
 <1>origin. /\ SeedReadOrigins("tla",EmittedTLA)
            /\ SeedLocatedReadOrigins("tla",EmittedTLA)
     <2>assignment. SeedAssignmentReturn
-        BY DEF SharedSeedOperations,SeedNonPrimitiveOperations
+        BY ONLY SharedSeedOperations,PTL DEF SharedSeedOperations,SeedNonPrimitiveOperations,SeedNonDeclarationOperations
     <2>physical. StaticDeclarationAtOutput("configuredTLA")
         BY DEF SeedTLAPhysicalBindings,SeedRoutePhysicalBindings
     <2>route. "configuredTLA" \in SeedRoutes BY SMT DEF SeedRoutes
@@ -57,7 +57,7 @@ PROOF
 <1>origin. /\ SeedReadOrigins("swift",EmittedSwift)
            /\ SeedLocatedReadOrigins("swift",EmittedSwift)
     <2>assignment. SeedAssignmentReturn
-        BY DEF SharedSeedOperations,SeedNonPrimitiveOperations
+        BY ONLY SharedSeedOperations,PTL DEF SharedSeedOperations,SeedNonPrimitiveOperations,SeedNonDeclarationOperations
     <2>physical. StaticDeclarationAtOutput("swift")
         BY DEF SeedSwiftPhysicalBindings,SeedRoutePhysicalBindings
     <2>route. "swift" \in SeedRoutes BY SMT DEF SeedRoutes

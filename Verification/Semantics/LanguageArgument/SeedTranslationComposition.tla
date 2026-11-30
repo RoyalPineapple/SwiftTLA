@@ -234,8 +234,10 @@ PROOF
         BY ONLY (h \in indices),(indices \subseteq 1..n),SMT
     <2>interval. n-h \in 0..(d-1)
         BY ONLY <2>bounds,(h>n-d),(n \in Nat),(d \in Nat),SMT
+    <2>difference. n-(n-h)=h
+        BY ONLY <2>bounds,(n \in Nat),SMT
     <2>closer. PresentDistance(n-h)
-        BY ONLY (h \in indices),SMT DEF PresentDistance
+        BY ONLY <2>difference,(h \in indices),Zenon DEF PresentDistance
     <2>. QED BY ONLY <2>interval,<2>closer,<1>least,SMT
 <1>. QED BY ONLY <1>selected,<1>last,SMT
 
