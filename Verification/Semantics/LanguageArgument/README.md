@@ -1,0 +1,58 @@
+# The compiler preservation argument
+
+Start with [the English argument for M3 and M4](m3-m4-english-proofs.md). Its [two TLA+ parents](SeedCompilerPreservation.tla) compare each actual output with the same independently defined source semantics. The [whole-language parent](WholeLanguagePreservation.tla) consumes the seed results at the earlier compiler revision and joins the later milestones on the current revision. These are proof drafts. A theorem with open production premises specifies exactly what its callers can use **if those premises are established**.
+
+## Follow one read through both compilers
+
+Fix the authored program, configuration, component index, assignment index, RHS occurrence and valid entry before looking at the output. The frontend must return the declarations in those scopes. Count evaluations from the authored assignments. The scheduler substitutes in the pre-write scope, allocates a distinct binder and wraps the recursively returned suffix. A final assignment to the same field may replace a pending commit; it cannot delete an earlier evaluation. Follow the indexed LET's value through the actual lowerer, frame completion, type refinement, resolver and comparison. The resulting operand must carry the declaration of the latest strictly earlier write, or the entry field, along with the value obtained via its actual conversion. The program that writes 7 twice tests identity as well as value.
+
+Each emitter then has a smaller job. Resolve the actual TLA reference in the emitted module under its CFG, or the actual Swift reference in its declaration scope. When addition is reached, check the operands at that call. When the left child fails, the right child is unreachable. On overflow compare the first failing occurrence, operation, ordered operands and preceding writes, including an unread write. The branch yields no successor. On success the last write per field supplies the final state and untouched fields keep their entry values. Lift this block postcondition through the action and control cases. Two identical Swift callbacks must still count twice when public send selects a successor.
+
+| Part of the argument | Where to read its reasoning | TLA+ consumer and what it needs |
+| --- | --- | --- |
+| M0, observations and acceptance | [Endpoints](universal-proof-endpoints.md) | [Whole language](WholeLanguagePreservation.tla) needs an independently interpreted frontend decision, every accepted declaration and placement, and preservation of complete observations. |
+| M1–M2, existing certificate implementation | [Recorded scope and foundations](swift-only-bootstrap-universal-proof-plan.md#milestone-checklist) | [Ordered integer expression rule](../OrderedIntExpressionRule.tla) is reused by M5. The reviewed Swift interpretation and distinct source/return bindings keep their stated scope. |
+| S1–S2, frontend and expressions | [Seed declarations and expressions](m3-m4-english-proofs.md#shared-compiler) | [Shared compiler](SeedSharedCompiler.tla) needs total lowering, declaration allocation, reached children and scopes. The [seed primitive rules](SeedPrimitiveBindings.tla) specify the reached operations and their physical adapters. |
+| S3–S5, scheduler, resolver and assignment histories | [Authored block argument](m3-m4-english-proofs.md#shared-compiler) | [Shared compiler](SeedSharedCompiler.tla) carries the pre-write declaration and value. [Existing parent handoff](SeedAssignmentFrameHistory.tla) calls the production-bound frame and compared-history theorems on their supported route. Byte inputs and normal verifier returns are explicit obligations. |
+| S6, initial states and control | [Seed IR machine](m3-m4-english-proofs.md#shared-compiler) | [Shared compiler](SeedSharedCompiler.tla) compares finite labeled behavior, with additional obligations for compatible infinite runs, hidden control and fairness. |
+| T1–T3 and W1–W3 | [Configured TLA+ and generated Swift](m3-m4-english-proofs.md) | [Backend returns](SeedBackendOutputs.tla) consume the common read result. [Seed parents](SeedCompilerPreservation.tla) keep CFG selection and Swift public dispatch as distinct guarantees. |
+| M5, bootstrap | [Production certificate pass](production-certificate-pass.md) | [Driver theorem](ProductionCertificatePass.tla) needs the actual input adapter, tick correspondence, first halt and four returned arrays. StraightLineAssignmentCheck still calls orderedIntCertificate. The replacement production caller must consume the driver return. The pass cannot justify its own seed translator. |
+| M6, arithmetic initialization | [Initialization](arithmetic-initialization-preservation.md) | [Initialization parent](ArithmeticInitializationPreservation.tla) needs dependency order, typed slot, reached evaluator and terminal collector on the same packet. When the aggregate failure set is absent, identify the emitted declarations that expose the complete event history. When present, decoding the set into an ordered history requires injectivity on reachable histories. A zero-or-one event bound suffices when the event encoding retains the complete payload. |
+| M7, expressions beyond the seed | [Expression families and placements](expression-outcome-preservation.md) | [Expression parent](ExpressionOutcomePreservation.tla) uses only reached operands. [Constructor execution](ExpressionConstructorExecution.tla) relates finite and infinite evaluations for remaining queries. Actual typed constructors, primitive operations and evaluation order still need bindings. For Fold, right-to-left accumulation of Int.max, 1 and −1 from zero succeeds. Applying the Int.max and 1 updates first overflows. The typed sequence renderer now emits a descending suffix recurrence. The physical proof still has to relate evaluation of every reached combiner, including overflow, to the actual returned expression. |
+| M8, actions and control | [Action composition](action-control-preservation.md) | [Machine parent](ActionControlPreservation.tla) consumes complete initialization and expression outcomes. Its public-send consumer needs callback occurrences. Its graph consumer can project to successor sets. Infinite executions need a compatible lift from each actual representative. |
+| M9, selected checking | [Selected checks](selected-checking-preservation.md) | [Checking parent](SelectedCheckingPreservation.tla) distinguishes exhaustive conclusions, witnesses, partial runs and run-wide errors. Its exhaustive branch consumes queue batches. Each completed visitor must supply its entire labeled edge row and the exact fresh targets appended at that expansion. Binding those batches to the real run is open. A cycle in a phase-only view can revisit an identity whose concrete representative has no continuation. A concrete-witness verdict requires a lift of the whole path. |
+| M10, all accepted programs | [Same-input milestone handoffs](whole-language-handoffs.md) | [CompleteCompilerArgument](WholeLanguagePreservation.tla) requires successful output for every accepted input and the specified meaning of every actual return. |
+
+## What the first batch should tell us
+
+1. Freeze the modules **together**, their imports, compiler revision, byte inputs and tool pins. Compile the two seed parents and the whole-language parent with their named instances. A parse, name or arity error is a draft defect. The production-bound frame adapter also needs the scheduler's matching compiler-source pages and the lane-local DirectAssignmentFrame and NormalVerifiedAssignmentHistory modules. Include those modules when freezing the batch.
+2. Check independent module bodies using the guarded proof queue, then their consumers over the same frozen inputs. Compiling a named instance checks its interfaces. Each imported theorem needs its own proof receipt. Report an unproved obligation with its assumptions, conclusion and first production operation implicated.
+3. Keep the original input as a positive control. Hold it fixed while changing both backends to use the same earlier equal-valued binder. Also drop an overwritten overflowing evaluation, suppress an unread preceding write, duplicate a callback, and omit an edge to an already discovered state. Each change should fail at the owner that can still observe the difference. An incomplete run cannot earn an exhaustive checking result.
+4. For physical closure, discharge the named production bindings from the actual compiler operations under the documented foundations. Regenerate the artifacts and check both parents and dependencies on those bytes. A passing conditional theorem, a finite test case and a hosted CI result each answer a different question.
+
+The historical milestone plan records local receipt IDs beneath the common Git directory. Look them up with `git rev-parse --git-common-dir` in the checkout that retained them. Evidence from a different revision needs a new input binding before reuse. The canonical argument lives in this directory; the main checkout’s `.context` files are the original drafts.
+
+## Reproduce the composition check
+
+From the repository root, set `PACKET` to a retained, validated arithmetic proof packet of the kind produced by `scripts/local-validation.sh proof-prepare`. For the third-dependent-write packet, these are the extra modules the whole-language parent imports. The wrapper checks the packet hashes, rejects shadowed imports, retains the selected bytes and records the obligations it attempted.
+
+```sh
+sem=Verification/Semantics
+arg="$sem/LanguageArgument"
+stage=$(mktemp -d)
+parent=WholeLanguagePreservation
+cp "$arg/$parent.tla" "$stage/"
+mkdir "$stage/$parent.imports"
+for mod in ActionControlPreservation ArithmeticInitializationPreservation ExpressionConstructorExecution \
+  ExpressionOutcomePreservation ProductionCertificatePass SeedBackendOutputs SeedCompilerPreservation \
+  SeedFrontendRegistration SeedPrimitiveBindings SeedSharedCompiler SeedTranslationComposition SelectedCheckingPreservation
+do
+  cp "$arg/$mod.tla" "$stage/$parent.imports/"
+done
+cp "$sem/BooleanTreeOutcomeComposition.tla" "$sem/LazyExpressionFailureRule.tla" "$stage/$parent.imports/"
+first=$(awk '/^THEOREM CompleteCompilerArgument ==/{print NR}' "$stage/$parent.tla")
+last=$(awk '/^====/{print NR-1}' "$stage/$parent.tla")
+scripts/local-validation.sh proof-step "$PACKET" "$first" "$last" "$stage/$parent.tla"
+```
+
+A passing selection establishes the final implication using the imported theorem statements. Checking a child requires selecting its own proof body. A source-byte check additionally uses that child's actual compiler file and byte namespace. A fresh generated-output claim requires the matching compiler invocation and retained output.

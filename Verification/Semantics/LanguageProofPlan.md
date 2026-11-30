@@ -12,6 +12,7 @@ This proof instance does not restrict the accepted language. Every other accepte
 The final milestone covers the entire accepted language through composition.
 
 This file owns the working tasks and their evidence links.
+The [canonical English and TLA+ argument](LanguageArgument/README.md) connects both seed backends to the [whole-language parent](LanguageArgument/WholeLanguagePreservation.tla). Its production premises are open until a matching implementation-linked check discharges them.
 The existing [language checklist](LanguageCompositionChecklist.md) remains unchanged and supplies the broader requirements.
 The [product completion plan](../CompletionPlan.md) retains its separate corpus and admission scope.
 
