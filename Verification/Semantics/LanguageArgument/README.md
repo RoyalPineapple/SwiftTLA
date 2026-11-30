@@ -4,6 +4,8 @@ Start with [the English argument for M3 and M4](m3-m4-english-proofs.md). Its [t
 
 [EachAcceptedInputConsumesItsOwnInitializationDomain](ArbitraryProgramPreservation.tla) specializes the composition to a free authored input. The keys come from that input’s declarations. The input can have any supported form or declaration count. The capstone chooses the domain once, before invoking its children. The per-input theorem directly consumes that capstone.
 
+[The standalone builder consumer](SwiftBuilderPreservation.tla) applies the per-input theorem to one dynamic invocation. On a normal receiver return, its packet is the value of that invocation’s compiler outcome. If the builder diverges, its enclosing compile has no entry. The strict-call helper and consumer passed their selected bodies on matching inputs (`lines-33-86-irj728w_` and `lines-8-45-y3eyemq9`). The compiler-outcome interpretation and production contracts remain open. [Swift evaluation boundary](swift-builder-boundary.md)
+
 The [production contract index](production-contracts.md) follows all 42 original contracts to their production owners, returned values and consuming parents. The baseline has 185 open clause groups.
 
 ## Follow one read through both compilers
