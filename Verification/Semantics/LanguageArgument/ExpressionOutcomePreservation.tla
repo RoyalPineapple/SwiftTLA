@@ -812,6 +812,19 @@ CONSTANTS FiniteFoldQueries(_), SourceFold(_,_), ReturnedFold(_,_,_), SingleFold
 \* Both ordered capture histories must describe actual completed evaluator
 \* steps. The indexed TLA suffix supplies the value order; the configured
 \* producer must also bind the reached setup and body outcomes.
+TypedTotalFold(b) ==
+    \E A,V : b.members \in Seq(A) /\ b.start.value \in V /\ b.combine \in [A -> [V -> V]]
+
+THEOREM ReturnedFoldBinderSuppliesItsValueEquation ==
+    ASSUME NEW b, TypedTotalFold(b), b.suffix=RenderedFoldSuffix(b.members,b.start.value,b.combine)
+    PROVE FoldSuffixEquation(b.members,b.start.value,b.combine,b.suffix)
+PROOF
+<1>types. PICK A,V : b.members \in Seq(A) /\ b.start.value \in V /\ b.combine \in [A -> [V -> V]]
+    BY ONLY TypedTotalFold(b) DEF TypedTotalFold
+<1>equation. FoldSuffixEquation(b.members,b.start.value,b.combine,RenderedFoldSuffix(b.members,b.start.value,b.combine))
+    BY ONLY <1>types,RenderedFoldSuffixUsesDescendingIndices,IsaM("blast"),SMT
+<1>. QED BY ONLY <1>equation,(b.suffix=RenderedFoldSuffix(b.members,b.start.value,b.combine)),SMT
+
 FiniteFoldBindings ==
     \A p \in Programs : \A pkg : Compile(p,pkg) =>
       \A side \in ExpressionBackends : \A q \in FiniteFoldQueries(p) :
@@ -840,9 +853,9 @@ FiniteFoldBindings ==
            /\ b.start=SingleFoldAnswer(Observed(pkg,side,base2))
            /\ a.start.kind="value" /\ b.start.kind="value"
            /\ FoldTrace(a.members,a.start,a.history,Source)
-           /\ IF side="configuredTLA" /\ b.kind="totalValue"
+           /\ IF side="configuredTLA" /\ b.kind="totalValue" /\ TypedTotalFold(b)
               THEN /\ b.start=[kind |-> "value",value |-> b.start.value]
-                   /\ FoldSuffixEquation(b.members,b.start.value,b.combine,suffix)
+                   /\ suffix=RenderedFoldSuffix(b.members,b.start.value,b.combine)
                    /\ b.history=values
                    /\ \A i \in 1..Len(b.members) :
                         LET j == Len(b.members)+1-i
@@ -895,7 +908,8 @@ THEOREM ReachedOperandRulesSupplyConstructorInduction ==
         BY <1>4,FiniteScanEqualsBoundedTruth,SMT
            DEF FiniteQuantifierBindings,AuthoredPredicateBoolean,EmittedPredicateBoolean,PreservesExpressionAt
     <1>5. CASE q \in FiniteFoldQueries(p)
-        BY <1>5,FoldSuffixEquationSuppliesDescendingTrace,MatchingFoldCallsPreserveEveryAccumulatorAndFirstFailure,SMT
+        BY <1>5,ReturnedFoldBinderSuppliesItsValueEquation,FoldSuffixEquationSuppliesDescendingTrace,
+           MatchingFoldCallsPreserveEveryAccumulatorAndFirstFailure,SMT
            DEF FiniteFoldBindings,PreservesExpressionAt
     <1>6. CASE ~SpecializedConstructor(p,q)
         BY <1>6 DEF OtherConstructorSteps
