@@ -77,6 +77,7 @@ package struct SequentialControlEvidence: Sendable {
 
     package let authored: Machine
     package let compilerAuthoredSteps: [AlgorithmStepModel]
+    package let compilerScheduledSteps: [AlgorithmStepModel]?
     package let scheduled: Machine
     package let lowered: Machine
 
@@ -102,7 +103,8 @@ package struct SequentialControlEvidence: Sendable {
             guard branches.count == paths.count else { return nil }
             loweredActions.append(.init(label: action.name, branches: branches))
         }
-        return .init(authored: authored, compilerAuthoredSteps: algorithm.sequentialSteps, scheduled: scheduled,
+        return .init(authored: authored, compilerAuthoredSteps: algorithm.sequentialSteps,
+                     compilerScheduledSteps: plan.scheduledSequentialSteps, scheduled: scheduled,
                      lowered: .init(initial: initial, actions: loweredActions))
     }
 

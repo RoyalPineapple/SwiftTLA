@@ -414,6 +414,74 @@ struct GeneratedAtomicUpdateProofTests {
             configuration: proof.configuration, modules: [(proof.name, proof.bytes), proof.configured, proof.domain] + proof.arms)
     }
 
+    @Test("Both output matchers reject the same redirected read despite agreeing with each other")
+    func pairedWrongWriterDoesNotMatchAuthoredAssignments() throws {
+        let modelName = "OrderedOverflowModel"
+        let owner = packageRoot().appendingPathComponent("Sources/UpstreamParity/ValidationModels/\(modelName).swift")
+        let original = try String(contentsOf: owner, encoding: .utf8)
+        let assignments = "Assign(count, to: count + 1)\n                    Assign(count, to: count + 1)"
+        try #require(original.components(separatedBy: assignments).count == 2)
+        let authored = original.replacingOccurrences(of: assignments,
+            with: "Assign(count, to: count + 0)\n                    \(assignments)")
+        let declaration = try #require(Parser.parse(source: authored).statements.compactMap {
+            $0.item.as(StructDeclSyntax.self)
+        }.first { $0.name.text == modelName })
+        let spec = try parsedConditionalSource(declaration, modelName: modelName)
+        let (compilation, _) = try spec.compileRetainingSequentialControl(retainingSequentialAssignmentTargets: true)
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let layout = try #require(program.layout.actions.first { $0.declaration.name == "advance" })
+        let action = program[layout.id]
+        let verified = try #require(program.verifiedDefinitions[action.id])
+        try #require(verified.count == 3)
+        let first = verified[0].binder, latest = verified[1].binder
+        try #require(verified[2].value.children.first?.operation == .boundValue(latest))
+
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: modelName, program: program))
+        let native = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        let nativeOperand = " = \(emitter.binder(latest))\n"
+        try #require(native.components(separatedBy: nativeOperand).count == 2)
+        let wrongNative = native.replacingOccurrences(of: nativeOperand, with: " = \(emitter.binder(first))\n")
+        try #require(wrongNative != native)
+        _ = try nativeScalarActionDefinitions(native, program: program, selectedActionOrdinal: action.id.ordinal)
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            try nativeScalarActionDefinitions(wrongNative, program: program, selectedActionOrdinal: action.id.ordinal)
+        }
+
+        let tla = try program.renderModule().renderedModuleSource
+        let firstName = try #require(program.binderNames[first])
+        let latestName = try #require(program.binderNames[latest])
+        let thirdScope = "(LET \(latestName) == (\(firstName) + 1) IN "
+        let uses = [layout.renderedName: 5, "__SwiftTLAOverflowFailure0_2": 4,
+                    "__SwiftTLAOverflowOperands0_2": 1, "__SwiftTLAAnyEvaluationFailure0": 4]
+        var amended: Set<String> = []
+        let wrongTLA = try tla.components(separatedBy: "\n").map { line in
+            guard let (name, count) = uses.first(where: { line.hasPrefix($0.key + " == ") }) else { return line }
+            let parts = line.components(separatedBy: thirdScope)
+            try #require(parts.count == 2 && parts[1].components(separatedBy: latestName).count == count + 1)
+            try #require(amended.insert(name).inserted)
+            return parts[0] + thirdScope + parts[1].replacingOccurrences(of: latestName, with: firstName)
+        }.joined(separator: "\n")
+        try #require(amended == Set(uses.keys) && wrongTLA != tla)
+
+        guard case .and(.guard_, let body) = action.body else {
+            Issue.record("Expected a sequential assignment action")
+            return
+        }
+        let state = program.layout.variables
+        let counter = try #require(state.first { $0.declaration.origin == .programCounter })
+        let fields = state.filter { $0.declaration.origin == .source }
+        let done = try #require(program.layout.controlLocations.first { $0.sourceName == "Done" })
+        let destination = try CompiledValue.controlLocation(done.id).rendered(using: program.layout).description
+        let targets = try #require(compilation.orderedSequentialAssignmentTargets[action.id])
+        func matches(_ module: String) -> Bool {
+            OrderedRHSPhysicalAction.decode(in: module, action: layout.renderedName, body: body, fields: fields,
+                counter: counter, destination: destination, program: program, assignmentTargets: targets,
+                verified: verified) != nil
+        }
+        #expect(matches(tla))
+        #expect(!matches(wrongTLA))
+    }
+
     private func parsedConditionalSource(_ declaration: StructDeclSyntax, modelName: String) throws -> TLASpec {
         let members = declaration.memberBlock.members
         let source = try TLASpecVerifier.findSpec(in: members, defaultName: modelName)

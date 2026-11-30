@@ -363,8 +363,10 @@ internal struct AuthoredPlusCalAlgorithmPlan: Sendable {
     let procedures: [AlgorithmProcedureModel]
     let processes: [AuthoredPlusCalProcessPlan]
     let sequentialSteps: [AlgorithmStepModel]
+    let scheduledSequentialSteps: [AlgorithmStepModel]?
 
-    init(_ source: AlgorithmModel) {
+    init(_ source: AlgorithmModel, retainingScheduledSteps: Bool = false) {
+        scheduledSequentialSteps = retainingScheduledSteps ? source.sequentialSteps : nil
         let algorithm = source.plusCalProjection()
         var used = algorithm.authoredIdentifiers
         var renderedName = algorithm.name

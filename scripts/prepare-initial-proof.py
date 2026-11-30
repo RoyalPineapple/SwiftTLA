@@ -908,6 +908,8 @@ def main():
                  "InitializationComposition", "OrderedIntInitializationComposition", "FiniteSetMembershipRule", "OrderedScalarCopyRule", "DirectCopyParserRule", "DirectCopyLexicalRule",
                  "ScalarCopyOutputBinding", "OrderedIntAssignmentListRule",
                  "CertifiedReadAssignmentObservation", "PhysicalIntAssignmentRhsRule", "NativeIntAssignmentListRule",
+                 "NativeOrderedRhsRouting", "NativeMatchedRhsTokens", "ReturnedRhsProjection", "LocallyCheckedAssignmentReads",
+                 "AtomicScheduler/AtomicSchedulerFiniteBlock.imports/AtomicPriorReadBindings",
                  "RenderedIntAssignmentTerms", "RenderedIntAssignmentActionRule", "OrderedAssignmentOutputRules",
                  "ActionOutcomeInterface", "FrameActionRule", "PendingWriteOutcomeRule", "NativePendingWriteFold", "NativeScalarCopyRule", "ConditionalOutcomeRules", "NormalSeedCFG"]
         names += ["NativePublicSendFlowRule",

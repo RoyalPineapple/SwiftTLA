@@ -1395,6 +1395,15 @@ struct OrderedAssignmentLoweringTests {
                 = compiledAction.body,
               let firstVariable = compiled.layout.variables.first(where: { $0.declaration.name == "first" })
         else { throw InvalidShape.lowered }
+        #expect(compiled.layout.programCounterID() == nil)
+        #expect(!compiled.requiresOrderedIntOutput(compiledAction.id))
+        let definitions = try #require(compiled.verifiedDefinitions[compiledAction.id])
+        try #require(definitions.count == 2)
+        #expect(definitions[0].binder == firstID)
+        #expect(definitions[0].value.hasSameOccurrence(as: firstRead))
+        #expect(definitions[1].binder == secondID)
+        #expect(definitions[1].value.hasSameOccurrence(as: secondRead))
+        #expect(definitions[1].value.operation == .boundValue(firstID))
         let oldStateRead = CompiledExpression(operation: .stateVariable(firstVariable.id),
             resultType: secondRead.resultType, children: [])
         let staleCompiled = CompiledActionExpr.define(firstID, firstRead,

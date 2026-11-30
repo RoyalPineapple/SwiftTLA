@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import UpstreamParity
 @testable import SwiftTLA
 import SwiftParser
 import SwiftParserDiagnostics
@@ -240,7 +241,8 @@ struct NativeCodeGenerationTests {
             .init(name: "Small", body: .lessThan(.variable("number"), .int(2)))
         ])
         let types = SourceTypeResolver(metadata: .init(enums: [.init(typeName: "Number", cases: [(name: "one", value: .int(1))])]))
-        let program = try CompiledProgram(inputs: types.resolve(in: specification.compile()))
+        let inputs = try types.resolve(in: specification.compile())
+        let program = try CompiledProgram(inputs: inputs)
         let predicate = try #require(program.behavior.invariants.first).predicate.expression
         let conversion = try #require(predicate.children.first)
         #expect(conversion.operation == .convert)
@@ -268,6 +270,23 @@ struct NativeCodeGenerationTests {
         #expect(read.computation.operation == .boundValue(first))
         #expect(program.integerReadComputation(read)?.operation == .boundValue(first))
         #expect(program.integerReadComputation(conversion)?.operation == .stateVariable(entry.id))
+        let definitions = try #require(program.verifiedDefinitions[action.id])
+        try #require(definitions.count == 2)
+        #expect(definitions[1].value.hasSameOccurrence(as: sum))
+        #expect(definitions[1].value.children.first?.computation.operation == .boundValue(definitions[0].binder))
+
+        let original = try #require(inputs.semantics.behavior.actions.first)
+        let stale = action.body.map { expression in
+            guard expression.hasSameOccurrence(as: sum) else { return expression }
+            return .init(operation: sum.operation, resultType: sum.resultType,
+                children: [conversion, sum.children[1]])
+        }
+        #expect(throws: CompilationDiagnostic.self) {
+            try StraightLineAssignmentCheck.verifyResolved(original,
+                resolved: .init(id: action.id, bindings: action.bindings, body: stale),
+                variableTypes: inputs.variableTypes, resolvedVariableTypes: program.variableTypes,
+                resolvedBindingTypes: program.bindingTypes, projectedProgram: program)
+        }
         let output = try program.renderModule()
         let actionName = try #require(program.layout.actions.first).renderedName
         let header = actionName + " == "
@@ -328,6 +347,47 @@ struct NativeCodeGenerationTests {
         } catch let error as CompilationDiagnostic {
             #expect(error.path == "native.action.binding.1")
             #expect(error.actual.contains("expected the conversion of \(operand)"))
+        }
+    }
+
+    @Test("Controlled native action evidence checks integer case values in physical reads")
+    func extractsControlledNamedIntegerReads() throws {
+        let algorithm = Algorithm(model: .init(name: "ControlledConversions", components: [
+            .shared(.init(root: "number", initialization: .value(.int(1)), swiftTypeName: "Number")),
+            .shared(.init(root: "sum", initialization: .value(.int(0)), swiftTypeName: "Int")),
+            .step(.init(label: .init(name: "advance"), statements: [
+                .set(target: .root("number"), value: .int(1)),
+                .set(target: .root("sum"), value: .add(.variable("number"), .int(.max))),
+            ])),
+            .step(.init(label: .init(name: "finish"), statements: [
+                .set(target: .root("sum"), value: .add(.variable("number"), .int(1))),
+            ])),
+        ]))
+        let specification = TLASpec("ControlledConversions") { algorithm }
+        let types = SourceTypeResolver(metadata: .init(enums: [
+            .init(typeName: "Number", cases: [(name: "one", value: .int(1)), (name: "seven", value: .int(7))]),
+        ]))
+        let program = try CompiledProgram(inputs: types.resolve(in: specification.compile()))
+        try #require(program.layout.programCounterID() != nil)
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "ControlledConversions", program: program))
+        let native = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        let proof = try nativeScalarActionDefinitions(native, program: program, retainingFailureSites: true)
+        let first = try #require(proof.split(separator: "\n").first { $0.hasPrefix("NativeVisitor1ProjectedReads ==") })
+        let second = try #require(proof.split(separator: "\n").first { $0.hasPrefix("NativeVisitor2ProjectedReads ==") })
+        #expect(first.contains("operand |-> <<\"capture\", 1>>"))
+        #expect(second.contains("operand |-> <<\"state\", \"number\">>"))
+        let projected = "case .`one`: return 1"
+        let changedCase = try #require(native.range(of: projected))
+        let changed = native.replacingCharacters(in: changedCase, with: "case .`one`: return 9")
+        #expect(throws: InitialFailureEvidenceError.self) {
+            try nativeScalarActionDefinitions(changed, program: program, retainingFailureSites: true)
+        }
+        let formalProjection = "case .`one`: return SwiftTLA._nativeFormalInt(1)"
+        let changedField = try #require(native.range(of: formalProjection))
+        let wrongField = native.replacingCharacters(in: changedField,
+            with: "case .`one`: return SwiftTLA._nativeFormalInt(9)")
+        #expect(throws: CompilationDiagnostic.self) {
+            try nativeScalarActionDefinitions(wrongField, program: program, retainingFailureSites: true)
         }
     }
 

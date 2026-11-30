@@ -6,6 +6,67 @@ import SwiftTLACompilerSupport
 
 private let boolType = "SwiftTLA.TLAValue.BooleanLiteralType"
 
+private struct NativeNamedInteger {
+    let name: String
+    let members: [(key: String, value: Int)]
+
+    init?(_ name: String, declared: CompiledEnums) {
+        guard (try? nativeSourceIdentifier(name)) == name, let cases = declared.cases[name], !cases.isEmpty else {
+            return nil
+        }
+        let members = cases.compactMap { member -> (key: String, value: Int)? in
+            guard (try? nativeSourceIdentifier(member.name)) != nil, case .integer(let value) = member.value else { return nil }
+            return ("`\(member.name)`", value)
+        }
+        guard members.count == cases.count, Set(members.map(\.key)).count == members.count else { return nil }
+        self.name = name
+        self.members = members
+    }
+
+    var cases: [String: Int] { Dictionary(uniqueKeysWithValues: members.map { ($0.key, $0.value) }) }
+
+    func projectedField(_ route: String) -> String {
+        let branches = members.map { member in
+            let literal = member.value == Int.min ? "SwiftTLA._nativeIntMinimum()" : String(member.value)
+            return "case .\(member.key): return SwiftTLA._nativeFormalInt(\(literal))"
+        }.joined(separator: "\n")
+        return "try { () throws -> SwiftTLA.TLAValue in switch \(route) {\n\(branches)\n} }()"
+    }
+
+    private var rankSource: String {
+        let ranks = Dictionary(uniqueKeysWithValues: Set(members.map(\.value)).sorted().enumerated().map { ($0.element, $0.offset) })
+        let branches = members.map { "case .\($0.key): return \(ranks[$0.value]!)" }.joined(separator: "\n")
+        return "func rank(_ value: \(name)) -> \(nativeIntTypeTokens.joined()) { switch value { \(branches) } }"
+    }
+
+    func equality(_ index: Int) -> String {
+        """
+        func _identityEqual\(index)(_ lhs: \(name), _ rhs: \(name)) -> \(boolType) {
+            \(rankSource)
+            return rank(lhs) == rank(rhs)
+        }
+        """
+    }
+
+    func hashing(_ index: Int, hasher: String) -> String {
+        """
+        func _identityHash\(index)(_ value: \(name), into hasher: inout \(hasher)) {
+            \(rankSource)
+            hasher.combine(rank(value))
+        }
+        """
+    }
+
+    var mergeEquivalence: String {
+        """
+        { (lhs: \(name), rhs: \(name)) -> \(boolType) in
+            \(equality(0))
+            return _identityEqual0(lhs, rhs)
+        }
+        """
+    }
+}
+
 private struct ActionField {
     let name: String
     let slot: String
@@ -58,37 +119,44 @@ private extension ArithmeticCapturePlan {
 }
 
 private enum ActionCapture {
-    case reference(ActionReference, local: String)
-    case expression(ArithmeticCapturePlan, local: String)
+    case reference(ActionReference, local: String, readTokens: [String])
+    case expression(ArithmeticCapturePlan, local: String, readTokens: [[String]])
 
     var declaredLocal: String {
         switch self {
-        case .reference(_, let local), .expression(_, let local): local
+        case .reference(_, let local, _), .expression(_, let local, _): local
+        }
+    }
+
+    var nodeReadTokens: [[String]] {
+        switch self {
+        case .reference(_, _, let tokens): [tokens]
+        case .expression(_, _, let tokens): tokens
         }
     }
 
     var tag: String {
         switch self {
-        case .reference(let reference, _): reference.kind
+        case .reference(let reference, _, _): reference.kind
         case .expression: "expression"
         }
     }
 
     var tla: String {
         switch self {
-        case .reference(let reference, _): reference.tla
-        case .expression(let plan, _): "<<\"expression\", \(plan.tla)>>"
+        case .reference(let reference, _, _): reference.tla
+        case .expression(let plan, _, _): "<<\"expression\", \(plan.tla)>>"
         }
     }
 
     var columns: ArithmeticCapturePlan {
         switch self {
-        case .reference(let reference, _):
+        case .reference(let reference, _, _):
             let literal = reference.kind == "literal"
             return ArithmeticCapturePlan(kinds: [.string(literal ? "literal" : "read")],
                 literals: [literal ? reference.value : .int(0)],
                 reads: [literal ? .tuple([]) : reference.wire], left: [.int(0)], right: [.int(0)])
-        case .expression(let plan, _):
+        case .expression(let plan, _, _):
             return plan
         }
     }
@@ -99,7 +167,9 @@ private struct ActionInstructions {
     var guards: [String] = []
     var writes: [ActionWrite] = []
     var failureAppendSites: [Int] = []
+    var failurePreceding: [(site: Int, operands: [(local: String, tokens: [String])])] = []
     var conditionalFailureCalls: [NativeConditionalFailureCall] = []
+    var integerProjections: [TLAValue] = []
     var disabled = false
 
     var tla: String {
@@ -107,22 +177,56 @@ private struct ActionInstructions {
             + "guards |-> \(actionTuple(guards)), writes |-> \(actionTuple(writes.map(\.tla)))]"
     }
 
-    func selectedActionDefinitions(prefix: String = "NativeSelected") -> String {
+    func selectedActionDefinitions(prefix: String, fields: [ActionField], bindersByLocal: [[UInt8]: BinderID],
+                                   matchedReads: [[TLAValue]]?) throws -> String {
         let plans = captures.map(\.columns)
+        let bindings = try captures.enumerated().map { offset, capture -> TLAValue in
+            let token = capture.declaredLocal
+            guard let binder = bindersByLocal[Array(token.utf8)] else {
+                throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+            }
+            return .record(["binding": .int(binder.ordinal), "slot": .int(offset + 1), "token": .string(token)])
+        }
+        let failureArguments = try failurePreceding.map { failure -> TLAValue in
+            let preceding = try failure.operands.enumerated().map { offset, operand -> TLAValue in
+                guard let binder = bindersByLocal[Array(operand.local.utf8)] else {
+                    throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+                }
+                return .record(["binding": .int(binder.ordinal), "slot": .int(offset + 1),
+                    "tokens": .tuple(operand.tokens.map(TLAValue.string))])
+            }
+            return .record(["site": .int(failure.site), "preceding": .tuple(preceding)])
+        }
+        let stateRoutes: [TLAValue] = fields.map { field in
+            .record(["variable": .int(field.ordinal), "field": .string(field.name),
+                     "tokens": .tuple(words(field.before).map(TLAValue.string))])
+        }
+        let readTokens = captures.map { capture in
+            TLAValue.tuple(capture.nodeReadTokens.map { .tuple($0.map(TLAValue.string)) })
+        }
         func column(_ path: KeyPath<ArithmeticCapturePlan, [TLAValue]>) -> String {
             actionTuple(plans.map { TLAValue.tuple($0[keyPath: path]).description })
         }
+        let projections = integerProjections.isEmpty ? ""
+            : "\(prefix)ProjectedReads == \(TLAValue.tuple(integerProjections))\n"
+        let matched = matchedReads.map { reads in
+            "\(prefix)MatchedReads == \(TLAValue.tuple(reads.map(TLAValue.tuple)))\n"
+        } ?? ""
         return #"""
-        \#(prefix)CaptureTags == \#(actionTuple(captures.map { TLAValue.string($0.tag).description }))
+        \#(projections)\#(matched)\#(prefix)CaptureTags == \#(actionTuple(captures.map { TLAValue.string($0.tag).description }))
         \#(prefix)NodeCounts == \#(actionTuple(plans.map { String($0.kinds.count) }))
         \#(prefix)NodeKinds == \#(column(\.kinds))
         \#(prefix)NodeLiterals == \#(actionTuple(plans.map { actionTuple($0.binaryLiterals) }))
         \#(prefix)NodeReads == \#(column(\.reads))
+        \#(prefix)CaptureBindings == \#(TLAValue.tuple(bindings))
+        \#(prefix)StateReadRoutes == \#(TLAValue.tuple(stateRoutes))
+        \#(prefix)NodeReadTokens == \#(TLAValue.tuple(readTokens))
         \#(prefix)NodeLeft == \#(column(\.left))
         \#(prefix)NodeRight == \#(column(\.right))
         \#(prefix)Guards == \#(actionTuple(guards))
         \#(prefix)Writes == \#(actionTuple(writes.map(\.tla)))
         \#(prefix)FailureAppendSites == \#(actionTuple(failureAppendSites.map(String.init)))
+        \#(prefix)FailurePreceding == \#(TLAValue.tuple(failureArguments))
         \#(prefix)Plans == [index \in DOMAIN \#(prefix)CaptureTags |->
             [count |-> \#(prefix)NodeCounts[index], kinds |-> \#(prefix)NodeKinds[index],
              literals |-> \#(prefix)NodeLiterals[index], reads |-> \#(prefix)NodeReads[index],
@@ -136,15 +240,18 @@ private struct ActionInstructions {
     }
 }
 
-private func nativeArithmeticCapture(_ steps: [NativeIntInitialStep], reads: [ActionReference]) throws -> ArithmeticCapturePlan {
+private func nativeArithmeticCapture(_ steps: [NativeIntInitialStep], reads: [(String, ActionReference)]) throws
+    -> (plan: ArithmeticCapturePlan, readTokens: [[String]]) {
     var kinds: [TLAValue] = [], literals: [TLAValue] = [], references: [TLAValue] = []
     var left: [TLAValue] = [], right: [TLAValue] = []
+    var readTokens: [[String]] = []
     for step in steps {
         switch step {
         case .integer(let value):
             kinds.append(.string("literal"))
             literals.append(.int(value))
             references.append(.tuple([]))
+            readTokens.append([])
             left.append(.int(0))
             right.append(.int(0))
         case .slot(let reference):
@@ -153,18 +260,20 @@ private func nativeArithmeticCapture(_ steps: [NativeIntInitialStep], reads: [Ac
             }
             kinds.append(.string("read"))
             literals.append(.int(0))
-            references.append(reads[index].wire)
+            references.append(reads[index].1.wire)
+            readTokens.append(words(reads[index].0))
             left.append(.int(0))
             right.append(.int(0))
         case .add(let first, let second):
             kinds.append(.string("add"))
             literals.append(.int(0))
             references.append(.tuple([]))
+            readTokens.append([])
             left.append(.int(first + 1))
             right.append(.int(second + 1))
         }
     }
-    return .init(kinds: kinds, literals: literals, reads: references, left: left, right: right)
+    return (.init(kinds: kinds, literals: literals, reads: references, left: left, right: right), readTokens)
 }
 
 private func syntaxWords(_ syntax: some SyntaxProtocol) -> [String] {
@@ -187,7 +296,8 @@ private func checked<T>(_ matches: [T]) throws -> T {
 }
 
 /// Bind returned State arguments to physical update slots, in the checked layout's public-field order.
-func nativeUpdateSnapshotSlots(_ structs: [StructDeclSyntax], fields: [(member: String?, slot: String, type: String)]) throws -> [Int] {
+func nativeUpdateSnapshotSlots(_ structs: [StructDeclSyntax], fields: [(member: String?, slot: String, type: String)],
+                               mergeEquivalences: [String: String] = [:]) throws -> [Int] {
     let updates = try checked(structs.filter { $0.name.text == "_Updates" })
     let apply = try checked(updates.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         .filter { $0.name.text == "applying" })
@@ -211,8 +321,17 @@ func nativeUpdateSnapshotSlots(_ structs: [StructDeclSyntax], fields: [(member: 
         return ordinal
     }
     let storage = fields.map { "var \($0.slot): \($0.type)? = nil" }.joined(separator: "\n")
-    let merging = fields.map {
-        "guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result.\($0.slot), other.\($0.slot)) else { return nil }"
+    let merging = fields.map { field in
+        let slot = field.slot
+        if let equality = mergeEquivalences[slot] {
+            return """
+            guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result.\(slot), other.\(slot), equivalent: { lhs, rhs in
+                let _mergeEqual_\(slot) = \(equality)
+                return _mergeEqual_\(slot)(lhs, rhs)
+            }) else { return nil }
+            """
+        }
+        return "guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result.\(slot), other.\(slot)) else { return nil }"
     }.joined(separator: "\n")
     let materialized = zip(visible, slots).map { field, index in
         "\(field.name): \(fields[index - 1].slot) ?? state.state.\(field.name)"
@@ -632,12 +751,19 @@ package func nativeScalarActionEvidence(_ source: String, program: CompiledProgr
     """.utf8)
 }
 
+private func nativeBindersByLocal(_ program: CompiledProgram) -> [[UInt8]: BinderID] {
+    Dictionary(uniqueKeysWithValues: program.binderNames.map { binder, name in
+        (Array("_\(name)_\(binder.ordinal)".utf8), binder)
+    })
+}
+
 func nativeScalarActionDefinitions(_ source: String, program: CompiledProgram,
                                    selectedActionOrdinal: Int? = nil, retainingFailureSites: Bool = false) throws -> String {
     let actions = try decodeScalarActions(source, program: program, predicate: nil)
     if let selectedActionOrdinal, !actions.indices.contains(selectedActionOrdinal) {
         throw InitialFailureEvidenceError.unsupportedGeneratedOutput
     }
+    let bindersByLocal = nativeBindersByLocal(program)
     var definitions = ""
     var rows: [String] = []
     var failureSiteColumns: [String] = []
@@ -645,8 +771,20 @@ func nativeScalarActionDefinitions(_ source: String, program: CompiledProgram,
         let plan = action.plans[0]
         let actionValue: String
         if selectedActionOrdinal == index || retainingFailureSites {
+            let layout = program.layout.actions[index]
+            let matchedReads: [[TLAValue]]?
+            if !layout.isTermination, program.requiresOrderedIntOutput(layout.id) {
+                let captures = plan.captures.map { (local: $0.declaredLocal, plan: $0.columns) }
+                guard let matched = OrderedRHSPhysicalAction.matchedNativeAssignmentReads(captures,
+                    action: program[layout.id], program: program)
+                else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+                matchedReads = matched
+            } else {
+                matchedReads = nil
+            }
             let prefix = retainingFailureSites ? "NativeVisitor\(index + 1)" : "NativeSelected"
-            definitions += plan.selectedActionDefinitions(prefix: prefix) + "\n"
+            definitions += try plan.selectedActionDefinitions(
+                prefix: prefix, fields: action.fields, bindersByLocal: bindersByLocal, matchedReads: matchedReads) + "\n"
             actionValue = prefix + "Action"
             if retainingFailureSites {
                 failureSiteColumns.append(prefix + "FailureAppendSites")
@@ -1413,9 +1551,7 @@ func nativeConditionalActionPlans(_ source: String, program: CompiledProgram, pr
               pair[0] == .string("state"), case .string(let name) = pair[1] else { return raw }
         return .tuple([.string("state"), .string(try sourceName(name))])
     }
-    let binderByLocal = Dictionary(uniqueKeysWithValues: program.binderNames.map { binder, name in
-        ("_\(name)_\(binder.ordinal)", binder)
-    })
+    let bindersByLocal = nativeBindersByLocal(program)
     func arm(_ plan: ActionInstructions) throws -> NativeConditionalArmOutput {
         var writes: [String: TLAValue] = [:]
         var order: [String] = []
@@ -1430,7 +1566,7 @@ func nativeConditionalActionPlans(_ source: String, program: CompiledProgram, pr
             let columns = capture.columns
             let decoded = OrderedRHSPhysicalAction.Plan(kinds: columns.kinds, literals: columns.literals,
                 reads: try columns.reads.map(renamedRead), left: columns.left, right: columns.right)
-            return (binderByLocal[capture.declaredLocal], decoded)
+            return (bindersByLocal[Array(capture.declaredLocal.utf8)], decoded)
         }
         return .init(captures: captures, writeOrder: order, writes: writes,
                      failureAppendSites: plan.failureAppendSites, failureCalls: plan.conditionalFailureCalls)
@@ -1438,14 +1574,14 @@ func nativeConditionalActionPlans(_ source: String, program: CompiledProgram, pr
     let first = visit.ifTrue.id, second = visit.ifFalse.id
     return .init(children: "<<\(first), \(second)>>",
         plans: "[child \\in {\(first), \(second)} |-> IF child = \(first) THEN \(row.plans[0].tla) ELSE \(row.plans[1].tla)]",
-        fields: TLAValue.set(Set(row.fields.map(TLAValue.string))).description,
+        fields: TLAValue.set(Set(row.fields.map { .string($0.name) })).description,
         predicate: visit.predicate, selectorCaptures: Array(visit.ifTrue.arguments.dropLast(2)), handle: row.handle, formalLabel: row.formalLabel, visitor: row.visitor,
         sharedPrefix: try arm(shared), ifTrue: try arm(row.plans[0]), ifFalse: try arm(row.plans[1]))
 }
 
 private func decodeScalarActions(_ source: String, program: CompiledProgram, predicate: [String]?,
                                  controlledFork: Bool = false) throws
-    -> [(label: String, formalLabel: String, handle: String, visitor: Int, fields: [String],
+    -> [(label: String, formalLabel: String, handle: String, visitor: Int, fields: [ActionField],
          visit: NativeConditionalVisit?, shared: ActionInstructions?, plans: [ActionInstructions])] {
 
     let parsed = Parser.parse(source: source)
@@ -1459,6 +1595,9 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
     let intType = nativeIntTypeTokens.joined()
     let controlType = "_ControlLocation"
     let slots = nativeVariableSlots(program.layout)
+    // Keep the conditional and controlled-fork owners on their existing roles.
+    let namedIntegers = (predicate == nil && !controlledFork) ? Dictionary(uniqueKeysWithValues:
+        program.enums.cases.keys.compactMap { name in NativeNamedInteger(name, declared: program.enums).map { (name, $0) } }) : [:]
     let fields = try program.layout.variables.map { variable -> ActionField in
         guard let slot = slots[variable.id] else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
         switch (variable.declaration.origin, program.variableTypes[variable.id]) {
@@ -1466,6 +1605,9 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
             let type = program.variableTypes[variable.id] == .int ? intType : boolType
             return .init(name: variable.formalName, slot: slot, ordinal: variable.id.ordinal,
                 member: try nativeSourceIdentifier(variable.declaration.name), type: type)
+        case (.source, .named(let name)) where namedIntegers[name] != nil:
+            return .init(name: variable.formalName, slot: slot, ordinal: variable.id.ordinal,
+                member: try nativeSourceIdentifier(variable.declaration.name), type: name)
         case (.programCounter, .controlLocation):
             return .init(name: variable.formalName, slot: slot, ordinal: variable.id.ordinal, member: nil, type: controlType)
         default: throw InitialFailureEvidenceError.unsupportedGeneratedOutput
@@ -1507,6 +1649,41 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
             $0.bindings.count == 1 && $0.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name
         })
     }
+    var representations: [String] = []
+    let indexes = visible.map { field -> Int? in
+        guard namedIntegers[field.type] != nil else { return nil }
+        if let index = representations.firstIndex(of: field.type) { return index }
+        representations.append(field.type)
+        return representations.count - 1
+    }
+    let stateIdentity: String
+    if representations.isEmpty {
+        stateIdentity = ""
+    } else {
+        let hasher = "SwiftTLA._NativeMachineOperations.StateHasher"
+        let equalities = representations.enumerated().map { namedIntegers[$0.element]!.equality($0.offset) }
+        let hashes = representations.enumerated().map { namedIntegers[$0.element]!.hashing($0.offset, hasher: hasher) }
+        let members = visible.map { field in
+            let member = field.member!
+            return member.hasPrefix("`") ? member : "`\(member)`"
+        }
+        let comparisons = zip(members, indexes).map { member, index in
+            index.map { "_identityEqual\($0)(lhs.\(member), rhs.\(member))" } ?? "(lhs.\(member) == rhs.\(member))"
+        }
+        let combinations = zip(members, indexes).map { member, index in
+            index.map { "_identityHash\($0)(self.\(member), into: &hasher)" } ?? "hasher.combine(self.\(member))"
+        }
+        stateIdentity = """
+        public static func == (lhs: Self, rhs: Self) -> \(boolType) {
+            \(equalities.joined(separator: "\n"))
+            return \(comparisons.joined(separator: " && "))
+        }
+        public func hash(into hasher: inout \(hasher)) {
+            \(hashes.joined(separator: "\n"))
+            \(combinations.joined(separator: "\n"))
+        }
+        """
+    }
     try require(state, """
     public struct State: Hashable, GeneratedModelFields {
         \(stateStorage)
@@ -1515,6 +1692,7 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
         public init(\(parameters)) {
             \(assignments)
         }
+        \(stateIdentity)
     }
     """)
     let controlStorage = control.map { "let \($0.slot): \(controlType)" } ?? ""
@@ -1540,6 +1718,10 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
         try verifyGeneratedFormalProjectionOutput([table, DeclSyntax(projection)], fields: fields.map { field in
             if let member = field.member {
                 let route = "snapshot.state.\(member)"
+                if let representation = namedIntegers[field.type] {
+                    return (formalName: field.name, route: route, type: .named(representation.name),
+                            value: representation.projectedField(route))
+                }
                 let isInt = field.type == intType
                 let callee = isInt ? "SwiftTLA._nativeFormalInt" : "SwiftTLA.TLAValue.bool"
                 return (formalName: field.name, route: route, type: isInt ? .int : .bool, value: "\(callee)(\(route))")
@@ -1552,7 +1734,11 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
             return (formalName: field.name, route: route, type: .controlLocation, value: value)
         })
     }
-    _ = try nativeUpdateSnapshotSlots(structs, fields: fields.map { ($0.member, $0.slot, $0.type) })
+    let mergeEquivalences = Dictionary(uniqueKeysWithValues: visible.compactMap { field in
+        namedIntegers[field.type].map { (field.slot, $0.mergeEquivalence) }
+    })
+    _ = try nativeUpdateSnapshotSlots(structs, fields: fields.map { ($0.member, $0.slot, $0.type) },
+        mergeEquivalences: mergeEquivalences)
 
     let execution = try checked(declarations.compactMap { $0.as(VariableDeclSyntax.self) }.filter {
         $0.bindings.contains { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "_execution" }
@@ -1612,12 +1798,12 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
         let visitor = try checked(functions.filter { $0.name.text == "_visitUpdates\(index)" })
         let decoded = try decodeScalarActionVisitor(visitor, index: index, fields: fields, control: control,
             locations: locations.map { ($0.caseName, $0.label) }, checking: checking, predicate: predicate,
-            program: program, controlledFork: controlledFork)
+            program: program, namedIntegers: namedIntegers, controlledFork: controlledFork)
         let successor = try checked(functions.filter { $0.name.text == "_visitSuccessors\(index)" })
         try verifyGeneratedSuccessorOutput(DeclSyntax(successor), body: program[action.id].body, actionID: index, parameters: "", arguments: "",
             configurationParameters: "", configurationArguments: "")
         return (label: action.declaration.name, formalLabel: formalLabels[index], handle: labels[index],
-            visitor: physicalRoutes[index].visitor, fields: fields.map(\.name), visit: decoded.visit, shared: decoded.shared,
+            visitor: physicalRoutes[index].visitor, fields: fields, visit: decoded.visit, shared: decoded.shared,
             plans: decoded.plans)
     }
     try checkNativeValidationActionRoute(functions)
@@ -1686,7 +1872,8 @@ struct NativeConditionalFailureCall {
 
 private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int,
     fields: [ActionField], control: ActionField?, locations: [(caseName: String, label: String)],
-    checking: String, predicate: [String]?, program: CompiledProgram, controlledFork: Bool) throws
+    checking: String, predicate: [String]?, program: CompiledProgram,
+    namedIntegers: [String: NativeNamedInteger], controlledFork: Bool) throws
     -> (visit: NativeConditionalVisit?, shared: ActionInstructions?, plans: [ActionInstructions]) {
     let parts = visitor.body?.statements.compactMap { $0.item.as(FunctionDeclSyntax.self) }.filter {
         $0.name.text.hasPrefix("_actionPart")
@@ -1721,6 +1908,7 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
     let counter = program.layout.variables.first { $0.declaration.origin == .programCounter }?.id
     let regions = controlledFork ? program[action].body.orderedAlternativeFailureRegions(afterControlGuardOf: counter)
         : (predicate == nil ? [] : program[action].body.orderedAlternativeFailureRegions)
+    let projectedSpine = namedIntegers.isEmpty ? nil : program.enums.projectedAssignmentBinders(in: program[action].body)
     var visited: Set<String> = []
     let stateReads: [(String, ActionReference)] = fields.map {
         ($0.before, .init(kind: "state", value: .string($0.name), type: $0.type))
@@ -1735,15 +1923,55 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
     }
 
     typealias Binding = (local: String, value: ActionReference)
+    func linearRecorderArguments(_ observer: CodeBlockItemSyntax) -> [LabeledExprSyntax]? {
+        guard let expression = observer.item.as(ExprSyntax.self)
+                ?? observer.item.as(ExpressionStmtSyntax.self)?.expression,
+              let call = expression.as(FunctionCallExprSyntax.self), !call.hasError,
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+              syntaxWords(call.calledExpression) == ["SwiftTLA", ".", "_recordNativeOrderedIntAssignmentFailure"]
+        else { return nil }
+        let arguments = Array(call.arguments)
+        guard arguments.map({ $0.label?.text }) == [nil, "actionOrdinal", "assignmentOrdinal", "preceding", "reason"]
+        else { return nil }
+        return arguments
+    }
+
+    func linearRecorder(_ observer: CodeBlockItemSyntax, scope: [Binding]) -> String? {
+        guard let projectedSpine, scope.count < projectedSpine.count,
+              let arguments = linearRecorderArguments(observer),
+              syntaxWords(arguments[0].expression) == ["&", "context"],
+              syntaxWords(arguments[1].expression) == [String(action.ordinal)],
+              syntaxWords(arguments[2].expression) == [String(scope.count + 1)],
+              syntaxWords(arguments[4].expression) == ["failure"],
+              let prefix = arguments[3].expression.as(ArrayExprSyntax.self),
+              prefix.elements.count == scope.count else { return nil }
+        for ((element, binding), id) in zip(zip(prefix.elements, scope), projectedSpine) {
+            guard let name = program.binderNames[id], binding.local == "_\(name)_\(id.ordinal)" else { return nil }
+            let tokens = syntaxWords(element.expression)
+            if binding.value.type == nativeIntTypeTokens.joined() {
+                guard tokens == [binding.local], program.bindingTypes[id] == .int else { return nil }
+            } else {
+                guard let representation = namedIntegers[binding.value.type],
+                      program.bindingTypes[id] == .named(representation.name),
+                      let decoded = decodeNativeIntReadProjection(tokens[...], sourceType: words(representation.name),
+                          reads: [[binding.local]: binding.local]),
+                      decoded.consumed == tokens.count,
+                      Dictionary(uniqueKeysWithValues: decoded.cases.map { ($0.key, $0.value) }) == representation.cases
+                else { return nil }
+            }
+        }
+        return observer.description + "\n"
+    }
     func partCore(_ name: String, scope: [Binding], beforeSelector: Bool, region: AlternativeFailureRegion?) throws
-        -> (tokens: [String], recordsFailure: Bool, conditionalFailure: NativeConditionalFailureCall?) {
+        -> (tokens: [String], recordsFailure: Bool, conditionalFailure: NativeConditionalFailureCall?,
+            failurePrefix: [(local: String, tokens: [String])]?) {
         guard let part = byName[name], let body = part.body, visited.insert(name).inserted else {
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput
         }
         let formal = scope.map { "_ \($0.local): \($0.value.type), " }.joined()
         let signature = "func \(name)(\(formal)_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws"
         if controlledFork, sameWords(syntaxWords(part), "\(signature) { return }") {
-            return (["return"], false, nil)
+            return (["return"], false, nil, nil)
         }
         let tokens = syntaxWords(body)
         let prefix = words("{ do {")
@@ -1780,9 +2008,19 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
             recording = observer.description + "\n"
         } else if predicate == nil && !controlledFork {
             conditionalFailure = nil
-            let linear = nativeOrderedIntAssignmentFailureSource(actionOrdinal: index, preceding: lexical)
-            let observed = words("\(handler)\n\(linear)\n\(append)")
-            recording = tokens.suffix(observed.count).elementsEqual(observed) ? linear + "\n" : ""
+            if projectedSpine != nil,
+               let actionPart = body.statements.first?.item.as(DoStmtSyntax.self),
+               let catchBody = actionPart.catchClauses.first?.body.statements, catchBody.count == 2,
+               let observer = catchBody.first {
+                guard let checked = linearRecorder(observer, scope: scope) else {
+                    throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+                }
+                recording = checked
+            } else {
+                let linear = nativeOrderedIntAssignmentFailureSource(actionOrdinal: index, preceding: lexical)
+                let observed = words("\(handler)\n\(linear)\n\(append)")
+                recording = tokens.suffix(observed.count).elementsEqual(observed) ? linear + "\n" : ""
+            }
         } else {
             conditionalFailure = nil
             recording = ""
@@ -1803,7 +2041,18 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput
         }
 
-        return (core, !recording.isEmpty, conditionalFailure)
+        var failurePrefix: [(local: String, tokens: [String])]?
+        if predicate == nil, !controlledFork, !recording.isEmpty {
+            guard let actionPart = body.statements.first?.item.as(DoStmtSyntax.self),
+                  let observer = actionPart.catchClauses.first?.body.statements.first,
+                  let arguments = linearRecorderArguments(observer),
+                  let preceding = arguments[3].expression.as(ArrayExprSyntax.self), preceding.elements.count == scope.count
+            else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+            failurePrefix = zip(scope, preceding.elements).map { binding, element in
+                (binding.local, syntaxWords(element.expression))
+            }
+        }
+        return (core, !recording.isEmpty, conditionalFailure, failurePrefix)
     }
 
     var fork: (visit: NativeConditionalVisit, scope: [Binding])?
@@ -1814,10 +2063,10 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
         let entryGuards = predicate == nil ? 1 : 0
         var pending: [(String, [Binding])] = [(entry, scope)]
         parts: while let (name, scope) = pending.popLast() {
-            let (core, recordsFailure, conditionalFailure) = try partCore(name, scope: scope,
+            let (core, recordsFailure, conditionalFailure, failurePrefix) = try partCore(name, scope: scope,
                 beforeSelector: untilSelector, region: region)
             guard !recordsFailure || (core.first == "let"
-                && scope.allSatisfy({ $0.value.type == nativeIntTypeTokens.joined() })) else {
+                && (projectedSpine != nil || scope.allSatisfy({ $0.value.type == nativeIntTypeTokens.joined() }))) else {
                 throw InitialFailureEvidenceError.unsupportedGeneratedOutput
             }
             if untilSelector,
@@ -1880,6 +2129,15 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                         throw InitialFailureEvidenceError.unsupportedGeneratedOutput
                     }
                 }
+                let projectedBinder = projectedSpine.flatMap { spine in
+                    spine.indices.contains(scope.count) ? spine[scope.count] : nil
+                }
+                if let projectedBinder {
+                    guard let name = program.binderNames[projectedBinder],
+                          local == "_\(name)_\(projectedBinder.ordinal)" else {
+                        throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+                    }
+                }
                 let rhs = Array(core[3..<call])
                 capturesFollowGuard = capturesFollowGuard
                     && instructions.guards.count == entryGuards && instructions.writes.isEmpty
@@ -1887,21 +2145,48 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                     && scope.enumerated().allSatisfy { offset, binding in
                         binding.value.kind == "capture" && binding.value.operand == String(offset + 1)
                     }
-                if recordsFailure || predicate != nil || controlledFork {
+                if recordsFailure || predicate != nil || controlledFork || projectedBinder != nil {
                     let intType = nativeIntTypeTokens.joined()
-                    let reads = (stateReads + boundReads).filter { $0.1.type == intType }
-                    let references = Dictionary(uniqueKeysWithValues: reads.enumerated().map { (words($0.element.0), String($0.offset)) })
-                    if let decoded = decodeNativeOrderedIntExpression(rhs[...], reads: references),
-                       decoded.consumed == rhs.count, decoded.steps.count > 1,
+                    let reads = (stateReads + boundReads).filter { $0.1.type == intType || namedIntegers[$0.1.type] != nil }
+                    let references = Dictionary(uniqueKeysWithValues: reads.enumerated().compactMap { offset, read in
+                        read.1.type == intType ? (words(read.0), String(offset)) : nil
+                    })
+                    let projections = namedIntegers.values.compactMap { representation
+                        -> (sourceType: [String], reads: [[String]: String], cases: [String: Int])? in
+                        let operands = reads.enumerated().compactMap { offset, read in
+                            read.1.type == representation.name ? (words(read.0), String(offset)) : nil
+                        }
+                        guard !operands.isEmpty else { return nil }
+                        return (words(representation.name), Dictionary(uniqueKeysWithValues: operands), representation.cases)
+                    }
+                    if let decoded = decodeNativeOrderedIntExpression(rhs[...], reads: references, projections: projections),
+                       decoded.consumed == rhs.count,
+                       decoded.steps.count > 1 || !decoded.projectedReads.isEmpty,
                        sameWords(core, """
                        let \(local) = \(rhs.joined(separator: " "))
                        try \(child)(\(argument)\(local), updates, emit)
                        """) {
-                        guard recordsFailure else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
-                        instructions.captures.append(.expression(try nativeArithmeticCapture(decoded.steps, reads: reads.map { $0.1 }), local: local))
-                        // The verified catch appends the reached error; the continuation requires a completed capture.
+                        guard recordsFailure == (decoded.steps.count > 1),
+                              projectedBinder.map({ program.bindingTypes[$0] == .int }) ?? true
+                        else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+                        let capture = try nativeArithmeticCapture(decoded.steps, reads: reads)
+                        instructions.captures.append(.expression(capture.plan, local: local, readTokens: capture.readTokens))
                         let index = instructions.captures.count
-                        instructions.failureAppendSites.append(index)
+                        for read in decoded.projectedReads {
+                            guard let operand = Int(read.read), reads.indices.contains(operand) else {
+                                throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+                            }
+                            let cases = read.cases.sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
+                                .map { TLAValue.tuple([.string($0.key), .int($0.value)]) }
+                            instructions.integerProjections.append(.record([
+                                "capture": .int(index), "node": .int(read.step + 1), "operand": reads[operand].1.wire,
+                                "cases": .tuple(cases)]))
+                        }
+                        // The verified catch appends the reached error; the continuation requires a completed capture.
+                        if recordsFailure { instructions.failureAppendSites.append(index) }
+                        if let failurePrefix {
+                            instructions.failurePreceding.append((site: index, operands: failurePrefix))
+                        }
                         if let conditionalFailure {
                             instructions.conditionalFailureCalls.append(conditionalFailure)
                         }
@@ -1912,6 +2197,12 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                     guard !recordsFailure else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
                 }
                 var reads = stateReads + boundReads + booleanValues
+                if let projectedBinder, case .named(let type) = program.bindingTypes[projectedBinder],
+                   let representation = namedIntegers[type] {
+                    reads += representation.members.map { member in
+                        ("\(type).\(member.key)", .init(kind: "literal", value: .int(member.value), type: type))
+                    }
+                }
                 let integer: Int?
                 if sameWords(rhs, "SwiftTLA._nativeIntMinimum()") {
                     integer = Int.min
@@ -1926,7 +2217,15 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                 }
                 for (spelling, value) in reads where
                     sameWords(core, "let \(local) = \(spelling)\ntry \(child)(\(argument)\(local), updates, emit)") {
-                    instructions.captures.append(.reference(value, local: local))
+                    if let projectedBinder {
+                        let type = program.bindingTypes[projectedBinder]
+                        guard (value.type == nativeIntTypeTokens.joined() && type == .int)
+                            || (namedIntegers[value.type] != nil && type == .named(value.type)) else {
+                            throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+                        }
+                    }
+                    instructions.captures.append(.reference(value, local: local,
+                        readTokens: value.kind == "literal" ? [] : words(spelling)))
                     let reference = ActionReference(kind: "capture", value: .int(instructions.captures.count), type: value.type)
                     pending.append((child, scope + [(local, reference)]))
                     continue parts

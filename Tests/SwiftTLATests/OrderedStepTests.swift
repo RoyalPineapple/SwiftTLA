@@ -485,6 +485,49 @@ import SwiftSyntax
         }
     }
 
+    @Test("Resolving a controlled assignment retains its earlier write as a read")
+    func resolvedControlledAssignmentReadIdentity() throws {
+        var specification = OrderedOverflowModel.spec
+        specification.variables.append(.init(name: "untouched", initialization: .value(.set([.int(7)])),
+            generatedSwiftType: "Set<Int>", origin: .source))
+        let inputs = try SourceTypeResolver().resolve(in: specification.compile())
+        let program = try CompiledProgram(inputs: inputs)
+        let original = try #require(inputs.semantics.behavior.actions.first)
+        let resolved = try #require(program.behavior.actions.first { $0.id == original.id })
+        try #require(program.requiresOrderedIntOutput(resolved.id))
+        let control = try #require(program.layout.programCounterID())
+        let entryValue = try #require(program.layout.variables.first { $0.declaration.name == "count" })
+        let untouched = try #require(program.layout.variables.first { $0.declaration.name == "untouched" })
+        #expect(program.variableTypes[untouched.id] == .set(.int))
+        func verify(_ candidate: CompiledAction) throws {
+            try StraightLineAssignmentCheck.verifyResolved(original, resolved: candidate,
+                variableTypes: inputs.variableTypes, resolvedVariableTypes: program.variableTypes,
+                resolvedBindingTypes: program.bindingTypes, orderedControl: control)
+        }
+        let matched = try #require(program.verifiedDefinitions[resolved.id])
+        try #require(matched.count == 2)
+        #expect(matched[0].value.children.first?.operation == .stateVariable(entryValue.id))
+        #expect(matched[1].value.children.first?.operation == .boundValue(matched[0].binder))
+        #expect(matched[0].binder != matched[1].binder)
+
+        var replaced = false
+        let stale = resolved.body.map { expression in
+            guard !replaced, expression.operation == .add, let read = expression.children.first,
+                  case .boundValue = read.operation else { return expression }
+            replaced = true
+            var children = expression.children
+            children[0] = .init(operation: .stateVariable(entryValue.id), resultType: read.resultType, children: [])
+            return .init(operation: expression.operation, resultType: expression.resultType, children: children)
+        }
+        try #require(replaced)
+        do {
+            try verify(.init(id: resolved.id, bindings: resolved.bindings, body: stale))
+            Issue.record("The resolver check accepted a stale entry-state read")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.path == "actions[\(resolved.id.ordinal)].resolvedAssignments")
+        }
+    }
+
     @Test("Nested checked additions retain the selected failure in both outputs")
     func nestedAdditionFailure() throws {
         let machine = try NestedAdditionOverflowModel.makeMachine()

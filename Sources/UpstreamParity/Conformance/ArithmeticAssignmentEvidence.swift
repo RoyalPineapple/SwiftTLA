@@ -62,7 +62,8 @@ package enum ArithmeticAssignmentEvidence {
         let invalid = InitialFailureEvidenceError.unsupportedGeneratedOutput
         guard !authoredSource.contains(0), let authored = String(data: authoredSource, encoding: .utf8)
         else { throw invalid }
-        let compilation = try spec.compileRetainingSequentialAssignmentTargets()
+        let (compilation, sequential) = try spec.compileRetainingSequentialControl(
+            retainingSequentialAssignmentTargets: true)
         let inputs = try CompiledTypeInputs(compilation: compilation,
             types: CompiledTypeContext(enums: .init(), formalNames: [:])) { spelling in
                 guard ["Int", "Swift.Int"].contains(spelling) else { throw invalid }
@@ -82,7 +83,7 @@ package enum ArithmeticAssignmentEvidence {
 
         let selection = try AuthoredCopySyntax.select(source: authored, modelName: modelName)
         let source = try AuthoredCopySyntax.arithmeticProofInput(selection, spec: spec,
-            renderedModule: bundle.root.name, sourceAction: sourceAction)
+            renderedModule: bundle.root.name, sourceAction: sourceAction, sequential: sequential)
         guard let output = try OrderedRHSTLAProof.render(rendered, program: program, source: source,
             assignmentTargets: compilation.orderedSequentialAssignmentTargets)
         else { throw invalid }

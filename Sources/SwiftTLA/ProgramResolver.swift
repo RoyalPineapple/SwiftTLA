@@ -22,9 +22,19 @@ extension CompiledProgram {
                 original.initialization, resolved: resolvedInitializations[original.variable], at: path)
         }
         for action in inputs.semantics.behavior.actions {
-            try StraightLineAssignmentCheck.verifyResolved(action,
-                resolved: behavior.actions.first { $0.id == action.id }, variableTypes: inputs.variableTypes,
-                resolvedVariableTypes: variableTypes, resolvedBindingTypes: bindingTypes)
+            let control = requiresOrderedIntOutput(action.id) ? layout.programCounterID() : nil
+            let resolved = behavior.actions.first { $0.id == action.id }
+            var definitions = try StraightLineAssignmentCheck.verifyResolved(action,
+                resolved: resolved, variableTypes: inputs.variableTypes,
+                resolvedVariableTypes: variableTypes, resolvedBindingTypes: bindingTypes,
+                orderedControl: control)
+            if definitions == nil, action.bindings.isEmpty, let resolved,
+               enums.projectedAssignmentBinders(in: resolved.body) != nil {
+                definitions = try? StraightLineAssignmentCheck.verifyResolved(action, resolved: resolved,
+                    variableTypes: inputs.variableTypes, resolvedVariableTypes: variableTypes,
+                    resolvedBindingTypes: bindingTypes, projectedProgram: self)
+            }
+            if let definitions { verifiedDefinitions[action.id] = definitions }
         }
     }
 }

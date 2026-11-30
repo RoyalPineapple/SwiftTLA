@@ -1083,7 +1083,8 @@ enum AuthoredCopySyntax {
     }
 
     static func arithmeticProofInput(
-        _ selection: Selection, spec: TLASpec, renderedModule: String, sourceAction: String?
+        _ selection: Selection, spec: TLASpec, renderedModule: String, sourceAction: String?,
+        sequential: SequentialControlEvidence?
     ) throws -> ArithmeticProofInput {
         let authored = try authoredSteps(selection)
         guard spec.sourceAlgorithms.count == 1, let built = spec.sourceAlgorithms.first?.model,
@@ -1132,9 +1133,74 @@ enum AuthoredCopySyntax {
              ordinal |-> MasterSelectedSlot - 1,
              continuation |-> MasterRouteRules!FollowingSequentialEntry(MasterAuthoredEntries, MasterSelectedSlot, <<>>)]
         """#
+        var scheduledDeclaration = ""
+        if let sequential, let scheduled = sequential.compilerScheduledSteps {
+            let witness = try scheduledDefinitions(scheduled, lowered: sequential.lowered,
+                label: labels[ordinal], ordinal: ordinal, authored: step.statements)
+            scheduledDeclaration = """
+
+            MasterScheduledDefinitions == \(witness.definitions)
+            MasterScheduledIncomingNames == \(witness.incoming)
+            """
+        }
         let module = try arithmeticSourceModule(name: moduleName, fields: authored.fields, rows: rows, aliases: aliases,
-                                                routeDeclaration: routeDeclaration)
+                                                routeDeclaration: routeDeclaration + scheduledDeclaration)
         return .init(algorithm: selection.algorithm, labels: labels, ordinal: ordinal, name: moduleName, module: module)
+    }
+
+    private static func scheduledDefinitions(
+        _ scheduled: [AlgorithmStepModel], lowered: SequentialControlEvidence.Machine,
+        label: String, ordinal: Int, authored: [AlgorithmStatementModel]
+    ) throws -> (definitions: TLAValue, incoming: TLAValue) {
+        func value(_ rhs: StateExpr) throws -> TLAValue {
+            guard let syntax = StraightLineAssignmentCheck.orderedIntCertificate(rhs, reads: rhs.freeVariableNames)
+            else { throw unsupported }
+            return .tuple(try syntax.source.enumerated().map { offset, operation in
+                let node: (kind: String, payload: TLAValue, left: Int, right: Int)
+                switch operation {
+                case .literal(let integer): node = ("literal", .int(integer), 0, 0)
+                case .read(let variable): node = ("read", .string(variable), 0, 0)
+                case .add(let left, let right): node = ("add", .int(0), left, right)
+                default: throw unsupported
+                }
+                return .record(["origin": .int(offset + 1), "kind": .string(node.kind),
+                    "payload": node.payload, "left": .int(node.left), "right": .int(node.right)])
+            })
+        }
+
+        guard scheduled.indices.contains(ordinal), lowered.actions.indices.contains(ordinal)
+        else { throw unsupported }
+        let step = scheduled[ordinal]
+        let action = lowered.actions[ordinal]
+        guard step.label.name.utf8.elementsEqual(label.utf8), action.label.utf8.elementsEqual(label.utf8),
+              action.branches.count == 1, let branch = action.branches.first else { throw unsupported }
+        let captures = branch.observations.compactMap { observation -> (String, StateExpr)? in
+            guard case .capture(let name, let rhs) = observation else { return nil }
+            return (name, rhs)
+        }
+        guard captures.count == authored.count else { throw unsupported }
+
+        var remaining = step.statements
+        var definitions: [TLAValue] = []
+        var bindings: [TLAValue: TLAValue] = [:]
+        var incoming = [TLAValue.function(bindings)]
+        for (source, capture) in zip(authored, captures) {
+            guard case .set(.root(let target), _) = source, remaining.count == 1,
+                  case .letBinding(let name, let rhs, let child) = remaining[0],
+                  name.utf8.elementsEqual(capture.0.utf8) else { throw unsupported }
+            let returnedValue = try value(rhs)
+            guard returnedValue == (try value(capture.1)) else { throw unsupported }
+            definitions.append(.record(["name": .string(name), "value": returnedValue]))
+            // The proof checks this witness against adjacent rows and the actual RHS read names.
+            bindings[.string(target)] = .string(name)
+            incoming.append(.function(bindings))
+            remaining = child
+        }
+        if remaining.count > 1 { throw unsupported }
+        if let terminal = remaining.first {
+            guard case .parallel = terminal else { throw unsupported }
+        }
+        return (.tuple(definitions), .tuple(incoming))
     }
 
     private static func arithmeticInstance(_ rule: String, keys: String) -> String {
@@ -1329,7 +1395,7 @@ enum AuthoredCopySyntax {
         LOCAL MasterAuthoredViews == \#(tuple(rows.map(\.authoredView)))
         LOCAL MasterAuthoredParents == \#(tuple(rows.map(\.authoredParents)))
         LOCAL MasterRetainedViews == \#(tuple(rows.map { $0.retained.view }))
-        LOCAL MasterRetainedOrigins == \#(tuple(rows.map { $0.retained.origins }))
+        MasterRetainedOrigins == \#(tuple(rows.map { $0.retained.origins }))
         LOCAL MasterRetainedInverses == \#(tuple(rows.map { $0.retained.inverse }))
         LOCAL MasterRetainedRows == [index \in DOMAIN \#(prefix)NodeCounts |->
             [view |-> MasterRetainedViews[index], origins |-> MasterRetainedOrigins[index],

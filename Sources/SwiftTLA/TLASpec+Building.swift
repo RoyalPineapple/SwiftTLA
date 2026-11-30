@@ -168,7 +168,8 @@ extension TLASpec {
         let (resolved, scheduledCopies, scheduledTargets) = algorithm.model.resolvingAtomicSteps(
           retainingScalarCopyRoutes: retainingScalarCopyRoutes && initialInvariantSelections.isEmpty,
           retainingSequentialAssignmentTargets: retainingSequentialAssignmentTargets && initialInvariantSelections.isEmpty)
-        let authoredPlusCalPlan = AuthoredPlusCalAlgorithmPlan(resolved)
+        let authoredPlusCalPlan = AuthoredPlusCalAlgorithmPlan(resolved,
+          retainingScheduledSteps: retainingSequentialAssignmentTargets)
         let lowered = try AlgorithmLowerer.lower(
           resolved,
           processNames: authoredPlusCalPlan.processNames,

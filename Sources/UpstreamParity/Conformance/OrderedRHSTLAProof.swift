@@ -2,6 +2,68 @@ import Foundation
 import SwiftTLA
 
 package enum OrderedRHSTLAProof {
+    private static func verifiedExpression(_ root: CompiledExpression, resolved: Bool) -> String? {
+        enum Part {
+            case node(CompiledExpression)
+            case text(String)
+        }
+        var result = ""
+        var pending: [Part] = [.node(root)]
+        while let part = pending.popLast() {
+            switch part {
+            case .text(let text):
+                result += text
+            case .node(let node):
+                guard !resolved || node.resultType == .int else { return nil }
+                let operation: String
+                switch node.operation {
+                case .value(.integer(let value)): operation = "<<\"literal\", \(TLAValue.int(value))>>"
+                case .stateVariable(let id): operation = "<<\"state\", \(id.ordinal)>>"
+                case .boundValue(let id): operation = "<<\"binding\", \(id.ordinal)>>"
+                case .add: operation = "\"add\""
+                default: return nil
+                }
+                result += "[operation |-> \(operation), children |-> <<"
+                pending.append(.text(resolved ? ">>, resultType |-> \"int\"]" : ">>]"))
+                if node.operation == .add {
+                    guard node.children.count == 2 else { return nil }
+                    pending.append(.node(node.children[1]))
+                    pending.append(.text(", "))
+                    pending.append(.node(node.children[0]))
+                } else if !node.children.isEmpty {
+                    return nil
+                }
+            }
+        }
+        return result
+    }
+
+    /// Project the verifier's two returned roots along the physical plan's child positions.
+    private static func verifiedNodes(_ plan: OrderedRHSPhysicalAction.Plan, row: Int) -> String? {
+        let count = plan.kinds.count
+        guard count > 0, plan.left.count == count, plan.right.count == count else { return nil }
+        var definitions = ["RHSOutputCell\(count) == RHSOutputRoot"]
+        var children = Set<Int>()
+        for index in plan.kinds.indices.reversed() where plan.kinds[index] == .string("add") {
+            guard case .int(let left) = plan.left[index], case .int(let right) = plan.right[index],
+                  (1..<(index + 1)).contains(left), (1..<(index + 1)).contains(right),
+                  children.insert(left).inserted, children.insert(right).inserted else { return nil }
+            definitions.append("RHSOutputCell\(left) == RHSOutputCell\(index + 1).children[1]")
+            definitions.append("RHSOutputCell\(right) == RHSOutputCell\(index + 1).children[2]")
+        }
+        guard children.count == count - 1 else { return nil }
+        let cells = (1...count).map { "RHSOutputCell\($0)" }.joined(separator: ", ")
+        let bindings = definitions.joined(separator: "\n              ")
+        let root = "RHSOutputVerifiedDefinitions[\(row)]"
+        return """
+        (LET RHSOutputCells(RHSOutputRoot) ==
+             LET
+              \(bindings)
+             IN <<\(cells)>>
+         IN [original |-> RHSOutputCells(\(root).original), value |-> RHSOutputCells(\(root).value)])
+        """
+    }
+
     /// The source module owns independently selected authored rows and their certificate support.
     static func render(
         _ rendered: RenderedSpecification, program: CompiledProgram, source: AuthoredCopySyntax.ArithmeticProofInput,
@@ -50,10 +112,16 @@ package enum OrderedRHSTLAProof {
               destination.sourceName.utf8.elementsEqual((source.continuation ?? doneName).utf8) else { return nil }
         let entryControl = try CompiledValue.controlLocation(entry.id).rendered(using: layout)
         let endControl = try CompiledValue.controlLocation(destination.id).rendered(using: layout)
-        guard let targets = assignmentTargets[step.id],
+        guard let targets = assignmentTargets[step.id], let verified = program.verifiedDefinitions[step.id],
               let decoded = OrderedRHSPhysicalAction.decode(in: bundle.root.tla, action: step.renderedName,
                   body: body, fields: roots, counter: counter, destination: endControl.description,
-                  program: program, assignmentTargets: targets) else { return nil }
+                  program: program, assignmentTargets: targets, verified: verified) else { return nil }
+        var verifiedRows: [String] = []
+        for definition in verified {
+            guard let original = verifiedExpression(definition.original, resolved: false),
+                  let value = verifiedExpression(definition.value, resolved: true) else { return nil }
+            verifiedRows.append("[binder |-> \(definition.binder.ordinal), original |-> \(original), value |-> \(value)]")
+        }
         let physical = decoded.action
 
         // Preserve the original one-action packet. In a larger machine the selected action proof
@@ -74,6 +142,8 @@ package enum OrderedRHSTLAProof {
 
         func tuple(_ values: [String]) -> String { "<<\(values.joined(separator: ", "))>>" }
         let captures = physical.captures
+        let verifiedNodeRows = captures.enumerated().compactMap { verifiedNodes($0.element.plan, row: $0.offset + 1) }
+        guard verifiedNodeRows.count == captures.count else { return nil }
         let scoped = captures.map { "(LET \($0.binding) == \($0.rhs) IN " }.joined()
         let closed = String(repeating: ")", count: captures.count)
         let guards = tuple(captures.map { tuple($0.guards) })
@@ -181,6 +251,9 @@ package enum OrderedRHSTLAProof {
         EXTENDS \#(bundle.root.name), TLAPS
 
         RHSOutputKeys == \#(keys)
+        RHSOutputStateIDs == \#(TLAValue.function(Dictionary(uniqueKeysWithValues: roots.map {
+            (.string($0.declaration.name), .int($0.id.ordinal))
+        })))
         RHSOutputMin == \#(TLAValue.int(Int.min))
         RHSOutputMax == \#(TLAValue.int(Int.max))
         RHSOutputInput == INSTANCE \#(source.name)
@@ -210,7 +283,11 @@ package enum OrderedRHSTLAProof {
         LOCAL RHSOutputRaw ==
             \#(scoped)[plans |-> RHSOutputPlans, starts |-> RHSOutputStarts,
                         terms |-> \#(terms), guards |-> \#(guards), roots |-> \#(values)]\#(closed)
-        LOCAL RHSOutputLoweredTargets == \#(TLAValue.tuple(decoded.targets.map(TLAValue.string)))
+        RHSOutputVerifiedDefinitions == \#(tuple(verifiedRows))
+        RHSOutputVerifiedNodes == \#(tuple(verifiedNodeRows))
+        RHSOutputLoweredTargets == \#(TLAValue.tuple(decoded.assignments.map { .string($0.target) }))
+        RHSOutputLoweredBinders == \#(TLAValue.tuple(decoded.assignments.map { .int($0.binder.ordinal) }))
+        RHSOutputTypedReads == \#(TLAValue.tuple(decoded.assignments.map { .tuple($0.rhsReads) }))
         RHSOutputWriteRoutes == \#(writeRoutes)
         RHSOutputProbePositions == \#(positions)
         RHSOutputGuards == \#(failureGuards)

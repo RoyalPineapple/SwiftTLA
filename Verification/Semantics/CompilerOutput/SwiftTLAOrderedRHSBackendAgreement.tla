@@ -20,6 +20,11 @@ ActualNativeAssignmentHandle == NativeArithmeticDispatch.handle
 LOCAL DecodedNativeAction == NativeArithmeticDispatch.outcome
 LOCAL NormalizedNativeAction == RHSOutputInput!Rule!NativeAssignmentRekey(DecodedNativeAction, NativeFormalNames, "pc")
 
+LOCAL ReturnedProjection == INSTANCE ReturnedRhsProjection
+
+LOCAL NativeFieldTokens == [k \in RHSOutputKeys |-> NativeSelectedStateReadRoutes[RHSOutputStateIDs[k]+1].tokens]
+LOCAL NativeLocalTokens == [i \in DOMAIN NativeSelectedCaptureBindings |-> <<NativeSelectedCaptureBindings[i].token>>]
+
 ActualNativeAssignmentCaptureHistory(history) ==
     RHSOutputInput!Rule!NativeAssignmentCaptureHistory(RHSOutputBefore, NormalizedNativeAction, RHSOutputCount,
         RHSOutputInput!Rule!NativeAssignmentProjectedHistory(history, RHSOutputCount))
@@ -83,161 +88,715 @@ PROOF
         BY ONLY <2>map, SMT DEF NativeSelectedWrites, fields, RHSOutputInput!MasterFields
     <2>. QED BY ONLY <1>selected, <2>map, <2>captures, <2>writes, SMT
         DEF NativeSelectedAction, fields, keys, RHSOutputInput!Rule!NativeCopyKnownRoles
-<1>rawDomain. DOMAIN DecodedNativeAction.captures = 1..RHSOutputCount
-    BY ONLY <1>selected, RHSOutputSourceRowsAreSupportedAndMatchTheActionInventory, SMT
-        DEF NativeSelectedAction, NativeSelectedCaptures, NativeSelectedCaptureTags
-<1>. DEFINE directPlanColumns(index) ==
-    LET tag == NativeSelectedCaptureTags[index]
-        literal == tag = "literal"
-        reference == NativeSelectedNodeReads[index][1]
-    IN /\ NativeSelectedNodeCounts[index] = 1
-       /\ NativeSelectedNodeKinds[index] = <<IF literal THEN "literal" ELSE "read">>
-       /\ NativeSelectedNodeLiterals[index] = <<IF literal THEN NativeSelectedNodeLiterals[index][1] ELSE 0>>
-       /\ NativeSelectedNodeReads[index] = <<IF literal THEN <<>> ELSE reference>>
-       /\ (literal \/ reference = <<tag, reference[2]>>)
-       /\ NativeSelectedNodeLeft[index] = <<0>>
-       /\ NativeSelectedNodeRight[index] = <<0>>
-<1>directColumns. \A index \in DOMAIN NativeSelectedCaptureTags :
-    NativeSelectedCaptureTags[index] # "expression" => directPlanColumns(index)
-    BY ONLY SMT DEF directPlanColumns, NativeSelectedCaptureTags, NativeSelectedNodeCounts, NativeSelectedNodeKinds,
-        NativeSelectedNodeLiterals, NativeSelectedNodeReads, NativeSelectedNodeLeft, NativeSelectedNodeRight
-<1>rawPlans. \A index \in 1..RHSOutputCount :
-    RHSOutputInput!Rule!NativeAssignmentRhsPlan(DecodedNativeAction.captures[index]) =
-        [NativeSelectedPlans[index] EXCEPT !.reads =
-            IF NativeSelectedCaptureTags[index] = "literal" THEN <<NativeSelectedCaptures[index]>>
-            ELSE NativeSelectedNodeReads[index]]
-    <2>. TAKE index \in 1..RHSOutputCount
-    <2>domain. index \in DOMAIN NativeSelectedCaptureTags
-        BY ONLY <1>selected, <1>rawDomain, (index \in 1..RHSOutputCount), SMT
-            DEF NativeSelectedAction, NativeSelectedCaptures
-    <2>selected. DecodedNativeAction.captures[index] = NativeSelectedCaptures[index]
-        BY ONLY <1>selected, SMT DEF NativeSelectedAction
-    <2>expression. CASE NativeSelectedCaptureTags[index] = "expression"
-        <3>capture. NativeSelectedCaptures[index] = <<"expression", NativeSelectedPlans[index]>>
-            BY ONLY <2>domain, <2>expression, SMT DEF NativeSelectedCaptures
-        <3>plan. RHSOutputInput!Rule!NativeAssignmentRhsPlan(DecodedNativeAction.captures[index]) = NativeSelectedPlans[index]
-            BY ONLY <2>selected, <3>capture, SMT DEF RHSOutputInput!Rule!NativeAssignmentRhsPlan
-        <3>reads. [NativeSelectedPlans[index] EXCEPT !.reads = NativeSelectedNodeReads[index]] = NativeSelectedPlans[index]
-            BY ONLY <2>domain, SMT DEF NativeSelectedPlans
-        <3>. QED BY ONLY <2>expression, <3>plan, <3>reads, SMT
-    <2>direct. CASE NativeSelectedCaptureTags[index] # "expression"
-        <3>. DEFINE literal == NativeSelectedCaptureTags[index] = "literal"
-                    value == NativeSelectedNodeLiterals[index][1]
-                    reference == NativeSelectedNodeReads[index][1]
-                    capture == NativeSelectedCaptures[index]
-                    plan(reads) == [count |-> 1, kinds |-> <<IF literal THEN "literal" ELSE "read">>,
-                        literals |-> <<IF literal THEN value ELSE 0>>, reads |-> reads,
-                        left |-> <<0>>, right |-> <<0>>]
-        <3>columns. directPlanColumns(index)
-            BY ONLY <1>directColumns, <2>domain, <2>direct, SMT
-        <3>capture. capture = IF literal THEN <<"literal", value>> ELSE reference
-            BY ONLY <2>domain, <2>direct, SMT DEF capture, literal, value, reference, NativeSelectedCaptures
-        <3>packed. NativeSelectedPlans[index] = plan(NativeSelectedNodeReads[index])
-            BY ONLY <2>domain, <3>columns, SMT DEF directPlanColumns, plan, literal, value, NativeSelectedPlans
-        <3>decoded. RHSOutputInput!Rule!NativeAssignmentRhsPlan(DecodedNativeAction.captures[index]) = plan(<<capture>>)
-            BY ONLY <2>selected, <2>direct, <3>capture, <3>columns, SMT
-                DEF RHSOutputInput!Rule!NativeAssignmentRhsPlan, directPlanColumns, plan, literal, value, reference, capture
-        <3>reads. (IF literal THEN <<capture>> ELSE NativeSelectedNodeReads[index]) = <<capture>>
-            BY ONLY <3>capture, <3>columns, SMT DEF directPlanColumns, literal, reference
-        <3>. QED BY ONLY <3>packed, <3>decoded, <3>reads, SMT DEF plan, literal, capture
-    <2>. QED BY ONLY <2>expression, <2>direct, SMT
-<1>readNames. RHSOutputInput!Rule!NativeAssignmentReadNamesAreKnown(DecodedNativeAction, NativeFormalNames)
-    <2>columns. \A index \in 1..RHSOutputCount : \A node \in 1..NativeSelectedNodeCounts[index] :
-        (NativeSelectedNodeKinds[index][node] = "read" /\ NativeSelectedNodeReads[index][node][1] = "state") =>
-            NativeSelectedNodeReads[index][node][2] \in RHSOutputInput!MasterFields
-        BY ONLY RHSOutputSourceRowsAreSupportedAndMatchTheActionInventory, SMT
-            DEF NativeSelectedNodeCounts, NativeSelectedNodeKinds, NativeSelectedNodeReads, RHSOutputInput!MasterFields
-    <2>literal. \A index \in 1..RHSOutputCount : NativeSelectedCaptureTags[index] = "literal" =>
-        \A node \in 1..NativeSelectedNodeCounts[index] : NativeSelectedNodeKinds[index][node] # "read"
-        BY ONLY RHSOutputSourceRowsAreSupportedAndMatchTheActionInventory, SMT
-            DEF NativeSelectedCaptureTags, NativeSelectedNodeCounts, NativeSelectedNodeKinds
-    <2>. QED BY ONLY <1>keys, <1>selected, <1>rawDomain, <1>rawPlans, <2>columns, <2>literal, SMT
-        DEF NativeSelectedAction, NativeSelectedCaptures, NativeSelectedPlans, NativeFormalNames,
-            RHSOutputInput!Rule!NativeAssignmentReadNamesAreKnown
-<1>captureDomain.
-    /\ DOMAIN NormalizedNativeAction.captures = DOMAIN DecodedNativeAction.captures
-    /\ DOMAIN RHSOutputPlans = DOMAIN RHSOutputRows
-    /\ DOMAIN RHSOutputRows = 1..RHSOutputCount
-    BY ONLY RHSOutputSourceRowsAreSupportedAndMatchTheActionInventory, SMT
-        DEF NormalizedNativeAction, RHSOutputInput!Rule!NativeAssignmentRekey,
-            RHSOutputInput!Rule!SupportedAssignmentList, RHSOutputCount
-<1>sameCaptures. \A index \in 1..RHSOutputCount :
-    NormalizedNativeAction.captures[index] = RHSOutputPlans[index]
-    <2>. TAKE index \in 1..RHSOutputCount
-    <2>. DEFINE raw == RHSOutputInput!Rule!NativeAssignmentRhsPlan(DecodedNativeAction.captures[index])
-                rendered == RHSOutputPlans[index]
-                physical == NormalizedNativeAction.captures[index]
-    <2>counts. NativeSelectedNodeCounts = RHSOutputNodeCounts
-        BY ONLY SMT DEF NativeSelectedNodeCounts, RHSOutputNodeCounts
-    <2>kinds. NativeSelectedNodeKinds = RHSOutputNodeKinds
-        BY ONLY SMT DEF NativeSelectedNodeKinds, RHSOutputNodeKinds
-    <2>literals. NativeSelectedNodeLiterals = RHSOutputNodeLiterals
-        BY ONLY SMT DEF NativeSelectedNodeLiterals, RHSOutputNodeLiterals
-    <2>readColumns. NativeSelectedNodeReads = RHSOutputNodeReads
-        BY ONLY SMT DEF NativeSelectedNodeReads, RHSOutputNodeReads
-    <2>children. /\ NativeSelectedNodeLeft = RHSOutputNodeLeft /\ NativeSelectedNodeRight = RHSOutputNodeRight
-        BY ONLY SMT DEF NativeSelectedNodeLeft, NativeSelectedNodeRight, RHSOutputNodeLeft, RHSOutputNodeRight
-    <2>same. NativeSelectedPlans[index] = rendered
-        BY ONLY <1>rawDomain, <1>captureDomain, <1>selected, (index \in 1..RHSOutputCount),
-            <2>counts, <2>kinds, <2>literals, <2>readColumns, <2>children, SMT
-            DEF NativeSelectedAction, NativeSelectedCaptures, NativeSelectedPlans, rendered, RHSOutputPlans
-    <2>record. raw = [rendered EXCEPT !.reads =
-        IF NativeSelectedCaptureTags[index] = "literal" THEN <<NativeSelectedCaptures[index]>> ELSE rendered.reads]
-        BY ONLY <1>rawDomain, <1>selected, <1>rawPlans, <2>same, (index \in 1..RHSOutputCount), SMT
-            DEF raw, NativeSelectedAction, NativeSelectedCaptures, NativeSelectedPlans
-    <2>reads.
-        /\ rendered.reads = [node \in 1..rendered.count |-> rendered.reads[node]]
-        /\ \A node \in 1..rendered.count :
-              /\ (raw.kinds[node] = "read" => raw.reads[node] = rendered.reads[node])
-              /\ (raw.kinds[node] # "read" => rendered.reads[node] = <<>>)
-        BY ONLY <2>record, <1>captureDomain, (index \in 1..RHSOutputCount),
-            RHSOutputSourceRowsAreSupportedAndMatchTheActionInventory, SMT
-            DEF rendered, RHSOutputPlans, RHSOutputNodeCounts, RHSOutputNodeKinds, RHSOutputNodeReads, NativeSelectedCaptureTags
-    <2>known. \A node \in 1..raw.count :
-        (raw.kinds[node] = "read" /\ raw.reads[node][1] = "state") => raw.reads[node][2] \in RHSOutputInput!MasterFields
-        BY ONLY <1>readNames, <1>keys, <1>rawDomain, (index \in 1..RHSOutputCount), SMT
-            DEF raw, NativeFormalNames, RHSOutputInput!Rule!NativeAssignmentReadNamesAreKnown
-    <2>. DEFINE references == [node \in 1..raw.count |->
-        IF raw.kinds[node] = "read" THEN
-            IF raw.reads[node][1] = "state" THEN <<"state",
-                RHSOutputInput!Rule!NativeCopyKey(RHSOutputInput!MasterFields, NativeFormalNames, "pc", raw.reads[node][2])>>
-            ELSE raw.reads[node]
-        ELSE <<>>]
-    <2>update. physical = [raw EXCEPT !.reads = references]
-        BY ONLY <1>rawDomain, (index \in 1..RHSOutputCount), SMT
-            DEF physical, raw, references, NormalizedNativeAction, RHSOutputInput!Rule!NativeAssignmentRekey
-    <2>. DEFINE withReads(refs) ==
-        [count |-> rendered.count, kinds |-> rendered.kinds, literals |-> rendered.literals,
-         reads |-> refs, left |-> rendered.left, right |-> rendered.right]
-    <2>renderedDomain. index \in DOMAIN RHSOutputPlans
-        BY ONLY (index \in 1..RHSOutputCount), <1>captureDomain, SMT
-    <2>renderedRecord. rendered = withReads(rendered.reads)
-        BY ONLY <2>renderedDomain, SMT DEF withReads, rendered, RHSOutputPlans
-    <2>rawRecord. raw = withReads(raw.reads)
-        BY ONLY <2>renderedRecord, <2>record, SMT DEF withReads
-    <2>stateReads. \A node \in 1..rendered.count :
-        (rendered.kinds[node] = "read" /\ rendered.reads[node][1] = "state") =>
-            rendered.reads[node] = <<"state", rendered.reads[node][2]>>
-        BY ONLY <2>renderedDomain, (index \in 1..RHSOutputCount), RHSOutputSourceRowsAreSupportedAndMatchTheActionInventory, SMT
-            DEF rendered, RHSOutputPlans, RHSOutputNodeCounts, RHSOutputNodeKinds, RHSOutputNodeReads
-    <2>normalized. references = rendered.reads
-        <3>count. raw.count = rendered.count
-            BY ONLY <2>rawRecord, SMT DEF withReads
-        <3>points. \A node \in 1..rendered.count : references[node] = rendered.reads[node]
-            <4>. TAKE node \in 1..rendered.count
-            <4>state. (raw.kinds[node] = "read" /\ raw.reads[node][1] = "state") =>
-                raw.reads[node] = <<"state", raw.reads[node][2]>>
-                BY ONLY <2>stateReads, <2>rawRecord, <2>reads, (node \in 1..rendered.count), SMT DEF withReads
-            <4>. QED BY ONLY <4>state, <3>count, <1>names, <2>known, <2>reads, (node \in 1..rendered.count),
-                SMT DEF references
-        <3>. QED BY ONLY <3>count, <3>points, <2>reads, SMT DEF references
-    <2>restored. [raw EXCEPT !.reads = rendered.reads] = rendered
-        BY ONLY <2>renderedRecord, <2>rawRecord, SMT DEF withReads
-    <2>. QED BY ONLY <2>restored, <2>update, <2>normalized, SMT DEF physical, rendered
-
-<1>operands. \A index \in 1..RHSOutputCount :
-    RHSOutputInput!Rule!PhysicalAssignmentReadsNameWriters(RHSOutputRows, index, NormalizedNativeAction.captures[index])
-    BY ONLY <1>sameCaptures, <1>captureDomain, ActualRenderedRightHandSidesNameTheAuthoredWriters, SMT
+<1>. DEFINE rows == RHSOutputRows
+            expected(i) == RHSOutputInput!Rule!AssignmentRhsPlan(rows[i])
+            got(i) == RHSOutputInput!Rule!NativeAssignmentRhsPlan(DecodedNativeAction.captures[i])
+            typed(i,n) == NativeSelectedMatchedReads[i][n]
+            token(i,n) == NativeSelectedNodeReadTokens[i][n]
+<1>support. /\ RHSOutputInput!Rule!SupportedAssignmentList(rows)
+            /\ DOMAIN rows = 1..RHSOutputCount /\ RHSOutputCount \in Nat
+    BY ONLY RHSOutputSourceRowsAreSupportedAndMatchTheActionInventory
+        DEF rows, RHSOutputCount, RHSOutputInput!Rule!SupportedAssignmentList
+<1>rawDomain. DOMAIN DecodedNativeAction.captures = DOMAIN rows
+    BY ONLY <1>selected, <1>support, RHSOutputSourceRowsAreSupportedAndMatchTheActionInventory, SMT
+        DEF NativeSelectedAction, NativeSelectedCaptures, NativeSelectedCaptureTags, rows
+<1>declarations.
+    /\ \A k \in RHSOutputKeys :
+           /\ NativeSelectedStateReadRoutes[RHSOutputStateIDs[k]+1].variable = RHSOutputStateIDs[k]
+           /\ NativeSelectedStateReadRoutes[RHSOutputStateIDs[k]+1].field = NativeFormalNames[k]
+    /\ DOMAIN NativeSelectedCaptureBindings = DOMAIN rows
+    /\ \A i \in DOMAIN rows :
+           /\ NativeSelectedCaptureBindings[i].binding = RHSOutputLoweredBinders[i]
+           /\ NativeSelectedCaptureBindings[i].slot = i
+           /\ RHSOutputLoweredTargets[i] = rows[i].target
+    BY ONLY IsaM("simp"), SMT DEF RHSOutputKeys, RHSOutputStateIDs, NativeFormalNames, NativeSelectedStateReadRoutes,
+        NativeSelectedCaptureBindings, RHSOutputLoweredBinders, RHSOutputLoweredTargets, rows, RHSOutputRows,
+        RHSOutputInput!MasterRows, RHSOutputInput!MasterNodeCounts, RHSOutputInput!MasterTargets
+<1>distinct. \A i \in DOMAIN rows :
+    RHSOutputInput!Rule!NativeReadSyntaxIsUnambiguous(NativeFieldTokens,NativeLocalTokens,i)
+    BY ONLY <1>support, <1>keys, RHSOutputSourceRowsAreSupportedAndMatchTheActionInventory, SMT
+        DEF RHSOutputInput!Rule!NativeReadSyntaxIsUnambiguous, NativeFieldTokens, NativeLocalTokens,
+            RHSOutputKeys, RHSOutputStateIDs, NativeSelectedStateReadRoutes, NativeSelectedCaptureBindings, rows
+<1>columnsDomain. /\ DOMAIN rows = DOMAIN NativeSelectedCaptureTags
+                  /\ DOMAIN rows = DOMAIN RHSOutputNodeCounts
+                  /\ DOMAIN rows = DOMAIN RHSOutputInput!MasterNodeCounts
+    BY ONLY IsaM("simp"), SMT DEF rows, RHSOutputRows, RHSOutputInput!MasterRows,
+        NativeSelectedCaptureTags, RHSOutputNodeCounts, RHSOutputInput!MasterNodeCounts
+<1>nativePlan. \A i \in DOMAIN NativeSelectedCaptureTags : got(i) = NativeSelectedPlans[i]
+    BY ONLY <1>selected, IsaM("simp"), SMT DEF got, NativeSelectedAction, NativeSelectedCaptures,
+        NativeSelectedPlans, NativeSelectedCaptureTags, NativeSelectedNodeCounts, NativeSelectedNodeKinds,
+        NativeSelectedNodeLiterals, NativeSelectedNodeLeft, NativeSelectedNodeRight, NativeSelectedNodeReads,
+        RHSOutputInput!Rule!NativeAssignmentRhsPlan
+<1>nonReadColumns. /\ NativeSelectedNodeCounts = RHSOutputNodeCounts
+                   /\ NativeSelectedNodeKinds = RHSOutputNodeKinds
+                   /\ NativeSelectedNodeLiterals = RHSOutputNodeLiterals
+                   /\ NativeSelectedNodeLeft = RHSOutputNodeLeft /\ NativeSelectedNodeRight = RHSOutputNodeRight
+    BY ONLY IsaM("simp") DEF NativeSelectedNodeCounts, RHSOutputNodeCounts, NativeSelectedNodeKinds, RHSOutputNodeKinds,
+        NativeSelectedNodeLiterals, RHSOutputNodeLiterals, NativeSelectedNodeLeft, RHSOutputNodeLeft,
+        NativeSelectedNodeRight, RHSOutputNodeRight
+<1>shapes. \A i \in DOMAIN rows :
+    /\ RHSOutputInput!Rule!NativeAssignmentColumnRecord(got(i))
+    /\ RHSOutputInput!Rule!PhysicalAssignmentOperandsMatch(rows[i],got(i))
+    <2>. TAKE i \in DOMAIN rows
+    <2>cell. /\ got(i).count = RHSOutputPlans[i].count /\ got(i).kinds = RHSOutputPlans[i].kinds
+             /\ got(i).literals = RHSOutputPlans[i].literals /\ got(i).left = RHSOutputPlans[i].left
+             /\ got(i).right = RHSOutputPlans[i].right
+        BY ONLY <1>columnsDomain, <1>nonReadColumns, <1>nativePlan, (i \in DOMAIN rows), SMT
+            DEF RHSOutputPlans, NativeSelectedPlans
+    <2>record. RHSOutputInput!Rule!NativeAssignmentColumnRecord(got(i))
+        BY ONLY <1>columnsDomain, <1>nativePlan, (i \in DOMAIN rows), SMT
+            DEF RHSOutputInput!Rule!NativeAssignmentColumnRecord, NativeSelectedPlans
+    <2>rendered. RHSOutputInput!Rule!PhysicalAssignmentOperandsMatch(rows[i],RHSOutputPlans[i])
+        BY ONLY ActualRenderedRightHandSidesNameTheAuthoredWriters, (i \in DOMAIN rows), SMT
+            DEF RHSOutputInput!Rule!PhysicalAssignmentReadsNameWriters, rows
+    <2>. QED BY ONLY <2>cell, <2>record, <2>rendered, SMT DEF RHSOutputInput!Rule!PhysicalAssignmentOperandsMatch
+<1>. DEFINE authoredKey(i,n) == RHSOutputInput!MasterNodeReadKeys[i][n]
+<1>sourceKey. \A i \in DOMAIN rows : \A n \in 1..got(i).count : got(i).kinds[n]="read" =>
+                  expected(i).reads[n] = authoredKey(i,n)
+    <2>. TAKE i \in DOMAIN rows
+    <2>. TAKE n \in 1..got(i).count
+    <2>. SUFFICES ASSUME got(i).kinds[n]="read" PROVE expected(i).reads[n]=authoredKey(i,n)
+        OBVIOUS
+    <2>read. n \in 1..expected(i).count /\ expected(i).kinds[n]="read"
+        BY ONLY <1>shapes, (i \in DOMAIN rows), (n \in 1..got(i).count), (got(i).kinds[n]="read"), SMT
+            DEF expected, RHSOutputInput!Rule!PhysicalAssignmentOperandsMatch
+    <2>widths. NativeSelectedNodeCounts = RHSOutputInput!MasterNodeCounts
+        BY ONLY IsaM("simp") DEF NativeSelectedNodeCounts, RHSOutputInput!MasterNodeCounts
+    <2>indices. /\ i \in DOMAIN RHSOutputInput!MasterNodeCounts /\ n \in 1..RHSOutputInput!MasterNodeCounts[i]
+        BY ONLY <1>nativePlan, <1>columnsDomain, <2>widths, (i \in DOMAIN rows), (n \in 1..got(i).count), SMT
+            DEF NativeSelectedPlans
+    <2>nodes. rows[i].emitted.nodes = RHSOutputInput!MasterNodes(i)
+        BY ONLY <2>indices, IsaM("simp"), SMT DEF rows, RHSOutputRows, RHSOutputInput!MasterRows
+    <2>kind. rows[i].emitted.nodes[n].kind = RHSOutputInput!MasterNodeKinds[i][n]
+        BY ONLY <2>indices, <2>nodes, IsaM("simp"), SMT DEF RHSOutputInput!MasterNodes
+    <2>cell. rows[i].emitted.nodes[n].payload =
+                  (IF RHSOutputInput!MasterNodeKinds[i][n]="read" THEN authoredKey(i,n)
+                   ELSE RHSOutputInput!MasterNodeLiterals[i][n])
+        BY ONLY <2>indices, <2>nodes, IsaM("simp"), SMT DEF RHSOutputInput!MasterNodes, authoredKey
+    <2>. QED BY ONLY <2>kind, <2>cell, <2>read, SMT DEF expected, RHSOutputInput!Rule!AssignmentRhsPlan,
+            RHSOutputInput!Rule!ExtractedNodePlan
+<1>typedReferences. \A i \in DOMAIN NativeSelectedCaptureTags : \A n \in 1..NativeSelectedNodeCounts[i] :
+    NativeSelectedNodeKinds[i][n]="read" =>
+    LET key == authoredKey(i,n)
+        operand == typed(i,n)
+        j == operand[3]
+    IN /\ key \in RHSOutputKeys /\ j \in 0..(i-1)
+       /\ IF j=0
+          THEN /\ operand = <<"state",RHSOutputStateIDs[key],0>>
+               /\ NativeSelectedNodeReads[i][n] = <<"state",NativeFormalNames[key]>>
+          ELSE /\ operand = <<"binding",NativeSelectedCaptureBindings[j].binding,j>>
+               /\ NativeSelectedNodeReads[i][n] = <<"capture",j>>
+    BY ONLY IsaM("simp"), SMT DEF authoredKey, typed, RHSOutputInput!MasterNodeReadKeys, NativeSelectedMatchedReads,
+        NativeSelectedCaptureTags, NativeSelectedNodeCounts, NativeSelectedNodeKinds, NativeSelectedNodeReads,
+        RHSOutputStateIDs, RHSOutputKeys,
+        NativeFormalNames, NativeSelectedStateReadRoutes, NativeSelectedCaptureBindings
+<1>references. \A i \in DOMAIN rows : \A n \in 1..got(i).count : got(i).kinds[n]="read" =>
+    LET key == expected(i).reads[n]
+        operand == typed(i,n)
+        j == operand[3]
+    IN /\ key \in RHSOutputKeys
+       /\ j \in 0..(i-1)
+       /\ IF j=0
+          THEN /\ operand = <<"state",RHSOutputStateIDs[key],0>>
+               /\ got(i).reads[n] = <<"state",NativeFormalNames[key]>>
+          ELSE /\ operand = <<"binding",NativeSelectedCaptureBindings[j].binding,j>>
+               /\ got(i).reads[n] = <<"capture",j>>
+    <2>. TAKE i \in DOMAIN rows
+    <2>column. /\ got(i).count=NativeSelectedNodeCounts[i] /\ got(i).kinds=NativeSelectedNodeKinds[i]
+               /\ got(i).reads=NativeSelectedNodeReads[i]
+        BY ONLY <1>columnsDomain, <1>nativePlan, (i \in DOMAIN rows), SMT DEF NativeSelectedPlans
+    <2>. QED BY ONLY <2>column, <1>typedReferences, <1>columnsDomain, <1>sourceKey, (i \in DOMAIN rows), SMT
+<1>. DEFINE scheduled == RHSOutputInput!MasterScheduledDefinitions
+            incoming == RHSOutputInput!MasterScheduledIncomingNames
+            nameAt(i) == scheduled[i].name
+            bindingAt(i) == RHSOutputVerifiedDefinitions[i].binder
+            replayRows == [i \in DOMAIN rows |->
+                [target |-> rows[i].target, view |-> rows[i].view,
+                 emitted |-> rows[i].emitted, inverse |-> rows[i].inverse,
+                 fallback |-> rows[i].fallback, binding |-> nameAt(i)]]
+            originAt(i,n) == rows[i].emitted.origins[n]
+            substitutedName(i,n) == scheduled[i].value[originAt(i,n)].payload
+            verified(i,n) == RHSOutputTypedReads[i][n]
+<1>replayRows. /\ RHSOutputInput!Rule!SupportedAssignmentList(replayRows)
+               /\ DOMAIN replayRows=DOMAIN rows /\ Len(replayRows)=Len(rows)
+               /\ \A i \in DOMAIN rows : replayRows[i].target=rows[i].target /\ replayRows[i].binding=nameAt(i)
+    <2>fields. /\ DOMAIN replayRows=DOMAIN rows
+                /\ \A i \in DOMAIN rows :
+                       /\ replayRows[i].target=rows[i].target /\ replayRows[i].binding=nameAt(i)
+                       /\ replayRows[i].view=rows[i].view /\ replayRows[i].emitted=rows[i].emitted
+                       /\ replayRows[i].inverse=rows[i].inverse /\ replayRows[i].fallback=rows[i].fallback
+        BY ONLY SMT DEF replayRows
+    <2>length. Len(replayRows)=Len(rows)
+        <3>. DEFINE values == {replayRows[i] : i \in DOMAIN replayRows}
+        <3>domain. DOMAIN replayRows=1..Len(rows) /\ Len(rows) \in Nat
+            BY ONLY <1>support,<2>fields,SMT DEF RHSOutputInput!Rule!SupportedAssignmentList
+        <3>function. replayRows \in [1..Len(rows) -> values]
+            BY ONLY <3>domain,SMT DEF values,replayRows
+        <3>sequence. replayRows \in Seq(values)
+            BY ONLY <3>domain,<3>function,RHSOutputInput!Rule!SeqDef,SMT
+        <3>. QED BY ONLY <3>domain,<3>sequence,RHSOutputInput!Rule!LenProperties,SMT
+    <2>. QED BY ONLY <1>support,<2>fields,<2>length,SMT
+        DEF RHSOutputInput!Rule!SupportedAssignmentList,RHSOutputInput!Rule!AssignmentRhsCertificate
+<1>declarationNames. /\ DOMAIN scheduled = DOMAIN rows
+                      /\ \A i \in DOMAIN rows : nameAt(i) \notin RHSOutputInput!MasterFields
+                      /\ \A i,j \in DOMAIN rows : nameAt(i)=nameAt(j) => i=j
+    <2>domain. DOMAIN scheduled=DOMAIN RHSOutputInput!MasterNodeCounts
+        BY ONLY IsaM("simp"),SMT DEF scheduled,RHSOutputInput!MasterScheduledDefinitions,RHSOutputInput!MasterNodeCounts
+    <2>private. \A i \in DOMAIN scheduled : nameAt(i) \notin RHSOutputInput!MasterFields
+        <3>. TAKE i \in DOMAIN scheduled
+        <3>. QED BY ONLY (i \in DOMAIN scheduled),IsaM("simp"),SMT
+            DEF nameAt,scheduled,RHSOutputInput!MasterScheduledDefinitions,RHSOutputInput!MasterFields
+    <2>unique. \A i,j \in DOMAIN scheduled : nameAt(i)=nameAt(j) => i=j
+        <3>. TAKE i,j \in DOMAIN scheduled
+        <3>. QED BY ONLY (i \in DOMAIN scheduled),(j \in DOMAIN scheduled),IsaM("simp"),SMT
+            DEF nameAt,scheduled,RHSOutputInput!MasterScheduledDefinitions
+    <2>. QED BY ONLY <1>columnsDomain,<2>domain,<2>private,<2>unique,SMT
+<1>incoming. RHSOutputInput!Rule!RecordedNameMapsFollowRows(replayRows,incoming)
+    <2>functions. \A keys : \A f,g \in [keys -> STRING] :
+        (\A key \in keys : f[key]=g[key]) => f=g
+        BY ONLY IsaM("auto"),SMT
+    <2>entry. incoming[1] = [key \in {} |-> key]
+        BY ONLY IsaM("simp"),SMT DEF incoming,RHSOutputInput!MasterScheduledIncomingNames
+    <2>domain. 1..Len(replayRows)=DOMAIN RHSOutputInput!MasterTargets
+        BY ONLY <1>replayRows,<1>support,IsaM("simp"),SMT
+            DEF rows,RHSOutputRows,RHSOutputInput!MasterRows,RHSOutputInput!MasterNodeCounts,
+                RHSOutputInput!MasterTargets,RHSOutputInput!Rule!SupportedAssignmentList
+    <2>targets. \A i \in DOMAIN replayRows :
+        /\ replayRows[i].target=RHSOutputInput!MasterTargets[i]
+        /\ replayRows[i].binding=nameAt(i)
+        BY ONLY <1>replayRows,SMT DEF rows,RHSOutputRows,RHSOutputInput!MasterRows
+    <2>updates. \A i \in DOMAIN RHSOutputInput!MasterTargets :
+        incoming[i+1]=RHSOutputInput!Rule!PutRootName(incoming[i],RHSOutputInput!MasterTargets[i],nameAt(i))
+        <3>. TAKE i \in DOMAIN RHSOutputInput!MasterTargets
+        <3>. DEFINE post == RHSOutputInput!Rule!PutRootName(incoming[i],RHSOutputInput!MasterTargets[i],nameAt(i))
+        <3>actualDomain. DOMAIN incoming[i+1]=DOMAIN incoming[i] \cup {RHSOutputInput!MasterTargets[i]}
+            BY ONLY (i \in DOMAIN RHSOutputInput!MasterTargets),IsaM("simp"),SMT
+                DEF incoming,RHSOutputInput!MasterTargets,RHSOutputInput!MasterScheduledIncomingNames
+        <3>modeledDomain. DOMAIN post=DOMAIN incoming[i] \cup {RHSOutputInput!MasterTargets[i]}
+            BY ONLY IsaM("simp"),SMT DEF post,RHSOutputInput!Rule!PutRootName
+        <3>keys. DOMAIN incoming[i+1]=DOMAIN post
+            BY ONLY <3>actualDomain,<3>modeledDomain,SMT
+        <3>values. \A key \in DOMAIN incoming[i+1] : incoming[i+1][key]=post[key]
+            BY ONLY <3>keys,(i \in DOMAIN RHSOutputInput!MasterTargets),IsaM("simp"),SMT
+                DEF post,incoming,nameAt,scheduled,RHSOutputInput!MasterTargets,
+                    RHSOutputInput!MasterScheduledDefinitions,RHSOutputInput!MasterScheduledIncomingNames,
+                    RHSOutputInput!Rule!PutRootName
+        <3>actual. /\ incoming[i] \in [DOMAIN incoming[i] -> STRING]
+                    /\ incoming[i+1] \in [DOMAIN incoming[i+1] -> STRING]
+            BY ONLY (i \in DOMAIN RHSOutputInput!MasterTargets),IsaM("simp"),SMT
+                DEF incoming,RHSOutputInput!MasterTargets,RHSOutputInput!MasterScheduledIncomingNames
+        <3>name. nameAt(i) \in STRING
+            BY ONLY (i \in DOMAIN RHSOutputInput!MasterTargets),IsaM("simp"),SMT
+                DEF nameAt,scheduled,RHSOutputInput!MasterTargets,RHSOutputInput!MasterScheduledDefinitions
+        <3>modeled. post \in [DOMAIN post -> STRING]
+            BY ONLY <3>actual,<3>name,SMT DEF post,RHSOutputInput!Rule!PutRootName
+        <3>sameDomain. post \in [DOMAIN incoming[i+1] -> STRING]
+            BY ONLY <3>keys,<3>modeled,SMT
+        <3>. QED BY ONLY <2>functions,<3>actual,<3>sameDomain,<3>values,IsaM("blast"),SMT
+    <2>adjacent. \A i \in 1..Len(replayRows) :
+        incoming[i+1] = RHSOutputInput!Rule!PutRootName(incoming[i],replayRows[i].target,replayRows[i].binding)
+        BY ONLY <1>replayRows,<1>support,<2>domain,<2>targets,<2>updates,SMT
+            DEF RHSOutputInput!Rule!SupportedAssignmentList
+    <2>. QED BY ONLY <2>entry,<2>adjacent DEF RHSOutputInput!Rule!RecordedNameMapsFollowRows
+<1>verifiedDefinitions. DOMAIN RHSOutputVerifiedDefinitions=DOMAIN rows
+    /\ \A i \in DOMAIN rows : bindingAt(i)=RHSOutputLoweredBinders[i]
+    BY ONLY <1>columnsDomain,IsaM("simp"),SMT
+        DEF bindingAt,RHSOutputVerifiedDefinitions,RHSOutputLoweredBinders,RHSOutputNodeCounts
+<1>verifiedReadOperations. \A i \in DOMAIN RHSOutputNodeCounts :
+    \A n \in 1..RHSOutputNodeCounts[i] : RHSOutputNodeKinds[i][n]="read" =>
+        LET nodes == RHSOutputVerifiedNodes[i]
+        IN /\ nodes.original[n].operation=nodes.value[n].operation
+           /\ nodes.value[n].operation = <<RHSOutputTypedReads[i][n][1],RHSOutputTypedReads[i][n][2]>>
+    BY ONLY IsaM("simp"),SMT DEF RHSOutputNodeCounts,RHSOutputNodeKinds,RHSOutputVerifiedNodes,
+        RHSOutputVerifiedDefinitions,RHSOutputTypedReads
+<1>returnedTreeRoots. \A i \in DOMAIN RHSOutputNodeCounts :
+    LET nodes == RHSOutputVerifiedNodes[i]
+        d == RHSOutputVerifiedDefinitions[i]
+        width == RHSOutputNodeCounts[i]
+    IN /\ DOMAIN nodes.original=1..width /\ DOMAIN nodes.value=1..width
+       /\ nodes.original[width]=d.original /\ nodes.value[width]=d.value
+    BY ONLY IsaM("simp"),SMT DEF RHSOutputNodeCounts,RHSOutputVerifiedNodes,RHSOutputVerifiedDefinitions
+<1>returnedTreeTypes. \A i \in DOMAIN RHSOutputNodeCounts :
+    \A n \in 1..RHSOutputNodeCounts[i] : RHSOutputVerifiedNodes[i].value[n].resultType="int"
+    BY ONLY IsaM("simp"),SMT DEF RHSOutputNodeCounts,RHSOutputVerifiedNodes,RHSOutputVerifiedDefinitions
+<1>returnedAddNodes. \A i \in DOMAIN RHSOutputNodeCounts :
+    \A n \in 1..RHSOutputNodeCounts[i] : RHSOutputNodeKinds[i][n]="add" =>
+        LET nodes == RHSOutputVerifiedNodes[i]
+            l == RHSOutputNodeLeft[i][n]
+            r == RHSOutputNodeRight[i][n]
+        IN /\ nodes.original[n].operation="add" /\ nodes.value[n].operation="add"
+           /\ nodes.original[n].children = <<nodes.original[l],nodes.original[r]>>
+           /\ nodes.value[n].children = <<nodes.value[l],nodes.value[r]>>
+    <2>. TAKE i \in DOMAIN RHSOutputNodeCounts
+    <2>. TAKE n \in 1..RHSOutputNodeCounts[i]
+    <2>. DEFINE nodes == RHSOutputVerifiedNodes[i]
+                left == RHSOutputNodeLeft[i][n]
+                right == RHSOutputNodeRight[i][n]
+    <2>. SUFFICES ASSUME RHSOutputNodeKinds[i][n]="add" PROVE
+        /\ nodes.original[n].operation="add" /\ nodes.value[n].operation="add"
+        /\ nodes.original[n].children = <<nodes.original[left],nodes.original[right]>>
+        /\ nodes.value[n].children = <<nodes.value[left],nodes.value[right]>>
+        OBVIOUS
+    <2>rawEdges. /\ nodes.original[n].children[1]=nodes.original[left]
+                  /\ nodes.original[n].children[2]=nodes.original[right]
+        BY ONLY (i \in DOMAIN RHSOutputNodeCounts),(n \in 1..RHSOutputNodeCounts[i]),
+            (RHSOutputNodeKinds[i][n]="add"),IsaM("simp"),SMT
+            DEF nodes,left,right,RHSOutputNodeCounts,RHSOutputNodeKinds,RHSOutputNodeLeft,RHSOutputNodeRight,RHSOutputVerifiedNodes
+    <2>resolvedEdges. /\ nodes.value[n].children[1]=nodes.value[left]
+                       /\ nodes.value[n].children[2]=nodes.value[right]
+        BY ONLY (i \in DOMAIN RHSOutputNodeCounts),(n \in 1..RHSOutputNodeCounts[i]),
+            (RHSOutputNodeKinds[i][n]="add"),IsaM("simp"),SMT
+            DEF nodes,left,right,RHSOutputNodeCounts,RHSOutputNodeKinds,RHSOutputNodeLeft,RHSOutputNodeRight,RHSOutputVerifiedNodes
+    <2>rawArity. /\ nodes.original[n].operation="add"
+                  /\ \E a,b : nodes.original[n].children= <<a,b>>
+        BY ONLY (i \in DOMAIN RHSOutputNodeCounts),(n \in 1..RHSOutputNodeCounts[i]),
+            (RHSOutputNodeKinds[i][n]="add"),IsaM("simp"),SMT
+            DEF nodes,RHSOutputNodeCounts,RHSOutputNodeKinds,RHSOutputVerifiedNodes,RHSOutputVerifiedDefinitions
+    <2>resolvedArity. /\ nodes.value[n].operation="add"
+                       /\ \E a,b : nodes.value[n].children= <<a,b>>
+        BY ONLY (i \in DOMAIN RHSOutputNodeCounts),(n \in 1..RHSOutputNodeCounts[i]),
+            (RHSOutputNodeKinds[i][n]="add"),IsaM("simp"),SMT
+            DEF nodes,RHSOutputNodeCounts,RHSOutputNodeKinds,RHSOutputVerifiedNodes,RHSOutputVerifiedDefinitions
+    <2>raw. nodes.original[n].children = <<nodes.original[left],nodes.original[right]>>
+        <3>shape. PICK a,b : nodes.original[n].children= <<a,b>>
+            BY ONLY <2>rawArity
+        <3>. QED BY ONLY <3>shape,<2>rawEdges,SMT
+    <2>resolved. nodes.value[n].children = <<nodes.value[left],nodes.value[right]>>
+        <3>shape. PICK a,b : nodes.value[n].children= <<a,b>>
+            BY ONLY <2>resolvedArity
+        <3>. QED BY ONLY <3>shape,<2>resolvedEdges,SMT
+    <2>. QED BY ONLY <2>rawArity,<2>resolvedArity,<2>raw,<2>resolved
+<1>returnedScalarNodes. \A i \in DOMAIN RHSOutputNodeCounts :
+    \A n \in 1..RHSOutputNodeCounts[i] : RHSOutputNodeKinds[i][n]#"add" =>
+        /\ RHSOutputVerifiedNodes[i].original[n].children = <<>>
+        /\ RHSOutputVerifiedNodes[i].value[n].children = <<>>
+    BY ONLY IsaM("simp"),SMT DEF RHSOutputNodeCounts,RHSOutputNodeKinds,
+        RHSOutputVerifiedNodes,RHSOutputVerifiedDefinitions
+<1>returnedLiteralNodes. \A i \in DOMAIN RHSOutputNodeCounts :
+    \A n \in 1..RHSOutputNodeCounts[i] : RHSOutputNodeKinds[i][n] \notin {"add","read"} =>
+        LET literal == <<"literal",RHSOutputNodeLiterals[i][n]>>
+        IN /\ RHSOutputVerifiedNodes[i].original[n].operation=literal
+           /\ RHSOutputVerifiedNodes[i].value[n].operation=literal
+    BY ONLY IsaM("simp"),SMT DEF RHSOutputNodeCounts,RHSOutputNodeKinds,RHSOutputNodeLiterals,
+        RHSOutputVerifiedNodes,RHSOutputVerifiedDefinitions
+<1>expectedTreeColumns. \A i \in DOMAIN rows :
+    /\ expected(i).count=RHSOutputNodeCounts[i]
+    /\ \A n \in 1..expected(i).count :
+          /\ expected(i).kinds[n]=RHSOutputNodeKinds[i][n]
+          /\ (expected(i).kinds[n]="literal" => expected(i).literals[n]=RHSOutputNodeLiterals[i][n])
+          /\ (expected(i).kinds[n]="add" => /\ expected(i).left[n]=RHSOutputNodeLeft[i][n]
+                                             /\ expected(i).right[n]=RHSOutputNodeRight[i][n])
+    <2>. TAKE i \in DOMAIN rows
+    <2>matched. RHSOutputInput!Rule!PhysicalAssignmentOperandsMatch(rows[i],got(i))
+        BY ONLY <1>shapes,(i \in DOMAIN rows),SMT
+    <2>columns. /\ got(i).count=RHSOutputNodeCounts[i] /\ got(i).kinds=RHSOutputNodeKinds[i]
+                  /\ got(i).literals=RHSOutputNodeLiterals[i]
+                  /\ got(i).left=RHSOutputNodeLeft[i] /\ got(i).right=RHSOutputNodeRight[i]
+        BY ONLY <1>columnsDomain,<1>nonReadColumns,<1>nativePlan,(i \in DOMAIN rows),SMT DEF NativeSelectedPlans
+    <2>. QED BY ONLY <2>matched,<2>columns,SMT DEF expected,RHSOutputInput!Rule!PhysicalAssignmentOperandsMatch
+<1>returnedKinds. \A i \in DOMAIN RHSOutputNodeCounts :
+    \A n \in 1..RHSOutputNodeCounts[i] : RHSOutputNodeKinds[i][n] \in {"literal","read","add"}
+    BY ONLY IsaM("simp"),SMT DEF RHSOutputNodeCounts,RHSOutputNodeKinds
+<1>verifiedTrees. \A i \in DOMAIN rows :
+    LET q == RHSOutputVerifiedNodes[i]
+        d == RHSOutputVerifiedDefinitions[i]
+        plan == expected(i)
+    IN /\ DOMAIN q.original=1..plan.count /\ DOMAIN q.value=1..plan.count
+       /\ q.original[plan.count]=d.original /\ q.value[plan.count]=d.value
+       /\ \A n \in 1..plan.count :
+            LET raw == q.original[n]
+                checked == q.value[n]
+                l == plan.left[n]
+                r == plan.right[n]
+            IN /\ checked.resultType="int"
+               /\ raw.operation=checked.operation
+               /\ IF plan.kinds[n]="add"
+                  THEN /\ raw.operation="add"
+                       /\ raw.children= <<q.original[l],q.original[r]>>
+                       /\ checked.children= <<q.value[l],q.value[r]>>
+                  ELSE /\ raw.children= <<>> /\ checked.children= <<>>
+                       /\ IF plan.kinds[n]="read"
+                          THEN checked.operation= <<verified(i,n)[1],verified(i,n)[2]>>
+                          ELSE checked.operation= <<"literal",plan.literals[n]>>
+    <2>. TAKE i \in DOMAIN rows
+    <2>. DEFINE plan == expected(i)
+                q == RHSOutputVerifiedNodes[i]
+                d == RHSOutputVerifiedDefinitions[i]
+    <2>columns. /\ i \in DOMAIN RHSOutputNodeCounts /\ plan.count=RHSOutputNodeCounts[i]
+        BY ONLY (i \in DOMAIN rows),<1>columnsDomain,<1>expectedTreeColumns,SMT DEF plan
+    <2>roots. /\ DOMAIN q.original=1..plan.count /\ DOMAIN q.value=1..plan.count
+               /\ q.original[plan.count]=d.original /\ q.value[plan.count]=d.value
+        BY ONLY <2>columns,<1>returnedTreeRoots,SMT DEF q,d
+    <2>cells. \A n \in 1..plan.count :
+            LET raw == q.original[n]
+                checked == q.value[n]
+                l == plan.left[n]
+                r == plan.right[n]
+            IN /\ checked.resultType="int"
+               /\ raw.operation=checked.operation
+               /\ IF plan.kinds[n]="add"
+                  THEN /\ raw.operation="add"
+                       /\ raw.children= <<q.original[l],q.original[r]>>
+                       /\ checked.children= <<q.value[l],q.value[r]>>
+                  ELSE /\ raw.children= <<>> /\ checked.children= <<>>
+                       /\ IF plan.kinds[n]="read"
+                          THEN checked.operation= <<verified(i,n)[1],verified(i,n)[2]>>
+                          ELSE checked.operation= <<"literal",plan.literals[n]>>
+        <3>. TAKE n \in 1..plan.count
+        <3>. DEFINE raw == q.original[n]
+                     checked == q.value[n]
+                     l == plan.left[n]
+                     r == plan.right[n]
+        <3>site. /\ n \in 1..RHSOutputNodeCounts[i]
+                   /\ plan.kinds[n]=RHSOutputNodeKinds[i][n]
+                   /\ (plan.kinds[n]="literal" => plan.literals[n]=RHSOutputNodeLiterals[i][n])
+                   /\ (plan.kinds[n]="add" => l=RHSOutputNodeLeft[i][n] /\ r=RHSOutputNodeRight[i][n])
+            BY ONLY (i \in DOMAIN rows),(n \in 1..plan.count),<2>columns,<1>expectedTreeColumns,SMT DEF plan,l,r
+        <3>kind. plan.kinds[n] \in {"literal","read","add"}
+            BY ONLY <3>site,<2>columns,<1>returnedKinds,SMT
+        <3>type. checked.resultType="int"
+            BY ONLY <3>site,<2>columns,<1>returnedTreeTypes,SMT DEF checked,q
+        <3>add. CASE plan.kinds[n]="add"
+            BY ONLY <3>type,<3>add,<3>site,<2>columns,<1>returnedAddNodes,SMT DEF raw,checked,l,r,q
+        <3>read. CASE plan.kinds[n]="read"
+            BY ONLY <3>type,<3>read,<3>site,<2>columns,<1>returnedScalarNodes,<1>verifiedReadOperations,SMT
+                DEF raw,checked,l,r,verified,q
+        <3>literal. CASE plan.kinds[n]="literal"
+            BY ONLY <3>type,<3>literal,<3>site,<2>columns,<1>returnedScalarNodes,<1>returnedLiteralNodes,SMT
+                DEF raw,checked,l,r,q
+        <3>. QED BY ONLY <3>kind,<3>add,<3>read,<3>literal,IsaM("blast"),SMT
+    <2>. QED BY ONLY <2>roots,<2>cells DEF plan,q,d
+<1>verifiedRoots. \A i \in DOMAIN rows :
+    ReturnedProjection!RootedRhsProjection(expected(i),RHSOutputVerifiedNodes[i],RHSOutputVerifiedDefinitions[i])
+    <2>. TAKE i \in DOMAIN rows
+    <2>. DEFINE plan == expected(i)
+                nodes == RHSOutputVerifiedNodes[i]
+                d == RHSOutputVerifiedDefinitions[i]
+    <2>columns. /\ i \in DOMAIN RHSOutputNodeCounts
+                /\ plan.count=RHSOutputNodeCounts[i]
+                /\ \A p \in 1..plan.count :
+                       /\ plan.kinds[p]=RHSOutputNodeKinds[i][p]
+                       /\ (plan.kinds[p]="add" => /\ plan.left[p]=RHSOutputNodeLeft[i][p]
+                                                    /\ plan.right[p]=RHSOutputNodeRight[i][p])
+        BY ONLY (i \in DOMAIN rows),<1>columnsDomain,<1>expectedTreeColumns,SMT DEF plan
+    <2>physicalDomain. i \in DOMAIN RHSOutputNodeCounts
+        BY ONLY <2>columns,PTL
+    <2>positive. RHSOutputNodeCounts[i] \in Nat \ {0}
+        BY ONLY <2>physicalDomain,IsaM("simp"),SMT DEF RHSOutputNodeCounts
+    <2>physicalParents. \A n \in 1..(RHSOutputNodeCounts[i]-1) :
+        \E p \in (n+1)..RHSOutputNodeCounts[i], side \in 1..2 :
+            RHSOutputNodeKinds[i][p]="add" /\ n=IF side=1 THEN RHSOutputNodeLeft[i][p] ELSE RHSOutputNodeRight[i][p]
+        <3>. TAKE n \in 1..(RHSOutputNodeCounts[i]-1)
+        <3>. QED BY ONLY <2>physicalDomain,(n \in 1..(RHSOutputNodeCounts[i]-1)),IsaM("auto"),SMT
+            DEF RHSOutputNodeCounts,RHSOutputNodeKinds,RHSOutputNodeLeft,RHSOutputNodeRight
+    <2>topology. /\ plan.count \in Nat \ {0}
+                  /\ \A n \in 1..(plan.count-1) : \E p \in (n+1)..plan.count, side \in 1..2 :
+                         plan.kinds[p]="add" /\ n=IF side=1 THEN plan.left[p] ELSE plan.right[p]
+        <3>parents. \A n \in 1..(plan.count-1) : \E p \in (n+1)..plan.count, side \in 1..2 :
+                         plan.kinds[p]="add" /\ n=IF side=1 THEN plan.left[p] ELSE plan.right[p]
+            <4>. TAKE n \in 1..(plan.count-1)
+            <4>inPhysical. n \in 1..(RHSOutputNodeCounts[i]-1)
+                BY ONLY <2>columns,(n \in 1..(plan.count-1)),SMT
+            <4>parent. PICK p \in (n+1)..RHSOutputNodeCounts[i], side \in 1..2 :
+                RHSOutputNodeKinds[i][p]="add" /\ n=IF side=1 THEN RHSOutputNodeLeft[i][p] ELSE RHSOutputNodeRight[i][p]
+                BY ONLY <2>physicalParents,<4>inPhysical,SMT
+            <4>domain. p \in (n+1)..plan.count /\ p \in 1..plan.count
+                BY ONLY (n \in 1..(plan.count-1)),(p \in (n+1)..RHSOutputNodeCounts[i]),<2>columns,SMT
+            <4>. USE <4>domain
+            <4>. WITNESS p \in (n+1)..plan.count, side \in 1..2
+            <4>. QED BY ONLY <4>domain,<4>parent,<2>columns,(side \in 1..2),SMT
+        <3>. QED BY ONLY <2>columns,<2>positive,<3>parents,SMT
+    <2>trees. /\ nodes.original[plan.count]=d.original /\ nodes.value[plan.count]=d.value
+               /\ \A p \in 1..plan.count : plan.kinds[p]="add" =>
+                    /\ nodes.original[p].children = <<nodes.original[plan.left[p]],nodes.original[plan.right[p]]>>
+                    /\ nodes.value[p].children = <<nodes.value[plan.left[p]],nodes.value[plan.right[p]]>>
+        BY ONLY (i \in DOMAIN rows),<1>verifiedTrees,SMT DEF plan,nodes,d
+    <2>. QED BY ONLY <2>topology,<2>trees,SMT
+        DEF ReturnedProjection!RootedRhsProjection,ReturnedProjection!PairedRhsChild,plan,nodes,d
+<1>verifiedPaths. \A i \in DOMAIN rows : \A n \in 1..expected(i).count :
+    \E depth,path : ReturnedProjection!PairedRhsPath(expected(i),RHSOutputVerifiedNodes[i],
+                         RHSOutputVerifiedDefinitions[i],n,depth,path)
+    <2>. TAKE i \in DOMAIN rows
+    <2>rooted. ReturnedProjection!RootedRhsProjection(expected(i),RHSOutputVerifiedNodes[i],RHSOutputVerifiedDefinitions[i])
+        BY ONLY <1>verifiedRoots,(i \in DOMAIN rows),SMT
+    <2>. QED BY ONLY <2>rooted,ReturnedProjection!EveryPhysicalSlotFollowsBothReturnedRoots,SMT
+<1>. DEFINE sourceOrigin(i,n) == RHSOutputInput!MasterRetainedOrigins[i][n]
+            sourceCell(i,n) == scheduled[i].value[sourceOrigin(i,n)]
+<1>rawReadOccurrences. \A i \in DOMAIN RHSOutputInput!MasterNodeCounts :
+    \A n \in 1..RHSOutputInput!MasterNodeCounts[i] : RHSOutputInput!MasterNodeKinds[i][n]="read" =>
+      /\ sourceCell(i,n).origin=sourceOrigin(i,n)
+      /\ sourceCell(i,n).kind="read"
+      /\ sourceCell(i,n).payload=RHSOutputInput!Rule!StateExprReplaceReadName(incoming[i],authoredKey(i,n))
+    BY ONLY IsaM("simp"),SMT DEF sourceOrigin,sourceCell,scheduled,incoming,authoredKey,
+        RHSOutputInput!MasterNodeCounts,RHSOutputInput!MasterNodeKinds,RHSOutputInput!MasterNodeReadKeys,
+        RHSOutputInput!MasterRetainedOrigins,RHSOutputInput!MasterScheduledDefinitions,
+        RHSOutputInput!MasterScheduledIncomingNames,RHSOutputInput!Rule!StateExprReplaceReadName
+<1>authoredReadOccurrences. \A i \in DOMAIN rows : \A n \in 1..expected(i).count : expected(i).kinds[n]="read" =>
+    /\ i \in DOMAIN RHSOutputInput!MasterNodeCounts
+    /\ n \in 1..RHSOutputInput!MasterNodeCounts[i]
+    /\ RHSOutputInput!MasterNodeKinds[i][n]="read"
+    /\ sourceOrigin(i,n)=originAt(i,n)
+    /\ authoredKey(i,n)=expected(i).reads[n]
+    <2>. TAKE i \in DOMAIN rows
+    <2>. TAKE n \in 1..expected(i).count
+    <2>. SUFFICES ASSUME expected(i).kinds[n]="read" PROVE
+        /\ i \in DOMAIN RHSOutputInput!MasterNodeCounts
+        /\ n \in 1..RHSOutputInput!MasterNodeCounts[i]
+        /\ RHSOutputInput!MasterNodeKinds[i][n]="read"
+        /\ sourceOrigin(i,n)=originAt(i,n)
+        /\ authoredKey(i,n)=expected(i).reads[n]
+        OBVIOUS
+    <2>layout. /\ RHSOutputNodeCounts=RHSOutputInput!MasterNodeCounts
+                /\ RHSOutputNodeKinds=RHSOutputInput!MasterNodeKinds
+        BY ONLY IsaM("simp") DEF RHSOutputNodeCounts,RHSOutputInput!MasterNodeCounts,
+            RHSOutputNodeKinds,RHSOutputInput!MasterNodeKinds
+    <2>readIndices. /\ i \in DOMAIN RHSOutputInput!MasterNodeCounts
+                     /\ n \in 1..RHSOutputInput!MasterNodeCounts[i]
+                     /\ RHSOutputInput!MasterNodeKinds[i][n]="read"
+        BY ONLY <1>columnsDomain,<1>expectedTreeColumns,<2>layout,(i \in DOMAIN rows),
+            (n \in 1..expected(i).count),(expected(i).kinds[n]="read"),SMT
+    <2>key. authoredKey(i,n)=expected(i).reads[n]
+        BY ONLY <1>shapes,<1>sourceKey,(i \in DOMAIN rows),(n \in 1..expected(i).count),
+            (expected(i).kinds[n]="read"),SMT DEF expected,RHSOutputInput!Rule!PhysicalAssignmentOperandsMatch
+    <2>origin. sourceOrigin(i,n)=originAt(i,n)
+        BY ONLY <2>readIndices,SMT DEF rows,RHSOutputRows,RHSOutputInput!MasterRows,sourceOrigin,originAt
+    <2>. QED BY ONLY <2>readIndices,<2>key,<2>origin
+<1>matchSubstitution. \A i \in DOMAIN rows : \A n \in 1..expected(i).count : expected(i).kinds[n]="read" =>
+   LET key == expected(i).reads[n]
+       cell == scheduled[i].value[originAt(i,n)]
+   IN /\ cell.origin=originAt(i,n) /\ cell.kind="read"
+      /\ substitutedName(i,n)=RHSOutputInput!Rule!StateExprReplaceReadName(incoming[i],key)
+    BY ONLY <1>authoredReadOccurrences,<1>rawReadOccurrences,SMT DEF sourceCell,substitutedName
+<1>actualNamesAtTypedSlots. \A i \in DOMAIN RHSOutputInput!MasterNodeCounts :
+    \A n \in 1..RHSOutputInput!MasterNodeCounts[i] : RHSOutputInput!MasterNodeKinds[i][n]="read" =>
+       LET slot == verified(i,n)[3]
+           key == authoredKey(i,n)
+       IN /\ slot \in 0..(i-1) /\ key \in RHSOutputInput!MasterFields
+          /\ sourceCell(i,n).payload=IF slot=0 THEN key ELSE nameAt(slot)
+    BY ONLY IsaM("simp"),SMT DEF sourceOrigin,sourceCell,scheduled,nameAt,authoredKey,verified,RHSOutputTypedReads,
+        RHSOutputInput!MasterNodeCounts,RHSOutputInput!MasterNodeKinds,RHSOutputInput!MasterNodeReadKeys,
+        RHSOutputInput!MasterFields,RHSOutputInput!MasterRetainedOrigins,RHSOutputInput!MasterScheduledDefinitions
+<1>matchedDefinitions. \A i \in DOMAIN NativeSelectedCaptureTags : \A n \in 1..NativeSelectedNodeCounts[i] :
+    NativeSelectedNodeKinds[i][n]="read" => typed(i,n) = verified(i,n)
+    BY ONLY IsaM("simp"), SMT DEF typed, verified, NativeSelectedMatchedReads, RHSOutputTypedReads,
+        NativeSelectedCaptureTags, NativeSelectedNodeCounts, NativeSelectedNodeKinds
+<1>verifiedNames. \A i \in DOMAIN rows : \A n \in 1..expected(i).count : expected(i).kinds[n]="read" =>
+   LET key == expected(i).reads[n]
+       op == RHSOutputVerifiedNodes[i].value[n].operation
+       slot == verified(i,n)[3]
+   IN /\ slot \in 0..(i-1) /\ key \in RHSOutputInput!MasterFields
+      /\ \E depth,path : ReturnedProjection!PairedRhsPath(expected(i),RHSOutputVerifiedNodes[i],
+                               RHSOutputVerifiedDefinitions[i],n,depth,path)
+      /\ IF slot=0
+         THEN /\ op= <<"state",RHSOutputStateIDs[key]>> /\ substitutedName(i,n)=key
+         ELSE /\ op= <<"binding",bindingAt(slot)>> /\ substitutedName(i,n)=nameAt(slot)
+    <2>. TAKE i \in DOMAIN rows
+    <2>. TAKE n \in 1..expected(i).count
+    <2>. SUFFICES ASSUME expected(i).kinds[n]="read" PROVE
+        LET key == expected(i).reads[n]
+            op == RHSOutputVerifiedNodes[i].value[n].operation
+            slot == verified(i,n)[3]
+        IN /\ slot \in 0..(i-1) /\ key \in RHSOutputInput!MasterFields
+           /\ \E depth,path : ReturnedProjection!PairedRhsPath(expected(i),RHSOutputVerifiedNodes[i],
+                                RHSOutputVerifiedDefinitions[i],n,depth,path)
+           /\ IF slot=0
+              THEN /\ op= <<"state",RHSOutputStateIDs[key]>> /\ substitutedName(i,n)=key
+              ELSE /\ op= <<"binding",bindingAt(slot)>> /\ substitutedName(i,n)=nameAt(slot)
+        OBVIOUS
+    <2>. DEFINE key == expected(i).reads[n]
+                op == RHSOutputVerifiedNodes[i].value[n].operation
+                slot == verified(i,n)[3]
+    <2>names. /\ slot \in 0..(i-1) /\ key \in RHSOutputInput!MasterFields
+                /\ substitutedName(i,n)=IF slot=0 THEN key ELSE nameAt(slot)
+        BY ONLY <1>authoredReadOccurrences,<1>actualNamesAtTypedSlots,(i \in DOMAIN rows),
+            (n \in 1..expected(i).count),(expected(i).kinds[n]="read"),SMT DEF key,slot,sourceCell,substitutedName
+    <2>columns. /\ i \in DOMAIN RHSOutputNodeCounts /\ n \in 1..RHSOutputNodeCounts[i]
+                  /\ RHSOutputNodeKinds[i][n]="read"
+        BY ONLY <1>columnsDomain,<1>expectedTreeColumns,(i \in DOMAIN rows),
+            (n \in 1..expected(i).count),(expected(i).kinds[n]="read"),SMT
+    <2>verifiedOperand. op= <<verified(i,n)[1],verified(i,n)[2]>>
+        BY ONLY <2>columns,<1>verifiedReadOperations,SMT DEF op,verified
+    <2>nativeSlot. /\ i \in DOMAIN NativeSelectedCaptureTags
+                   /\ n \in 1..NativeSelectedNodeCounts[i] /\ NativeSelectedNodeKinds[i][n]="read"
+        BY ONLY <2>columns,<1>columnsDomain,<1>nonReadColumns,SMT
+    <2>acceptedOperand. verified(i,n)=typed(i,n)
+        BY ONLY <2>nativeSlot,<1>matchedDefinitions,SMT
+    <2>authored. authoredKey(i,n)=key
+        BY ONLY <1>authoredReadOccurrences,(i \in DOMAIN rows),(n \in 1..expected(i).count),
+            (expected(i).kinds[n]="read"),SMT DEF key
+    <2>nativeOperand. verified(i,n)=
+        IF slot=0 THEN <<"state",RHSOutputStateIDs[key],0>>
+        ELSE <<"binding",NativeSelectedCaptureBindings[slot].binding,slot>>
+        BY ONLY <2>authored,<2>nativeSlot,<2>acceptedOperand,<1>typedReferences,SMT DEF slot
+    <2>previousBinders. \A j \in 1..(i-1) : NativeSelectedCaptureBindings[j].binding=bindingAt(j)
+        <3>range. 1..(i-1) \subseteq DOMAIN rows
+            BY ONLY <1>support,(i \in DOMAIN rows),SMT
+        <3>. QED BY ONLY <3>range,<1>verifiedDefinitions,<1>declarations,SMT
+    <2>physicalRole. op=IF slot=0 THEN <<"state",RHSOutputStateIDs[key]>>
+                        ELSE <<"binding",bindingAt(slot)>>
+        <3>entry. CASE slot=0
+            BY ONLY <3>entry,<2>nativeOperand,<2>verifiedOperand,SMT
+        <3>previous. CASE slot#0
+            <4>index. slot \in 1..(i-1)
+                BY ONLY <3>previous,<2>names,SMT
+            <4>binder. NativeSelectedCaptureBindings[slot].binding=bindingAt(slot)
+                BY ONLY <4>index,<2>previousBinders,SMT
+            <4>. QED BY ONLY <3>previous,<4>binder,<2>nativeOperand,<2>verifiedOperand,SMT
+        <3>. QED BY ONLY <3>entry,<3>previous,SMT
+    <2>role. /\ slot \in 0..(i-1) /\ key \in RHSOutputInput!MasterFields
+              /\ IF slot=0 THEN /\ op= <<"state",RHSOutputStateIDs[key]>> /\ substitutedName(i,n)=key
+                           ELSE /\ op= <<"binding",bindingAt(slot)>> /\ substitutedName(i,n)=nameAt(slot)
+        BY ONLY <2>names,<2>physicalRole,SMT
+    <2>path. \E depth,path : ReturnedProjection!PairedRhsPath(expected(i),RHSOutputVerifiedNodes[i],
+                 RHSOutputVerifiedDefinitions[i],n,depth,path)
+        BY ONLY <1>verifiedPaths,(i \in DOMAIN rows),(n \in 1..expected(i).count),SMT
+    <2>. QED BY ONLY <2>role,<2>path,SMT DEF key,op,slot
+<1>typedWriter. \A i \in DOMAIN rows : \A n \in 1..expected(i).count : expected(i).kinds[n]="read" =>
+    RHSOutputInput!Rule!LastDirectCopy(rows,i-1,expected(i).reads[n],typed(i,n)[3])
+    <2>. TAKE i \in DOMAIN rows
+    <2>. TAKE n \in 1..expected(i).count
+    <2>. SUFFICES ASSUME expected(i).kinds[n]="read" PROVE
+        RHSOutputInput!Rule!LastDirectCopy(rows,i-1,expected(i).reads[n],typed(i,n)[3])
+        OBVIOUS
+    <2>. DEFINE key == expected(i).reads[n]
+                slot == typed(i,n)[3]
+    <2>native. n \in 1..got(i).count /\ got(i).kinds[n]="read"
+        BY ONLY <1>shapes,(i \in DOMAIN rows),(n \in 1..expected(i).count),
+            (expected(i).kinds[n]="read"),SMT DEF RHSOutputInput!Rule!PhysicalAssignmentOperandsMatch,expected
+    <2>index. /\ i \in DOMAIN NativeSelectedCaptureTags /\ n \in 1..NativeSelectedNodeCounts[i]
+              /\ NativeSelectedNodeKinds[i][n]="read"
+        BY ONLY <1>columnsDomain,<1>nativePlan,<2>native,(i \in DOMAIN rows),SMT DEF NativeSelectedPlans
+    <2>paired. typed(i,n)=verified(i,n)
+        BY ONLY <2>index,<1>matchedDefinitions,SMT
+    <2>verifiedName. /\ verified(i,n)[3] \in 0..(i-1) /\ key \in RHSOutputInput!MasterFields
+                      /\ substitutedName(i,n)=IF verified(i,n)[3]=0 THEN key ELSE nameAt(verified(i,n)[3])
+        BY ONLY <1>verifiedNames,(i \in DOMAIN rows),(n \in 1..expected(i).count),
+            (expected(i).kinds[n]="read"),IsaM("blast"),SMT DEF key
+    <2>sameSlot. verified(i,n)[3]=slot
+        BY ONLY <2>paired,SMT DEF slot
+    <2>slotRange. slot \in 0..(i-1) /\ key \in RHSOutputInput!MasterFields
+        BY ONLY <2>sameSlot,<2>verifiedName,SMT
+    <2>returnedName. substitutedName(i,n)=IF slot=0 THEN key ELSE nameAt(slot)
+        BY ONLY <2>sameSlot,<2>verifiedName,SMT
+    <2>earlierRows. 1..(i-1) \subseteq DOMAIN replayRows
+        BY ONLY <1>replayRows,<1>support,(i \in DOMAIN rows),SMT
+    <2>earlierNames. \A j \in 1..(i-1) : replayRows[j].binding=nameAt(j)
+        BY ONLY <2>earlierRows,<1>replayRows,SMT
+    <2>sameName. substitutedName(i,n)=IF slot=0 THEN key ELSE replayRows[slot].binding
+        <3>entry. CASE slot=0
+            BY ONLY <3>entry,<2>returnedName,SMT
+        <3>capture. CASE slot#0
+            <4>earlier. slot \in 1..(i-1)
+                BY ONLY <3>capture,<2>slotRange,SMT
+            <4>. QED BY ONLY <3>capture,<4>earlier,<2>earlierNames,<2>returnedName,SMT
+        <3>. QED BY ONLY <3>entry,<3>capture,SMT
+    <2>substitution. substitutedName(i,n)=RHSOutputInput!Rule!StateExprReplaceReadName(incoming[i],key)
+        BY ONLY <1>matchSubstitution,(i \in DOMAIN rows),(n \in 1..expected(i).count),
+            (expected(i).kinds[n]="read"),SMT DEF key
+    <2>unique. /\ \A earlier \in 1..(i-1) : replayRows[earlier].binding \notin RHSOutputInput!MasterFields
+                /\ \A earlier,later \in 1..(i-1) : replayRows[earlier].binding=replayRows[later].binding => earlier=later
+        BY ONLY <1>declarationNames,<1>replayRows,<1>support,(i \in DOMAIN rows),SMT
+    <2>route. RHSOutputInput!Rule!LastDirectCopy(replayRows,i-1,key,slot)
+        BY ONLY <1>replayRows,<1>incoming,<2>slotRange,<2>sameName,<2>substitution,<2>unique,(i \in DOMAIN rows),
+             RHSOutputUsesTheMachineIntegerDomain,RHSOutputInput!Rule!TheCheckedScheduledReadHasItsPrewriteDefinition,SMT
+    <2>. QED BY ONLY <2>route,<1>replayRows,<1>support,(i \in DOMAIN rows),SMT DEF key,slot,RHSOutputInput!Rule!LastDirectCopy
+<1>rawSyntax. \A i \in DOMAIN NativeSelectedCaptureTags : \A n \in 1..NativeSelectedNodeCounts[i] :
+    NativeSelectedNodeKinds[i][n]="read" =>
+    \/ \E k \in RHSOutputKeys :
+           /\ NativeSelectedNodeReads[i][n] = <<"state",NativeFormalNames[k]>>
+           /\ token(i,n) = NativeFieldTokens[k]
+    \/ \E pos \in 1..(i-1) :
+           /\ NativeSelectedNodeReads[i][n] = <<"capture",pos>>
+           /\ token(i,n) = NativeLocalTokens[pos]
+    BY ONLY IsaM("simp"),SMT DEF token,NativeSelectedCaptureTags,NativeSelectedNodeCounts,
+        NativeSelectedNodeKinds,NativeSelectedNodeReads,NativeSelectedNodeReadTokens,
+        NativeFieldTokens,NativeLocalTokens,RHSOutputStateIDs,RHSOutputKeys,NativeFormalNames,
+        NativeSelectedStateReadRoutes,NativeSelectedCaptureBindings
+<1>selectedToken. \A i \in DOMAIN rows : \A n \in 1..got(i).count : got(i).kinds[n]="read" =>
+    RHSOutputInput!Rule!NativeDecodedOperandUsesADeclaredToken(
+        RHSOutputInput!MasterFields,NativeFieldTokens,NativeLocalTokens,NativeFormalNames,
+        i,token(i,n),got(i).reads[n])
+    <2>. TAKE i \in DOMAIN rows
+    <2>columns. /\ i \in DOMAIN NativeSelectedCaptureTags
+                /\ got(i).count=NativeSelectedNodeCounts[i] /\ got(i).kinds=NativeSelectedNodeKinds[i]
+                /\ got(i).reads=NativeSelectedNodeReads[i]
+        BY ONLY <1>columnsDomain,<1>nativePlan,(i \in DOMAIN rows),SMT DEF NativeSelectedPlans
+    <2>. TAKE n \in 1..got(i).count
+    <2>. SUFFICES ASSUME got(i).kinds[n]="read"
+                  PROVE RHSOutputInput!Rule!NativeDecodedOperandUsesADeclaredToken(
+                      RHSOutputInput!MasterFields,NativeFieldTokens,NativeLocalTokens,NativeFormalNames,
+                      i,token(i,n),got(i).reads[n])
+        OBVIOUS
+    <2>read. /\ n \in 1..NativeSelectedNodeCounts[i] /\ NativeSelectedNodeKinds[i][n]="read"
+        BY ONLY <2>columns,(n \in 1..got(i).count),(got(i).kinds[n]="read"),SMT
+    <2>. QED BY ONLY <1>rawSyntax,<2>columns,<2>read,<1>keys,IsaM("blast"),SMT
+        DEF RHSOutputInput!Rule!NativeDecodedOperandUsesADeclaredToken
+<1>decoded. RHSOutputInput!Rule!NativeRawCapturesUseTheReadSyntax(DecodedNativeAction,rows,
+    NativeFieldTokens,NativeLocalTokens,NativeFormalNames,NativeSelectedNodeReadTokens)
+    <2>readWire. \A i \in DOMAIN rows : \A n \in 1..got(i).count : got(i).kinds[n]="read" =>
+        got(i).reads[n] = RHSOutputInput!Rule!NativeDecodedTokenReference(
+            NativeFieldTokens, NativeLocalTokens, NativeFormalNames, i, token(i,n))
+        <3>. TAKE i \in DOMAIN rows
+        <3>. TAKE n \in 1..got(i).count
+        <3>. SUFFICES ASSUME got(i).kinds[n]="read" PROVE
+             got(i).reads[n] = RHSOutputInput!Rule!NativeDecodedTokenReference(
+                 NativeFieldTokens, NativeLocalTokens, NativeFormalNames, i, token(i,n))
+             OBVIOUS
+        <3>. DEFINE lookup(word) == RHSOutputInput!Rule!NativeDecodedTokenReference(
+                        NativeFieldTokens, NativeLocalTokens, NativeFormalNames, i, word)
+        <3>decode. /\ \A k \in RHSOutputInput!MasterFields : lookup(NativeFieldTokens[k]) = <<"state",NativeFormalNames[k]>>
+                   /\ \A pos \in 1..(i-1) : lookup(NativeLocalTokens[pos]) = <<"capture",pos>>
+            BY ONLY <1>distinct, (i \in DOMAIN rows), RHSOutputInput!Rule!NativeDecoderRecognizesTheDistinctFieldAndLocalTokens, SMT
+                DEF lookup
+        <3>accepted. RHSOutputInput!Rule!NativeDecodedOperandUsesADeclaredToken(
+                         RHSOutputInput!MasterFields,NativeFieldTokens,NativeLocalTokens,NativeFormalNames,
+                         i,token(i,n),got(i).reads[n])
+            BY ONLY <1>selectedToken,(i \in DOMAIN rows),(n \in 1..got(i).count),(got(i).kinds[n]="read"),SMT
+        <3>. QED BY ONLY <3>accepted,<3>decode,SMT
+            DEF lookup,RHSOutputInput!Rule!NativeDecodedOperandUsesADeclaredToken
+    <2>. QED BY ONLY <2>readWire, <1>rawDomain, <1>shapes, <1>distinct, SMT
+            DEF got, token, RHSOutputInput!Rule!NativeRawCapturesUseTheReadSyntax
+<1>scheduled. RHSOutputInput!Rule!NativeReadTokensUseTheScheduledDeclarations(rows,
+    NativeFieldTokens,NativeLocalTokens,NativeSelectedNodeReadTokens)
+    <2>names. \A a,b \in RHSOutputInput!MasterFields : NativeFormalNames[a]=NativeFormalNames[b] => a=b
+        BY ONLY <1>slots DEF RHSOutputInput!Rule!NativeCopyKnownRoles
+    <2>leaves. \A i \in DOMAIN rows : \A n \in 1..expected(i).count : expected(i).kinds[n]="read" =>
+        LET key == expected(i).reads[n]
+            j == typed(i,n)[3]
+        IN /\ key \in RHSOutputInput!MasterFields /\ j \in 0..(i-1)
+           /\ RHSOutputInput!Rule!LastDirectCopy(rows,i-1,key,j)
+           /\ got(i).reads[n] = IF j=0 THEN <<"state",NativeFormalNames[key]>> ELSE <<"capture",j>>
+           /\ RHSOutputInput!Rule!NativeDecodedOperandUsesADeclaredToken(
+                RHSOutputInput!MasterFields,NativeFieldTokens,NativeLocalTokens,NativeFormalNames,
+                i,token(i,n),got(i).reads[n])
+        <3>. TAKE i \in DOMAIN rows
+        <3>. TAKE n \in 1..expected(i).count
+        <3>. SUFFICES ASSUME expected(i).kinds[n]="read" PROVE
+            LET key == expected(i).reads[n]
+                j == typed(i,n)[3]
+            IN /\ key \in RHSOutputInput!MasterFields /\ j \in 0..(i-1)
+               /\ RHSOutputInput!Rule!LastDirectCopy(rows,i-1,key,j)
+               /\ got(i).reads[n] = IF j=0 THEN <<"state",NativeFormalNames[key]>> ELSE <<"capture",j>>
+               /\ RHSOutputInput!Rule!NativeDecodedOperandUsesADeclaredToken(
+                    RHSOutputInput!MasterFields,NativeFieldTokens,NativeLocalTokens,NativeFormalNames,
+                    i,token(i,n),got(i).reads[n])
+            OBVIOUS
+        <3>read. n \in 1..got(i).count /\ got(i).kinds[n]="read"
+            BY ONLY <1>shapes,(i \in DOMAIN rows),(n \in 1..expected(i).count),
+                (expected(i).kinds[n]="read"),SMT DEF RHSOutputInput!Rule!PhysicalAssignmentOperandsMatch,expected
+        <3>. QED BY ONLY <3>read,<1>references,<1>typedWriter,<1>keys,<1>selectedToken,
+            (i \in DOMAIN rows),(n \in 1..expected(i).count),(expected(i).kinds[n]="read"),SMT
+    <2>. QED BY ONLY <1>support,<2>names,<2>leaves,RHSOutputInput!Rule!MatchedNativeReadsSupplyScheduledDeclarations,
+        SMT DEF expected,got,typed,token,RHSOutputInput!Rule!NativeMatchedReadEvidence,
+            RHSOutputInput!Rule!NativeMatchedReadAt
+<1>routed.
+    /\ RHSOutputInput!Rule!NativeAssignmentReadNamesAreKnown(DecodedNativeAction,NativeFormalNames)
+    /\ DOMAIN NormalizedNativeAction.captures=DOMAIN rows
+    /\ \A i \in DOMAIN rows :
+        /\ RHSOutputInput!Rule!PhysicalAssignmentReadsNameWriters(rows,i,NormalizedNativeAction.captures[i])
+        /\ RHSOutputInput!Rule!PhysicalAssignmentReadsMatchRoutes(rows,i,NormalizedNativeAction.captures[i])
+    BY ONLY <1>slots, <1>support, <1>decoded, <1>scheduled, RHSOutputInput!Rule!NativeRhsRoutesFollowDecodedReadTokens, SMT
+        DEF NormalizedNativeAction
 <1>writeDomain.
     /\ Len(DecodedNativeAction.writes) \in Nat
     /\ DOMAIN DecodedNativeAction.writes = 1..Len(DecodedNativeAction.writes)
@@ -287,8 +846,8 @@ PROOF
     RHSOutputInput!Rule!NativeAssignmentWritesNameLastTargets(RHSOutputRows, NormalizedNativeAction, RHSOutputEntry, RHSOutputExit)
     BY ONLY <1>keys, <1>writeDomain, <1>writeCount, <1>frame, <1>writeRefs, ActualRenderedWriteRoutesNameTheAuthoredWriters, SMT
         DEF RHSOutputInput!Rule!NativeAssignmentWritesNameLastTargets, RHSOutputInput!Rule!NativeCopyFields, RHSOutputCount
-<1>. QED BY ONLY <1>dispatch, <1>slots, <1>readNames, <1>rawDomain, <1>captureDomain, <1>operands, <1>writes, SMT
-    DEF RHSOutputInput!Rule!NativeAssignmentsNameTheirOperandsAndWrites, NormalizedNativeAction, RHSOutputCount
+<1>. QED BY ONLY <1>dispatch, <1>slots, <1>routed, <1>rawDomain, <1>support, <1>writes, SMT
+    DEF rows, RHSOutputInput!Rule!NativeAssignmentsNameTheirOperandsAndWrites, NormalizedNativeAction, RHSOutputCount
 
 THEOREM ActualNativeAndTLAInitialObservationsUseTheCertifiedAssignmentHistory ==
     ASSUME Init

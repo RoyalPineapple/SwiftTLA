@@ -344,47 +344,84 @@ enum OrderedRHSPhysicalAction {
         case node(Int)
     }
 
+    private static func assignmentDefinitions(in body: CompiledActionExpr, counter: VariableID) -> CompiledActionExpr {
+        if case .and(let assignments, .assign(let id, _)) = body, id == counter { return assignments }
+        return body
+    }
+
+    /// Retain the resolved reads only after their actual native captures match.
+    static func matchedNativeAssignmentReads(_ captures: [(local: String, plan: Plan)],
+                                             action: CompiledAction, program: CompiledProgram) -> [[TLAValue]]? {
+        guard let verified = program.verifiedDefinitions[action.id], verified.count == captures.count,
+              action.bindings.isEmpty, case .and(.guard_, let body) = action.body,
+              let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter })
+        else { return nil }
+        let names = Dictionary(uniqueKeysWithValues: program.layout.variables.map { ($0.id, $0.formalName) })
+        var remaining = assignmentDefinitions(in: body, counter: counter.id)
+        var prior: [BinderID: Int] = [:]
+        var matched: [[TLAValue]] = []
+        for (offset, capture) in captures.enumerated() {
+            var reads = Array(repeating: TLAValue.tuple([]), count: capture.plan.kinds.count)
+            let definition = verified[offset]
+            guard case .define(let binder, let value, let child) = remaining,
+                  binder == definition.binder, value.hasSameOccurrence(as: definition.value),
+                  let name = program.binderNames[binder], prior[binder] == nil,
+                  capture.local.utf8.elementsEqual("_\(name)_\(binder.ordinal)".utf8),
+                  matches(capture.plan, definition.value, rawNames: names, captures: prior, program: program,
+                          original: definition.original, recordRead: { node, read in reads[node] = read })
+            else { return nil }
+            matched.append(reads)
+            prior[binder] = offset + 1
+            remaining = child
+        }
+        if case .define = remaining { return nil }
+        return matched
+    }
+
     static func decode(in module: String, action: String, body: CompiledActionExpr,
                        fields: [CompiledVariableLayout], counter: CompiledVariableLayout, destination: String,
-                       program: CompiledProgram, assignmentTargets: [BinderID: VariableID])
-        -> (action: Action, targets: [String])? {
+                       program: CompiledProgram, assignmentTargets: [BinderID: VariableID],
+                       verified: [StraightLineAssignmentCheck.VerifiedDefinition])
+        -> (action: Action, assignments: [(binder: BinderID, target: String, rhsReads: [TLAValue])])? {
         guard let text = actionText(in: module, named: action),
               let tokens = StraightLineRenderedActionCheck.tokens(text) else { return nil }
         let rawNames = Dictionary(uniqueKeysWithValues: fields.map { ($0.id, $0.declaration.name) })
         var scope = CaptureScope(reads: originalReads(fields))
         let definitions = tokens.indices.filter { tokens[$0] == "LET" }
-        var remaining = body
-        if case .and(let assignments, .assign(let id, _)) = body, id == counter.id {
-            remaining = assignments
-        }
+        var remaining = assignmentDefinitions(in: body, counter: counter.id)
         var captures: [Capture] = []
-        var targets: [String] = []
+        var assignments: [(binder: BinderID, target: String, rhsReads: [TLAValue])] = []
         var continuation = 0
-        guard !definitions.isEmpty, definitions.count == assignmentTargets.count else { return nil }
-        for offset in definitions {
+        guard !definitions.isEmpty, definitions.count == assignmentTargets.count, definitions.count == verified.count else { return nil }
+        for (index, offset) in definitions.enumerated() {
+            let definition = verified[index]
             guard case .define(let binder, let value, let next) = remaining,
+                  binder == definition.binder, value.hasSameOccurrence(as: definition.value),
                   offset + 3 < tokens.count,
                   let name = program.binderNames[binder], tokens[offset + 1].utf8.elementsEqual(name.utf8),
                   let target = assignmentTargets[binder], let field = rawNames[target],
                   tokens[offset + 2] == "==",
                   let end = tokens[(offset + 3)...].firstIndex(of: "IN"),
                   let expression = expression(tokens[(offset + 3)..<end], bindings: scope.reads),
-                  matches(expression.plan, value, rawNames: rawNames, captures: scope.positions, program: program),
                   let guardParts = additionGuards(tokens, before: offset, count: expression.additionNodes.count),
                   scope.reads[name] == nil, scope.positions[binder] == nil else { return nil }
+            var rhsReads = Array(repeating: TLAValue.tuple([]), count: expression.plan.kinds.count)
+            guard matches(expression.plan, definition.value, rawNames: rawNames, captures: scope.positions, program: program,
+                original: definition.original, recordRead: { node, read in rhsReads[node] = read })
+            else { return nil }
             let position = captures.count + 1
             scope.reads[name] = .tuple([.string("capture"), .int(position)])
             scope.positions[binder] = position
             captures.append(capture(named: name, rhs: tokens[(offset + 3)..<end],
                                     expression: expression, additionGuards: guardParts))
-            targets.append(field)
+            assignments.append((binder, field, rhsReads))
             remaining = next
             continuation = end + 1
         }
         if case .define = remaining { return nil }
         guard let writes = writes(in: tokens[continuation...], fields: fields,
             bindings: scope.reads, counter: counter.formalName, destination: destination) else { return nil }
-        return (.init(captures: captures, writes: writes), targets)
+        return (.init(captures: captures, writes: writes), assignments)
     }
 
     static func decodeConditional(in module: String, action: CompiledAction, program: CompiledProgram,
@@ -558,13 +595,24 @@ enum OrderedRHSPhysicalAction {
     }
 
     private static func matches(_ plan: Plan, _ root: CompiledExpression, rawNames: [VariableID: String],
-                                captures: [BinderID: Int], program: CompiledProgram) -> Bool {
-        var pending = [(plan.kinds.count - 1, root)]
-        while let (index, expression) = pending.popLast() {
+                                captures: [BinderID: Int], program: CompiledProgram,
+                                original: CompiledExpression? = nil,
+                                recordRead: ((Int, TLAValue) -> Void)? = nil) -> Bool {
+        var pending = [(plan.kinds.count - 1, root, original)]
+        while let (index, returned, source) = pending.popLast() {
+            let expression: CompiledExpression
+            if returned.operation == .convert {
+                guard let read = program.integerReadComputation(returned) else { return false }
+                expression = read
+            } else {
+                expression = returned
+            }
+            // Check the declaration before normalizing it to a rendered field or capture position.
+            if let source {
+                guard source.operation == expression.operation,
+                      source.children.count == expression.children.count else { return false }
+            }
             switch expression.operation {
-            case .convert:
-                guard let read = program.integerReadComputation(expression) else { return false }
-                pending.append((index, read))
             case .value(.integer(let value)):
                 guard plan.kinds[index] == .string("literal"), plan.literals[index] == .int(value) else { return false }
             case .value(.boolean(let value)):
@@ -572,15 +620,17 @@ enum OrderedRHSPhysicalAction {
             case .stateVariable(let id):
                 guard let field = rawNames[id], plan.kinds[index] == .string("read"),
                       plan.reads[index] == .tuple([.string("state"), .string(field)]) else { return false }
+                recordRead?(index, .tuple([.string("state"), .int(id.ordinal), .int(0)]))
             case .boundValue(let binder):
                 guard let position = captures[binder], plan.kinds[index] == .string("read"),
                       plan.reads[index] == .tuple([.string("capture"), .int(position)]) else { return false }
+                recordRead?(index, .tuple([.string("binding"), .int(binder.ordinal), .int(position)]))
             case .add:
                 guard expression.children.count == 2, plan.kinds[index] == .string("add"),
                       case .int(let left) = plan.left[index], case .int(let right) = plan.right[index]
                 else { return false }
-                pending.append((right - 1, expression.children[1]))
-                pending.append((left - 1, expression.children[0]))
+                pending.append((right - 1, expression.children[1], source?.children[1]))
+                pending.append((left - 1, expression.children[0], source?.children[0]))
             default: return false
             }
         }

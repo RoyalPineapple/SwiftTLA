@@ -1458,10 +1458,32 @@ package enum StraightLineAssignmentCheck {
         return true
     }
 
+    package struct VerifiedDefinition: Sendable {
+        package let binder: BinderID
+        package let original: CompiledExpression
+        package let value: CompiledExpression
+    }
+
+    @discardableResult
     static func verifyResolved(_ original: CompiledAction, resolved: CompiledAction?,
                                variableTypes: [VariableID: CompiledValueType],
                                resolvedVariableTypes: [VariableID: CompiledValueType],
-                               resolvedBindingTypes: [BinderID: CompiledValueType]) throws {
+                               resolvedBindingTypes: [BinderID: CompiledValueType],
+                               orderedControl: VariableID? = nil,
+                               projectedProgram: CompiledProgram? = nil) throws -> [VerifiedDefinition]? {
+        func mismatch() -> CompilationDiagnostic {
+            CompilationDiagnostic(
+                code: .unsupportedGeneratedValueShape, stage: .validation,
+                path: "actions[\(original.id.ordinal)].resolvedAssignments",
+                expected: "the same total scalar assignment rule with resolved Int/Boolean values",
+                actual: "type checking or resolution changed an action, read, write, or value",
+                nextSafeAction: "Report this typed assignment compilation failure."
+            )
+        }
+        func unsupportedShape() throws -> [VerifiedDefinition]? {
+            if orderedControl != nil { throw mismatch() }
+            return nil
+        }
         func scalar(_ type: CompiledValueType?) -> Bool { type == .int || type == .bool }
         func parameterType(_ binding: CompiledActionBinding) -> CompiledValueType? {
             guard let members = binding.literalMembers, let first = members.first else { return nil }
@@ -1479,9 +1501,9 @@ package enum StraightLineAssignmentCheck {
             }) else { return nil }
             return type
         }
-        guard original.bindings.allSatisfy({ parameterType($0) != nil }) else { return }
+        guard original.bindings.allSatisfy({ parameterType($0) != nil }) else { return try unsupportedShape() }
         let parameterIDs = Set(original.bindings.map(\.binder))
-        guard parameterIDs.count == original.bindings.count else { return }
+        guard parameterIDs.count == original.bindings.count else { return try unsupportedShape() }
         let parameterTypes = Dictionary(uniqueKeysWithValues: original.bindings.map {
             ($0.binder, parameterType($0)!)
         })
@@ -1489,6 +1511,13 @@ package enum StraightLineAssignmentCheck {
                       bindings: [BinderID: CompiledValueType]) -> CompiledValueType? {
             switch expression.operation {
             case .add, .divide, .modulo: return expression.children.count == 2 ? .int : nil
+            case .equal:
+                guard let orderedControl, expression.children.count == 2,
+                      expression.children[0].operation == .stateVariable(orderedControl),
+                      case .controlLocation = expression.children[1].operation else { return nil }
+                return .bool
+            case .controlLocation:
+                return orderedControl != nil && expression.children.isEmpty ? .controlLocation : nil
             case .stateVariable(let id):
                 guard expression.children.isEmpty else { return nil }
                 guard let type = variableTypes[id] else { return nil }
@@ -1499,17 +1528,41 @@ package enum StraightLineAssignmentCheck {
             default: return nil
             }
         }
+        func isRead(_ expression: CompiledExpression) -> Bool {
+            switch expression.operation {
+            case .stateVariable, .boundValue: true
+            default: false
+            }
+        }
+        func definitionType(_ id: BinderID, expression: CompiledExpression,
+                            bindings: [BinderID: CompiledValueType]) -> CompiledValueType? {
+            if let projectedProgram, case .value(.integer(let value)) = expression.operation {
+                switch resolvedBindingTypes[id] {
+                case .named(let name) where projectedProgram.enums.domains[name]?.contains(.integer(value)) == true:
+                    return .named(name)
+                case .finite(let members) where members.contains(.integer(value)):
+                    return .finite(members)
+                default: break
+                }
+            }
+            return nodeType(expression, bindings: bindings)
+        }
         func expressionType(_ expression: CompiledExpression,
                             bindings: [BinderID: CompiledValueType],
                             reads: inout Set<VariableID>) -> CompiledValueType? {
             guard let rootType = nodeType(expression, bindings: bindings) else { return nil }
-            var pending = [(expression, rootType)]
-            while let (node, expected) = pending.popLast() {
-                guard nodeType(node, bindings: bindings) == expected else { return nil }
+            var pending = [(expression, rootType, false)]
+            while let (node, expected, allowsProjection) = pending.popLast() {
+                guard let type = nodeType(node, bindings: bindings),
+                      type == expected || (allowsProjection && isRead(node)) else { return nil }
                 if case .stateVariable(let id) = node.operation { reads.insert(id) }
                 if node.operation == .add || node.operation == .divide || node.operation == .modulo {
-                    pending.append((node.children[1], .int))
-                    pending.append((node.children[0], .int))
+                    let allowsProjection = projectedProgram != nil && node.operation == .add
+                    pending.append((node.children[1], .int, allowsProjection))
+                    pending.append((node.children[0], .int, allowsProjection))
+                } else if node.operation == .equal {
+                    pending.append((node.children[1], .controlLocation, false))
+                    pending.append((node.children[0], .controlLocation, false))
                 }
             }
             return rootType
@@ -1528,8 +1581,9 @@ package enum StraightLineAssignmentCheck {
                 switch node {
                 case .define(let id, let value, let body):
                     guard seenBinders.insert(id).inserted,
-                          let type = expressionType(value, bindings: bindings,
-                              reads: &usedVariables), scalar(type) else { return }
+                          expressionType(value, bindings: bindings, reads: &usedVariables) != nil,
+                          let type = definitionType(id, expression: value, bindings: bindings),
+                          scalar(type) || projectedProgram != nil else { return try unsupportedShape() }
                     bindings[id] = type
                     inferredBindings[id] = type
                     pending.append(.unbind(id))
@@ -1539,36 +1593,31 @@ package enum StraightLineAssignmentCheck {
                     pending.append(.scan(left))
                 case .assign(let id, let value):
                     guard let type = expressionType(value, bindings: bindings,
-                                  reads: &usedVariables), scalar(type),
+                                  reads: &usedVariables),
+                          scalar(type) || (projectedProgram != nil && isRead(value))
+                              || (orderedControl == id && type == .controlLocation),
                           variableTypes[id] == type || (variableTypes[id] == .unknown
-                              && resolvedVariableTypes[id] == type) else { return }
+                              && resolvedVariableTypes[id] == type) else { return try unsupportedShape() }
                     usedVariables.insert(id)
                 case .unchanged(let id):
                     guard scalar(variableTypes[id])
-                        || (variableTypes[id] == .unknown && scalar(resolvedVariableTypes[id])) else { return }
+                        || (variableTypes[id] == .unknown && scalar(resolvedVariableTypes[id]))
+                        || ((orderedControl != nil || projectedProgram != nil) && resolvedVariableTypes[id]?.resolved == true)
+                    else { return try unsupportedShape() }
                     usedVariables.insert(id)
                 case .guard_(let value):
                     guard expressionType(value, bindings: bindings,
-                              reads: &usedVariables) == .bool else { return }
+                              reads: &usedVariables) == .bool else { return try unsupportedShape() }
                 case .ifElse(let value, let yes, let no):
                     guard expressionType(value, bindings: bindings,
-                              reads: &usedVariables) == .bool else { return }
+                              reads: &usedVariables) == .bool else { return try unsupportedShape() }
                     pending.append(.scan(no))
                     pending.append(.scan(yes))
-                default: return
+                default: return try unsupportedShape()
                 }
             }
         }
 
-        func mismatch() -> CompilationDiagnostic {
-            CompilationDiagnostic(
-                code: .unsupportedGeneratedValueShape, stage: .validation,
-                path: "actions[\(original.id.ordinal)].resolvedAssignments",
-                expected: "the same total scalar assignment rule with resolved Int/Boolean values",
-                actual: "type checking or resolution changed an action, read, write, or value",
-                nextSafeAction: "Report this typed assignment compilation failure."
-            )
-        }
         guard usedVariables.allSatisfy({ variableTypes[$0] == .unknown
                 || resolvedVariableTypes[$0] == variableTypes[$0] }),
               inferredBindings.allSatisfy({ resolvedBindingTypes[$0.key] == $0.value }) else {
@@ -1592,19 +1641,31 @@ package enum StraightLineAssignmentCheck {
                   }) else { throw mismatch() }
         }
         func same(_ before: CompiledExpression, _ after: CompiledExpression,
-                  bindings: [BinderID: CompiledValueType]) -> Bool {
+                  bindings: [BinderID: CompiledValueType], definition: BinderID? = nil) -> Bool {
             var reads: Set<VariableID> = []
-            guard expressionType(before, bindings: bindings, reads: &reads) != nil else { return false }
-            var pending = [(before, after)]
-            while let (before, after) = pending.popLast() {
-                guard let type = nodeType(before, bindings: bindings),
+            guard let root = expressionType(before, bindings: bindings, reads: &reads) else { return false }
+            let type = definition.flatMap { definitionType($0, expression: before, bindings: bindings) } ?? root
+            var pending = [(before, after, type)]
+            while let (before, after, type) = pending.popLast() {
+                if let projectedProgram, type == .int, after.operation == .convert {
+                    guard let read = projectedProgram.integerReadComputation(after),
+                          read.operation == before.operation,
+                          read.resultType == nodeType(before, bindings: bindings) else { return false }
+                    continue
+                }
+                guard projectedProgram == nil || !isRead(before) || type == nodeType(before, bindings: bindings),
                       before.operation == after.operation,
                       before.children.count == after.children.count,
                       after.resultType == type else { return false }
-                pending.append(contentsOf: zip(before.children, after.children))
+                for (source, resolved) in zip(before.children, after.children) {
+                    guard let sourceType = nodeType(source, bindings: bindings) else { return false }
+                    let expected: CompiledValueType = projectedProgram != nil && before.operation == .add ? .int : sourceType
+                    pending.append((source, resolved, expected))
+                }
             }
             return true
         }
+        var definitions: [VerifiedDefinition] = []
         bindings = parameterTypes
         pending = [.pair(original.body, resolved.body)]
         while let next = pending.popLast() {
@@ -1616,8 +1677,9 @@ package enum StraightLineAssignmentCheck {
                 case (.define(let firstID, let firstValue, let firstBody),
                       .define(let secondID, let secondValue, let secondBody)):
                     guard firstID == secondID,
-                          let type = nodeType(firstValue, bindings: bindings),
-                          same(firstValue, secondValue, bindings: bindings) else { throw mismatch() }
+                          let type = definitionType(firstID, expression: firstValue, bindings: bindings),
+                          same(firstValue, secondValue, bindings: bindings, definition: firstID) else { throw mismatch() }
+                    definitions.append(.init(binder: secondID, original: firstValue, value: secondValue))
                     bindings[firstID] = type
                     pending.append(.unbind(firstID))
                     pending.append(.pair(firstBody, secondBody))
@@ -1643,5 +1705,6 @@ package enum StraightLineAssignmentCheck {
                 }
             }
         }
+        return definitions
     }
 }

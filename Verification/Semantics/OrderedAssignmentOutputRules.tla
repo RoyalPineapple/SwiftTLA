@@ -1,3 +1,3 @@
 ---- MODULE OrderedAssignmentOutputRules ----
-EXTENDS NativeIntAssignmentListRule, RenderedIntAssignmentActionRule
+EXTENDS NativeOrderedRhsRouting, RenderedIntAssignmentActionRule, LocallyCheckedAssignmentReads
 ====

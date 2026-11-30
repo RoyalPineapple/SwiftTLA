@@ -1287,13 +1287,11 @@ public extension TLASpec {
         try compile(retainingScalarCopyRoutes: retainingScalarCopyRoutes, projection: { _ in () }).0
     }
 
-    package func compileRetainingSequentialAssignmentTargets() throws -> CompiledSpecification {
-        try compile(retainingScalarCopyRoutes: false, retainingSequentialAssignmentTargets: true, projection: { _ in () }).0
-    }
-
-    package func compileRetainingSequentialControl(retainingScalarCopyRoutes: Bool = false) throws
+    package func compileRetainingSequentialControl(retainingScalarCopyRoutes: Bool = false,
+                                                   retainingSequentialAssignmentTargets: Bool = false) throws
         -> (CompiledSpecification, SequentialControlEvidence?) {
-        try compile(retainingScalarCopyRoutes: retainingScalarCopyRoutes, projection: {
+        try compile(retainingScalarCopyRoutes: retainingScalarCopyRoutes,
+                    retainingSequentialAssignmentTargets: retainingSequentialAssignmentTargets, projection: {
             SequentialControlEvidence.capture(source: self, lowered: $0)
         })
     }

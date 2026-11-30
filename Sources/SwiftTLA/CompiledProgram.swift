@@ -25,6 +25,7 @@ package struct CompiledProgram: Sendable {
     package var moduleName: String { moduleMetadata.name }
     package let layout: CompiledLayout
     package let behavior: CompiledBehavior
+    package internal(set) var verifiedDefinitions: [ActionID: [StraightLineAssignmentCheck.VerifiedDefinition]] = [:]
     package let refinements: [CompiledRefinementProgram]
     package let generatedRefinements: [CompiledGeneratedModelRefinement]
     package let enums: CompiledEnums
