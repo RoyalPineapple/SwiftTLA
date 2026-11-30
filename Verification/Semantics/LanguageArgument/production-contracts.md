@@ -148,6 +148,8 @@ Gap: bind actual returns and independently justify decoders. Byte capture suppli
 3. Each production certificate request yields an admitted seed input and finds the paired artifacts, including the exact generated driver invoked.
 4. Preservation of both seed observations supplies the actual request's driver step relation over root, reads, syntax and weight.
 
+On the retained `faa149f4` packet, `GeneratedSuffixPreservesTheExistingCompilerTraversalStep` and its consumer `GeneratedCompilerIterationPreservesTheCertificateConstruction` pass their focused bodies (50 and 128 obligations) on matching input hashes. Receipts `lines-48-116-udsst8i8` and `lines-78-181-svlnm232` bind the candidate generated Swift with SHA-256 `73032389e2c8446db8385934fe48faee7b1ba65feee6177bba096d97662e2dd5`. The captured production caller still contains the handwritten expansion. Upstream proof bodies and the proposed replacement caller require independent qualification.
+
 Gap: the integer path of `StraightLineAssignmentCheck.orderedIntPlan` calls handwritten `orderedIntCertificate`; the generated caller/qualification binding is missing. Consumer: `WholeLanguagePreservation.SeedObservationsSupplyTheProductionDriver`.
 
 ### 12. `ProductionPassInputsAndReturns` · 3 clauses
