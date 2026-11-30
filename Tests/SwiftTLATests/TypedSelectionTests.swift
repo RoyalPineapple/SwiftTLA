@@ -223,6 +223,20 @@ struct TypedSelectionTests {
             == provedModule.replacing(binder, with: "__SELECT_MEMBER__"))
     }
 
+    @Test("String selection from a state set selects its least UTF-8 member")
+    func stateDependentStringSelectionUsesLeastMember() throws {
+        var machine = try StateDependentUnicodeStringSelection.makeMachine()
+        try machine.send(.select)
+        #expect(machine.state.selected == "z")
+
+        let module = try StateDependentUnicodeStringSelection.render().tlaBundle.root
+        let action = try #require(module.tla.split(separator: "\n").first { $0.hasPrefix("select ==") })
+        #expect(action.contains(#"\in candidates :"#))
+        #expect(action.contains(#"\A "#) && action.contains("__SwiftTLAStringLE("))
+        Attachment.record(Array(module.tla.utf8), named: "\(module.name).tla")
+        Attachment.record(Array(try #require(module.cfg).utf8), named: "\(module.name).cfg")
+    }
+
     @Test("Closed sequence selection retains the lexicographically first complete value")
     func sequenceSelectionUsesLeastMember() throws {
         let compilation = try SequenceSelection.spec.compile()

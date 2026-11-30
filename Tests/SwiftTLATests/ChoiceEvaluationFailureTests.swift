@@ -211,19 +211,25 @@ struct ChoiceEvaluationFailureTests {
         #expect(output.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
     }
 
-    @Test("Unranked state-dependent string candidates cannot claim ordered TLA failure parity")
+    @Test("String candidate failure order follows the current state after replacing the candidate set")
     func stateDependentStringCandidateFailureOrder() throws {
-        let machine = try StateDependentStringCandidateFailuresModel.makeMachine()
+        var machine = try StateDependentStringCandidateFailuresModel.makeMachine()
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.successors(for: .pick)
         }
-        do {
-            _ = try StateDependentStringCandidateFailuresModel.render()
-            Issue.record("TLA+ export must reject an unranked first-failure order")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .unsupportedCanonicalCandidateOrder)
-            #expect(diagnostic.stage == .rendering)
+        try machine.send(.replace)
+        #expect(throws: NativeMachineEvaluationError.negativeModuloDivisor(-1)) {
+            try machine.successors(for: .pick)
         }
+
+        let module = try StateDependentStringCandidateFailuresModel.render().tlaBundle.root
+        let cfg = try #require(module.cfg)
+        let tla = module.tla
+        #expect(tla.contains("LOCAL __SwiftTLAStringLE("))
+        #expect(tla.contains("__SwiftTLAStringLE(__SwiftTLAFirstFailingCandidate"))
+        #expect(!tla.utf8.contains(0))
+        Attachment.record(Array(tla.utf8), named: "\(module.name).tla")
+        Attachment.record(Array(cfg.utf8), named: "\(module.name).cfg")
     }
 
     @Test("A failing sole candidate is reported by both generated checking paths")

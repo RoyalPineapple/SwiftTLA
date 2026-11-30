@@ -178,6 +178,21 @@ struct CanonicalUnicodeStringSelection {
 }
 
 @TLAModel
+struct StateDependentUnicodeStringSelection {
+    enum Step: String, CaseIterable { case select }
+
+    static var spec: TLASpec {
+        #spec("StateDependentUnicodeStringSelection") { scope in
+            let candidates = scope.sharedVar(initial: Set<String>(["é", "z"]))
+            let selected = scope.sharedVar(initial: "é")
+            Do(Step.select) {
+                Assign(selected, to: Select(from: candidates) { _ in true })
+            }
+        }
+    }
+}
+
+@TLAModel
 struct SequenceSelection {
     enum Step: String, CaseIterable { case select }
 

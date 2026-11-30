@@ -28,7 +28,7 @@ package enum FormalStringEncoding {
 
     package static func encode(_ value: String) -> String {
         let bytes = value.utf8
-        guard !bytes.allSatisfy({ $0 < 128 }) || bytes.starts(with: prefix.utf8) else {
+        guard !bytes.allSatisfy(isLiteralASCII) || bytes.starts(with: prefix.utf8) else {
             return value
         }
         let digits = Array("0123456789ABCDEF".utf8)
@@ -55,6 +55,11 @@ package enum FormalStringEncoding {
         guard let decoded = String(bytes: bytes, encoding: .utf8),
               encode(decoded).utf8.elementsEqual(value.utf8) else { return nil }
         return decoded
+    }
+
+    // Keep the standard TLA escapes, and encode the remaining control bytes as hex.
+    private static func isLiteralASCII(_ byte: UInt8) -> Bool {
+        (32...126).contains(byte) || byte == 9 || byte == 10 || byte == 12 || byte == 13
     }
 
     private static func hexDigit(_ byte: UInt8) -> UInt8? {

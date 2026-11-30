@@ -270,17 +270,21 @@ struct CoordinateCandidateFailuresModel: Sendable {
 
 @TLAModel
 struct StateDependentStringCandidateFailuresModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+    enum Step: String, CaseIterable { case pick, replace }
 
     static var spec: TLASpec {
         #spec("StateDependentStringCandidateFailuresModel") { scope in
             let members = scope.sharedVar(initial: Set<String>(["alpha", "zed"]))
+            let replacement = scope.sharedVar(initial: Set<String>(["zed", "é"]))
             let divisor = scope.sharedVar(initial: 0)
             let modulus = scope.sharedVar(initial: -1)
             let result = scope.sharedVar(initial: 0)
+            Do(Step.replace) {
+                Assign(members, to: replacement)
+            }
             Do(Step.pick) {
                 With(members) { candidate in
-                    Assign(result, to: If(candidate == "alpha",
+                    Assign(result, to: If(candidate == "alpha" || candidate == "é",
                         then: 1 / divisor,
                         else: 1 % modulus))
                 }

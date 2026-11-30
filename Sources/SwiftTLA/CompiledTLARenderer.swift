@@ -399,6 +399,7 @@ private enum FiniteCandidateMembers {
 
 private final class FiniteCandidateCache {
     var members: [CompiledExpression: FiniteCandidateMembers] = [:]
+    var usesStringOrder = false
 }
 
 struct CompiledTLARenderer {
@@ -966,23 +967,85 @@ struct CompiledTLARenderer {
         first.map { "(\($0) \\/ \(second))" } ?? second
     }
 
-    private func canonicalLeastPredicate(_ type: CompiledValueType, _ member: String, _ other: String) throws -> String? {
+    private var stringOrderName: String {
+        let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
+            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
+            .union(layout.properties.map(\.formalName)).union(layout.actions.map(\.renderedName))
+            .union(moduleNames.values)
+        var name = "__SwiftTLAStringLE"
+        while occupied.contains(where: { $0.hasPrefix(name) }) { name += "_" }
+        return name
+    }
+
+    func stringOrderDefinition() -> String? {
+        guard finiteCandidateCache.usesStringOrder else { return nil }
+        let compare = stringOrderName
+        let math = compare + "Nat"
+        let a = compare + "A", b = compare + "B"
+        let ascii = compare + "ASCII", hex = compare + "Hex"
+        let rank = compare + "Rank", byte = compare + "Byte", key = compare + "Key"
+        let text = compare + "Text", char = compare + "Char", alphabet = compare + "Alphabet"
+        let start = compare + "Start", index = compare + "Index"
+        let left = compare + "Left", right = compare + "Right", limit = compare + "Limit"
+        let diff = compare + "Diff", first = compare + "First", other = compare + "Other"
+        let printable = String(decoding: (32...126).map(UInt8.init), as: UTF8.self)
+        let prefix = FormalStringEncoding.prefix
+        let width = prefix.utf8.count
+        // The pinned Sequences overrides give character indices for the ASCII encoding.
+        return """
+        LOCAL \(math) == INSTANCE Naturals
+        LOCAL \(compare)(\(a), \(b)) ==
+            LET \(ascii) == \(TLAValue.string(printable))
+                \(hex) == "0123456789ABCDEF"
+                \(rank)(\(char), \(alphabet)) ==
+                    CHOOSE \(index) \\in \(math)!..(1, Len(\(alphabet))) :
+                        SubSeq(\(alphabet), \(index), \(index)) = \(char)
+                \(byte)(\(char)) ==
+                    CASE \(char) = \(TLAValue.string("\t")) -> 9
+                      [] \(char) = \(TLAValue.string("\n")) -> 10
+                      [] \(char) = \(TLAValue.string("\u{c}")) -> 12
+                      [] \(char) = \(TLAValue.string("\r")) -> 13
+                      [] OTHER -> \(math)!+(31, \(rank)(\(char), \(ascii)))
+                \(key)(\(text)) ==
+                    IF IF \(math)!<=(\(width), Len(\(text))) THEN SubSeq(\(text), 1, \(width)) = "\(prefix)" ELSE FALSE
+                    THEN [\(index) \\in \(math)!..(1, \(math)!\\div(\(math)!-(Len(\(text)), \(width)), 2)) |->
+                          LET \(start) == \(math)!+(\(width - 1), \(math)!*(2, \(index)))
+                          IN \(math)!-(\(math)!+(\(math)!*(16, \(rank)(SubSeq(\(text), \(start), \(start)), \(hex))),
+                               \(rank)(SubSeq(\(text), \(math)!+(\(start), 1), \(math)!+(\(start), 1)), \(hex))), 17)]
+                    ELSE [\(index) \\in \(math)!..(1, Len(\(text))) |-> \(byte)(SubSeq(\(text), \(index), \(index)))]
+                \(left) == \(key)(\(a))
+                \(right) == \(key)(\(b))
+                \(limit) == IF \(math)!<=(Len(\(left)), Len(\(right))) THEN Len(\(left)) ELSE Len(\(right))
+                \(diff) == {\(index) \\in \(math)!..(1, \(limit)) : \(left)[\(index)] # \(right)[\(index)]}
+            IN IF \(diff) = {}
+               THEN \(math)!<=(Len(\(left)), Len(\(right)))
+               ELSE LET \(first) == CHOOSE \(index) \\in \(diff) :
+                            \\A \(other) \\in \(diff) : \(math)!<=(\(index), \(other))
+                    IN \(math)!<(\(left)[\(first)], \(right)[\(first)])
+        """
+    }
+
+    private func canonicalLeastPredicate(_ type: CompiledValueType, _ member: String, _ other: String,
+                                         dynamicStrings: Bool = false) throws -> String? {
         switch type {
         case .int: return "\(member) <= \(other)"
         case .bool: return "(\(member) = FALSE \\/ \(other) = TRUE)"
+        case .string where dynamicStrings:
+            finiteCandidateCache.usesStringOrder = true
+            return "\(stringOrderName)(\(member), \(other))"
         case .tuple(let fields):
-            return try lexicographicLeast(fields.enumerated().map { ("[\($0.offset + 1)]", $0.element) }, member, other)
+            return try lexicographicLeast(fields.enumerated().map { ("[\($0.offset + 1)]", $0.element) }, member, other, dynamicStrings: dynamicStrings)
         case .record(let fields), .nominalRecord(_, let fields):
             let keys = fields.sorted { FormalStringIdentity.less($0.name, $1.name) }
-            return try lexicographicLeast(keys.map { ("[\(TLAValue.string($0.name))]", $0.type) }, member, other)
+            return try lexicographicLeast(keys.map { ("[\(TLAValue.string($0.name))]", $0.type) }, member, other, dynamicStrings: dynamicStrings)
         case .oneOf(let a, let b):
             // Distinct first keys order unlike records before any field value can break the tie.
             guard let aKey = a.recordFields?.map(\.name).min(by: FormalStringIdentity.less),
                   let bKey = b.recordFields?.map(\.name).min(by: FormalStringIdentity.less),
                   !FormalStringIdentity.equal(aKey, bKey) else { return nil }
             let (early, late, key) = FormalStringIdentity.less(aKey, bKey) ? (a, b, aKey) : (b, a, bKey)
-            guard let earlyOrder = try canonicalLeastPredicate(early, member, other),
-                  let lateOrder = try canonicalLeastPredicate(late, member, other) else { return nil }
+            guard let earlyOrder = try canonicalLeastPredicate(early, member, other, dynamicStrings: dynamicStrings),
+                  let lateOrder = try canonicalLeastPredicate(late, member, other, dynamicStrings: dynamicStrings) else { return nil }
             let leftIsEarly = "\(TLAValue.string(key)) \\in DOMAIN \(member)"
             let rightIsEarly = "\(TLAValue.string(key)) \\in DOMAIN \(other)"
             return "(IF \(leftIsEarly) THEN (IF \(rightIsEarly) THEN \(earlyOrder) ELSE TRUE) "
@@ -994,12 +1057,13 @@ struct CompiledTLARenderer {
         }
     }
 
-    private func lexicographicLeast(_ fields: [(String, CompiledValueType)], _ member: String, _ other: String) throws -> String? {
+    private func lexicographicLeast(_ fields: [(String, CompiledValueType)], _ member: String, _ other: String,
+                                    dynamicStrings: Bool) throws -> String? {
         var suffix = "TRUE"
         for (access, type) in fields.reversed() {
             let left = member + access
             let right = other + access
-            guard let order = try canonicalLeastPredicate(type, left, right) else { return nil }
+            guard let order = try canonicalLeastPredicate(type, left, right, dynamicStrings: dynamicStrings) else { return nil }
             suffix = suffix == "TRUE" ? order : "(IF \(left) = \(right) THEN \(suffix) ELSE \(order))"
         }
         return suffix
@@ -1049,6 +1113,9 @@ struct CompiledTLARenderer {
             ordered = typedOrder
         } else if let members = closedChoiceMembers(domain) ?? parameterChoiceMembers(domain) {
             ordered = try rankedLeastPredicate(members, first, earlier)
+        } else if case .set(let memberType) = domain.resultType,
+                  let dynamicOrder = try canonicalLeastPredicate(memberType, first, earlier, dynamicStrings: true) {
+            ordered = dynamicOrder
         } else {
             throw CompilationDiagnostic(code: .unsupportedCanonicalCandidateOrder, stage: .rendering,
                 path: "actions.with[\(binder.ordinal)].domain",
@@ -1896,7 +1963,7 @@ struct CompiledTLARenderer {
                             + "ELSE \(combine)(\(sequence)[\(index)], \(fold)[\(index) + 1]) IN \(fold)[1])")])
                 case .choose(let binder) where expression.resultType == .int || expression.resultType == .bool
                     || expression.resultType == .array(.int) || expression.resultType == .array(.bool)
-                    || choiceMembers(expression) != nil:
+                    || expression.resultType == .string || choiceMembers(expression) != nil:
                     guard expression.children.count == 2 else {
                         throw CompiledValueType.diagnostic("rendering.choose", "choice requires a domain and predicate")
                     }
@@ -1908,6 +1975,9 @@ struct CompiledTLARenderer {
                         least = ordered
                     } else if let members = choiceMembers(expression) {
                         least = try rankedLeastPredicate(members, member, other)
+                    } else if expression.resultType == .string,
+                              let ordered = try canonicalLeastPredicate(.string, member, other, dynamicStrings: true) {
+                        least = ordered
                     } else if expression.resultType == .array(.int) || expression.resultType == .array(.bool) {
                         let index = localName("choiceIndex")
                         let prefix = localName("choicePrefix")

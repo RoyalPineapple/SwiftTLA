@@ -2886,6 +2886,14 @@ private extension CompiledModuleMetadata {
             lines.append("")
         }
 
+        let stringOrderOffset = lines.count
+        func completedSource() -> String {
+            var completed = lines
+            if let stringOrder = renderer.stringOrderDefinition() {
+                completed.insert(contentsOf: [stringOrder, ""], at: stringOrderOffset)
+            }
+            return FormalStringEncoding.declare(in: completed.joined(separator: "\n") + "\n")
+        }
         for replacement in renderedFormalModuleReplacements {
             lines.append(replacement)
             lines.append("")
@@ -3089,7 +3097,7 @@ private extension CompiledModuleMetadata {
         }
         guard !isLibraryModule else {
             lines.append("====")
-            let source = FormalStringEncoding.declare(in: lines.joined(separator: "\n") + "\n")
+            let source = completedSource()
             try verifyRenderedVariableDeclaration(source, names: varNames + formalVariableSymbols)
             return (source, evaluationFailureDeclarations, evaluationInvariant, nil, nil)
         }
@@ -3524,7 +3532,7 @@ private extension CompiledModuleMetadata {
         if !renderedTemporalProperties.isEmpty { lines.append("") }
         if instancesAfterBehavior { lines += instanceDeclarations }
         lines.append("====")
-        let source = FormalStringEncoding.declare(in: lines.joined(separator: "\n") + "\n")
+        let source = completedSource()
         for declaration in initialFailureDeclarations {
             guard let first = source.range(of: declaration),
                   source.range(of: declaration,
