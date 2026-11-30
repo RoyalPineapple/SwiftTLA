@@ -62,7 +62,7 @@ struct BranchwiseCheckingHistory<Machine: StateMachine> {
             default: throw invalidBranchwiseField("native failure payload")
             }
             let before = failure.before.map { binding in
-                branchwiseRecord([("binding", .int(binding.binding)), ("target", .int(binding.target)), ("value", .int(binding.value))])
+                branchwiseRecord([("binding", .int(binding.binding)), ("target", .int(binding.target)), ("value", binding.value)])
             }
             let event = branchwiseRecord([
                 ("source", snapshots[occurrence.source]), ("action", .int(failure.action)),

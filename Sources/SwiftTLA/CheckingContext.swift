@@ -13,7 +13,7 @@ package struct NativeAlternativeFailure: Equatable, Sendable {
     package struct Binding: Equatable, Sendable {
         package let binding: Int
         package let target: Int
-        package let value: Int
+        package let value: TLAValue
     }
 
     package enum Location: Equatable, Sendable {
@@ -106,7 +106,7 @@ public func _recordNativeOrderedIntAssignmentFailure<Registers>(
 @_documentation(visibility: internal)
 public func _recordNativeAlternativeFailure<Registers>(
     _ context: inout CheckingContext<Registers>?, action: Int, branch: Int, site: Int, target: Int,
-    before: @autoclosure () -> [(binding: Int, target: Int, value: Int)], reason: NativeMachineEvaluationError
+    before: @autoclosure () -> [(binding: Int, target: Int, value: TLAValue)], reason: NativeMachineEvaluationError
 ) {
     guard context?.recordsAlternativeFailures == true else { return }
     let bindings = before().map { NativeAlternativeFailure.Binding(binding: $0.binding, target: $0.target, value: $0.value) }
@@ -117,7 +117,7 @@ public func _recordNativeAlternativeFailure<Registers>(
 @_documentation(visibility: internal)
 public func _recordNativeSharedPrefixFailure<Registers>(
     _ context: inout CheckingContext<Registers>?, action: Int, site: Int, target: Int,
-    before: @autoclosure () -> [(binding: Int, target: Int, value: Int)], reason: NativeMachineEvaluationError
+    before: @autoclosure () -> [(binding: Int, target: Int, value: TLAValue)], reason: NativeMachineEvaluationError
 ) {
     guard context?.recordsAlternativeFailures == true else { return }
     let bindings = before().map { NativeAlternativeFailure.Binding(binding: $0.binding, target: $0.target, value: $0.value) }

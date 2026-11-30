@@ -25,6 +25,17 @@ def ordered_action_failure_has_location(occurrence):
     return type(branch) is int and branch >= 0
 
 
+def ordered_action_failure_has_prefix(occurrence, value_types):
+    before = occurrence.get("before")
+    return isinstance(before, list) and all(
+        isinstance(binding, dict) and set(binding) == {"binding", "target", "value"}
+        and type(binding["binding"]) is int and binding["binding"] >= 0
+        and type(binding["target"]) is int and binding["target"] >= 0
+        and type(binding["value"]) in value_types
+        for binding in before
+    )
+
+
 def branchwise_state_proofs(model, checking_inputs, original_rules):
     """Specialize only the retained branchwise proof inputs. Keep the actual module intact."""
     model_name = b"BranchwiseConjunctionFailureOrderModel"
@@ -1265,10 +1276,16 @@ def main():
                 raise ValueError(f"{folder} evidence differs from the captured source or outputs")
             profile = json.loads((selection / f"{module}.native.profile.json").read_text())
             history = profile.get("orderedActionFailureHistory")
-            if profile.get("caseID") != "Selected" or not isinstance(history, list) or (nonempty and not history):
+            value_types = {
+                "swifttla.native-validation-profile.v3": (int,),
+                "swifttla.native-validation-profile.v4": (int, bool),
+            }.get(profile.get("schema"))
+            if (profile.get("caseID") != "Selected" or value_types is None
+                    or not isinstance(history, list) or (nonempty and not history)):
                 raise ValueError(f"{folder} packet lacks its required observed ordered native history")
-            if not all(ordered_action_failure_has_location(occurrence) for occurrence in history):
-                raise ValueError(f"{folder} packet contains an invalid ordered native failure location")
+            if not all(ordered_action_failure_has_location(occurrence)
+                       and ordered_action_failure_has_prefix(occurrence, value_types) for occurrence in history):
+                raise ValueError(f"{folder} packet contains an invalid ordered native failure")
             receipt[receipt_key] = selection_files
         branchwise = packet / "checking-selection-branchwise"
         combined_name = "SwiftTLABranchwiseSelectedChecking.tla"

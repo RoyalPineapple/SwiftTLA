@@ -173,7 +173,13 @@ private func nativeAlternativeFailureRecordingSource(regions: [AlternativeFailur
             guard let name = program.binderNames[origin.binder], "_\(name)_\(origin.binder.ordinal)" == local else {
                 return nil
             }
-            return "(binding: \(origin.binder.ordinal), target: \(origin.target.ordinal), value: \(local))"
+            let value: String
+            switch program.bindingTypes[origin.binder] {
+            case .int?: value = ".int(\(local))"
+            case .bool?: value = ".bool(\(local))"
+            default: return nil
+            }
+            return "(binding: \(origin.binder.ordinal), target: \(origin.target.ordinal), value: \(value))"
         }
         guard before.count == position else { return nil }
         return prefix + "site: \(site.ordinal), target: \(region.bindings[position].target.ordinal), "

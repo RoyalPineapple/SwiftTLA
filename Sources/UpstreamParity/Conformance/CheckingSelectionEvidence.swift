@@ -215,7 +215,7 @@ package enum CheckingSelectionEvidence {
         let failure = occurrence.failure
         let payload = BinaryEvaluationFailure(failure.reason)
         let before = TLAValue.tuple(failure.before.map { binding in
-            record([("binding", .int(binding.binding)), ("target", .int(binding.target)), ("value", .int(binding.value))])
+            record([("binding", .int(binding.binding)), ("target", .int(binding.target)), ("value", binding.value)])
         })
         let branch: TLAValue = switch failure.location {
         case .arm(let ordinal): .int(ordinal)

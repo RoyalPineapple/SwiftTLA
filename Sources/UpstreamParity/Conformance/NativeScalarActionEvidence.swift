@@ -1490,7 +1490,7 @@ func verifyConditionalHistoryHelpers(operations: String, checking: String, requi
         @_documentation(visibility: internal)
         public func _recordNativeAlternativeFailure<Registers>(
             _ context: inout CheckingContext<Registers>?, action: Int, branch: Int, site: Int, target: Int,
-            before: @autoclosure () -> [(binding: Int, target: Int, value: Int)], reason: NativeMachineEvaluationError
+            before: @autoclosure () -> [(binding: Int, target: Int, value: TLAValue)], reason: NativeMachineEvaluationError
         ) {
             guard context?.recordsAlternativeFailures == true else { return }
             let bindings = before().map { NativeAlternativeFailure.Binding(binding: $0.binding, target: $0.target, value: $0.value) }
@@ -1525,7 +1525,7 @@ func verifyConditionalHistoryHelpers(operations: String, checking: String, requi
         @_documentation(visibility: internal)
         public func _recordNativeSharedPrefixFailure<Registers>(
             _ context: inout CheckingContext<Registers>?, action: Int, site: Int, target: Int,
-            before: @autoclosure () -> [(binding: Int, target: Int, value: Int)], reason: NativeMachineEvaluationError
+            before: @autoclosure () -> [(binding: Int, target: Int, value: TLAValue)], reason: NativeMachineEvaluationError
         ) {
             guard context?.recordsAlternativeFailures == true else { return }
             let bindings = before().map { NativeAlternativeFailure.Binding(binding: $0.binding, target: $0.target, value: $0.value) }
@@ -1815,6 +1815,7 @@ struct NativeConditionalFailureCall {
         let binding: Int
         let target: Int
         let local: String
+        let type: CompiledValueType
     }
 
     let action: Int
@@ -1863,8 +1864,17 @@ struct NativeConditionalFailureCall {
             let fields = Array(tuple.elements)
             guard fields.map({ $0.label?.text }) == ["binding", "target", "value"],
                   let binder = ordinal(fields[0].expression), let key = ordinal(fields[1].expression),
-                  let local = reference(fields[2].expression) else { return nil }
-            before.append(.init(binding: binder, target: key, local: local))
+                  let tagged = fields[2].expression.as(FunctionCallExprSyntax.self),
+                  tagged.arguments.count == 1, let argument = tagged.arguments.first, argument.label == nil,
+                  tagged.trailingClosure == nil, tagged.additionalTrailingClosures.isEmpty,
+                  let local = reference(argument.expression) else { return nil }
+            let type: CompiledValueType
+            switch syntaxWords(tagged.calledExpression) {
+            case [".", "int"]: type = .int
+            case [".", "bool"]: type = .bool
+            default: return nil
+            }
+            before.append(.init(binding: binder, target: key, local: local, type: type))
         }
         return .init(action: action, location: location, site: site, target: target, before: before)
     }
@@ -2001,7 +2011,8 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                 let scheduled = region.bindings[offset]
                 guard let name = program.binderNames[scheduled.binder], observed.local == lexical[offset],
                       observed.local == "_\(name)_\(scheduled.binder.ordinal)",
-                      observed.binding == scheduled.binder.ordinal, observed.target == scheduled.target.ordinal
+                      observed.binding == scheduled.binder.ordinal, observed.target == scheduled.target.ordinal,
+                      observed.type == program.bindingTypes[scheduled.binder]
                 else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
             }
             conditionalFailure = decoded
@@ -2066,7 +2077,8 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
             let (core, recordsFailure, conditionalFailure, failurePrefix) = try partCore(name, scope: scope,
                 beforeSelector: untilSelector, region: region)
             guard !recordsFailure || (core.first == "let"
-                && (projectedSpine != nil || scope.allSatisfy({ $0.value.type == nativeIntTypeTokens.joined() }))) else {
+                && (conditionalFailure != nil || projectedSpine != nil
+                    || scope.allSatisfy({ $0.value.type == nativeIntTypeTokens.joined() }))) else {
                 throw InitialFailureEvidenceError.unsupportedGeneratedOutput
             }
             if untilSelector,

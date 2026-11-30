@@ -11,7 +11,22 @@ private struct RecordedActionFailure: Encodable {
     struct Binding: Encodable {
         let binding: Int
         let target: Int
-        let value: Int
+        let value: TLAValue
+
+        private enum CodingKeys: String, CodingKey { case binding, target, value }
+
+        func encode(to encoder: Encoder) throws {
+            var fields = encoder.container(keyedBy: CodingKeys.self)
+            try fields.encode(binding, forKey: .binding)
+            try fields.encode(target, forKey: .target)
+            switch value {
+            case .int(let number): try fields.encode(number, forKey: .value)
+            case .bool(let flag): try fields.encode(flag, forKey: .value)
+            default:
+                throw EncodingError.invalidValue(value, .init(codingPath: encoder.codingPath + [CodingKeys.value],
+                    debugDescription: "Expected an integer or Boolean assignment value."))
+            }
+        }
     }
 
     let action: Int
@@ -228,8 +243,16 @@ package enum MachineValidationEvidence {
             guard samples > 0 else { return 0 }
             return seconds(nanoseconds) * Double(total) / Double(samples)
         }
+        let history = result.orderedActionFailureHistory?.map(RecordedActionFailure.init)
+        let hasBooleanPrefix = history?.contains { event in
+            event.before.contains { binding in
+                if case .bool = binding.value { return true }
+                return false
+            }
+        } ?? false
         let profile = MachineValidationProfile(
-            schema: "swifttla.native-validation-profile.v3", caseID: caseID,
+            schema: hasBooleanPrefix ? "swifttla.native-validation-profile.v4" : "swifttla.native-validation-profile.v3",
+            caseID: caseID,
             elapsedSeconds: seconds(DispatchTime.now().uptimeNanoseconds - startedAt),
             explorationSeconds: seconds(result.timing.elapsedNanoseconds),
             successorSeconds: seconds(result.timing.successorNanoseconds),
@@ -253,7 +276,7 @@ package enum MachineValidationEvidence {
                 stateWriteNanoseconds, samples: sampledStates, total: stateEvents),
             estimatedEdgeWriteSeconds: estimatedSeconds(
                 edgeWriteNanoseconds, samples: sampledEdges, total: edgeEvents),
-            orderedActionFailureHistory: result.orderedActionFailureHistory?.map(RecordedActionFailure.init))
+            orderedActionFailureHistory: history)
         try JSONEncoder().encode(profile).write(
             to: output.deletingPathExtension().appendingPathExtension("profile.json"), options: .atomic)
         return result

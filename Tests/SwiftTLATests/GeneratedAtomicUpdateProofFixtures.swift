@@ -138,3 +138,27 @@ struct GeneratedStringGuardProofModel {
         }
     }
 }
+
+@TLAModel
+struct GeneratedMixedPrefixOverflowModel {
+    enum Step: String, CaseIterable { case choose }
+
+    static var spec: TLASpec {
+        #spec("GeneratedMixedPrefixOverflowModel") { scope in
+            let count = scope.sharedVar(initial: 0)
+            let flag = scope.sharedVar(initial: false)
+            let limit = scope.sharedVar(initial: 9_223_372_036_854_775_807)
+            Do(Step.choose) {
+                If(count < limit) {
+                    Assign(count, to: 7)
+                    Assign(flag, to: true)
+                    Assign(count, to: limit + 1)
+                } else: {
+                    Assign(flag, to: false)
+                }
+            }
+            let validation = Validation(label: "Overflow") {}
+            validation
+        }
+    }
+}

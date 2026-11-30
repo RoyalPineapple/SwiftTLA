@@ -171,7 +171,7 @@ package extension CompiledActionExpr {
         // Branchwise alternatives retain their total shared-prefix profile.
         let sharedCanFail: Bool
         if selector != nil {
-            guard prefix.allSatisfy({ $0.value.resultType == .int && isSupported($0.value) }) else { return [] }
+            guard prefix.allSatisfy({ isSupported($0.value) }) else { return [] }
             sharedCanFail = prefix.contains { isFailureSite($0.value) }
         } else {
             guard prefix.allSatisfy({ isIntValue($0.value) }) else { return [] }
@@ -186,13 +186,8 @@ package extension CompiledActionExpr {
         func arm(_ body: CompiledActionExpr, ordinal: Int) -> (region: AlternativeFailureRegion, canFail: Bool)? {
             let (local, frame) = splitDefinitions(body)
             guard local.allSatisfy({ isSupported($0.value) }) else { return nil }
-            let lastFailure = local.lastIndex(where: { isFailureSite($0.value) })
-            if let lastFailure {
-                // The existing callback can retain Int values only.
-                guard local[..<lastFailure].allSatisfy({ $0.value.resultType == .int }) else { return nil }
-            } else if selector == nil {
-                return nil
-            }
+            let canFail = local.contains { isFailureSite($0.value) }
+            guard selector != nil || canFail else { return nil }
 
             var pending = [frame]
             var targets: [BinderID: VariableID] = [:]
@@ -232,7 +227,7 @@ package extension CompiledActionExpr {
                 mapped.append((binder, target))
             }
             return (.init(armOrdinal: ordinal, body: withPrefix(body), sharedBindingCount: prefix.count,
-                          selector: selector, entryGuard: entryGuard, bindings: mapped), lastFailure != nil)
+                          selector: selector, entryGuard: entryGuard, bindings: mapped), canFail)
         }
         guard let first = arm(left, ordinal: 0), let second = arm(right, ordinal: 1),
               sharedCanFail || first.canFail || second.canFail,

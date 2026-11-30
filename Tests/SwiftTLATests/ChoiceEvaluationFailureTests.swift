@@ -578,8 +578,8 @@ struct ChoiceEvaluationFailureTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(action.id.ordinal)"
         })
         let nativeEvent = "branch: 0, site: \(site), target: \(result.ordinal), before: "
-            + "[(binding: \(first.ordinal), target: \(selected.ordinal), value: \(firstLocal)), "
-            + "(binding: \(second.ordinal), target: \(selected.ordinal), value: \(secondLocal))], reason: failure"
+            + "[(binding: \(first.ordinal), target: \(selected.ordinal), value: .int(\(firstLocal))), "
+            + "(binding: \(second.ordinal), target: \(selected.ordinal), value: .int(\(secondLocal)))], reason: failure"
         let nativeTokens = visitor.tokens(viewMode: .sourceAccurate).map(\.text).joined(separator: " ")
         let eventTokens = Parser.parse(source: "_record(\(nativeEvent))")
             .tokens(viewMode: .sourceAccurate).filter { $0.tokenKind != .endOfFile }
@@ -608,8 +608,8 @@ struct ChoiceEvaluationFailureTests {
         }
         try verify(visitor)
 
-        let firstCapture = "(binding: \(first.ordinal), target: \(selected.ordinal), value: \(firstLocal))"
-        let wrongCapture = "(binding: \(first.ordinal), target: \(result.ordinal), value: \(firstLocal))"
+        let firstCapture = "(binding: \(first.ordinal), target: \(selected.ordinal), value: .int(\(firstLocal)))"
+        let wrongCapture = "(binding: \(first.ordinal), target: \(result.ordinal), value: .int(\(firstLocal)))"
         try #require(firstCapture != wrongCapture)
         try #require(visitor.description.components(separatedBy: firstCapture).count == 2)
         let tampered = Parser.parse(source: visitor.description.replacingOccurrences(of: firstCapture, with: wrongCapture))
@@ -692,7 +692,7 @@ struct ChoiceEvaluationFailureTests {
         try verify(visitor)
         let name = try #require(program.binderNames[prefix])
         let local = "_\(name)_\(prefix.ordinal)"
-        let nativeRow = "(binding: \(prefix.ordinal), target: \(selected.ordinal), value: \(local))"
+        let nativeRow = "(binding: \(prefix.ordinal), target: \(selected.ordinal), value: .int(\(local)))"
         #expect(visitor.description.components(separatedBy: "let \(local) = 4").count == 2)
         #expect(visitor.description.components(separatedBy: nativeRow).count == 4)
 
@@ -720,7 +720,7 @@ struct ChoiceEvaluationFailureTests {
         let site = regions[1].bindings[1].binder.ordinal
         let record = "branch: 1, site: \(site), target: \(selected.ordinal), before: [\(nativeRow)]"
         try #require(visitor.description.components(separatedBy: record).count == 2)
-        let wrong = "(binding: \(prefix.ordinal), target: \(result.ordinal), value: \(local))"
+        let wrong = "(binding: \(prefix.ordinal), target: \(result.ordinal), value: .int(\(local)))"
         let tampered = Parser.parse(source: visitor.description.replacingOccurrences(of: record,
             with: record.replacingOccurrences(of: nativeRow, with: wrong)))
         try #require(!tampered.hasError)
@@ -1139,7 +1139,7 @@ struct ChoiceEvaluationFailureTests {
                     #expect(recordedHistory.map(\.target) == [3, 2])
                     #expect(recordedHistory.map { $0.before.map(\.binding) } == [[0], []])
                     #expect(recordedHistory.map { $0.before.map(\.target) } == [[2], []])
-                    #expect(recordedHistory.map { $0.before.map(\.value) } == [[0], []])
+                    #expect(recordedHistory.map { $0.before.map(\.value) } == [[.int(0)], []])
                 }
                 if let expectedFailure {
                     #expect(outcome.completion == .evaluationFailure(expectedFailure))

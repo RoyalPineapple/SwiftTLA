@@ -164,7 +164,7 @@ struct GeneratedAtomicUpdateProofTests {
                           failure.target == (prefix ? 0 : 1),
                           failure.before.map(\.binding).elementsEqual((failure.site - failure.before.count)..<failure.site),
                           failure.before.map(\.target) == (prefix ? [1] : [1, 0]),
-                          failure.before.map(\.value) == (prefix ? [3] : [3, 2])
+                          failure.before.map(\.value) == (prefix ? [.int(3)] : [.int(3), .int(2)])
                     else { fatalError("Unexpected local failure observation") }
                     do {
                         try attempted.send(.choose)
@@ -190,6 +190,64 @@ struct GeneratedAtomicUpdateProofTests {
             sendBindingModule: "SwiftTLA\(modelName)PublicSendBinding")
         recordConditionalProof(modelName: modelName, authored: variant, native: native, tla: module.renderedModuleSource,
             configuration: proof.configuration, modules: [(proof.name, proof.bytes), proof.configured, proof.domain] + proof.arms)
+    }
+
+    @Test("Conditional overflow retains an unread Boolean in the preceding writes")
+    func conditionalOverflowKeepsBooleanPrefix() throws {
+        let machine = try #require(try GeneratedMixedPrefixOverflowModel.initialMachines().first)
+        let reason = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
+        let outcome = try MachineValidator.run(initialMachines: [machine], maximumStates: 1,
+            checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
+        #expect(outcome.edges == 0)
+        #expect(outcome.completion == .evaluationFailure(reason))
+        let history = try #require(outcome.orderedActionFailureHistory)
+        try #require(history.count == 1)
+        let event = try #require(history.first).failure
+        #expect(event.reason == reason)
+        #expect(event.location == .arm(0))
+        #expect(event.target == 0)
+        #expect(event.before.map(\.target) == [0, 1])
+        #expect(event.before.map(\.value) == [.int(7), .bool(true)])
+
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
+            in: GeneratedMixedPrefixOverflowModel.spec.compile()))
+        let action = try #require(program.behavior.actions.first)
+        let rendered = try program.renderModule()
+        let tla = try GeneratedMixedPrefixOverflowModel.render().tlaBundle.root.tla
+        #expect(tla == rendered.renderedModuleSource)
+        let physical = try #require(OrderedRHSPhysicalAction.decodeConditional(in: tla, action: action,
+            program: program, retainingDefinitions: true))
+        let captures = physical.ifTrue.action.captures
+        try #require(captures.count == 3)
+        #expect(captures[0].plan.literals == [.int(7)])
+        #expect(captures[1].plan.literals == [.bool(true)])
+        #expect(captures[2].plan.reads.first == .tuple([.string("state"), .string("limit")]))
+        let definitions = try #require(physical.ifTrue.definitions)
+        #expect(event.before.map(\.binding) == definitions.prefix(2).map(\.binder.ordinal))
+        #expect(event.site == definitions.last?.binder.ordinal)
+        let evidence = try #require(physical.overflowProbes(in: rendered, actionOrdinal: action.id.ordinal,
+            namedHistory: "__SwiftTLAActionFailureHistory\(action.id.ordinal)",
+            regions: action.body.orderedAlternativeFailureRegions, program: program))
+        #expect(evidence.sites.map(\.owner) == [.arm(0)])
+        #expect(evidence.sites.map(\.row) == [3])
+        #expect(evidence.events.count == 1)
+
+        let compilation = try MacroCompilation(typeName: "GeneratedMixedPrefixOverflowModel", program: program)
+        var emitter = NativeSwiftEmitter(model: compilation)
+        let native = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        let parts = try emitter.actionFunctions(action)
+        let condition = try #require(parts.conditions.first)
+        let predicate = Parser.parse(source: condition.value).tokens(viewMode: .sourceAccurate)
+            .filter { $0.tokenKind != .endOfFile }.map(\.text)
+        let decoded = try nativeConditionalActionPlans(native, program: program, predicate: predicate)
+        let failure = try #require(decoded.ifTrue.failureCalls.first)
+        let boolean = try #require(failure.before.last)
+        let wrapper = "value: .bool(\(boolean.local))"
+        try #require(native.components(separatedBy: wrapper).count == 2)
+        let changed = native.replacingOccurrences(of: wrapper, with: "value: .int(\(boolean.local))")
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            _ = try nativeConditionalActionPlans(changed, program: program, predicate: predicate)
+        }
     }
 
     @Test("Conditional overflow records the first failing addition and its preceding writes")
@@ -266,7 +324,10 @@ struct GeneratedAtomicUpdateProofTests {
                     for event in outcome.orderedActionFailureHistory ?? [] {
                         let f = event.failure
                         guard case .arm(let branch) = f.location else { fatalError("Expected a reached arm") }
-                        let before = f.before.map { "\($0.target)=\($0.value)" }.joined(separator: ",")
+                        let before = f.before.map { binding in
+                            guard case .int(let value) = binding.value else { fatalError("Expected an integer write") }
+                            return "\(binding.target)=\(value)"
+                        }.joined(separator: ",")
                         let bindings = f.before.map(\.binding)
                         let orderedBindings = f.site >= bindings.count && bindings.elementsEqual((f.site - bindings.count)..<f.site)
                         print("branch \(branch) target \(f.target) before \(before) ordered \(orderedBindings) reason \(f.reason == expected)")
