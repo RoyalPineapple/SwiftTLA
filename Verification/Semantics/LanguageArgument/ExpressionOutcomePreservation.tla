@@ -782,27 +782,40 @@ PROOF
 <1>. QED BY <1>equation,<1>length,FoldSuffixEquationSuppliesDescendingTrace DEF suffix,n
 
 THEOREM MatchingFoldCallsPreserveEveryAccumulatorAndFirstFailure ==
-    ASSUME NEW members, Len(members) \in Nat, NEW base,
-           NEW a, NEW b, NEW Source(_,_), NEW Physical(_,_),
-           FoldTrace(members,base,a,Source), FoldTrace(members,base,b,Physical),
-           \A i \in 1..Len(members) :
-             LET old == a[i-1]
-             IN old.kind="value" => Source(Len(members)+1-i,old)=Physical(Len(members)+1-i,old)
-    PROVE \A i \in 0..Len(members) : a[i]=b[i]
+    \A n \in Nat : \A a,b :
+        (/\ a[0]=b[0]
+         /\ \A i \in 1..n :
+                /\ (a[i-1].kind#"value" => a[i]=a[i-1])
+                /\ (b[i-1].kind#"value" => b[i]=b[i-1])
+                /\ (a[i-1]=b[i-1] /\ a[i-1].kind="value" => a[i]=b[i]))
+        => \A i \in 0..n : a[i]=b[i]
 PROOF
-<1>. DEFINE n == Len(members)
-            P(i) == a[i]=b[i]
-<1>entry. P(0) BY DEF P,FoldTrace
-<1>next. ASSUME NEW i \in 1..n, \A j \in 0..(i-1) : P(j)
-          PROVE P(i)
-    <2>prior. P(i-1)
-        BY (i \in 1..n),(Len(members) \in Nat),(\A j \in 0..(i-1) : P(j)),SMT DEF n
-    <2>failed. CASE a[i-1].kind#"value"
-        BY <2>failed,<2>prior,(i \in 1..n),SMT DEF n,P,FoldTrace
-    <2>reached. CASE a[i-1].kind="value"
-        BY <2>reached,<2>prior,(i \in 1..n),SMT DEF n,P,FoldTrace
-    <2>. QED BY <2>failed,<2>reached
-<1>. QED BY <1>entry,<1>next,(Len(members) \in Nat),FiniteIndexedPrefixProperty,Isa DEF n,P
+<1>. TAKE n \in Nat
+<1>. TAKE a,b
+<1>. SUFFICES ASSUME a[0]=b[0],
+           \A i \in 1..n :
+                /\ (a[i-1].kind#"value" => a[i]=a[i-1])
+                /\ (b[i-1].kind#"value" => b[i]=b[i-1])
+                /\ (a[i-1]=b[i-1] /\ a[i-1].kind="value" => a[i]=b[i])
+      PROVE \A i \in 0..n : a[i]=b[i]
+    OBVIOUS
+<1>. DEFINE P(i) == i \in 0..n => a[i]=b[i]
+<1>entry. P(0) BY DEF P
+<1>step. \A i \in Nat : P(i) => P(i+1)
+    <2>. TAKE i \in Nat
+    <2>. SUFFICES ASSUME P(i), i+1 \in 1..n PROVE a[i+1]=b[i+1]
+        BY (i \in Nat),SMT DEF P
+    <2>prior. a[i]=b[i]
+        BY P(i),(i \in Nat),(i+1 \in 1..n),SMT DEF P
+    <2>failed. CASE a[i].kind#"value"
+        BY <2>failed,<2>prior,(i+1 \in 1..n),SMT
+    <2>reached. CASE a[i].kind="value"
+        BY <2>reached,<2>prior,(i+1 \in 1..n),SMT
+    <2>. QED BY <2>failed,<2>reached,IsaM("blast")
+<1>. HIDE DEF P
+<1>scope. \A i \in Nat : P(i)
+    BY ONLY <1>entry,<1>step,NatInduction,IsaM("blast"),SMT
+<1>. QED BY ONLY <1>scope,(n \in Nat),SMT DEF P
 
 CONSTANTS FiniteFoldQueries(_), SourceFold(_,_), ReturnedFold(_,_,_), SingleFoldAnswer(_),
           FoldSequenceQuery(_,_), EmittedFoldSequence(_,_,_),
@@ -825,54 +838,57 @@ PROOF
     BY ONLY <1>types,RenderedFoldSuffixUsesDescendingIndices,IsaM("blast"),SMT
 <1>. QED BY ONLY <1>equation,(b.suffix=RenderedFoldSuffix(b.members,b.start.value,b.combine)),SMT
 
+FiniteFoldBindingAt(p,pkg,side,q) ==
+    LET a == SourceFold(p,q)
+        b == ReturnedFold(pkg,side,q)
+        sequence == FoldSequenceQuery(p,q)
+        sequence2 == EmittedFoldSequence(pkg,side,q)
+        base == FoldBaseQuery(p,q,a.members)
+        base2 == EmittedFoldBase(pkg,side,q,b.members)
+        suffix == b.suffix
+        values == [i \in 0..Len(b.members) |->
+                      [kind |-> "value",value |-> suffix[Len(b.members)+1-i]]]
+        Source(i,old) == SingleFoldAnswer(Meaning(p,FoldCallQuery(p,q,i,a.members[i],old)))
+        Physical(i,old) == SingleFoldAnswer(Observed(pkg,side,EmittedFoldCall(pkg,side,q,i,b.members[i],old)))
+    IN /\ OperatorAt(p,q)="foldFunction"
+       /\ sequence2=sequence /\ sequence \in Needs(p,q)
+       /\ LET s == SingleFoldAnswer(Meaning(p,sequence))
+              t == SingleFoldAnswer(Observed(pkg,side,sequence2))
+          IN /\ Meaning(p,sequence)={s}
+             /\ s.kind="value" /\ a.members=s.value /\ b.members=t.value
+       /\ a.members \in Seq(SequenceElements) /\ b.members \in Seq(SequenceElements)
+       /\ base \in Needs(p,q)
+       /\ (b.members=a.members => base2=base)
+       /\ a.start=SingleFoldAnswer(Meaning(p,base))
+       /\ Meaning(p,base)={a.start}
+       /\ b.start=SingleFoldAnswer(Observed(pkg,side,base2))
+       /\ a.start.kind="value" /\ b.start.kind="value"
+       /\ FoldTrace(a.members,a.start,a.history,Source)
+       /\ IF side="configuredTLA" /\ b.kind="totalValue" /\ TypedTotalFold(b)
+          THEN /\ b.start=[kind |-> "value",value |-> b.start.value]
+               /\ suffix=RenderedFoldSuffix(b.members,b.start.value,b.combine)
+               /\ b.history=values
+               /\ \A i \in 1..Len(b.members) :
+                    LET j == Len(b.members)+1-i
+                        old == values[i-1]
+                    IN Physical(j,old)=[kind |-> "value",value |-> b.combine[b.members[j]][old.value]]
+               /\ Observed(pkg,side,q)={[kind |-> "value",value |-> suffix[1]]}
+          ELSE /\ FoldTrace(b.members,b.start,b.history,Physical)
+               /\ Observed(pkg,side,q)={b.history[Len(b.members)]}
+       /\ \A i \in 1..Len(a.members) :
+            LET index == Len(a.members)+1-i
+                old == a.history[i-1]
+                child == FoldCallQuery(p,q,index,a.members[index],old)
+            IN old.kind="value" =>
+                 /\ child \in Needs(p,q)
+                 /\ Meaning(p,child)={Source(index,old)}
+                 /\ EmittedFoldCall(pkg,side,q,index,b.members[index],old)=child
+       /\ Meaning(p,q)={a.history[Len(a.members)]}
+
 FiniteFoldBindings ==
     \A p \in Programs : \A pkg : Compile(p,pkg) =>
       \A side \in ExpressionBackends : \A q \in FiniteFoldQueries(p) :
-        LET a == SourceFold(p,q)
-            b == ReturnedFold(pkg,side,q)
-            sequence == FoldSequenceQuery(p,q)
-            sequence2 == EmittedFoldSequence(pkg,side,q)
-            base == FoldBaseQuery(p,q,a.members)
-            base2 == EmittedFoldBase(pkg,side,q,b.members)
-            suffix == b.suffix
-            values == [i \in 0..Len(b.members) |->
-                          [kind |-> "value",value |-> suffix[Len(b.members)+1-i]]]
-            Source(i,old) == SingleFoldAnswer(Meaning(p,FoldCallQuery(p,q,i,a.members[i],old)))
-            Physical(i,old) == SingleFoldAnswer(Observed(pkg,side,EmittedFoldCall(pkg,side,q,i,b.members[i],old)))
-        IN /\ OperatorAt(p,q)="foldFunction"
-           /\ sequence2=sequence /\ sequence \in Needs(p,q)
-           /\ LET s == SingleFoldAnswer(Meaning(p,sequence))
-                  t == SingleFoldAnswer(Observed(pkg,side,sequence2))
-              IN /\ Meaning(p,sequence)={s}
-                 /\ s.kind="value" /\ a.members=s.value /\ b.members=t.value
-           /\ a.members \in Seq(SequenceElements) /\ b.members \in Seq(SequenceElements)
-           /\ base \in Needs(p,q)
-           /\ (b.members=a.members => base2=base)
-           /\ a.start=SingleFoldAnswer(Meaning(p,base))
-           /\ Meaning(p,base)={a.start}
-           /\ b.start=SingleFoldAnswer(Observed(pkg,side,base2))
-           /\ a.start.kind="value" /\ b.start.kind="value"
-           /\ FoldTrace(a.members,a.start,a.history,Source)
-           /\ IF side="configuredTLA" /\ b.kind="totalValue" /\ TypedTotalFold(b)
-              THEN /\ b.start=[kind |-> "value",value |-> b.start.value]
-                   /\ suffix=RenderedFoldSuffix(b.members,b.start.value,b.combine)
-                   /\ b.history=values
-                   /\ \A i \in 1..Len(b.members) :
-                        LET j == Len(b.members)+1-i
-                            old == values[i-1]
-                        IN Physical(j,old)=[kind |-> "value",value |-> b.combine[b.members[j]][old.value]]
-                   /\ Observed(pkg,side,q)={[kind |-> "value",value |-> suffix[1]]}
-              ELSE /\ FoldTrace(b.members,b.start,b.history,Physical)
-                   /\ Observed(pkg,side,q)={b.history[Len(b.members)]}
-           /\ \A i \in 1..Len(a.members) :
-                LET index == Len(a.members)+1-i
-                    old == a.history[i-1]
-                    child == FoldCallQuery(p,q,index,a.members[index],old)
-                IN old.kind="value" =>
-                     /\ child \in Needs(p,q)
-                     /\ Meaning(p,child)={Source(index,old)}
-                     /\ EmittedFoldCall(pkg,side,q,index,b.members[index],old)=child
-           /\ Meaning(p,q)={a.history[Len(a.members)]}
+        FiniteFoldBindingAt(p,pkg,side,q)
 
 SpecializedConstructor(p,q) ==
     OperatorAt(p,q) \in BooleanShortCircuitOps \cup StrictOps \cup DivisorFirstOps
@@ -908,9 +924,131 @@ THEOREM ReachedOperandRulesSupplyConstructorInduction ==
         BY <1>4,FiniteScanEqualsBoundedTruth,SMT
            DEF FiniteQuantifierBindings,AuthoredPredicateBoolean,EmittedPredicateBoolean,PreservesExpressionAt
     <1>5. CASE q \in FiniteFoldQueries(p)
-        BY <1>5,ReturnedFoldBinderSuppliesItsValueEquation,FoldSuffixEquationSuppliesDescendingTrace,
-           MatchingFoldCallsPreserveEveryAccumulatorAndFirstFailure,SMT
-           DEF FiniteFoldBindings,PreservesExpressionAt
+        <2>. DEFINE a == SourceFold(p,q)
+                    b == ReturnedFold(packet,side,q)
+                    sequence == FoldSequenceQuery(p,q)
+                    sequence2 == EmittedFoldSequence(packet,side,q)
+                    base == FoldBaseQuery(p,q,a.members)
+                    base2 == EmittedFoldBase(packet,side,q,b.members)
+                    n == Len(a.members)
+                    suffix == b.suffix
+                    Value(v) == [kind |-> "value",value |-> v]
+                    values == [i \in 0..Len(b.members) |-> Value(suffix[Len(b.members)+1-i])]
+                    Source(i,old) == SingleFoldAnswer(Meaning(p,FoldCallQuery(p,q,i,a.members[i],old)))
+                    Physical(i,old) == SingleFoldAnswer(Observed(packet,side,
+                                                     EmittedFoldCall(packet,side,q,i,b.members[i],old)))
+                    TypedRoute == side="configuredTLA" /\ b.kind="totalValue" /\ TypedTotalFold(b)
+                    ByValue(i,old) == Value(b.combine[b.members[i]][old.value])
+        <2>bound. FiniteFoldBindingAt(p,packet,side,q)
+            BY ONLY FiniteFoldBindings,<1>5,(p \in Programs),Compile(p,packet),(side \in ExpressionBackends),
+               IsaM("blast") DEF FiniteFoldBindings
+        <2>children. \A child \in Needs(p,q) : Observed(packet,side,child)=Meaning(p,child)
+            BY DEF PreservesExpressionAt
+        <2>sequence. /\ sequence2=sequence /\ sequence \in Needs(p,q)
+                    /\ a.members=SingleFoldAnswer(Meaning(p,sequence)).value
+                    /\ b.members=SingleFoldAnswer(Observed(packet,side,sequence2)).value
+            BY ONLY <2>bound,IsaM("simp"),SMT DEF FiniteFoldBindingAt,a,b,sequence,sequence2
+        <2>members. a.members=b.members
+            BY ONLY <2>sequence,<2>children,SMT
+        <2>length. n \in Nat /\ Len(b.members)=n
+            BY ONLY <2>bound,<2>members,LenProperties,SMT DEF FiniteFoldBindingAt,a,b,n
+        <2>base. /\ base \in Needs(p,q) /\ base2=base
+                 /\ a.start=SingleFoldAnswer(Meaning(p,base))
+                 /\ b.start=SingleFoldAnswer(Observed(packet,side,base2))
+            BY ONLY <2>bound,<2>members,IsaM("simp"),SMT DEF FiniteFoldBindingAt,a,b,base,base2
+        <2>entry. a.start=b.start
+            BY ONLY <2>base,<2>children,SMT
+        <2>authored. /\ FoldTrace(a.members,a.start,a.history,Source)
+                     /\ Meaning(p,q)={a.history[n]}
+            BY ONLY <2>bound,IsaM("simp") DEF FiniteFoldBindingAt,a,Source,n
+        <2>physical. /\ FoldTrace(b.members,b.start,b.history,Physical)
+                      /\ Observed(packet,side,q)={b.history[Len(b.members)]}
+            <3>total. CASE TypedRoute
+                <4>data. /\ b.start=Value(b.start.value)
+                         /\ suffix=RenderedFoldSuffix(b.members,b.start.value,b.combine)
+                         /\ b.history=values
+                         /\ Observed(packet,side,q)={Value(suffix[1])}
+                    BY ONLY <2>bound,<3>total,IsaM("simp"),SMT
+                       DEF FiniteFoldBindingAt,TypedRoute,b,suffix,values,Value
+                <4>equation. FoldSuffixEquation(b.members,b.start.value,b.combine,suffix)
+                    BY ONLY <3>total,<4>data,ReturnedFoldBinderSuppliesItsValueEquation,IsaM("blast")
+                       DEF TypedRoute,suffix
+                <4>finite. Len(b.members) \in Nat
+                    BY ONLY <2>length,SMT
+                <4>literalTrace.
+                    LET history == [i \in 0..Len(b.members) |->
+                            [kind |-> "value",value |-> suffix[Len(b.members)+1-i]]]
+                        Step(j,old) == [kind |-> "value",value |-> b.combine[b.members[j]][old.value]]
+                    IN /\ FoldTrace(b.members,[kind |-> "value",value |-> b.start.value],history,Step)
+                       /\ history[Len(b.members)].value=suffix[1]
+                    BY ONLY <4>equation,<4>finite,FoldSuffixEquationSuppliesDescendingTrace,IsaM("blast"),SMT
+                <4>valueTrace. /\ FoldTrace(b.members,Value(b.start.value),values,ByValue)
+                               /\ values[Len(b.members)].value=suffix[1]
+                    BY ONLY <4>literalTrace DEF values,ByValue,Value
+                <4>call. \A i \in 1..Len(b.members) :
+                    LET j == Len(b.members)+1-i
+                        old == values[i-1]
+                    IN Physical(j,old)=ByValue(j,old)
+                    BY ONLY <2>bound,<3>total,IsaM("simp"),SMT
+                       DEF FiniteFoldBindingAt,TypedRoute,b,values,suffix,Physical,ByValue,Value
+                <4>trace. FoldTrace(b.members,b.start,b.history,Physical)
+                    BY ONLY <4>data,<4>valueTrace,<4>call,SMT DEF FoldTrace
+                <4>last. values[Len(b.members)]=Value(suffix[1])
+                    BY ONLY <2>length,<4>valueTrace,SMT DEF values,Value
+                <4>. QED BY ONLY <4>data,<4>trace,<4>last,SMT
+            <3>events. CASE ~TypedRoute
+                BY ONLY <3>events,<2>bound,IsaM("simp"),SMT
+                   DEF FiniteFoldBindingAt,TypedRoute,b,Physical
+            <3>. QED BY ONLY <3>total,<3>events,IsaM("blast"),SMT
+        <2>calls. \A i \in 1..n :
+             LET old == a.history[i-1]
+             IN old.kind="value" => Source(n+1-i,old)=Physical(n+1-i,old)
+            <3>. TAKE i \in 1..n
+            <3>. DEFINE old == a.history[i-1]
+                        index == n+1-i
+                        child == FoldCallQuery(p,q,index,a.members[index],old)
+            <3>. SUFFICES ASSUME old.kind="value" PROVE Source(index,old)=Physical(index,old)
+                BY DEF old,index
+            <3>query. /\ child \in Needs(p,q)
+                       /\ EmittedFoldCall(packet,side,q,index,b.members[index],old)=child
+                BY ONLY <2>bound,(i \in 1..n),(old.kind="value"),IsaM("simp"),SMT
+                   DEF FiniteFoldBindingAt,a,b,n,old,index,child
+            <3>. QED BY ONLY <3>query,<2>children,SMT DEF Source,Physical,child
+        <2>sameSetupTrace. FoldTrace(a.members,a.start,b.history,Physical)
+            BY ONLY <2>members,<2>entry,<2>physical,SMT
+        <2>. DEFINE sourceCalls == [i \in 1..n |->
+                        IF a.history[i-1].kind="value"
+                        THEN Source(n+1-i,a.history[i-1]) ELSE <<>>]
+                    physicalCalls == [i \in 1..n |->
+                        IF b.history[i-1].kind="value"
+                        THEN Physical(n+1-i,b.history[i-1]) ELSE <<>>]
+        <2>seed. /\ a.history[0]=a.start /\ b.history[0]=a.start
+            BY ONLY <2>authored,<2>sameSetupTrace,SMT DEF FoldTrace
+        <2>steps. \A i \in 1..n :
+              /\ a.history[i]=IF a.history[i-1].kind="value" THEN sourceCalls[i] ELSE a.history[i-1]
+              /\ b.history[i]=IF b.history[i-1].kind="value" THEN physicalCalls[i] ELSE b.history[i-1]
+              /\ (a.history[i-1]=b.history[i-1] /\ a.history[i-1].kind="value" =>
+                    sourceCalls[i]=physicalCalls[i])
+            <3>. TAKE i \in 1..n
+            <3>source. a.history[i]=IF a.history[i-1].kind="value" THEN sourceCalls[i] ELSE a.history[i-1]
+                BY ONLY (i \in 1..n),<2>authored,SMT DEF FoldTrace,sourceCalls,n
+            <3>physical. b.history[i]=IF b.history[i-1].kind="value" THEN physicalCalls[i] ELSE b.history[i-1]
+                BY ONLY (i \in 1..n),<2>sameSetupTrace,SMT DEF FoldTrace,physicalCalls,n
+            <3>calls. (a.history[i-1]=b.history[i-1] /\ a.history[i-1].kind="value" =>
+                        sourceCalls[i]=physicalCalls[i])
+                BY ONLY (i \in 1..n),<2>calls,SMT DEF sourceCalls,physicalCalls
+            <3>. QED BY ONLY <3>source,<3>physical,<3>calls
+        <2>established. /\ a.history[0]=b.history[0]
+                         /\ \A i \in 1..n :
+                              /\ (a.history[i-1].kind#"value" => a.history[i]=a.history[i-1])
+                              /\ (b.history[i-1].kind#"value" => b.history[i]=b.history[i-1])
+                              /\ (a.history[i-1]=b.history[i-1] /\ a.history[i-1].kind="value" =>
+                                    a.history[i]=b.history[i])
+            BY ONLY <2>seed,<2>steps,SMT,IsaM("(auto)")
+        <2>same. \A i \in 0..n : a.history[i]=b.history[i]
+            BY ONLY <2>length,<2>established,MatchingFoldCallsPreserveEveryAccumulatorAndFirstFailure,
+               IsaM("(auto)"),SMT
+        <2>. QED BY ONLY <2>length,<2>authored,<2>physical,<2>same,SMT DEF PreservesExpressionAt
     <1>6. CASE ~SpecializedConstructor(p,q)
         BY <1>6 DEF OtherConstructorSteps
     <1>. QED BY <1>1,<1>2,<1>3,<1>4,<1>5,<1>6,SMT DEF SpecializedConstructor
