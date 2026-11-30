@@ -140,6 +140,8 @@ Gap: derive the quantified totality of real returns through `TLASpec.compile`, n
 
 The baseline has an executable counterexample to totality. The authored `StateDependentStringCandidateFailuresModel` builds a native machine. Its `pick` reports division by zero. Exporting the same model throws `unsupportedCanonicalCandidateOrder`. The macro emits a throwing `render` when the renderer cannot order the failed candidates in a state-dependent set of strings. The existing test `ChoiceEvaluationFailureTests.stateDependentStringCandidateFailureOrder` exercises both operations and passed on the mixed-write candidate. This falsifies contract 9 for this input. Contract 10 still has to identify all products of an invocation that returns them. The compiler repair ranks dynamically supplied strings by their original UTF-8 bytes, including strings whose TLA spelling uses the reserved hex encoding. The reviewed regression first selects division by zero, then selects negative modulo after replacing the set. Choosing by physical spelling instead yields the wrong result in the second state. Pinned TLC on the actual generated expressions also selected `z` over `é` in expression-level `Select`. Comparing the wire spellings reversed that result. Exact bytes and replay controls are retained under `configured-string-choice-57f7b57a`. This repairs one production case under contract 9. Compiler totality for all accepted inputs remains open.
 
+The standalone `FilteredBuilder` in `AlgorithmBuilderParsingTests.preservesScalarLoopFiltersAndRejectsUnsupportedBodies` evaluates a captured Swift function inside a four-element loop. Its one macro expansion produces different catalogs for different captures. Each returning case passes its built value to `TLASpec.compile()`. Under ordinary Swift semantics a predicate that loops forever at the first index prevents the builder from returning. Typechecking the freestanding macro alone cannot imply the existence of a compiled packet. An account of host elaboration must distinguish this divergence from an error in a repository-owned pass on a returned input. The existing test exercises terminating captures.
+
 ### 10. `EveryReturnBindsItsProducts` · 5 clauses
 
 1. The actual returned packet carries the same fixed revision.
@@ -149,6 +151,8 @@ The baseline has an executable counterexample to totality. The authored `StateDe
 5. Its decoded observations come from those products under the selected configuration.
 
 Gap: bind actual returns and independently justify decoders. Byte capture supplies identity. The `BoundMilestonesSupplyWholeLanguagePreservation` QED carries product correspondence through as a premise to `EveryAcceptedSpecPreservesMeaning`, as does the historical capstone receipt.
+
+On the standalone route `CompiledSpecification` carries the lowered module and provenance, and its `render()` produces the configured TLA bundle. The native action declarations come from the plug-in's `NativeSwiftEmitter.machineMembers` on the attached-model route. Running `CompiledRuntime` on the standalone result or parsing a separate host declaration cannot establish a native emission for the first invocation. A paired output operation needs the evaluated instance and the source type context used to resolve it. The comparison must retain that instance even when two invocations have identical source bytes.
 
 ### 11. `ProductionDriverAdapterBinding` · 4 clauses
 
