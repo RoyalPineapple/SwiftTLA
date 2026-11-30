@@ -141,9 +141,9 @@ struct GeneratedMachineDocumentationTests {
         #expect(results.map(\.name) == ["midnightRollover"])
         #expect(results.map(\.verdict) == [.passed])
         #expect(try selected.checkPublicActions().isEmpty)
-        let nativeOnly = try interaction.render()
-        #expect(nativeOnly.unevaluatedPublicActions == ["midnightRollover"])
-        #expect(try nativeOnly.tlaBundle.root == selected.render().tlaBundle.root)
+        let renderedInteraction = try interaction.render()
+        #expect(renderedInteraction.publicActionChecks.map(\.name) == ["midnightRollover"])
+        #expect(try renderedInteraction.tlaBundle.root == selected.render().tlaBundle.root)
         #expect(selected.checking.properties == [.validTime])
         let builtModule = try built.render().tlaBundle.root
         let defaultModule = try ClockModel.render().tlaBundle.root

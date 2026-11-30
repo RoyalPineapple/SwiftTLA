@@ -1,0 +1,104 @@
+import Foundation
+import SwiftTLA
+import UpstreamParity
+import Testing
+
+struct TransitionEffectDeliveryTests {
+    @Test("an external effect delegate receives the committed branch and returns an event")
+    func deliversSelectedRequests() throws {
+        let run = try runExternalConsumer("EffectDelegateConsumer")
+        #expect(run.status == 0, "\(run.output)")
+    }
+
+    @Test("native and pinned TLC identify a wrong writer request with the same destination",
+          .enabled(if: ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil))
+    func cameraRequestParity() throws {
+        let project = packageRoot()
+        let root = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
+        let lock = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
+            project.appendingPathComponent("Verification/FiniteGraph/toolchain.json")))
+        #if arch(arm64)
+        let architecture = "arm64"
+        #else
+        let architecture = "x86_64"
+        #endif
+        let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: root)
+        let tools = try ResolvedTLCToolchain(toolRoot: root, projectRoot: project, pin: pin)
+        let source = try String(contentsOf: project.appendingPathComponent(
+            "Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
+        let original = "phase.set(Phase.discarding)\n                    effects.discardClip(attempt: attempt)"
+        try #require(source.components(separatedBy: original).count == 2)
+        for corrupt in [false, true] {
+            let code = corrupt ? source.replacingOccurrences(of: original, with:
+                original.replacingOccurrences(of: "effects.discardClip", with: "effects.keepClip")) : source
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let client = try runExternalGeneratedConsumer(code + "\n" + #"""
+            import Foundation
+            @main struct Client {
+                static func main() throws {
+                    let scenario = try CameraWorkflow.validationScenarios().first!
+                    let machine = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 2, mediaLimit: 2))
+                    let property = CameraWorkflow.Property.cancellingDiscardsTheClip
+                    let name = CameraWorkflow.formalPropertyNames[property]!
+                    let properties: Set<CameraWorkflow.Property> = [property, .savingRequestsTheClip]
+                    let names = Set(properties.map { CameraWorkflow.formalPropertyNames[$0]! })
+                    let report = try machine.checkReport(properties: properties, checkDeadlock: false, maximumStates: 256)
+                    switch report.outcome {
+                    case .counterexample(let witness):
+                        precondition(\#(corrupt) && witness.violations.contains(.invariant(property)))
+                        let edge = report.description.split(whereSeparator: \.isNewline).first {
+                            $0.contains(".writerFinished(attempt: 1)") && $0.contains("requested keepClip(attempt: 1)")
+                        }
+                        precondition(edge != nil, report.description)
+                        print(edge!)
+                    case .exhausted: precondition(!\#(corrupt))
+                    case .incomplete: throw ExplorationError.noInitialStates
+                    }
+                    let bundle = try scenario.render().tlaBundle(checking: names, checkDeadlock: false)
+                    let directory = URL(fileURLWithPath: \#(String(reflecting: directory.path)))
+                    for file in bundle.files {
+                        try Data(file.tla.utf8).write(to: directory.appendingPathComponent(file.name + ".tla"))
+                    }
+                    try Data(bundle.cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
+                    print(name)
+                }
+            }
+            """#)
+            try #require(client.status == 0, "\(client.output)")
+            let bundle = try TLCProcessRequest.declaredBundle(root: directory.appendingPathComponent("CameraWorkflow.tla"),
+                configuration: directory.appendingPathComponent("model.cfg"), imports: [], dependencies: [])
+            let retained = directory.appendingPathComponent("observed")
+            let outcome = try GeneratedTLCOracle.run(bundle: bundle, id: "camera-writer-request",
+                maximumStates: 256, timeout: 60, tools: tools, pin: pin, workRoot: directory, retained: retained,
+                invocation: .propertyCheck, renderedActions: [], process: TLCProcessAdapter())
+            let stdout = try String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
+            try #require(outcome == (corrupt ? .safetyViolation : .completed), "\(stdout)")
+            if corrupt {
+                let lines = client.output.split(whereSeparator: \.isNewline)
+                let name = try #require(lines.last)
+                print("Swift:", try #require(lines.first))
+                #expect(stdout.contains("Invariant \(name) is violated"))
+                let data = try Data(contentsOf: retained.appendingPathComponent("counterexample.json"))
+                let trace = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+                let counterexample = try #require(trace["counterexample"] as? [String: Any])
+                let edges = try #require(counterexample["action"] as? [[Any]])
+                let edge = try #require(edges.last)
+                try #require(edge.count == 3)
+                let action = try #require(edge[1] as? [String: Any])
+                let target = try #require(edge[2] as? [Any])
+                let state = try #require(target.last as? [String: Any])
+                let requests = try #require(state["requestedEffects"] as? [[Any]])
+                try #require(requests.count == 1 && requests[0].count == 2)
+                let arguments = try #require(requests[0][1] as? [[Any]])
+                try #require(arguments.count == 1 && arguments[0].count == 4)
+                #expect(arguments[0][1] as? Int == 1)
+                #expect((requests[0][0] as? String) == "keepClip(attempt:)")
+                #expect((action["name"] as? String)?.contains("writerFinished") == true, "\(action)")
+                print("TLC:", action, "requested", requests)
+            }
+            print("Camera discard check · corrupt=\(corrupt) · TLC=\(outcome)")
+        }
+    }
+}

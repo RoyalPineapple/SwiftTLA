@@ -221,8 +221,11 @@ the exported TLA+. See
 
 ## Use it where state order matters
 
-SwiftTLA applies to concurrent tasks, retries, cancellation, sync, background
-work, permissions, protocols, and distributed systems.
+In the Bluetooth browser, a device row asks its machine whether to enable
+Discover Services. Tapping the button sends that same action before calling
+CoreBluetooth. In the camera, Stop and Cancel both finish a recording, but
+only Stop keeps the resulting clip. Run the
+[Apple example apps](Examples/ApplePlatformExamples/README.md) to try both flows.
 
 Use generated `State` and action cases for value-based state. For shared
 running state, use the generated `Actor`. See

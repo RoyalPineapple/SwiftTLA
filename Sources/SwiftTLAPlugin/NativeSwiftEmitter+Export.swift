@@ -115,6 +115,10 @@ extension NativeSwiftEmitter {
                     state: [\(try renderedBindings(refinement.state))])
                 """
             }
+            let failures = module.actionFailureOperators.sorted { $0.key < $1.key }.map {
+                "\(String(reflecting: $0.key)): \(String(reflecting: $0.value))"
+            }
+            let failureOperators = "[" + (failures.isEmpty ? ":" : failures.joined(separator: ", ")) + "]"
             body = """
             \(actionMetadata)
             \(obligationMetadata)
@@ -144,6 +148,7 @@ extension NativeSwiftEmitter {
                 }.joined(separator: ", ") + "]"),
                 _generatedInitialEvaluationFailure: \(module.initialEvaluationFailure.map { String(reflecting: $0) } ?? "nil"),
                 _generatedInitialEvaluationFailureRecord: \(module.initialEvaluationFailureRecord.map { String(reflecting: $0) } ?? "nil"),
+                \(model.hasPublicActionDeclarations ? "_generatedActionFailureOperators: \(failureOperators)," : "")
                 _generatedTemporalObligations: _obligations)
             \(generatedLinks.joined(separator: "\n"))
             return _rendered

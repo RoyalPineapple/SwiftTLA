@@ -5,6 +5,7 @@ import SwiftTLACompilerSupport
 package struct MacroCompilation {
     let branchLocations: [Int: String]
     let hasPublicActionDeclarations: Bool
+    var effectsType: String?
     let typeName: String
     let api: GeneratedMachineAPI
     package let program: CompiledProgram

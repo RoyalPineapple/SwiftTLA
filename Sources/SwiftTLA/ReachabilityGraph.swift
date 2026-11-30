@@ -22,6 +22,7 @@ public protocol StateMachine: Sendable {
     func selectedInitialMachine(from formalJSON: TLAJSONStateProjection) throws -> Self?
     static var authoredBranchLocations: [Int: AuthoredBranchLocation] { get }
     var configurationForReport: String? { get }
+    func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String]
     func describeForReport(_ snapshot: Snapshot) throws -> String
     func formalCall(for action: Action) throws -> FormalActionCall
     static var formalPropertyNames: [Property: String] { get }
@@ -69,6 +70,7 @@ public protocol StateMachine: Sendable {
 }
 
 extension StateMachine {
+    public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }
     public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
 
     @_documentation(visibility: internal)

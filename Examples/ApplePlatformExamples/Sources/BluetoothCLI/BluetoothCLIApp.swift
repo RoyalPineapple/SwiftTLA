@@ -1,81 +1,56 @@
 import Bluetooth
+import Combine
 import Foundation
 
 @main
 struct BluetoothCLI {
-    static func main() async {
+    @MainActor static func main() async throws {
         let arguments = Array(CommandLine.arguments.dropFirst())
         if arguments.contains("--exercise") {
-            do {
-                var central = try BluetoothModel.makeMachine()
-                try central.send(.poweredOn)
-                try central.send(.startScan)
-                try central.send(.stopScan)
-                var peripheral = try PeripheralModel.makeMachine()
-                try peripheral.send(.connected)
-                try peripheral.send(.beginDiscovery)
-                try peripheral.send(.finishDiscovery)
-                print("Bluetooth typed machine checks passed.")
-                print("central: \(central.state.phase.rawValue)")
-                print("peripheral: \(peripheral.state.phase.rawValue)")
-            } catch {
-                writeError("Bluetooth validation failed: \(error)")
+            var central = try BluetoothModel.makeMachine()
+            for action: BluetoothModel.Action in [.poweredOn, .startScan, .stopScan] {
+                try central.send(action)
+                let requests = try central.requestedEffects().map { String(describing: $0) }
+                print("\(action) → \(central.state.phase.rawValue)" + (requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")))
+            }
+            var device = try PeripheralModel.makeMachine()
+            for action: PeripheralModel.Action in [.connect, .connected, .beginDiscovery, .finishDiscovery, .disconnect] {
+                try device.send(action)
+                let requests = try device.requestedEffects().map { String(describing: $0) }
+                print("\(action) → \(device.state.phase.rawValue)" + (requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")))
             }
             return
         }
 
-        let duration = scanDuration(arguments: arguments)
-        let central: Bluetooth
-
-        do {
-            central = try Bluetooth()
-            try await central.ready()
-        } catch {
-            writeError("Bluetooth did not become ready: \(error)")
-            return
-        }
-
-        print("Scanning for \(duration) seconds. Press Control-C to stop.")
-        let devices: AsyncStream<Device>
-        do {
-            devices = try await central.scan()
-        } catch {
-            writeError("Bluetooth scan could not start: \(error)")
-            return
-        }
+        let seconds = try duration(arguments)
+        let bluetooth = try Bluetooth.open()
+        try await bluetooth.ready()
+        try bluetooth.startScan()
+        print("Scanning for \(seconds) seconds…")
         let printer = Task {
-            for await device in devices {
-                let name = await device.name ?? "Unnamed peripheral"
-                print("\(device.id.uuidString)  \(name)")
+            var seen = Set<UUID>()
+            for await devices in bluetooth.$devices.values {
+                for device in devices where seen.insert(device.id).inserted {
+                    print("\(device.id)  \(device.name)")
+                }
             }
         }
-
-        do {
-            try await Task.sleep(for: .seconds(duration))
-        } catch {
-            // Task cancellation is equivalent to stopping the scan.
-        }
-
-        do {
-            try await central.stopScanning()
-        } catch {
-            writeError("Bluetooth scan could not stop: \(error)")
-        }
-        printer.cancel()
+        defer { printer.cancel() }
+        do { try await Task.sleep(for: .seconds(seconds)) }
+        catch { if bluetooth.canStopScan { try bluetooth.stopScan() }; throw error }
+        if bluetooth.canStopScan { try bluetooth.stopScan() }
     }
 
-    private static func scanDuration(arguments: [String]) -> Double {
-        guard let secondsIndex = arguments.firstIndex(of: "--seconds"),
-              arguments.indices.contains(secondsIndex + 1),
-              let seconds = Double(arguments[secondsIndex + 1]),
-              seconds > 0
-        else {
-            return 10
+    private static func duration(_ arguments: [String]) throws -> Double {
+        guard !arguments.isEmpty else { return 10 }
+        guard arguments.count == 2, arguments[0] == "--seconds",
+              let value = Double(arguments[1]), value.isFinite, value > 0 else {
+            throw Usage()
         }
-        return seconds
+        return value
     }
 
-    private static func writeError(_ message: String) {
-        FileHandle.standardError.write(Data("\(message)\n".utf8))
+    private struct Usage: LocalizedError {
+        var errorDescription: String? { "Usage: bluetooth-cli [--seconds N | --exercise]" }
     }
 }

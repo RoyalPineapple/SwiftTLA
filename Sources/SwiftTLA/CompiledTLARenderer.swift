@@ -1235,6 +1235,14 @@ struct CompiledTLARenderer {
             case .assertView(let shape):
                 guard value.children.count == 1,
                       let preceding = try collect(value.children[0]) else { return nil }
+                // The empty tuple belongs to every sequence shape, regardless of its element type.
+                if case .sequence = shape {
+                    let child = value.children[0].computation
+                    switch child.operation {
+                    case .tupleLiteral where child.children.isEmpty, .value(.tuple([])): return preceding
+                    default: break
+                    }
+                }
                 let operand = try state(value.children[0], stateNames: stateNames)
                 return preceding + [.noMatchingCase(guard_: try checkedShapePredicate(shape,
                     value: operand, sourceType: value.children[0].resultType))]

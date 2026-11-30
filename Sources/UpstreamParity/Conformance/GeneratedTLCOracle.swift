@@ -2,7 +2,7 @@ import Foundation
 import SwiftTLA
 
 package struct GeneratedTLCOracleReport: Codable, Sendable {
-    package var unevaluatedPublicActions: [String]?
+    package var publicActions: [String: ValidationVerdict]?
     package let schema: String
     package let caseID: String
     package let scenario: String
@@ -34,8 +34,11 @@ package enum GeneratedTLCOracle {
         let names = scenario.formalPropertyNames
         func reportIdentity(_ inputs: [String: Any]) throws -> String {
             var identity = inputs
-            if !rendered.unevaluatedPublicActions.isEmpty {
-                identity["unevaluatedPublicActions"] = rendered.unevaluatedPublicActions
+            if !rendered.publicActionChecks.isEmpty {
+                identity["publicActions"] = try rendered.publicActionChecks.map { check in
+                    ["name": check.name, "input": try inputIdentity(bundle: check.bundle, pin: pin,
+                        arguments: ["-workers", "1", "-fp", "1"], invocation: .propertyCheck)]
+                }
             }
             return SHA256.hex(try JSONSerialization.data(withJSONObject: identity, options: [.sortedKeys]))
         }
@@ -155,17 +158,26 @@ package enum GeneratedTLCOracle {
               (scenario.deadlockExpectation != nil) == rendered.checksDeadlock,
               scenario.behavior == rendered.behavior else { throw Error.checkingMismatch }
 
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let work = directory.appendingPathComponent("work")
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
+        var interactions: [String: ValidationVerdict] = [:]
+        for (index, check) in rendered.publicActionChecks.enumerated() {
+            try retainGeneratedInputs(check.bundle, in: directory.appendingPathComponent("expect-\(index)-generated"))
+            let retained = directory.appendingPathComponent("tlc-expect-\(index)")
+            interactions[check.name] = try publicActionVerdict(bundle: check.bundle, invariant: check.invariant,
+                postcondition: check.postcondition, id: id, maximumStates: maximumStates, timeout: timeout,
+                tools: tools, pin: pin, work: work, retained: retained, process: process)
+        }
+
         if case .simulation(let traces, let maximumDepth) = scenario.checkingMode {
             guard selected.count == 1, let name = selected.first,
                   rendered.invariantNames.contains(name), rendered.postconditionName == nil else {
                 throw Error.checkingMismatch
             }
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             let bundle = try rendered.tlaBundle(checking: selected,
                 checkDeadlock: rendered.checksDeadlock)
             try retainGeneratedInputs(bundle, in: directory.appendingPathComponent("generated"))
-            let work = directory.appendingPathComponent("work")
-            try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
             let arguments = simulationArguments(traces: traces, maximumDepth: maximumDepth)
             let retained = directory.appendingPathComponent("tlc-graph")
             let outcome = try run(bundle: bundle, id: id, maximumStates: maximumStates,
@@ -187,7 +199,7 @@ package enum GeneratedTLCOracle {
             default: throw Error.invalidOutcome("simulation pass: \(outcome)")
             }
             let report = GeneratedTLCOracleReport(
-                unevaluatedPublicActions: rendered.unevaluatedPublicActions.isEmpty ? nil : rendered.unevaluatedPublicActions,
+                publicActions: interactions.isEmpty ? nil : interactions,
                 schema: "swifttla.generated-tlc-oracle", caseID: id, scenario: scenario.name,
                 maximumStates: maximumStates, graphComplete: false,
                 graphInputSHA256: try inputIdentity(bundle: bundle, pin: pin,
@@ -202,9 +214,6 @@ package enum GeneratedTLCOracle {
             return report
         }
 
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-        let work = directory.appendingPathComponent("work")
-        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
         let initialEvaluationFailure = try captureInitialEvaluationFailure(
             rendered: rendered, id: id, maximumStates: maximumStates, timeout: timeout,
             tools: tools, pin: pin, directory: directory, work: work, process: process)
@@ -346,7 +355,7 @@ package enum GeneratedTLCOracle {
         }
 
         let report = GeneratedTLCOracleReport(
-                unevaluatedPublicActions: rendered.unevaluatedPublicActions.isEmpty ? nil : rendered.unevaluatedPublicActions,
+                publicActions: interactions.isEmpty ? nil : interactions,
             schema: "swifttla.generated-tlc-oracle", caseID: id, scenario: scenario.name,
             maximumStates: maximumStates,
             graphComplete: !decisive, graphInputSHA256: graphIdentity,
@@ -358,6 +367,25 @@ package enum GeneratedTLCOracle {
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         try encoder.encode(report).write(to: directory.appendingPathComponent("oracle.json"), options: .atomic)
         return report
+    }
+
+    package static func publicActionVerdict(bundle: TLAModuleBundle, invariant: String, postcondition: String,
+        id: String, maximumStates: Int, timeout: TimeInterval, tools: ResolvedTLCToolchain,
+        pin: TLCReferencePin, work: URL, retained: URL, process: TLCProcessAdapter = TLCProcessAdapter()
+    ) throws -> ValidationVerdict {
+        let outcome = try run(bundle: bundle, id: id, maximumStates: maximumStates, timeout: timeout,
+            tools: tools, pin: pin, workRoot: work, retained: retained, invocation: .propertyCheck,
+            renderedActions: [], process: process)
+        if outcome == .safetyViolation {
+            let stdout = try String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
+            guard stdout.split(whereSeparator: \.isNewline).contains(where: {
+                $0 == "Error: Invariant \(invariant) is violated." ||
+                $0 == "Error: Invariant \(invariant) is violated by the initial state:"
+            }) else { throw Error.invalidOutcome("unidentified Expect violation") }
+            return .violated
+        } else {
+            return try postconditionVerdict(name: postcondition, outcome: outcome, retained: retained)
+        }
     }
 
     private static func captureInitialEvaluationFailure(

@@ -1444,6 +1444,35 @@ extension ParserSession {
         }
     }
 
+    func parseEffectCall(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> TransitionEffectCall? {
+        guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+              let receiver = member.base?.as(DeclReferenceExprSyntax.self),
+              receiver.baseName.sourceIdentifierName == effectBinding, !scope.containsBinding(named: effectBinding),
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
+        var arguments: [TransitionEffectOperand] = []
+        var labels: [String] = []
+        for argument in call.arguments {
+            guard let label = argument.label,
+                  let value = decodeAlgorithmStateExpression(argument.expression, scope: scope) else { return nil }
+            labels.append(label.sourceIdentifierName + ":")
+            switch typedFacadeValueType(argument.expression, scope: scope) {
+            case .int: arguments.append(.integer(value))
+            case .string: arguments.append(.string(value))
+            case .bool: arguments.append(.boolean(value))
+            default: return nil
+            }
+        }
+        let signature = member.declName.baseName.sourceIdentifierName + "(" + labels.joined() + ")"
+        return TransitionEffectCall(signature, arguments: arguments)
+    }
+
+    func effectObservation(_ expression: ExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
+        guard effectBinding != nil, let member = expression.as(MemberAccessExprSyntax.self),
+              member.declName.baseName.text == "wasOnlyRequest",
+              let call = member.base?.as(FunctionCallExprSyntax.self) else { return nil }
+        return parseEffectCall(call, scope: scope)?.wasOnlyRequest.stateExpr
+    }
+
     private func parseAlgorithmStatements(
         _ statements: CodeBlockItemListSyntax,
         processParameter: String,
@@ -1492,6 +1521,10 @@ extension ParserSession {
                         + "'\(statement.description.trimmingCharacters(in: .whitespacesAndNewlines))'."
                 }
                 return nil
+            }
+            if let effect = parseEffectCall(call, scope: scope) {
+                parsedStatements.append(effect.append)
+                continue
             }
             if let name = AlgorithmSourceConstruct.referenceName(in: call.calledExpression),
                macros[name] != nil {

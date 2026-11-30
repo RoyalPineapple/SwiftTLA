@@ -1,6 +1,15 @@
 // swift-tools-version: 5.9
 
+import Foundation
 import PackageDescription
+
+// SwiftPM executables need an embedded usage description when macOS asks for access.
+func privacyInfo(_ directory: String) -> [LinkerSetting] {
+    let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("Resources/\(directory)/Info.plist").path
+    return [.unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT",
+                          "-Xlinker", "__info_plist", "-Xlinker", path])]
+}
 
 let package = Package(
     name: "ApplePlatformExamples",
@@ -33,17 +42,17 @@ let package = Package(
         .executableTarget(
             name: "BluetoothExample",
             dependencies: ["Bluetooth"],
-            linkerSettings: [.unsafeFlags(["-Xlinker", "-ObjC"])]
+            linkerSettings: privacyInfo("Bluetooth")
         ),
         .executableTarget(
             name: "BluetoothCLI",
             dependencies: ["Bluetooth"],
-            linkerSettings: [.unsafeFlags(["-Xlinker", "-ObjC"])]
+            linkerSettings: privacyInfo("Bluetooth")
         ),
         .executableTarget(
             name: "AVPipelineExample",
             dependencies: ["AVPipeline"],
-            linkerSettings: [.unsafeFlags(["-Xlinker", "-ObjC"])]
+            linkerSettings: privacyInfo("AVPipeline")
         ),
         .testTarget(
             name: "ApplePlatformExamplesTests",

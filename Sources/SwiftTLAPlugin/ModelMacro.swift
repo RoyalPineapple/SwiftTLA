@@ -36,7 +36,9 @@ enum TLASpecVerifier {
                 return offset
             }
         }
-        let parsed = parser.parseSpecClosure(named: source.name, source.closure)
+        parser.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
+        var parsed = parser.parseSpecClosure(named: source.name, source.closure)
+        parsed.observesTransitionEffects = source.effects != nil
         let procedureLoopSources = SequentialControlEvidence.captureProcedureLoops(source: parsed) {
             parser.actionDeclarationOffset(for: "actions.\($0)")
         }
@@ -51,13 +53,15 @@ enum TLASpecVerifier {
                 ? parsed.sourceAlgorithms.first?.model.directScalarCopyInput : nil
             let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
             let stackSeedSource = OrderedIntStackSeedSource.check(source.closure, program: program)
-            return try MacroCompilation(
+            var result = try MacroCompilation(
                 typeName: typeName, program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
                 authoredActionNames: parser.authoredActionNames, branchLocations: branchLocations,
                 directCopySource: directCopySource,
                 directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
                 stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources
             )
+            result.effectsType = source.effects
+            return result
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset
@@ -73,7 +77,7 @@ enum TLASpecVerifier {
 
     // MARK: - Helpers
 
-    static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws -> (name: String, closure: ClosureExprSyntax)? {
+    static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws -> (name: String, closure: ClosureExprSyntax, effects: String?)? {
         do {
             return try ModelSpecificationSyntax.find(in: members, defaultName: defaultName)
         } catch {

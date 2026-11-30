@@ -26,7 +26,8 @@ public struct SpecExpressionMacro: ExpressionMacro {
         }
 
         let name: StringLiteralExprSyntax
-        if let argument = node.arguments.first {
+        let effects = node.arguments.first(where: { $0.label?.text == "effects" })
+        if effects == nil, let argument = node.arguments.first {
             guard node.arguments.count == 1, argument.label == nil,
                   let literal = argument.expression.as(StringLiteralExprSyntax.self) else {
                 context.diagnose(Diagnostic(node: Syntax(node), message: SpecExpressionDiagnostic(
@@ -87,6 +88,9 @@ public struct SpecExpressionMacro: ExpressionMacro {
             rewritten.statements = CodeBlockItemListSyntax(items.map { item in
                 item.binding == nil ? originals.next()! : item.syntax
             })
+        }
+        if let effects {
+            return ".init(\(name), effects: \(effects.expression), scoped: \(rewritten))"
         }
         return try OrderedIntSourceSyntaxCheck.checkingBuilderOutput(closure,
             built: specCall(named: name, body: rewritten))

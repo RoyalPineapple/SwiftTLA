@@ -41,6 +41,16 @@ extension TLASpec {
     checkingRegisters = scope.checkingRegisters
   }
 
+  public init<Effects: TransitionEffects>(_ name: String, effects: Effects.Type,
+    @SpecBuilder scoped builder: (SpecificationScope, Effects) -> [SpecComponent]) {
+    let scope = SpecificationScope()
+    let body = builder(scope, Effects())
+    self.init(name, components: scope.declarations + body)
+    parameters = scope.parameters
+    checkingRegisters = scope.checkingRegisters
+    observesTransitionEffects = true
+  }
+
   private init(_ name: String, components: [SpecComponent]) {
     self.init(name: name, variables: [], actions: [], invariants: [])
     for comp in components {
@@ -147,7 +157,24 @@ extension TLASpec {
     var scalarCopyRoutes = scalarCopyRoutes
     var sequentialAssignmentTargets = sequentialAssignmentTargets
 
-    for step in sourceAtomicSteps {
+    if observesTransitionEffects {
+      guard sourceAlgorithms.isEmpty, actions.isEmpty else {
+        throw CompilationDiagnostic(code: .invalidAlgorithm, stage: .validation, path: "effects",
+          expected: "independent Do transitions", actual: "other action owners",
+          nextSafeAction: "Use independent Do transitions in an effectful model.")
+      }
+      variables.append(.init(name: TransitionEffectOperand.root, initialization: .expression(TransitionEffectOperand.empty),
+        tlaName: "requestedEffects", origin: .compiler))
+    }
+    for sourceStep in sourceAtomicSteps {
+      let step: AtomicStep
+      if observesTransitionEffects {
+        let reset = AlgorithmStatementModel.set(target: .root(TransitionEffectOperand.root), value: TransitionEffectOperand.empty)
+        step = AtomicStep(model: .init(label: sourceStep.model.label,
+          statements: [reset] + sourceStep.model.statements), bindings: sourceStep.bindings)
+      } else {
+        step = sourceStep
+      }
       let record = recordAtomicAssignment.map { record in
         { (name: String, assignment: ScheduledAtomicAssignment) in record(step.model.label.name, name, assignment) }
       }

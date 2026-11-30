@@ -190,13 +190,11 @@ The generated machine owns state that controls which transition can occur.
 Platform handles, received data, diagnostics, and animation are presentation
 data.
 
-The platform examples use this division directly:
-
-- `CameraWorkflow` owns camera phase transitions, including recording and
-  stopping. `CameraEffects` owns AVFoundation objects, captured media, and
-  selected thumbnails.
-- `BluetoothModel` owns scanning transitions. `BluetoothEffects` owns the
-  devices reported by Core Bluetooth.
+The [Apple example apps](../Examples/ApplePlatformExamples/README.md) use the
+same division. In the camera, the machine remembers whether the user asked to
+save or cancel a recording. The delegate identifies the clip by UUID. In the
+Bluetooth browser, each device row gets its available commands from its own
+peripheral machine. CoreBluetooth supplies the service UUIDs for that row.
 
 An effect first applies the action that authorizes it. When the platform
 reports an outcome, the application sends the corresponding typed action back
@@ -330,7 +328,9 @@ evaluation errors throw. Temporal checking and independent equivalence validatio
 remain separate; empty safety results do not establish liveness or equivalence.
 
 For a worked safety check, see [check and replay a midnight tick](../README.md#check-and-replay-a-midnight-tick).
-Declare a specific interaction with `let rollover = Expect(sending: .tick, from: start, toProduce: midnight)`. For rejection use `toFailWith: .noMatchingSuccessor`. Select the binding in `Validation(...).checking(only: [...])`. Each selected expectation initializes its own machine with the scenario configuration and calls public `send` once. An invalid start is reported separately. Rejection compares the complete execution snapshot, including control. Read `report.publicActions` beside the exploration outcome, or call `scenario.checkPublicActions()` to exercise only the interactions. A formal export lists the selected names in `unevaluatedPublicActions`; TLC cannot execute a Swift send.
+Declare a specific interaction with `let rollover = Expect(sending: .tick, from: start, toProduce: midnight)`. For rejection use `toFailWith: .noMatchingSuccessor`. Select the binding in `Validation(...).checking(only: [...])`. Each selected expectation initializes its own machine with the scenario configuration and calls public `send` once. An invalid start is reported separately. Rejection compares the complete execution snapshot, including control. Read `report.publicActions` beside the exploration outcome, or call `scenario.checkPublicActions()` to exercise only the interactions.
+
+For a successful send or `.noMatchingSuccessor`, `scenario.render().publicActionChecks` exposes a companion TLA+ module and CFG per selected expectation. Each checks the configured model’s initial state and named action in a one-step run. The ordinary exploration keeps its own check selections. Export reports unsupported evaluation errors, ambiguous-action expectations, and initializers with formal failure predicates. Full-width Swift overflow needs an integer representation the pinned TLC can evaluate. Use `checkPublicActions()` for the native result in those cases.
 
 Print the result of `machine.checkReport(properties:checkDeadlock:maximumStates:)` for a summary of one search. A counterexample retains the typed witness for `machine.replay(_:)`. Its `branch(at:)` lookup gives the build-time source range of a recorded `Either` arm. Step zero is the starting state.
 

@@ -70,7 +70,9 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         }
         func step(_ action: Machine.Action?, _ state: Machine.Snapshot) throws -> String {
             let label = action.map { ".\($0)" } ?? "unchanged (implicit stutter)"
-            return try "\(label) → \(machine.describeForReport(state))"
+            let requests = action == nil ? [] : try machine.describeEffects(arrivingAt: state)
+            let effects = requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")
+            return try "\(label) → \(machine.describeForReport(state))\(effects)"
         }
         var lines: [String] = []
         var goals: [Machine.Property: Goal] = [:]

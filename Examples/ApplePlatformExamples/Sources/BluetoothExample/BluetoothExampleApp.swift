@@ -1,138 +1,110 @@
-import SwiftUI
 import Bluetooth
-import Observation
+import SwiftUI
 
 @main
 struct BLEScannerApp: App {
-    @State private var model = BluetoothScreenModel()
-
     var body: some Scene {
-        WindowGroup {
-            VStack(spacing: 0) {
-                List(model.devices) { device in
-                    HStack {
-                        Circle()
-                            .fill(.blue)
-                            .frame(width: 8, height: 8)
-                        Text(device.name)
-                            .font(.body)
-                        Spacer()
-                        Text(device.id)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .monospaced()
-                            .lineLimit(1)
-                    }
-                    .padding(.vertical, 2)
-                }
+        Window("Bluetooth Browser", id: "bluetooth") { BrowserWindow() }
+    }
+}
 
-                if let diagnostic = model.diagnostic {
-                    Text(diagnostic)
-                        .foregroundStyle(.red)
-                        .padding(.horizontal)
-                }
+private struct BrowserWindow: View {
+    @State private var bluetooth: Bluetooth?
+    @State private var startupError: String?
 
-                HStack {
-                    Button(model.scanAction == .stopScan ? "Stop" : "Scan") {
-                        model.toggleScan()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(model.scanAction == .stopScan ? .red : .accentColor)
-                    .disabled(model.scanAction == nil)
-
-                    Spacer()
-
-                    Text(model.state?.phase.rawValue ?? "initializing")
-                        .foregroundStyle(.secondary)
-                        .font(.caption)
-
-                    Text("\(model.devices.count) device(s)")
-                        .foregroundStyle(.secondary)
-                        .font(.caption)
-                }
-                .padding()
+    var body: some View {
+        Group {
+            if let bluetooth {
+                ScannerView(bluetooth: bluetooth)
+            } else if let startupError {
+                Text(startupError)
+            } else {
+                ProgressView()
             }
-            .frame(minWidth: 400, minHeight: 300)
-            .task {
-                await model.start()
-            }
+        }
+        .frame(minWidth: 500, minHeight: 340)
+        .task {
+            guard bluetooth == nil else { return }
+            do { bluetooth = try Bluetooth.open() }
+            catch { startupError = error.localizedDescription }
         }
     }
 }
 
-struct DiscoveredDevice: Identifiable {
-    let id: String
-    let name: String
-    let identifier: UUID
-}
+private struct ScannerView: View {
+    @ObservedObject var bluetooth: Bluetooth
+    @State private var commandError: String?
 
-@MainActor
-@Observable
-final class BluetoothScreenModel {
-    var devices: [DiscoveredDevice] = []
-    var diagnostic: String?
-    private(set) var state: BluetoothModel.State?
-    private(set) var scanAction: BluetoothModel.Action?
-
-    private var bluetooth: Bluetooth?
-    private var devicesTask: Task<Void, Never>?
-
-    func start() async {
-        guard bluetooth == nil else { return }
-        do {
-            let bluetooth = try Bluetooth()
-            self.bluetooth = bluetooth
-            observeState(from: bluetooth)
-        } catch {
-            diagnostic = "Bluetooth workflow failed to initialize: \(error)"
+    private var radioStatus: String {
+        switch bluetooth.phase {
+        case .unknown: "Waiting for Bluetooth…"
+        case .resetting: "Resetting radio…"
+        case .unsupported: "Bluetooth unavailable"
+        case .unauthorized: "Bluetooth access denied"
+        case .poweredOff: "Bluetooth is off"
+        case .poweredOn: "Ready to scan"
+        case .scanning: "Scanning…"
         }
     }
 
-    func toggleScan() {
-        guard let bluetooth, let scanAction else { return }
-        Task { [weak self, bluetooth] in
-            do {
-                if scanAction == .startScan {
-                    let stream = try await bluetooth.scan()
-                    self?.observeDevices(from: stream)
-                } else {
-                    try await bluetooth.stopScanning()
-                    self?.devicesTask?.cancel()
-                    self?.devicesTask = nil
-                }
-                self?.diagnostic = nil
-            } catch {
-                self?.diagnostic = String(describing: error)
+    var body: some View {
+        List(bluetooth.devices) { device in
+            DeviceRow(device: device)
+        }
+        .overlay {
+            if bluetooth.devices.isEmpty {
+                ContentUnavailableView(bluetooth.canStopScan ? "Searching for devices" : "No devices discovered",
+                                       systemImage: "antenna.radiowaves.left.and.right")
             }
         }
-    }
-
-    private func observeState(from bluetooth: Bluetooth) {
-        Task { [weak self, bluetooth] in
-            for await nextState in await bluetooth.stateUpdates() {
-                guard let self else { return }
-                state = nextState
-                diagnostic = await bluetooth.diagnostic
+        .safeAreaInset(edge: .bottom) {
+            if let message = commandError ?? bluetooth.diagnostic {
+                Text(message).foregroundStyle(.red).padding()
+            }
+        }
+        .toolbar {
+            Text(radioStatus)
+            Button(bluetooth.canStopScan ? "Stop Scan" : "Scan") {
                 do {
-                    scanAction = try await bluetooth.scanAction()
-                } catch {
-                    diagnostic = String(describing: error)
-                    scanAction = nil
-                }
+                    if bluetooth.canStopScan { try bluetooth.stopScan() }
+                    else { try bluetooth.startScan() }
+                    commandError = nil
+                } catch { commandError = error.localizedDescription }
             }
+            .disabled(!bluetooth.canStartScan && !bluetooth.canStopScan)
         }
     }
+}
 
-    private func observeDevices(from stream: AsyncStream<Device>) {
-        devicesTask?.cancel()
-        devicesTask = Task { [weak self] in
-            for await device in stream {
-                guard let self else { return }
-                let id = device.id
-                guard !devices.contains(where: { $0.identifier == id }) else { continue }
-                let name = await device.name ?? "Unknown"
-                devices.append(.init(id: id.uuidString, name: name, identifier: id))
+private struct DeviceRow: View {
+    @ObservedObject var device: Device
+    @State private var commandError: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(device.name).font(.headline)
+                Spacer()
+                Text(device.phase.rawValue.capitalized).foregroundStyle(.secondary)
             }
+            Text(device.id.uuidString).font(.caption.monospaced()).textSelection(.enabled)
+            HStack {
+                Button("Connect") { perform(device.connect) }.disabled(!device.isEnabled(.connect))
+                Button("Discover Services") { perform(device.discoverServices) }.disabled(!device.isEnabled(.beginDiscovery))
+                Button("Disconnect") { perform(device.disconnect) }.disabled(!device.isEnabled(.cancelConnection))
+            }
+            .buttonStyle(.bordered)
+            if device.phase == .ready {
+                Text(device.services.isEmpty ? "No services found" : device.services.map(\.uuidString).joined(separator: ", "))
+                    .textSelection(.enabled)
+            }
+            if let message = commandError ?? device.diagnostic { Text(message).foregroundStyle(.red) }
         }
+        .padding(.vertical, 4)
+    }
+
+    private func perform(_ command: () throws -> Void) {
+        do { try command(); commandError = nil }
+        catch { commandError = error.localizedDescription }
     }
 }
