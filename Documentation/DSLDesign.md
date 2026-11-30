@@ -501,24 +501,30 @@ finish independently of any property run that stops on the first stuck state.
 
 | Declaration | Meaning | Positive result requires |
 | --- | --- | --- |
-| `Invariant()` handle with a registered predicate | Every reachable state satisfies the predicate | Complete exploration with no violation |
-| `Reachable()` handle with a registered predicate | Some reachable state satisfies the predicate | A valid execution reaching a matching state |
+| `Invariant { … }` | Every reachable state satisfies the predicate | Complete exploration with no violation |
+| `Reachable { … }` | Some reachable state satisfies the predicate | A valid execution reaching a matching state |
 | `Eventually` | Every allowed execution eventually satisfies the predicate | Complete temporal analysis under the declared semantics |
 | `LeadsTo` | Whenever a premise holds, its consequence eventually follows | Complete temporal analysis under the declared semantics |
 
-`Reachable()` creates the named handle for a positive reachability claim.
-Its predicate registration selects the matching states. Do not add a `Counterexample` declaration that asks
-users to negate their goal. Counterexamples name results of failed properties.
-Additional property-handle forms need a named corpus case and an explicit
-contract. Retain the temporal composition capabilities needed by the corpus;
-these four forms do not limit expressiveness.
+An invariant checks each reached state. A `Reachable` claim asks for one state
+satisfying its predicate. An `Assert` inside a step checks the point at which
+that step executes the assertion.
 
 ### Name a property in Swift and in the model
 
-Inside `#spec`, `let validTime = Invariant { … }` uses the binding as its model name.
-When matching a published specification, write `let solution = Invariant("Solution") { … }`.
-Register it with `solution`, then use that value in `.checking(only:)` or `.expect`.
-The TLA+ operator and the name in the configuration are both `Solution`.
+Declare a claim where you can write its whole predicate. Give it a Swift
+binding when another declaration needs to refer to it. Put the choice of
+checks on the `Validation` that runs them.
+
+| Spelling inside `#spec` | Effect |
+| --- | --- |
+| `Invariant("TypeOK") { count >= 0 }` | Registers `TypeOK` here. |
+| `let validTime = Invariant { … }` | Registers one invariant named `validTime` here. |
+| `let solution = Reachable("Solution") { … }` | Registers `Solution`. Use `solution` in Swift. |
+| `let progress = LeadsTo("Progress", waiting, served)` | Registers the temporal claim `Progress`. |
+| A later standalone `validTime` in the same builder | Places the bound declaration at that position, once. Use this when preserving an existing declaration order. |
+| `Validation("clockSafety") {}.checking(only: [validTime])` | Selects that invariant for this run. The empty closure supplies no parameter bindings. |
+
 For an action label, use a Swift enum raw value such as `case produce = "ProducerStep"`
 and write `Do(Step.produce)`. The exported transition still carries `ProducerStep`.
 
@@ -536,7 +542,30 @@ Algorithm("worker") { scope in
 }
 ```
 
-Inside `#spec`, the Swift binding supplies the default property name. An explicit name takes precedence. The selected declaration retains its own identity and scope.
+The predicate describes every reached state. Its Swift scope determines which
+names it can use. A validation inside `Each` still configures the whole model.
+
+In [Dijkstra mutex](../Sources/UpstreamParity/Examples/DijkstraMutex.swift),
+`MutualExclusion` is a complete invariant bound inside `Algorithm`.
+Inside `Each(Proc, fairness: .weak)`, `DeadlockFreedom` can use the current
+process. Both names are in scope for the following validations:
+
+```swift
+Validation("Safety4Processors") {
+    Bind(Proc, to: Set<Process>([.one, .two, .three, .four]))
+}.checking(only: [MutualExclusion])
+Validation("Liveness3Processors") {
+    Bind(Proc, to: Set<Process>([.one, .two, .three]))
+}.usingFairness(NonCriticalMayStutter).checking(only: [MutualExclusion, DeadlockFreedom])
+```
+
+The standalone `MutualExclusion` after `Each` preserves the model's explicit
+registration position. The validations can refer to the completed declaration
+earlier. If a predicate needs inner state, declare it in that scope and place
+its validation where the binding is visible. A bare `Invariant()` has no
+predicate and is rejected. The weak fairness on `Each` describes the process;
+only the three-process run selects the profile allowing the noncritical step
+to stutter.
 
 ### Property display labels
 

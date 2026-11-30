@@ -91,11 +91,14 @@ public struct ClockModel: Sendable {
                 }
             }
 
-            Invariant("validTime") {
+            let validTime = Invariant {
                 (0...23).contains(hour)
                 (0...59).contains(minute)
                 (0...59).contains(second)
             }
+
+            Validation("clockSafety") {}
+                .checking(only: [validTime])
         }
     }
 }
@@ -103,12 +106,13 @@ public struct ClockModel: Sendable {
 
 Each successful `send(.tick)` runs the loop body once. The next tick needs another send.
 
-Select `.validTime` to check that the hour, minute, and second are all in range at startup and after every tick the checker explores.
+The `validTime` claim describes every legal clock state. The `clockSafety` validation selects that claim for a run. Its empty closure supplies no parameter bindings. Below, `makeMachine` chooses a particular starting time.
 
 The ranges in `sharedVar(initiallyIn:)` describe the allowed **starting values**.
 `validTime` asks a separate question about **reached values**. For example,
 an incorrect midnight update can write hour 24 even though the author allowed
-only hours 0 through 23 at startup.
+only hours 0 through 23 at startup. For a model with several processes, see
+how [Dijkstra selects safety and liveness separately](Documentation/DSLDesign.md#declaring-and-selecting-an-invariant).
 
 ## Run the generated machine
 

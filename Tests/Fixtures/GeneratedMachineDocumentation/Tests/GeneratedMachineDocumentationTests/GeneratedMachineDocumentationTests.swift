@@ -127,6 +127,32 @@ struct GeneratedMachineDocumentationTests {
         #expect(bundle.cfg.contains("SPECIFICATION Spec"))
     }
 
+    @Test("clockSafety selects the clock’s single validTime declaration")
+    func clockSafetySelection() throws {
+        let built = try ClockModel.spec.compile()
+        #expect(built.description.invariants == ["validTime"])
+        #expect(ClockModel.Property.allCases == [.validTime])
+        #expect(ClockModel.formalPropertyNames == [.validTime: "validTime"])
+
+        let scenarios = try ClockModel.validationScenarios()
+        #expect(scenarios.map(\.name) == ["clockSafety"])
+        let selected = try #require(scenarios.first)
+        #expect(selected.checking.properties == [.validTime])
+        let builtModule = try built.render().tlaBundle.root
+        let defaultModule = try ClockModel.render().tlaBundle.root
+        let selectedModule = try selected.render().tlaBundle.root
+        let definitions = builtModule.tla.split(separator: "\n").filter { $0.hasPrefix("validTime ==") }
+        #expect(definitions.count == 1)
+        let predicate = try #require(definitions.first)
+        for module in [defaultModule, selectedModule] {
+            #expect(module.tla.split(separator: "\n").filter { $0.hasPrefix("validTime ==") } == [predicate])
+            let cfg = try #require(module.cfg)
+            #expect(cfg.split(separator: "\n").filter { $0.hasPrefix("INVARIANT ") } == [
+                "INVARIANT __SwiftTLAEvaluationOK", "INVARIANT validTime"
+            ])
+        }
+    }
+
     @Test("the clock tick selects the ordinary, minute, hour, and midnight updates",
           arguments: [(12, 59, 58, 12, 59, 59), (16, 19, 59, 16, 20, 0),
                       (12, 59, 59, 13, 0, 0), (23, 59, 59, 0, 0, 0)])
