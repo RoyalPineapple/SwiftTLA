@@ -893,7 +893,7 @@ final class ParserSession {
             return nil
         }
         if let sequencePredicate, let sequence = bindings.first {
-            return formalSequenceQuantifier(sequence.domain, parameter: sequence.name, predicate: predicate, all: sequencePredicate == .allSatisfy)
+            return formalSequenceTraversal(sequencePredicate == .allSatisfy ? .allSatisfy : .contains, sequence.domain, parameter: sequence.name, body: predicate)
         }
         for binding in bindings.reversed() {
             predicate = name == "ForAll"
@@ -1596,7 +1596,7 @@ final class ParserSession {
                   let value = decodeTypedFacadeValue(valueSyntax, scope: scope, expectedEnumType: selection.type?.enumerationType)
             else { return nil }
             return .partialFunctionOverriding(base, key: selection.selector, value: value)
-        case "filter", "filtering", "mapping", "flatMapping":
+        case "filter", "filtering", "map", "mapping", "flatMapping":
             guard let closure = collectionClosure(in: call) else {
                 algorithmParseFailure = algorithmParseFailure
                     ?? "\(access.declName.baseName.sourceIdentifierName) requires one typed closure."
@@ -1612,7 +1612,13 @@ final class ParserSession {
                 return nil
             }
             switch access.declName.baseName.sourceIdentifierName {
-            case "filter", "filtering": return .setFilter(base, closure.binder, expression)
+            case "filter":
+                if case .array = baseType { return .sequenceSelect(base, closure.binder, expression) }
+                return .setFilter(base, closure.binder, expression)
+            case "map":
+                guard case .array = baseType else { return nil }
+                return formalSequenceTraversal(.map, base, parameter: closure.binder, body: expression)
+            case "filtering": return .setFilter(base, closure.binder, expression)
             case "flatMapping": return .unionAll(.setMap(expression, closure.binder, base))
             default: return .setMap(expression, closure.binder, base)
             }
@@ -2362,6 +2368,13 @@ final class ParserSession {
                 return typedFacadeValueType(body, scope: bodyScope).map(CompiledValueType.array)
             default: break
             }
+        }
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           member.declName.baseName.sourceIdentifierName == "map",
+           let base = member.base, case .array(let element) = typedFacadeValueType(base, scope: scope),
+           let closure = collectionClosure(in: call) {
+            let bodyScope = scope.extending(binding: closure.sourceName, to: .variable(closure.binder), shape: element)
+            return .array(typedFacadeValueType(closure.body, scope: bodyScope) ?? .unknown)
         }
         if let type = typedFacadeType(call.calledExpression) {
             return typedFacadeValueType(type)

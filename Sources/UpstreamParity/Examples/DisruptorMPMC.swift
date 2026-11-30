@@ -115,8 +115,8 @@ package struct DisruptorMPMCModel: Sendable {
                 Functions(from: indices, to: Bool.all).contains(published)
                 Functions(from: readers, to: Int.all).contains(read)
                 Functions(from: threads, to: Set<String>(["Advance", "Access"])).contains(pc)
-                consumed.keys == readers && readers.allSatisfy { r in
-                    IntRange(1, through: consumed[r].count).allSatisfy { i in consumed[r][i] >= 0 }
+                consumed.keys == readers && readers.allSatisfy { reader in
+                    consumed[reader].allSatisfy { sequence in sequence >= 0 }
                 }
             }
             let subjects = readers.flatMapping { r in IntRange(0, through: maxPublished - 1).mapping { i in

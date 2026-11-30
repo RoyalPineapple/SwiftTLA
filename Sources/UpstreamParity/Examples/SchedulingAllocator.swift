@@ -46,7 +46,8 @@ package struct SchedulingAllocatorModel: Sendable {
                 When(clients.allSatisfy { other in alloc[other].intersection(granted).isEmpty })
                 With(positions) { i in
                     When(sched[i] == client)
-                    When(IntRange(1, through: i - 1).allSatisfy { j in unsat[sched[j]].intersection(granted).isEmpty })
+                    let earlierRequests = sched.prefix(length: i - 1).map { queued in unsat[queued] }
+                    When(earlierRequests.allSatisfy { request in request.intersection(granted).isEmpty })
                     sched.set(If(granted == unsat[client], then: sched.removing(at: i), else: sched))
                     alloc[client].set(alloc[client].union(granted))
                     unsat[client].set(unsat[client].subtracting(granted))
@@ -98,8 +99,8 @@ package struct SchedulingAllocatorModel: Sendable {
                 positions.allSatisfy { i in
                     unsat[sched[i]].allSatisfy { resource in
                         clients.allSatisfy { client in !alloc[client].contains(resource) }
-                            || IntRange(1, through: i - 1).contains { j in
-                                unsat[sched[j]].contains(resource) || alloc[sched[j]].contains(resource)
+                            || sched.prefix(length: i - 1).contains { earlier in
+                                unsat[earlier].contains(resource) || alloc[earlier].contains(resource)
                             }
                             || clients.contains { client in !sched.contains(client) && alloc[client].contains(resource) }
                     }

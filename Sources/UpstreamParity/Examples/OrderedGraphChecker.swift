@@ -22,7 +22,7 @@ package struct OrderedGraphChecker: Sendable {
             let workers = scope.parameter(tlaName:"K", as:Int.self, in:Int.all)
             let pc = scope.sharedVar(initial:"init")
             let s = scope.sharedVar(tlaName:"S",initiallyIn:Sequences(of:initials,lengths:IntRange(initials.count,through:initials.count)).filter { perm in
-                initials.allSatisfy { n in IntRange(1,through:perm.count).contains { i in perm[i] == n } }
+                initials.allSatisfy { node in perm.contains(node) }
             })
             let c = scope.sharedVar(tlaName:"C",initial:Set<Int>())
             let state = scope.sharedVar(initial:Current.first(Null.null))
@@ -70,7 +70,10 @@ package struct OrderedGraphChecker: Sendable {
             }
             Do(Step.trace,when:pc == "trc") {
                 If(initials.contains(counterexample.head())) { Assert(!counterexample.isEmpty); pc.set("Done") }
-                else: { counterexample.set(counterexample.prepending(tree.selecting { edge in edge.second() == counterexample.head() }.head().first())) }
+                else: {
+                    let incoming = tree.filter { edge in edge.second() == counterexample.head() }
+                    counterexample.set(counterexample.prepending(incoming.head().first()))
+                }
             }
             Do(Step.stop,when:pc == "Done") { Skip() }
             WeakFairnessNext()
