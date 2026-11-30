@@ -29,7 +29,11 @@ func runOracle(arguments: [String]) -> Never {
             }
             let output = URL(fileURLWithPath: arguments[4], isDirectory: true)
             guard !FileManager.default.fileExists(atPath: output.path) else { throw OracleCommandError.outputExists(output.path) }
-            try GeneratedTLCOracle.retainGeneratedInputs(declaration.renderModel().tlaBundle, in: output)
+            let rendered = try declaration.renderModel()
+            try GeneratedTLCOracle.retainGeneratedInputs(rendered.tlaBundle, in: output)
+            for (index, check) in rendered.publicActionChecks.enumerated() {
+                try GeneratedTLCOracle.retainGeneratedInputs(check.bundle, in: output.appendingPathComponent("expect-\(index)-generated"))
+            }
             exit(0)
         }
         if arguments.count == 5, arguments[0] == "cache-key", arguments[1] == "--case",

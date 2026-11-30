@@ -164,6 +164,7 @@ package struct RenderedModule: Sendable, Equatable {
     let actionConstraint: String?
     package var temporalObligations: [PropertyID: [_RenderedTemporalObligation]] = [:]
     package var temporalBindingNames: [BinderID: String] = [:]
+    package var actionFailureOperators: [String: String] = [:]
     package var actionCaptureGuards: [ActionID: [BinderID: StraightLineRenderedActionCheck.CaptureGuard]] = [:]
 }
 
@@ -498,7 +499,7 @@ public struct CompiledSpecification: Sendable {
             configuration: rootModule.configuration, constantValues: metadata.constants, parameterNames: [],
             initialEvaluationFailure: rootModule.initialEvaluationFailure,
             initialEvaluationFailureRecord: rootModule.initialEvaluationFailureRecord,
-            actions: rootModule.renderedActions, renderedPlusCalModuleBundle: plusCalBundle.map { .success($0) },
+            actionFailureOperators: rootModule.actionFailureOperators, actions: rootModule.renderedActions, renderedPlusCalModuleBundle: plusCalBundle.map { .success($0) },
             fairnessProfileOperators: Dictionary(uniqueKeysWithValues: module.semantics.behavior.fairnessProfiles.map {
                 ($0.name, $0.operatorName)
             }),
@@ -512,7 +513,9 @@ public struct CompiledSpecification: Sendable {
 
 /// Verification output rendered once and reusable by exporters and TLC checks.
 public struct RenderedSpecification: Sendable {
-    public private(set) var unevaluatedPublicActions: [String] = []
+    /// Each selected one-send contract owns a separate, one-step TLC check.
+    public private(set) var publicActionChecks: [RenderedPublicActionCheck] = []
+    private let actionFailureOperators: [String: String]
     public let tlaBundle: TLAModuleBundle
     fileprivate let configuration: TLCConfiguration
     private let constantValues: [ConstantDecl]
@@ -533,7 +536,7 @@ public struct RenderedSpecification: Sendable {
         configurationDefinitionNames: Set<String> = [],
         refinementBundle: TLAModuleBundle? = nil,
         initialEvaluationFailure: String? = nil, initialEvaluationFailureRecord: String? = nil,
-        actions: [RenderedAction],
+        actionFailureOperators: [String: String] = [:], actions: [RenderedAction],
         renderedPlusCalModuleBundle: Result<TLAModuleBundle, CompilationDiagnostic>?,
         renderedPlusCalProfiles: [String: Result<TLAModuleBundle, CompilationDiagnostic>] = [:],
         fairnessProfileOperators: [String: String] = [:],
@@ -613,6 +616,7 @@ public struct RenderedSpecification: Sendable {
         self.configurationDefinitionNames = configurationDefinitionNames.union(
             constantValues.indices.map { "\(prefix)\($0)" })
         self.refinementBundle = refinementBundle ?? tlaBundle
+        self.actionFailureOperators = actionFailureOperators
         self.initialEvaluationFailure = initialEvaluationFailure
         self.initialEvaluationFailureRecord = initialEvaluationFailureRecord
         self.actions = actions
@@ -642,6 +646,7 @@ public struct RenderedSpecification: Sendable {
         _generatedFairnessProfileOperators: [String: String] = [:],
         _generatedInitialEvaluationFailure: String? = nil,
         _generatedInitialEvaluationFailureRecord: String? = nil,
+        _generatedActionFailureOperators: [String: String] = [:],
         _generatedTemporalObligations: [String: [_RenderedTemporalObligation]] = [:]) throws {
         guard _generatedIntegerBitWidth == Int.bitWidth else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
@@ -689,7 +694,7 @@ public struct RenderedSpecification: Sendable {
             parameterNames: Set(_generatedParameters.map(\.name)),
             initialEvaluationFailure: _generatedInitialEvaluationFailure,
             initialEvaluationFailureRecord: _generatedInitialEvaluationFailureRecord,
-            actions: actions, renderedPlusCalModuleBundle: plusCal,
+            actionFailureOperators: _generatedActionFailureOperators, actions: actions, renderedPlusCalModuleBundle: plusCal,
             renderedPlusCalProfiles: plusCalProfiles,
             fairnessProfileOperators: _generatedFairnessProfileOperators,
             temporalObligations: _generatedTemporalObligations)
@@ -882,7 +887,7 @@ public struct RenderedSpecification: Sendable {
             configurationDefinitionNames: configurationDefinitionNames,
             refinementBundle: template,
             initialEvaluationFailure: initialEvaluationFailure,
-            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actions: actions,
+            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actionFailureOperators: actionFailureOperators, actions: actions,
             renderedPlusCalModuleBundle: renderedPlusCalModuleBundle.map(linkedResult),
             renderedPlusCalProfiles: renderedPlusCalProfiles.mapValues(linkedResult),
             fairnessProfileOperators: fairnessProfileOperators, temporalObligations: temporalObligations)
@@ -913,6 +918,59 @@ public struct RenderedSpecification: Sendable {
     public var postconditionName: String? { configuration.postcondition }
     public var isAssumptionsOnly: Bool { configuration.assumptionsOnly }
     public var behavior: ModelBehavior { configuration.behavior }
+
+    private func publicActionCheck(_ contract: FormalPublicActionContract, index: Int) throws -> RenderedPublicActionCheck {
+        guard initialEvaluationFailure == nil else {
+            throw FormalPublicActionContract.unsupported(contract.name, "initializer failures require a selected-start failure check")
+        }
+        let call = contract.action
+        guard actions.contains(where: { $0.emittedBaseName == call.name && $0.arguments == call.arguments }),
+              case .compiled(let identity, let ownership, let dependencies) = tlaBundle.provenance else {
+            throw FormalPublicActionContract.unsupported(contract.name, "no configured formal action for \(call)")
+        }
+        var values: [String: String] = [:]
+        for constant in constantValues.sorted(by: { $0.name < $1.name }) {
+            if case .constant(let symbol) = constant.value, values[symbol] == nil { values[symbol] = constant.name }
+        }
+        let arguments = call.arguments.map { Self.renamingModelValues($0, names: values) }
+        let action = formalActionCall(named: call.name, arguments: arguments)
+        let failure = actionFailureOperators[call.name].map { formalActionCall(named: $0, arguments: arguments) } ?? "FALSE"
+        func matches(_ state: TLAStateProjection) -> String {
+            state.entries.map { "\($0.token) = \(Self.renamingModelValues($0.value, names: values))" }
+                .reduce("TRUE") { "\($0) /\\ \($1)" }
+        }
+        let base = tlaBundle.root.name
+        var prefix = base + "__Expect\(index)"
+        while tlaBundle.files.contains(where: { $0.name == prefix || $0.tla.contains(prefix) }) { prefix += "_" }
+        let phase = prefix + "Sent"
+        let invariant = prefix + "Outcome"
+        let cardinality = prefix + "Cardinality"
+        let expected = contract.target.map(matches) ?? "FALSE"
+        // The phase separates even a genuine self-loop from its start. With an enabled
+        // dispatch at every start, two distinct full states imply exactly one of each.
+        let initialCheck = contract.target == nil ? "TRUE" : "ENABLED (\(action))"
+        let source = """
+            ---- MODULE \(prefix) ----
+            EXTENDS \(base), TLC
+            VARIABLE \(phase)
+            \(prefix)Init == (\(matches(contract.start))) /\\ Init /\\ \(phase) = FALSE
+            \(prefix)Next == ~\(phase) /\\ \(action) /\\ \(phase)' = TRUE
+            \(invariant) == IF \(phase) THEN (\(expected)) ELSE (~(\(failure)) /\\ \(initialCheck))
+            \(cardinality) == TLCGet("stats").distinct = \(contract.target == nil ? 1 : 2)
+            ====
+
+            """
+        let directives = configuration.declarations.filter { $0.hasPrefix("CONSTANT ") }
+        let cfg = (directives + ["INIT \(prefix)Init", "NEXT \(prefix)Next", "CHECK_DEADLOCK FALSE",
+                                "INVARIANT \(invariant)", "POSTCONDITION \(cardinality)"]).joined(separator: "\n") + "\n"
+        let bundle = TLAModuleBundle(root: .init(name: prefix, tla: FormalStringEncoding.declare(in: source), cfg: cfg),
+            imports: tlaBundle.files.map { .init(name: $0.name, tla: $0.tla) },
+            provenance: .compiled(identity: identity,
+                ownership: ownership + [.init(moduleName: prefix, owningRoot: prefix, structuralPath: [])],
+                dependencies: dependencies + [.init(importingModule: prefix, importedModule: base, structuralPath: [])]))
+        try bundle.validateDeclaredClosure()
+        return .init(name: contract.name, bundle: bundle, invariant: invariant, postcondition: cardinality)
+    }
 
     /// A zero-state TLC input for checking initial evaluation failure before graph exploration.
     public func initialEvaluationFailureBundle(capturingRecord: Bool = false) throws -> TLAModuleBundle? {
@@ -993,7 +1051,7 @@ public struct RenderedSpecification: Sendable {
     /// Converts model-owned check identities at the formal export boundary.
     public func selectingChecks<Property: Hashable & Sendable>(_ checks: ModelChecks<Property>, formalPropertyNames: [Property: String],
         behavior: ModelBehavior? = nil, symmetry: String? = nil, fairnessProfile: String? = nil,
-        view: String? = nil, postcondition: String? = nil, unevaluatedPublicActions: [String] = []) throws -> Self {
+        view: String? = nil, postcondition: String? = nil, publicActions: [FormalPublicActionContract] = []) throws -> Self {
         let names = try Set(checks.properties.map { property in
             guard let name = formalPropertyNames[property] else {
                 throw CompilationDiagnostic(code: .unknownReference, stage: .rendering, path: "check selection",
@@ -1054,12 +1112,12 @@ public struct RenderedSpecification: Sendable {
             configurationNamespaceSources: configurationNamespaceSources,
             configurationDefinitionNames: configurationDefinitionNames, refinementBundle: refinementBundle,
             initialEvaluationFailure: initialEvaluationFailure,
-            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actions: actions,
+            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actionFailureOperators: actionFailureOperators, actions: actions,
             renderedPlusCalModuleBundle: selectedPlusCal,
             renderedPlusCalProfiles: renderedPlusCalProfiles,
             fairnessProfileOperators: fairnessProfileOperators,
             temporalObligations: temporalObligations.filter { names.contains($0.key) })
-        result.unevaluatedPublicActions = unevaluatedPublicActions
+        result.publicActionChecks = try publicActions.enumerated().map { try result.publicActionCheck($0.element, index: $0.offset) }
         return result
     }
 
@@ -2844,7 +2902,7 @@ private extension CompiledModuleMetadata {
                 return (property.id, obligations)
             }),
             temporalBindingNames: renderer.bindings.binders,
-            actionCaptureGuards: actionCaptureGuards
+            actionFailureOperators: directOutput.actionFailures, actionCaptureGuards: actionCaptureGuards
         )
     }
 
@@ -2868,7 +2926,7 @@ private extension CompiledModuleMetadata {
         importedNames: [String],
         instancesAfterBehavior: Bool
     ) throws -> (source: String, evaluationFailureDeclarations: [String],
-        evaluationInvariant: String?, initialFailureAggregate: String?, initialFailureRecord: String?) {
+        evaluationInvariant: String?, initialFailureAggregate: String?, initialFailureRecord: String?, actionFailures: [String: String]) {
         let varNames = layout.variables.map(\.formalName)
         let varsTuple = varNames.count == 1 ? varNames[0] : "<<\(varNames.joined(separator: ", "))>>"
         let isLibraryModule = varNames.isEmpty && renderedActions.isEmpty
@@ -2944,6 +3002,7 @@ private extension CompiledModuleMetadata {
             occupied.insert("vars")
         }
         var evaluationFailureDeclarations: [String] = []
+        var actionFailures: [String: String] = [:]
         var actionFailureReferences: [String] = []
         var actionDeclarations: [(header: String, definition: String)] = []
         for index in behavior.enabledActionIndices {
@@ -3089,6 +3148,7 @@ private extension CompiledModuleMetadata {
                 let declaration = "\(header) == \(aggregate)"
                 lines.append(declaration)
                 evaluationFailureDeclarations.append(declaration)
+                actionFailures[emittedName] = name
                 actionFailureReferences.append(try renderer.actionReference(behavior.actions[index].id, named: name))
                 occupied.insert(name)
             }
@@ -3120,7 +3180,7 @@ private extension CompiledModuleMetadata {
             lines.append("====")
             let source = FormalStringEncoding.declare(in: lines.joined(separator: "\n") + "\n")
             try verifyRenderedVariableDeclaration(source, names: varNames + formalVariableSymbols)
-            return (source, evaluationFailureDeclarations, evaluationInvariant, nil, nil)
+            return (source, evaluationFailureDeclarations, evaluationInvariant, nil, nil, actionFailures)
         }
 
         let initializations = Dictionary(
@@ -3607,7 +3667,7 @@ private extension CompiledModuleMetadata {
                     + expectedControlLocations.count == layout.variables.count)
         try verifyRenderedActionDeclarations(source, declarations: actionDeclarations)
         return (source, evaluationFailureDeclarations, evaluationInvariant,
-            initialFailureAggregate, initialFailureRecord)
+            initialFailureAggregate, initialFailureRecord, actionFailures)
     }
 
     func tlcConfiguration(specificationName: String, behavior: CompiledBehavior, replacements: [TLCModuleReplacement],

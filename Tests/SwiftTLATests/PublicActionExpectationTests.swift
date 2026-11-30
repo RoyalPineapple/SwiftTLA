@@ -1,8 +1,107 @@
 import Foundation
 import Testing
 import SwiftTLA
+import UpstreamParity
 
 struct PublicActionExpectationTests {
+    @Test("public send and pinned TLC agree on rollover, rejection and hidden-state ambiguity",
+          .enabled(if: ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil))
+    func publicDispatchParity() throws {
+        let root = packageRoot()
+        let toolsRoot = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
+        let lock = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
+            root.appendingPathComponent("Verification/FiniteGraph/toolchain.json")))
+        #if arch(arm64)
+        let architecture = "arm64"
+        #else
+        let architecture = "x86_64"
+        #endif
+        let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: toolsRoot)
+        let tools = try ResolvedTLCToolchain(toolRoot: toolsRoot, projectRoot: root, pin: pin)
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: work) }
+
+        let clock = try String(contentsOf: root.appendingPathComponent(
+            "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift"), encoding: .utf8)
+        let camera = try String(contentsOf: root.appendingPathComponent(
+            "Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
+        let branch = """
+        import SwiftTLA
+        import SwiftTLAMacros
+        @TLAModel struct Branch {
+            enum Step: String, CaseIterable { case choose, other }
+            static var spec: TLASpec {
+                #spec { scope in
+                    let value = scope.sharedVar(initial: 0)
+                    Algorithm("branch") {
+                        Do(Step.choose) {
+                            Either {
+                                When(value == 0) { Goto(Step.choose) }
+                                When(value == 1) { Goto(Step.other) }
+                            }
+                        }
+                        Do(Step.other) { Goto(Step.choose) }
+                    }
+                    let stays = Expect(sending: .choose, from: .init(value: 0), toProduce: .init(value: 0))
+                    Validation("selfLoop") {}.checking(only: [stays])
+                }
+            }
+        }
+        """
+        let cases = [
+            (clock, "ClockModel", "clockCorrectness", "toProduce: .init(hour: 0", "toProduce: .init(hour: 23"),
+            (camera, "CameraWorkflow", "cameraStart", "toFailWith: .noMatchingSuccessor", "toProduce: .init(phase: .recording)"),
+            (branch, "Branch", "selfLoop", "When(value == 1)", "When(value == 0)")
+        ]
+        for (source, model, scenario, original, wrong) in cases {
+            try #require(source.components(separatedBy: original).count == 2)
+            for correct in [true, false] {
+                let code = correct ? source : source.replacingOccurrences(of: original, with: wrong)
+                let output = work.appendingPathComponent("\(model)-\(correct)")
+                try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
+                let client = try runExternalGeneratedConsumer(code + "\n" + #"""
+                import Foundation
+                @main struct Client {
+                    static func main() throws {
+                        let scenario = try \#(model).validationScenarios().first { $0.name == "\#(scenario)" }!
+                        let native = try scenario.checkPublicActions()
+                        let checks = try scenario.render().publicActionChecks
+                        precondition(checks.count == 1 && native.map(\.name) == checks.map(\.name))
+                        let check = checks[0]
+                        let directory = URL(fileURLWithPath: \#(String(reflecting: output.path)))
+                        for file in check.bundle.files {
+                            try Data(file.tla.utf8).write(to: directory.appendingPathComponent(file.name + ".tla"))
+                        }
+                        try Data(check.bundle.cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
+                        print([native[0].verdict.rawValue, check.bundle.root.name, check.invariant, check.postcondition].joined(separator: "\n"))
+                    }
+                }
+                """#)
+                try #require(client.status == 0, "\(client.output)")
+                let lines = client.output.split(whereSeparator: \.isNewline).map(String.init)
+                try #require(lines.count == 4, "\(client.output)")
+                #expect(lines[0] == (correct ? "passed" : "failed"))
+                let files = try FileManager.default.contentsOfDirectory(at: output, includingPropertiesForKeys: nil)
+                let imports = files.filter { $0.pathExtension == "tla" && $0.deletingPathExtension().lastPathComponent != lines[1] }
+                let bundle = try TLCProcessRequest.declaredBundle(root: output.appendingPathComponent(lines[1] + ".tla"),
+                    configuration: output.appendingPathComponent("model.cfg"), imports: imports,
+                    dependencies: imports.map { .init(importingModule: lines[1], importedModule: $0.deletingPathExtension().lastPathComponent, structuralPath: []) })
+                let retained = output.appendingPathComponent("observed")
+                do {
+                    let verdict = try GeneratedTLCOracle.publicActionVerdict(bundle: bundle, invariant: lines[2],
+                        postcondition: lines[3], id: "public-dispatch", maximumStates: 100, timeout: 60,
+                        tools: tools, pin: pin, work: work, retained: retained)
+                    #expect(verdict == (correct ? .satisfied : .violated))
+                    print("\(model) expected=\(correct) Swift=\(lines[0]) TLC=\(verdict)")
+                } catch {
+                    let stdout = try? String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
+                    Issue.record("\(model) expected=\(correct): \(error) \(stdout ?? "")")
+                }
+            }
+        }
+    }
+
     @Test("an enabled wrong tick and a disabled tick each fail their interaction while the range holds")
     func clockMutations() throws {
         let url = packageRoot().appendingPathComponent("Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
@@ -85,6 +184,12 @@ struct PublicActionExpectationTests {
         @main struct Client {
             static func main() throws {
                 let scenarios = try Accumulator.validationScenarios()
+                do {
+                    _ = try scenarios.first { $0.name == "two" }!.render()
+                    fatalError("export silently accepted an unsupported evaluation outcome")
+                } catch let error as CompilationDiagnostic {
+                    precondition(error.path == "Expect.overflow")
+                }
                 let one = try scenarios.first { $0.name == "one" }!.checkPublicActions()
                 let two = try scenarios.first { $0.name == "two" }!.checkPublicActions()
                 precondition(one.map(\.verdict) == [.failed] && two.map(\.verdict) == [.passed, .failed])

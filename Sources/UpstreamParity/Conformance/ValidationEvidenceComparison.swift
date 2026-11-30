@@ -120,7 +120,7 @@ package enum ValidationEvidenceComparison {
         guard swift.schema == "swifttla.native-validation-report",
               tlc.schema == "swifttla.generated-tlc-oracle",
               tlc.caseID == caseID, swift.scenario == tlc.scenario,
-              (swift.publicActions ?? []).map(\.name) == (tlc.unevaluatedPublicActions ?? []),
+              Set((swift.publicActions ?? []).map(\.name)) == Set((tlc.publicActions ?? [:]).keys),
               swift.maximumStates > 0, swift.maximumStates == tlc.maximumStates,
               swift.deadlockSelected == tlc.deadlockSelected,
               swift.postconditionName == tlc.postconditionName else {
@@ -134,6 +134,8 @@ package enum ValidationEvidenceComparison {
         var difference: String?
         if let failure = swift.publicActions?.first(where: { $0.verdict != .passed }) {
             difference = "public action \(failure.name): \(failure.detail)"
+        } else if let failure = tlc.publicActions?.first(where: { $0.value != .satisfied }) {
+            difference = "TLC public action \(failure.key): \(failure.value)"
         } else if swift.graphComplete != tlc.graphComplete {
             difference = "exploration completion"
         } else if swift.initialEvaluationFailure != tlc.initialEvaluationFailure {

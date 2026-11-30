@@ -124,11 +124,19 @@ extension NativeSwiftEmitter {
                 ".simulation(traces: \(traces), maximumDepth: \(maximumDepth))"
             }
             let actionNames = scenario.publicActionNames.map(String.init(reflecting:)).joined(separator: ", ")
+            let interactionArgument: String
+            if !model.hasPublicActionDeclarations {
+                interactionArgument = ""
+            } else if scenario.publicActionNames.isEmpty {
+                interactionArgument = "interactions: [],"
+            } else {
+                interactionArgument = "interactions: try Self.spec._publicActions(for: \(String(reflecting: scenario.name)), names: [\(actionNames)], as: Self.Expect.self),"
+            }
             scenarios.append("""
             ValidationScenario(name: \(String(reflecting: scenario.name)),
                 displayName: \(String(reflecting: scenario.displayLabel ?? scenario.name)),
                 \(hasConfiguration ? "configuration: try Configuration(\(bindings))," : "")
-                \(model.hasPublicActionDeclarations ? "publicActionNames: [\(actionNames)]," : "")
+                \(interactionArgument)
                 checking: ModelChecks(properties: [\(selected.map { ".\($0.1)" }.joined(separator: ", "))], checkDeadlock: \(scenario.checkDeadlock)),
                 checkingMode: \(checkingMode),
                 behavior: .\(scenario.behavior.rawValue),
@@ -145,11 +153,22 @@ extension NativeSwiftEmitter {
         }
         let arguments = hasConfiguration ? "configuration: configuration" : ""
         let hasRandomSubset = hasRandomSubsetInitializer
+        let publicFields = try (model.hasPublicActionDeclarations ? model.api.variables : []).map { field in
+            let name = program.layout.variables[field.id.ordinal].formalName
+            let value = try formalValue("state." + field.swiftIdentifier, type: program.variableTypes[field.id]!)
+            return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
+        }.joined(separator: ",\n")
         let interactions = model.hasPublicActionDeclarations ? """
-            let publicActionNames: [\(nativeStringType)]
+            let interactions: [Machine.Expect]
+            private func formalInteractions() throws -> [SwiftTLA.FormalPublicActionContract] {
+                try interactions.map {
+                    try $0._formalContract(state: { state in
+                        try SwiftTLA._nativeFormalProjection([\(publicFields)])
+                    }, call: Machine._formalCall(for:))
+                }
+            }
             public func checkPublicActions() throws -> [SwiftTLA.PublicActionResult] {
-                guard !publicActionNames.isEmpty else { return [] }
-                return try Machine.spec._publicActions(for: name, names: publicActionNames, as: Machine.Expect.self).map {
+                interactions.map {
                     $0._check(make: { try Machine.makeMachine($0\(hasConfiguration ? ", configuration: configuration" : "")) },
                               send: { try $0.send($1) }, state: { $0.state })
                 }
@@ -254,7 +273,7 @@ extension NativeSwiftEmitter {
                     formalPropertyNames: Machine.formalPropertyNames, behavior: behavior,
                     symmetry: selectedSymmetry, fairnessProfile: selectedFairnessProfileName,
                     view: selectedView.map { "__SwiftTLAView\\($0)" },
-                    postcondition: postconditionName\(model.hasPublicActionDeclarations ? ", unevaluatedPublicActions: publicActionNames" : ""))
+                    postcondition: postconditionName\(model.hasPublicActionDeclarations ? ", publicActions: formalInteractions()" : ""))
             }
         }
         public static func validationScenarios() throws -> [ValidationScenario] {
@@ -326,7 +345,7 @@ func verifyOrderedIntValidationOutput(_ declarations: [DeclSyntax], model: Macro
                 formalPropertyNames: Machine.formalPropertyNames, behavior: behavior,
                 symmetry: selectedSymmetry, fairnessProfile: selectedFairnessProfileName,
                 view: selectedView.map { "__SwiftTLAView\\($0)" },
-                postcondition: postconditionName\(model.hasPublicActionDeclarations ? ", unevaluatedPublicActions: publicActionNames" : ""))
+                postcondition: postconditionName\(model.hasPublicActionDeclarations ? ", publicActions: formalInteractions()" : ""))
         }
         """) else { throw selectionMismatch() }
 
@@ -349,12 +368,14 @@ func verifyOrderedIntValidationOutput(_ declarations: [DeclSyntax], model: Macro
         guard let constructor = element.expression.as(FunctionCallExprSyntax.self),
               constructor.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "ValidationScenario"
         else { throw selectionMismatch() }
-        let interactionSelections = constructor.arguments.filter { $0.label?.text == "publicActionNames" }
+        let interactionSelections = constructor.arguments.filter { $0.label?.text == "interactions" }
         if model.hasPublicActionDeclarations {
-            guard interactionSelections.count == 1,
-                  let list = interactionSelections.first?.expression.as(ArrayExprSyntax.self),
-                  list.elements.map({ $0.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue })
-                    == scenario.publicActionNames.map(Optional.some) else { throw selectionMismatch() }
+            let names = scenario.publicActionNames.map(String.init(reflecting:)).joined(separator: ", ")
+            let expected = scenario.publicActionNames.isEmpty ? "[]" :
+                "try Self.spec._publicActions(for: \(String(reflecting: scenario.name)), names: [\(names)], as: Self.Expect.self)"
+            let expectedTokens = Parser.parse(source: expected).statements.tokens(viewMode: .sourceAccurate).map(\.text)
+            guard interactionSelections.count == 1, let value = interactionSelections.first?.expression,
+                  value.tokens(viewMode: .sourceAccurate).map(\.text) == expectedTokens else { throw selectionMismatch() }
         } else if !interactionSelections.isEmpty { throw selectionMismatch() }
         let selections = constructor.arguments.filter { $0.label?.text == "checking" }
         guard selections.count == 1,

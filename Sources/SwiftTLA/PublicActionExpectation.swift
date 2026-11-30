@@ -1,4 +1,4 @@
-/// A selection on Validation can refer to exploration or to one native interaction.
+/// A validation can select an exploration property or one public action.
 public enum ValidationCheckReference: Sendable {
     case property(PropertyReference)
     case publicAction(PropertyReference)
@@ -67,6 +67,20 @@ public struct PublicActionExpectation<State: Hashable & Sendable, Action: Sendab
         self.init(name, action, start, .evaluation(error))
     }
 
+    /// Projects the same authored operands that the native check passes to public send.
+    @_documentation(visibility: internal)
+    public func _formalContract(state: (State) throws -> TLAStateProjection,
+                                call: (Action) throws -> FormalActionCall) throws -> FormalPublicActionContract {
+        let target: TLAStateProjection?
+        switch expected {
+        case .state(let wanted): target = try state(wanted)
+        case .rejection(.noMatchingSuccessor): target = nil
+        case .rejection(let error): throw FormalPublicActionContract.unsupported(reference.name, "\(error)")
+        case .evaluation(let error): throw FormalPublicActionContract.unsupported(reference.name, error.description)
+        }
+        return try FormalPublicActionContract(name: reference.name, start: state(start), action: call(action), target: target)
+    }
+
     @_documentation(visibility: internal)
     public func _check<M: StateMachine>(make: (State) throws -> M, send: (inout M, Action) throws -> Void,
                                          state: (M) -> State) -> PublicActionResult {
@@ -117,4 +131,26 @@ extension TLASpec {
             return action
         }
     }
+}
+
+/// A request for exactly one public dispatch. A nil target means no matching successor.
+@_documentation(visibility: internal)
+public struct FormalPublicActionContract: Sendable {
+    let name: String
+    let start: TLAStateProjection
+    let action: FormalActionCall
+    let target: TLAStateProjection?
+
+    static func unsupported(_ name: String, _ detail: String) -> CompilationDiagnostic {
+        .init(code: .unsupportedGeneratedValueShape, stage: .rendering, path: "Expect.\(name)",
+              expected: "a public action and outcome representable by the TLC interaction check",
+              actual: detail, nextSafeAction: "Use checkPublicActions() for a native-only result.")
+    }
+}
+
+public struct RenderedPublicActionCheck: Sendable {
+    public let name: String
+    public let bundle: TLAModuleBundle
+    public let invariant: String
+    public let postcondition: String
 }

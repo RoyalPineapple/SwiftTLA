@@ -1479,6 +1479,11 @@ extension NativeSwiftEmitter {
             let actionValue = ".\(api.swiftIdentifier)" + (actionArguments.isEmpty ? "" : "(\(actionArguments.joined(separator: ", ")))")
             candidateEnumeration.append("do {\n" + loops + "try visit(\(actionValue))\n" + closing + "}\n")
         }
+        let formalForwarder = model.hasPublicActionDeclarations ? """
+            try Self._formalCall(for: action)
+        }
+        fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
+        """ : ""
         let declarations = try nativeDeclarations("""
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) {
@@ -1498,6 +1503,7 @@ extension NativeSwiftEmitter {
             return found
         }
         public func formalCall(for action: Action) throws -> FormalActionCall {
+            \(formalForwarder)
             switch action {
                 \(formalCases.joined(separator: "\n"))
             }
@@ -1655,7 +1661,8 @@ extension NativeSwiftEmitter {
                     labels: api.bindings.filter(\.isPublic).map(\.swiftIdentifier))
             },
             configurationArguments: configurationArguments,
-            boundRoutes: scalarBoundRoutes(program: program, actions: model.api.actions))
+            boundRoutes: scalarBoundRoutes(program: program, actions: model.api.actions),
+            sharedFormalCall: model.hasPublicActionDeclarations)
         return declarations + domainDeclarations
     }
 
@@ -2334,7 +2341,7 @@ func verifyGeneratedActionRoutingOutput(
     _ declarations: [DeclSyntax], routes: [(name: String, id: Int, formalName: String)],
     allActions: [(name: String, id: Int, formalName: String, publicBindings: Int)],
     candidates candidatePlans: [(name: String, labels: [String])], configurationArguments: String,
-    boundRoutes: [ScalarBoundRoute] = []
+    boundRoutes: [ScalarBoundRoute] = [], sharedFormalCall: Bool = false
 ) throws {
     func invalid(_ path: String, _ expected: String) -> CompilationDiagnostic {
         CompilationDiagnostic(
@@ -2399,7 +2406,14 @@ func verifyGeneratedActionRoutingOutput(
         return "[\(values)]"
     }
     let dispatched = try cases(of: "_visitSuccessors")
-    let labeled = try cases(of: "formalCall")
+    if sharedFormalCall {
+        let forwarders = declarations.compactMap { $0.as(FunctionDeclSyntax.self) }.filter { $0.name.text == "formalCall" }
+        guard forwarders.count == 1, let body = forwarders[0].body,
+              Array(body.statements.tokens(viewMode: .sourceAccurate)).map(\.text) == tokens("try Self._formalCall(for: action)") else {
+            throw invalid("native.action.label", "public labels use the checked formal action projection")
+        }
+    }
+    let labeled = try cases(of: sharedFormalCall ? "_formalCall" : "formalCall")
     let expectedNames = Set(allActions.map { $0.name.filter { $0 != "`" } })
     guard Set(dispatched.keys) == expectedNames, Set(labeled.keys) == expectedNames else {
         throw invalid("native.action.routing", "exactly the compiled action cases")
