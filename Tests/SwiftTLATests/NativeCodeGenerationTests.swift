@@ -249,9 +249,20 @@ struct NativeCodeGenerationTests {
         let definitions = try #require(program.verifiedDefinitions[action.id])
         let first = try #require(definitions.first)
         let second = try #require(definitions.dropFirst().first)
+        let targets = try #require(compilation.orderedSequentialAssignmentTargets[action.id])
+        let sum = try #require(program.layout.variables.first { $0.declaration.name == "sum" })
+        #expect(!program.requiresOrderedIntOutput(action.id))
+        #expect(targets == [first.binder: number.id, second.binder: sum.id])
+
         let convertedRead = try #require(second.value.children.first)
         #expect(convertedRead.operation == .convert)
-        #expect(program.integerReadComputation(convertedRead)?.operation == .boundValue(first.binder))
+        let verifiedRead = try #require(program.integerReadComputation(convertedRead))
+        guard case .boundValue(let supplyingBinder) = verifiedRead.operation else {
+            Issue.record("The returned conversion did not read an earlier assignment")
+            return
+        }
+        #expect(supplyingBinder == first.binder)
+        #expect(targets[supplyingBinder] == number.id)
 
         // The earlier binding and the entry field both encode Number.one.
         // A valid value conversion must still read the right declaration.
@@ -287,6 +298,50 @@ struct NativeCodeGenerationTests {
         Attachment.record(Array(cfg.utf8), named: "\(name).cfg")
         let members = artifacts.swiftMembers.map(\.trimmedDescription).joined(separator: "\n\n")
         Attachment.record(Array(members.utf8), named: "\(name)NativeMembers.swift")
+
+        guard case .and(.guard_, let body) = action.body else {
+            Issue.record("The resolved assignment action lost its control guard")
+            return
+        }
+        let actionLayout = try #require(program.layout.actions.first { $0.id == action.id })
+        let counter = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
+        let destination = try #require(program.layout.controlLocations.first { $0.sourceName == "Done" })
+        let destinationValue = try CompiledValue.controlLocation(destination.id).rendered(using: program.layout)
+        let actual = try #require(OrderedRHSPhysicalAction.decode(in: artifacts.tla.renderedModuleSource,
+            action: actionLayout.renderedName, body: body, fields: [number, sum], counter: counter,
+            destination: destinationValue.description, program: program, assignmentTargets: targets,
+            verified: definitions))
+        let actualReads = try #require(actual.assignments.first { $0.binder == second.binder }?.rhsReads)
+        #expect(actualReads.contains(.tuple([.string("binding"), .int(supplyingBinder.ordinal), .int(1)])))
+
+        let model = try #require(specification.sourceAlgorithms.first).model
+        func withStepPrefix(_ statement: AlgorithmStatementModel) -> TLASpec {
+            let components = model.components.map { component in
+                guard case .step(let step) = component else { return component }
+                return .step(.init(label: step.label, statements: [statement] + step.statements,
+                    loopCondition: step.loopCondition))
+            }
+            var variant = specification
+            variant.sourceAlgorithms = [.init(model: .init(name: model.name, components: components))]
+            return variant
+        }
+        let skipped = withStepPrefix(.skip)
+        let (skippedWithRetention, _) = try skipped.compileRetainingSequentialControl(
+            retainingSequentialAssignmentTargets: true)
+        #expect(skippedWithRetention.identity == (try skipped.compile()).identity)
+        #expect(skippedWithRetention.orderedSequentialAssignmentTargets.isEmpty)
+
+        let rejected = withStepPrefix(.rejected(.invalidTarget))
+        let rejectedModel = try #require(rejected.sourceAlgorithms.first).model
+        let rejectedSchedule = rejectedModel.resolvingAtomicSteps(retainingScalarCopyRoutes: false,
+            retainingSequentialAssignmentTargets: true)
+        #expect(rejectedSchedule.assignmentTargets.isEmpty)
+        let rejection = try #require(rejected.sourceAlgorithms.first?.validate().first)
+            .compilationDiagnostic(algorithmName: model.name)
+        #expect(throws: rejection) { try rejected.compile() }
+        #expect(throws: rejection) {
+            try rejected.compileRetainingSequentialControl(retainingSequentialAssignmentTargets: true)
+        }
     }
 
     @Test("Implicit representation changes are explicit typed conversion nodes")

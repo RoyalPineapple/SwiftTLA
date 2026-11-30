@@ -123,6 +123,7 @@ package struct AlgorithmModel: Sendable {
         var usedBindings = authoredIdentifiers
         var nextBinding = 0
         let scalarRoots = orderedIntCopyRoots
+        let retainSequentialTargets = retainingSequentialAssignmentTargets && processes.isEmpty && procedures.isEmpty
         var scalarCopies: [String: StraightLineAssignmentCheck.ScalarCopyReceipt] = [:]
         var assignmentTargets: [String: [String: String]] = [:]
 
@@ -139,7 +140,12 @@ package struct AlgorithmModel: Sendable {
         func component(_ value: AlgorithmComponentModel) -> AlgorithmComponentModel {
             switch value {
             case .step(let step):
-                let record: ((String, String) -> Void)? = retainingSequentialAssignmentTargets && scalarRoots != nil
+                // A root-assignment block returns exactly the LETs announced by the scheduler.
+                let returnsAllScheduledBindings = retainSequentialTargets && step.loopCondition == nil && step.statements.allSatisfy {
+                    if case .set(.root, _) = $0 { return true }
+                    return false
+                }
+                let record: ((String, String) -> Void)? = returnsAllScheduledBindings
                     ? { name, target in assignmentTargets[step.label.name, default: [:]][name] = target }
                     : nil
                 if let scalarRoots, let plan = scheduleDirectScalarCopies(step.statements, roots: scalarRoots,
