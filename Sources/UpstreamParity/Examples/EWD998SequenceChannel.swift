@@ -73,8 +73,7 @@ package struct EWD998SequenceChannel: Sendable {
                 inbox[i][j].recordFields.contains("q")
             }.mapping { j in Pair<Int, Int>.literal(i, j) } }
             Constraint(nodes.allSatisfy { i in pending[i] < 3 && counter[i] <= 3 })
-            let typeOK = Invariant("TypeOK")
-            typeOK {
+            let typeOK = Invariant("TypeOK") {
                 active.keys == nodes && counter.keys == nodes && color.keys == nodes && inbox.keys == nodes
                 tokens.count == 1 && nodes.allSatisfy { i in colors.contains(color[i]) && IntRange(1, through: inbox[i].count).allSatisfy { j in
                     let m = inbox[i][j]

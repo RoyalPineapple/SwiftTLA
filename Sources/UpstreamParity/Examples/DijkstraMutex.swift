@@ -58,15 +58,20 @@ package struct DijkstraMutexModel: Sendable {
                 Set<Process>([.one, .two, .three]),
                 Set<Process>([.one, .two, .three, .four]),
             ]))
-            let MutualExclusion = Invariant()
-            let DeadlockFree = LeadsTo()
-            let StarvationFree = LeadsTo()
-            let DeadlockFreedom = LeadsTo()
+
+            let NonCriticalMayStutter = FairnessProfile(excluding: [Label.nonCritical])
             Algorithm("Mutex") { scope in
                 let b = scope.sharedVar(initial: Dictionary<Process, Bool>.mapping(over: Proc) { _ in true })
                 let c = scope.sharedVar(initial: Dictionary<Process, Bool>.mapping(over: Proc) { _ in true })
                 let k = scope.sharedVar(initiallyIn: Proc)
 
+                let MutualExclusion = Invariant {
+                    Proc.allSatisfy { first in
+                        Proc.allSatisfy { second in
+                            first == second || !(At(Label.critical, first) && At(Label.critical, second))
+                        }
+                    }
+                }
                 Each(Proc, fairness: .weak) { selfID, scope in
                     let temp = scope.localVar(initial: OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.first(.notAssigned)
                     )
@@ -143,32 +148,26 @@ package struct DijkstraMutexModel: Sendable {
                     Do(Label.li5) { c.set(c.updating(selfID, to: true)) }
                     Do(Label.li6) { b.set(b.updating(selfID, to: true)) }
                     Do(Label.nonCritical) { Goto(Label.li0) }
-                    DeadlockFree(
-                        At(Label.li0, selfID),
+                    LeadsTo("DeadlockFree",                         At(Label.li0, selfID),
                         Proc.contains { member in At(Label.critical, member) }
                     )
-                    StarvationFree(At(Label.li0, selfID), At(Label.critical, selfID))
-                    DeadlockFreedom(
+                    LeadsTo("StarvationFree", At(Label.li0, selfID), At(Label.critical, selfID))
+                    let DeadlockFreedom = LeadsTo("DeadlockFreedom",
                         !At(Label.li5, selfID) && !At(Label.li6, selfID) && !At(Label.nonCritical, selfID),
                         Proc.contains { member in At(Label.critical, member) }
                     )
+                    Validation("Safety4Processors") {
+                        Bind(Proc, to: Set<Process>([.one, .two, .three, .four]))
+                    }.checking(only: [MutualExclusion])
+                    Validation("Liveness3Processors") {
+                        Bind(Proc, to: Set<Process>([.one, .two, .three]))
+                    }.usingFairness(NonCriticalMayStutter).checking(only: [MutualExclusion, DeadlockFreedom])
                 }
 
-                MutualExclusion {
-                    Proc.allSatisfy { first in
-                        Proc.allSatisfy { second in
-                            first == second || !(At(Label.critical, first) && At(Label.critical, second))
-                        }
-                    }
-                }
+                MutualExclusion
+
             }
-            let NonCriticalMayStutter = FairnessProfile(excluding: [Label.nonCritical])
-            Validation("Safety4Processors") {
-                Bind(Proc, to: Set<Process>([.one, .two, .three, .four]))
-            }.checking(only: [MutualExclusion])
-            Validation("Liveness3Processors") {
-                Bind(Proc, to: Set<Process>([.one, .two, .three]))
-            }.usingFairness(NonCriticalMayStutter).checking(only: [MutualExclusion, DeadlockFreedom])
+
         }
     }
 }

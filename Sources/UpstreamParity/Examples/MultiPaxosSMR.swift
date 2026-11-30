@@ -74,8 +74,6 @@ package struct MultiPaxosSMRModel: Sendable {
             let noValue: Value = Value.first("nil")
             let commands = writes.union(reads)
             let slots = commands.count
-            let typeOK = Invariant("TypeOK")
-            let linearizability = Invariant("Linearizability")
             let validCommands = commands.mapping { c in Value.second(c) }.inserting(noValue)
             let validValues = writes.mapping { w in Value.second(w) }.inserting(noValue)
             let validLeaders = replicas.mapping { r in Value.second(r) }.inserting(noLeader)
@@ -242,7 +240,7 @@ package struct MultiPaxosSMRModel: Sendable {
                 }
                 let positions = IntRange(1, through: slots)
                 let ballotRange = IntRange(0, through: maxBallot)
-                typeOK {
+                Invariant("TypeOK") {
                     let validNodes = replicas.allSatisfy { r in
                         let n = node[r]
                         return validLeaders.contains(n.leader) && validValues.contains(n.kvalue)
@@ -287,7 +285,7 @@ package struct MultiPaxosSMRModel: Sendable {
                         && pendingValues.isSubset(of: commands) && observed.count <= 2 * slots && events.count == observed.count
                         && requested.count >= acknowledged.count && validEvents
                 }
-                linearizability {
+                Invariant("Linearizability") {
                     let orders = Sequences(of: commands, lengths: IntRange(slots, through: slots))
                     !terminated || orders.contains { order in
                         let covers = positions.mapping { j in order[j] } == commands

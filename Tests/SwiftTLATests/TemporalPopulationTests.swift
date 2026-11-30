@@ -12,8 +12,7 @@ struct TemporalPopulationTests {
             let value = scope.sharedVar(initial: 0)
             Do(Step.toggle) { value.set(1 - value) }
             let pairs = values.mapping { n in Pair<Int, Int>.literal(n, n + 1) }
-            let Responds = Temporal()
-            Responds(forEach: pairs) { pair in
+            Temporal("Responds", forEach: pairs) { pair in
                 .leadsTo(value == pair.first(), value == pair.second())
             }
         }

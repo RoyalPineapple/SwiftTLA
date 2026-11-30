@@ -42,17 +42,13 @@ package struct GlowingCleanModel: Sendable {
                 hybrid.set(0)
             }
 
-            let TypeOK = Invariant()
-            TypeOK {
+            let TypeOK = Invariant {
                 Set<String>(["Warm", "Hot", "TooHot"]).contains(tee)
                 primer >= 0 && dna >= 0 && template >= 0 && hybrid >= 0
             }
-            let primerPositive = Invariant()
-            primerPositive { primer >= 0 }
-            let preservationInvariant = Invariant()
-            preservationInvariant { total == PRIMER + 2 * DNA }
-            let preservationProperty = Temporal()
-            preservationProperty(.alwaysStep(on: total) { before, after in before == after })
+            let primerPositive = Invariant { primer >= 0 }
+            let preservationInvariant = Invariant { total == PRIMER + 2 * DNA }
+            Temporal("preservationProperty", .alwaysStep(on: total) { before, after in before == after })
 
             Validation("Upstream") {
                 Bind(DNA, to: 5)

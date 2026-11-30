@@ -165,16 +165,11 @@ package struct TuringPaxosModel: Sendable {
                 If(maxVBal[a] == -1, then: maxVal[a] == None,
                     else: votes[a].contains(Pair<Int, Atom>.literal(maxVBal[a], maxVal[a])))
             }
-            let Inv1 = Invariant()
-            Inv1 { typeOK }
-            let Inv2 = Invariant()
-            Inv2 { publishedMax }
-            let Inv3 = Invariant()
-            Inv3 { validPromises && safeProposals && consistentProposals }
-            let Inv4 = Invariant()
-            Inv4 { votingTypes && votesSafe && oneValuePerBallot }
-            let Inv = Invariant()
-            Inv { typeOK && consistentMax && validPromises && safeProposals && consistentProposals && acceptedProposals }
+            let Inv1 = Invariant { typeOK }
+            let Inv2 = Invariant { publishedMax }
+            let Inv3 = Invariant { validPromises && safeProposals && consistentProposals }
+            let Inv4 = Invariant { votingTypes && votesSafe && oneValuePerBallot }
+            let Inv = Invariant { typeOK && consistentMax && validPromises && safeProposals && consistentProposals && acceptedProposals }
             let voting = Instance(of: TuringVotingModel.self) {
                 Bind(\.MaxBallot, to: MaxBallot)
                 Bind(\.acceptors, projecting: acceptors)

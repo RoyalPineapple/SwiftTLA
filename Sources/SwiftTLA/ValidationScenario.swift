@@ -15,38 +15,6 @@ public protocol ModelProperty: Sendable {
     var reference: PropertyReference { get }
 }
 
-public struct InvariantHandle: ModelProperty {
-    public let reference: PropertyReference
-
-    package init(name: String, label: String? = nil) { reference = .init(name: name, displayLabel: label) }
-
-    public func callAsFunction(@InvariantBuilder _ body: () -> StateExpr) -> InvDecl {
-        .init(reference: reference, body: body())
-    }
-}
-
-public func Invariant(_ name: String) -> InvariantHandle {
-    .init(name: name)
-}
-
-public func Invariant(label: String? = nil, _name: String = "") -> InvariantHandle {
-    .init(name: _name, label: label)
-}
-
-public struct ReachableHandle: ModelProperty {
-    public let reference: PropertyReference
-
-    package init(name: String, label: String? = nil) { reference = .init(name: name, displayLabel: label) }
-
-    public func callAsFunction(@InvariantBuilder _ body: () -> StateExpr) -> ReachableDecl {
-        .init(reference: reference, body: body())
-    }
-}
-
-public func Reachable(label: String? = nil, _name: String = "") -> ReachableHandle {
-    .init(name: _name, label: label)
-}
-
 public enum ValidationExpectation: String, Sendable, Codable {
     case satisfied
     case violated

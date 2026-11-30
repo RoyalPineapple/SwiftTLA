@@ -78,8 +78,7 @@ package struct OrderedGraphChecker: Sendable {
             Do(Step.stop,when:pc == "Done") { Skip() }
             WeakFairnessNext()
             Eventually("Termination",pc == "Done")
-            let Live = Temporal()
-            Live(.conditional(!violations.isEmpty,then:.eventuallyAlways(witnesses.contains(counterexample)
+            Temporal("Live", .conditional(!violations.isEmpty,then:.eventuallyAlways(witnesses.contains(counterexample)
                 && (workers != 1 || witnesses.allSatisfy { path in counterexample.count <= path.count })),else:.always(true)))
             let abstract = Instance(of:AbstractGraphChecker.self) {
                 Bind(\.initials,to:initials); Bind(\.violations,to:violations); Bind(\.graph,to:graph)

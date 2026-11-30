@@ -79,8 +79,7 @@ package struct AlternatingBitModel: Sendable {
                 Map(\.sent, projecting: sent)
                 Map(\.receivedValue, projecting: receivedValue)
             }
-            let SentLeadsToRcvd = Temporal()
-            SentLeadsToRcvd(forEach: dataValues) { d in
+            Temporal("SentLeadsToRcvd", forEach: dataValues) { d in
                 .leadsTo(sent == d && senderBit != acknowledgedBit, receivedValue == d)
             }
             Validation("Upstream") {

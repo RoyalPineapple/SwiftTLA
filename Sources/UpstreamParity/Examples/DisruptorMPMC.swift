@@ -98,14 +98,12 @@ package struct DisruptorMPMCModel: Sendable {
             WeakFairness(each: beginRead)
             WeakFairness(each: endRead)
             Constraint(nextSequence <= maxPublished)
-            let NoDataRaces = Invariant()
-            NoDataRaces {
+            let NoDataRaces = Invariant {
                 indices.allSatisfy { i in
                     (ringBuffer.readers[i].isEmpty || ringBuffer.writers[i].isEmpty) && ringBuffer.writers[i].count <= 1
                 }
             }
-            let TypeOk = Invariant()
-            TypeOk {
+            let TypeOk = Invariant {
                 ringBuffer.slots.keys == indices && ringBuffer.readers.keys == indices && ringBuffer.writers.keys == indices
                 indices.allSatisfy { i in
                     (ringBuffer.slots[i] == Slot.second(emptySlot) || Int.all.contains(ringBuffer.slots[i].assuming(Int.self))) &&
@@ -132,8 +130,7 @@ package struct DisruptorMPMCModel: Sendable {
                         && FormalCall(as: Bool.self, "IsPublished", claimedSequence[writer])
                 }
             }
-            let Liveliness = Temporal()
-            Liveliness(forEach: subjects) { pair in
+            Temporal("Liveliness", forEach: subjects) { pair in
                 .eventuallyAlways(pair.sequence > availableSequence || (consumed[pair.reader].count >= pair.sequence + 1 &&
                     consumed[pair.reader][pair.sequence + 1] == pair.sequence))
             }

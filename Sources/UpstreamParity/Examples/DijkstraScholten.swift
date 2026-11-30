@@ -86,28 +86,23 @@ package struct DijkstraScholtenModel: Sendable {
             Constraint(edges.allSatisfy { e in
                 msgs[e] < maxCounter && acks[e] < maxCounter && sentUnacked[e] < maxCounter && rcvdUnacked[e] < maxCounter
             })
-            let typeOK = Invariant("TypeOK")
-            typeOK {
+            let typeOK = Invariant("TypeOK") {
                 active.keys == nodes && upEdge.keys == others && msgs.keys == edges && acks.keys == edges
                 sentUnacked.keys == edges && rcvdUnacked.keys == edges
                 edges.allSatisfy { e in msgs[e] >= 0 && acks[e] >= 0 && sentUnacked[e] >= 0 && rcvdUnacked[e] >= 0 }
                 others.allSatisfy { p in upEdge[p].isEmpty || (edges.contains(upEdge[p]) && upEdge[p].at(2) == p) }
             }
-            let counters = Invariant("CountersConsistent")
-            counters { edges.allSatisfy { e in sentUnacked[e] == rcvdUnacked[e] + acks[e] + msgs[e] } }
+            let counters = Invariant("CountersConsistent") { edges.allSatisfy { e in sentUnacked[e] == rcvdUnacked[e] + acks[e] + msgs[e] } }
             let attached = others.filter { p in !upEdge[p].isEmpty }
-            let tree = Invariant("TreeWithRoot")
-            tree {
+            let tree = Invariant("TreeWithRoot") {
                 attached.allSatisfy { p in !FormalCall(as: Bool.self, "Neutral", p) && (upEdge[p].at(1) == leader || attached.contains(upEdge[p].at(1))) }
                 // Each attached node has one parent. Every nonempty subset needs a parent outside it to reach the root.
                 Subsets(of: attached).allSatisfy { subset in subset.isEmpty || subset.contains { p in !subset.contains(upEdge[p].at(1)) } }
             }
             let rootIdle = FormalCall(as: Bool.self, "Neutral", leader)
-            let safe = Invariant("DT1Inv")
-            safe { !rootIdle || others.allSatisfy { p in FormalCall(as: Bool.self, "Neutral", p) } }
+            let safe = Invariant("DT1Inv") { !rootIdle || others.allSatisfy { p in FormalCall(as: Bool.self, "Neutral", p) } }
             let done = nodes.allSatisfy { p in !active[p] } && edges.allSatisfy { e in msgs[e] == 0 }
-            let DT2 = LeadsTo()
-            DT2(done, rootIdle)
+            let DT2 = LeadsTo(done, rootIdle)
             Validation("Counters") {
                 Bind(nodes, to: Set<Node>([.leader, .p1, .p2, .p3]))
                 Bind(leader, to: Node.leader)

@@ -63,8 +63,7 @@ struct LaterTraceSafetySimulationModel {
                     Assign(value, to: If(value == 2, then: choice, else: -1))
                 }
             }
-            let NonNegative = Invariant()
-            NonNegative { value >= 0 && scope.checkingLevel <= 3 }
+            let NonNegative = Invariant { value >= 0 && scope.checkingLevel <= 3 }
             let sampled = Validation {}.checking(only: [NonNegative])
                 .checkingDeadlock(false).simulating(traces: 2, maximumDepth: 2)
             sampled
@@ -89,8 +88,7 @@ struct SampledTemporalViolationModel {
         #spec("SampledTemporalViolation") { scope in
             let value = scope.sharedVar(initial: 0)
             Do(Step.advance, when: value < 2) { Assign(value, to: value + 1) }
-            let EventuallyThree = Temporal()
-            EventuallyThree(.eventually(value == 3))
+            let EventuallyThree = Temporal(.eventually(value == 3))
             let sampled = Validation {}.checking(only: [EventuallyThree])
                 .checkingDeadlock(false).simulating(traces: 1, maximumDepth: 2)
                 .expect(EventuallyThree, .violated)
@@ -107,8 +105,7 @@ struct SampledTemporalNonproofModel {
         #spec("SampledTemporalNonproof") { scope in
             let value = scope.sharedVar(initial: 0)
             Do(Step.advance, when: value == 0) { Assign(value, to: 1) }
-            let EventuallyZero = Temporal()
-            EventuallyZero(.eventually(value == 0))
+            let EventuallyZero = Temporal(.eventually(value == 0))
             let sampled = Validation {}.checking(only: [EventuallyZero])
                 .checkingDeadlock(false).simulating(traces: 1, maximumDepth: 1)
             sampled
@@ -129,8 +126,7 @@ struct SampledFairTemporalModel {
             stay
             WeakFairness(advance)
             Constraint(value == 0)
-            let EventuallyOne = Temporal()
-            EventuallyOne(.eventually(value == 1))
+            let EventuallyOne = Temporal(.eventually(value == 1))
             let sampled = Validation {}.checking(only: [EventuallyOne])
                 .checkingDeadlock(false).simulating(traces: 1, maximumDepth: 1)
             sampled
@@ -148,8 +144,7 @@ struct SampledFairTemporalViolationModel {
             let advance = Do(Step.advance, when: value == 0) { Assign(value, to: 1) }
             advance
             WeakFairness(advance)
-            let EventuallyTwo = Temporal()
-            EventuallyTwo(.eventually(value == 2))
+            let EventuallyTwo = Temporal(.eventually(value == 2))
             let sampled = Validation {}.checking(only: [EventuallyTwo])
                 .checkingDeadlock(false).simulating(traces: 1, maximumDepth: 1)
                 .expect(EventuallyTwo, .violated)

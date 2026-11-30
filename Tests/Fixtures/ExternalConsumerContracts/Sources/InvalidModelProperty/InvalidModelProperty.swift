@@ -6,8 +6,7 @@ struct First {
     static var spec: TLASpec {
         #spec("First") { scope in
             let count = scope.sharedVar(_name: "count", initial: 0)
-            let Safe = Invariant()
-            Safe { count == 0 }
+            Invariant("Safe") { count == 0 }
         }
     }
 }
@@ -17,8 +16,7 @@ struct Second {
     static var spec: TLASpec {
         #spec("Second") { scope in
             let count = scope.sharedVar(_name: "count", initial: 0)
-            let Safe = Invariant()
-            Safe { count == 0 }
+            Invariant("Safe") { count == 0 }
         }
     }
 }
@@ -27,22 +25,17 @@ let foreignProperty: First.Property = Second.Property.Safe
 let stringProperty: First.Property = "Safe"
 let missingProperty: First.Property = .Missing
 
-let unary = Eventually()
-let binary = LeadsTo()
-let excessArguments = unary(true, false)
-let missingArgument = binary(true)
-let wrongPredicate = unary(1)
-let undefinedProperty = TLASpec("Undefined") { unary }
+let excessArguments = Eventually("TooMany", true, false)
+let missingArgument = LeadsTo("TooFew", true)
+let wrongPredicate = Eventually("WrongType", 1)
+let undefinedProperty = Eventually()
 
-let goal = Reachable()
-let wrongReachabilityPredicate = goal { 1 }
-let undefinedReachability = TLASpec("Undefined") { goal }
+let wrongReachabilityPredicate = Reachable("WrongType") { 1 }
+let undefinedReachability = Reachable()
 
 let invalidLabels = #spec("InvalidLabels") {
-    let empty = Invariant(label: "")
-    let interpolated = Reachable(label: "Goal \(1)")
-    empty { true }
-    interpolated { true }
+    Invariant("empty", label: "") { true }
+    Reachable("interpolated", label: "Goal \(1)") { true }
 }
 
 let invalidRefinementLabels = #spec("InvalidRefinementLabels") {
@@ -54,9 +47,8 @@ let invalidRefinementLabels = #spec("InvalidRefinementLabels") {
     interpolated
 }
 
-let composed = Temporal()
-let undefinedComposedProperty = TLASpec("Undefined") { composed }
-let wrongConditionalGuard = composed(.conditional(1, then: .always(true), else: .always(false)))
-let wrongConditionalBranch = composed(.conditional(true, then: .eventually(1), else: .always(false)))
-let wrongComposedArity = composed(.always(true), .always(false))
-let rawComposedPredicate = composed(TemporalCondition<StateExpr>.always(.bool(true)))
+let undefinedComposedProperty = Temporal()
+let wrongConditionalGuard = Temporal("Invalid", .conditional(1, then: .always(true), else: .always(false)))
+let wrongConditionalBranch = Temporal("Invalid", .conditional(true, then: .eventually(1), else: .always(false)))
+let wrongComposedArity = Temporal("Invalid", .always(true), .always(false))
+let rawComposedPredicate = Temporal("Invalid", TemporalCondition<StateExpr>.always(.bool(true)))

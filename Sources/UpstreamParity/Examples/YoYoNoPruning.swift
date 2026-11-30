@@ -134,8 +134,7 @@ package struct YoYoNoPruningModel: Sendable {
                 } }
             }
             let sources = nodes.filter { n in incoming[n].isEmpty }
-            let NoNewSource = Temporal()
-            NoNewSource(.alwaysStep(on: sources) { before, after in after.isSubset(of: before) })
+            Temporal("NoNewSource", .alwaysStep(on: sources) { before, after in after.isSubset(of: before) })
             let stable = sources == Set<Int>([1]) && nodes.allSatisfy { n in
                 mailbox[n].allSatisfy { msg in If(msg.recordFields.contains("val"),
                     then: msg.assuming(Down.self).val == 1, else: msg.assuming(Up.self).reply == "yes") }

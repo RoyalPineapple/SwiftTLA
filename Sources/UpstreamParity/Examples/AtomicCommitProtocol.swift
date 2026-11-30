@@ -154,8 +154,7 @@ package struct AtomicCommitProtocolModel: Sendable {
             WeakFairness(eachOf: [sendVote, abortAfterNoVote, abortIfCoordinatorFailedBeforeRequest, applyCoordinatorDecision])
             WeakFairness(anyOf: [decideFromVotes, requestVote, recordVote, abortOnMissingVoteFromFailedParticipant, sendDecisionToParticipant])
 
-            let typeInvariant = Invariant("TypeInv")
-            typeInvariant {
+            let typeInvariant = Invariant("TypeInv") {
                 participant.keys == participants.assuming(Set<Member>.self)
                 participants.allSatisfy { member in
                     SetExpr<Vote>.literal(yes, no).contains(participant[member].vote)

@@ -444,9 +444,10 @@ public struct InitialStatesDecl: SpecComponent {
 
 /// Selects a declared invariant as the model's initial-state predicate.
 /// Variable domains must enumerate every value the predicate permits.
-public func InitialStates(satisfying invariant: InvariantHandle) -> InitialStatesDecl {
+public func InitialStates(satisfying invariant: InvDecl) -> InitialStatesDecl {
   .init(invariant: invariant.reference)
 }
+
 public struct ReachableDecl: ModelProperty, SpecComponent {
   public let reference: PropertyReference
   public let name: String
@@ -464,10 +465,12 @@ public struct TemporalDecl: ModelProperty, SpecComponent {
   public let reference: PropertyReference
   public let name: String
   public let expr: TemporalCondition<StateExpr>
+  package let bindings: [ActionBinding]
   package init(_ name: String, _ expr: TemporalCondition<StateExpr>) {
     self.init(reference: .init(name: name), expr: expr)
   }
-  package init(reference: PropertyReference, expr: TemporalCondition<StateExpr>) {
+  package init(reference: PropertyReference, expr: TemporalCondition<StateExpr>, bindings: [ActionBinding] = []) {
+    self.bindings = bindings
     self.reference = reference
     self.name = reference.name
     self.expr = expr
@@ -737,7 +740,6 @@ public enum SpecBuilder {
   public static func buildExpression(_ expr: ReachableDecl) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: ValidationDeclaration) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: FairnessProfileDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: QuantifiedTemporalDeclaration) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: TemporalDecl) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: FairnessDecl) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: ConstantDecl) -> [SpecComponent] { [expr] }
@@ -909,26 +911,41 @@ public func Action(
   )
 }
 /// Inside `#spec`, an immutable binding supplies the omitted property name.
-public func Invariant(_ name: String = "", @InvariantBuilder _ body: () -> StateExpr) -> InvDecl {
-  InvDecl(name, body())
+public func Invariant(_ name: String = "", label: String? = nil, @InvariantBuilder _ body: () -> StateExpr) -> InvDecl {
+  .init(reference: .init(name: name, displayLabel: label), body: body())
 }
-public func Reachable(_ name: String, @InvariantBuilder _ body: () -> StateExpr) -> ReachableDecl {
-  ReachableDecl(name, body())
+public func Reachable(_ name: String = "", label: String? = nil, @InvariantBuilder _ body: () -> StateExpr) -> ReachableDecl {
+  .init(reference: .init(name: name, displayLabel: label), body: body())
 }
-public func LeadsTo(_ name: String, _ from: some TypedExpression<Bool>, _ to: some TypedExpression<Bool>) -> TemporalDecl {
-  TemporalDecl(name, .leadsTo(from.stateExpr, to.stateExpr))
+public func LeadsTo(label: String? = nil, _ from: some TypedExpression<Bool>, _ to: some TypedExpression<Bool>) -> TemporalDecl {
+  LeadsTo("", label: label, from, to)
 }
-public func Eventually(_ name: String, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
-  TemporalDecl(name, .eventually(expr.stateExpr))
+public func LeadsTo(_ name: String, label: String? = nil, _ from: some TypedExpression<Bool>, _ to: some TypedExpression<Bool>) -> TemporalDecl {
+  TemporalDecl(reference: .init(name: name, displayLabel: label), expr: .leadsTo(from.stateExpr, to.stateExpr))
 }
-public func Always(_ name: String, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
-  TemporalDecl(name, .always(expr.stateExpr))
+public func Eventually(label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  Eventually("", label: label, expr)
 }
-public func AlwaysEventually(_ name: String, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
-  TemporalDecl(name, .alwaysEventually(expr.stateExpr))
+public func Eventually(_ name: String, label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  TemporalDecl(reference: .init(name: name, displayLabel: label), expr: .eventually(expr.stateExpr))
 }
-public func EventuallyAlways(_ name: String, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
-  TemporalDecl(name, .eventuallyAlways(expr.stateExpr))
+public func Always(label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  Always("", label: label, expr)
+}
+public func Always(_ name: String, label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  TemporalDecl(reference: .init(name: name, displayLabel: label), expr: .always(expr.stateExpr))
+}
+public func AlwaysEventually(label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  AlwaysEventually("", label: label, expr)
+}
+public func AlwaysEventually(_ name: String, label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  TemporalDecl(reference: .init(name: name, displayLabel: label), expr: .alwaysEventually(expr.stateExpr))
+}
+public func EventuallyAlways(label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  EventuallyAlways("", label: label, expr)
+}
+public func EventuallyAlways(_ name: String, label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  TemporalDecl(reference: .init(name: name, displayLabel: label), expr: .eventuallyAlways(expr.stateExpr))
 }
 public func WeakFairness(_ action: ActionDecl) -> FairnessDecl {
   FairnessDecl(.weakFairness(action.name))

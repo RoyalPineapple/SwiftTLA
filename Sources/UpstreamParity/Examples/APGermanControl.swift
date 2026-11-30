@@ -91,9 +91,7 @@ package struct APGermanControlModel: Sendable {
                 chan2[i].set("Empty")
             }
 
-            let TypeOK = Invariant()
-            let Coherence = Invariant()
-            TypeOK {
+            let TypeOK = Invariant {
                 Functions(from: nodes, to: Set<String>(["I", "S", "E"])).contains(cache)
                 Functions(from: nodes, to: Set<String>(["Empty", "ReqS", "ReqE"])).contains(chan1)
                 Functions(from: nodes, to: Set<String>(["Empty", "Inv", "GntS", "GntE"])).contains(chan2)
@@ -103,7 +101,7 @@ package struct APGermanControlModel: Sendable {
                 Set<String>(["Empty", "ReqS", "ReqE"]).contains(curCmd)
                 nodes.contains(curPtr) || curPtr == noNode
             }
-            Coherence {
+            let Coherence = Invariant {
                 nodes.allSatisfy { i in nodes.allSatisfy { j in
                     i == j || ((cache[i] != "E" || cache[j] == "I") &&
                             (cache[i] != "S" || cache[j] == "I" || cache[j] == "S"))

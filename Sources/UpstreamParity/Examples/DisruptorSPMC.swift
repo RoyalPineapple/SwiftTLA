@@ -109,8 +109,7 @@ package struct DisruptorSPMCModel: Sendable {
             let subjects = readers.flatMapping { r in IntRange(0, through: maxPublished - 1).mapping { i in
                 ReadPosition.expression(reader: r, sequence: i)
             } }
-            let Liveliness = Temporal()
-            Liveliness(forEach: subjects) { pair in
+            Temporal("Liveliness", forEach: subjects) { pair in
                 .eventuallyAlways(pair.sequence > published || (consumed[pair.reader].count >= pair.sequence + 1 &&
                     consumed[pair.reader][pair.sequence + 1] == pair.sequence))
             }

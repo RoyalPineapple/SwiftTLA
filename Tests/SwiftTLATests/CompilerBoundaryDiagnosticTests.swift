@@ -733,8 +733,7 @@ struct CompilerBoundaryDiagnosticTests {
                     let value = scope.sharedVar(initial: 0)
                     let members = Symmetry(Set(Member.all))
                     members
-                    let progress = Eventually()
-                    progress(value == 1)
+                    Eventually("progress", value == 1)
                     let check = Validation {}.usingSymmetry(members)
                     check
                 }

@@ -416,6 +416,10 @@ extension Var {
 
 public struct AlgorithmElement: Sendable {
     fileprivate let model: AlgorithmComponentModel
+    fileprivate var processInitialStates: [InitialStatesDecl] = []
+    fileprivate var processValidations: [ValidationDeclaration] = []
+    fileprivate var validation: ValidationDeclaration?
+    fileprivate var initialStates: InitialStatesDecl?
 }
 
 public struct AtomicStep: SpecComponent {
@@ -734,8 +738,16 @@ public enum AlgorithmBuilder {
         [AlgorithmElement(model: .reachable(.init(name: component.name, body: component.body, reference: component.reference)))]
     }
 
+    public static func buildExpression(_ component: ValidationDeclaration) -> [AlgorithmElement] {
+        [.init(model: .invalidPlacement(.nestedCheckSelection), validation: component)]
+    }
+
+    public static func buildExpression(_ component: InitialStatesDecl) -> [AlgorithmElement] {
+        [.init(model: .invalidPlacement(.nestedCheckSelection), initialStates: component)]
+    }
+
     public static func buildExpression(_ component: TemporalDecl) -> [AlgorithmElement] {
-        [AlgorithmElement(model: .temporal(.init(name: component.name, expr: component.expr, bindings: [], reference: component.reference)))]
+        [AlgorithmElement(model: .temporal(.init(name: component.name, expr: component.expr, bindings: component.bindings, reference: component.reference)))]
     }
 
     public static func buildExpression(_ component: FairnessDecl) -> [AlgorithmElement] {
@@ -801,6 +813,8 @@ public enum DoBuilder {
 
 public struct Algorithm: Sendable, SpecComponent {
     package let model: AlgorithmModel
+    package private(set) var validations: [ValidationDeclaration] = []
+    package private(set) var initialSelections: [InitialStatesDecl] = []
 
     public init(
         label: String? = nil,
@@ -844,8 +858,7 @@ public struct Algorithm: Sendable, SpecComponent {
         fairness: SequentialAlgorithmFairness = .none,
         @AlgorithmBuilder _ body: () -> [AlgorithmElement]
     ) {
-        model = AlgorithmModel(name: name, displayLabel: label,
-            sequentialFairness: fairness, components: body().map(\.model))
+        self.init(name: name, label: label, fairness: fairness, elements: body())
     }
 
     public init(
@@ -855,13 +868,20 @@ public struct Algorithm: Sendable, SpecComponent {
         @AlgorithmBuilder scoped body: (AlgorithmScope) -> [AlgorithmElement]
     ) {
         let scope = AlgorithmScope()
-        let components = body(scope)
-        model = AlgorithmModel(
-            name: name,
-            displayLabel: label,
-            sequentialFairness: fairness,
-            components: scope.declarations.map(\.model) + components.map(\.model)
-        )
+        let bodyElements = body(scope)
+        self.init(name: name, label: label, fairness: fairness, elements: scope.declarations + bodyElements)
+    }
+
+    private init(name: String, label: String?, fairness: SequentialAlgorithmFairness, elements: [AlgorithmElement]) {
+        var components: [AlgorithmComponentModel] = []
+        for element in elements {
+            validations.append(contentsOf: element.processValidations)
+            initialSelections.append(contentsOf: element.processInitialStates)
+            if let validation = element.validation { validations.append(validation) }
+            else if let initial = element.initialStates { initialSelections.append(initial) }
+            else { components.append(element.model) }
+        }
+        model = .init(name: name, displayLabel: label, sequentialFairness: fairness, components: components)
     }
 
     package init(model: AlgorithmModel) {
@@ -880,19 +900,27 @@ public struct Algorithm: Sendable, SpecComponent {
     }
 }
 
+private func processElement(
+    _ elements: [AlgorithmElement],
+    make: ([AlgorithmComponentModel]) -> AlgorithmProcessModel
+) -> AlgorithmElement {
+    let model = make(elements.compactMap { $0.validation == nil && $0.initialStates == nil ? $0.model : nil })
+    return .init(model: .process(model), processInitialStates: elements.compactMap(\.initialStates), processValidations: elements.compactMap(\.validation))
+}
+
 /// Declares one independently scheduled process identified by a literal or model parameter.
 public func Process<ID: TLAValueType>(
     id: some TypedExpression<ID>,
     fairness: ProcessFairness = .none,
     @AlgorithmBuilder _ body: () -> [AlgorithmElement]
 ) -> AlgorithmElement {
-    AlgorithmElement(model: .process(.init(
+    processElement(body()) { components in .init(
         typeName: swiftSurfaceTypeName(for: ID.self),
         population: .fixed(id.stateExpr),
         fairness: fairness.model,
-        components: body().map(\.model),
+        components: components,
         fairnessExcludedLabels: fairness.excludedLabels
-    )))
+    ) }
 }
 
 /// Declares one independently scheduled process for every member of `domain`.
@@ -921,13 +949,13 @@ public func Each<Domain: FormalSetValue>(
     let scope = ProcessScope()
     let identifier = ProcessIdentifier<Domain.Element>(expression: .currentProcess)
     let components = body(identifier, scope)
-    return AlgorithmElement(model: .process(.init(
+    return processElement(scope.declarations + components) { models in .init(
         typeName: swiftSurfaceTypeName(for: Domain.Element.self),
         population: .family(domain.stateExpr),
         fairness: fairness.model,
-        components: scope.declarations.map(\.model) + components.map(\.model),
+        components: models,
         fairnessExcludedLabels: fairness.excludedLabels
-    )))
+    ) }
 }
 
 public func Each<Name: CaseIterable & RawRepresentable & Sendable, Domain: FormalSetValue>(
@@ -939,14 +967,14 @@ public func Each<Name: CaseIterable & RawRepresentable & Sendable, Domain: Forma
     let scope = ProcessScope()
     let identifier = ProcessIdentifier<Domain.Element>(expression: .currentProcess)
     let components = body(identifier, scope)
-    return AlgorithmElement(model: .process(.init(
+    return processElement(scope.declarations + components) { models in .init(
         typeName: swiftSurfaceTypeName(for: Domain.Element.self),
         name: name.rawValue,
         population: .family(domain.stateExpr),
         fairness: fairness.model,
-        components: scope.declarations.map(\.model) + components.map(\.model),
+        components: models,
         fairnessExcludedLabels: fairness.excludedLabels
-    )))
+    ) }
 }
 
 private func process<Domain: FormalSetValue>(
@@ -956,18 +984,11 @@ private func process<Domain: FormalSetValue>(
     @AlgorithmBuilder _ body: (ProcessIdentifier<Domain.Element>) -> [AlgorithmElement]
 ) -> AlgorithmElement {
     let identifier = ProcessIdentifier<Domain.Element>(expression: .currentProcess)
-    return AlgorithmElement(
-        model: .process(
-            AlgorithmProcessModel(
-                typeName: swiftSurfaceTypeName(for: Domain.Element.self),
-                name: name,
-                population: .family(domain.stateExpr),
-                fairness: fairness.model,
-                components: body(identifier).map(\.model),
-                fairnessExcludedLabels: fairness.excludedLabels
-            )
-        )
-    )
+    return processElement(body(identifier)) { models in
+        .init(typeName: swiftSurfaceTypeName(for: Domain.Element.self), name: name,
+            population: .family(domain.stateExpr), fairness: fairness.model,
+            components: models, fairnessExcludedLabels: fairness.excludedLabels)
+    }
 }
 
 /// Defines one labeled atomic step, independent at specification scope or scheduled inside an algorithm.

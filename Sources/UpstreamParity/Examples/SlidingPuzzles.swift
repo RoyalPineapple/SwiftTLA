@@ -57,8 +57,7 @@ package struct SlidingPuzzlesModel: Sendable {
             let exit = positions.filter { square in
                 square.first() >= 1 && square.first() <= 2 && square.second() >= 3
             }
-            let goal = Invariant("KlotskiGoal")
-            goal { !board.contains(exit) }
+            let goal = Invariant("KlotskiGoal") { !board.contains(exit) }
             Validation("Upstream") {}.behavior(.initialAndNext).expect(goal, .violated)
         }
     }

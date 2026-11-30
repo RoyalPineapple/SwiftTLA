@@ -61,8 +61,7 @@ package struct GuerraouiAtomicCommitModel: Sendable {
             WeakFairnessNext(preserving: crashed)
             let counts = IntRange(0, through: N)
             let phases = Set<String>(["YES", "NO", "SENT", "ABORT", "COMMIT", "BYZ"])
-            let TypeOK = Invariant()
-            TypeOK {
+            let TypeOK = Invariant {
                 counts.contains(nSntYes) && counts.contains(nSntNo) && counts.contains(nSntYesF) && counts.contains(nSntNoF)
                 Functions(from: processes, to: IntRange(0, through: nSntYes + nSntYesF)).contains(nRcvdYes)
                 Functions(from: processes, to: IntRange(0, through: nSntNo + nSntNoF)).contains(nRcvdNo)
@@ -71,16 +70,12 @@ package struct GuerraouiAtomicCommitModel: Sendable {
             }
             let committed = processes.contains { p in pc[p] == "COMMIT" }
             let aborted = processes.contains { p in pc[p] == "ABORT" }
-            let AgrrLtl = Temporal()
-            AgrrLtl(.always(!(committed && aborted)))
-            let AbortValidityLtl = Temporal()
-            AbortValidityLtl(.conditional(processes.contains { p in pc[p] == "NO" }, then: .always(!committed), else: .always(true)))
-            let CommitValidityLtl = Temporal()
-            CommitValidityLtl(.conditional(processes.allSatisfy { p in pc[p] == "YES" && !someFail[p] },
+            Always("AgrrLtl", !(committed && aborted))
+            Temporal("AbortValidityLtl", .conditional(processes.contains { p in pc[p] == "NO" }, then: .always(!committed), else: .always(true)))
+            Temporal("CommitValidityLtl", .conditional(processes.allSatisfy { p in pc[p] == "YES" && !someFail[p] },
                 then: .always(!aborted), else: .always(true)))
             // ([] healthy) => (<> decided) is equivalent to <> (!healthy || decided).
-            let TerminationLtl = Temporal()
-            TerminationLtl(.eventually(processes.contains { p in pc[p] == "BYZ" || someFail[p] }
+            Temporal("TerminationLtl", .eventually(processes.contains { p in pc[p] == "BYZ" || someFail[p] }
                 || processes.allSatisfy { p in pc[p] == "COMMIT" || pc[p] == "ABORT" }))
 
             Validation("Upstream") { Bind(N, to: 3) }

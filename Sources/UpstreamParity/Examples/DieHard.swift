@@ -46,8 +46,7 @@ package struct DieHardModel: Sendable {
                 (0...5).contains(big)
                 (0...3).contains(small)
             }
-            let notSolved = Invariant("NotSolved")
-            notSolved { big != 4 }
+            let notSolved = Invariant("NotSolved") { big != 4 }
             Validation("Upstream") {}.expect(notSolved, .violated)
         }
     }

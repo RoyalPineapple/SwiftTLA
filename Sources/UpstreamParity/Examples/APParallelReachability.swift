@@ -19,7 +19,6 @@ package struct APParallelReachabilityModel: Sendable {
             let root = model.parameter(tlaName: "Root", as: String.self, in: nodeValues)
             let successors = Dictionary<String, Set<String>>.mapping(over: nodes) { node in nodes.removing(node) }
             Assume(nodes.contains(root) && !workers.isEmpty)
-            let invariant = Invariant("Inv")
             Algorithm("ParallelReachability") { scope in
                 let marked = scope.sharedVar(initial: Set<String>())
                 let frontier = scope.sharedVar(tlaName: "vroot", initial: Set<String>().inserting(root))
@@ -52,7 +51,7 @@ package struct APParallelReachabilityModel: Sendable {
                         }
                     }
                 }
-                invariant {
+                Invariant("Inv") {
                     marked.isSubset(of: nodes) && frontier.isSubset(of: nodes)
                     Functions(from: workers, to: nodes).contains(current)
                     pending.keys == workers && workers.allSatisfy { w in pending[w].isSubset(of: nodes) }

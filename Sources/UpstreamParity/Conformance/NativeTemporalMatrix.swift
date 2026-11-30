@@ -14,18 +14,12 @@ private struct UnfairTemporalMatrix {
       Do(Step.C, when: x == 1) { Assign(x, to: 0) }
       Do(Step.Stay, when: x == 2) { Assign(x, to: 2) }
 
-      let AlwaysP = Always()
-      let EventuallyP = Eventually()
-      let AlwaysEventuallyP = AlwaysEventually()
-      let EventuallyAlwaysP = EventuallyAlways()
-      let LeadsToPQ = LeadsTo()
-      let LeavesZero = LeadsTo()
-      AlwaysP(x == 2)
-      EventuallyP(x == 2)
-      AlwaysEventuallyP(x == 2)
-      EventuallyAlwaysP(x == 2)
-      LeadsToPQ(x == 2, x == 1)
-      LeavesZero(x == 0, x != 0)
+      Always("AlwaysP", x == 2)
+      Eventually("EventuallyP", x == 2)
+      AlwaysEventually("AlwaysEventuallyP", x == 2)
+      EventuallyAlways("EventuallyAlwaysP", x == 2)
+      LeadsTo("LeadsToPQ", x == 2, x == 1)
+      LeadsTo("LeavesZero", x == 0, x != 0)
     }
   }
 }
@@ -43,18 +37,12 @@ private struct WeaklyFairTemporalMatrix {
       Do(Step.C, when: x == 1) { Assign(x, to: 0) }
       Do(Step.Stay, when: x == 2) { Assign(x, to: 2) }
       WeakFairness(a)
-      let AlwaysP = Always()
-      let EventuallyP = Eventually()
-      let AlwaysEventuallyP = AlwaysEventually()
-      let EventuallyAlwaysP = EventuallyAlways()
-      let LeadsToPQ = LeadsTo()
-      let LeavesZero = LeadsTo()
-      AlwaysP(x == 2)
-      EventuallyP(x == 2)
-      AlwaysEventuallyP(x == 2)
-      EventuallyAlwaysP(x == 2)
-      LeadsToPQ(x == 2, x == 1)
-      LeavesZero(x == 0, x != 0)
+      Always("AlwaysP", x == 2)
+      Eventually("EventuallyP", x == 2)
+      AlwaysEventually("AlwaysEventuallyP", x == 2)
+      EventuallyAlways("EventuallyAlwaysP", x == 2)
+      LeadsTo("LeadsToPQ", x == 2, x == 1)
+      LeadsTo("LeavesZero", x == 0, x != 0)
     }
   }
 }
@@ -72,18 +60,12 @@ private struct StronglyFairTemporalMatrix {
       Do(Step.C, when: x == 1) { Assign(x, to: 0) }
       Do(Step.Stay, when: x == 2) { Assign(x, to: 2) }
       StrongFairness(a)
-      let AlwaysP = Always()
-      let EventuallyP = Eventually()
-      let AlwaysEventuallyP = AlwaysEventually()
-      let EventuallyAlwaysP = EventuallyAlways()
-      let LeadsToPQ = LeadsTo()
-      let LeavesZero = LeadsTo()
-      AlwaysP(x == 2)
-      EventuallyP(x == 2)
-      AlwaysEventuallyP(x == 2)
-      EventuallyAlwaysP(x == 2)
-      LeadsToPQ(x == 2, x == 1)
-      LeavesZero(x == 0, x != 0)
+      Always("AlwaysP", x == 2)
+      Eventually("EventuallyP", x == 2)
+      AlwaysEventually("AlwaysEventuallyP", x == 2)
+      EventuallyAlways("EventuallyAlwaysP", x == 2)
+      LeadsTo("LeadsToPQ", x == 2, x == 1)
+      LeadsTo("LeavesZero", x == 0, x != 0)
     }
   }
 }

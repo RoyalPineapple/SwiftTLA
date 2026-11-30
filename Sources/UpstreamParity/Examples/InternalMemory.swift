@@ -78,18 +78,15 @@ package struct InternalMemoryModel: Sendable {
                 requestPhase[p].set("rdy")
             }
             WeakFairness(eachOf: [serviceRequest, sendReply])
-            let typeInvariant = Invariant("TypeInvariant")
-            typeInvariant {
+            let typeInvariant = Invariant("TypeInvariant") {
                 memory.keys == addresses && addresses.allSatisfy { a in values.contains(memory[a]) }
                     && requestPhase.keys == processes && messageBuffer.keys == processes
                     && processes.allSatisfy { p in Set<String>(["rdy","busy","done"]).contains(requestPhase[p])
                         && requestMessages.union(replyValues).contains(messageBuffer[p])
                     }
             }
-            let LivenessProperty = Temporal()
-            LivenessProperty(forEach: processes) { p in .leadsTo(requestPhase[p] == "busy", requestPhase[p] == "rdy") }
-            let Liveness = Temporal()
-            Liveness(forEach: processes) { p in .all([
+            let LivenessProperty = Temporal(forEach: processes) { p in .leadsTo(requestPhase[p] == "busy", requestPhase[p] == "rdy") }
+            let Liveness = Temporal(forEach: processes) { p in .all([
                 .leadsTo(requestPhase[p] == "busy", requestPhase[p] != "busy"),
                 .leadsTo(requestPhase[p] == "done", requestPhase[p] != "done")
             ]) }

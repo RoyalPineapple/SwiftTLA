@@ -62,8 +62,7 @@ package struct AbstractGraphChecker: Sendable {
             Do(Step.stop, when: done) { Skip() }
             WeakFairnessNext()
             Eventually("Termination", done || (s.isEmpty && successors.isEmpty))
-            let Live = Temporal()
-            Live(.conditional(!violations.isEmpty, then: .eventuallyAlways(!counterexample.isEmpty
+            let Live = Temporal(.conditional(!violations.isEmpty, then: .eventuallyAlways(!counterexample.isEmpty
                 && violations.contains(counterexample[counterexample.count]) && initials.contains(counterexample[1])), else: .always(true)))
             // A scenario per published GRAPH value; the default when GRAPH is absent is "7".
             Validation("Graph1") {

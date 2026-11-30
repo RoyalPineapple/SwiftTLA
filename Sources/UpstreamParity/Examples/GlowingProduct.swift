@@ -88,8 +88,7 @@ package struct GlowingProductModel: Sendable {
             WeakFairness(cool)
             WeakFairness(extend)
 
-            let TypeOK = Invariant()
-            TypeOK {
+            Invariant("TypeOK") {
                 Set<String>(["Warm", "Hot", "TooHot"]).contains(tee)
                 primer >= 0 && cycle >= 0
                 longTemplate >= 0 && shortTemplate >= 0 && tinyTemplate >= 0
@@ -111,8 +110,7 @@ package struct GlowingProductModel: Sendable {
                 Map(\.stage, projecting: stage)
                 Map(\.cycle, from: cycle)
             }
-            let primerDepleted = Temporal()
-            primerDepleted(.eventually(primer == 0))
+            Eventually("primerDepleted", primer == 0)
 
             Validation("Upstream") {
                 Bind(DNA, to: 5)

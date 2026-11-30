@@ -67,8 +67,7 @@ package struct EchoModel: Sendable {
                         }
                     }
                 }))
-            let TypeOK = Invariant()
-            let AncestorProperties = Invariant()
+
             Algorithm("Echo") { (scope: AlgorithmScope) in
                 let inbox: SharedVariable<[NodeID: Set<Message>]> = scope.sharedVar(initial:
                     Dictionary<NodeID, Set<Message>>.mapping(over: Node) { _ in Set<Message>() })
@@ -131,7 +130,7 @@ package struct EchoModel: Sendable {
                         }
                     }
 
-                    TypeOK {
+                    let TypeOK = Invariant {
                         parent == OneOf<NodeID, NoNode>.second(NoNode.value)
                             || Node.contains { node in
                                 parent == OneOf<NodeID, NoNode>.first(node)
@@ -150,7 +149,7 @@ package struct EchoModel: Sendable {
                     }
 
                     let parents = parent.family(for: NodeID.self)
-                    AncestorProperties {
+                    let AncestorProperties = Invariant {
                         !Node.allSatisfy { node in Finished(node) }
                             || LetRec("ancestor", taking: Triple<NodeID, NodeID, Int>.self,
                                 { (ancestor: LocalRecursion<Triple<NodeID, NodeID, Int>, Bool>,
@@ -173,20 +172,21 @@ package struct EchoModel: Sendable {
                                         }
                                 })
                     }
+                    Validation("MCEcho") {
+                        Bind(Node, to: Set<NodeID>([.a, .b, .c]))
+                        Bind(initiator, to: NodeID.a)
+                        Bind(R, to: Set<Pair<NodeID, NodeID>>([
+                            Pair(first: .a, second: .b), Pair(first: .b, second: .a),
+                            Pair(first: .a, second: .c), Pair(first: .c, second: .a),
+                            Pair(first: .b, second: .c), Pair(first: .c, second: .b)
+                        ]))
+                    }
+                        .expect(TypeOK, .satisfied)
+                        .expect(AncestorProperties, .satisfied)
+                        .expectDeadlock(.satisfied)
                 }
             }
-            Validation("MCEcho") {
-                Bind(Node, to: Set<NodeID>([.a, .b, .c]))
-                Bind(initiator, to: NodeID.a)
-                Bind(R, to: Set<Pair<NodeID, NodeID>>([
-                    Pair(first: .a, second: .b), Pair(first: .b, second: .a),
-                    Pair(first: .a, second: .c), Pair(first: .c, second: .a),
-                    Pair(first: .b, second: .c), Pair(first: .c, second: .b)
-                ]))
-            }
-                .expect(TypeOK, .satisfied)
-                .expect(AncestorProperties, .satisfied)
-                .expectDeadlock(.satisfied)
+
         }
     }
 }

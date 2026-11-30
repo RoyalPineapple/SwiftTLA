@@ -202,8 +202,7 @@ package struct TCPModel: Sendable {
                     !network[p].isEmpty || !network[q].isEmpty || ((connstate[p] == "ESTABLISHED") == (connstate[q] == "ESTABLISHED"))
                 } }
             }
-            let Prop = Temporal()
-            Prop(forEach: peers) { p in
+            Temporal("Prop", forEach: peers) { p in
                 .leadsTo(connstate[p] == "SYN-SENT", Set<String>(["ESTABLISHED", "LISTEN", "CLOSED"]).contains(connstate[p]))
             }
             Constraint(peers.allSatisfy { p in

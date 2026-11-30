@@ -10,7 +10,6 @@ struct SequenceIndexConversionMachine: Sendable {
         #spec("SequenceIndexConversionMachine") { scope in
             let input = scope.parameter(as: [Int].self,
                 in: Set<[Int]>([Array<Int>([]), Array<Int>([7]), Array<Int>([3, 1, 3])]))
-            let agrees = Invariant()
             Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 3))
             let rootMembers = scope.sharedVar(initial: ZSequences.oneBased(from:
                 ZSequences.zeroBased(from: Array<Element>([.second, .first, .second]))))
@@ -26,7 +25,7 @@ struct SequenceIndexConversionMachine: Sendable {
                     Assign(one, to: ZSequences.oneBased(from: zero))
                     Goto(Step.rotate)
                 }
-                agrees { one == ZSequences.oneBased(from: zero) && members.count == 3 && empty.count == 0 }
+                Invariant("agrees") { one == ZSequences.oneBased(from: zero) && members.count == 3 && empty.count == 0 }
             })
             conversion
             let empty = Validation(label: "Empty") { Bind(input, to: Array<Int>([])) }

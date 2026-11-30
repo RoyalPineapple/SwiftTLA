@@ -60,15 +60,16 @@ struct SelectedInitialInvariantFailureModel {
 
     static var spec: TLASpec {
         #spec {
-            let Allowed = Invariant()
+
             let algorithm = Algorithm(label: "SelectedInitialInvariantFailure", scoped: { scope in
                 let divisor = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(0, 1))
                 let quotient = scope.sharedVar(initial: 1)
                 Do(Step.stay) { Assign(quotient, to: quotient) }
-                Allowed { quotient == 1 / divisor }
+                let Allowed = Invariant { quotient == 1 / divisor }
+                InitialStates(satisfying: Allowed)
             })
             algorithm
-            InitialStates(satisfying: Allowed)
+
         }
     }
 }
@@ -79,15 +80,16 @@ struct InitialFailureOrderModel {
 
     static var spec: TLASpec {
         #spec {
-            let Allowed = Invariant()
+
             let algorithm = Algorithm(label: "InitialFailureOrder", scoped: { scope in
                 let divisor = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(0, 1))
                 let quotient = scope.sharedVar(initial: 1 / (1 - divisor))
                 Do(Step.stay) { Assign(quotient, to: quotient) }
-                Allowed { quotient == 1 % (divisor - 1) }
+                let Allowed = Invariant { quotient == 1 % (divisor - 1) }
+                InitialStates(satisfying: Allowed)
             })
             algorithm
-            InitialStates(satisfying: Allowed)
+
         }
     }
 }

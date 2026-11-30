@@ -49,8 +49,7 @@ package struct FolkloreBroadcastModel: Sendable {
             }
             WeakFairnessNext(preserving: crashes)
             let messages = processes.mapping { p in Pair<Int, String>.literal(p, "ECHO") }
-            let typeOK = Invariant("TypeOK")
-            typeOK {
+            let typeOK = Invariant("TypeOK") {
                 sent.isSubset(of: messages)
                 pc.keys == processes && processes.allSatisfy { p in Set<String>(["V0", "V1", "AC", "CR"]).contains(pc[p]) }
                 received.keys == processes && processes.allSatisfy { p in received[p].isSubset(of: messages) }
@@ -59,22 +58,18 @@ package struct FolkloreBroadcastModel: Sendable {
             }
             let accepted = correct.contains { p in pc[p] == "AC" }
             let allAccepted = correct.allSatisfy { p in pc[p] == "AC" }
-            let UnforgLtl = Temporal()
-            UnforgLtl(.conditional(correct.allSatisfy { p in pc[p] == "V0" },
+            Temporal("UnforgLtl", .conditional(correct.allSatisfy { p in pc[p] == "V0" },
                                    then: .always(!accepted), else: .always(true)))
-            let CorrLtl = Temporal()
-            CorrLtl(.conditional(correct.allSatisfy { p in pc[p] == "V1" },
+            Temporal("CorrLtl", .conditional(correct.allSatisfy { p in pc[p] == "V1" },
                                  then: .eventually(accepted), else: .always(true)))
-            let RelayLtl = Temporal()
-            RelayLtl(.leadsTo(accepted, allAccepted))
+            LeadsTo("RelayLtl", accepted, allAccepted)
             // An unsent ECHO witnesses the published existential immediately. Once all are sent,
             // delivery to every correct process is permanent: received sets grow and correct only shrinks.
             let allSent = messages.isSubset(of: sent)
             let oneDeliveredToAll = messages.contains { message in
                 correct.allSatisfy { p in received[p].contains(message) }
             }
-            let ReliableChan = Temporal()
-            ReliableChan(.leadsTo(allSent, oneDeliveredToAll))
+            LeadsTo("ReliableChan", allSent, oneDeliveredToAll)
             Validation("Apalache") {
                 Bind(processCount, to: 4)
                 Bind(threshold, to: 1)

@@ -143,11 +143,10 @@ struct GeneratedMachineDocumentationTests {
     @Test("an inclusive hour range preserves the explicit bounds and their midnight failure")
     func hourRangePreservesBounds() throws {
         let explicit = #spec("HourRangeFixture") {
-            let ValidHour = Invariant()
             let clock = Algorithm { scope in
                 let hour = scope.sharedVar(initial: -1)
                 Loop(HourRangeFixture.Step.tick) { hour += 1 }
-                ValidHour { hour >= 0 && hour <= 23 }
+                Invariant("ValidHour") { hour >= 0 && hour <= 23 }
             }
             clock
         }

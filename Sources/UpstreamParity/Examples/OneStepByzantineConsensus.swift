@@ -77,11 +77,9 @@ package struct OneStepByzantineConsensusModel: Sendable {
             let oneOnly = processes.allSatisfy { process in
                 pc[process] != "U0" && pc[process] != "U1" && pc[process] != "D0"
             }
-            let OneStep0_Ltl = Temporal()
-            OneStep0_Ltl(.conditional(processes.allSatisfy { process in pc[process] == "V0" },
+            Temporal("OneStep0_Ltl", .conditional(processes.allSatisfy { process in pc[process] == "V0" },
                 then: .always(zeroOnly), else: .always(true)))
-            let OneStep1_Ltl = Temporal()
-            OneStep1_Ltl(.conditional(processes.allSatisfy { process in pc[process] == "V1" },
+            Temporal("OneStep1_Ltl", .conditional(processes.allSatisfy { process in pc[process] == "V1" },
                 then: .eventually(oneOnly), else: .always(true)))
             Validation("Upstream") {
                 Bind(N, to: 4)

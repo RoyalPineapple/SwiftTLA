@@ -45,14 +45,12 @@ package struct CatModel: Sendable {
             // cat_box has exactly the Move_Cat relation used by upstream fairness.
             WeakFairnessNext(on: cat_box)
 
-            let typeOK = Invariant("TypeOK")
-            typeOK {
+            let typeOK = Invariant("TypeOK") {
                 Boxes.contains(cat_box)
                     && Observed_Boxes.contains(observed_box)
                     && SetExpr<Direction>.literal(.left, .right).contains(direction)
             }
-            let Victory = Temporal()
-            Victory(.eventually(observed_box == cat_box))
+            let Victory = Temporal(.eventually(observed_box == cat_box))
 
             Validation("CatEvenBoxes") { Bind(Number_Of_Boxes, to: 6) }
                 .expect(typeOK, .satisfied).expect(Victory, .satisfied).expectDeadlock(.satisfied)

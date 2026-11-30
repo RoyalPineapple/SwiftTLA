@@ -133,23 +133,20 @@ package struct SimplifiedPaxosModel: Sendable {
             let typedVotes = votes.allSatisfy { m in
                 m.type == "P2b" && ballots.contains(m.ballot) && replicas.contains(m.acceptor) && values.contains(m.value)
             }
-            let PaxosTypeOK = Invariant()
-            PaxosTypeOK {
+            let PaxosTypeOK = Invariant {
                 messages.count == prepares.count + promises.count + proposals.count + votes.count
                 typedPrepares && typedPromises && typedProposals && typedVotes
                 undecidedOrValue.contains(decision)
                 maxBallot.keys == replicas.expr && maxVBallot.keys == replicas.expr && maxValue.keys == replicas.expr
                 replicas.allSatisfy { r in ballots.contains(maxBallot[r]) && ballots.contains(maxVBallot[r]) && undecidedOrValue.contains(maxValue[r]) }
             }
-            let PaxosNontriviality = Invariant()
-            PaxosNontriviality {
+            let PaxosNontriviality = Invariant {
                 decision == Value.none || proposals.contains { m in m.value == decision }
                 promises.allSatisfy { m in
                     (values.contains(m.maxValue) || m.maxVBallot == 0) && (m.maxValue == Value.none || m.maxVBallot > 0)
                 }
             }
-            let PaxosConsistency = Temporal()
-            PaxosConsistency(.alwaysStep(on: decision) { before, after in before == Value.none })
+            Temporal("PaxosConsistency", .alwaysStep(on: decision) { before, after in before == Value.none })
             // Check the selected step property on the full graph; the published CFG also uses symmetry.
             let paxosSymmetry = Symmetry(independently: values, replicas)
             Validation("published") {

@@ -288,8 +288,7 @@ The declaration registers the step once. Later expressions can refer to the same
 
 ```swift
 let finish = Do(Step.finish, when: count == 0) { Skip() }
-let Finished = Temporal()
-Finished(.eventually(finish.enabled))
+Eventually("Finished", finish.enabled)
 WeakFairness(finish)
 ```
 
@@ -523,37 +522,26 @@ The TLA+ operator and the name in the configuration are both `Solution`.
 For an action label, use a Swift enum raw value such as `case produce = "ProducerStep"`
 and write `Do(Step.produce)`. The exported transition still carries `ProducerStep`.
 
-### Invariant handles across scopes
+### Declaring and selecting an invariant
 
-The invariant forward-declaration syntax is `let safe = Invariant()` inside `#spec`.
-The macro supplies the Swift binding name. The declaration creates an immutable handle, not a registered predicate.
-The signature is `Invariant() -> InvariantHandle`.
-The handle exposes `callAsFunction(@InvariantBuilder _ body: () -> StateExpr) -> InvDecl`.
-The expression `safe { predicate }` registers the predicate in its enclosing specification, algorithm, or process builder.
-An outer scenario can select this same handle with `.checking(only: [safe])` or reference it with `.expect(safe, .satisfied)`.
-The predicate retains its inner scope and any process-member quantification.
+Supply the predicate where its variables are in scope. Use a string when the invariant needs a published name, such as `Invariant("TypeOK") { count >= 0 }`. Bind the completed declaration when a validation selects it.
 
 ```swift
-let safe = Invariant()
 Algorithm("worker") { scope in
     let value = scope.sharedVar(initial: 0)
     Do(Step.wait) { Goto(Step.wait) }
-    safe { value == 0 }
+
+    let safe = Invariant { value == 0 }
+    Validation("safety") {}.checking(only: [safe])
 }
-Validation("safety") {}.checking(only: [safe])
 ```
 
-A bare forward handle is not a builder component. A scenario reference without a registered predicate fails compilation.
-Two predicate registrations for the same handle also fail compilation, even when their bodies agree.
-For example, `safe { true }` followed by `safe { false }` is invalid.
-A forward handle registers its claim when the author supplies the predicate.
-An unbound forward constructor such as `Invariant()` is rejected at its source
-location; authors bind the handle with `let` and call it to register the claim.
+Inside `#spec`, the Swift binding supplies the default property name. An explicit name takes precedence. The selected declaration retains its own identity and scope.
 
 ### Property display labels
 
-Each forward constructor accepts `label: String? = nil` before its macro-supplied name.
-For example, `let safe = Invariant(label: "Mutual exclusion")` keeps `safe` as the declaration name.
+A property declaration accepts an optional display label.
+For example, `let safe = Invariant(label: "Mutual exclusion") { holders.count <= 1 }` keeps `safe` as the declaration name.
 This applies to `Invariant`, `Reachable`, `Always`, `Eventually`, `AlwaysEventually`, `EventuallyAlways`, `LeadsTo`, and `Temporal`.
 Inside `#spec`, an explicit label must be a nonempty string literal without interpolation.
 An omitted label uses the Swift declaration name for display.
@@ -573,14 +561,9 @@ Two properties with the label `"Safety / progress"` must retain distinct generat
 A numeric label, an interpolated label, or a duplicate label argument must fail compilation.
 Inline control labels remain semantic names rather than property display labels.
 
-### Reachability handles across scopes
+### Reachability properties
 
-The forward declaration is `let solved = Reachable()` inside `#spec`.
-Its signature is `Reachable() -> ReachableHandle`.
-The handle exposes `callAsFunction(@InvariantBuilder _ body: () -> StateExpr) -> ReachableDecl`.
-The expression `solved { predicate }` registers one positive claim in its enclosing specification, algorithm, or process builder.
-The handle follows the invariant identity, naming, registration, and `Sendable` rules.
-Outer scenarios can select the handle or declare `.expect(solved, .violated)` without changing its meaning.
+`Reachable("Solved") { predicate }` declares a positive state claim. A validation can select a bound declaration with `.checking(only: [solved])` or set its expected outcome with `.expect(solved, .violated)`.
 
 Inside `Each`, the claim requires one reachable state where every member satisfies the predicate.
 The compiler universally quantifies the state predicate before the reachability check.
@@ -595,63 +578,50 @@ A claim that every process has visited succeeds only after both visits occur in 
 Missing definitions, duplicate registrations, foreign handles, bare handles, and non-Boolean predicates must fail compilation.
 Complete native and hosted TLC evidence remains required for this contract.
 
-### Temporal handles across scopes
+### Temporal properties
 
-Temporal forward declarations use the same identity and registration rules as invariant handles.
-This contract decision requires implementation and acceptance evidence before completion.
+| Declaration | Temporal meaning |
+| --- | --- |
+| `Always("Safe", predicate)` | `[]predicate` |
+| `Eventually("Done", predicate)` | `<>predicate` |
+| `AlwaysEventually("Recurs", predicate)` | `[]<>predicate` |
+| `EventuallyAlways("Stable", predicate)` | `<>[]predicate` |
+| `LeadsTo("Responds", premise, consequence)` | `premise ~> consequence` |
 
-| Constructor signature | Handle definition | Temporal meaning |
-| --- | --- | --- |
-| `Always() -> TemporalHandle` | `claim(predicate)` | `[]predicate` |
-| `Eventually() -> TemporalHandle` | `claim(predicate)` | `<>predicate` |
-| `AlwaysEventually() -> TemporalHandle` | `claim(predicate)` | `[]<>predicate` |
-| `EventuallyAlways() -> TemporalHandle` | `claim(predicate)` | `<>[]predicate` |
-| `LeadsTo() -> LeadsToHandle` | `claim(premise, consequence)` | `premise ~> consequence` |
+A process property retains the member binding and local state of the enclosing process. A validation in that scope can select the completed declaration. It configures one scenario for the entire model, including when the process population is empty.
 
-`TemporalHandle` exposes `callAsFunction(_ predicate: some TypedExpression<Bool>) -> TemporalDecl`.
-`LeadsToHandle` exposes `callAsFunction(_ premise: some TypedExpression<Bool>, _ consequence: some TypedExpression<Bool>) -> TemporalDecl`.
-Both handles conform to `ModelProperty` and have compiler-checked `Sendable` conformance.
-Neither handle is a builder component before its definition.
-Each constructor requires a named `let` binding inside `#spec`, which supplies the default name without a duplicate string.
-
-The definition registers one claim in its enclosing specification, algorithm, or process builder.
-A process definition retains the member binding, local state, and universal temporal quantification described in this section.
-Outer scenarios reference the handle, not the predicate body or a formal name string.
 An expected violation changes only the validation verdict. It does not alter fairness, transitions, or the selected checks.
 
 For example, the existing `RecurringPopulation` declarations supply `members`, `value`, and `Step` in this excerpt:
 
 ```swift
-let EachRecurs = AlwaysEventually()
 Algorithm("toggle") {
     Each(members, fairness: .weak) { member in
         Loop(Step.toggle) {
             value.set(1 - value)
         }
-        EachRecurs(value == member)
+        let eachRecurs = AlwaysEventually("EachRecurs", value == member)
+        Validation("outsideCycle", label: "Outside cycle") { Bind(members, to: Set<Int>([2])) }
+            .expect(eachRecurs, .violated)
     }
 }
-Validation("outsideCycle", label: "Outside cycle") { Bind(members, to: Set<Int>([2])) }
-    .expect(EachRecurs, .violated)
 ```
 
 Acceptance requires the expected violation and actionable native and TLC lassos for member `2`.
 The successful and empty populations must retain their existing outcomes.
 A missing definition, duplicate registration, or foreign handle must fail compilation.
 Wrong predicate types and wrong argument counts must fail Swift compilation.
-For example, a handle from `LeadsTo()` cannot accept one predicate, and a handle from `Eventually()` cannot accept two.
+For example, `LeadsTo` takes two predicates and `Eventually` takes one.
 These forms do not limit the temporal composition required by the corpus.
 
-`Temporal() -> TemporalPropertyHandle` declares a handle for a composed temporal claim.
-Its definition accepts `TemporalCondition<Expr<Bool>>` with typed Boolean predicates.
+`Temporal("Progress", condition)` declares a composed temporal claim. Its condition uses `TemporalCondition<Expr<Bool>>` with typed Boolean predicates.
 Swift rejects integer predicates and raw `TemporalCondition<StateExpr>` values at this handle.
 The supported compositions include `.all([...])` and `.conditional(predicate, then: condition, else: condition)`.
 Both branches can contain further compositions or the temporal forms in the table.
 The member form `premise.leadsTo(consequence)` returns the same typed condition and can appear inside either composition.
 
 ```swift
-let hypothesis = Temporal()
-hypothesis(.conditional(value == 0,
+Temporal("hypothesis", .conditional(value == 0,
     then: .eventually(value == 1),
     else: .eventually(value == 2)))
 ```
@@ -671,8 +641,7 @@ The arguments describe the selected value before and after one transition.
 For example:
 
 ```swift
-let decreases = Temporal()
-decreases(.alwaysStep(on: can) { before, after in
+Temporal("decreases", .alwaysStep(on: can) { before, after in
     after.black + after.white < before.black + before.white
 })
 ```
@@ -701,9 +670,7 @@ solution even when some executions loop forever without finding it.
 Write puzzle goals positively:
 
 ```swift
-let Solved = Reachable()
-// Inside the algorithm:
-Solved {
+Reachable("Solved") {
     board.isSolved
 }
 ```
@@ -878,12 +845,11 @@ process population. Its predicate can reference the member and process-local sta
 The population must depend only on constants or immutable model parameters.
 
 ```swift
-let EachRecurs = AlwaysEventually()
 Each(members, fairness: .weak) { member in
     Loop(Step.toggle) {
         value.set(1 - value)
     }
-    EachRecurs(value == member)
+    AlwaysEventually("EachRecurs", value == member)
 }
 ```
 
@@ -895,8 +861,7 @@ Fairness remains explicit and independent of the claim.
 
 The compiler retains typed member bindings through native generation and TLA+ export.
 Generated predicates capture native member values. They do not invoke an expression interpreter.
-Outer validation declarations can reference invariant handles through the forward-declaration syntax in this section.
-Temporal scope references use the temporal forward-declaration contract in this section.
+Place a validation that selects a process-local property alongside its declaration.
 Other fairness and symmetry references are not inferred from this temporal scope.
 Source-aligned native/TLC evidence remains required.
 
@@ -1414,8 +1379,7 @@ Additional collection-composition forms need a named upstream case and their own
 The selected syntax inside a model scope containing typed declarations is:
 
 ```swift
-let exclusion = Invariant(label: "Mutual exclusion")
-exclusion {
+let exclusion = Invariant(label: "Mutual exclusion") {
     criticalSection.count <= 1
 }
 
@@ -1431,9 +1395,7 @@ Validation("missingLock", label: "Missing lock") {
 .expect(exclusion, .violated)
 ```
 
-The `exclusion { ... }` expression registers the predicate in the builder.
-A `let` binding alone must not register it.
-The handle retains a model-owned identity through expectation binding.
+The declaration registers the predicate and gives the validation a reference to that property.
 
 `Validation`, `Bind`, and `.expect` declare model-owned scenarios. Parameter handles have
 types, are immutable for an execution, and are distinct from state variables.
@@ -1851,8 +1813,7 @@ supplies the name and registers the component. Prefer `Algorithm("algorithm") { 
 and `Validation("exhaustive") {}` when the component needs only a name.
 `Algorithm { Do(Step.start) { Stop() } }` without a binding, and
 `var exhaustive = Validation {}` with a mutable binding, fail at their source
-locations. A named property handle likewise needs its declared binding and
-predicate registration. `Each`, `Do`, `Loop`, and `While` remain inline statements;
+locations. A named property takes its condition at declaration. `Each`, `Do`, `Loop`, and `While` remain inline statements;
 `Procedure(ProcedureName.scan) { ... }` uses a typed enum case, not another
 required Swift `let`. Existing formal-core constructors with explicit names
 are not a parallel application-authoring style.

@@ -17,8 +17,7 @@ struct ProjectedProgress {
             WeakFairnessNext(on: position.progress)
             StrongFairnessNext(on: position.progress)
             WeakFairnessNext(preserving: position.noise)
-            let Complete = Temporal()
-            Complete(.eventually(position.progress == 1))
+            Temporal("Complete", .eventually(position.progress == 1))
         }
     }
 }
@@ -35,8 +34,7 @@ struct ProjectedStuttering {
             toggle
             WeakFairness(toggle, on: progress)
             StrongFairness(toggle, on: progress)
-            let Changed = Temporal()
-            Changed(.eventually(noise == 1))
+            Temporal("Changed", .eventually(noise == 1))
         }
     }
 }

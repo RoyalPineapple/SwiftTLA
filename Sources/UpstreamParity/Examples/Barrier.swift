@@ -27,13 +27,11 @@ package struct BarrierModel {
                 pc.set(Dictionary<Int, String>.mapping(over: processes) { _ in "b0" })
             }
 
-            let typeOK = Invariant("TypeOK")
-            typeOK {
+            let typeOK = Invariant("TypeOK") {
                 pc.keys == processes
                 processes.allSatisfy { process in pc[process] == "b0" || pc[process] == "b1" }
             }
-            let BarrierProperty = Temporal()
-            BarrierProperty(.alwaysStep(on: pc) { before, after in
+            let BarrierProperty = Temporal(.alwaysStep(on: pc) { before, after in
                 processes.allSatisfy { p in
                     processes.allSatisfy { q in
                         before[p] != "b0" || before[q] != "b1" || after[q] == "b1"

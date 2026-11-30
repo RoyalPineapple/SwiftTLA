@@ -33,8 +33,6 @@ package struct PrisonersModel: Sendable {
             let timesSwitched = scope.sharedVar(initial:
                 Dictionary<PrisonerID, Int>.mapping(over: otherPrisoners) { _ in 0 })
             let count = scope.sharedVar(initial: 0)
-            let Safety = Temporal()
-            let Liveness = Temporal()
 
             let countSignalOrFlipSwitchB = Do(Step.countSignalOrFlipSwitchB) {
                 If(switchAUp) {
@@ -73,10 +71,10 @@ package struct PrisonersModel: Sendable {
                 let oneIfUp = If(switchAUp, then: 1, else: 0)
                 SetExpr<Int>.literal(total - oneIfUp, total - oneIfUp + 1).contains(count)
             }
-            Safety(.always(!done || otherPrisoners.allSatisfy { prisoner in
+            Temporal("Safety", .always(!done || otherPrisoners.allSatisfy { prisoner in
                 timesSwitched[prisoner] > 0
             }))
-            Liveness(.eventually(done))
+            Eventually("Liveness", done)
 
             Validation("Prisoners") {
                 Bind(prisoners, to: Set<PrisonerID>([.p1, .p2, .p3, .p4]))

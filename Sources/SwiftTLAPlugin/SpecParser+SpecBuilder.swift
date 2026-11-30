@@ -43,11 +43,7 @@ extension ParserSession {
             } else if case .expr(let expression) = statement.item,
                       let reference = expression.as(DeclReferenceExprSyntax.self),
                       let property = specBindings.properties[reference.baseName.sourceIdentifierName] {
-                if property is InvariantHandle || property is ReachableHandle || property is TemporalHandle || property is LeadsToHandle || property is TemporalPropertyHandle {
-                    components.diagnostics.append(.init(message: "A property handle requires a predicate definition before registration.", source: reference))
-                } else {
-                    registerProperty(property, into: &components)
-                }
+                registerProperty(property, into: &components)
             } else if case .expr(let expression) = statement.item,
                       let reference = expression.as(DeclReferenceExprSyntax.self),
                       let instance = specBindings.generatedInstances[reference.baseName.sourceIdentifierName] {
@@ -231,72 +227,26 @@ extension ParserSession {
                 }
             } else if ["Invariant", "Reachable", "Always", "Eventually", "AlwaysEventually", "EventuallyAlways", "LeadsTo", "Temporal", "Refinement"].contains(compilerGrammarName(in: call.calledExpression) ?? "") {
                 guard declaration.bindingSpecifier.text == "let", specBindings.properties[sourceName] == nil else {
-                    components.diagnostics.append(.init(message: "A property handle requires a unique let binding.", source: binding))
+                    components.diagnostics.append(.init(message: "A property requires a unique let binding.", source: binding))
                     continue
                 }
-                if compilerGrammarName(in: call.calledExpression) == "Invariant", call.trailingClosure == nil,
-                   call.arguments.count == 1, call.arguments.first?.label == nil {
-                    guard let name = call.arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-                          !name.isEmpty else {
-                        components.diagnostics.append(.init(message: "An invariant name requires a nonempty string literal.", source: binding))
-                        continue
+                if compilerGrammarName(in: call.calledExpression) != "Refinement" {
+                    if let property = parseDeclaredProperty(call, binding: sourceName, into: &components) {
+                        specBindings.properties[sourceName] = property
                     }
-                    specBindings.properties[sourceName] = InvariantHandle(name: name)
                     continue
-                }
-                if call.arguments.allSatisfy({ $0.label?.text == "label" }), call.trailingClosure == nil,
-                   let constructor = compilerGrammarName(in: call.calledExpression) {
-                    let label = extractStringArg(call, index: 0)
-                    guard call.arguments.isEmpty || (call.arguments.count == 1 && label?.isEmpty == false) else {
-                        components.diagnostics.append(.init(message: "A property label requires one nonempty string literal without interpolation.", source: binding))
-                        continue
-                    }
-                    if constructor == "Invariant" {
-                        specBindings.properties[sourceName] = InvariantHandle(name: sourceName, label: label)
-                        continue
-                    }
-                    if constructor == "Reachable" {
-                        specBindings.properties[sourceName] = ReachableHandle(name: sourceName, label: label)
-                        continue
-                    }
-                    if let kind = TemporalHandle.Kind(rawValue: constructor) {
-                        specBindings.properties[sourceName] = TemporalHandle(name: sourceName, kind: kind, label: label)
-                        continue
-                    }
-                    if constructor == "LeadsTo" {
-                        specBindings.properties[sourceName] = LeadsToHandle(name: sourceName, label: label)
-                        continue
-                    }
-                    if constructor == "Temporal" {
-                        specBindings.properties[sourceName] = TemporalPropertyHandle(name: sourceName, label: label)
-                        continue
-                    }
                 }
                 var parsed = TLASpec(name: components.name, variables: [], actions: [], invariants: [])
-                if compilerGrammarName(in: call.calledExpression) == "Refinement" {
-                    if call.arguments.contains(where: { $0.label?.text == "instance" })
-                        && call.arguments.contains(where: { $0.label?.text == "mappings" }) == false {
-                        if let refinement = parseGeneratedModelRefinement(call, named: sourceName, into: &parsed) {
-                            specBindings.properties[sourceName] = refinement
-                        }
-                    } else {
-                        parseRefinement(call, named: sourceName, into: &parsed)
+                if call.arguments.contains(where: { $0.label?.text == "instance" })
+                    && !call.arguments.contains(where: { $0.label?.text == "mappings" }) {
+                    if let refinement = parseGeneratedModelRefinement(call, named: sourceName, into: &parsed) {
+                        specBindings.properties[sourceName] = refinement
                     }
-                } else if compilerGrammarName(in: call.calledExpression) == "Invariant", call.arguments.isEmpty {
-                    parseStateProperty(call, into: &parsed, boundName: sourceName)
                 } else {
-                    parseBuilderCall(call, into: &parsed)
+                    parseRefinement(call, named: sourceName, into: &parsed)
+                    if let refinement = parsed.refinements.first { specBindings.properties[sourceName] = refinement }
                 }
                 components.diagnostics.append(contentsOf: parsed.diagnostics)
-                if let property = parsed.invariants.first {
-                    specBindings.properties[sourceName] = InvDecl(property.name, property.body)
-                } else if let property = parsed.reachabilityProperties.first {
-                    specBindings.properties[sourceName] = ReachableDecl(property.name, property.body)
-                } else if let property = parsed.temporalProperties.first {
-                    specBindings.properties[sourceName] = TemporalDecl(property.name, property.expr)
-                } else if let property = parsed.refinements.first {
-                    specBindings.properties[sourceName] = property
-                }
             } else if compilerGrammarName(in: call.calledExpression) == "ActionParameter" {
                 guard declaration.bindingSpecifier.text == "let", specBindings.parameters[sourceName] == nil else {
                     components.diagnostics.append(.init(
@@ -1032,57 +982,10 @@ extension ParserSession {
         loopValue: Int? = nil
     ) {
         if parseValidation(call, into: &components) { return }
-        if isUnboundPropertyHandle(call) {
-            components.diagnostics.append(.init(
-                message: "Bind the property handle to an immutable let, then register its predicate using that binding.",
-                source: call
-            ))
-            return
-        }
-        if let propertyName = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
-           let handle = specBindings.properties[propertyName] as? TemporalPropertyHandle,
-           call.arguments.first?.label?.text == "forEach" {
-            guard call.arguments.count == 1, let domainSyntax = call.arguments.first?.expression,
-                  let domain = decodeTypedFacadeValue(domainSyntax, scope: sourceScope),
-                  let closure = call.trailingClosure, call.additionalTrailingClosures.isEmpty,
-                  closure.statements.count == 1, case .expr(let body) = closure.statements.first?.item else {
-                components.diagnostics.append(.init(message: "A temporal property for each member requires one domain and one condition.", source: call))
-                return
+        if let kind = compilerGrammarName(in: call.calledExpression), completePropertyConstructors.contains(kind) {
+            if let property = parseDeclaredProperty(call, into: &components) {
+                registerProperty(property, into: &components)
             }
-            let parameters = closureParameterNames(in: closure)
-            let binder = generatedBinderName(line: UInt(closure.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0)
-            let scope = sourceScope.extending(binding: parameters.first ?? "$0", to: .variable(binder),
-                shape: typedFacadeValueType(domainSyntax, scope: sourceScope)?.selectedElement)
-            guard parameters.count == 1 || closure.signature?.parameterClause == nil,
-                  let condition = decodeTemporalCondition(body, scope: scope) else {
-                components.diagnostics.append(.init(message: "The temporal condition must use a single domain member.", source: closure))
-                return
-            }
-            recordTemporalDeclaration(named: propertyName, at: call)
-            components.temporalProperties.append(.init(name: propertyName, expr: condition,
-                bindings: [.init(name: binder, domain: domain, generatedSwiftType: nil)], reference: handle.reference))
-            return
-        }
-        if let temporal = parseBoundTemporal(call, scope: sourceScope) {
-            registerProperty(temporal, into: &components)
-            return
-        }
-        if let sourceName = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
-           let handle = specBindings.properties[sourceName],
-           handle is InvariantHandle || handle is ReachableHandle {
-            guard call.arguments.isEmpty, let closure = call.trailingClosure else {
-                components.diagnostics.append(.init(message: "A state property handle requires one predicate closure.", source: call))
-                return
-            }
-            do {
-                let body = try parseInvariantBody(closure, named: handle.reference.name)
-                if handle is ReachableHandle {
-                    registerProperty(ReachableDecl(reference: handle.reference, body: body), into: &components)
-                } else {
-                    registerProperty(InvDecl(reference: handle.reference, body: body), into: &components)
-                }
-                recordPropertyDeclaration(named: handle.reference.name, reachability: handle is ReachableHandle, at: call)
-            } catch { components.diagnostics.append(error) }
             return
         }
         if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
@@ -1120,21 +1023,17 @@ extension ParserSession {
             if let action = parseAction(call, into: &components, loopVar: loopVar, loopValue: loopValue) {
                 components.actions.append(action)
             }
-        case "Invariant":
-            parseStateProperty(call, into: &components)
         case "InitialStates":
             if call.arguments.count == 1, let argument = call.arguments.first,
                argument.label?.text == "satisfying",
                let reference = argument.expression.as(DeclReferenceExprSyntax.self),
-               let invariant = specBindings.properties[reference.baseName.sourceIdentifierName] as? InvariantHandle {
+               let invariant = specBindings.properties[reference.baseName.sourceIdentifierName] as? InvDecl {
                 components.initialInvariantSelections.append(invariant.reference)
             } else {
                 components.diagnostics.append(.init(
                     message: "InitialStates requires a model-owned invariant handle.", source: call
                 ))
             }
-        case "Reachable":
-            parseStateProperty(call, into: &components, reachability: true)
         case "Constraint", "Assume":
             let previousFailure = algorithmParseFailure
             let expression = call.arguments.count == 1
@@ -1326,7 +1225,7 @@ extension ParserSession {
         }
     }
 
-    func isUnboundPropertyHandle(_ call: FunctionCallExprSyntax) -> Bool {
+    func isMissingPropertyCondition(_ call: FunctionCallExprSyntax) -> Bool {
         guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               let name = compilerGrammarName(in: call.calledExpression),
               ["Invariant", "Reachable", "Always", "Eventually", "AlwaysEventually", "EventuallyAlways", "LeadsTo", "Temporal"].contains(name)
@@ -1991,30 +1890,16 @@ extension ParserSession {
         return enumDefinition(named: type)?.finiteValues
     }
 
-    func parseStateProperty(
-        _ call: FunctionCallExprSyntax,
-        into components: inout TLASpec,
-        reachability: Bool = false,
-        boundName: String? = nil
-    ) {
-        guard let name = boundName ?? extractStringArg(call, index: 0), let closure = call.trailingClosure else {
-            components.diagnostics.append(.init(
-                message: "State property declaration requires a name and a supported predicate.",
-                source: call
-            ))
-            return
+    private func parseDeclaredProperty(
+        _ call: FunctionCallExprSyntax, binding: String? = nil, into components: inout TLASpec
+    ) -> (any ModelProperty)? {
+        do { _ = try declarationDisplayLabel(call, kind: "property") }
+        catch { components.diagnostics.append(error); return nil }
+        guard let property = completedProperty(call, binding: binding, scope: sourceScope, atSpecRoot: true) else {
+            components.diagnostics.append(.init(message: "Supply the property condition in its declaration. Use a name literal or an immutable binding.", source: call))
+            return nil
         }
-        do {
-            let body = try parseInvariantBody(closure, named: name)
-            if reachability {
-                components.reachabilityProperties.append(.init(name: name, body: body))
-            } else {
-                components.invariants.append(.init(name: name, body: body))
-            }
-            recordPropertyDeclaration(named: name, reachability: reachability, at: call)
-        } catch {
-            components.diagnostics.append(error)
-        }
+        return property
     }
 
     func registerProperty(_ property: any ModelProperty, into components: inout TLASpec) {
@@ -2023,7 +1908,7 @@ extension ParserSession {
         } else if let property = property as? ReachableDecl {
             components.reachabilityProperties.append(.init(name: property.name, body: property.body, reference: property.reference))
         } else if let property = property as? TemporalDecl {
-            components.temporalProperties.append(.init(name: property.name, expr: property.expr, bindings: [], reference: property.reference))
+            components.temporalProperties.append(.init(name: property.name, expr: property.expr, bindings: property.bindings, reference: property.reference))
         } else if let property = property as? RefinementDecl {
             components.refinements.append(property)
         } else if let property = property as? any GeneratedModelRefinementSource {

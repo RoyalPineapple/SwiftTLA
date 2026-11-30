@@ -65,14 +65,12 @@ package struct ByzantineBroadcastModel: Sendable {
             }
             WeakFairnessNext(preserving: receivedFromFaulty)
             let messages = processes.mapping { p in Pair<Int, String>.literal(p, "ECHO") }
-            let TypeOK = Invariant()
-            TypeOK {
+            let TypeOK = Invariant {
                 pc.keys == processes && processes.allSatisfy { p in Set<String>(["V0", "V1", "SE", "AC"]).contains(pc[p]) }
                 Corr.isSubset(of: processes) && Faulty.isSubset(of: processes) && sent.isSubset(of: messages)
                 rcvd.keys == processes && processes.allSatisfy { p in rcvd[p].isSubset(of: sent.union(byzantineMessages)) }
             }
-            let FCConstraints = Invariant()
-            FCConstraints {
+            let FCConstraints = Invariant {
                 Corr.isSubset(of: processes) && Faulty.isSubset(of: processes)
                 Corr.union(Faulty) == processes && Faulty == processes.subtracting(Corr)
                 Corr.count >= N - T && Faulty.count <= T
@@ -80,14 +78,10 @@ package struct ByzantineBroadcastModel: Sendable {
             }
             let allAccept = Corr.allSatisfy { p in pc[p] == "AC" }
             let someAccept = Corr.contains { p in pc[p] == "AC" }
-            let CorrLtl = Temporal()
-            CorrLtl(.conditional(Corr.allSatisfy { p in pc[p] == "V1" }, then: .eventually(allAccept), else: .always(true)))
-            let RelayLtl = Temporal()
-            RelayLtl(.leadsTo(someAccept, allAccept))
-            let UnforgLtl = Temporal()
-            UnforgLtl(.conditional(Corr.allSatisfy { p in pc[p] == "V0" }, then: .always(!someAccept), else: .always(true)))
-            let Unforg = Invariant()
-            Unforg { !someAccept }
+            let CorrLtl = Temporal(.conditional(Corr.allSatisfy { p in pc[p] == "V1" }, then: .eventually(allAccept), else: .always(true)))
+            let RelayLtl = Temporal(.leadsTo(someAccept, allAccept))
+            let UnforgLtl = Temporal(.conditional(Corr.allSatisfy { p in pc[p] == "V0" }, then: .always(!someAccept), else: .always(true)))
+            let Unforg = Invariant { !someAccept }
             Validation("Broadcast") {
                 Bind(N, to: 4)
                 Bind(T, to: 1)

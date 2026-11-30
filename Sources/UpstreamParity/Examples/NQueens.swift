@@ -16,8 +16,7 @@ package struct NQueensModel: Sendable {
             Extends(.naturals)
             let N = model.parameter(as: Int.self, in: 1...4)
             Assume(N > 0)
-            let NoSolutions = Invariant()
-            let Termination = Temporal()
+
             Algorithm("Queens", fairness: .weak) { scope in
                 let todo = scope.sharedVar(initial: Set<[Int]>([Array<Int>([])]))
                 let sols = scope.sharedVar(initial: Set<[Int]>([]))
@@ -71,8 +70,8 @@ package struct NQueensModel: Sendable {
                     sols.expr.isSubset(of: validSolutions)
                         && (!todo.expr.isEmpty || validSolutions.isSubset(of: sols.expr))
                 }
-                NoSolutions { sols.expr.isEmpty }
-                Termination(.eventually(Finished()))
+                let NoSolutions = Invariant { sols.expr.isEmpty }
+                Eventually("Termination", Finished())
 
                 Invariant("TypeInvariant") {
                     todo.allSatisfy { placement in
@@ -86,8 +85,9 @@ package struct NQueensModel: Sendable {
                         }
                     }
                 }
+                Validation("FourQueens") { Bind(N, to: 4) }.expect(NoSolutions, .violated)
             }
-            Validation("FourQueens") { Bind(N, to: 4) }.expect(NoSolutions, .violated)
+
         }
     }
 }

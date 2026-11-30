@@ -53,10 +53,8 @@ package struct PublishedSpanTreeModel: Sendable {
                     && edges.contains(Set<Node>().inserting(n).inserting(parent[n])) && distanceFromRoot[n] == distanceFromRoot[parent[n]] + 1
                 return rootIsCorrect || unreachable || linked
             }
-            let Safety = Temporal()
-            Safety(.always(relax.enabled || postCondition))
-            let Liveness = Temporal()
-            Liveness(.eventually(!relax.enabled))
+            Always("Safety", relax.enabled || postCondition)
+            Eventually("Liveness", !relax.enabled)
             Validation("Upstream") {
                 Bind(nodes, to: Set<Node>([Node.n1, Node.n2, Node.n3, Node.n4, Node.n5]))
                 Bind(root, to: Node.n1)

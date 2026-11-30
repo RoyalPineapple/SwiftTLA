@@ -88,8 +88,7 @@ package struct TuringVotingModel: Sendable {
                     acceptors.contains { a in votes[a].contains(Pair<Int, Choice>.literal(b, v)) }
                 }.count <= 1
             }
-            let Inv = Invariant()
-            Inv { typeOK && votesSafe && oneValuePerBallot }
+            let Inv = Invariant { typeOK && votesSafe && oneValuePerBallot }
             let chosen = values.filter { v in
                 ballots.contains { b in
                     quorums.contains { quorum in

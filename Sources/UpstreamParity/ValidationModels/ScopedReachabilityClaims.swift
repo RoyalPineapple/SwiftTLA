@@ -9,10 +9,7 @@ package struct ScopedReachabilityClaims {
         #spec { scope in
             let members = scope.parameter(as: Set<Int>.self,
                 in: Set<Set<Int>>([Set<Int>([]), Set<Int>([0, 1])]))
-            let AllOwn = Reachable()
-            let AllVisited = Reachable()
-            let EitherOwns = Reachable()
-            let Initial = Reachable()
+
             let Ownership = Algorithm(scoped: { algorithm in
                 let owner = algorithm.sharedVar(initial: 0)
                 Each(members, scoped: { member, process in
@@ -22,21 +19,19 @@ package struct ScopedReachabilityClaims {
                         Assign(visited, to: true)
                         Goto(Step.visit)
                     }
-                    AllOwn { owner == member }
-                    AllVisited { visited }
+                    let AllOwn = Reachable { owner == member }
+                    let AllVisited = Reachable { visited }
+                    Validation("Exclusive") { Bind(members, to: Set<Int>([0, 1])) }
+                        .expect(AllOwn, .violated)
+                    Validation("Empty") { Bind(members, to: Set<Int>([])) }
+                    Validation("Selected") { Bind(members, to: Set<Int>([0, 1])) }
+                        .checking(only: [AllVisited])
                 })
-                EitherOwns { owner == 0 || owner == 1 }
+                Reachable("EitherOwns") { owner == 0 || owner == 1 }
             })
             Ownership
-            Initial { true }
-            let Exclusive = Validation { Bind(members, to: Set<Int>([0, 1])) }
-                .expect(AllOwn, .violated)
-            Exclusive
-            let Empty = Validation { Bind(members, to: Set<Int>([])) }
-            Empty
-            let Selected = Validation { Bind(members, to: Set<Int>([0, 1])) }
-                .checking(only: [AllVisited])
-            Selected
+            Reachable("Initial") { true }
+
         }
     }
 }

@@ -32,9 +32,6 @@ package struct ChangRobertsModel: Sendable {
                 && nodes.allSatisfy { node in nodeIDs[node] >= 0
                     && nodes.allSatisfy { other in node == other || nodeIDs[node] != nodeIDs[other] }
                 })
-            let TypeOK = Invariant()
-            let Correctness = Invariant()
-            let Liveness = Temporal()
 
             Algorithm("ChangRoberts") { scope in
                 let messages = scope.sharedVar(tlaName: "msgs", initial: Dictionary<Int, Set<Int>>.mapping(over: nodes) { _ in Set<Int>() })
@@ -68,7 +65,7 @@ package struct ChangRobertsModel: Sendable {
                     }
                 }
 
-                TypeOK {
+                let TypeOK = Invariant {
                     messages.keys == nodes && initiator.keys == nodes && state.keys == nodes
                     nodes.allSatisfy { node in
                         Set<ProcessState>([.candidate, .lost, .won]).contains(state[node])
@@ -77,7 +74,7 @@ package struct ChangRobertsModel: Sendable {
                             }
                     }
                 }
-                Correctness {
+                let Correctness = Invariant {
                     nodes.allSatisfy { node in
                         state[node] != ProcessState.won || (initiator[node]
                             && nodes.allSatisfy { other in
@@ -88,17 +85,17 @@ package struct ChangRobertsModel: Sendable {
                 }
                 let hasCandidate = nodes.contains { node in state[node] == ProcessState.candidate }
                 let hasWinner = nodes.contains { node in state[node] == ProcessState.won }
-                Liveness(.conditional(hasCandidate, then: .eventually(hasWinner), else: .always(true)))
+                Temporal("Liveness", .conditional(hasCandidate, then: .eventually(hasWinner), else: .always(true)))
+                Validation("MCChangRoberts") {
+                    Bind(nodeCount, to: 3)
+                    Bind(nodeIDs, to: [1, 2, 3])
+                }.checkingDeadlock(false)
+                Validation("APChangRoberts") {
+                    Bind(nodeCount, to: 3)
+                    Bind(nodeIDs, to: [3, 1, 2])
+                }.behavior(.initialAndNext).checking(only: [TypeOK, Correctness]).checkingDeadlock(false)
             }
 
-            Validation("MCChangRoberts") {
-                Bind(nodeCount, to: 3)
-                Bind(nodeIDs, to: [1, 2, 3])
-            }.checkingDeadlock(false)
-            Validation("APChangRoberts") {
-                Bind(nodeCount, to: 3)
-                Bind(nodeIDs, to: [3, 1, 2])
-            }.behavior(.initialAndNext).checking(only: [TypeOK, Correctness]).checkingDeadlock(false)
         }
     }
 }

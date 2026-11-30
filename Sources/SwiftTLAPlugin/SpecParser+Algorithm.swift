@@ -343,6 +343,8 @@ extension ParserSession {
         var macros = specBindings.statementMacros
         var localMacroNames: Set<String> = []
         let outerConstants = constants
+        let outerPropertyBindings = specBindings.properties
+        defer { specBindings.properties = outerPropertyBindings }
         let outerSourceScope = sourceScope
         let outerAllowsUnboundNames = allowsUnboundValueNames
         allowsUnboundValueNames = false
@@ -352,7 +354,29 @@ extension ParserSession {
             allowsUnboundValueNames = outerAllowsUnboundNames
             constants = outerConstants
         }
-        for statement in closure.statements {
+        var localProperties: [String: any ModelProperty] = [:]
+        for (statement, _) in specBuilderItems(in: closure, algorithm: true) {
+            if case .decl(let declaration) = statement.item, let variable = declaration.as(VariableDeclSyntax.self),
+               variable.bindings.count == 1, let binding = variable.bindings.first,
+               let local = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
+               let call = binding.initializer?.value.as(FunctionCallExprSyntax.self), isCompletePropertyDeclaration(call) {
+                guard variable.bindingSpecifier.text == "let", localProperties[local] == nil,
+                      let property = completedProperty(call, binding: local, scope: sourceScope) else {
+                    components.diagnostics.append(.init(message: "A property requires a unique immutable binding and a complete condition.", source: binding))
+                    return nil
+                }
+                localProperties[local] = property
+                specBindings.properties[local] = property
+                continue
+            }
+            if case .expr(let expression) = statement.item,
+               let reference = expression.as(DeclReferenceExprSyntax.self),
+               let property = localProperties[reference.baseName.sourceIdentifierName],
+               let component = algorithmProperty(property) {
+                algorithmComponents.append(component)
+                recordCopyEvent(nil)
+                continue
+            }
             if case .decl(let declaration) = statement.item,
                let variable = declaration.as(VariableDeclSyntax.self),
                let macro = parseAlgorithmMacroDeclaration(variable, scope: sourceScope) {
@@ -440,8 +464,17 @@ extension ParserSession {
                 sourceScope = sourceScope.declaringField(nil, root: name, shape: field.shape)
                 continue
             }
-            if let property = parseBoundAlgorithmProperty(call, scope: sourceScope) {
-                algorithmComponents.append(property)
+            if parseValidation(call, into: &components) {
+                recordCopyEvent(nil)
+                continue
+            }
+            if compilerGrammarName(in: call.calledExpression) == "InitialStates" {
+                parseBuilderCall(call, into: &components)
+                recordCopyEvent(nil)
+                continue
+            }
+            if let property = completedProperty(call, scope: sourceScope), let component = algorithmProperty(property) {
+                algorithmComponents.append(component)
                 recordCopyEvent(nil)
                 continue
             }
@@ -487,6 +520,7 @@ extension ParserSession {
                 construct: construct,
                 macros: macros,
                 scope: sourceScope,
+                specification: &components,
                 observeCopyStep: observeStep
             ) else {
                 if let diagnostic = algorithmSourceDiagnostic {
@@ -535,10 +569,11 @@ extension ParserSession {
         construct: AlgorithmSourceConstruct,
         macros: [String: AlgorithmMacroDefinition],
         scope: TypedFacadeScope,
+        specification: inout TLASpec,
         observeCopyStep: ((DirectCopyParserSyntax.Event) -> Void)?
     ) -> AlgorithmComponentModel? {
-        if isUnboundPropertyHandle(call) {
-            algorithmParseFailure = "Bind the property handle to an immutable let, then register its predicate using that binding."
+        if isMissingPropertyCondition(call) {
+            algorithmParseFailure = "Supply the property condition in its declaration."
             return nil
         }
         switch construct {
@@ -548,7 +583,7 @@ extension ParserSession {
         case .procedure:
             return parseProcedure(call, macros: macros, scope: scope)
         case .each, .fixedProcess:
-            let component = parseProcess(call, fixed: construct == .fixedProcess, macros: macros, scope: scope)
+            let component = parseProcess(call, fixed: construct == .fixedProcess, macros: macros, scope: scope, specification: &specification)
             if component == nil, algorithmParseFailure == nil {
                 algorithmParseFailure = "Each requires a finite enum domain and a decodable process body."
             }
@@ -731,50 +766,88 @@ extension ParserSession {
         return .init(name: name, expr: expression)
     }
 
-    func parseBoundTemporal(
-        _ call: FunctionCallExprSyntax,
-        scope: TypedFacadeScope
-    ) -> TemporalDecl? {
-        guard let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
-              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-              call.arguments.allSatisfy({ $0.label == nil }) else { return nil }
-        let arguments = Array(call.arguments)
-        if let handle = specBindings.properties[name] as? TemporalPropertyHandle,
-           arguments.count == 1,
-           let condition = decodeTemporalCondition(arguments[0].expression, scope: scope) {
-            recordTemporalDeclaration(named: handle.reference.name, at: call)
-            return handle.declaration(condition)
-        }
-        if let handle = specBindings.properties[name] as? TemporalHandle,
-           arguments.count == 1,
-           let predicate = decodeTypedFacadeValue(arguments[0].expression, scope: scope) {
-            recordTemporalDeclaration(named: handle.reference.name, at: call)
-            return handle.declaration(predicate)
-        }
-        if let handle = specBindings.properties[name] as? LeadsToHandle,
-           arguments.count == 2,
-           let premise = decodeTypedFacadeValue(arguments[0].expression, scope: scope),
-           let consequence = decodeTypedFacadeValue(arguments[1].expression, scope: scope) {
-            recordTemporalDeclaration(named: handle.reference.name, at: call)
-            return handle.declaration(premise, consequence)
-        }
-        return nil
+    func isCompletePropertyDeclaration(_ call: FunctionCallExprSyntax) -> Bool {
+        guard let kind = compilerGrammarName(in: call.calledExpression), completePropertyConstructors.contains(kind)
+        else { return false }
+        if kind == "Invariant" || kind == "Reachable" { return call.trailingClosure != nil }
+        return !isMissingPropertyCondition(call)
     }
 
-    private func parseBoundAlgorithmProperty(
-        _ call: FunctionCallExprSyntax,
-        scope: TypedFacadeScope
-    ) -> AlgorithmComponentModel? {
-        if let temporal = parseBoundTemporal(call, scope: scope) {
-            return .temporal(.init(name: temporal.name, expr: temporal.expr, bindings: [], reference: temporal.reference))
+    func completedProperty(
+        _ call: FunctionCallExprSyntax, binding: String? = nil, scope: TypedFacadeScope, atSpecRoot: Bool = false
+    ) -> (any ModelProperty)? {
+        guard let kind = compilerGrammarName(in: call.calledExpression),
+              completePropertyConstructors.contains(kind), !isMissingPropertyCondition(call),
+              call.additionalTrailingClosures.isEmpty else { return nil }
+        var arguments = Array(call.arguments)
+        let explicit = arguments.first.flatMap { argument in
+            argument.label == nil ? argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue : nil
         }
-        guard let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
-              let handle = specBindings.properties[name],
-              handle is InvariantHandle || handle is ReachableHandle,
-              call.arguments.isEmpty else { return nil }
-        guard let predicate = parseAlgorithmStateProperty(call, scope: scope,
-            reachability: handle is ReachableHandle, reference: handle.reference) else { return nil }
-        return handle is ReachableHandle ? .reachable(predicate) : .invariant(predicate)
+        guard let name = explicit ?? binding, !name.isEmpty else { return nil }
+        if explicit != nil { arguments.removeFirst() }
+        var label: String?
+        if arguments.first?.label?.text == "label" {
+            label = arguments.removeFirst().expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
+            guard label?.isEmpty == false else { return nil }
+        }
+        let reference = PropertyReference(name: name, displayLabel: label)
+        if kind == "Invariant" || kind == "Reachable" {
+            guard arguments.isEmpty, let closure = call.trailingClosure else { return nil }
+            let body: StateExpr
+            if atSpecRoot {
+                guard let parsed = try? parseInvariantBody(closure, named: name) else { return nil }
+                body = parsed
+                recordPropertyDeclaration(named: name, reachability: kind == "Reachable", at: call)
+            } else {
+                guard let predicate = parseAlgorithmStateProperty(call, scope: scope,
+                    reachability: kind == "Reachable", reference: reference) else { return nil }
+                body = predicate.body
+            }
+            if kind == "Invariant" { return InvDecl(reference: reference, body: body) }
+            return ReachableDecl(reference: reference, body: body)
+        }
+        let condition: TemporalCondition<StateExpr>
+        var bindings: [ActionBinding] = []
+        if kind == "Temporal", arguments.count == 1, let argument = arguments.first {
+            if argument.label?.text == "forEach", let closure = call.trailingClosure {
+                let parameters = closureParameterNames(in: closure)
+                guard (parameters.count == 1 || closure.signature?.parameterClause == nil),
+                      closure.statements.count == 1, case .expr(let body) = closure.statements.first?.item,
+                      let domain = decodeTypedFacadeValue(argument.expression, scope: scope) else { return nil }
+                let binder = generatedBinderName(line: UInt(closure.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0)
+                let inner = scope.extending(binding: parameters.first ?? "$0", to: .variable(binder),
+                    shape: typedFacadeValueType(argument.expression, scope: scope)?.selectedElement)
+                guard let value = decodeTemporalCondition(body, scope: inner) else { return nil }
+                condition = value
+                bindings = [.init(name: binder, domain: domain, generatedSwiftType: nil)]
+            } else {
+                guard call.trailingClosure == nil, argument.label == nil,
+                      let value = decodeTemporalCondition(argument.expression, scope: scope) else { return nil }
+                condition = value
+            }
+        } else {
+            guard call.trailingClosure == nil, arguments.allSatisfy({ $0.label == nil }) else { return nil }
+            var namedCall = call
+            namedCall.calledExpression = ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier(kind)))
+            namedCall.arguments = LabeledExprListSyntax([LabeledExprSyntax(expression: StringLiteralExprSyntax(content: name))] + arguments)
+            guard let value = decodeTemporal(namedCall, scope: scope) else { return nil }
+            condition = value
+        }
+        recordTemporalDeclaration(named: name, at: call)
+        return TemporalDecl(reference: reference, expr: condition, bindings: bindings)
+    }
+
+    private func algorithmProperty(_ property: any ModelProperty) -> AlgorithmComponentModel? {
+        if let property = property as? InvDecl {
+            return .invariant(.init(name: property.name, body: property.body, reference: property.reference))
+        }
+        if let property = property as? ReachableDecl {
+            return .reachable(.init(name: property.name, body: property.body, reference: property.reference))
+        }
+        if let property = property as? TemporalDecl {
+            return .temporal(.init(name: property.name, expr: property.expr, bindings: property.bindings, reference: property.reference))
+        }
+        return nil
     }
 
     private func parseAlgorithmStateProperty(
@@ -825,7 +898,7 @@ extension ParserSession {
         _ call: FunctionCallExprSyntax,
         fixed: Bool,
         macros: [String: AlgorithmMacroDefinition],
-        scope: TypedFacadeScope
+        scope: TypedFacadeScope, specification: inout TLASpec
     ) -> AlgorithmComponentModel? {
         guard let domainSyntax = call.arguments.first?.expression,
               let closure = ModelSpecificationSyntax.algorithmBody(call)
@@ -875,7 +948,31 @@ extension ParserSession {
         var components: [AlgorithmComponentModel] = []
         var processMacros = macros
         var localMacroNames: Set<String> = []
-        for (index, statement) in closure.statements.enumerated() {
+        let outerProperties = specBindings.properties
+        defer { specBindings.properties = outerProperties }
+        var localProperties: [String: any ModelProperty] = [:]
+        for (index, item) in specBuilderItems(in: closure, algorithm: true).enumerated() {
+            let statement = item.syntax
+            if case .decl(let declaration) = statement.item, let variable = declaration.as(VariableDeclSyntax.self),
+               variable.bindings.count == 1, let binding = variable.bindings.first,
+               let local = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
+               let call = binding.initializer?.value.as(FunctionCallExprSyntax.self), isCompletePropertyDeclaration(call) {
+                guard variable.bindingSpecifier.text == "let", localProperties[local] == nil,
+                      let property = completedProperty(call, binding: local, scope: processScope) else {
+                    specification.diagnostics.append(.init(message: "A property requires a unique immutable binding and a complete condition.", source: binding))
+                    return nil
+                }
+                localProperties[local] = property
+                specBindings.properties[local] = property
+                continue
+            }
+            if case .expr(let expression) = statement.item,
+               let reference = expression.as(DeclReferenceExprSyntax.self),
+               let property = localProperties[reference.baseName.sourceIdentifierName],
+               let component = algorithmProperty(property) {
+                components.append(component)
+                continue
+            }
             if case .decl(let declaration) = statement.item,
                let variable = declaration.as(VariableDeclSyntax.self),
                let macro = parseAlgorithmMacroDeclaration(variable, scope: processScope) {
@@ -921,8 +1018,14 @@ extension ParserSession {
             else {
                 return nil
             }
-            if let property = parseBoundAlgorithmProperty(componentCall, scope: processScope) {
-                components.append(property)
+            if parseValidation(componentCall, into: &specification) { continue }
+            if compilerGrammarName(in: componentCall.calledExpression) == "InitialStates" {
+                parseBuilderCall(componentCall, into: &specification)
+                continue
+            }
+            if let property = completedProperty(componentCall, scope: processScope),
+               let component = algorithmProperty(property) {
+                components.append(component)
                 continue
             }
             if algorithmParseFailure != nil { return nil }
@@ -1207,8 +1310,8 @@ extension ParserSession {
         actionOwner: String? = nil,
         observeCopyStep: ((DirectCopyParserSyntax.Event) -> Void)? = nil
     ) -> AlgorithmComponentModel? {
-        if isUnboundPropertyHandle(call) {
-            algorithmParseFailure = "Bind the property handle to an immutable let, then register its predicate using that binding."
+        if isMissingPropertyCondition(call) {
+            algorithmParseFailure = "Supply the property condition in its declaration."
             return nil
         }
         switch construct {

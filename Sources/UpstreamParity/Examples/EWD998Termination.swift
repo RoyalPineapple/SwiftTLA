@@ -26,8 +26,6 @@ package struct EWD998TerminationModel: Sendable {
             let terminated = nodes.allSatisfy { node in !active[node] && pendingMessages[node] == 0 }
             let terminationDetected = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, terminated))
 
-            let Quiescence = Temporal()
-            let Live = Temporal()
 
             Do(Step.deactivateNode, over: nodes) { node in
                 When(active[node])
@@ -56,8 +54,8 @@ package struct EWD998TerminationModel: Sendable {
                     && Bool.all.contains(terminationDetected)
             }
             Invariant("Safe") { !terminationDetected || terminated }
-            Quiescence(.alwaysStep(on: terminated) { before, after in !before || after })
-            Live(.leadsTo(terminated, terminationDetected))
+            Temporal("Quiescence", .alwaysStep(on: terminated) { before, after in !before || after })
+            LeadsTo("Live", terminated, terminationDetected)
             Constraint(nodes.allSatisfy { node in pendingMessages[node] <= 3 })
 
             Validation("AsyncTerminationDetection") { Bind(nodeCount, to: 4) }

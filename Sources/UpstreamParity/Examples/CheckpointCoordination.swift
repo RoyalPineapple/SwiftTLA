@@ -201,8 +201,7 @@ package struct CheckpointCoordinationModel: Sendable {
                 CanTakeCheckpoint.keys == Node && IsTakingCheckpoint.keys == Node
                 indices.contains(TimeoutCounter) && indices.contains(LatestCheckpoint.counter) && logs.contains(LatestCheckpoint.log)
             }
-            let safe = Invariant("SafetyInvariant")
-            safe {
+            let safe = Invariant("SafetyInvariant") {
                 Leader == NoNode || (!CanTakeCheckpoint[Leader] && !IsTakingCheckpoint[Leader] &&
                     Node.allSatisfy { n in
                         (!CanTakeCheckpoint[n] && !IsTakingCheckpoint[n]) ||

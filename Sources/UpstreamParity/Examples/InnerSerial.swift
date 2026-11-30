@@ -264,8 +264,7 @@ package struct InnerSerialModel: Sendable {
                 IntRange(0, through: maxQueueLength).mapping { i in ResponseSubject.expression(proc: p, reg: p, idx: i) }
             })
             let completedIDs = operationIDs.filter { i in registerAt[i] == Atom.done }
-            let AlwaysResponds = Temporal()
-            AlwaysResponds(forEach: subjects) { s in
+            Temporal("AlwaysResponds", forEach: subjects) { s in
                 .conditional(s.idx == -1,
                     then: .leadsTo(registerFile[s.proc][s.reg].op != "Free", registerFile[s.proc][s.reg].op == "Free"),
                     else: .leadsTo(operationIDs.contains(OperationID.expression(proc: s.proc, idx: s.idx)),

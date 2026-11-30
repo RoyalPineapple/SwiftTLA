@@ -12,7 +12,6 @@ struct DeviceContract {
                 in: Subsets(of: Set<DeviceID>([.east, .west])))
             let phase = scope.sharedVar(initial:
                 Dictionary<DeviceID, Int>.mapping(over: devices) { _ in 0 })
-            let NonnegativePhase = Invariant()
 
             let advance = Algorithm(scoped: { scope in
                 Each(devices, scoped: { (device: ProcessIdentifier<DeviceID>, scope: ProcessScope) in
@@ -23,7 +22,7 @@ struct DeviceContract {
                 })
             })
             advance
-            NonnegativePhase {
+            Invariant("NonnegativePhase") {
                 ForAll(in: devices) { device in phase[device] >= 0 }
             }
 

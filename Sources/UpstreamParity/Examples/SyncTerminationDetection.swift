@@ -23,8 +23,6 @@ package struct SyncTerminationDetectionModel: Sendable {
             let terminated = Node.allSatisfy { node in !active[node] }
             let terminationDetected = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, terminated))
 
-            let Quiescence = Temporal()
-            let Liveness = Temporal()
 
             Do(Step.terminate, over: Node) { node in
                 When(active[node])
@@ -42,14 +40,13 @@ package struct SyncTerminationDetectionModel: Sendable {
             }
             WeakFairness(detectTermination)
 
-            let typeOK = Invariant("TypeOK")
-            typeOK {
+            let typeOK = Invariant("TypeOK") {
                 Functions(from: Node, to: Bool.all).contains(active)
                     && Bool.all.contains(terminationDetected)
             }
             let TDCorrect = Invariant { !terminationDetected || terminated }
-            Quiescence(.alwaysStep(on: terminated) { before, after in !before || after })
-            Liveness(.leadsTo(terminated, terminationDetected))
+            Temporal("Quiescence", .alwaysStep(on: terminated) { before, after in !before || after })
+            LeadsTo("Liveness", terminated, terminationDetected)
 
             Validation("SyncTerminationDetection") {
                 Bind(N, to: 7)

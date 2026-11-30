@@ -11,10 +11,8 @@ struct CompleteExplorationSafetyModel {
             Do(Step.advance, when: value >= 10 && value < 13) {
                 Assign(value, to: value + 1)
             }
-            let belowEleven = Invariant()
-            belowEleven { value < 11 }
-            let belowThirteen = Invariant()
-            belowThirteen { value < 13 }
+            Invariant("belowEleven") { value < 11 }
+            Invariant("belowThirteen") { value < 13 }
             let completeSafety = Validation(label: "Complete safety") {}
             completeSafety
         }

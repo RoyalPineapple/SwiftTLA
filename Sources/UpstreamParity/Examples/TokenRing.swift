@@ -33,14 +33,12 @@ package struct TokenRingModel: Sendable {
             }
             WeakFairness(anyOf: [createToken, passToken])
 
-            let typeOK = Invariant("TypeOK")
-            typeOK { Functions(from: nodes, to: values).contains(counters) }
-            let Stab = EventuallyAlways()
+            let typeOK = Invariant("TypeOK") { Functions(from: nodes, to: values).contains(counters) }
             let uniqueToken = IntRange(0, through: nodeCount).contains { split in
                 (0..<split).allSatisfy { i in counters[i] == counters[0] }
                     && (split..<nodeCount).allSatisfy { i in counters[i] == (counters[0] - 1) % counterModulus }
             }
-            Stab(uniqueToken)
+            EventuallyAlways("Stab", uniqueToken)
             Validation("sixNodes") {
                 Bind(nodeCount, to: 6)
                 Bind(counterModulus, to: 6)

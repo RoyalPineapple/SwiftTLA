@@ -22,14 +22,18 @@ package struct BakeryModel: Sendable {
             let MaxNat = scope.parameter(as: Int.self, in: 0...2)
             let Procs: Expr<Set<Int>> = IntRange(1, through: N)
             let Nat: Expr<Set<Int>> = IntRange(0, through: MaxNat)
-            let TypeOK = Invariant()
-            let Inv = Invariant()
-            let MutualExclusion = Invariant()
 
             Algorithm("Bakery") { scope in
                 let num: SharedVariable<[Int: Int]> = scope.sharedVar(initiallyIn: Functions(from: Procs, to: Nat))
                 let flag: SharedVariable<[Int: Bool]> = scope.sharedVar(initiallyIn: Functions(from: Procs, to: Set<Bool>([false, true])))
 
+                let MutualExclusion = Invariant {
+                    Procs.allSatisfy { first in
+                        Procs.allSatisfy { second in
+                            first == second || !(At(Label.cs, first) && At(Label.cs, second))
+                        }
+                    }
+                }
                 Each(Procs, fairness: .weak(excluding: [Label.ncs])) { (selfID: ProcessIdentifier<Int>, scope: ProcessScope) in
                     let unchecked: LocalVariable<Set<Int>> = scope.localVar(in: Subsets(of: Procs))
                     let max: LocalVariable<Int> = scope.localVar(in: Nat)
@@ -133,8 +137,8 @@ package struct BakeryModel: Sendable {
                         && ((At(Label.e2, nxt) && !uncheckeds[nxt].contains(selfID)) || At(Label.e3, nxt)))
                         || maxima[nxt] >= num[selfID]
 
-                    TypeOK { typeOK }
-                    Inv {
+                    let TypeOK = Invariant { typeOK }
+                    let Inv = Invariant {
                         typeOK && activeTicket && choosingFlag && distinctNext
                             && excludesSelf && observedMaximum
                             && Procs.allSatisfy { (other: WithValue<Int>) -> Expr<Bool> in
@@ -154,23 +158,19 @@ package struct BakeryModel: Sendable {
                                 return !(passedMember || criticalMember) || before
                             }
                     }
+                    InitialStates(satisfying: Inv)
+                    Validation("MCBakery") {
+                        Bind(N, to: 2)
+                        Bind(MaxNat, to: 2)
+                    }.checking(only: [MutualExclusion, TypeOK, Inv])
+                        .checkingDeadlock(false)
+                        .behavior(.initialAndNext)
                 }
 
-                MutualExclusion {
-                    Procs.allSatisfy { first in
-                        Procs.allSatisfy { second in
-                            first == second || !(At(Label.cs, first) && At(Label.cs, second))
-                        }
-                    }
-                }
+                MutualExclusion
+
             }
-            InitialStates(satisfying: Inv)
-            Validation("MCBakery") {
-                Bind(N, to: 2)
-                Bind(MaxNat, to: 2)
-            }.checking(only: [MutualExclusion, TypeOK, Inv])
-                .checkingDeadlock(false)
-                .behavior(.initialAndNext)
+
         }
     }
 }

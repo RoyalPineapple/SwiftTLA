@@ -547,12 +547,14 @@ package indirect enum AlgorithmComponentModel: Sendable {
 
 package enum InvalidAlgorithmComponent: String, Sendable {
     case genericFairness
+    case nestedCheckSelection
     case assumption
     case parameterizedStep
     case unknownStateField
 
     package var expectedPlacement: String {
         switch self {
+        case .nestedCheckSelection: "a check selected at model or algorithm scope"
         case .unknownStateField: "a whole generated State field"
         case .genericFairness:
             "Algorithm(..., fairness:) for sequential fairness or Each(..., fairness:) for process fairness"
@@ -565,6 +567,7 @@ package enum InvalidAlgorithmComponent: String, Sendable {
 
     package var actualPlacement: String {
         switch self {
+        case .nestedCheckSelection: "a check selected inside a process or procedure"
         case .unknownStateField: "unregistered state key path"
         case .genericFairness: "generic fairness declaration inside Algorithm"
         case .assumption: "Assume declaration inside Algorithm"
@@ -574,6 +577,7 @@ package enum InvalidAlgorithmComponent: String, Sendable {
 
     package var nextSafeAction: String {
         switch self {
+        case .nestedCheckSelection: "Move this check selection to the enclosing Algorithm."
         case .unknownStateField: "Use a direct key path to a generated state field."
         case .genericFairness: "Move the fairness requirement to Algorithm or Each."
         case .assumption: "Move the assumption outside Algorithm."
