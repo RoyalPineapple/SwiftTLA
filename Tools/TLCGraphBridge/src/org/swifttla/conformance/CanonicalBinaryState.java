@@ -144,11 +144,16 @@ final class CanonicalBinaryState {
         }
         String decoded = new String(bytes, StandardCharsets.UTF_8);
         if (!Arrays.equals(bytes, decoded.getBytes(StandardCharsets.UTF_8))
-                || (decoded.chars().allMatch(character -> character < 128)
+                || (decoded.chars().allMatch(CanonicalBinaryState::isLiteralASCII)
                     && !decoded.startsWith(STRING_PREFIX))) {
             throw new IOException("noncanonical formal string encoding");
         }
         return decoded;
+    }
+
+    private static boolean isLiteralASCII(int character) {
+        return (character >= 32 && character <= 126)
+                || character == '\t' || character == '\n' || character == '\f' || character == '\r';
     }
 
     private static byte[] function(FcnRcdValue function) throws IOException {

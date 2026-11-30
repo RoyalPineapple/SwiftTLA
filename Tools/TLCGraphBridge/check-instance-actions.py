@@ -35,7 +35,7 @@ INSTANCE Base WITH K <- L, x <- z
 ====
 """, encoding="utf-8")
 
-    def run(name, source, compact=False, binary=False):
+    def run(name, source, compact=False, binary=False, formal_strings=False):
         (root / f"{name}.tla").write_text(source, encoding="utf-8")
         (root / f"{name}.cfg").write_text("INIT Init\nNEXT Next\n", encoding="utf-8")
         events = root / (f"{name}.bin.gz" if binary else f"{name}.jsonl" + (".gz" if compact else ""))
@@ -44,6 +44,7 @@ INSTANCE Base WITH K <- L, x <- z
             java, f"-Dswifttla.tlc.graph.path={events}",
             f"-Dswifttla.tlc.graph.run-id={uuid.uuid4()}", f"-Dswifttla.tlc.graph.case-id={name}",
             *compact_option,
+            *(["-Dswifttla.tlc.string-encoding=utf8-v1"] if formal_strings else []),
             "-cp", f"{tlc_jar}:{bridge_jar}", "tlc2.TLC",
             "-dump", "class,org.swifttla.conformance.LosslessStateWriter",
             "-workers", "1", "-config", f"{name}.cfg", f"{name}.tla",
@@ -159,6 +160,16 @@ INSTANCE StateArgument WITH x <- y
     length = struct.unpack_from(">I", binary, offset + len(action))[0]
     location = binary[offset + len(action) + 4:offset + len(action) + 4 + length].decode()
     assert location.startswith("<Move(0)"), location
+
+    binary = run("ControlBytes", r"""---- MODULE ControlBytes ----
+VARIABLE x
+Init == x = "__SwiftTLA_UTF8_V1__000B7F"
+Hold == UNCHANGED x
+Next == Hold
+====
+""", binary=True, formal_strings=True)
+    expected_state = b"STLASV01" + struct.pack(">II", 1, 1) + b"x" + struct.pack(">BI", 3, 3) + bytes([0, 11, 127])
+    assert expected_state in binary, "binary state must contain the original control bytes"
 
     records = run("Qualified", r"""---- MODULE Qualified ----
 VARIABLE y
