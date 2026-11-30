@@ -540,7 +540,11 @@ def capture_native_artifact_field(root, scratch, output):
     required = {"SwiftTLA.swiftmodule", "SwiftTLACompilerSupport.swiftmodule", "SwiftSyntax.swiftmodule"}
     if not required <= {p.name for p in module_roots}:
         raise ValueError("build the actual native compiler target dependencies first")
-    observed = [*sources, *dependencies, root / "Package.swift"]
+    shims = git_dir / "swifttla-product-cache/.build/checkouts/swift-syntax/Sources/_SwiftSyntaxCShims/include"
+    module_map = shims / "module.modulemap"
+    if not module_map.is_file():
+        raise ValueError("the SwiftSyntax C module map is missing from the built dependency")
+    observed = [*sources, *dependencies, *sorted(f for f in shims.rglob("*") if f.is_file()), root / "Package.swift"]
     hashes = {str(f): digest(f) for f in observed}
     output.mkdir(parents=True)
     alternate = output / "negative" / primary.name
@@ -571,7 +575,9 @@ def capture_native_artifact_field(root, scratch, output):
         for mode, suffix in (("-dump-ast", "ast"), ("-emit-silgen", "sil")):
             command = compiler_representation_command(
                 compiler, scratch, file, [f for f in sources if f != primary], mode,
-                module="SwiftTLANativeCompiler") + ["-I", str(products)]
+                module="SwiftTLANativeCompiler") + [
+                    "-I", str(products), "-Xcc", f"-fmodule-map-file={module_map}"
+                ]
             capture = output / (label + "." + suffix)
             diagnostics = output / (label + "." + suffix + ".log")
             with capture.open("wb") as stream, diagnostics.open("wb") as log:
