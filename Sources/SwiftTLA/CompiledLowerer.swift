@@ -495,6 +495,10 @@ struct CompiledLowerer {
         guard names.allSatisfy({ !$0.isEmpty }), Set(names).count == names.count else {
             throw invalid("declarations", "duplicate or empty scenario name")
         }
+        let actionNames = spec.publicActionDeclarations.map(\.reference.name)
+        guard actionNames.allSatisfy({ !$0.isEmpty }), Set(actionNames).count == actionNames.count else {
+            throw invalid("declarations", "duplicate or empty public action expectation name")
+        }
         let profileNames = spec.fairnessProfiles.map(\.name)
         guard profileNames.allSatisfy({ !$0.isEmpty }), Set(profileNames).count == profileNames.count else {
             throw invalid("fairness", "duplicate or empty fairness profile name")
@@ -548,6 +552,11 @@ struct CompiledLowerer {
                 selectedSymmetry = symmetry
             } else {
                 selectedSymmetry = nil
+            }
+            let interactions = scenario.publicActionSelections
+            guard Set(interactions).count == interactions.count,
+                  Set(interactions).isSubset(of: Set(spec.publicActionDeclarations.map(\.reference))) else {
+                throw invalid(scenario.name, "duplicate or foreign public action expectation")
             }
             let selectedReferences = scenario.propertySelections.first
             if let selectedReferences {
@@ -623,7 +632,7 @@ struct CompiledLowerer {
                 }
                 expectations[property.id] = expectation.expected
             }
-            scenarios.append(.init(name: scenario.name, displayLabel: scenario.displayLabel,
+            scenarios.append(.init(publicActionNames: interactions.map(\.name), name: scenario.name, displayLabel: scenario.displayLabel,
                 bindings: bindings, expectations: expectations,
                 deadlockExpectation: scenario.deadlockExpectations.first, checks: checks, checkDeadlock: checkDeadlock,
                 behavior: scenario.behaviorSelections.first ?? .specification,

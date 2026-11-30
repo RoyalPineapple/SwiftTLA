@@ -18,6 +18,7 @@ package enum ValidationVerdict: String, Codable, Sendable {
 }
 
 package struct NativeValidationReport: Codable, Sendable {
+    package var publicActions: [PublicActionResult]?
     package let schema: String
     package let scenario: String
     package let maximumStates: Int
@@ -171,7 +172,9 @@ package enum NativeValidationRunner {
         } else {
             postcondition = nil
         }
+        let interactions = try scenario.checkPublicActions()
         let report = NativeValidationReport(
+            publicActions: interactions.isEmpty ? nil : interactions,
             schema: "swifttla.native-validation-report", scenario: scenario.name,
             maximumStates: maximumStates,
             graphComplete: !decisive, initialStates: batch.initialStates,
@@ -300,7 +303,9 @@ package enum NativeValidationRunner {
             properties[names[selected]!] = .violated
         case .inconclusive: break
         }
+        let interactions = try scenario.checkPublicActions()
         let report = NativeValidationReport(
+            publicActions: interactions.isEmpty ? nil : interactions,
             schema: "swifttla.native-validation-report", scenario: scenario.name,
             maximumStates: maximumStates, graphComplete: false,
             initialStates: sampledTraceCount, states: sampledStateCount, edges: sampledEdgeCount,

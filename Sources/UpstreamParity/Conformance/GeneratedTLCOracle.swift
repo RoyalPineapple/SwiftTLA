@@ -2,6 +2,7 @@ import Foundation
 import SwiftTLA
 
 package struct GeneratedTLCOracleReport: Codable, Sendable {
+    package var unevaluatedPublicActions: [String]?
     package let schema: String
     package let caseID: String
     package let scenario: String
@@ -31,6 +32,13 @@ package enum GeneratedTLCOracle {
     ) throws -> String {
         let rendered = try scenario.render()
         let names = scenario.formalPropertyNames
+        func reportIdentity(_ inputs: [String: Any]) throws -> String {
+            var identity = inputs
+            if !rendered.unevaluatedPublicActions.isEmpty {
+                identity["unevaluatedPublicActions"] = rendered.unevaluatedPublicActions
+            }
+            return SHA256.hex(try JSONSerialization.data(withJSONObject: identity, options: [.sortedKeys]))
+        }
         let selected = try Set(scenario.checking.properties.map { property -> String in
             guard let name = names[property] else { throw Error.checkingMismatch }
             return name
@@ -67,7 +75,7 @@ package enum GeneratedTLCOracle {
                     ($0.sourceInvocationName, $0.renderedName) < ($1.sourceInvocationName, $1.renderedName)
                 }.map { ["invocation": $0.sourceInvocationName, "rendered": $0.renderedName] }
             ]
-            return SHA256.hex(try JSONSerialization.data(withJSONObject: identity, options: [.sortedKeys]))
+            return try reportIdentity(identity)
         }
         let graphChecks = selected.intersection(rendered.invariantNames.union(rendered.reachabilityNames))
         if scenario.checkingMode == .decisiveCounterexample,
@@ -121,7 +129,7 @@ package enum GeneratedTLCOracle {
             identity["initialFailureInput"] = try inputIdentity(bundle: bundle, pin: pin,
                 arguments: ["-workers", "1", "-fp", "1"], invocation: .propertyCheck)
         }
-        return SHA256.hex(try JSONSerialization.data(withJSONObject: identity, options: [.sortedKeys]))
+        return try reportIdentity(identity)
     }
 
     package static func capture<Scenario: ModelValidationScenario>(
@@ -179,6 +187,7 @@ package enum GeneratedTLCOracle {
             default: throw Error.invalidOutcome("simulation pass: \(outcome)")
             }
             let report = GeneratedTLCOracleReport(
+                unevaluatedPublicActions: rendered.unevaluatedPublicActions.isEmpty ? nil : rendered.unevaluatedPublicActions,
                 schema: "swifttla.generated-tlc-oracle", caseID: id, scenario: scenario.name,
                 maximumStates: maximumStates, graphComplete: false,
                 graphInputSHA256: try inputIdentity(bundle: bundle, pin: pin,
@@ -337,6 +346,7 @@ package enum GeneratedTLCOracle {
         }
 
         let report = GeneratedTLCOracleReport(
+                unevaluatedPublicActions: rendered.unevaluatedPublicActions.isEmpty ? nil : rendered.unevaluatedPublicActions,
             schema: "swifttla.generated-tlc-oracle", caseID: id, scenario: scenario.name,
             maximumStates: maximumStates,
             graphComplete: !decisive, graphInputSHA256: graphIdentity,

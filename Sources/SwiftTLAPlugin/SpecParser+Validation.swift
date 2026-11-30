@@ -173,6 +173,11 @@ extension ParserSession {
                         }
                         var references: [PropertyReference] = []
                         for element in array.elements {
+                            if let key = element.expression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
+                               let action = specBindings.publicActions[key] {
+                                scenario.publicActionSelections.append(action.reference)
+                                continue
+                            }
                             guard let reference = element.expression.as(DeclReferenceExprSyntax.self),
                                   let property = specBindings.properties[reference.baseName.sourceIdentifierName] else {
                                 throw SourceParseDiagnostic(message: "Check selection requires model-owned property handles.", source: element)

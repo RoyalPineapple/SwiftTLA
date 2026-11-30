@@ -135,8 +135,15 @@ struct GeneratedMachineDocumentationTests {
         #expect(ClockModel.formalPropertyNames == [.validTime: "validTime"])
 
         let scenarios = try ClockModel.validationScenarios()
-        #expect(scenarios.map(\.name) == ["clockSafety"])
-        let selected = try #require(scenarios.first)
+        let selected = try #require(scenarios.first { $0.name == "clockSafety" })
+        let interaction = try #require(scenarios.first { $0.name == "clockCorrectness" })
+        let results = try interaction.checkPublicActions()
+        #expect(results.map(\.name) == ["midnightRollover"])
+        #expect(results.map(\.verdict) == [.passed])
+        #expect(try selected.checkPublicActions().isEmpty)
+        let nativeOnly = try interaction.render()
+        #expect(nativeOnly.unevaluatedPublicActions == ["midnightRollover"])
+        #expect(try nativeOnly.tlaBundle.root == selected.render().tlaBundle.root)
         #expect(selected.checking.properties == [.validTime])
         let builtModule = try built.render().tlaBundle.root
         let defaultModule = try ClockModel.render().tlaBundle.root
@@ -155,7 +162,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("the clock tick selects the ordinary, minute, hour, and midnight updates",
           arguments: [(12, 59, 58, 12, 59, 59), (16, 19, 59, 16, 20, 0),
-                      (12, 59, 59, 13, 0, 0), (23, 59, 59, 0, 0, 0)])
+                      (12, 59, 59, 13, 0, 0)])
     func readmeClockRollovers(_ time: (Int, Int, Int, Int, Int, Int)) throws {
         let initial = ClockModel.State(hour: time.0, minute: time.1, second: time.2)
         var machine = try ClockModel.makeMachine(initial)

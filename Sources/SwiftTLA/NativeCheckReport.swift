@@ -44,10 +44,13 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
     public let goals: [Machine.Property: Goal]
     /// Nil when the check stopped before temporal analysis or could not resolve fairness.
     public let effectiveFairness: [FairnessScope]?
+    public let publicActions: [PublicActionResult]
     public let description: String
 
     init(initial: [Machine], checking: ModelChecks<Machine.Property>, maximumStates: Int,
-         behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?, scenario: String?, profile: String? = nil) throws {
+         behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?, scenario: String?, profile: String? = nil,
+         publicActions: [PublicActionResult] = []) throws {
+        self.publicActions = publicActions
         guard let machine = initial.first else { throw ExplorationError.noInitialStates }
         self.checking = checking
         self.maximumStates = maximumStates
@@ -143,6 +146,9 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         lines.append(try "Start: " + startingSnapshots.map { try machine.describeForReport($0) }.joined(separator: " | "))
         if let configuration = machine.configurationForReport { lines.append("Configuration: " + configuration) }
         lines.append("Scope: \(maximumStates)-state limit · deadlock checking \(checking.checkDeadlock ? "on" : "off")")
+        for action in publicActions {
+            lines.append("\(action.name)  \(action.verdict) · \(action.detail)")
+        }
         self.goals = goals
         description = lines.joined(separator: "\n")
     }

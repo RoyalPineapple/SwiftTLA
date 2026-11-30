@@ -334,7 +334,7 @@ package struct CompiledTypeChecker: Sendable {
                         causedBy: diagnostic)
                 }
             }
-            return CompiledValidationScenario(name: scenario.name, displayLabel: scenario.displayLabel,
+            return CompiledValidationScenario(publicActionNames: scenario.publicActionNames, name: scenario.name, displayLabel: scenario.displayLabel,
                 bindings: values,
                 expectations: scenario.expectations, deadlockExpectation: scenario.deadlockExpectation,
                 checks: scenario.checks, checkDeadlock: scenario.checkDeadlock, behavior: scenario.behavior,

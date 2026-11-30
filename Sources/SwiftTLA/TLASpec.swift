@@ -286,6 +286,7 @@ public struct TLASpec: Sendable {
   package var constants: [ConstantDecl]
   package var parameters: [ModelParameterDeclaration] = []
   package var checkingRegisters: [CheckingRegisterDeclaration] = []
+  package var publicActionDeclarations: [any PublicActionDeclaration] = []
   package var validationScenarios: [ValidationDeclaration] = []
   package var fairnessProfiles: [FairnessProfileDecl] = []
   /// Parameters supplied by a named TLA+ `INSTANCE … WITH` declaration.
@@ -738,6 +739,7 @@ public enum SpecBuilder {
   public static func buildExpression(_ expr: InvDecl) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: InitialStatesDecl) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: ReachableDecl) -> [SpecComponent] { [expr] }
+  public static func buildExpression(_ expr: some PublicActionDeclaration) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: ValidationDeclaration) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: FairnessProfileDecl) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: TemporalDecl) -> [SpecComponent] { [expr] }

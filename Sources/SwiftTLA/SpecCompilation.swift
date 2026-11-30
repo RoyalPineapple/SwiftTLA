@@ -512,6 +512,7 @@ public struct CompiledSpecification: Sendable {
 
 /// Verification output rendered once and reusable by exporters and TLC checks.
 public struct RenderedSpecification: Sendable {
+    public private(set) var unevaluatedPublicActions: [String] = []
     public let tlaBundle: TLAModuleBundle
     fileprivate let configuration: TLCConfiguration
     private let constantValues: [ConstantDecl]
@@ -992,7 +993,7 @@ public struct RenderedSpecification: Sendable {
     /// Converts model-owned check identities at the formal export boundary.
     public func selectingChecks<Property: Hashable & Sendable>(_ checks: ModelChecks<Property>, formalPropertyNames: [Property: String],
         behavior: ModelBehavior? = nil, symmetry: String? = nil, fairnessProfile: String? = nil,
-        view: String? = nil, postcondition: String? = nil) throws -> Self {
+        view: String? = nil, postcondition: String? = nil, unevaluatedPublicActions: [String] = []) throws -> Self {
         let names = try Set(checks.properties.map { property in
             guard let name = formalPropertyNames[property] else {
                 throw CompilationDiagnostic(code: .unknownReference, stage: .rendering, path: "check selection",
@@ -1048,7 +1049,7 @@ public struct RenderedSpecification: Sendable {
         } else {
             selectedPlusCal = try renderedPlusCalModuleBundle.map { try selectedBundle($0, using: selected) }
         }
-        return try .init(tlaBundle: bundle(tlaBundle, using: selected), configuration: selected,
+        var result = try Self(tlaBundle: bundle(tlaBundle, using: selected), configuration: selected,
             constantValues: constantValues, parameterNames: parameterNames,
             configurationNamespaceSources: configurationNamespaceSources,
             configurationDefinitionNames: configurationDefinitionNames, refinementBundle: refinementBundle,
@@ -1058,6 +1059,8 @@ public struct RenderedSpecification: Sendable {
             renderedPlusCalProfiles: renderedPlusCalProfiles,
             fairnessProfileOperators: fairnessProfileOperators,
             temporalObligations: temporalObligations.filter { names.contains($0.key) })
+        result.unevaluatedPublicActions = unevaluatedPublicActions
+        return result
     }
 
     /// Selects declared checks for an independent validation pass without rendering the model again.

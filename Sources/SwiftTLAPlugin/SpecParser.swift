@@ -330,6 +330,7 @@ final class ParserSession {
     var allowsUnboundValueNames = true
     struct SpecBindings {
         var statementMacros: [String: AlgorithmMacroDefinition] = [:]
+        var publicActions: [String: ParsedPublicAction] = [:]
         var properties: [String: any ModelProperty] = [:]
         var parameters: [String: ActionBinding] = [:]
         var actions: [String: NamedAction] = [:]

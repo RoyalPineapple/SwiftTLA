@@ -123,10 +123,12 @@ extension NativeSwiftEmitter {
             case .simulation(let traces, let maximumDepth):
                 ".simulation(traces: \(traces), maximumDepth: \(maximumDepth))"
             }
+            let actionNames = scenario.publicActionNames.map(String.init(reflecting:)).joined(separator: ", ")
             scenarios.append("""
             ValidationScenario(name: \(String(reflecting: scenario.name)),
                 displayName: \(String(reflecting: scenario.displayLabel ?? scenario.name)),
                 \(hasConfiguration ? "configuration: try Configuration(\(bindings))," : "")
+                \(model.hasPublicActionDeclarations ? "publicActionNames: [\(actionNames)]," : "")
                 checking: ModelChecks(properties: [\(selected.map { ".\($0.1)" }.joined(separator: ", "))], checkDeadlock: \(scenario.checkDeadlock)),
                 checkingMode: \(checkingMode),
                 behavior: .\(scenario.behavior.rawValue),
@@ -143,6 +145,16 @@ extension NativeSwiftEmitter {
         }
         let arguments = hasConfiguration ? "configuration: configuration" : ""
         let hasRandomSubset = hasRandomSubsetInitializer
+        let interactions = model.hasPublicActionDeclarations ? """
+            let publicActionNames: [\(nativeStringType)]
+            public func checkPublicActions() throws -> [SwiftTLA.PublicActionResult] {
+                guard !publicActionNames.isEmpty else { return [] }
+                return try Machine.spec._publicActions(for: name, names: publicActionNames, as: Machine.Expect.self).map {
+                    $0._check(make: { try Machine.makeMachine($0\(hasConfiguration ? ", configuration: configuration" : "")) },
+                              send: { try $0.send($1) }, state: { $0.state })
+                }
+            }
+        """ : ""
         let declarations = try nativeDeclarations("""
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = \(model.typeName)
@@ -150,6 +162,7 @@ extension NativeSwiftEmitter {
             public let name: \(nativeStringType)
             public let displayName: \(nativeStringType)
             \(hasConfiguration ? "public let configuration: Configuration" : "")
+            \(interactions)
             public let checking: ModelChecks<Property>
             public let checkingMode: ValidationCheckingMode
             public let behavior: ModelBehavior
@@ -241,7 +254,7 @@ extension NativeSwiftEmitter {
                     formalPropertyNames: Machine.formalPropertyNames, behavior: behavior,
                     symmetry: selectedSymmetry, fairnessProfile: selectedFairnessProfileName,
                     view: selectedView.map { "__SwiftTLAView\\($0)" },
-                    postcondition: postconditionName)
+                    postcondition: postconditionName\(model.hasPublicActionDeclarations ? ", unevaluatedPublicActions: publicActionNames" : ""))
             }
         }
         public static func validationScenarios() throws -> [ValidationScenario] {
@@ -313,7 +326,7 @@ func verifyOrderedIntValidationOutput(_ declarations: [DeclSyntax], model: Macro
                 formalPropertyNames: Machine.formalPropertyNames, behavior: behavior,
                 symmetry: selectedSymmetry, fairnessProfile: selectedFairnessProfileName,
                 view: selectedView.map { "__SwiftTLAView\\($0)" },
-                postcondition: postconditionName)
+                postcondition: postconditionName\(model.hasPublicActionDeclarations ? ", unevaluatedPublicActions: publicActionNames" : ""))
         }
         """) else { throw selectionMismatch() }
 
@@ -336,6 +349,13 @@ func verifyOrderedIntValidationOutput(_ declarations: [DeclSyntax], model: Macro
         guard let constructor = element.expression.as(FunctionCallExprSyntax.self),
               constructor.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "ValidationScenario"
         else { throw selectionMismatch() }
+        let interactionSelections = constructor.arguments.filter { $0.label?.text == "publicActionNames" }
+        if model.hasPublicActionDeclarations {
+            guard interactionSelections.count == 1,
+                  let list = interactionSelections.first?.expression.as(ArrayExprSyntax.self),
+                  list.elements.map({ $0.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue })
+                    == scenario.publicActionNames.map(Optional.some) else { throw selectionMismatch() }
+        } else if !interactionSelections.isEmpty { throw selectionMismatch() }
         let selections = constructor.arguments.filter { $0.label?.text == "checking" }
         guard selections.count == 1,
               let call = selections.first?.expression.as(FunctionCallExprSyntax.self),

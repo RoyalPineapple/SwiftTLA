@@ -149,7 +149,7 @@ func specBuilderItems(in closure: ClosureExprSyntax, algorithm: Bool = false) ->
                   let call = binding.initializer?.value.as(FunctionCallExprSyntax.self) else { continue }
             if algorithm, !parser.isCompletePropertyDeclaration(call) && parser.validationRoot(call) == nil { continue }
             switch parser.compilerGrammarName(in: call.calledExpression) {
-            case "Do", "Algorithm", "Refinement", "Instance", "FairnessProfile", "Symmetry": break
+            case "Do", "Algorithm", "Refinement", "Instance", "FairnessProfile", "Symmetry", "Expect": break
             case _ where parser.isCompletePropertyDeclaration(call): break
             default: guard parser.validationRoot(call) != nil else { continue }
             }
@@ -252,7 +252,7 @@ private final class DSLRewriter: SyntaxRewriter {
                 binding.initializer?.value = ExprSyntax(boundCall)
                 return binding
             }
-            if let constructor, completePropertyConstructors.contains(constructor),
+            if let constructor, (constructor == "Expect" || completePropertyConstructors.contains(constructor)),
                !parser.isMissingPropertyCondition(call),
                call.arguments.first?.expression.is(StringLiteralExprSyntax.self) != true || call.arguments.first?.label != nil {
                 guard node.bindingSpecifier.text == "let" else {

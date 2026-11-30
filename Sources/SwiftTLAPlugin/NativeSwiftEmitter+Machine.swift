@@ -221,6 +221,9 @@ extension NativeSwiftEmitter {
             try verifyGeneratedCommitOutput(entry, helpers: commitHelpers, routes: collectionActions, configurationArguments: appendedArguments)
             declarations.append(entry)
         }
+        if model.hasPublicActionDeclarations {
+            declarations.append("typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>")
+        }
         declarations += try propertyDeclarations(configurationParameters: appendedParameters)
         declarations += try refinementDeclarations(nested: nested)
         if nested {

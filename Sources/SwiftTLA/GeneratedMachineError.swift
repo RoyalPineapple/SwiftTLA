@@ -1,5 +1,5 @@
 /// Reports a generated-machine execution failure.
-public enum GeneratedMachineError: Error, Sendable {
+public enum GeneratedMachineError: Error, Equatable, Sendable {
     case noInitialState
     case ambiguousInitialState
     case invalidInitialState

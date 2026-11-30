@@ -11,6 +11,7 @@ import SwiftTLACompilerSupport
 // MARK: - Shared parsing and verification
 
 struct MacroCompilation {
+    let hasPublicActionDeclarations: Bool
     let typeName: String
     let api: GeneratedMachineAPI
     let program: CompiledProgram
@@ -19,10 +20,11 @@ struct MacroCompilation {
     let stackSeedSource: OrderedIntStackSeedSource?
     let procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource]
 
-    init(typeName: String, program: CompiledProgram, authoredActionNames: [String: String] = [:], directCopySource: DirectCopySource? = nil,
+    init(typeName: String, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:], directCopySource: DirectCopySource? = nil,
          directCopyLexicalSource: DirectCopyLexicalSource? = nil,
          stackSeedSource: OrderedIntStackSeedSource? = nil,
          procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = []) throws {
+        self.hasPublicActionDeclarations = hasPublicActionDeclarations
         self.typeName = typeName
         self.program = program
         self.directCopySource = directCopySource
@@ -66,7 +68,8 @@ enum TLASpecVerifier {
             let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
             let stackSeedSource = OrderedIntStackSeedSource.check(source.closure, program: program)
             return try MacroCompilation(
-                typeName: typeName, program: program, authoredActionNames: parser.authoredActionNames,
+                typeName: typeName, program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
+                authoredActionNames: parser.authoredActionNames,
                 directCopySource: directCopySource,
                 directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
                 stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources

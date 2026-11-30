@@ -43,6 +43,10 @@ extension ParserSession {
                 parseBuilderCall(fc, into: &components)
             } else if case .expr(let expression) = statement.item,
                       let reference = expression.as(DeclReferenceExprSyntax.self),
+                      let action = specBindings.publicActions[reference.baseName.sourceIdentifierName] {
+                components.publicActionDeclarations.append(action)
+            } else if case .expr(let expression) = statement.item,
+                      let reference = expression.as(DeclReferenceExprSyntax.self),
                       let property = specBindings.properties[reference.baseName.sourceIdentifierName] {
                 registerProperty(property, into: &components)
             } else if case .expr(let expression) = statement.item,
@@ -240,6 +244,14 @@ extension ParserSession {
                 } catch {
                     components.diagnostics.append(.init(message: "Invalid parameter type: \(error)", source: binding))
                 }
+            } else if compilerGrammarName(in: call.calledExpression) == "Expect" {
+                let labels = call.arguments.map { $0.label?.text }
+                guard declaration.bindingSpecifier.text == "let", specBindings.publicActions[sourceName] == nil,
+                      labels == ["sending", "from", "toProduce"] || labels == ["sending", "from", "toFailWith"] else {
+                    components.diagnostics.append(.init(message: "Expect requires a unique let binding, sending:, from:, and toProduce: or toFailWith:.", source: binding))
+                    continue
+                }
+                specBindings.publicActions[sourceName] = ParsedPublicAction(name: sourceName)
             } else if ["Invariant", "Reachable", "Always", "Eventually", "AlwaysEventually", "EventuallyAlways", "LeadsTo", "Temporal", "Refinement"].contains(compilerGrammarName(in: call.calledExpression) ?? "") {
                 guard declaration.bindingSpecifier.text == "let", specBindings.properties[sourceName] == nil else {
                     components.diagnostics.append(.init(message: "A property requires a unique let binding.", source: binding))

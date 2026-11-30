@@ -62,6 +62,8 @@ extension TLASpec {
         sourceAlgorithms.append(algorithm)
       } else if let step = comp as? AtomicStep {
         sourceAtomicSteps.append(step)
+      } else if let action = comp as? any PublicActionDeclaration {
+        publicActionDeclarations.append(action)
       } else if let scenario = comp as? ValidationDeclaration {
         validationScenarios.append(scenario)
       } else if let profile = comp as? FairnessProfileDecl {
@@ -242,6 +244,7 @@ extension TLASpec {
     lowered.actionConstraints = actionConstraints
     lowered.parameters = parameters
     lowered.checkingRegisters = checkingRegisters
+    lowered.publicActionDeclarations = publicActionDeclarations
     lowered.validationScenarios = validationScenarios
     lowered.generatedModelInstances = generatedModelInstances
     lowered.generatedRefinements = generatedRefinements

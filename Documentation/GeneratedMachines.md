@@ -330,6 +330,8 @@ evaluation errors throw. Temporal checking and independent equivalence validatio
 remain separate; empty safety results do not establish liveness or equivalence.
 
 For a worked safety check, see [check and replay a midnight tick](../README.md#check-and-replay-a-midnight-tick).
+Declare a specific interaction with `let rollover = Expect(sending: .tick, from: start, toProduce: midnight)`. For rejection use `toFailWith: .noMatchingSuccessor`. Select the binding in `Validation(...).checking(only: [...])`. Each selected expectation initializes its own machine with the scenario configuration and calls public `send` once. An invalid start is reported separately. Rejection compares the complete execution snapshot, including control. Read `report.publicActions` beside the exploration outcome, or call `scenario.checkPublicActions()` to exercise only the interactions. A formal export lists the selected names in `unevaluatedPublicActions`; TLC cannot execute a Swift send.
+
 Print the result of `machine.checkReport(properties:checkDeadlock:maximumStates:)` for a summary of one search. A counterexample retains the typed witness for `machine.replay(_:)`. Its `branch(at:)` lookup gives the build-time source range of a recorded `Either` arm. Step zero is the starting state.
 
 A selected `Reachable` goal reports a path, including a match at a constraint boundary, or reports unreachable after exhaustion. An early stop can leave a goal undetermined. Use `scenario.checkReport(maximumStates:)` for configured temporal properties. On exhaustion the report lists the effective fairness scopes. A temporal counterexample shows the prefix and repeating cycle, including implicit stuttering.
