@@ -195,7 +195,7 @@ private struct ContextualCollectionModel {
 
 @TLAModel
 private struct FoldGeneratedModel {
-    enum Step: String, CaseIterable { case fold, sumFunction }
+    enum Step: String, CaseIterable { case fold, sumFunction, maskedFailure }
 
     static var spec: TLASpec {
         #spec("FoldGeneratedModel") {
@@ -212,6 +212,11 @@ private struct FoldGeneratedModel {
                 }
                 Do(Step.sumFunction) {
                     Assign(functionTotal, to: Sum(function, over: IntRange(0, through: 2)))
+                }
+                Do(Step.maskedFailure) {
+                    Assign(total, to: Fold(TupleExpr<Int>.literal(1, 0), startingWith: 4) { element, accumulated in
+                        1 / element
+                    })
                 }
             })
             foldGeneratedModel
@@ -643,11 +648,33 @@ private struct FoldGeneratedModel {
         #expect(machine.state.total == 2)
 
         let rendered = try FoldGeneratedModel.spec.compile().render()
-        let suffixRule = #"(\w+)\[(\w+) \\in 1\.\.\(Len\((\w+)\) \+ 1\)\] == IF \2 > Len\(\3\) THEN \w+ ELSE \w+\(\3\[\2\], \1\[\2 \+ 1\]\) IN \1\[1\]"#
+        let suffixRule = #"(\w+)\[(\w+) \\in 1\.\.\(Len\((\w+)\[1\]\) \+ 1\)\] == IF \2 > Len\(\3\[1\]\) THEN \3\[2\] ELSE \(CHOOSE \w+ \\in \{\w+\((\w+)\[1\], \4\[2\]\) : \4 \\in \{<<\3\[1\]\[\2\], \1\[\2 \+ 1\]>>\}\} : TRUE\) IN \1\[1\]"#
         for source in [rendered.tlaBundle.tla, try rendered.plusCalBundle().root.tla] {
             #expect(source.range(of: suffixRule, options: .regularExpression) != nil)
         }
         #expect(rendered.tlaBundle.imports.map(\.name) == ["Folds", "Functions"])
+
+        try machine.send(.sumFunction)
+        let before = try machine.formalProjection(of: machine.snapshot)
+        do {
+            try machine.send(.maskedFailure)
+            Issue.record("The ignored accumulator hid a reached fold failure")
+            return
+        } catch let failure as NativeMachineEvaluationError {
+            guard failure == .divisionByZero else { throw failure }
+        }
+        #expect(try machine.formalProjection(of: machine.snapshot) == before)
+        let entry = before.entries.map { "  /\\ \($0.token) = \($0.value)" }
+        let isolatedEntry = (["FoldFailureEntry =="] + entry).joined(separator: "\n")
+        Attachment.record(Array(isolatedEntry.utf8), named: "FoldFailureEntry.txt")
+
+        let bundle = try FoldGeneratedModel.render().tlaBundle
+        for file in bundle.files {
+            Attachment.record(Array(file.tla.utf8), named: "\(file.name).tla")
+            if let cfg = file.cfg {
+                Attachment.record(Array(cfg.utf8), named: "\(file.name).cfg")
+            }
+        }
     }
 
     @Test("generated integer-function sums agree with the imported formal operator")

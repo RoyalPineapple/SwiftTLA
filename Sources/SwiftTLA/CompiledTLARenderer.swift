@@ -1954,13 +1954,20 @@ struct CompiledTLARenderer {
                     let combine = localName("foldCombine")
                     let fold = localName("foldSuffix")
                     let index = localName("foldIndex")
+                    let setup = localName("foldSetup")
+                    let arguments = localName("foldArguments")
+                    let result = localName("foldResult")
+                    let next = localName("foldNext")
                     let parameters = try binders.map(binderName).joined(separator: ", ")
+                    // Evaluate setup and each suffix before passing concrete values to the by-name operator.
                     parts.append("(LET \(sequence) == ")
                     schedule([.expression(expression.children[2]), .text(" \(base) == "), .expression(expression.children[1]),
                         .text(" \(combine)(\(parameters)) == "), .expression(expression.children[0]),
-                        .text(" \(fold)[\(index) \\in 1..(Len(\(sequence)) + 1)] == "
-                            + "IF \(index) > Len(\(sequence)) THEN \(base) "
-                            + "ELSE \(combine)(\(sequence)[\(index)], \(fold)[\(index) + 1]) IN \(fold)[1])")])
+                        .text(" IN (CHOOSE \(result) \\in {(LET \(fold)[\(index) \\in 1..(Len(\(setup)[1]) + 1)] == "
+                            + "IF \(index) > Len(\(setup)[1]) THEN \(setup)[2] "
+                            + "ELSE (CHOOSE \(next) \\in {\(combine)(\(arguments)[1], \(arguments)[2]) : "
+                            + "\(arguments) \\in {<<\(setup)[1][\(index)], \(fold)[\(index) + 1]>>}} : TRUE) "
+                            + "IN \(fold)[1]) : \(setup) \\in {<<\(sequence), \(base)>>}} : TRUE))")])
                 case .choose(let binder) where expression.resultType == .int || expression.resultType == .bool
                     || expression.resultType == .array(.int) || expression.resultType == .array(.bool)
                     || expression.resultType == .string || choiceMembers(expression) != nil:
