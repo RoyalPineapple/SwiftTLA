@@ -31,7 +31,19 @@ The [paired wrong-writer control](../../../Tests/SwiftTLATests/GeneratedAtomicUp
 
 For sequence folds, the [typed renderer](../../../Sources/SwiftTLA/CompiledTLARenderer.swift) emits a recurrence over sequence positions. The [regression](../../../Tests/SwiftTLATests/TypedCollectionOperatorTests.swift#L640) distinguishes right from left and keeps duplicates. The [template proof](RenderedFoldTemplateEvidence.tla) identifies the renderer bytes, while [the expression rule](ExpressionOutcomePreservation.tla) derives descending evaluation for a total combiner. An arbitrary failing combiner still needs its emitted call bound to the corresponding source evaluation.
 
-## What the first batch should tell us
+## Checked handoffs
+
+The following local receipts identify the proof bodies checked during integration. Each directory is under `swifttla-proof-evidence/focused-initialization` in the common Git directory. Its `result.json` identifies the candidate, retained imports and source packet. The proof packet used for these selections records compiler revision `611e0866`. The fresh Swift regression runs exercise the working compiler separately.
+
+| Derivation | Consuming check | Production obligation still open |
+| --- | --- | --- |
+| The latest earlier writer or entry declaration and its scoped origin are common to both backends. | [Configured TLA and generated Swift parents](SeedCompilerPreservation.tla) · `lines-14-45-pxepi5__`, `lines-46-77-ilkxr3qw` | Establish the scheduled return and physical declaration at each emitted occurrence on an arbitrary block, including conversions. |
+| The returned failure record supplies its site, operands and named preceding bindings in schedule order under the collector equations. | [Arithmetic initialization parent](ArithmeticInitializationPreservation.tla) · `lines-643-652-ahjt44z3` | Bind the physical slots and every terminal collector, including hidden control and branches with no aggregate failure operator. |
+| A total sequence combiner uses the rendered descending suffix. Matching reached calls preserve the accumulator or the first failure. | [Fold induction and its case in the expression parent](ExpressionOutcomePreservation.tla) · `lines-784-819-raacg25m`, `lines-926-1051-dc8sxcs_` | A strict or failing physical combiner still needs its own emitted call and trace correspondence. |
+| Completed queue batches yield the exhausted traversal used by the selected-checking parent. | [Exhaustive checking handoff](WholeLanguagePreservation.tla) · `lines-375-433-jc7rq2ne` | Derive complete visitor edge rows and exact appended targets from every actual expansion. |
+| The composition can use the initialization domain of one arbitrary accepted input. | [Whole-language parent](WholeLanguagePreservation.tla) and [its per-input consumer](ArbitraryProgramPreservation.tla) · `lines-674-691-6o27vt89`, `lines-4-29-lacdg_t2` | `CompilationIsTotal`, `EveryReturnBindsItsProducts` and the remaining local operation contracts still appear as hypotheses. |
+
+## Checking the argument
 
 1. Freeze the modules **together**, their imports, compiler revision, byte inputs and tool pins. Compile the two seed parents and the whole-language parent with their named instances. A parse, name or arity error is a draft defect. The production-bound frame adapter also needs the scheduler's matching compiler-source pages and the lane-local DirectAssignmentFrame and NormalVerifiedAssignmentHistory modules. Include those modules when freezing the batch.
 2. Check independent module bodies using the guarded proof queue, then their consumers over the same frozen inputs. Compiling a named instance checks its interfaces. Each imported theorem needs its own proof receipt. Report an unproved obligation with its assumptions, conclusion and first production operation implicated.
