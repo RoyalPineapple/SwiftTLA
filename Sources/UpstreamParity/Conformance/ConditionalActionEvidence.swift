@@ -430,11 +430,9 @@ package enum ConditionalActionEvidence {
                 return .init(binding: capture.binding, rhs: capture.rhs, plan: plan, terms: capture.terms,
                              starts: capture.starts, guards: capture.guards, additionNodes: capture.additionNodes)
             }
-            var integerSlot = 0
             let evaluation = try writes.indices.map { index -> TLAValue in
-                if roles[origins[index].target.ordinal] == .int {
-                    integerSlot += 1
-                    return .record(["kind": .string("integer"), "slot": .int(integerSlot), "value": .bool(false)])
+                if let slot = compactSlots[index + 1] {
+                    return .record(["kind": .string("integer"), "slot": .int(slot), "value": .bool(false)])
                 }
                 let plan = physicalCaptures[index].plan
                 guard roles[origins[index].target.ordinal] == .bool, let value = conditionalLiteral(writes[index].terms),
@@ -945,7 +943,7 @@ package enum ConditionalActionEvidence {
         \#(certified.definitions)
         \#(tableStep.definitions)
 
-        \#(emittedGuardRule)THEOREM ActualConditionalHistoryMatchesTheAuthoredArms ==
+        \#(emittedGuardRule)\#(wide ? configuredFrameRules : "")THEOREM ActualConditionalHistoryMatchesTheAuthoredArms ==
             ASSUME ConditionalTypedState
             PROVE \#(claim)
         PROOF
@@ -975,6 +973,101 @@ package enum ConditionalActionEvidence {
         }
         return linked
     }
+
+    private static let configuredFrameRules = #"""
+    LOCAL FrameMaterialized(keys, before, captures, routes) ==
+        Arithmetic!CopyMaterializedState(keys, before, captures, routes)
+    LOCAL FrameDecode(isInteger, value) == IF isInteger THEN ConfiguredDecode(value) ELSE value
+    LOCAL FrameValueType(isInteger) == IF isInteger THEN ConfiguredValues ELSE BOOLEAN
+    LOCAL FrameSourceTyped(keys, integers, wire, view) ==
+        \A i \in keys :
+            /\ wire[i] \in FrameValueType(i \in integers)
+            /\ view[i] = FrameDecode(i \in integers, wire[i])
+    LOCAL FrameRoutesTyped(keys, integers, positions, integerPositions, routes) ==
+        \A key \in keys :
+            LET ref == routes[key] IN
+            \/ /\ ref[1] = "state" /\ ref[2] \in keys
+               /\ (ref[2] \in integers <=> key \in integers)
+            \/ /\ ref[1] = "capture" /\ ref[2] \in positions
+               /\ (ref[2] \in integerPositions <=> key \in integers)
+
+    LOCAL THEOREM CopyMaterializationPreservesAndProjectsTypedRoutes ==
+        ASSUME NEW keys, NEW integers, NEW positions, NEW integerPositions, NEW routes,
+               NEW wireBefore, NEW viewBefore, NEW wireCaptures, NEW viewCaptures,
+               FrameSourceTyped(keys, integers, wireBefore, viewBefore),
+               FrameSourceTyped(positions, integerPositions, wireCaptures, viewCaptures),
+               FrameRoutesTyped(keys, integers, positions, integerPositions, routes)
+        PROVE FrameSourceTyped(keys, integers,
+                  FrameMaterialized(keys, wireBefore, wireCaptures, routes),
+                  FrameMaterialized(keys, viewBefore, viewCaptures, routes))
+    <1>point. ASSUME NEW key \in keys
+        PROVE /\ FrameMaterialized(keys, wireBefore, wireCaptures, routes)[key] \in FrameValueType(key \in integers)
+              /\ FrameMaterialized(keys, viewBefore, viewCaptures, routes)[key] =
+                     FrameDecode(key \in integers, FrameMaterialized(keys, wireBefore, wireCaptures, routes)[key])
+        <2>. DEFINE ref == routes[key]
+        <2>routes. \/ /\ ref[1] = "state" /\ ref[2] \in keys
+                       /\ (ref[2] \in integers <=> key \in integers)
+                    \/ /\ ref[1] = "capture" /\ ref[2] \in positions
+                       /\ (ref[2] \in integerPositions <=> key \in integers)
+            BY ONLY FrameRoutesTyped(keys, integers, positions, integerPositions, routes), SMT
+                DEF FrameRoutesTyped, ref
+        <2>state. CASE ref[1] = "state"
+            <3>valid. /\ ref[2] \in keys /\ (ref[2] \in integers <=> key \in integers)
+                BY ONLY <2>routes, <2>state, SMT
+            <3>source. /\ wireBefore[ref[2]] \in FrameValueType(key \in integers)
+                       /\ viewBefore[ref[2]] = FrameDecode(key \in integers, wireBefore[ref[2]])
+                BY ONLY <3>valid, FrameSourceTyped(keys, integers, wireBefore, viewBefore), SMT DEF FrameSourceTyped
+            <3>. QED BY ONLY <2>state, <3>source, SMT
+                DEF FrameMaterialized, Arithmetic!CopyMaterializedState, Arithmetic!CopyReferenceValue, ref
+        <2>capture. CASE ref[1] = "capture"
+            <3>valid. /\ ref[2] \in positions /\ (ref[2] \in integerPositions <=> key \in integers)
+                BY ONLY <2>routes, <2>capture, SMT
+            <3>source. /\ wireCaptures[ref[2]] \in FrameValueType(key \in integers)
+                       /\ viewCaptures[ref[2]] = FrameDecode(key \in integers, wireCaptures[ref[2]])
+                BY ONLY <3>valid, FrameSourceTyped(positions, integerPositions, wireCaptures, viewCaptures), SMT DEF FrameSourceTyped
+            <3>. QED BY ONLY <2>capture, <3>source, SMT
+                DEF FrameMaterialized, Arithmetic!CopyMaterializedState, Arithmetic!CopyReferenceValue, ref
+        <2>. QED BY ONLY <2>routes, <2>state, <2>capture, SMT
+    <1>. QED BY ONLY <1>point DEF FrameSourceTyped
+
+    LOCAL THEOREM CanonicalFrameMatchesTheDecodedSuccessor ==
+        ASSUME NEW target, target = [key \in ConditionalStateKeys |-> target[key]],
+               ConditionalCanonicalState(target)
+        PROVE (ConditionalPhysicalStateAfter = target) <=>
+                  ConditionalConfiguredMaterializes(ConditionalDecodeState(target))
+    <1>types. ConditionalCanonicalState(ConditionalPhysicalStateAfter) <=> ConditionalTypedState'
+        BY ONLY SMT DEF ConditionalCanonicalState, ConditionalLayoutIntKeys, ConditionalStateKeys,
+            ConditionalPhysicalStateAfter, ConditionalTypedState
+    <1>decode. ConditionalStateAfter = ConditionalDecodeState(ConditionalPhysicalStateAfter)
+        BY ONLY SMT DEF ConditionalStateAfter, ConditionalDecodeState, ConditionalPhysicalStateAfter,
+            ConditionalStateKeys, ConditionalLayoutIntKeys
+    <1>forward. ASSUME ConditionalPhysicalStateAfter = target
+        PROVE ConditionalConfiguredMaterializes(ConditionalDecodeState(target))
+        BY ONLY <1>types, <1>decode, ConditionalCanonicalState(target),
+            ConditionalPhysicalStateAfter = target, SMT DEF ConditionalConfiguredMaterializes
+    <1>reverse. ASSUME ConditionalConfiguredMaterializes(ConditionalDecodeState(target))
+        PROVE ConditionalPhysicalStateAfter = target
+        <2>canonical. ConditionalCanonicalState(ConditionalPhysicalStateAfter)
+            BY ONLY <1>types, ConditionalConfiguredMaterializes(ConditionalDecodeState(target)), SMT DEF ConditionalConfiguredMaterializes
+        <2>views. ConditionalDecodeState(ConditionalPhysicalStateAfter) = ConditionalDecodeState(target)
+            BY ONLY <1>decode, ConditionalConfiguredMaterializes(ConditionalDecodeState(target)), SMT DEF ConditionalConfiguredMaterializes
+        <2>point. ASSUME NEW key \in ConditionalStateKeys
+            PROVE ConditionalPhysicalStateAfter[key] = target[key]
+            <3>integers. CASE key \in ConditionalLayoutIntKeys
+                <4>valid. target[key] \in ConfiguredValues /\ ConditionalPhysicalStateAfter[key] \in ConfiguredValues
+                    BY ONLY <3>integers, <2>canonical, ConditionalCanonicalState(target), SMT DEF ConditionalCanonicalState
+                <4>same. ConfiguredDecode(ConditionalPhysicalStateAfter[key]) = ConfiguredDecode(target[key])
+                    BY ONLY <3>integers, <2>views, (key \in ConditionalStateKeys), SMT DEF ConditionalDecodeState
+                <4>. QED BY ONLY <4>valid, <4>same, ConditionalCanonicalWordEquality, SMT
+            <3>other. CASE key \notin ConditionalLayoutIntKeys
+                BY ONLY <3>other, <2>views, (key \in ConditionalStateKeys), SMT DEF ConditionalDecodeState
+            <3>. QED BY ONLY <3>integers, <3>other, SMT
+        <2>fields. ConditionalPhysicalStateAfter =
+                       [key \in ConditionalStateKeys |-> ConditionalPhysicalStateAfter[key]]
+            BY ONLY SMT DEF ConditionalPhysicalStateAfter
+        <2>. QED BY ONLY <2>point, <2>fields, (target = [key \in ConditionalStateKeys |-> target[key]]), SMT
+    <1>. QED BY ONLY <1>forward, <1>reverse, PTL
+    """# + "\n\n"
 
     private static func conditionalTableStepProof(
         _ physical: OrderedRHSPhysicalAction.Conditional, descriptors: [ConditionalOverflowArm],
@@ -1117,26 +1210,99 @@ package enum ConditionalActionEvidence {
                             BY ONLY SMT DEF \#(table), \#(table)Values
                 \#(reachedRoots)
                         <5>. QED BY ONLY \#(reachedPremises.joined(separator: ", ")), SMT
-                    <4>state. ConditionalCanonicalState(ConditionalRawPostState(\#(arm)))
-                        BY ONLY ConditionalTypedState, <4>roots, SMT DEF ConditionalTypedState, ConditionalCanonicalState,
-                            ConditionalRawPostState, ConditionalPhysicalStateBefore, ConditionalPhysicalRoutes,
-                            ConditionalPhysicalRouteTable, ConditionalEvaluationValues, ConditionalSourceRows,
-                            ConditionalPhysicalIntegerTable, ConditionalStateKeys, ConditionalLayoutIntKeys,
-                            Arithmetic!CopyMaterializedState, Arithmetic!CopyReferenceValue
+                    <4>materialization.
+                        /\ ConditionalCanonicalState(ConditionalRawPostState(\#(arm)))
+                        /\ ConditionalReachedProjectedPostState(\#(arm)) = ConditionalDecodeState(ConditionalRawPostState(\#(arm)))
+                        <5>. DEFINE keys == ConditionalStateKeys
+                                    integers == ConditionalLayoutIntKeys
+                                    evaluation == ConditionalSourceRows[\#(arm)].evaluation
+                                    positions == DOMAIN evaluation
+                                    intPositions == {j \in positions : evaluation[j].kind = "integer"}
+                                    raw == \#(table)
+                                    reached == \#(name)ReachedTerms
+                                    roots == [i \in DOMAIN raw.roots |-> reached[i][raw.plans[i].count][1]]
+                                    wire == ConditionalEvaluationValues(evaluation, raw.roots)
+                                    view == ConditionalEvaluationValues(evaluation, roots)
+                                    routes == ConditionalPhysicalRoutes(\#(arm))
+                        <5>entry. FrameSourceTyped(keys, integers, ConditionalPhysicalStateBefore, ConditionalStateBefore)
+                            BY ONLY ConditionalTypedState, SMT
+                                DEF FrameSourceTyped, FrameValueType, FrameDecode, keys, integers, ConditionalStateKeys,
+                                    ConditionalLayoutIntKeys, ConditionalTypedState, ConditionalPhysicalStateBefore, ConditionalStateBefore
+                        <5>column. evaluation = \#(descriptors[index].evaluation)
+                            BY ONLY IsaM("simp") DEF evaluation, ConditionalSourceRows
+                        <5>rootDomain. DOMAIN raw.roots = 1..\#(count)
+                            BY ONLY SMT DEF raw, \#(table), \#(table)Values
+                        <5>slots. \A i \in intPositions : evaluation[i].slot \in DOMAIN raw.roots
+                            BY ONLY <5>column, <5>rootDomain, SMT DEF intPositions, positions
+                        <5>bools. \A i \in positions \ intPositions : evaluation[i].value \in BOOLEAN
+                            BY ONLY <5>column, SMT DEF intPositions, positions
+                        <5>rootProjection. \A i \in DOMAIN raw.roots : roots[i] = ConfiguredDecode(raw.roots[i])
+                            BY ONLY <4>reachedRoots, SMT DEF roots, raw, reached
+                        <5>captures. FrameSourceTyped(positions, intPositions, wire, view)
+                            <6>point. ASSUME NEW i \in positions
+                                PROVE /\ wire[i] \in FrameValueType(i \in intPositions)
+                                      /\ view[i] = FrameDecode(i \in intPositions, wire[i])
+                                <7>integer. CASE i \in intPositions
+                                    BY ONLY <7>integer, <5>slots, <4>roots, <5>rootProjection, SMT
+                                        DEF wire, view, ConditionalEvaluationValues, FrameValueType, FrameDecode, intPositions, raw
+                                <7>bool. CASE i \notin intPositions
+                                    BY ONLY <7>bool, <5>bools, SMT
+                                        DEF wire, view, ConditionalEvaluationValues, FrameValueType, FrameDecode, intPositions
+                                <7>. QED BY ONLY <7>integer, <7>bool, SMT
+                            <6>. QED BY ONLY <6>point DEF FrameSourceTyped
+                        <5>terminalRouteColumn. routes = \#(descriptors[index].physicalRoutes)
+                            BY ONLY IsaM("simp") DEF routes, ConditionalPhysicalRoutes, ConditionalPhysicalRouteTable
+                        <5>routes. FrameRoutesTyped(keys, integers, positions, intPositions, routes)
+                            <6>point. ASSUME NEW key \in keys
+                                PROVE LET ref == routes[key] IN
+                                      \/ /\ ref[1] = "state" /\ ref[2] \in keys
+                                         /\ (ref[2] \in integers <=> key \in integers)
+                                      \/ /\ ref[1] = "capture" /\ ref[2] \in positions
+                                         /\ (ref[2] \in intPositions <=> key \in integers)
+                                <7>fields. \A i \in keys :
+                                    LET ref == routes[i] IN (ref[1] = "state" /\ ref[2] \in keys) \/ ref[1] = "capture"
+                                    BY ONLY <5>terminalRouteColumn, SMT DEF keys, ConditionalStateKeys
+                                <7>state. CASE routes[key][1] = "state"
+                                    BY ONLY <7>state, <7>fields, <5>terminalRouteColumn, (key \in keys), SMT
+                                        DEF keys, integers, ConditionalStateKeys, ConditionalLayoutIntKeys
+                                <7>capture. CASE routes[key][1] # "state"
+                                    BY ONLY <7>capture, <5>terminalRouteColumn, <5>column, (key \in keys), SMT
+                                        DEF keys, integers, positions, intPositions, ConditionalStateKeys, ConditionalLayoutIntKeys
+                                <7>. QED BY ONLY <7>state, <7>capture, SMT
+                            <6>. QED BY ONLY <6>point DEF FrameRoutesTyped
+                        <5>core. FrameSourceTyped(keys, integers,
+                                FrameMaterialized(keys, ConditionalPhysicalStateBefore, wire, routes),
+                                FrameMaterialized(keys, ConditionalStateBefore, view, routes))
+                            BY ONLY <5>entry, <5>captures, <5>routes, CopyMaterializationPreservesAndProjectsTypedRoutes
+                        <5>raw. ConditionalRawPostState(\#(arm)) = FrameMaterialized(keys, ConditionalPhysicalStateBefore, wire, routes)
+                            BY ONLY SMT DEF ConditionalRawPostState, FrameMaterialized, keys, wire, evaluation, raw, routes,
+                                ConditionalPhysicalIntegerTable
+                        <5>view. ConditionalReachedProjectedPostState(\#(arm)) = FrameMaterialized(keys, ConditionalStateBefore, view, routes)
+                            BY ONLY SMT DEF ConditionalReachedProjectedPostState, FrameMaterialized, keys, view, evaluation, roots, raw,
+                                reached, routes, ConditionalReachedIntegerTerms, ConditionalPhysicalIntegerTable
+                        <5>state. ConditionalCanonicalState(ConditionalRawPostState(\#(arm)))
+                            <6>typed. \A key \in keys :
+                                ConditionalRawPostState(\#(arm))[key] \in FrameValueType(key \in integers)
+                                BY ONLY <5>core, <5>raw, SMT DEF FrameSourceTyped
+                            <6>integer. \A key \in ConditionalLayoutIntKeys : ConditionalRawPostState(\#(arm))[key] \in ConfiguredValues
+                                BY ONLY <6>typed, SMT DEF FrameValueType, keys, integers, ConditionalLayoutIntKeys, ConditionalStateKeys
+                            <6>boolean. \A key \in ConditionalStateKeys \ ConditionalLayoutIntKeys :
+                                ConditionalRawPostState(\#(arm))[key] \in BOOLEAN
+                                BY ONLY <6>typed, SMT DEF FrameValueType, keys, integers
+                            <6>. QED BY ONLY <6>integer, <6>boolean DEF ConditionalCanonicalState
+                        <5>projection. ConditionalReachedProjectedPostState(\#(arm)) = ConditionalDecodeState(ConditionalRawPostState(\#(arm)))
+                            BY ONLY <5>core, <5>raw, <5>view, SMT DEF ConditionalDecodeState, FrameSourceTyped,
+                                FrameDecode, keys, integers, FrameMaterialized, Arithmetic!CopyMaterializedState
+                        <5>. QED BY ONLY <5>state, <5>projection, PTL
                     <4>physical. \#(name)Frame <=> ConditionalPhysicalStateAfter = ConditionalRawPostState(\#(arm))
                         BY ONLY <3>frame, SMT DEF ConditionalRawPostState, ConditionalPhysicalIntegerTable
-                    <4>projection. ConditionalReachedProjectedPostState(\#(arm)) =
-                        ConditionalDecodeState(ConditionalRawPostState(\#(arm)))
-                        BY ONLY <4>reachedRoots, SMT DEF ConditionalReachedProjectedPostState,
-                            ConditionalReachedIntegerTerms, ConditionalDecodeState, ConditionalRawPostState,
-                            ConditionalPhysicalIntegerTable, ConditionalEvaluationValues, ConditionalSourceRows,
-                            ConditionalPhysicalStateBefore, ConditionalPhysicalRoutes, ConditionalPhysicalRouteTable,
-                            ConditionalStateBefore, ConditionalStateKeys, ConditionalLayoutIntKeys,
-                            Arithmetic!CopyMaterializedState, Arithmetic!CopyReferenceValue
-                    <4>. QED BY ONLY <4>physical, <4>state, <4>projection, ConditionalCanonicalWordEquality, SMT
-                        DEF ConditionalConfiguredMaterializes, ConditionalDecodeState, ConditionalCanonicalState,
-                            ConditionalPhysicalStateAfter, ConditionalTypedState, ConditionalStateAfter,
-                            ConditionalStateKeys, ConditionalLayoutIntKeys
+                    <4>rawFunction. ConditionalRawPostState(\#(arm)) =
+                            [key \in ConditionalStateKeys |-> ConditionalRawPostState(\#(arm))[key]]
+                        BY ONLY SMT DEF ConditionalRawPostState, Arithmetic!CopyMaterializedState
+                    <4>observed. (ConditionalPhysicalStateAfter = ConditionalRawPostState(\#(arm))) <=>
+                            ConditionalConfiguredMaterializes(ConditionalDecodeState(ConditionalRawPostState(\#(arm))))
+                        BY ONLY <4>rawFunction, <4>materialization, CanonicalFrameMatchesTheDecodedSuccessor
+                    <4>. QED BY ONLY <4>physical, <4>materialization, <4>observed, SMT
             """# + "\n" : ""
             var precedingGuards: [String] = []
             var priorObservations: [String] = []
