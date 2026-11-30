@@ -29,6 +29,8 @@ Counts below are the numbered production clauses in each entry. A clause groups 
 
 Gap: bind parser/builder intermediate and terminal values to `RegistrationRowsAt` and `RegistrationScopesAt` universally. Consumer: `SeedFrontendRegistration.RegistrationDeclarationPrefixesSupplyTheSeedReturn` → `SeedRegistrationSuppliesNonPrimitiveOperations` → `CompleteCompilerArgument` registration step.
 
+The physical lookup key also needs its production family. The layout groups declarations by kind; lowered action slices place direct actions, lowered atomic steps and generated algorithm actions in their own ranges. Compare each independent authored occurrence to the row at its family and ordinal. Cross-family order alone is not a semantic discrepancy. The separate scope step is observable: `parseVariableBinding` and `parseLocalDeclaration` extend the scope consulted by a later initializer or action, and a local handle can update that scope without emitting a row. `Variable(existingVar, …)` can update an existing row. The producer must derive each update from the returned `decodeTypedFacadeValue` and the actual `TypedFacadeScope.extending` or `declaringField` operation. Counting every declaration as an append would be false.
+
 ### 2. `SeedNonDeclarationOperations` · 14 clauses
 
 1. `TLASpec.compile` / `CompiledLowerer.lower(spec:)`: accepted start, decreasing step rank, terminal actual IR return.
