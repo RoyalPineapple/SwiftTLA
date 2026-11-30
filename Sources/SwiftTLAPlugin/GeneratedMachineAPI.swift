@@ -35,7 +35,7 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
     package let variables: [Variable]
     package let actions: [Action]
 
-    init(layout: CompiledLayout, actions: [CompiledAction]) throws {
+    init(layout: CompiledLayout, actions: [CompiledAction], authoredActionNames: [String: String] = [:]) throws {
         let variables = try layout.variables.filter {
             $0.declaration.origin == .source
         }.map { variable in
@@ -44,7 +44,9 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
                 id: variable.id
             )
         }
-        let actionIdentifiers = Self.generatedIdentifiers(layout.actions.map(\.declaration.name), fallback: "action")
+        let actionIdentifiers = Self.generatedIdentifiers(layout.actions.map {
+            authoredActionNames[$0.declaration.name] ?? $0.declaration.name
+        }, fallback: "action")
         let compiledActions = Dictionary(uniqueKeysWithValues: actions.map { ($0.id, $0) })
         let actions = try zip(layout.actions, actionIdentifiers).map { layoutAction, identifier in
             guard let action = compiledActions[layoutAction.id] else {

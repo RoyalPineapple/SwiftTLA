@@ -29,7 +29,7 @@ struct CoffeeCanCorpusStateGraphTests {
                 let before = machine.state.can
                 let after = next.state.can
                 #expect(before.white % 2 == after.white % 2)
-                if action == .Termination {
+                if action == .termination {
                     #expect(before.black + before.white == 1)
                     #expect(before == after)
                 } else {

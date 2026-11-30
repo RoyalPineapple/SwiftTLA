@@ -19,7 +19,7 @@ struct MacroCompilation {
     let stackSeedSource: OrderedIntStackSeedSource?
     let procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource]
 
-    init(typeName: String, program: CompiledProgram, directCopySource: DirectCopySource? = nil,
+    init(typeName: String, program: CompiledProgram, authoredActionNames: [String: String] = [:], directCopySource: DirectCopySource? = nil,
          directCopyLexicalSource: DirectCopyLexicalSource? = nil,
          stackSeedSource: OrderedIntStackSeedSource? = nil,
          procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = []) throws {
@@ -29,7 +29,7 @@ struct MacroCompilation {
         self.directCopyLexicalSource = directCopyLexicalSource
         self.stackSeedSource = stackSeedSource
         self.procedureLoopSources = procedureLoopSources
-        api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions)
+        api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions, authoredActionNames: authoredActionNames)
     }
 }
 
@@ -65,7 +65,8 @@ enum TLASpecVerifier {
             let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
             let stackSeedSource = OrderedIntStackSeedSource.check(source.closure, program: program)
             return try MacroCompilation(
-                typeName: typeName, program: program, directCopySource: directCopySource,
+                typeName: typeName, program: program, authoredActionNames: parser.authoredActionNames,
+                directCopySource: directCopySource,
                 directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
                 stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources
             )

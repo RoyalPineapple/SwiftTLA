@@ -30,9 +30,9 @@ struct KVsnapCorpusExecutionTests {
         #expect(native.state.missed.values.allSatisfy { $0.isEmpty })
         #expect(try native.violatedInvariants(atLevel: 1).isEmpty)
         #expect(try Set(native.enabledActions()) == [
-            .START(process: .t1), .START(process: .t2), .START(process: .t3)
+            .start(process: .t1), .start(process: .t2), .start(process: .t3)
         ])
-        let nativeAlternatives = try native.successors().filter { $0.action == .START(process: .t1) }
+        let nativeAlternatives = try native.successors().filter { $0.action == .start(process: .t1) }
         #expect(nativeAlternatives.count == 9)
         #expect(Set(nativeAlternatives.map { $0.machine.snapshot }).count == 9)
         #expect(nativeAlternatives.allSatisfy {
@@ -41,13 +41,13 @@ struct KVsnapCorpusExecutionTests {
         })
         let before = native.state
         do {
-            try native.send(.START(process: .t1))
+            try native.send(.start(process: .t1))
             Issue.record("Distinct read/write key choices must remain ambiguous")
         } catch GeneratedMachineError.ambiguousAction {}
         #expect(native.state == before)
         var nativeFrontier = nativeAlternatives.map(\.machine)
         let stages: [KVsnapModel.Action] = [
-            .READ(process: .t1), .UPDATE(process: .t1), .COMMIT(process: .t1)
+            .read(process: .t1), .update(process: .t1), .commit(process: .t1)
         ]
         for action in stages {
             nativeFrontier = try nativeFrontier.flatMap { machine in
@@ -55,7 +55,7 @@ struct KVsnapCorpusExecutionTests {
             }
             #expect(!nativeFrontier.isEmpty)
             #expect(try nativeFrontier.allSatisfy { try $0.violatedInvariants(atLevel: 1).isEmpty })
-            if action == .COMMIT(process: .t1) {
+            if action == .commit(process: .t1) {
                 #expect(nativeFrontier.allSatisfy { $0.state.tx.isEmpty })
                 #expect(nativeFrontier.allSatisfy {
                     $0.state.store.values.contains(.first(.t1))

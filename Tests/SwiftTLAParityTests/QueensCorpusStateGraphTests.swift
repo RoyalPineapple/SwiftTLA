@@ -38,24 +38,24 @@ struct QueensCorpusStateGraphTests {
         while let machine = pending.popLast() {
             guard states.insert(machine.snapshot).inserted else { continue }
             try #require(states.count <= 785)
-            let successors = try machine.successors(for: .PlaceQueen)
+            let successors = try machine.successors(for: .placeQueen)
             var sent = machine
             if successors.isEmpty {
                 #expect(machine.state.todo.isEmpty)
                 #expect(try machine.enabledActions().isEmpty)
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.send(.PlaceQueen) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.send(.placeQueen) }
                 #expect(sent.snapshot == machine.snapshot)
             } else if successors.count == 1 {
                 let transitionBefore = sent.state
-                try sent.send(.PlaceQueen)
+                try sent.send(.placeQueen)
                 #expect(transitionBefore == machine.state)
                 #expect(sent.state == successors[0].state)
                 #expect(sent.snapshot == successors[0].snapshot)
             } else {
-                #expect(throws: GeneratedMachineError.ambiguousAction) { try sent.send(.PlaceQueen) }
+                #expect(throws: GeneratedMachineError.ambiguousAction) { try sent.send(.placeQueen) }
                 #expect(sent.snapshot == machine.snapshot)
             }
-            edges.formUnion(successors.map { Edge(source: machine.snapshot, action: .PlaceQueen, target: $0.snapshot) })
+            edges.formUnion(successors.map { Edge(source: machine.snapshot, action: .placeQueen, target: $0.snapshot) })
             pending.append(contentsOf: successors)
         }
         #expect(states == Set(graph.transitions.keys))

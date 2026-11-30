@@ -74,6 +74,13 @@ Each generated machine exposes these value types:
 - `Snapshot` retains the complete execution state, including compiler-owned control state.
 - `Action` contains declared actions and their typed parameters.
 
+A step’s Swift enum case names the generated action. Its raw value names the
+action in TLC. Readers–Writers declares `case enqueueReadRequest = "TryRead"`.
+
+| Swift machine call | TLC trace |
+| --- | --- |
+| `try machine.send(.enqueueReadRequest(actor: 1))` | `TryRead(1)` |
+
 Sets, sequences, and functions use standard Swift `Set`, `Array`, and
 `Dictionary` values. Tuples and structural records use generated immutable
 structs. Named Swift records keep their declared types. Both record forms

@@ -10,6 +10,7 @@ final class ParserSession {
     var symmetryDeclarations: [SymmetrySetDecl] = []
     var symmetryDeclarationOffsets: [Int] = []
     var stateDeclarationOffsets: [String: [Int]] = [:]
+    var authoredActionNames: [String: String] = [:]
     var actionDeclarationOffsets: [String: [Int]] = [:]
     var processDomainOffsets: [Int] = []
     var propertyDeclarationOffsets: [String: [Int]] = [:]
@@ -30,7 +31,12 @@ final class ParserSession {
         return offsets[0]
     }
 
-    func recordActionDeclaration(named name: String, at call: FunctionCallExprSyntax) {
+    func recordActionDeclaration(label: String, procedure: String? = nil, at call: FunctionCallExprSyntax) {
+        let prefix = procedure.map { "procedure.\($0)." } ?? ""
+        let name = prefix + label
+        if let member = call.arguments.first?.expression.as(MemberAccessExprSyntax.self) {
+            authoredActionNames[name] = prefix + member.declName.baseName.sourceIdentifierName
+        }
         actionDeclarationOffsets[name, default: []].append(
             call.positionAfterSkippingLeadingTrivia.utf8Offset)
     }

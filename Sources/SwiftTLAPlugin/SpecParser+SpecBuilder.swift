@@ -21,6 +21,7 @@ extension ParserSession {
         components.sourceSpecDefaultDeadlockWitness = true
         stateDeclarationOffsets = [:]
         actionDeclarationOffsets = [:]
+        authoredActionNames = [:]
         propertyDeclarationOffsets = [:]
         symmetryDeclarationOffsets = []
         let outerSymmetry = symmetryDeclarations
@@ -419,6 +420,7 @@ extension ParserSession {
         let outerOffsets = (
             state: stateDeclarationOffsets,
             action: actionDeclarationOffsets,
+            actionNames: authoredActionNames,
             property: propertyDeclarationOffsets,
             symmetry: symmetryDeclarationOffsets
         )
@@ -426,6 +428,7 @@ extension ParserSession {
             sourceScope = outerScope
             stateDeclarationOffsets = outerOffsets.state
             actionDeclarationOffsets = outerOffsets.action
+            authoredActionNames = outerOffsets.actionNames
             propertyDeclarationOffsets = outerOffsets.property
             symmetryDeclarationOffsets = outerOffsets.symmetry
         }

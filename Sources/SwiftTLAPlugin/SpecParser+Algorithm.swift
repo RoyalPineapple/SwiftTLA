@@ -271,6 +271,7 @@ extension ParserSession {
         let step = AtomicStep(model: .init(label: .init(name: label), statements: statements), bindings: bindings)
         do {
             try step.requireIndependentStep()
+            recordActionDeclaration(label: label, at: call)
             return step
         } catch {
             components.diagnostics.append(.init(message: String(describing: error), source: call))
@@ -1413,7 +1414,7 @@ extension ParserSession {
                 }
                 loopCondition = nil
             }
-            recordActionDeclaration(named: actionOwner.map { "procedure.\($0).\(label)" } ?? label, at: call)
+            recordActionDeclaration(label: label, procedure: actionOwner, at: call)
             if construct == .doStep, call.arguments.count == 1, call.arguments.first?.label == nil,
                closure.signature?.capture == nil, call.additionalTrailingClosures.isEmpty,
                let caseAccess = labelSyntax?.as(MemberAccessExprSyntax.self),

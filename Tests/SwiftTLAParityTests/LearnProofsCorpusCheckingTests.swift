@@ -37,9 +37,9 @@ struct LearnProofsCorpusCheckingTests {
             let successors = try machine.successors()
             #expect(successors.count == 1)
             let next = try #require(successors.first)
-            #expect(next.action == .Next)
+            #expect(next.action == .next)
             #expect(next.machine.state.x == step * 2)
-            try machine.send(.Next)
+            try machine.send(.next)
             #expect(machine.state == next.machine.state)
         }
         let rendered = try AddTwoModel.render()
