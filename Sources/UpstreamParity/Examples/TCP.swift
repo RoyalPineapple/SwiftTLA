@@ -41,7 +41,7 @@ package struct TCPModel: Sendable {
 
             Do(Step.activeOpen, over: peers, peers) { local, remote in
                 When(local != remote && connstate[local] == "CLOSED")
-                network[remote].set(network[remote].appending("SYN"))
+                network[remote].append("SYN")
                 connstate[local].set("SYN-SENT")
                 tcb[local].set(true)
             }
@@ -54,13 +54,13 @@ package struct TCPModel: Sendable {
 
             Do(Step.closeSynReceived, over: peers, peers) { local, remote in
                 When(local != remote && connstate[local] == "SYN-RECEIVED")
-                network[remote].set(network[remote].appending("FIN"))
+                network[remote].append("FIN")
                 connstate[local].set("FIN-WAIT-1")
             }
 
             Do(Step.send, over: peers, peers) { local, remote in
                 When(local != remote && connstate[local] == "LISTEN")
-                network[remote].set(network[remote].appending("SYN"))
+                network[remote].append("SYN")
                 connstate[local].set("SYN-SENT")
             }
 
@@ -72,13 +72,13 @@ package struct TCPModel: Sendable {
 
             Do(Step.closeEstablished, over: peers, peers) { local, remote in
                 When(local != remote && connstate[local] == "ESTABLISHED")
-                network[remote].set(network[remote].appending("FIN"))
+                network[remote].append("FIN")
                 connstate[local].set("FIN-WAIT-1")
             }
 
             Do(Step.closeCloseWait, over: peers, peers) { local, remote in
                 When(local != remote && connstate[local] == "CLOSE-WAIT")
-                network[remote].set(network[remote].appending("FIN"))
+                network[remote].append("FIN")
                 connstate[local].set("LAST-ACK")
             }
 
@@ -87,12 +87,12 @@ package struct TCPModel: Sendable {
                 Either {
                     When(network[local].head() == "SYN")
                     network[local].set(network[local].tail())
-                    network[remote].set(network[remote].appending("SYN,ACK"))
+                    network[remote].append("SYN,ACK")
                     connstate[local].set("SYN-RECEIVED")
                 } or: {
                     When(network[local].head() == "SYN,ACK")
                     network[local].set(network[local].tail())
-                    network[remote].set(network[remote].appending("ACK"))
+                    network[remote].append("ACK")
                     connstate[local].set("ESTABLISHED")
                 }
             }
@@ -114,7 +114,7 @@ package struct TCPModel: Sendable {
                 When(local != remote && connstate[local] == "LISTEN" && !network[local].isEmpty)
                 When(network[local].head() == "SYN")
                 network[local].set(network[local].tail())
-                network[remote].set(network[remote].appending("SYN,ACK"))
+                network[remote].append("SYN,ACK")
                 connstate[local].set("SYN-RECEIVED")
             }
 
@@ -122,7 +122,7 @@ package struct TCPModel: Sendable {
                 When(local != remote && connstate[local] == "ESTABLISHED" && !network[local].isEmpty)
                 When(network[local].head() == "FIN")
                 network[local].set(network[local].tail())
-                network[remote].set(network[remote].appending("ACKofFIN"))
+                network[remote].append("ACKofFIN")
                 connstate[local].set("CLOSE-WAIT")
             }
 
@@ -131,7 +131,7 @@ package struct TCPModel: Sendable {
                 Either {
                     When(network[local].head() == "FIN")
                     network[local].set(network[local].tail())
-                    network[remote].set(network[remote].appending("ACKofFIN"))
+                    network[remote].append("ACKofFIN")
                     connstate[local].set("CLOSING")
                 } or: {
                     When(network[local].head() == "ACKofFIN")
@@ -144,7 +144,7 @@ package struct TCPModel: Sendable {
                 When(local != remote && connstate[local] == "FIN-WAIT-2" && !network[local].isEmpty)
                 When(network[local].head() == "FIN")
                 network[local].set(network[local].tail())
-                network[remote].set(network[remote].appending("ACKofFIN"))
+                network[remote].append("ACKofFIN")
                 connstate[local].set("TIME-WAIT")
             }
 
@@ -171,14 +171,14 @@ package struct TCPModel: Sendable {
                 When(local != remote && connstate[local] == "FIN-WAIT-1")
                 When(network[local].count >= 2 && network[local][1] == "FIN" && network[local][2] == "ACKofFIN")
                 network[local].set(network[local].tail().tail())
-                network[remote].set(network[remote].appending("ACKofFIN"))
+                network[remote].append("ACKofFIN")
                 connstate[local].set("TIME-WAIT")
             }
             Do(Step.note3, over: peers, peers) { local, remote in
                 When(local != remote)
                 Either {
                     When(tcb[local])
-                    network[remote].set(network[remote].appending("RST"))
+                    network[remote].append("RST")
                     connstate[local].set("TIME-WAIT")
                 } or: {
                     When(!network[local].isEmpty && network[local].head() == "RST")

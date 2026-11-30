@@ -76,7 +76,7 @@ package struct DisruptorSPMCModel: Sendable {
                 When(pc[reader] == "Advance" && published >= sequence)
                 pc[reader].set("Access")
                 ringBuffer.readers[slotIndex].insert(reader)
-                consumed[reader].set(consumed[reader].appending(ringBuffer.slots[slotIndex].assuming(Int.self)))
+                consumed[reader].append(ringBuffer.slots[slotIndex].assuming(Int.self))
             }
             let endRead = Do(Step.endRead, over: readers) { reader in
                 let sequence = read[reader] + 1

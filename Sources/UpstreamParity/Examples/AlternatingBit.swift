@@ -35,19 +35,19 @@ package struct AlternatingBitModel: Sendable {
 
             Do(Step.send, over: dataValues) { value in
                 When(acknowledgedBit == senderBit)
-                messageQueue.set(messageQueue.appending(Pair<Int, Datum>.literal(1 - senderBit, value)))
+                messageQueue.append(Pair<Int, Datum>.literal(1 - senderBit, value))
                 sent.set(value)
                 senderBit.set(1 - senderBit)
             }
             let resend = Do(Step.resend, when: acknowledgedBit != senderBit) {
-                messageQueue.set(messageQueue.appending(Pair<Int, Datum>.literal(senderBit, sent)))
+                messageQueue.append(Pair<Int, Datum>.literal(senderBit, sent))
             }
             let receive = Do(Step.receive, when: !messageQueue.isEmpty) {
                 receiverBit.set(messageQueue.head().first())
                 receivedValue.set(messageQueue.head().second())
                 messageQueue.set(messageQueue.tail())
             }
-            let sendAck = Do(Step.sendAck) { acknowledgementQueue.set(acknowledgementQueue.appending(receiverBit)) }
+            let sendAck = Do(Step.sendAck) { acknowledgementQueue.append(receiverBit) }
             let receiveAck = Do(Step.receiveAck, when: !acknowledgementQueue.isEmpty) {
                 acknowledgedBit.set(acknowledgementQueue.head())
                 acknowledgementQueue.set(acknowledgementQueue.tail())

@@ -53,7 +53,7 @@ package struct BoundedFIFOModel: Sendable {
             }
             Do(Step.enqueue, when: `in`.rdy != `in`.ack) {
                 `in`.ack.set(1 - `in`.ack)
-                q.set(q.appending(`in`.val))
+                q.append(`in`.val)
             }
             Do(Step.dequeue, when: !q.isEmpty && out.rdy == out.ack) {
                 out.val.set(q.head())

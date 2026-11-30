@@ -61,8 +61,8 @@ package struct OrderedGraphChecker: Sendable {
                 If(successors.isEmpty) { pc.set("scsr") } else: {
                     With(successors) { node in
                         let parent = state.assuming(Int.self)
-                        successors.remove(node); c.insert(node); s.set(s.appending(node))
-                        tree.set(tree.appending(Pair<Int,Int>.literal(parent,node)))
+                        successors.remove(node); c.insert(node); s.append(node)
+                        tree.append(Pair<Int,Int>.literal(parent,node))
                         levels.set(Dictionary<Int,Int>.mapping(over:levels.keys.inserting(node)) { k in If(k == node,then:levels[parent]+1,else:levels[k]) })
                         If(violations.contains(node)) { counterexample.set([Int]().appending(parent).appending(node)); pc.set("trc") }
                     }
