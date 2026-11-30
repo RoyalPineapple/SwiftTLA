@@ -107,15 +107,20 @@ PROOF
             at == RegistrationRowsAt(p,ir,ds)
             tr == RegistrationScopesAt(p,ir)
             n == Len(ds)
+            rowAt(k,i) == LET r == at[k][i]
+                          IN /\ DeclaredAt(p,ds[i],r.id) /\ r.owner=ds[i].owner
+                             /\ BinderAvailable(p,tr[i-1],ds[i],r.id)
+                             /\ tr[i]=ScopeRebase(p,tr[i-1],ds[i],r.id)
+                             /\ \A j \in 1..(i-1) : at[k][j].id # r.id
             good(k) ==
+                /\ \E S : at[k] \in Seq(S)
                 /\ Len(at[k])=k /\ DOMAIN at[k]=1..k
-                /\ \A i \in 1..k :
-                    LET row == at[k][i]
-                    IN /\ DeclaredAt(p,ds[i],row.id) /\ row.owner=ds[i].owner
-                       /\ BinderAvailable(p,tr[i-1],ds[i],row.id)
-                       /\ tr[i]=ScopeRebase(p,tr[i-1],ds[i],row.id)
-                       /\ \A j \in 1..(i-1) : at[k][j].id # row.id
-<1>base. good(0) BY SMT DEF RegistrationDeclarationOperations,good,at
+                /\ \A i \in 1..k : rowAt(k,i)
+<1>natural. n \in Nat BY SMT DEF RegistrationDeclarationOperations,n,ds
+<1>base. good(0)
+    <2>empty. at[0]= <<>> BY SMT DEF RegistrationDeclarationOperations,at,ds
+    <2>type. at[0] \in Seq({}) BY ONLY <2>empty,EmptySeq,SMT
+    <2>. QED BY ONLY <2>empty,<2>type,EmptySeq,SMT DEF good
 <1>step. \A i \in 1..n : (\A j \in 0..(i-1) : good(j)) => good(i)
     <2>. SUFFICES ASSUME NEW i \in 1..n, good(i-1) PROVE good(i) BY SMT
     <2>row. PICK row :
@@ -125,9 +130,29 @@ PROOF
           /\ tr[i]=ScopeRebase(p,tr[i-1],ds[i],row.id)
           /\ \A j \in DOMAIN at[i-1] : at[i-1][j].id # row.id
         BY SMT DEF RegistrationDeclarationOperations,ds,at,tr,n
-    <2>. QED BY <2>row,AppendProperties,SeqDef,SMT DEF good
-<1>final. good(n) BY <1>base,<1>step,FiniteIndexedPrefixProperty,SMT DEF RegistrationDeclarationOperations,n,ds
-<1>. QED BY <1>final,SMT DEF good,RegistrationDeclarationOperations,ds,at,tr,n
+    <2>prior. PICK S : at[i-1] \in Seq(S) BY ONLY good(i-1),Zenon DEF good
+    <2>. DEFINE values == S \cup {row}
+    <2>type. at[i-1] \in Seq(values) /\ row \in values
+        BY ONLY <2>prior,SeqMonotonic,SMT DEF values
+    <2>append. /\ at[i] \in Seq(values) /\ Len(at[i])=i /\ at[i][i]=row
+               /\ \A j \in 1..(i-1) : at[i][j]=at[i-1][j]
+        BY ONLY <2>row,<2>type,good(i-1),(i \in 1..n),AppendProperties,SMT DEF good
+    <2>shape. DOMAIN at[i]=1..i BY ONLY <2>append,LenProperties,SMT
+    <2>rows. \A k \in 1..i : rowAt(i,k)
+        <3>. TAKE k \in 1..i
+        <3>last. CASE k=i
+            BY ONLY <3>last,<2>row,<2>append,good(i-1),(i \in 1..n),SMT DEF rowAt,good
+        <3>old. CASE k#i
+            <4>inPrefix. k \in 1..(i-1) BY ONLY <3>old,(k \in 1..i),(i \in 1..n),SMT
+            <4>previous. rowAt(i-1,k) BY ONLY <4>inPrefix,good(i-1),SMT DEF good
+            <4>. QED BY ONLY <2>append,<4>previous,<4>inPrefix,(i \in 1..n),SMT DEF rowAt
+        <3>. QED BY ONLY <3>last,<3>old,IsaM("blast")
+    <2>. QED BY ONLY <2>append,<2>shape,<2>rows,Zenon DEF good
+<1>all. \A j \in 0..n : good(j)
+    BY ONLY <1>natural,<1>base,<1>step,FiniteIndexedPrefixProperty
+<1>final. good(n) BY ONLY <1>natural,<1>all,SMT
+<1>. QED BY <1>final,SMT DEF rowAt,good,RegistrationDeclarationOperations,ds,at,tr,n
+
 THEOREM SeedRegistrationSuppliesNonPrimitiveOperations ==
     ASSUME SeedNonDeclarationOperations, RegistrationDeclarationOperations
     PROVE SeedNonPrimitiveOperations

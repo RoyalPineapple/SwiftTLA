@@ -3,13 +3,16 @@ EXTENDS SeedCompilerPreservation, SeedFrontendRegistration
 
 \* Proof target and composition interface. Constants that interpret production
 \* operations still need an actual-source interpretation and proof at Revision.
-CONSTANTS Revision, Inputs, FrontendAccepts(_, _), CompilerReturns(_, _, _),
+CONSTANTS Revision, AuthoredInput, FrontendAccepts(_, _), CompilerReturns(_, _, _),
           ActualIR(_, _, _, _), ActualSwift(_, _, _, _), ActualTLAAndCFG(_, _, _, _, _),
           DecodedPacket(_, _, _), SourceJudgments(_), Derivation(_, _),
           ActualAcceptanceCases(_), BoundAcceptanceCase(_, _, _),
           DerivationChildren(_, _), ConstructorRules, RuleAt(_, _), RouteRank(_, _),
           ScopeAndPlacementPreserved(_, _, _)
 
+\* AuthoredInput is an arbitrary program and configuration, chosen before compilation.
+\* Specialize the domain here so every child observes the same source and packet.
+Inputs == {AuthoredInput}
 Accepted == {p \in Inputs : FrontendAccepts(Revision,p)}
 Returns(p,packet) == CompilerReturns(Revision,p,packet)
 CompilationIsTotal == \A p \in Accepted : \E packet : Returns(p,packet)
@@ -70,13 +73,15 @@ Expr == INSTANCE ExpressionConstructorExecution
     WITH Programs <- Accepted, Compile <- Returns, Queries <- ExprQueries,
          PhysicalPrimitive <- ExpressionPhysicalPrimitive
 
-CONSTANTS InitializationKeys, ArithmeticInputs, Decls(_), ReadsOf(_), EntryOf(_), Ordinal(_, _), EvalAt(_, _, _),
+CONSTANTS Decls(_), InitialUsesArithmetic(_), ReadsOf(_), EntryOf(_), Ordinal(_, _), EvalAt(_, _, _),
           SelectAt(_, _), ReturnedOrder(_), PhysicalStage(_, _, _), PhysicalResult(_, _),
           HiddenKeys(_), TerminalBranches(_, _), ScheduleTrace(_), LayoutOrder(_),
           RequiredIDs(_, _), RefinedInitializers(_), SlotKey(_, _, _), SlotOrdinal(_, _, _),
           SlotOutcome(_, _, _, _)
 CONSTANTS RequirementNodes(_,_), InitialFailureOutput(_), RecordPrefixOrder(_,_), LayoutNames(_),
           RecordSite(_,_), RecordPayload(_,_)
+InitializationKeys == {Decls(AuthoredInput)[i] : i \in DOMAIN Decls(AuthoredInput)}
+ArithmeticInputs == {p \in Accepted : InitialUsesArithmetic(p)}
 AbsentInitializerSite == CHOOSE x : x \notin InitializationKeys
 Init == INSTANCE ArithmeticInitializationPreservation
     WITH Inputs <- ArithmeticInputs, Keys <- InitializationKeys, NoInitialSite <- AbsentInitializerSite
@@ -106,7 +111,7 @@ Checking == INSTANCE SelectedCheckingPreservation
 \* dispatch and checker entry use that initialized machine.
 Side(route) ==
     IF route \in {"swiftPublicDispatch","swiftCheckerVisitor"} THEN "swift" ELSE route
-CONSTANTS RouteUsesInitialization(_, _, _), OtherInitialResult(_, _), InitialUsesArithmetic(_),
+CONSTANTS RouteUsesInitialization(_, _, _), OtherInitialResult(_, _),
           CompleteOtherInitialization(_, _)
 ArithmeticDomainMatchesAcceptance ==
     ArithmeticInputs = {p \in Accepted : InitialUsesArithmetic(p)}
@@ -404,22 +409,27 @@ PROOF
             BY ONLY ReachedOperandsPreserved,(p \in Accepted),Returns(p,packet),<1>route,<2>bindings,SMT
                DEF ReachedOperandsPreserved
         <2>. QED BY ONLY <2>bindings,<2>operand,SMT
-    <1>native. CASE route="swiftCheckerVisitor"
-        <2>batches. /\ Checking!NativeInspectionSource(ex.inspectionBytes) /\ ex.usesView \in BOOLEAN
-                    /\ Checking!NativeCallbackInputs(b.edges,ex.insertions,ex.usesView,ex.callbacks)
-                    /\ Checking!QueueBatchStorage(states,b.initial,ex.batches,ex.insertions,
-                            Checking!NativeCallbackEdgeRows(ex.insertions,ex.usesView,ex.callbacks))
-            BY ONLY <1>native,<1>inputs,SMT DEF ExhaustionBatchesOnReturnedRows,states,b,ex
-        <2>. QED BY ONLY <1>facts,<1>claims,<1>inputs,<2>batches,
-             Checking!ExhaustedNativeInspectionSuppliesSelectedCheckingParent,Isa
-             DEF SameExhaustiveObservation,states,labels,a,b,ex
-    <1>configured. CASE route#"swiftCheckerVisitor"
-        <2>batches. Checking!QueueBatches(states,labels,b.initial,b.edges,ex.batches,ex.insertions,ex.edgeRows)
-            BY ONLY <1>configured,<1>inputs,SMT DEF ExhaustionBatchesOnReturnedRows,states,labels,b,ex
-        <2>. QED BY ONLY <1>facts,<1>claims,<1>inputs,<2>batches,
-             Checking!ExhaustedMachineSuppliesSelectedCheckingParent,Isa
-             DEF SameExhaustiveObservation,states,labels,a,b,ex
-    <1>. QED BY ONLY <1>native,<1>configured,PTL
+    <1>batches. PICK rows : Checking!QueueBatches(states,labels,b.initial,b.edges,ex.batches,ex.insertions,rows)
+        <2>native. CASE route="swiftCheckerVisitor"
+            <3>. DEFINE nativeRows == Checking!NativeCallbackEdgeRows(ex.insertions,ex.usesView,ex.callbacks)
+            <3>inspection. /\ Checking!NativeInspectionSource(ex.inspectionBytes) /\ ex.usesView \in BOOLEAN
+                           /\ Checking!NativeCallbackInputs(b.edges,ex.insertions,ex.usesView,ex.callbacks)
+                BY ONLY <2>native,<1>inputs,SMT DEF ExhaustionBatchesOnReturnedRows,b,ex
+            <3>storage. Checking!QueueBatchStorage(states,b.initial,ex.batches,ex.insertions,nativeRows)
+                BY ONLY <2>native,<1>inputs,SMT DEF ExhaustionBatchesOnReturnedRows,nativeRows,states,b,ex
+            <3>rows. \A v \in Checking!Members(ex.insertions) :
+                      nativeRows[v]=Checking!FromStates(b.edges,{v})
+                BY ONLY <3>inspection,Checking!NativeInspectionsSupplyTheCompletedEdgeRows,SMT
+                   DEF nativeRows
+            <3>. WITNESS nativeRows
+            <3>. QED BY ONLY <3>storage,<3>rows,SMT DEF Checking!QueueBatches,Checking!Members
+        <2>configured. CASE ~(route="swiftCheckerVisitor")
+            <3>. WITNESS ex.edgeRows
+            <3>. QED BY ONLY <2>configured,<1>inputs,SMT DEF ExhaustionBatchesOnReturnedRows,states,labels,b,ex
+        <2>. QED BY ONLY <2>native,<2>configured,PTL
+    <1>. QED BY ONLY <1>facts,<1>claims,<1>inputs,<1>batches,Checking!ExhaustedMachineSuppliesSelectedCheckingParent,
+             SMT,IsaM("blast")
+         DEF SameExhaustiveObservation,states,labels,a,b,ex
 
 \* A return is observed at the actual native or configured checker call,
 \* before projecting diagnostics or per-property rows. Required calls and

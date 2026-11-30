@@ -1,41 +1,30 @@
 ----------------------- MODULE ArbitraryProgramPreservation -----------------------
 EXTENDS WholeLanguagePreservation
 
-\* A free module constant ranges over all source inputs. Nothing about its
-\* declaration count, compiler result, or choice of backend is assumed.
-CONSTANT AuthoredInput
-DeclarationKeys(input) == {Decls(input)[i] : i \in DOMAIN Decls(input)}
-ArithmeticCase == IF FrontendAccepts(Revision,AuthoredInput) /\ InitialUsesArithmetic(AuthoredInput)
-                  THEN {AuthoredInput} ELSE {}
-
-Program == INSTANCE WholeLanguagePreservation WITH
-    Inputs <- {AuthoredInput}, ArithmeticInputs <- ArithmeticCase,
-    InitializationKeys <- DeclarationKeys(AuthoredInput)
-
 THEOREM EachAcceptedInputConsumesItsOwnInitializationDomain ==
     ASSUME RegistrationDeclarationOperations, SeedNonDeclarationOperations,
            SeedPrimitiveConstructorCoverage, SeedPrimitiveAdapterBindings,
            SeedTLAPhysicalBindings, SeedSwiftPhysicalBindings,
-           Program!WholeLanguageOperationBindings, FrontendAccepts(Revision,AuthoredInput)
-    PROVE /\ AuthoredInput \in Program!Accepted
-          /\ Program!ArithmeticDomainMatchesAcceptance
+           WholeLanguageOperationBindings, FrontendAccepts(Revision,AuthoredInput)
+    PROVE /\ AuthoredInput \in Accepted
+          /\ ArithmeticDomainMatchesAcceptance
           /\ \E packet : CompilerReturns(Revision,AuthoredInput,packet)
-          /\ Program!EveryAcceptedSpecPreservesMeaning
+          /\ EveryAcceptedSpecPreservesMeaning
 PROOF
-<1>input. AuthoredInput \in Program!Accepted
-    BY ONLY FrontendAccepts(Revision,AuthoredInput),SMT DEF Program!Accepted
-<1>domain. Program!ArithmeticDomainMatchesAcceptance
-    BY ONLY SMT DEF Program!ArithmeticDomainMatchesAcceptance,Program!Accepted,ArithmeticCase
-<1>bindings. Program!WholeLanguageLocalBindings
-    BY ONLY Program!WholeLanguageOperationBindings,<1>domain,PTL DEF Program!WholeLanguageLocalBindings
-<1>composition. Program!EveryAcceptedSpecPreservesMeaning
+<1>input. AuthoredInput \in Accepted
+    BY ONLY FrontendAccepts(Revision,AuthoredInput),SMT DEF Accepted,Inputs
+<1>domain. ArithmeticDomainMatchesAcceptance
+    BY ONLY PTL DEF ArithmeticDomainMatchesAcceptance,ArithmeticInputs
+<1>bindings. WholeLanguageLocalBindings
+    BY ONLY WholeLanguageOperationBindings,<1>domain,PTL DEF WholeLanguageLocalBindings
+<1>composition. EveryAcceptedSpecPreservesMeaning
     BY RegistrationDeclarationOperations, SeedNonDeclarationOperations,
        SeedPrimitiveConstructorCoverage, SeedPrimitiveAdapterBindings,
        SeedTLAPhysicalBindings, SeedSwiftPhysicalBindings, <1>bindings,
-       Program!CompleteCompilerArgument
+       CompleteCompilerArgument
 <1>return. \E packet : CompilerReturns(Revision,AuthoredInput,packet)
     BY ONLY <1>input,<1>composition,SMT
-        DEF Program!EveryAcceptedSpecPreservesMeaning,Program!CompilationIsTotal,Program!Returns
+        DEF EveryAcceptedSpecPreservesMeaning,CompilationIsTotal,Returns
 <1>. QED BY ONLY <1>input,<1>domain,<1>return,<1>composition,PTL
 
 =============================================================================

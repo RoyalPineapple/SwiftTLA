@@ -2,7 +2,7 @@
 
 Start with [the English argument for M3 and M4](m3-m4-english-proofs.md). Its [two TLA+ parents](SeedCompilerPreservation.tla) compare each actual output with the same independently defined source semantics. The [whole-language parent](WholeLanguagePreservation.tla) consumes the seed results at the earlier compiler revision and joins the later milestones on the current revision. These are proof drafts. A theorem with open production premises specifies exactly what its callers can use **if those premises are established**.
 
-[EachAcceptedInputConsumesItsOwnInitializationDomain](ArbitraryProgramPreservation.tla) specializes the composition to a free authored input. The keys come from that input’s declarations. The input can have any supported form or declaration count. A normal, unparameterized module instance keeps the pinned prover from adding a spurious argument to an inherited initializer operator.
+[EachAcceptedInputConsumesItsOwnInitializationDomain](ArbitraryProgramPreservation.tla) specializes the composition to a free authored input. The keys come from that input’s declarations. The input can have any supported form or declaration count. The capstone chooses the domain once, before invoking its children. The per-input theorem directly consumes that capstone.
 
 ## Follow one read through both compilers
 
