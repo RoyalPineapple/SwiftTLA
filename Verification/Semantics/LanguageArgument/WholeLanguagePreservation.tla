@@ -426,7 +426,7 @@ PROOF
         <2>configured. CASE ~(route="swiftCheckerVisitor")
             <3>. WITNESS ex.edgeRows
             <3>. QED BY ONLY <2>configured,<1>inputs,SMT DEF ExhaustionBatchesOnReturnedRows,states,labels,b,ex
-        <2>. QED BY ONLY <2>native,<2>configured,PTL
+        <2>. QED BY ONLY <2>native,<2>configured,SMT,IsaM("blast")
     <1>. QED BY ONLY <1>facts,<1>claims,<1>inputs,<1>batches,Checking!ExhaustedMachineSuppliesSelectedCheckingParent,
              SMT,IsaM("blast")
          DEF SameExhaustiveObservation,states,labels,a,b,ex
