@@ -12,7 +12,7 @@ import SwiftTLANativeCompiler
 // MARK: - Shared parsing and verification
 
 enum TLASpecVerifier {
-    static func parseAndVerify(_ declaration: some DeclGroupSyntax, locateArm: ((FunctionCallExprSyntax) -> Int?)? = nil) throws -> MacroCompilation {
+    static func parseAndVerify(_ declaration: some DeclGroupSyntax, armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> MacroCompilation {
         guard let declaration = declaration.as(StructDeclSyntax.self) else {
             throw ModelMacroError.invalidHost
         }
@@ -27,7 +27,15 @@ enum TLASpecVerifier {
         let sourceMetadata = try sourceTypes(in: memberList, enums: enumInfos)
         let parser = ParserSession(sourceTypes: sourceMetadata)
         parser.sourceModelTypeName = typeName
-        parser.locateArm = locateArm
+        var branchLocations: [Int: String] = [:]
+        if let armLocation {
+            parser.locateArm = { arm in
+                guard let location = armLocation(arm) else { return nil }
+                let offset = arm.positionAfterSkippingLeadingTrivia.utf8Offset
+                branchLocations[offset] = location
+                return offset
+            }
+        }
         let parsed = parser.parseSpecClosure(named: source.name, source.closure)
         let procedureLoopSources = SequentialControlEvidence.captureProcedureLoops(source: parsed) {
             parser.actionDeclarationOffset(for: "actions.\($0)")
@@ -45,7 +53,7 @@ enum TLASpecVerifier {
             let stackSeedSource = OrderedIntStackSeedSource.check(source.closure, program: program)
             return try MacroCompilation(
                 typeName: typeName, program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
-                authoredActionNames: parser.authoredActionNames,
+                authoredActionNames: parser.authoredActionNames, branchLocations: branchLocations,
                 directCopySource: directCopySource,
                 directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
                 stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources
@@ -443,14 +451,11 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro {
             return []
         }
         do {
-            var locations: [Int: String] = [:]
             let model = try TLASpecVerifier.parseAndVerify(declaration) { arm in
                 guard let endToken = arm.rightParen,
                       let start = context.location(of: arm.calledExpression, at: .afterLeadingTrivia, filePathMode: .filePath),
                       let end = context.location(of: endToken, at: .beforeTrailingTrivia, filePathMode: .filePath) else { return nil }
-                let offset = arm.positionAfterSkippingLeadingTrivia.utf8Offset
-                locations[offset] = ".init(file: \(start.file), line: \(start.line), column: \(start.column), endLine: \(end.line), endColumn: \(end.column))"
-                return offset
+                return ".init(file: \(start.file), line: \(start.line), column: \(start.column), endLine: \(end.line), endColumn: \(end.column))"
             }
             return try SwiftNativeCompiler.members(for: model,
                 includeParameterlessRefinement: isParameterlessRefinementTarget(declaration))

@@ -3,6 +3,7 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 package struct MacroCompilation {
+    let branchLocations: [Int: String]
     let hasPublicActionDeclarations: Bool
     let typeName: String
     let api: GeneratedMachineAPI
@@ -12,10 +13,12 @@ package struct MacroCompilation {
     let stackSeedSource: OrderedIntStackSeedSource?
     let procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource]
 
-    package init(typeName: String, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:], directCopySource: DirectCopySource? = nil,
+    package init(typeName: String, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:],
+         branchLocations: [Int: String] = [:], directCopySource: DirectCopySource? = nil,
          directCopyLexicalSource: DirectCopyLexicalSource? = nil,
          stackSeedSource: OrderedIntStackSeedSource? = nil,
          procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = []) throws {
+        self.branchLocations = branchLocations
         self.hasPublicActionDeclarations = hasPublicActionDeclarations
         self.typeName = typeName
         self.program = program
