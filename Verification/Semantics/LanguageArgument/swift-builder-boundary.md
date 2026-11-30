@@ -12,9 +12,9 @@ result-builder semantics as an external language interpretation.
 [Swift closures](https://docs.swift.org/latest/documentation/the-swift-programming-language/closures/) ·
 [Swift call expressions](https://docs.swift.org/latest/documentation/the-swift-programming-language/expressions/#Function-Call-Expression) ·
 [Swift result builders](https://docs.swift.org/latest/documentation/the-swift-programming-language/attributes/#resultBuilder) ·
-[Macro expansion](../../../Sources/SwiftTLAPlugin/SpecExpressionMacro.swift#L90) ·
-[Eager initializer](../../../Sources/SwiftTLA/TLASpec+Building.swift#L32) ·
-[Compile method](../../../Sources/SwiftTLA/SpecCompilation.swift#L1338)
+[Macro expansion](../../../Sources/SwiftTLAPlugin/SpecExpressionMacro.swift#L91) ·
+[Eager initializer](../../../Sources/SwiftTLA/TLASpec+Building.swift#L37) ·
+[Compile method](../../../Sources/SwiftTLA/SpecCompilation.swift#L1405)
 
 Fix one dynamic invocation and its source, requested configuration and
 capture environment. In `FilteredBuilder`, the same source occurrence can
@@ -73,9 +73,14 @@ existing parent supplies its conditional compiler conclusion for that
 continuation, with its usual acceptance, totality, and product-binding
 obligations. The integrated `InitialFailureEvidence.prepare` passes an
 evaluated and typed scalar specification to the shared paired operation,
-`SwiftNativeCompiler.artifacts(for:)`. The remaining work is to capture
-that call's actual artifacts, derive arbitrary source type metadata from
-its host context, and bind the physical observations and completion of
-the full compiler continuation.
+`SwiftNativeCompiler.artifacts(for:)`. That caller compares the initializer
+projections of the returned Swift against the independent macro capture.
+The evaluated numeric enum fixture also retains a full source declaration
+table, including unused cases, and the same resolved operand in both
+products. Its artifacts are in `evaluated-source-metadata.P4zQ0aiZ`.
+The general compiler continuation still needs to bind the host type
+context, the actual paired artifacts, and the observed behavior for an
+arbitrary returned receiver.
 [Paired operation](../../../Sources/SwiftTLAPlugin/MacroCompilation.swift#L34) ·
-[Scalar production caller](../../../Sources/UpstreamParity/Conformance/InitialFailureEvidence.swift#L120)
+[Scalar production caller](../../../Sources/UpstreamParity/Conformance/InitialFailureEvidence.swift#L119) ·
+[Evaluated enum regression](../../../Tests/SwiftTLATests/NativeCodeGenerationTests.swift#L234)
