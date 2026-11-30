@@ -258,11 +258,12 @@ jobs:
             --native-source .build/release/native-initial-source.swift \
             --output .build/initial-failure-artifacts/case
           cp .build/release/native-initial-source.json .build/initial-failure-artifacts/case/
-          python3 - <<'PY'
+          PYTHONPATH=scripts python3 - <<'PY'
           import hashlib
           import json
           import os
           from pathlib import Path
+          from initial_proof_binding import validate_instance_initializers
 
           case = Path(".build/initial-failure-artifacts/case")
           report = json.loads((case / "preparation.json").read_text())
@@ -274,7 +275,6 @@ jobs:
           authored = "Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift"
           assert report["authoredSourceSHA256"] == compiler["inputs"][authored]
           expected = (3, "integerOverflow.addition", [3, 2**63 - 1])
-          assert report["schema"] == "swifttla.initial-failure-proof-v14"
           assert report["sourceSHA"] == os.environ["SWIFT_TLA_SHA"]
           assert report["result"] == "prepared" and report["graphCompared"] is False
           assert (report["site"], report["kind"], report["operands"]) == expected
@@ -306,6 +306,7 @@ jobs:
               and hashlib.sha256(path.read_bytes()).hexdigest() == report[key]
               for key, path in files.items()
           )
+          validate_instance_initializers(case, report, files["proofSHA256"], fresh=True)
           proof_lines = files["proofSHA256"].read_text().splitlines()
           for name, key in [("SourceInitializers", "sourceInitializersSHA256"),
                             ("SourceInitialControl", "sourceInitialControlSHA256"),
