@@ -167,12 +167,14 @@ package enum InitialFailureEvidence {
         let instanceSwift = instanceArtifacts.swiftMembers
             .map(\.trimmedDescription).joined(separator: "\n\n") + "\n"
         let nativeInitializers = try nativeInitializerPlans(instanceSwift, program: resolvedProgram)
+        let instanceProjection = nativeInitializerProjectionBytes(nativeInitializers)
+        let macroProjection = nativeInitializerProjectionBytes(macroInitializers)
         let comparison = NativeInitializerComparison(
             instanceNativeSourceSHA256: SHA256.hex(Data(instanceSwift.utf8)),
             macroNativeSourceSHA256: SHA256.hex(Data(nativeSource.utf8)),
-            instanceProjectionSHA256: nativeInitializerProjectionHashes(nativeInitializers),
-            macroProjectionSHA256: nativeInitializerProjectionHashes(macroInitializers))
-        if comparison.instanceProjectionSHA256 != comparison.macroProjectionSHA256 {
+            instanceProjectionSHA256: instanceProjection.mapValues(SHA256.hex),
+            macroProjectionSHA256: macroProjection.mapValues(SHA256.hex))
+        if instanceProjection != macroProjection {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             _ = try retainNativeInitializerComparison(comparison, evaluated: instanceSwift, macro: nativeSource, in: directory)
             throw InitialFailureEvidenceError.differingInstanceInitializerProjection
@@ -517,11 +519,11 @@ package enum InitialFailureEvidence {
         return "<<\(rows.joined(separator: ", "))>>"
     }
 
-    private static func nativeInitializerProjectionHashes(
+    private static func nativeInitializerProjectionBytes(
         _ projection: (plans: String, prefixes: String, order: String, seeds: String)
-    ) -> [String: String] {
+    ) -> [String: Data] {
         ["plans": projection.plans, "prefixes": projection.prefixes, "order": projection.order, "seeds": projection.seeds]
-            .mapValues { SHA256.hex(Data($0.utf8)) }
+            .mapValues { Data($0.utf8) }
     }
 
     private static func retainNativeInitializerComparison(_ comparison: NativeInitializerComparison,
