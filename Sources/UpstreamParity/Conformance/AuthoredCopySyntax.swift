@@ -1672,7 +1672,7 @@ enum AuthoredCopySyntax {
         let sharedWrites: [Write]
         let arms: [[Write]]
 
-        func integerPrefixProof(arm: Int, count: Int, parsed: TLASpec, integerFields: Set<String>,
+        func integerAssignmentProof(arm: Int, positions: [Int], parsed: TLASpec, integerFields: Set<String>,
                                 scheduled: [ScheduledRHS], name: String, domain: String, prefix: String)
             throws -> (module: String, scheduledReads: [ScheduledIntReads]) {
             guard arms.indices.contains(arm),
@@ -1686,13 +1686,17 @@ enum AuthoredCopySyntax {
             else { throw unsupported }
             let authored = sharedWrites + arms[arm]
             let returned = Array(step.model.statements.dropLast()) + (arm == 0 ? yes : no)
-            guard authored.count == returned.count, (0...authored.count).contains(count),
-                  scheduled.count == count else { throw unsupported }
+            guard authored.count == returned.count, positions == Array(Set(positions)).sorted(),
+                  positions.allSatisfy(authored.indices.contains), scheduled.count == positions.count,
+                  zip(authored, returned).allSatisfy({ write, statement in
+                      guard case .set(.root(let target), let expression) = statement else { return false }
+                      return target.utf8.elementsEqual(write.target.utf8) && expression == write.expression
+                  }) else { throw unsupported }
             var aliases: ArithmeticLiteralAliases = [:]
-            let rows = try (0..<count).map { index in
+            let rows = try positions.enumerated().map { slot, index in
                 let write = authored[index]
                 return try arithmeticRow(target: write.target, authored: write.expression, returned: returned[index],
-                                         fields: integerFields, scheduled: scheduled[index], aliases: &aliases)
+                                         fields: integerFields, scheduled: scheduled[slot], aliases: &aliases)
             }
             let scheduledReads = rows.compactMap(\.scheduledReads)
             guard scheduledReads.count == rows.count else { throw unsupported }

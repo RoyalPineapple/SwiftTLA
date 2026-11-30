@@ -389,7 +389,7 @@ package enum ConditionalActionEvidence {
                     target: sharedOrigins[index].target, terms: continuation.prefix[index])
             }
             let name = integerModule + "Shared"
-            let rows = try source.integerPrefixProof(arm: 0, count: sharedCount, parsed: parsed,
+            let rows = try source.integerAssignmentProof(arm: 0, positions: Array(0..<sharedCount), parsed: parsed,
                 integerFields: integerFields, scheduled: scheduled, name: name, domain: integerDomain,
                 prefix: "ConditionalSharedIntegerSource")
             sharedInput = .init(integerInput: (name, Data(rows.module.utf8)), scheduledReads: rows.scheduledReads,
@@ -415,22 +415,33 @@ package enum ConditionalActionEvidence {
             let localOrigins = try bind(localWrites, definitions.dropFirst(sharedCount), localDefinitions, failureBindings)
             let origins = sharedOrigins + localOrigins
             let compiled = shared + localDefinitions
-            let count = origins.prefix { roles[$0.target.ordinal] == .int }.count
-            let scheduledPrefix = (0..<count).map { index in
+            let integerPositions = origins.indices.filter { roles[origins[$0].target.ordinal] == .int }
+            let scheduledIntegers = integerPositions.map { index in
                 AuthoredCopySyntax.ScheduledRHS(program: program, definition: definitions[index], compiled: compiled[index],
                     target: origins[index].target, terms: scheduled.captures[index])
             }
             let sourceName = integerModule + "Arm" + String(arm + 1)
-            let sourceModule = try source.integerPrefixProof(arm: arm, count: count, parsed: parsed,
-                integerFields: integerFields, scheduled: scheduledPrefix, name: sourceName, domain: integerDomain,
+            let sourceModule = try source.integerAssignmentProof(arm: arm, positions: integerPositions, parsed: parsed,
+                integerFields: integerFields, scheduled: scheduledIntegers, name: sourceName, domain: integerDomain,
                 prefix: integerSourcePrefixes[arm])
-            let integerCaptures = Array(physicalCaptures.prefix(count))
-            let suffix = try writes.indices.dropFirst(count).map { index in
+            let compactSlots = Dictionary(uniqueKeysWithValues: integerPositions.enumerated().map { ($0.element + 1, $0.offset + 1) })
+            let integerCaptures = try integerPositions.map { index -> OrderedRHSPhysicalAction.Capture in
+                let capture = physicalCaptures[index]
+                let plan = try capture.plan.compactingCaptureReads(compactSlots, before: index + 1)
+                return .init(binding: capture.binding, rhs: capture.rhs, plan: plan, terms: capture.terms,
+                             starts: capture.starts, guards: capture.guards, additionNodes: capture.additionNodes)
+            }
+            var integerSlot = 0
+            let evaluation = try writes.indices.map { index -> TLAValue in
+                if roles[origins[index].target.ordinal] == .int {
+                    integerSlot += 1
+                    return .record(["kind": .string("integer"), "slot": .int(integerSlot), "value": .bool(false)])
+                }
                 let plan = physicalCaptures[index].plan
                 guard roles[origins[index].target.ordinal] == .bool, let value = conditionalLiteral(writes[index].terms),
                       case .bool = value, plan.kinds == [.string("literal")], plan.literals == [value]
                 else { throw invalid }
-                return value
+                return .record(["kind": .string("boolean"), "slot": .int(0), "value": value])
             }
             var authoredRoutes = Dictionary(uniqueKeysWithValues: source.fields.map {
                 ($0, TLAValue.tuple([.string("state"), $0]))
@@ -449,14 +460,15 @@ package enum ConditionalActionEvidence {
             // The write trace uses those names and the actual returned LET identities.
             var priorSlots: [String: Int] = [:]
             var incomingRoutes: [TLAValue] = []
-            let bindingWrites = try definitions.prefix(count).enumerated().map { index, definition -> TLAValue in
+            let bindingWrites = try integerPositions.enumerated().map { slot, index -> TLAValue in
+                let definition = definitions[index]
                 let write = definition.update
                 guard write.binding.utf8.elementsEqual(definition.name.utf8),
                       integerFields.contains(where: { $0.utf8.elementsEqual(write.target.utf8) }),
                       priorSlots[write.binding] == nil else { throw invalid }
                 let predecessor: Int
                 if let binding = write.predecessor {
-                    guard let slot = priorSlots[binding], definitions[slot - 1].name.utf8.elementsEqual(binding.utf8)
+                    guard let slot = priorSlots[binding], definitions[integerPositions[slot - 1]].name.utf8.elementsEqual(binding.utf8)
                     else { throw invalid }
                     predecessor = slot
                 } else {
@@ -468,11 +480,11 @@ package enum ConditionalActionEvidence {
                         return (key, .tuple([.string("state"), key]))
                     }
                     guard case .variable(let binding) = replacement, let slot = priorSlots[binding],
-                          definitions[slot - 1].name.utf8.elementsEqual(binding.utf8) else { throw invalid }
+                          definitions[integerPositions[slot - 1]].name.utf8.elementsEqual(binding.utf8) else { throw invalid }
                     return (key, .tuple([.string("capture"), .int(slot)]))
                 }
                 incomingRoutes.append(.function(Dictionary(uniqueKeysWithValues: entries)))
-                priorSlots[write.binding] = index + 1
+                priorSlots[write.binding] = slot + 1
                 return .record([
                     "target": .string(write.target),
                     "predecessor": .int(predecessor),
@@ -480,10 +492,11 @@ package enum ConditionalActionEvidence {
                 ])
             }
             return .init(integerInput: (sourceName, Data(sourceModule.module.utf8)), integerCaptures: integerCaptures,
+                         integerPositions: integerPositions, evaluation: .tuple(evaluation),
                          scheduledReads: sourceModule.scheduledReads, incomingRoutes: incomingRoutes,
                          bindingWrites: bindingWrites,
                          physicalRoutes: physicalRoutes,
-                         suffix: .tuple(suffix), targets: .tuple(targets), finalRoutes: finalRoutes,
+                         targets: .tuple(targets), finalRoutes: finalRoutes,
                          origins: origins)
         }
         guard expectedBinders.next() == nil,
@@ -492,7 +505,7 @@ package enum ConditionalActionEvidence {
               }) else { throw invalid }
 
         let nativeRows = try zip([native.ifTrue, native.ifFalse], descriptors).map { arm, descriptor in
-            try arm.integerTrace(count: descriptor.integerCaptures.count)
+            try arm.integerTrace(positions: descriptor.integerPositions)
         }
 
         // Names come from the actual output. Reserved names may have collision suffixes.
@@ -523,7 +536,7 @@ package enum ConditionalActionEvidence {
                       case .sharedPrefix: return probe.row > 0 && probe.row <= sharedCount
                       case .arm(let arm):
                           return descriptors.indices.contains(arm) && probe.row > sharedCount
-                              && probe.row <= descriptors[arm].integerCaptures.count
+                              && descriptors[arm].integerPositions.contains(probe.row - 1)
                       }
                   }),
                   let selection = OrderedRHSCFGProof.normalSelection(cfg: configuration, intrinsicInvariants: intrinsicInvariants),
@@ -551,7 +564,7 @@ package enum ConditionalActionEvidence {
                      configuration: configuration, cfgProof: cfgProof)
     }
 
-    /// Bind the checked shared captures and each arm's integer assignments and trailing Boolean literals.
+    /// Bind the checked shared captures and each arm's integer assignments and Boolean literals.
     static func arithmeticHistoryProof(authoredSource: String, modelName: String, parsed: TLASpec,
                                        program: CompiledProgram, rendered: RenderedModule,
                                        nativeSource: String, operations: String, checking: String,
@@ -614,16 +627,17 @@ package enum ConditionalActionEvidence {
     struct ConditionalOverflowArm {
         let integerInput: (name: String, bytes: Data)
         let integerCaptures: [OrderedRHSPhysicalAction.Capture]
+        let integerPositions: [Int]
+        let evaluation: TLAValue
         let scheduledReads: [AuthoredCopySyntax.ScheduledIntReads]
         let incomingRoutes: [TLAValue]
         let bindingWrites: [TLAValue]
         let physicalRoutes: TLAValue
-        let suffix: TLAValue
         let targets: TLAValue
         let finalRoutes: TLAValue
         let origins: [ConditionalAssignmentOrigin]
         var row: TLAValue {
-            .record(["suffix": suffix, "targets": targets, "finalRoutes": finalRoutes])
+            .record(["evaluation": evaluation, "targets": targets, "finalRoutes": finalRoutes])
         }
     }
 
