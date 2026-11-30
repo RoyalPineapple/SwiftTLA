@@ -693,6 +693,7 @@ package enum ConditionalActionEvidence {
         let probes = failureOutput?.probes ?? []
         let guards = probes.map(\.failed.name).joined(separator: ", ")
         let tableStep = conditionalTableStepProof(physical, descriptors: descriptors,
+                                                 sharedPlanCount: input.shared?.captures.count ?? 0,
                                                  tables: tables, plans: planNames, actionName: actionName)
         let emittedGuardRule = failureOutput.map { observation in
             let blocked = probes.enumerated().map { index, probe in
@@ -897,7 +898,7 @@ package enum ConditionalActionEvidence {
 
     private static func conditionalTableStepProof(
         _ physical: OrderedRHSPhysicalAction.Conditional, descriptors: [ConditionalOverflowArm],
-        tables: [String], plans: [[String]], actionName: String
+        sharedPlanCount: Int, tables: [String], plans: [[String]], actionName: String
     ) -> (definitions: String, steps: String) {
         let arms = [physical.ifTrue, physical.ifFalse].enumerated().map { index, local -> (definitions: String, steps: String) in
             let arm = index + 1
@@ -923,8 +924,8 @@ package enum ConditionalActionEvidence {
             let countDefinitions = (["physicalCounts", name + "Widths"] + plans[index]).joined(separator: ", ")
             let prefixFacts = physical.sharedCaptures.isEmpty ? "" : "<1>prefixPass, <1>sharedPasses, "
             let prefixTable = physical.sharedCaptures.isEmpty ? "" :
-                ", ConditionalSharedTable, ConditionalSharedTableValues, Arithmetic!RenderedAssignmentsPass, Arithmetic!EveryRenderedGuardPasses, "
-                + physical.sharedCaptures.indices.map { "ConditionalSharedTablePlan\($0 + 1)" }.joined(separator: ", ")
+                ", ConditionalSharedTable, ConditionalSharedTableValues, Arithmetic!RenderedAssignmentsPass, Arithmetic!EveryRenderedGuardPasses"
+                + (0..<sharedPlanCount).map { ", ConditionalSharedTablePlan\($0 + 1)" }.joined()
             let integerPositions = descriptors[index].integerPositions
             let integerTuple = scoped(captures, tuple(integerPositions.map { captures[$0].binding }))
             let definitions = #"""
@@ -1157,7 +1158,7 @@ package enum ConditionalActionEvidence {
             <2>arm\#(arm). CASE arm = \#(arm)
                 BY ONLY <2>arm\#(arm), <1>sharedRows, (slot \in 1..ConditionalSharedCount), SMT
                     DEF ConditionalIntegerTable, ConditionalSharedCount, ConditionalSharedTable,
-                        ConditionalSharedTableValues, \#(table), \#(table)Values, \#(plans.joined(separator: ", "))
+                        ConditionalSharedTableValues, \#(table), \#(table)Values\#(plans.map { ", " + $0 }.joined())
             """#
         }.joined(separator: "\n")
         let renderedSteps = #"""
@@ -1230,8 +1231,8 @@ package enum ConditionalActionEvidence {
                     DEF ConditionalArms, Arithmetic!RenderedAssignmentInventory
             <2>captures. \A i \in DOMAIN ConditionalSharedRows :
                 ConditionalNativeSharedPlan.captures[i] = ConditionalNativeRows[1].captures[i]
-                BY ONLY <1>sharedRows, IsaM("simp"), SMT DEF ConditionalNativeSharedPlan, ConditionalNativeRows,
-                    \#(nativePlanNames.joined(separator: ", "))
+                BY ONLY <1>sharedRows, IsaM("simp"), SMT DEF ConditionalNativeSharedPlan,
+                    ConditionalNativeRows\#(nativePlanNames.map { ", " + $0 }.joined())
             <2>. QED BY ONLY <2>joined, <2>captures, <1>sharedPrefix, <1>sharedRows, Arithmetic!PhysicalAssignmentReadsRestrictToPrefix
         """#
         return (definitions, renderedSteps, nativeSteps)
@@ -2214,7 +2215,7 @@ package enum ConditionalActionEvidence {
                 <3>. QED BY ONLY <2>cases, <3>arm1, <3>arm2
             <2>. QED BY ONLY <2>matches, <2>terms, <2>guards, <2>roots DEF plan, completed
         """# + "\n"
-        let sharedPlanNames = input.physical.sharedCaptures.indices.map { "ConditionalSharedTablePlan\($0 + 1)" }
+        let sharedPlanNames = input.shared?.captures.indices.map { "ConditionalSharedTablePlan\($0 + 1)" } ?? []
         let sharedPhysicalTables = (["ConditionalSharedTable"] + sharedPlanNames + tableDefinitions)
             .joined(separator: ", ")
         let sharedEvaluatedTables = sharedPhysicalTables + ", ConditionalSharedTableValues, "
