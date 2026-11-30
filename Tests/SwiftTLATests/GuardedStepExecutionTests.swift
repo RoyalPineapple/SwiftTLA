@@ -5,6 +5,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct GuardedStepExecutionTests {
     @Test("Process and procedure guards suppress failing bodies and discard only blocked choice updates",

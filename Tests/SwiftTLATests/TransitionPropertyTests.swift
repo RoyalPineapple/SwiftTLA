@@ -2,6 +2,7 @@ import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct TransitionPropertyTests {
     @Test("Typed before and after records share native transitions and preserve fair property outcomes")

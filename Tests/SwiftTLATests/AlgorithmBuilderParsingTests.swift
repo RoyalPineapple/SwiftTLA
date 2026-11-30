@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 import SwiftSyntax
 import SwiftParser
 @testable import SwiftTLA
@@ -896,6 +897,36 @@ import SwiftTLAMacros
                 try $0.state.value(for: builtCount)
             } == expectedValues.map(CompiledValue.integer))
             #expect(evaluatedIndices == [0, 1, 2, 3])
+
+            if condition == "include" || condition == "flag" {
+                let inputs = try CompiledTypeInputs(compilation: builtCompilation,
+                    types: CompiledTypeContext(enums: .init(), formalNames: [:])) { name in
+                    guard name == "Int" || name == "Swift.Int" else {
+                        throw CompiledValueType.diagnostic("FilteredBuilder", "expected the evaluated scalar type")
+                    }
+                    return .int
+                }
+                let program = try CompiledProgram(inputs: inputs)
+                let artifacts = try SwiftNativeCompiler.artifacts(
+                    for: MacroCompilation(typeName: "FilteredBuilder", program: program))
+                let expectedActionNames = Set(expected)
+                let possibleActions = Set((0...3).map { "step\($0)" } + ["tail"])
+                let formalDeclarations = artifacts.tla.renderedModuleSource.split(separator: "\n").compactMap { line in
+                    line.range(of: " == ").map { String(line[..<$0.lowerBound]) }
+                }.filter { possibleActions.contains($0) }
+                #expect(formalDeclarations.count == expected.count)
+                #expect(Set(formalDeclarations) == expectedActionNames)
+                #expect(artifacts.tla.renderedActions.map(\.sourceName) == expected)
+                let actionEnums = artifacts.swiftMembers.compactMap { $0.as(EnumDeclSyntax.self) }
+                    .filter { $0.name.text == "Action" }
+                try #require(actionEnums.count == 1)
+                let actionEnum = try #require(actionEnums.first)
+                let nativeCases = actionEnum.memberBlock.members
+                    .compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }.flatMap(\.elements)
+                    .map { $0.name.text }
+                #expect(nativeCases == expected)
+                #expect(evaluatedIndices == [0, 1, 2, 3])
+            }
 
             let filter = condition.isEmpty ? "" : " where \(condition)"
             let syntax = Parser.parse(source: """

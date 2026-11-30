@@ -3,6 +3,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 @Suite("Conjunction failure selection")
 struct ConjunctionFailureSelectionTests {

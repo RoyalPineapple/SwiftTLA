@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import SwiftDiagnostics
 import SwiftSyntax
 

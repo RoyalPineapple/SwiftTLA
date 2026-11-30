@@ -4,6 +4,7 @@ import SwiftSyntax
 import SwiftBasicFormat
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct CandidateTraversalTests {
     @Test("Checked enum views retain token boundaries in nested candidate continuations")

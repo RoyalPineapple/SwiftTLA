@@ -1,6 +1,7 @@
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct SequenceMembershipTests {
     @Test("Generated sequence membership agrees with independently enumerated small domains")

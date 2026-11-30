@@ -1,6 +1,7 @@
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct StateDeclarationNamesTests {
     @Test("key-path refinement mappings bind source declarations before formal renaming",

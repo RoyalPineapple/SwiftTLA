@@ -7,6 +7,7 @@ import SwiftParserDiagnostics
 import SwiftSyntax
 import SwiftBasicFormat
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct NativeCodeGenerationTests {
     @Test("finite union ordering emits linear rank switches instead of a Cartesian case table")

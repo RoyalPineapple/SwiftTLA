@@ -4,6 +4,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct TypedActionParameterTests {
     @Test("Finite bound action calls form the complete generated TLA transition relation")

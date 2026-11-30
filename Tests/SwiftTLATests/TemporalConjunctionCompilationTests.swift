@@ -1,6 +1,7 @@
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct TemporalConjunctionCompilationTests {
     @Test("nested temporal conjunctions retain their predicates in native code and TLA export")

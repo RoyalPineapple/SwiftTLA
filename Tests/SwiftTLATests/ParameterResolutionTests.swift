@@ -3,6 +3,7 @@ import SwiftSyntax
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct ParameterResolutionTests {
     @Test("macro declarations retain names, source locations, and range structure")

@@ -7,6 +7,26 @@ let settings: [SwiftSetting] = [
     .enableExperimentalFeature("StrictConcurrency")
 ]
 
+let nativeCompilerSources = [
+    "MacroCompilation.swift",
+    "NativeFunctionPlan.swift",
+    "NativeRecordValueMembers.swift",
+    "NativeSwiftEmitter+Actor.swift",
+    "NativeSwiftEmitter+Assumptions.swift",
+    "NativeSwiftEmitter+Boolean.swift",
+    "NativeSwiftEmitter+CollectionCommit.swift",
+    "NativeSwiftEmitter+Configuration.swift",
+    "NativeSwiftEmitter+Export.swift",
+    "NativeSwiftEmitter+Machine.swift",
+    "NativeSwiftEmitter+Projection.swift",
+    "NativeSwiftEmitter+Refinement.swift",
+    "NativeSwiftEmitter+Union.swift",
+    "NativeSwiftEmitter+Validation.swift",
+    "NativeSwiftEmitter.swift",
+    "NativeTypeDeclarations.swift",
+    "GeneratedMachineAPI.swift",
+]
+
 let package = Package(
     name: "SwiftTLA",
     platforms: [.macOS(.v14)],
@@ -25,8 +45,37 @@ let package = Package(
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
         ], swiftSettings: settings),
+        .target(name: "SwiftTLANativeCompiler", dependencies: [
+            "SwiftTLA",
+            "SwiftTLACompilerSupport",
+            .product(name: "SwiftBasicFormat", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "SwiftParser", package: "swift-syntax")
+        ], path: "Sources/SwiftTLAPlugin", exclude: [
+            "DirectCopyParserSyntax.swift",
+            "ModelMacro+Conformance.swift",
+            "ModelMacro+SourceTypes.swift",
+            "ModelMacro.swift",
+            "OrderedIntSourceSyntaxCheck.swift",
+            "Plugin.swift",
+            "RecordValueMacro.swift",
+            "SourceIntegerLiteral.swift",
+            "SourceTypes.swift",
+            "SpecExpressionMacro.swift",
+            "SpecParser+Algorithm.swift",
+            "SpecParser+Checking.swift",
+            "SpecParser+FormalDeclarations.swift",
+            "SpecParser+GeneratedComposition.swift",
+            "SpecParser+SpecBuilder.swift",
+            "SpecParser+Validation.swift",
+            "SpecParser.swift",
+            "StateCopySyntax.swift",
+            "TupleValueMacro.swift",
+        ], sources: nativeCompilerSources, swiftSettings: settings),
         .macro(name: "SwiftTLAPlugin", dependencies: [
             "SwiftTLACompilerSupport",
+            "SwiftTLANativeCompiler",
             "SwiftTLA",
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
@@ -35,7 +84,7 @@ let package = Package(
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
-        ], swiftSettings: settings),
+        ], exclude: nativeCompilerSources, swiftSettings: settings),
         // Canonical compiler models used by repository validation tools.
         .target(
             name: "CanonicalUpstreamCorpus",
@@ -50,6 +99,7 @@ let package = Package(
                 "SwiftTLAMacros",
                 "CanonicalUpstreamCorpus",
                 "SwiftTLACompilerSupport",
+                "SwiftTLANativeCompiler",
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax")
             ],
@@ -73,6 +123,7 @@ let package = Package(
             "SwiftTLA",
             "SwiftTLAMacros",
             "SwiftTLAPlugin",
+            "SwiftTLANativeCompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity",
             .product(name: "SwiftParser", package: "swift-syntax"),
@@ -85,6 +136,7 @@ let package = Package(
             "CanonicalUpstreamCorpus",
             "UpstreamParity",
             "SwiftTLAPlugin",
+            "SwiftTLANativeCompiler",
             "SwiftTLACompilerSupport"
         ], path: "Tests/SwiftTLAParityTests", swiftSettings: settings)
     ]

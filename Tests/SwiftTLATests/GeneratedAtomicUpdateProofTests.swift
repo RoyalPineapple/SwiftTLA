@@ -7,6 +7,7 @@ import SwiftSyntax
 import SwiftTLAMacros
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 @Suite("Generated atomic update proof input")
 struct GeneratedAtomicUpdateProofTests {

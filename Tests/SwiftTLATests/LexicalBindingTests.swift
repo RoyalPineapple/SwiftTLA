@@ -3,6 +3,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct LexicalBindingTests {
     @Test("Lexical reads across alternatives, guards, and conditionals retain their scope in both outputs")

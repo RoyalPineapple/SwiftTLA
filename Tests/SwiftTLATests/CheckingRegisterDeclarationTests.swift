@@ -2,6 +2,7 @@ import Testing
 import SwiftParser
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct CheckingRegisterDeclarationTests {
     @Test("Effectful action identity preserves whether a write runs once or for each branch")

@@ -12,6 +12,8 @@ import sys
 import time
 
 
+from initial_proof_binding import validate_instance_initializers
+
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -719,6 +721,7 @@ def main():
         proof = packet / "case/generated-tla/SwiftTLAInitialFailureProof.tla"
         if preparation["sourceSHA"] != head or preparation["nativeSourceSHA256"] != digest(retained):
             raise ValueError("fresh producer/source capture binding differs")
+        validate_instance_initializers(packet / "case", preparation, proof, fresh=True)
         action_source = packet / "case/generated-tla/SwiftTLAStayActionSource.tla"
         if (preparation["authoredSourceSHA256"] != inputs[native_source.MODEL]
                 or preparation["authoredSourceSHA256"] != digest(packet / "case/authored-model.swift")

@@ -3,6 +3,7 @@ import Testing
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 @Suite("Generated selection proof input")
 struct GeneratedSelectionProofTests {

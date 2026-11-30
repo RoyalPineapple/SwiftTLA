@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import SwiftTLA
 import SwiftSyntax
 import SwiftParser

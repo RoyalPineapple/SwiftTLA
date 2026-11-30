@@ -1,6 +1,7 @@
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct SymbolicActionExportTests {
     @Test("configured action domains export symbolic quantifiers and concrete invocation metadata")

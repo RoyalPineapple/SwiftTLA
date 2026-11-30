@@ -4,6 +4,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct IntegerRangeDomainEqualityTests {
     private func query(named name: String, program: CompiledProgram) throws -> CompiledExpression {

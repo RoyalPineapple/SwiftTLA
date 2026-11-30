@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct RefinementExportTests {
     @Test("imported concrete constants and model values receive explicit substitutions", arguments: [

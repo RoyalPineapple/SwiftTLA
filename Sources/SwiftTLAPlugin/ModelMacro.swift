@@ -7,33 +7,9 @@ import SwiftDiagnostics
 import SwiftParser
 import SwiftTLA
 import SwiftTLACompilerSupport
+import SwiftTLANativeCompiler
 
 // MARK: - Shared parsing and verification
-
-struct MacroCompilation {
-    let hasPublicActionDeclarations: Bool
-    let typeName: String
-    let api: GeneratedMachineAPI
-    let program: CompiledProgram
-    let directCopySource: DirectCopySource?
-    let directCopyLexicalSource: DirectCopyLexicalSource?
-    let stackSeedSource: OrderedIntStackSeedSource?
-    let procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource]
-
-    init(typeName: String, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:], directCopySource: DirectCopySource? = nil,
-         directCopyLexicalSource: DirectCopyLexicalSource? = nil,
-         stackSeedSource: OrderedIntStackSeedSource? = nil,
-         procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = []) throws {
-        self.hasPublicActionDeclarations = hasPublicActionDeclarations
-        self.typeName = typeName
-        self.program = program
-        self.directCopySource = directCopySource
-        self.directCopyLexicalSource = directCopyLexicalSource
-        self.stackSeedSource = stackSeedSource
-        self.procedureLoopSources = procedureLoopSources
-        api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions, authoredActionNames: authoredActionNames)
-    }
-}
 
 enum TLASpecVerifier {
     static func parseAndVerify(_ declaration: some DeclGroupSyntax, locateArm: ((FunctionCallExprSyntax) -> Int?)? = nil) throws -> MacroCompilation {
@@ -476,16 +452,8 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro {
                 locations[offset] = ".init(file: \(start.file), line: \(start.line), column: \(start.column), endLine: \(end.line), endColumn: \(end.column))"
                 return offset
             }
-            var emitter = NativeSwiftEmitter(model: model)
-            emitter.branchLocations = locations
-            if model.program.layout.variables.isEmpty && model.program.behavior.actions.isEmpty {
-                return try emitter.assumptionMembers()
-            }
-            var members = try emitter.machineMembers()
-            if isParameterlessRefinementTarget(declaration) {
-                members += try emitter.parameterlessRefinementTarget()
-            }
-            return members
+            return try SwiftNativeCompiler.members(for: model,
+                includeParameterlessRefinement: isParameterlessRefinementTarget(declaration))
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
             return []

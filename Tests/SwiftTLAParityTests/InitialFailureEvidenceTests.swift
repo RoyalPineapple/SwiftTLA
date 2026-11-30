@@ -4,6 +4,7 @@ import SwiftTLA
 import SwiftSyntax
 import SwiftParser
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 @testable import UpstreamParity
 
 @Suite("Selected initial failure evidence")
@@ -30,6 +31,22 @@ struct InitialFailureEvidenceTests {
         let nativeSource = try emitNative(authoredSource)
         let report = try InitialFailureEvidence.prepare(sourceSHA: sha, authoredSource: authoredSource,
             nativeSource: nativeSource, to: directory)
+        let changedRHS = String(decoding: authoredSource, as: UTF8.self)
+            .replacingOccurrences(of: "initial: first + 2", with: "initial: first + 7")
+        try #require(Data(changedRHS.utf8) != authoredSource)
+        let changedNative = try emitNative(Data(changedRHS.utf8))
+        try #require(changedNative != nativeSource)
+        do {
+            _ = try InitialFailureEvidence.prepare(sourceSHA: sha, authoredSource: authoredSource,
+                nativeSource: changedNative, to: directory.appendingPathComponent("changed-rhs"))
+            Issue.record("A changed initializer RHS was accepted")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.path == "native._initialStates.completeIntOutput")
+        }
+        let instanceBytes = try Data(contentsOf: directory.appendingPathComponent("instance-native-initial-source.swift"))
+        let comparisonBytes = try Data(contentsOf: directory.appendingPathComponent("instance-native-initial-comparison.json"))
+        #expect(report.instanceNativeSourceSHA256 == SHA256.hex(instanceBytes))
+        #expect(report.instanceNativeComparisonSHA256 == SHA256.hex(comparisonBytes))
         let receiptPrefix = "// SwiftTLA.DirectCopySource.v1 "
         let receipt = try #require(nativeSource.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { $0.hasPrefix(receiptPrefix) })
         let withoutParserResult = nativeSource.replacingOccurrences(of: String(receipt), with: "")
@@ -55,7 +72,7 @@ struct InitialFailureEvidenceTests {
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
             try aliasProof(using: nativeSource)
         }
-        #expect(report.schema == "swifttla.initial-failure-proof-v14")
+        #expect(report.schema == "swifttla.initial-failure-proof-v15")
         #expect(report.result == "prepared")
         #expect(report.sourceSHA == sha)
         #expect(!report.graphCompared)

@@ -4,6 +4,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 import UpstreamParity
 
 private enum InvalidInitialFailureShape: Error { case unexpected }

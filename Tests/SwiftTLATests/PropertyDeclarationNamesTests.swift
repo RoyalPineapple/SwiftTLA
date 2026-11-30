@@ -2,6 +2,7 @@ import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct PropertyDeclarationNamesTests {
     @Test("unbound property handles explain binding and registration")

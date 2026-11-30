@@ -6,6 +6,7 @@ import Testing
 @testable import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct SequentialLoopControlTests {
     @Test("only the algorithm and its optional registration establish plain behavior")

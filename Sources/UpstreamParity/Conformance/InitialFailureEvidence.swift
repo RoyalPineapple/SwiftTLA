@@ -1,6 +1,7 @@
 import Foundation
 import SwiftTLA
 import SwiftTLACompilerSupport
+import SwiftTLANativeCompiler
 import SwiftParser
 import SwiftSyntax
 
@@ -22,6 +23,13 @@ private struct NativeInitialFailureOutput: Codable {
     let site: Int
     let kind: String
     let operands: [Int]
+}
+
+private struct NativeInitializerComparison: Codable {
+    let instanceNativeSourceSHA256: String
+    let macroNativeSourceSHA256: String
+    let instanceProjectionSHA256: [String: String]
+    let macroProjectionSHA256: [String: String]
 }
 
 package struct InitialFailureEvidenceReport: Codable, Sendable {
@@ -46,6 +54,8 @@ package struct InitialFailureEvidenceReport: Codable, Sendable {
     package let loweredInitializersSHA256: String
     package let resolvedInitializersSHA256: String
     package let nativeSourceSHA256: String
+    package let instanceNativeSourceSHA256: String?
+    package let instanceNativeComparisonSHA256: String?
     package let nativeInitializersSHA256: String
     package let resolvedVariableTypesSHA256: String
     package let layoutSHA256: String
@@ -65,6 +75,7 @@ package struct InitialFailureEvidenceReport: Codable, Sendable {
 package enum InitialFailureEvidenceError: Error, Equatable {
     case unsupportedNativeOutcome
     case unsupportedGeneratedOutput
+    case differingInstanceInitializerProjection
     case invalidSourceSHA
 }
 
@@ -104,7 +115,10 @@ package enum InitialFailureEvidence {
             return .int
         }
         let resolvedProgram = try CompiledProgram(inputs: typeInputs)
-        let resolvedModule = try resolvedProgram.renderModule()
+        let instanceCompilation = try MacroCompilation(typeName: String(describing: CheckedAdditionPrefixInitialModel.self),
+            program: resolvedProgram, hasPublicActionDeclarations: !source.publicActionDeclarations.isEmpty)
+        let instanceArtifacts = try SwiftNativeCompiler.artifacts(for: instanceCompilation)
+        let resolvedModule = instanceArtifacts.tla
         let resolvedConfiguration = try resolvedModule.configuration.render(usesSymmetryReduction: false)
         let rendered = try CheckedAdditionPrefixInitialModel.render()
         let loweredOutput = try compilation.render().tlaBundle
@@ -149,7 +163,20 @@ package enum InitialFailureEvidence {
             initializations: compilation.semantics.behavior.initializations, requireTypes: false)
         let resolvedInitializers = try initializerPlans(layout: resolvedProgram.layout,
             initializations: resolvedProgram.behavior.initializations, requireTypes: true)
-        let nativeInitializers = try nativeInitializerPlans(nativeSource, program: resolvedProgram)
+        let macroInitializers = try nativeInitializerPlans(nativeSource, program: resolvedProgram)
+        let instanceSwift = instanceArtifacts.swiftMembers
+            .map(\.trimmedDescription).joined(separator: "\n\n") + "\n"
+        let nativeInitializers = try nativeInitializerPlans(instanceSwift, program: resolvedProgram)
+        let comparison = NativeInitializerComparison(
+            instanceNativeSourceSHA256: SHA256.hex(Data(instanceSwift.utf8)),
+            macroNativeSourceSHA256: SHA256.hex(Data(nativeSource.utf8)),
+            instanceProjectionSHA256: nativeInitializerProjectionHashes(nativeInitializers),
+            macroProjectionSHA256: nativeInitializerProjectionHashes(macroInitializers))
+        if comparison.instanceProjectionSHA256 != comparison.macroProjectionSHA256 {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            _ = try retainNativeInitializerComparison(comparison, evaluated: instanceSwift, macro: nativeSource, in: directory)
+            throw InitialFailureEvidenceError.differingInstanceInitializerProjection
+        }
         let nativeAction = try nativeScalarActionEvidence(nativeSource, program: resolvedProgram)
         let controlProofBytes: Data?
         if let authoredControl, let controlProof = try sequentialControl?.proofSource(
@@ -211,11 +238,11 @@ package enum InitialFailureEvidence {
         let nativeBytes = try encoder.encode(NativeInitialFailureOutput(
             successfulInitialStates: 0, failures: failures, site: site, kind: failureKind, operands: operands))
         try nativeBytes.write(to: nativeURL, options: .atomic)
-        try Data(nativeSource.utf8).write(to: directory.appendingPathComponent("native-initial-source.swift"), options: .atomic)
+        let comparisonSHA = try retainNativeInitializerComparison(comparison, evaluated: instanceSwift, macro: nativeSource, in: directory)
         let proofBytes = Data(proof.utf8)
         try proofBytes.write(to: proofURL, options: .atomic)
         let report = InitialFailureEvidenceReport(
-            schema: "swifttla.initial-failure-proof-v14", sourceSHA: sourceSHA,
+            schema: "swifttla.initial-failure-proof-v15", sourceSHA: sourceSHA,
             module: module.name, moduleSHA256: SHA256.hex(Data(module.tla.utf8)),
             configurationSHA256: SHA256.hex(Data(generatedConfiguration.utf8)), nativeActionSHA256: SHA256.hex(nativeAction),
             checkModule: check.root.name,
@@ -230,7 +257,9 @@ package enum InitialFailureEvidence {
             sourceInitialControlSHA256: SHA256.hex(Data(sourceInitialControl.utf8)),
             loweredInitializersSHA256: SHA256.hex(Data(loweredInitializers.utf8)),
             resolvedInitializersSHA256: SHA256.hex(Data(resolvedInitializers.utf8)),
-            nativeSourceSHA256: SHA256.hex(Data(nativeSource.utf8)),
+            nativeSourceSHA256: comparison.macroNativeSourceSHA256,
+            instanceNativeSourceSHA256: comparison.instanceNativeSourceSHA256,
+            instanceNativeComparisonSHA256: comparisonSHA,
             nativeInitializersSHA256: SHA256.hex(Data(nativeInitializers.plans.utf8)),
             resolvedVariableTypesSHA256: SHA256.hex(Data(recordInputs.types.utf8)),
             layoutSHA256: SHA256.hex(Data(recordInputs.layout.utf8)),
@@ -486,6 +515,27 @@ package enum InitialFailureEvidence {
         }
         guard !rows.isEmpty else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
         return "<<\(rows.joined(separator: ", "))>>"
+    }
+
+    private static func nativeInitializerProjectionHashes(
+        _ projection: (plans: String, prefixes: String, order: String, seeds: String)
+    ) -> [String: String] {
+        ["plans": projection.plans, "prefixes": projection.prefixes, "order": projection.order, "seeds": projection.seeds]
+            .mapValues { SHA256.hex(Data($0.utf8)) }
+    }
+
+    private static func retainNativeInitializerComparison(_ comparison: NativeInitializerComparison,
+        evaluated: String, macro: String, in directory: URL) throws -> String {
+        try Data(evaluated.utf8).write(to: directory.appendingPathComponent("instance-native-initial-source.swift"),
+            options: .withoutOverwriting)
+        try Data(macro.utf8).write(to: directory.appendingPathComponent("native-initial-source.swift"),
+            options: .withoutOverwriting)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
+        let bytes = try encoder.encode(comparison)
+        try bytes.write(to: directory.appendingPathComponent("instance-native-initial-comparison.json"),
+            options: .withoutOverwriting)
+        return SHA256.hex(bytes)
     }
 
     // Syntax coverage is required here; semantic interpretation of the full function remains a separate proof obligation.

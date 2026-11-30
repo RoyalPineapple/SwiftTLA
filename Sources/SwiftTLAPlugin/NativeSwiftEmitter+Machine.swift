@@ -555,7 +555,7 @@ extension NativeSwiftEmitter {
                 formalFields = []
             }
             let formalConformance = formalFields.isEmpty ? "" : ", SwiftTLA._GeneratedRecordValue"
-            let formalMembers = formalFields.isEmpty ? "" : "\n" + RecordValueMacro.formalMembers(fields: formalFields, access: memberAccess)
+            let formalMembers = formalFields.isEmpty ? "" : "\n" + nativeRecordValueMembers(fields: formalFields, access: memberAccess)
             var value = try nativeDeclarations("""
             \(typeAccess)struct NativeRecord\(index): Hashable, Sendable\(formalConformance) {
                 \(fields)

@@ -35,7 +35,7 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
     package let variables: [Variable]
     package let actions: [Action]
 
-    init(layout: CompiledLayout, actions: [CompiledAction], authoredActionNames: [String: String] = [:]) throws {
+    package init(layout: CompiledLayout, actions: [CompiledAction], authoredActionNames: [String: String] = [:]) throws {
         let variables = try layout.variables.filter {
             $0.declaration.origin == .source
         }.map { variable in

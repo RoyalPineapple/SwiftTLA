@@ -7,6 +7,7 @@ import SwiftTLACompilerSupport
 import SwiftTLAMacros
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 private enum OrderedAssignmentStep: String, CaseIterable, Sendable {
     case `switch`

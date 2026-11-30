@@ -1,12 +1,12 @@
 import SwiftTLA
 
 /// Generated nominal types, including nested fields, resolved before Swift emission.
-struct NativeTypeDeclarations: Sendable {
+package struct NativeTypeDeclarations: Sendable {
     let names: [CompiledValueType: String]
     let records: [CompiledValueType]
-    let nominalRecords: [CompiledValueType]
+    package let nominalRecords: [CompiledValueType]
     let identityElements: [CompiledValueType]
-    let enumNames: Set<String>
+    package let enumNames: Set<String>
     let unions: [CompiledValueType]
     let finiteValues: [[CompiledValue]]
     let modelValueCases: [String: String]
@@ -55,7 +55,7 @@ struct NativeTypeDeclarations: Sendable {
         }
     }
 
-    init(program: CompiledProgram) {
+    package init(program: CompiledProgram) {
         var types: [CompiledValueType] = []
         var values: [CompiledValue] = []
         var pendingPrograms = [program]

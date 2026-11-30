@@ -3,6 +3,7 @@ import Testing
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 // Retained visitors use unshadowed standard scalars; expand only that notation.
 func nativeWitnessSource(_ source: String) -> String {
