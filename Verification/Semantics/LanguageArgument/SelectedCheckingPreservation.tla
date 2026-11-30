@@ -251,6 +251,242 @@ PROOF
     BY ONLY <1>inputs DEF expected,admitted
 <1>. QED BY ONLY <1>extensional,<1>selected,SMT DEF row
 
+\* Physical obligation for a normally completed invocation of inspect.
+\* stateID determines found for admitted callbacks, and insertDiscovered
+\* executes the only pending.append. A logical cursor is the end of pending
+\* plus the number of removed cells, so compaction does not affect it.
+InsertionPrefix(ins,n) == {ins[i] : i \in 1..n}
+
+NativeCallbackAppendTrace(ins,visits,cursor,old,new) ==
+    /\ cursor \in [0..Len(visits) -> 0..Len(ins)]
+    /\ cursor[0]=old /\ cursor[Len(visits)]=new
+    /\ \A j \in DOMAIN visits :
+           LET c == visits[j] before == cursor[j-1]
+           IN /\ (c.permitted /\ c.allowed =>
+                   (c.found <=> c.target \in InsertionPrefix(ins,before)))
+              /\ IF c.permitted /\ c.allowed /\ ~c.found
+                 THEN /\ cursor[j]=before+1
+                      /\ ins[cursor[j]]=c.target
+                 ELSE cursor[j]=before
+
+ReachedCallbackTargets(visits,k) ==
+    {visits[j].target : j \in {n \in 1..k : visits[n].permitted /\ visits[n].allowed}}
+
+THEOREM QueueAppendHistoryContainsExactlyFreshCallbackTargets ==
+    ASSUME NEW states, NEW ins \in Seq(states), NEW visits, visits \in Seq(Members(visits)),
+           NEW old \in 0..Len(ins), NEW new \in 0..Len(ins), NEW cursor,
+           NativeCallbackAppendTrace(ins,visits,cursor,old,new)
+    PROVE /\ new >= old
+          /\ Members(SubSeq(ins,old+1,new)) =
+                 ReachedCallbackTargets(visits,Len(visits)) \ InsertionPrefix(ins,old)
+PROOF
+<1>. DEFINE P(k) ==
+                /\ cursor[k]>=old
+                /\ {ins[i] : i \in (old+1)..cursor[k]} =
+                       ReachedCallbackTargets(visits,k) \ InsertionPrefix(ins,old)
+<1>base. P(0)
+    BY ONLY NativeCallbackAppendTrace(ins,visits,cursor,old,new),SMT
+       DEF P,NativeCallbackAppendTrace,ReachedCallbackTargets
+<1>length. Len(visits) \in Nat /\ Len(ins) \in Nat
+    BY ONLY (visits \in Seq(Members(visits))),(ins \in Seq(states)),LenProperties,SMT
+<1>advance. \A k \in 1..Len(visits) : (\A j \in 0..(k-1) : P(j)) => P(k)
+    <2>. TAKE k \in 1..Len(visits)
+    <2>. SUFFICES ASSUME \A j \in 0..(k-1) : P(j)
+                 PROVE P(k)
+        OBVIOUS
+    <2>. DEFINE b == cursor[k-1] c == visits[k]
+                seen == InsertionPrefix(ins,old)
+                appended == {ins[i] : i \in (old+1)..b}
+                reached == ReachedCallbackTargets(visits,k-1)
+    <2>prev. /\ b>=old /\ appended=reached \ seen
+        BY ONLY (k \in 1..Len(visits)),(\A j \in 0..(k-1) : P(j)),SMT
+           DEF P,b,appended,reached,seen
+    <2>prior. k-1 \in 0..Len(visits)
+        BY ONLY (k \in 1..Len(visits)),<1>length,SMT
+    <2>bounds. b \in 0..Len(ins)
+        BY ONLY <2>prior,NativeCallbackAppendTrace(ins,visits,cursor,old,new),SMT
+            DEF NativeCallbackAppendTrace,b
+    <2>integer. b \in Nat /\ old \in Nat
+        BY ONLY <2>bounds,(old \in 0..Len(ins)),<1>length,SMT
+    <2>interval. 1..b = (1..old) \cup ((old+1)..b)
+        <3>forward. \A j \in 1..b : j \in (1..old) \cup ((old+1)..b)
+            <4>. TAKE j \in 1..b
+            <4>bounds. j \in Int /\ 1<=j /\ j<=b
+                BY ONLY (j \in 1..b),<2>integer,SMT
+            <4>left. CASE j<=old
+                BY ONLY <4>left,<4>bounds,<2>integer,IsaM("auto"),SMT
+            <4>right. CASE ~(j<=old)
+                <5>after. old+1<=j
+                    BY ONLY <4>right,<4>bounds,<2>integer,SMT
+                <5>. QED BY ONLY <5>after,<4>bounds,<2>integer,IsaM("auto"),SMT
+            <4>. QED BY ONLY <4>left,<4>right,PTL
+        <3>reverse. \A j \in (1..old) \cup ((old+1)..b) : j \in 1..b
+            <4>. TAKE j \in (1..old) \cup ((old+1)..b)
+            <4>left. CASE j \in 1..old
+                <5>bounds. j \in Int /\ 1<=j /\ j<=old
+                    BY ONLY <4>left,<2>integer,SMT
+                <5>upper. j<=b
+                    BY ONLY <5>bounds,<2>integer,<2>prev,SMT
+                <5>. QED BY ONLY <5>bounds,<5>upper,<2>integer,IsaM("auto"),SMT
+            <4>right. CASE j \in (old+1)..b
+                <5>bounds. j \in Int /\ old+1<=j /\ j<=b
+                    BY ONLY <4>right,<2>integer,SMT
+                <5>minimum. 1<=j
+                    BY ONLY <5>bounds,<2>integer,SMT
+                <5>. QED BY ONLY <5>bounds,<5>minimum,<2>integer,IsaM("auto"),SMT
+            <4>. QED BY ONLY (j \in (1..old) \cup ((old+1)..b)),<4>left,<4>right,IsaM("blast")
+        <3>. QED BY ONLY <3>forward,<3>reverse,IsaM("blast")
+    <2>union. InsertionPrefix(ins,b)=seen \cup appended
+        BY ONLY <2>interval,IsaM("auto") DEF InsertionPrefix,seen,appended
+    <2>admitted. CASE c.permitted /\ c.allowed
+        <3>found. CASE c.found
+            BY ONLY <3>found,<2>admitted,<2>union,<2>prev,NativeCallbackAppendTrace(ins,visits,cursor,old,new),
+                visits \in Seq(Members(visits)),(k \in 1..Len(visits)),SMT
+                DEF NativeCallbackAppendTrace,ReachedCallbackTargets,P,c,b,seen,reached,appended
+        <3>fresh. CASE ~c.found
+            BY ONLY <3>fresh,<2>admitted,<2>union,<2>prev,NativeCallbackAppendTrace(ins,visits,cursor,old,new),
+                visits \in Seq(Members(visits)),(k \in 1..Len(visits)),SMT
+                DEF NativeCallbackAppendTrace,ReachedCallbackTargets,P,c,b,seen,reached,appended
+        <3>. QED BY ONLY <3>found,<3>fresh,PTL
+    <2>excluded. CASE ~(c.permitted /\ c.allowed)
+        BY ONLY <2>excluded,<2>prev,NativeCallbackAppendTrace(ins,visits,cursor,old,new),
+            visits \in Seq(Members(visits)),(k \in 1..Len(visits)),SMT
+            DEF NativeCallbackAppendTrace,ReachedCallbackTargets,P,c,b,seen,reached,appended
+    <2>. QED BY ONLY <2>admitted,<2>excluded,PTL
+<1>count. Len(visits) \in Nat
+    BY ONLY <1>length,PTL
+<1>induction. \A k \in 0..Len(visits) : P(k)
+    BY ONLY <1>count,<1>base,<1>advance,FiniteIndexedPrefixProperty,Isa
+<1>terminal. /\ new >= old
+              /\ {ins[i] : i \in (old+1)..new} = ReachedCallbackTargets(visits,Len(visits)) \ InsertionPrefix(ins,old)
+    BY ONLY <1>length,<1>induction,NativeCallbackAppendTrace(ins,visits,cursor,old,new),SMT DEF P,NativeCallbackAppendTrace
+<1>slice. /\ DOMAIN SubSeq(ins,old+1,new) = 1..(new-old)
+           /\ \A i \in 1..(new-old) : SubSeq(ins,old+1,new)[i]=ins[old+i]
+    BY ONLY (ins \in Seq(states)),(old \in 0..Len(ins)),(new \in 0..Len(ins)),<1>terminal,
+        SubSeqProperties,LenProperties,SMT
+<1>members. Members(SubSeq(ins,old+1,new)) = {ins[i] : i \in (old+1)..new}
+    <2>. DEFINE sub == SubSeq(ins,old+1,new)
+    <2>forward. \A x \in Members(sub) : x \in {ins[i] : i \in (old+1)..new}
+        <3>. TAKE x \in Members(sub)
+        <3>chosen. PICK i \in DOMAIN sub : x=sub[i]
+            BY ONLY (x \in Members(sub)),IsaM("auto") DEF Members
+        <3>index. old+i \in (old+1)..new
+            BY ONLY <3>chosen,<1>slice,(i \in DOMAIN sub),SMT DEF sub
+        <3>value. x=ins[old+i]
+            BY ONLY <3>chosen,<1>slice,(i \in DOMAIN sub),SMT DEF sub
+        <3>. QED BY ONLY <3>index,<3>value,IsaM("auto")
+    <2>reverse. \A x \in {ins[i] : i \in (old+1)..new} : x \in Members(sub)
+        <3>. TAKE x \in {ins[i] : i \in (old+1)..new}
+        <3>chosen. PICK j \in (old+1)..new : x=ins[j]
+            BY ONLY (x \in {ins[i] : i \in (old+1)..new}),IsaM("auto")
+        <3>index. j-old \in DOMAIN sub
+            BY ONLY <3>chosen,<1>slice,(old \in 0..Len(ins)),SMT DEF sub
+        <3>value. x=sub[j-old]
+            BY ONLY <3>chosen,<3>index,<1>slice,SMT DEF sub
+        <3>. QED BY ONLY <3>index,<3>value,IsaM("auto") DEF Members
+    <2>. QED BY ONLY <2>forward,<2>reverse,IsaM("blast") DEF sub
+<1>. QED BY ONLY <1>terminal,<1>members,SMT
+
+NativeQueueBatches(ins,ends) ==
+    [i \in 0..Len(ins) |-> IF i=0 THEN SubSeq(ins,1,ends[0])
+                          ELSE SubSeq(ins,ends[i-1]+1,ends[i])]
+
+\* ends[i] is seen.count after the i-th complete visitor. cursor[i] gives
+\* the logical append counts observed during that actual visitor's callbacks.
+\* Both must be supplied from the actual run before applying the induction.
+NativeQueueOperationTrace(states,seeds,ins,ends,visits,cursors,callbacks) ==
+    /\ ins \in Seq(states)
+    /\ ends \in [0..Len(ins) -> 0..Len(ins)] /\ ends[Len(ins)]=Len(ins)
+    /\ InsertionPrefix(ins,ends[0])=seeds
+    /\ \A i \in DOMAIN ins :
+           /\ i <= ends[i-1]
+           /\ visits[i] \in Seq(callbacks[ins[i]])
+           /\ Members(visits[i])=callbacks[ins[i]]
+           /\ NativeCallbackAppendTrace(ins,visits[i],cursors[i],ends[i-1],ends[i])
+
+THEOREM ActualAppendRecurrencesSupplyQueueStorage ==
+    ASSUME NEW states, NEW seeds, NEW ins, NEW ends, NEW visits, NEW cursors, NEW callbacks,
+           NEW usesView \in BOOLEAN, NEW edges,
+           NativeQueueOperationTrace(states,seeds,ins,ends,visits,cursors,callbacks),
+           NativeCallbackInputs(edges,ins,usesView,callbacks),
+           NEW octets, NativeInspectionSource(octets)
+    PROVE QueueBatchStorage(states,seeds,NativeQueueBatches(ins,ends),ins,
+                             NativeCallbackEdgeRows(ins,usesView,callbacks))
+PROOF
+<1>. DEFINE b == NativeQueueBatches(ins,ends)
+            rows == NativeCallbackEdgeRows(ins,usesView,callbacks)
+<1>prefix. \A e \in 0..Len(ins) : Members(SubSeq(ins,1,e))=InsertionPrefix(ins,e)
+    BY ONLY NativeQueueOperationTrace(states,seeds,ins,ends,visits,cursors,callbacks),
+       SubSeqProperties,LenProperties,SMT DEF NativeQueueOperationTrace,Members,InsertionPrefix
+<1>shape. /\ ins \in Seq(states) /\ DOMAIN ins=1..Len(ins)
+           /\ DOMAIN b=0..Len(ins) /\ Len(ins) \in Nat
+           /\ DOMAIN rows=Members(ins)
+           /\ ends \in [0..Len(ins) -> 0..Len(ins)] /\ ends[Len(ins)]=Len(ins)
+    BY ONLY NativeQueueOperationTrace(states,seeds,ins,ends,visits,cursors,callbacks),LenProperties,SMT
+       DEF NativeQueueOperationTrace,NativeQueueBatches,NativeCallbackEdgeRows,b,rows
+<1>seed. /\ b[0] = SubSeq(ins,1,ends[0]) /\ b[0] \in Seq(states)
+          /\ Len(b[0]) = ends[0] /\ Members(b[0]) = seeds
+    <2>first. b[0]=SubSeq(ins,1,ends[0]) /\ ends[0] \in 0..Len(ins)
+        BY ONLY <1>shape,SMT DEF b,NativeQueueBatches
+    <2>slice. b[0] \in Seq(states) /\ Len(b[0])=ends[0]
+        BY ONLY <2>first,<1>shape,SubSeqProperties,SMT
+    <2>seeds. Members(b[0])=seeds
+        BY ONLY <2>first,<1>prefix,NativeQueueOperationTrace(states,seeds,ins,ends,visits,cursors,callbacks),
+            SMT DEF NativeQueueOperationTrace
+    <2>. QED BY ONLY <2>first,<2>slice,<2>seeds,PTL
+<1>batch. \A i \in DOMAIN ins :
+              /\ i <= ends[i-1]
+              /\ b[i] = SubSeq(ins,ends[i-1]+1,ends[i]) /\ b[i] \in Seq(states)
+              /\ ends[i]=ends[i-1]+Len(b[i])
+              /\ Members(b[i])=Targets(rows[ins[i]],ins[i]) \ InsertionPrefix(ins,ends[i-1])
+    <2>. TAKE i \in DOMAIN ins
+    <2>. DEFINE old == ends[i-1] new == ends[i] v == visits[i] s == ins[i]
+    <2>trace. /\ old \in 0..Len(ins) /\ new \in 0..Len(ins)
+              /\ v \in Seq(Members(v)) /\ Members(v)=callbacks[s]
+              /\ NativeCallbackAppendTrace(ins,v,cursors[i],old,new)
+        BY ONLY NativeQueueOperationTrace(states,seeds,ins,ends,visits,cursors,callbacks),(i \in DOMAIN ins),SMT
+           DEF NativeQueueOperationTrace,old,new,v,s
+    <2>appended. /\ new>=old
+                 /\ Members(SubSeq(ins,old+1,new))=ReachedCallbackTargets(v,Len(v)) \ InsertionPrefix(ins,old)
+        BY ONLY <2>trace,NativeQueueOperationTrace(states,seeds,ins,ends,visits,cursors,callbacks),
+           QueueAppendHistoryContainsExactlyFreshCallbackTargets,SMT DEF NativeQueueOperationTrace
+    <2>row. \A c \in callbacks[s] :
+              NativeInspectedEdges(s,c,usesView)=IF c.permitted /\ c.allowed THEN {<<s,c.action,c.target>>} ELSE {}
+        BY ONLY (i \in DOMAIN ins),NativeCallbackInputs(edges,ins,usesView,callbacks),NativeInspectionSource(octets),
+           (usesView \in BOOLEAN),NativeInspectionReportsBothSeenAndFreshAdmittedEdges,SMT DEF NativeCallbackInputs,Members,s
+    <2>targets. Targets(rows[s],s)=ReachedCallbackTargets(v,Len(v))
+        BY ONLY <2>trace,<2>row,(i \in DOMAIN ins),SMT
+           DEF rows,NativeCallbackEdgeRows,Targets,ReachedCallbackTargets,Members,s
+    <2>same. b[i]=SubSeq(ins,old+1,new)
+        BY ONLY <1>shape,(i \in DOMAIN ins),SMT DEF b,NativeQueueBatches
+    <2>shape. /\ SubSeq(ins,old+1,new) \in Seq(states) /\ Len(SubSeq(ins,old+1,new))=new-old
+        BY ONLY <1>shape,<2>trace,<2>appended,SubSeqProperties,SMT
+    <2>slice. /\ b[i]=SubSeq(ins,old+1,new) /\ b[i] \in Seq(states) /\ Len(b[i])=new-old
+        BY ONLY <2>same,<2>shape,SMT
+    <2>live. i <= old
+        BY ONLY (i \in DOMAIN ins),NativeQueueOperationTrace(states,seeds,ins,ends,visits,cursors,callbacks),SMT
+           DEF NativeQueueOperationTrace,old
+    <2>length. new=old+Len(b[i])
+        BY ONLY <2>slice,<2>trace,SMT
+    <2>members. Members(b[i])=Targets(rows[s],s) \ InsertionPrefix(ins,old)
+        BY ONLY <2>slice,<2>appended,<2>targets,SMT
+    <2>. QED BY ONLY <2>live,<2>slice,<2>length,<2>members,SMT DEF old,new,s
+<1>batches. \A i \in DOMAIN b : b[i] \in Seq(states)
+    BY ONLY <1>shape,<1>seed,<1>batch,SMT
+<1>witness. \E e :
+       /\ e \in [0..Len(ins) -> 0..Len(ins)]
+       /\ e[0]=Len(b[0]) /\ e[Len(ins)]=Len(ins)
+       /\ b[0]=SubSeq(ins,1,e[0]) /\ DOMAIN rows=Members(ins)
+       /\ \A i \in 1..Len(ins) :
+              LET old == e[i-1]
+              IN /\ i <= old /\ e[i]=old+Len(b[i])
+                 /\ b[i]=SubSeq(ins,old+1,e[i])
+                 /\ Members(b[i])=Targets(rows[ins[i]],ins[i]) \ InsertionPrefix(ins,old)
+    <2>. WITNESS ends
+    <2>. QED BY ONLY <1>shape,<1>seed,<1>batch,SMT
+<1>. QED BY ONLY <1>shape,<1>seed,<1>batches,<1>witness,SMT DEF QueueBatchStorage,InsertionPrefix
+
+
 THEOREM QueueBatchesEstablishExhaustedTraversal ==
     ASSUME NEW states, NEW labels, NEW seeds \in SUBSET states,
            NEW edges \in SUBSET (states \X labels \X states),

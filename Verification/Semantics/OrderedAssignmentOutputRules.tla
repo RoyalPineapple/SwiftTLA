@@ -165,4 +165,70 @@ PROOF
 <1>. QED BY ONLY <1>domain, <1>values, <1>entries, <1>reached, <1>meaning,
     (history[index].failure # <<>>), SMT DEF current, row, length, prefix, values, AssignmentPrefixMeaning, MixedAssignmentFailureMeaning
 
+\* The terminal state reads the last authored occurrence for each target.
+\* The write order is the complete authored list, including Boolean literals.
+MixedAssignmentSourceCommit(keys, before, targets, evaluation, completed) ==
+    LET count == Len(targets)
+        values == MixedAssignmentPrefixValues(evaluation, completed, count)
+        writer(key) == DirectCopyWriter(targets, count, key)
+    IN [key \in keys |-> IF writer(key) = 0 THEN before[key] ELSE values[writer(key)]]
+
+MixedAssignmentCommitRoutes(keys, targets, routes, writers) ==
+    \A key \in keys :
+        /\ LastDirectCopy(targets, Len(targets), key, writers[key])
+        /\ routes[key] = DirectCopyReference(key, writers[key])
+
+THEOREM MixedAssignmentLastWritersSupplyTheSuccessfulCommit ==
+    ASSUME NEW keys, NEW before, NEW targets, Len(targets) \in Nat,
+           NEW evaluation, NEW positions, MixedAssignmentOrder(evaluation, positions),
+           DOMAIN targets = DOMAIN evaluation, Len(targets) = Len(evaluation),
+           NEW completed, DOMAIN completed = DOMAIN positions,
+           NEW values,
+           values = MixedAssignmentPrefixValues(evaluation, completed, Len(targets)),
+           NEW routes, NEW writers, MixedAssignmentCommitRoutes(keys, targets, routes, writers)
+    PROVE /\ DOMAIN values = DOMAIN targets
+          /\ \A i \in DOMAIN values :
+                evaluation[i].kind = "integer" => evaluation[i].slot \in DOMAIN completed
+          /\ CopyMaterializedState(keys, before, values, routes) =
+                 MixedAssignmentSourceCommit(keys, before, targets, evaluation, completed)
+PROOF
+<1>. DEFINE count == Len(targets)
+<1>covered. DOMAIN values = DOMAIN targets
+    BY ONLY (values = MixedAssignmentPrefixValues(evaluation, completed, Len(targets))),
+        (Len(targets) = Len(evaluation)), (DOMAIN targets = DOMAIN evaluation),
+        MixedAssignmentOrder(evaluation, positions), IsaM("auto"), SMT
+        DEF count, MixedAssignmentPrefixValues, MixedAssignmentOrder
+<1>complete. \A i \in DOMAIN values :
+    evaluation[i].kind = "integer" => evaluation[i].slot \in DOMAIN completed
+    BY ONLY <1>covered, (DOMAIN targets = DOMAIN evaluation), (DOMAIN completed = DOMAIN positions),
+        MixedAssignmentOrder(evaluation, positions), SMT DEF MixedAssignmentOrder
+<1>. DEFINE selected(key) == DirectCopyRoutes(keys, targets)[count][key]
+<1>choices. \A key \in keys : selected(key) = routes[key]
+    <2>. TAKE key \in keys
+    <2>record. /\ LastDirectCopy(targets, count, key, writers[key])
+               /\ routes[key] = DirectCopyReference(key, writers[key])
+        BY ONLY (key \in keys), MixedAssignmentCommitRoutes(keys, targets, routes, writers), SMT
+            DEF count, MixedAssignmentCommitRoutes
+    <2>bound. count \in Nat /\ count \in 0..Len(targets)
+        BY ONLY (Len(targets) \in Nat), SMT DEF count
+    <2>. QED BY ONLY (key \in keys), <2>record, <2>bound, RecordedWriterSuppliesTheProjectedRead
+        DEF selected
+<1>source. \A key \in keys :
+        MixedAssignmentSourceCommit(keys, before, targets, evaluation, completed)[key]
+        = CopyReferenceValue(before, values, selected(key))
+    BY ONLY (values = MixedAssignmentPrefixValues(evaluation, completed, Len(targets))),
+        (Len(targets) \in Nat), SMT DEF MixedAssignmentSourceCommit, selected, count,
+        DirectCopyRoutes, DirectCopyReference, CopyReferenceValue
+<1>domain. /\ DOMAIN CopyMaterializedState(keys, before, values, routes) = keys
+           /\ DOMAIN MixedAssignmentSourceCommit(keys, before, targets, evaluation, completed) = keys
+    BY ONLY IsaM("simp") DEF CopyMaterializedState, MixedAssignmentSourceCommit
+<1>at. \A key \in keys :
+    CopyMaterializedState(keys, before, values, routes)[key] =
+        MixedAssignmentSourceCommit(keys, before, targets, evaluation, completed)[key]
+    BY ONLY <1>choices, <1>source, SMT DEF CopyMaterializedState
+<1>equal. CopyMaterializedState(keys, before, values, routes) =
+    MixedAssignmentSourceCommit(keys, before, targets, evaluation, completed)
+    BY ONLY <1>domain, <1>at, IsaM("(auto intro!: fcnCong)") DEF CopyMaterializedState, MixedAssignmentSourceCommit
+<1>. QED BY ONLY <1>covered, <1>complete, <1>equal
+
 ====

@@ -344,8 +344,8 @@ ExhaustionBatchesOnReturnedRows(p,packet,route) ==
        THEN /\ Checking!NativeInspectionSource(ex.inspectionBytes)
             /\ ex.usesView \in BOOLEAN
             /\ Checking!NativeCallbackInputs(b.edges,ex.insertions,ex.usesView,ex.callbacks)
-            /\ Checking!QueueBatchStorage(StatesForCheck(p),b.initial,ex.batches,ex.insertions,
-                    Checking!NativeCallbackEdgeRows(ex.insertions,ex.usesView,ex.callbacks))
+            /\ Checking!NativeQueueOperationTrace(StatesForCheck(p),b.initial,ex.insertions,
+                    ex.ends,ex.visitCallbacks,ex.appendCursors,ex.callbacks)
        ELSE Checking!QueueBatches(StatesForCheck(p),LabelsForCheck(p),b.initial,b.edges,
                                   ex.batches,ex.insertions,ex.edgeRows)
 
@@ -383,6 +383,8 @@ PROOF
                 ex == ExhaustionReceipt(p,packet,route)
                 states == StatesForCheck(p)
                 labels == LabelsForCheck(p)
+                batches == IF route="swiftCheckerVisitor"
+                           THEN Checking!NativeQueueBatches(ex.insertions,ex.ends) ELSE ex.batches
                 properties == PropertiesForCheck(p)
                 errors == ErrorsForCheck(p)
     <1>facts. /\ a.initial = b.initial /\ a.initialErrors = b.initialErrors /\ a.edges = b.edges
@@ -409,14 +411,18 @@ PROOF
             BY ONLY ReachedOperandsPreserved,(p \in Accepted),Returns(p,packet),<1>route,<2>bindings,SMT
                DEF ReachedOperandsPreserved
         <2>. QED BY ONLY <2>bindings,<2>operand,SMT
-    <1>batches. PICK rows : Checking!QueueBatches(states,labels,b.initial,b.edges,ex.batches,ex.insertions,rows)
+    <1>batches. PICK rows : Checking!QueueBatches(states,labels,b.initial,b.edges,batches,ex.insertions,rows)
         <2>native. CASE route="swiftCheckerVisitor"
             <3>. DEFINE nativeRows == Checking!NativeCallbackEdgeRows(ex.insertions,ex.usesView,ex.callbacks)
             <3>inspection. /\ Checking!NativeInspectionSource(ex.inspectionBytes) /\ ex.usesView \in BOOLEAN
                            /\ Checking!NativeCallbackInputs(b.edges,ex.insertions,ex.usesView,ex.callbacks)
                 BY ONLY <2>native,<1>inputs,SMT DEF ExhaustionBatchesOnReturnedRows,b,ex
-            <3>storage. Checking!QueueBatchStorage(states,b.initial,ex.batches,ex.insertions,nativeRows)
-                BY ONLY <2>native,<1>inputs,SMT DEF ExhaustionBatchesOnReturnedRows,nativeRows,states,b,ex
+            <3>trace. Checking!NativeQueueOperationTrace(states,b.initial,ex.insertions,
+                             ex.ends,ex.visitCallbacks,ex.appendCursors,ex.callbacks)
+                BY ONLY <2>native,<1>inputs,SMT DEF ExhaustionBatchesOnReturnedRows,states,b,ex
+            <3>storage. Checking!QueueBatchStorage(states,b.initial,batches,ex.insertions,nativeRows)
+                BY ONLY <2>native,<3>inspection,<3>trace,Checking!ActualAppendRecurrencesSupplyQueueStorage,SMT
+                   DEF batches,nativeRows
             <3>rows. \A v \in Checking!Members(ex.insertions) :
                       nativeRows[v]=Checking!FromStates(b.edges,{v})
                 BY ONLY <3>inspection,Checking!NativeInspectionsSupplyTheCompletedEdgeRows,SMT
@@ -425,7 +431,7 @@ PROOF
             <3>. QED BY ONLY <3>storage,<3>rows,SMT DEF Checking!QueueBatches,Checking!Members
         <2>configured. CASE ~(route="swiftCheckerVisitor")
             <3>. WITNESS ex.edgeRows
-            <3>. QED BY ONLY <2>configured,<1>inputs,SMT DEF ExhaustionBatchesOnReturnedRows,states,labels,b,ex
+            <3>. QED BY ONLY <2>configured,<1>inputs,SMT DEF ExhaustionBatchesOnReturnedRows,states,labels,b,ex,batches
         <2>. QED BY ONLY <2>native,<2>configured,SMT,IsaM("blast")
     <1>. QED BY ONLY <1>facts,<1>claims,<1>inputs,<1>batches,Checking!ExhaustedMachineSuppliesSelectedCheckingParent,
              SMT,IsaM("blast")

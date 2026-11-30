@@ -441,12 +441,14 @@ package enum ConditionalActionEvidence {
                 else { throw invalid }
                 return .record(["kind": .string("boolean"), "slot": .int(0), "value": value])
             }
-            var authoredRoutes = Dictionary(uniqueKeysWithValues: source.fields.map {
-                ($0, TLAValue.tuple([.string("state"), $0]))
-            })
+            var authoredWriters = Dictionary(uniqueKeysWithValues: source.fields.map { ($0, 0) })
             for (index, write) in writes.enumerated() {
-                authoredRoutes[.string(write.target)] = .tuple([.string("capture"), .int(index + 1)])
+                authoredWriters[.string(write.target)] = index + 1
             }
+            let authoredRoutes = Dictionary(uniqueKeysWithValues: authoredWriters.map { key, position in
+                (key, position == 0 ? TLAValue.tuple([.string("state"), key])
+                                    : TLAValue.tuple([.string("capture"), .int(position)]))
+            })
             let physicalRoutes = TLAValue.function(Dictionary(uniqueKeysWithValues: decoded.action.writes.map {
                 (.string($0.key), $0.value)
             }))
@@ -492,7 +494,7 @@ package enum ConditionalActionEvidence {
                          bindingWrites: bindingWrites,
                          physicalRoutes: physicalRoutes,
                          targets: .tuple(targets), finalRoutes: finalRoutes,
-                         origins: origins)
+                         finalWriters: .function(authoredWriters.mapValues(TLAValue.int)), origins: origins)
         }
         guard expectedBinders.next() == nil,
               zip([native.ifTrue, native.ifFalse], [physical.ifTrue, physical.ifFalse]).allSatisfy({ nativeArm, physicalArm in
@@ -652,9 +654,11 @@ package enum ConditionalActionEvidence {
         let physicalRoutes: TLAValue
         let targets: TLAValue
         let finalRoutes: TLAValue
+        let finalWriters: TLAValue
         let origins: [ConditionalAssignmentOrigin]
         var row: TLAValue {
-            .record(["evaluation": evaluation, "targets": targets, "finalRoutes": finalRoutes])
+            .record(["evaluation": evaluation, "targets": targets,
+                     "finalRoutes": finalRoutes, "finalWriters": finalWriters])
         }
     }
 
@@ -1886,6 +1890,8 @@ package enum ConditionalActionEvidence {
         \#(selectedObservation)           /\ ConditionalNativeHistory(TRUE) = ConditionalOrderedFailure(arm, terminal)
                    /\ (ConditionalPhysicalStep <=> ConditionalOrderedStep(arm, terminal))
                    /\ (ConditionalNativeStep <=> ConditionalOrderedStep(arm, terminal))
+                   /\ (terminal.failure = <<>> =>
+                        ConditionalSourceSuccessor(arm, terminal) = ConditionalAuthoredCommit(arm, terminal))
         """#
         let rowDefinitions = #"""
         \#(actual.joined(separator: "\n"))
@@ -1913,6 +1919,10 @@ package enum ConditionalActionEvidence {
             IN <<[source |-> ConditionalEntry, action |-> ConditionalActionOrdinal, branch |-> arm - 1,
                   site |-> origin.binding, target |-> origin.field, payload |-> payload,
                   before |-> ConditionalFailurePrefix(arm, row, completed)]>>
+        ConditionalAuthoredCommit(arm, terminal) ==
+            LET row == ConditionalSourceRows[arm]
+            IN Arithmetic!MixedAssignmentSourceCommit(ConditionalStateKeys, ConditionalStateBefore,
+                    row.targets, row.evaluation, terminal.completed)
         ConditionalOrderedFailure(arm, terminal) ==
             IF terminal.failure = <<>> THEN <<>>
             ELSE ConditionalLabeledFailure(arm, terminal.failure.site, terminal.failure.payload, terminal.completed)
@@ -2796,6 +2806,43 @@ package enum ConditionalActionEvidence {
                 <3>. QED BY ONLY \#(prefixPassed)<2>fail, <3>failure, <2>length, <1>tableStep, SMT
                     DEF ConditionalTableStep, ConditionalSourceStep, ConditionalOrderedStep, arm, last, terminal, raw
             <2>. QED BY ONLY \#(prefixPassed)<2>pass, <2>fail, SMT
+        <1>authoredCommit. \A arm \in ConditionalArms :
+            LET terminal == ConditionalIntegerTerminal(arm)
+            IN terminal.failure = <<>> =>
+                ConditionalSourceSuccessor(arm, terminal) = ConditionalAuthoredCommit(arm, terminal)
+            <2>. TAKE arm \in ConditionalArms
+            <2>. DEFINE row == ConditionalSourceRows[arm]
+                        rows == ConditionalIntegerRows(arm)
+                        terminal == ConditionalIntegerTerminal(arm)
+                        history == ConditionalIntegerRun(arm)
+                        positions == ConditionalIntegerPositions[arm]
+                        values == ConditionalEvaluationValues(row.evaluation, terminal.completed)
+            <2>ready. /\ Arithmetic!SupportedAssignmentList(rows) /\ Len(rows) \in Nat
+                       /\ Arithmetic!AssignmentListHistory(FALSE, ConditionalBefore, rows, history)
+                       /\ DOMAIN positions = DOMAIN rows
+                       /\ Arithmetic!MixedAssignmentOrder(row.evaluation, positions)
+                BY ONLY (arm \in ConditionalArms), <1>mixedOrder, <1>integerRows, <1>integerRuns, SMT
+                    DEF row, rows, positions, history, Arithmetic!SupportedAssignmentList
+            <2>layout. /\ Len(row.targets) \in Nat /\ DOMAIN row.targets = DOMAIN row.evaluation
+                        /\ Len(row.targets) = Len(row.evaluation)
+                        /\ Arithmetic!MixedAssignmentCommitRoutes(ConditionalStateKeys, row.targets, row.finalRoutes, row.finalWriters)
+                BY ONLY (arm \in ConditionalArms), <1>shape, IsaM("auto"), SMT DEF row, ConditionalSourceRows,
+                    ConditionalStateKeys, Arithmetic!MixedAssignmentCommitRoutes, Arithmetic!LastDirectCopy, Arithmetic!DirectCopyReference
+            <2>prefix. Arithmetic!AssignmentPrefixMeaning(ConditionalBefore, rows, history, Len(rows))
+                BY ONLY <2>ready, <1>integerEntry, Arithmetic!OrderedAssignmentHistoriesRetainTheExactFirstFailurePrefix, SMT
+            <2>typed. terminal.completed \in Seq(ConditionalIntValues)
+                BY ONLY <2>ready, SMT DEF terminal, ConditionalIntegerTerminal, history, rows, ConditionalIntValues,
+                    Arithmetic!AssignmentListHistory, Arithmetic!AssignmentPrefixStates, Arithmetic!AssignmentIntValues
+            <2>complete. terminal.failure = <<>> => DOMAIN terminal.completed = DOMAIN positions
+                BY ONLY <2>typed, <2>prefix, <2>ready, LenProperties, SMT
+                    DEF terminal, ConditionalIntegerTerminal, history, rows,
+                        Arithmetic!AssignmentPrefixMeaning, Arithmetic!SupportedAssignmentList
+            <2>values. values = Arithmetic!MixedAssignmentPrefixValues(row.evaluation, terminal.completed, Len(row.targets))
+                BY ONLY <2>layout, <2>ready, IsaM("simp"), SMT DEF values, ConditionalEvaluationValues,
+                    Arithmetic!MixedAssignmentOrder, Arithmetic!MixedAssignmentPrefixValues
+            <2>. QED BY ONLY <2>ready, <2>layout, <2>complete, <2>values,
+                Arithmetic!MixedAssignmentLastWritersSupplyTheSuccessfulCommit, SMT
+                DEF ConditionalSourceSuccessor, ConditionalAuthoredCommit, row, positions, values
         <1>certified. ConditionalObservationUsesOrderedRows
             <2>. DEFINE arm == ConditionalSelectedArm
                         rows == ConditionalIntegerRows(arm)
@@ -2811,11 +2858,11 @@ package enum ConditionalActionEvidence {
                 <3>. WITNESS ConditionalIntegerRun(arm)
         """# + "\n"
         let certification = failureOutput != nil ? #"""
-                <3>. QED BY ONLY <2>prefixMeaning, \#(prefixPassed)<1>selector, <1>integerRuns, <1>physicalHistory, <1>nativeHistory, <1>step, <1>nativeSuccess, SMT
+                <3>. QED BY ONLY <1>authoredCommit, <2>prefixMeaning, \#(prefixPassed)<1>selector, <1>integerRuns, <1>physicalHistory, <1>nativeHistory, <1>step, <1>nativeSuccess, SMT
                     DEF ConditionalIntegerTerminal, ConditionalSourceHistory, ConditionalSourceStep, arm, rows
             <2>. QED BY ONLY <2>exists, \#(prefixPassed)SMT DEF ConditionalObservationUsesOrderedRows, arm, rows
         """# : #"""
-                <3>. QED BY ONLY <2>prefixMeaning, \#(prefixPassed)<1>selector, <1>integerRuns, <1>total, <1>nativeHistory, <1>step, <1>nativeSuccess, SMT
+                <3>. QED BY ONLY <1>authoredCommit, <2>prefixMeaning, \#(prefixPassed)<1>selector, <1>integerRuns, <1>total, <1>nativeHistory, <1>step, <1>nativeSuccess, SMT
                     DEF ConditionalIntegerTerminal, ConditionalSourceStep, arm, rows
             <2>. QED BY ONLY <2>exists, \#(prefixPassed)SMT DEF ConditionalObservationUsesOrderedRows, arm, rows
         """#
