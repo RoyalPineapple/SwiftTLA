@@ -770,7 +770,7 @@ PROOF
     <2>constructors.
         [j \in 1..(n+1) |-> IF j=n+1 THEN base ELSE h[n+1-j]] =
         [j \in 1..(n+1) |-> IF j>n THEN base ELSE combine[xs[j]][witness[j+1]]]
-        BY ONLY <2>bodies,IsaM("rule fcnCong, auto")
+        BY ONLY <2>bodies,IsaM("(auto intro!: fcnCong)")
     <2>. QED BY ONLY <2>constructors DEF witness,rhs,n
 <1>witness. FoldSuffixEquation(xs,base,combine,witness)
     BY ONLY <1>extensional DEF FoldSuffixEquation,rhs

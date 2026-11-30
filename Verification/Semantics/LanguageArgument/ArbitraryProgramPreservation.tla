@@ -14,7 +14,7 @@ PROOF
 <1>input. AuthoredInput \in Accepted
     BY ONLY FrontendAccepts(Revision,AuthoredInput),SMT DEF Accepted,Inputs
 <1>domain. ArithmeticDomainMatchesAcceptance
-    BY ONLY IsaM("rule refl") DEF ArithmeticDomainMatchesAcceptance,ArithmeticInputs
+    BY ONLY IsaM("simp"),SMT DEF ArithmeticDomainMatchesAcceptance,ArithmeticInputs
 <1>bindings. WholeLanguageLocalBindings
     BY ONLY WholeLanguageOperationBindings,<1>domain,PTL DEF WholeLanguageLocalBindings
 <1>composition. EveryAcceptedSpecPreservesMeaning
