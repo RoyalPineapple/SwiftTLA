@@ -153,9 +153,11 @@ struct TypedActionParameterTests {
         let formalIndex = try #require(members.firstIndex {
             $0.as(FunctionDeclSyntax.self)?.name.text == "formalCall"
         })
-        let wrongFormal = members[formalIndex].description.replacingOccurrences(
-            of: "TLAValue.int(\(binder))", with: "TLAValue.int(1)")
-        #expect(wrongFormal != members[formalIndex].description)
+        let formal = members[formalIndex].description
+        let actualArgument = "SwiftTLA._nativeFormalInt(\(binder))"
+        try #require(formal.components(separatedBy: actualArgument).count == 2)
+        let wrongFormal = formal.replacingOccurrences(of: actualArgument, with: "SwiftTLA._nativeFormalInt(1)")
+        try #require(wrongFormal != formal)
         wrongMembers = members
         wrongMembers[formalIndex] = try #require(Parser.parse(source: wrongFormal)
             .statements.first?.item.as(DeclSyntax.self))
