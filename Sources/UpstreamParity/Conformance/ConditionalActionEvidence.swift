@@ -1224,14 +1224,41 @@ package enum ConditionalActionEvidence {
                     return result
                 }
             }.joined(separator: "\n")
+            func guardRows(_ label: String, _ operandTable: String) -> String {
+                let checks = integers.enumerated().flatMap { row, capture in
+                    capture.additionNodes.map { "\(operandTable).guards[\(row + 1)][\($0)]" }
+                }
+                let each = checks.isEmpty ? "TRUE" : checks.joined(separator: " /\\ ")
+                var lines = ["        <4>\(label)All. Arithmetic!RenderedAssignmentsPass(\(operandTable), \(count)) <=> (\(each))"]
+                var premises: [String] = []
+                for (offset, capture) in integers.enumerated() {
+                    let i = offset + 1
+                    let plan = armPlans[offset]
+                    let width = capture.plan.kinds.count
+                    let column = "\(operandTable).guards[\(i)]"
+                    let actual = capture.plan.kinds.indices.map {
+                        capture.additionNodes.contains($0 + 1) ? "\(column)[\($0 + 1)]" : "TRUE"
+                    }
+                    let additions = capture.additionNodes.map { "\(column)[\($0)]" }
+                    let rowPass = additions.isEmpty ? "TRUE" : additions.joined(separator: " /\\ ")
+                    lines += ["            <5>plan\(i). \(operandTable).plans[\(i)] = \(plan)",
+                              "                BY ONLY SMT DEF \(operandTable)",
+                              "            <5>count\(i). \(plan).count = \(width)",
+                              "                BY ONLY SMT DEF \(plan)",
+                              "            <5>row\(i). \(column) = \(tuple(actual))",
+                              "                BY ONLY SMT DEF \(operandTable), \(operandTable)Values",
+                              "            <5>pass\(i). Arithmetic!EveryRenderedGuardPasses(\(column), \(width)) <=> (\(rowPass))",
+                              "                BY ONLY <5>row\(i), SMT DEF Arithmetic!EveryRenderedGuardPasses"]
+                    premises += ["<5>plan\(i)", "<5>count\(i)", "<5>pass\(i)"]
+                }
+                lines.append("            <5>. QED BY ONLY \((premises + ["SMT"]).joined(separator: ", ")) DEF Arithmetic!RenderedAssignmentsPass")
+                return lines.joined(separator: "\n")
+            }
             let guardProjection = wide ? #"""
                 <3>ghostPass. \#(name)Pass <=> Arithmetic!RenderedAssignmentsPass(\#(mathematicalTable), \#(count))
-                    <4>physicalPass. \#(name)Pass <=> (\#(precedingGuards.isEmpty ? "TRUE" : precedingGuards.joined(separator: " /\\ ")))
-                        BY ONLY <3>guards, SMT DEF Arithmetic!RenderedAssignmentsPass, Arithmetic!EveryRenderedGuardPasses,
-                            \#(table), \#(table)Values, \#(plans[index].joined(separator: ", "))
-                    <4>. QED BY ONLY <4>physicalPass, <1>wireArm\#(arm), SMT
-                        DEF Arithmetic!RenderedAssignmentsPass, Arithmetic!EveryRenderedGuardPasses,
-                            \#(mathematicalTable), \#(mathematicalTable)Values, \#(plans[index].joined(separator: ", "))
+            \#(guardRows("wire", table))
+            \#(guardRows("math", mathematicalTable))
+                    <4>. QED BY ONLY <3>guards, <1>wireArm\#(arm), <4>wireAll, <4>mathAll, PTL
             """# + "\n" : ""
             let frameFacts = wide ? "<3>decodedFrame, <3>ghostPass, " : ""
             let steps = #"""
