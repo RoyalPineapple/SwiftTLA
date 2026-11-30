@@ -1009,13 +1009,15 @@ package enum ConditionalActionEvidence {
                 + (0..<sharedPlanCount).map { ", ConditionalSharedTablePlan\($0 + 1)" }.joined()
             let integerPositions = descriptors[index].integerPositions
             let integerTuple = scoped(captures, tuple(integerPositions.map { captures[$0].binding }))
-            let reachedPass = captures.reversed().reduce("TRUE") { continuation, capture in
-                let bound = "(LET \(capture.binding) == \(capture.rhs) IN \(continuation))"
-                return capture.additionNodes.reversed().reduce(bound) { rest, node in
-                    "(IF \(capture.guards[node - 1]) THEN \(rest) ELSE FALSE)"
+            func capturesPass(_ preceding: ArraySlice<OrderedRHSPhysicalAction.Capture>) -> String {
+                preceding.reversed().reduce("TRUE") { continuation, capture in
+                    let bound = "(LET \(capture.binding) == \(capture.rhs) IN \(continuation))"
+                    return capture.additionNodes.reversed().reduce(bound) { rest, node in
+                        "(IF \(capture.guards[node - 1]) THEN \(rest) ELSE FALSE)"
+                    }
                 }
             }
-            let checkedPass = wide ? reachedPass : scoped(integers, passed)
+            let checkedPass = wide ? capturesPass(captures[...]) : scoped(integers, passed)
             let before = wide ? "ConditionalPhysicalStateBefore" : "ConditionalStateBefore"
             let after = wide ? "ConditionalPhysicalStateAfter" : "ConditionalStateAfter"
             let reachedTerms = wide ? #"""
@@ -1068,6 +1070,37 @@ package enum ConditionalActionEvidence {
             }.joined(separator: "\n")
             let rootPremises = ["<5>domain"] + integers.indices.map { "<5>root\($0 + 1)" }
                 + integers.enumerated().map { "<4>canonicalRow\($0 + 1)Node\($1.plan.kinds.count)" }
+            let armPlans = plans[index]
+            let reachedRoots = integerPositions.enumerated().map { row, position in
+                let index = row + 1
+                let capture = captures[position]
+                let width = capture.plan.kinds.count
+                let plan = armPlans[row]
+                let covered = captures[...position]
+                let guarded = covered.contains { !$0.additionNodes.isEmpty }
+                let physical = scoped(Array(captures.prefix(position)), capture.rhs)
+                let allowDefinition = guarded ? "\n                                   allowed == " + capturesPass(covered) : ""
+                let takes = guarded ? """
+                                <6>takes. allowed
+                                    BY ONLY \(name)Pass, SMT DEF \(name)Pass, allowed
+
+                    """ : ""
+                let result = guarded ? "(IF allowed THEN <<ConfiguredDecode(physical)>> ELSE <<>>)" : "<<ConfiguredDecode(physical)>>"
+                return """
+                            <5>row\(index). \(name)ReachedTerms[\(index)][\(table).plans[\(index)].count] = <<ConfiguredDecode(\(table).roots[\(index)])>>
+                                <6> DEFINE physical == \(physical)\(allowDefinition)
+                                <6>plan. \(table).plans[\(index)] = \(plan)
+                                    BY ONLY SMT DEF \(table)
+                                <6>count. \(plan).count = \(width)
+                                    BY ONLY SMT DEF \(plan)
+                                <6>root. \(table).roots[\(index)] = physical
+                                    BY ONLY SMT DEF \(table), \(table)Values, physical
+                    \(takes)            <6>value. \(name)ReachedTerms[\(index)][\(width)] = \(result)
+                                    BY ONLY SMT DEF \(name)ReachedTerms, physical\(guarded ? ", allowed" : "")
+                                <6>. QED BY ONLY <6>plan, <6>count, <6>root, <6>value, \(guarded ? "<6>takes, " : "")SMT
+                    """
+            }.joined(separator: "\n")
+            let reachedPremises = ["<5>domain"] + integers.indices.map { "<5>row\($0 + 1)" }
             let canonicalFrame = wide ? #"""
                 <3>decodedFrame. ASSUME \#(name)Pass
                     PROVE /\ (\#(name)Frame <=> ConditionalConfiguredMaterializes(ConditionalReachedProjectedPostState(\#(arm))))
@@ -1080,8 +1113,10 @@ package enum ConditionalActionEvidence {
                         <5>. QED BY ONLY \#(rootPremises.joined(separator: ", ")), SMT
                     <4>reachedRoots. \A row \in DOMAIN \#(table).roots :
                         \#(name)ReachedTerms[row][\#(table).plans[row].count] = <<ConfiguredDecode(\#(table).roots[row])>>
-                        BY ONLY \#(name)Pass, <4>roots, SMT DEF \#(name)ReachedTerms, \#(name)Pass,
-                            \#(table), \#(table)Values, \#(plans[index].joined(separator: ", "))
+                        <5>domain. DOMAIN \#(table).roots = 1..\#(count)
+                            BY ONLY SMT DEF \#(table), \#(table)Values
+                \#(reachedRoots)
+                        <5>. QED BY ONLY \#(reachedPremises.joined(separator: ", ")), SMT
                     <4>state. ConditionalCanonicalState(ConditionalRawPostState(\#(arm)))
                         BY ONLY ConditionalTypedState, <4>roots, SMT DEF ConditionalTypedState, ConditionalCanonicalState,
                             ConditionalRawPostState, ConditionalPhysicalStateBefore, ConditionalPhysicalRoutes,
