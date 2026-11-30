@@ -213,10 +213,16 @@ private func runConditionalPreparation(arguments: [String]) -> Never {
 }
 
 private func checkNativeOrigin(_ native: Data, authored: URL) throws {
-    let origin = "// original-source-range: \(authored.path):"
-    guard let source = String(data: native, encoding: .utf8),
-          source.split(separator: "\n").filter({ $0.hasPrefix("// original-source-range: ") }).count == 1,
-          source.split(separator: "\n").contains(where: { $0.hasPrefix(origin) }) else {
-        throw ValidationCLIError.invalidManifest("expansion has another source origin")
-    }
+    let prefix = "// original-source-range: "
+    let invalid = ValidationCLIError.invalidManifest("expansion has another source origin")
+    guard let source = String(data: native, encoding: .utf8) else { throw invalid }
+    let lines = source.split(whereSeparator: \.isNewline)
+    let origins = lines.filter { $0.hasPrefix(prefix) }
+    guard origins.count == 1, let footer = origins.first, footer == lines.last else { throw invalid }
+
+    let payload = footer.dropFirst(prefix.count)
+    guard let range = payload.range(of: #":[0-9]+:[0-9]+-[0-9]+:[0-9]+$"#, options: .regularExpression),
+          payload.hasPrefix("/") else { throw invalid }
+    let recorded = URL(fileURLWithPath: String(payload[..<range.lowerBound])).resolvingSymlinksInPath()
+    guard recorded.path.utf8.elementsEqual(authored.resolvingSymlinksInPath().path.utf8) else { throw invalid }
 }
