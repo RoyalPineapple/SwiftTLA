@@ -975,9 +975,17 @@ public struct RenderedSpecification: Sendable {
         let arguments = call.arguments.map { Self.renamingModelValues($0, names: values) }
         let action = formalActionCall(named: call.name, arguments: arguments)
         let failure = actionFailureOperators[call.name].map { formalActionCall(named: $0, arguments: arguments) } ?? "FALSE"
+        let usesConfiguredInt64 = tlaBundle.usesConfiguredInt64
         func matches(_ state: TLAStateProjection) -> String {
-            state.entries.map { "\($0.token) = \(Self.renamingModelValues($0.value, names: values))" }
-                .reduce("TRUE") { "\($0) /\\ \($1)" }
+            state.entries.map { entry in
+                let value: String
+                if usesConfiguredInt64, case .int(let integer) = entry.value {
+                    value = ConfiguredInt64.literal(integer)
+                } else {
+                    value = Self.renamingModelValues(entry.value, names: values).description
+                }
+                return "\(entry.token) = \(value)"
+            }.reduce("TRUE") { "\($0) /\\ \($1)" }
         }
         let base = tlaBundle.root.name
         var prefix = base + "__Expect\(index)"
@@ -985,12 +993,13 @@ public struct RenderedSpecification: Sendable {
         let phase = prefix + "Sent"
         let invariant = prefix + "Outcome"
         let cardinality = prefix + "Cardinality"
+        let integerDeclaration = usesConfiguredInt64 ? "\n" + ConfiguredInt64.declaration : ""
         let expected = contract.target.map(matches) ?? "FALSE"
         // The phase separates even a genuine self-loop from its start. With an enabled
         // dispatch at every start, two distinct full states imply exactly one of each.
         let initialCheck = contract.target == nil ? "TRUE" : "ENABLED (\(action))"
         let source = """
-            ---- MODULE \(prefix) ----
+            ---- MODULE \(prefix) ----\(integerDeclaration)
             EXTENDS \(base), TLC
             VARIABLE \(phase)
             \(prefix)Init == (\(matches(contract.start))) /\\ Init /\\ \(phase) = FALSE

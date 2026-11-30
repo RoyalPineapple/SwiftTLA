@@ -125,6 +125,40 @@ struct PublicActionExpectationTests {
         }
     }
 
+    @Test("Public send and configured TLC agree on a wide integer successor",
+          .enabled(if: ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil))
+    func configuredWideIntegerPublicSend() throws {
+        let root = packageRoot()
+        let toolsRoot = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
+        let lock = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
+            root.appendingPathComponent("Verification/FiniteGraph/toolchain.json")))
+        #if arch(arm64)
+        let architecture = "arm64"
+        #else
+        let architecture = "x86_64"
+        #endif
+        let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: toolsRoot)
+        let tools = try ResolvedTLCToolchain(toolRoot: toolsRoot, projectRoot: root, pin: pin)
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: work) }
+
+        let scenario = try #require(ConfiguredWideIntegerSuccessModel.validationScenarios().first { $0.name == "wideSend" })
+        #expect(try scenario.checkPublicActions().map(\.verdict) == [.passed])
+        let rendered = try scenario.render()
+        try #require(rendered.tlaBundle.usesConfiguredInt64)
+        let check = try #require(rendered.publicActionChecks.first)
+        for file in check.bundle.files {
+            Attachment.record(Array(file.tla.utf8), named: "\(file.name).tla")
+        }
+        Attachment.record(Array(check.bundle.cfg.utf8), named: "\(check.bundle.root.name).cfg")
+        let verdict = try GeneratedTLCOracle.publicActionVerdict(bundle: check.bundle, invariant: check.invariant,
+            postcondition: check.postcondition, id: "wide-public-dispatch", maximumStates: 10, timeout: 60,
+            tools: tools, pin: pin, work: work, retained: work.appendingPathComponent("observed"))
+        #expect(verdict == .satisfied)
+        #expect(check.bundle.usesConfiguredInt64)
+    }
+
     @Test("an enabled wrong tick and a disabled tick each fail their interaction while the range holds")
     func clockMutations() throws {
         let url = packageRoot().appendingPathComponent("Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
