@@ -1,5 +1,5 @@
 ------------------- MODULE ArithmeticInitializationPreservation -------------------
-EXTENDS InitializationComposition, Sequences
+EXTENDS InitializationComposition, SequenceTheorems
 
 \* Returns relates an authored input to its compiler-produced IR, Swift machine, module and CFG.
 CONSTANTS Inputs, Decls(_), ReadsOf(_), EntryOf(_), Ordinal(_, _),
@@ -137,36 +137,166 @@ THEOREM ReturnedInitializerPairsHaveTheStableDependencyOrder ==
     <1>. QED BY <1>3, SMT DEF P,h,d,n,ScheduleLoopReturns,GeneratedDependencyPrefix,
             GeneratedDependencyOrder,InitializationOrder,PrefixKeys,WellFoundedDeclarationDependencies
 
-ScannedInitializerIDs(d,req,n) ==
+\* A failed .first(where:) throws before ordered.append. Keep the successful
+\* prefix at that position. Later indices cannot extend the short prefix.
+FirstReadyPositions(d,req,prior) ==
+    {i \in DOMAIN d : FirstReadyDeclaration(Len(d),d,
+        GeneratedReadyKeys(req,Keys \ PrefixKeys(prior,Len(prior))),i)}
+
+AppendFirstReadyID(d,req,prior,k) ==
+    LET positions == FirstReadyPositions(d,req,prior)
+    IN IF Len(prior)#k-1 \/ positions={} THEN prior
+       ELSE Append(prior,d[CHOOSE i \in positions : TRUE])
+
+InitializerScanTable(d,req) ==
     LET scanned[j \in 0..Len(d)] ==
-        IF j=0 THEN <<>>
-        ELSE LET prior == scanned[j-1]
-                 rest == Keys \ PrefixKeys(prior,j-1)
-                 pos == CHOOSE i \in DOMAIN d :
-                             FirstReadyDeclaration(Len(d),d,GeneratedReadyKeys(req,rest),i)
-             IN Append(prior,d[pos])
-    IN scanned[n]
+        IF j=0 THEN <<>> ELSE AppendFirstReadyID(d,req,scanned[j-1],j)
+    IN scanned
+
+ScannedInitializerIDs(d,req,n) == InitializerScanTable(d,req)[n]
+
+LOCAL InitScanInduction == INSTANCE NaturalsInduction
+
+LOCAL THEOREM InitializerScanEquations ==
+    ASSUME NEW d, Len(d) \in Nat, NEW req
+    PROVE /\ ScannedInitializerIDs(d,req,0) = <<>>
+          /\ \A k \in 1..Len(d) :
+              ScannedInitializerIDs(d,req,k) = AppendFirstReadyID(d,req,ScannedInitializerIDs(d,req,k-1),k)
+PROOF
+<1>. DEFINE table == InitializerScanTable(d,req)
+            start == <<>>
+            n == Len(d)
+            Step(prior,k) == AppendFirstReadyID(d,req,prior,k)
+<1>hyp. InitScanInduction!FiniteNatInductiveDefHypothesis(table,start,Step,0,n)
+    BY DEF InitScanInduction!FiniteNatInductiveDefHypothesis,table,InitializerScanTable,Step,start,n
+<1>bounds. 0 \in Nat /\ n \in Nat
+    BY ONLY (Len(d) \in Nat),SMT DEF n
+<1>eq. InitScanInduction!FiniteNatInductiveDefConclusion(table,start,Step,0,n)
+    BY ONLY <1>hyp,<1>bounds,InitScanInduction!FiniteNatInductiveDef,IsaM("blast"),SMT
+<1>. QED BY ONLY <1>eq,(Len(d) \in Nat),SMT
+    DEF InitScanInduction!FiniteNatInductiveDefConclusion,table,Step,ScannedInitializerIDs,start,n
+
+ReadsAlreadyInPrefix(req,xs) ==
+    \A i \in DOMAIN xs : req[xs[i]] \subseteq PrefixKeys(xs,i-1)
+
+THEOREM EachInitializerAppendUsesOnlyEarlierIDs ==
+    ASSUME NEW d, InitializationOrder(Len(d),d), NEW req \in [Keys -> SUBSET Keys]
+    PROVE LET out == ScannedInitializerIDs(d,req,Len(d))
+          IN out \in Seq(Keys) /\ ReadsAlreadyInPrefix(req,out)
+PROOF
+<1>. DEFINE scan(k) == ScannedInitializerIDs(d,req,k)
+            P(k) == scan(k) \in Seq(Keys) /\ ReadsAlreadyInPrefix(req,scan(k))
+<1>n. Len(d) \in Nat BY ONLY InitializationOrder(Len(d),d) DEF InitializationOrder
+<1>scan. /\ scan(0) = <<>>
+         /\ \A k \in 1..Len(d) : scan(k)=AppendFirstReadyID(d,req,scan(k-1),k)
+    BY ONLY <1>n,InitializerScanEquations DEF scan
+<1>base. P(0) BY ONLY <1>scan,EmptySeq,SMT DEF P,ReadsAlreadyInPrefix
+<1>step. ASSUME NEW k \in 1..Len(d), P(k-1) PROVE P(k)
+    <2>. DEFINE prior == scan(k-1)
+                positions == FirstReadyPositions(d,req,prior)
+    <2>old. prior \in Seq(Keys) /\ ReadsAlreadyInPrefix(req,prior)
+        BY ONLY P(k-1) DEF prior,P
+    <2>same. CASE Len(prior)#k-1 \/ positions={}
+        BY ONLY <1>scan,<2>same,<2>old,(k \in 1..Len(d)),SMT DEF P,prior,positions,AppendFirstReadyID
+    <2>append. CASE ~(Len(prior)#k-1 \/ positions={})
+        <3>full. Len(prior)=k-1 /\ positions#{}
+            BY ONLY <2>append,SMT
+        <3>. DEFINE j == CHOOSE i \in positions : TRUE
+                    next == d[j]
+                    out == Append(prior,next)
+        <3>exists. \E i \in positions : TRUE BY ONLY <3>full,SMT
+        <3>chosen. j \in positions BY ONLY <3>exists,Zenon DEF j
+        <3>. DEFINE ready == GeneratedReadyKeys(req,Keys \ PrefixKeys(prior,Len(prior)))
+        <3>first. FirstReadyDeclaration(Len(d),d,ready,j)
+            BY ONLY <3>chosen,SMT DEF positions,FirstReadyPositions,ready
+        <3>member. next \in ready
+            BY ONLY <3>first DEF FirstReadyDeclaration,next
+        <3>facts. next \in Keys /\ req[next] \cap (Keys \ PrefixKeys(prior,Len(prior))) = {}
+            BY ONLY <3>member,SMT DEF ready,GeneratedReadyKeys
+        <3>ready. next \in Keys /\ req[next] \cap (Keys \ PrefixKeys(prior,k-1)) = {}
+            BY ONLY <3>facts,<3>full,SMT
+        <3>dependencies. req[next] \subseteq PrefixKeys(prior,k-1)
+            BY ONLY <3>ready,(req \in [Keys -> SUBSET Keys]),SMT
+        <3>shape. /\ out \in Seq(Keys) /\ DOMAIN out=1..k /\ out[k]=next
+                   /\ DOMAIN prior=1..(k-1) /\ \A t \in 1..(k-1) : out[t]=prior[t]
+            BY ONLY <2>old,<3>full,<3>ready,(k \in 1..Len(d)),AppendProperties,LenProperties,SMT DEF out
+        <3>prefixes. \A i \in 1..k : PrefixKeys(out,i-1)=PrefixKeys(prior,i-1)
+            BY ONLY <3>shape,SMT DEF PrefixKeys
+        <3>reads. ReadsAlreadyInPrefix(req,out)
+            BY ONLY <2>old,<3>dependencies,<3>shape,<3>prefixes,SMT DEF ReadsAlreadyInPrefix
+        <3>step. scan(k)=AppendFirstReadyID(d,req,prior,k)
+            BY ONLY <1>scan,(k \in 1..Len(d)),SMT DEF prior
+        <3>append. AppendFirstReadyID(d,req,prior,k)=out
+            BY ONLY <3>full,Zenon DEF positions,out,next,j,AppendFirstReadyID
+        <3>returned. scan(k)=out BY ONLY <3>step,<3>append,SMT
+        <3>. QED BY ONLY <3>returned,<3>shape,<3>reads DEF P
+    <2>. QED BY ONLY <2>same,<2>append,PTL
+<1>. DEFINE B(k) == k \in 0..Len(d) => P(k)
+<1>zero. B(0) BY ONLY <1>base DEF B
+<1>succ. ASSUME NEW k \in Nat, B(k) PROVE B(k+1)
+    <2>. SUFFICES ASSUME k+1 \in 0..Len(d) PROVE P(k+1)
+        BY DEF B
+    <2>range. /\ k+1 \in 1..Len(d) /\ k \in 0..Len(d)
+        BY ONLY <1>n,(k \in Nat),(k+1 \in 0..Len(d)),IsaM("auto")
+    <2>. QED BY <1>step,<2>range,B(k),SMT DEF B
+<1>all. \A k \in Nat : B(k)
+    BY <1>zero,<1>succ,NatInduction
+<1>. QED BY ONLY <1>all,<1>n,SMT DEF B,P,scan
 
 THEOREM ScanningReadyIDsConstructsEachStablePrefix ==
     ASSUME NEW d, NEW req \in [Keys -> SUBSET Keys], NEW order,
            InitializationOrder(Len(d),d), GeneratedDependencyOrder(Len(d),d,req,order)
     PROVE ScannedInitializerIDs(d,req,Len(d)) = order
     PROOF
-    <1>. DEFINE P(n) == ScannedInitializerIDs(d,req,n) = SubSeq(order,1,n)
-    <1>1. P(0) BY SMT DEF P,ScannedInitializerIDs,SubSeq
-    <1>2. ASSUME NEW n \in 1..Len(d), P(n-1)
-          PROVE P(n)
-        <2>. DEFINE old == ScannedInitializerIDs(d,req,n-1)
-                    ready == GeneratedReadyKeys(req,Keys \ PrefixKeys(old,n-1))
-        <2>1. ready = GeneratedReadyKeys(req,Keys \ PrefixKeys(order,n-1))
-            BY SMT DEF ready,old,P,PrefixKeys,SubSeq
-        <2>2. PICK i \in DOMAIN d : FirstReadyDeclaration(Len(d),d,ready,i) /\ d[i]=order[n]
-            BY <2>1, SMT DEF GeneratedDependencyOrder,InitializationOrder
-        <2>3. \A j \in DOMAIN d : FirstReadyDeclaration(Len(d),d,ready,j) => j=i
-            BY <2>2, SMT DEF FirstReadyDeclaration
-        <2>. QED BY <2>2,<2>3, SMT DEF P,old,ready,ScannedInitializerIDs,SubSeq,Append
-    <1>. QED BY <1>1,<1>2,FiniteIndexedPrefixProperty, SMT
-        DEF P,SubSeq,GeneratedDependencyOrder,InitializationOrder
+    <1>. DEFINE scan(k) == ScannedInitializerIDs(d,req,k)
+                P(k) == /\ scan(k) \in Seq(Keys) /\ Len(scan(k)) = k
+                        /\ \A j \in 1..k : scan(k)[j] = order[j]
+    <1>n. Len(d) \in Nat
+        BY ONLY InitializationOrder(Len(d),d) DEF InitializationOrder
+    <1>scan. /\ scan(0) = <<>>
+             /\ \A k \in 1..Len(d) : scan(k)=AppendFirstReadyID(d,req,scan(k-1),k)
+        BY ONLY <1>n,InitializerScanEquations DEF scan
+    <1>base. P(0) BY ONLY <1>scan,EmptySeq,SMT DEF P
+    <1>step. ASSUME NEW k \in 1..Len(d), P(k-1) PROVE P(k)
+        <2>. DEFINE old == scan(k-1)
+                    ready == GeneratedReadyKeys(req,Keys \ PrefixKeys(old,k-1))
+                    positions == FirstReadyPositions(d,req,old)
+        <2>old. /\ old \in Seq(Keys) /\ Len(old)=k-1 /\ \A j \in 1..(k-1) : old[j]=order[j]
+            BY ONLY P(k-1) DEF old,P
+        <2>ready. ready = GeneratedReadyKeys(req,Keys \ PrefixKeys(order,k-1))
+            BY ONLY <2>old,SMT DEF ready,PrefixKeys
+        <2>first. PICK i \in DOMAIN d : FirstReadyDeclaration(Len(d),d,ready,i) /\ d[i]=order[k]
+            BY ONLY <2>ready,(k \in 1..Len(d)),InitializationOrder(Len(d),d),
+               GeneratedDependencyOrder(Len(d),d,req,order),SMT DEF GeneratedDependencyOrder,InitializationOrder
+        <2>unique. \A j \in DOMAIN d : FirstReadyDeclaration(Len(d),d,ready,j) => j=i
+            BY ONLY <2>first,SMT DEF FirstReadyDeclaration
+        <2>positions. positions={i}
+            BY ONLY <2>first,<2>unique,<2>old,SMT DEF positions,FirstReadyPositions,ready
+        <2>choice. (CHOOSE j \in positions : TRUE)=i
+            BY ONLY <2>positions,Zenon
+        <2>returned. scan(k)=Append(old,order[k])
+            BY ONLY <1>scan,<2>first,<2>choice,<2>positions,<2>old,(k \in 1..Len(d)),SMT
+                DEF AppendFirstReadyID,old,positions
+        <2>new. order[k] \in Keys
+            BY ONLY GeneratedDependencyOrder(Len(d),d,req,order),(k \in 1..Len(d)),SMT
+                DEF GeneratedDependencyOrder,InitializationOrder
+        <2>extended. /\ scan(k) \in Seq(Keys) /\ Len(scan(k))=k /\ scan(k)[k]=order[k]
+                     /\ \A j \in 1..(k-1) : scan(k)[j]=old[j]
+            BY <2>returned,<2>old,<2>new,AppendProperties,SMT
+        <2>. QED BY ONLY <2>extended,<2>old,SMT DEF P
+    <1>. DEFINE B(k) == k \in 0..Len(d) => P(k)
+    <1>zero. B(0) BY ONLY <1>base DEF B
+    <1>succ. ASSUME NEW k \in Nat, B(k) PROVE B(k+1)
+        <2>. SUFFICES ASSUME k+1 \in 0..Len(d) PROVE P(k+1)
+            BY DEF B
+        <2>range. /\ k+1 \in 1..Len(d) /\ k \in 0..Len(d)
+            BY ONLY <1>n,(k \in Nat),(k+1 \in 0..Len(d)),IsaM("auto")
+        <2>. QED BY <1>step,<2>range,B(k),SMT DEF B
+    <1>all. \A k \in Nat : B(k)
+        BY <1>zero,<1>succ,NatInduction
+    <1>last. P(Len(d)) BY ONLY <1>all,<1>n,SMT DEF B
+    <1>. QED BY ONLY <1>last,GeneratedDependencyOrder(Len(d),d,req,order),SeqDef,LenProperties,SMT
+        DEF P,scan,GeneratedDependencyOrder,InitializationOrder
 
 RequiredDeclarationIDs(packet) ==
     [k \in Keys |-> RequiredIDs(packet,k) \cap Keys]
@@ -288,6 +418,68 @@ THEOREM SourceReadsDetermineSchedulerDependencies ==
         <2>. QED BY ONLY RequirementAndScheduleOperations,Returns(p,pkg),(p \in Inputs),(k \in Keys),
                     <2>done,SMT DEF RequirementAndScheduleOperations,ReqState,t
     <1>. QED BY <1>1, SMT DEF RequirementAndScheduleOperations,ReturnedPairsFromDeclarationScan,RequiredDeclarationIDs
+
+\* Physical part of contract 23. On normal return orderedInitializations
+\* has removed each layout ID once. The validator also rejects missing or
+\* duplicate IDs. The source/read correspondence comes independently from 24.
+ReturnedInitializerIDCoverage ==
+    \A p \in Inputs : \A packet : Returns(p,packet) =>
+        LET d == LayoutOrder(packet)
+        IN /\ InitializationOrder(Len(d),d)
+           /\ InitializationOrder(Len(d),ReturnedOrder(packet))
+
+THEOREM ReturnedInitializerIDsDetermineTheSourceReadRank ==
+    ASSUME EveryArithmeticInputCompiles, RequirementAndScheduleOperations, ReturnedInitializerIDCoverage
+    PROVE WellFoundedDeclarationDependencies
+PROOF
+<1>. SUFFICES ASSUME NEW p \in Inputs
+             PROVE /\ InitializationOrder(Len(Decls(p)),Decls(p))
+                   /\ ReadsOf(p) \in [Keys -> SUBSET Keys]
+                   /\ \E rank \in [Keys -> Nat] :
+                          \A k \in Keys : \A dep \in ReadsOf(p)[k] : rank[dep] < rank[k]
+    BY DEF WellFoundedDeclarationDependencies
+<1>packet. PICK pkg : Returns(p,pkg)
+    BY ONLY (p \in Inputs),EveryArithmeticInputCompiles,Zenon DEF EveryArithmeticInputCompiles
+<1>. DEFINE d == LayoutOrder(pkg)
+            req == RequiredDeclarationIDs(pkg)
+            order == ReturnedOrder(pkg)
+            at(k) == CHOOSE i \in 1..Len(d) : order[i]=k
+            rank == [k \in Keys |-> at(k)]
+<1>matched. /\ d=Decls(p) /\ req=ReadsOf(p) /\ order=ScannedInitializerIDs(d,req,Len(d))
+    BY ONLY (p \in Inputs),<1>packet,RequirementAndScheduleOperations,
+       SourceReadsDetermineSchedulerDependencies,SMT DEF ReturnedPairsFromDeclarationScan,d,req,order
+<1>coverage. /\ InitializationOrder(Len(d),d) /\ InitializationOrder(Len(d),order)
+    BY ONLY (p \in Inputs),<1>packet,ReturnedInitializerIDCoverage,SMT DEF ReturnedInitializerIDCoverage,d,order
+<1>typed. req \in [Keys -> SUBSET Keys]
+    BY ONLY IsaM("auto") DEF req,RequiredDeclarationIDs
+<1>prior. ReadsAlreadyInPrefix(req,order)
+    BY ONLY <1>coverage,<1>matched,<1>typed,EachInitializerAppendUsesOnlyEarlierIDs
+<1>indices. \A k \in Keys : /\ at(k) \in 1..Len(d) /\ order[at(k)]=k
+    <2>. TAKE k \in Keys
+    <2>exists. \E i \in 1..Len(d) : order[i]=k
+        BY ONLY (k \in Keys),<1>coverage,SMT DEF InitializationOrder,PrefixKeys
+    <2>. QED BY ONLY <2>exists,Zenon DEF at
+<1>type. rank \in [Keys -> Nat]
+    BY ONLY <1>indices,SMT DEF rank
+<1>decreases. \A k \in Keys : \A dep \in req[k] : rank[dep] < rank[k]
+    <2>. TAKE k \in Keys
+    <2>. TAKE dep \in req[k]
+    <2>key. dep \in Keys BY ONLY <1>typed,(k \in Keys),(dep \in req[k]),SMT
+    <2>read. dep \in PrefixKeys(order,at(k)-1)
+        BY ONLY <1>indices,<1>coverage,<1>prior,(k \in Keys),(dep \in req[k]),SMT
+           DEF InitializationOrder,ReadsAlreadyInPrefix
+    <2>index. PICK j \in 1..(at(k)-1) : order[j]=dep
+        BY ONLY <2>read,IsaM("auto") DEF PrefixKeys
+    <2>unique. j=at(dep)
+        BY ONLY <1>coverage,<1>indices,<2>key,<2>index,(k \in Keys),SMT DEF InitializationOrder
+    <2>before. at(dep)<at(k)
+        BY ONLY <2>index,<2>unique,<1>indices,(k \in Keys),SMT
+    <2>slots. /\ rank[dep]=at(dep) /\ rank[k]=at(k)
+        BY ONLY <2>key,(k \in Keys),IsaM("simp") DEF rank
+    <2>. QED BY ONLY <2>before,<2>slots,SMT
+<1>witness. \E r \in [Keys -> Nat] : \A k \in Keys : \A dep \in req[k] : r[dep]<r[k]
+    BY ONLY <1>decreases,<1>type,Zenon
+<1>. QED BY ONLY <1>matched,<1>coverage,<1>typed,<1>witness,SMT
 
 THEOREM ReconstructedPairOrderSuppliesInitialization ==
     ASSUME WellFoundedDeclarationDependencies, ReturnedPairsFromDeclarationScan

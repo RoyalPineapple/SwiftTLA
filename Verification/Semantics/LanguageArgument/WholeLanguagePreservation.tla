@@ -618,7 +618,7 @@ WholeLanguageOperationBindings ==
     /\ Expr!ConstructorExecutionBindings
     /\ Expr!ExecutionReportsRespectMode
     /\ OperandBindings
-    /\ Init!WellFoundedDeclarationDependencies
+    /\ Init!ReturnedInitializerIDCoverage
     /\ Init!RequirementAndScheduleOperations
     /\ Init!TerminalReturnOperations
     /\ ArithmeticEntriesOnTheSameReturn
@@ -664,8 +664,20 @@ PROOF
     BY <1>operands, ReachedActionOperandsAndChildrenDetermineTheActualNode
 <1>compileInit. Init!EveryArithmeticInputCompiles
     BY SMT DEF Init!EveryArithmeticInputCompiles, CompilationIsTotal, ArithmeticDomainMatchesAcceptance
+<1>rank. Init!WellFoundedDeclarationDependencies
+    <2>requirements. Init!RequirementAndScheduleOperations
+        BY ONLY WholeLanguageLocalBindings DEF WholeLanguageLocalBindings, WholeLanguageOperationBindings
+    <2>coverage. Init!ReturnedInitializerIDCoverage
+        BY ONLY WholeLanguageLocalBindings DEF WholeLanguageLocalBindings, WholeLanguageOperationBindings
+    <2>. QED BY ONLY InitializerAbsenceIsOutsideTheDeclaredKeys,
+        <1>compileInit,<2>requirements,<2>coverage,Init!ReturnedInitializerIDsDetermineTheSourceReadRank
 <1>init. Init!ArithmeticInitializationPreserved
-    BY InitializerAbsenceIsOutsideTheDeclaredKeys, <1>compileInit, <1>slots, Init!CompilerStepsPreserveCompleteArithmeticInitialization
+    <2>operations. /\ Init!RequirementAndScheduleOperations
+                   /\ Init!TerminalBranchesImplementSelection
+                   /\ Init!TerminalReturnOperations
+        BY ONLY WholeLanguageLocalBindings DEF WholeLanguageLocalBindings, WholeLanguageOperationBindings
+    <2>. QED BY ONLY InitializerAbsenceIsOutsideTheDeclaredKeys,
+        <1>compileInit,<1>rank,<1>slots,<2>operations,Init!CompilerStepsPreserveCompleteArithmeticInitialization
 <1>entry. Machine!InitialObservationHandoff
     BY <1>init, InitializerRoutesSupplyTheActualMachineEntry
 <1>machine. Machine!CompleteActionAndControlPreservation
