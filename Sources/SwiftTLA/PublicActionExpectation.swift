@@ -105,6 +105,10 @@ public struct PublicActionExpectation<State: Hashable & Sendable, Action: Sendab
 }
 
 extension TLASpec {
+    package mutating func register(publicAction: any PublicActionDeclaration) {
+        publicActionDeclarations.append((publicAction.reference, publicAction))
+    }
+
     /// Bind the generated scenario to the declarations selected by the authored builder.
     @_documentation(visibility: internal)
     public func _publicActions<S, A>(for scenario: String, names: [String],
@@ -112,7 +116,7 @@ extension TLASpec {
         guard let selection = validationScenarios.first(where: { $0.name == scenario })?.publicActionSelections,
               selection.map(\.name) == names else { throw ExplorationError.configurationMismatch }
         return try selection.map { id in
-            guard let action = publicActionDeclarations.first(where: { $0.reference == id }) as? PublicActionExpectation<S, A>
+            guard let action = publicActionDeclarations.first(where: { $0.reference == id })?.declaration as? PublicActionExpectation<S, A>
             else { throw ExplorationError.configurationMismatch }
             return action
         }

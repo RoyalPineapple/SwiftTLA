@@ -1,8 +1,31 @@
 import Foundation
+import os
 import Testing
 import SwiftTLA
+import SwiftTLAMacros
 
 struct PublicActionExpectationTests {
+    @Test("a returned builder keeps the registered identity of its selected interaction")
+    func returnedBuilderOwnsTheSelectedReference() throws {
+        struct CapturedCheck: PublicActionDeclaration {
+            let storage: OSAllocatedUnfairLock<PropertyReference>
+            var reference: PropertyReference { storage.withLock { $0 } }
+        }
+        let original = PublicActionExpectation<Int, Int>("first", sending: 1, from: 0, toProduce: 1)
+        let replacement = PublicActionExpectation<Int, Int>("second", sending: 2, from: 0, toProduce: 2)
+        let captured = CapturedCheck(storage: .init(initialState: original.reference))
+        let spec = #spec("CapturedCheck") { scope in
+            let count = scope.sharedVar(initial: 0)
+            SwiftTLA.Action("stay") { count.becomes(0) }
+            captured
+            Validation("Selected") {}.checking(only: [captured])
+        }
+        try #require((try? spec.compile())?.semantics.behavior.validationScenarios.map(\.publicActionNames) == [["first"]])
+        captured.storage.withLock { $0 = replacement.reference }
+        let after = try spec.compile()
+        #expect(after.semantics.behavior.validationScenarios.map(\.publicActionNames) == [["first"]])
+    }
+
     @Test("an enabled wrong tick and a disabled tick each fail their interaction while the range holds")
     func clockMutations() throws {
         let url = packageRoot().appendingPathComponent("Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift")

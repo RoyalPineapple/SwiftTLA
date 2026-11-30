@@ -63,7 +63,7 @@ extension TLASpec {
       } else if let step = comp as? AtomicStep {
         sourceAtomicSteps.append(step)
       } else if let action = comp as? any PublicActionDeclaration {
-        publicActionDeclarations.append(action)
+        register(publicAction: action)
       } else if let scenario = comp as? ValidationDeclaration {
         validationScenarios.append(scenario)
       } else if let profile = comp as? FairnessProfileDecl {

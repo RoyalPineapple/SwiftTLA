@@ -44,7 +44,7 @@ extension ParserSession {
             } else if case .expr(let expression) = statement.item,
                       let reference = expression.as(DeclReferenceExprSyntax.self),
                       let action = specBindings.publicActions[reference.baseName.sourceIdentifierName] {
-                components.publicActionDeclarations.append(action)
+                components.register(publicAction: action)
             } else if case .expr(let expression) = statement.item,
                       let reference = expression.as(DeclReferenceExprSyntax.self),
                       let property = specBindings.properties[reference.baseName.sourceIdentifierName] {

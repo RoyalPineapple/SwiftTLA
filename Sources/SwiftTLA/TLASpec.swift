@@ -286,7 +286,7 @@ public struct TLASpec: Sendable {
   package var constants: [ConstantDecl]
   package var parameters: [ModelParameterDeclaration] = []
   package var checkingRegisters: [CheckingRegisterDeclaration] = []
-  package var publicActionDeclarations: [any PublicActionDeclaration] = []
+  package var publicActionDeclarations: [(reference: PropertyReference, declaration: any PublicActionDeclaration)] = []
   package var validationScenarios: [ValidationDeclaration] = []
   package var fairnessProfiles: [FairnessProfileDecl] = []
   /// Parameters supplied by a named TLA+ `INSTANCE … WITH` declaration.
