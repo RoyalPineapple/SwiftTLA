@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import Testing
 import SwiftParser
 import SwiftSyntax
@@ -277,13 +278,13 @@ struct SpecificationSourceAuthorityTests {
     func qualifiedInheritancePreservesTypes(_ qualified: String, _ unqualified: String) throws {
         let model = try declaration("enum Key: \(qualified) { case first }")
         let plain = try declaration("enum Key: \(unqualified) { case first }")
-        let qualifiedEnums = try TLASpecVerifier.collectEnumVariables(from: model.memberBlock.members)
-        let plainEnums = try TLASpecVerifier.collectEnumVariables(from: plain.memberBlock.members)
+        let qualifiedEnums = try SourceDeclarationTypes.collectEnumVariables(from: model.memberBlock.members)
+        let plainEnums = try SourceDeclarationTypes.collectEnumVariables(from: plain.memberBlock.members)
         let qualifiedType = try #require(qualifiedEnums.first)
         let plainType = try #require(plainEnums.first)
         #expect(qualifiedType.cases.map(\.value) == plainType.cases.map(\.value))
-        let qualifiedMetadata = try TLASpecVerifier.sourceTypes(in: model.memberBlock.members, enums: qualifiedEnums)
-        let plainMetadata = try TLASpecVerifier.sourceTypes(in: plain.memberBlock.members, enums: plainEnums)
+        let qualifiedMetadata = try SourceDeclarationTypes.metadata(in: model.memberBlock.members, enums: qualifiedEnums)
+        let plainMetadata = try SourceDeclarationTypes.metadata(in: plain.memberBlock.members, enums: plainEnums)
         #expect(qualifiedMetadata.enums.filter(\.isFiniteDomain).map(\.finiteValues) == plainMetadata.enums.filter(\.isFiniteDomain).map(\.finiteValues))
     }
 
@@ -292,7 +293,7 @@ struct SpecificationSourceAuthorityTests {
     ])
     func unrelatedInheritanceIsNotModelMetadata(_ inheritance: String) throws {
         let model = try declaration("enum Key: \(inheritance) { case first }")
-        #expect(try TLASpecVerifier.collectEnumVariables(from: model.memberBlock.members).isEmpty)
+        #expect(try SourceDeclarationTypes.collectEnumVariables(from: model.memberBlock.members).isEmpty)
     }
 
     @Test("Duplicate type names are rejected before constructing nominal metadata", arguments: [
@@ -303,9 +304,9 @@ struct SpecificationSourceAuthorityTests {
     ])
     func duplicateTypeNamesAreDiagnosed(_ source: String) throws {
         let model = try declaration(source)
-        let enums = try TLASpecVerifier.collectEnumVariables(from: model.memberBlock.members)
+        let enums = try SourceDeclarationTypes.collectEnumVariables(from: model.memberBlock.members)
         #expect(throws: ModelMacroError.duplicateTypeDeclaration(typeName: "Key")) {
-            _ = try TLASpecVerifier.sourceTypes(in: model.memberBlock.members, enums: enums)
+            _ = try SourceDeclarationTypes.metadata(in: model.memberBlock.members, enums: enums)
         }
     }
 
@@ -317,7 +318,7 @@ struct SpecificationSourceAuthorityTests {
     func duplicateEnumCasesAreDiagnosed(_ rawType: String, _ cases: String, _ error: ModelMacroError) throws {
         let model = try declaration("enum Key: \(rawType), TLAValueType { \(cases) }")
         #expect(throws: error) {
-            _ = try TLASpecVerifier.collectEnumVariables(from: model.memberBlock.members)
+            _ = try SourceDeclarationTypes.collectEnumVariables(from: model.memberBlock.members)
         }
     }
 
@@ -325,10 +326,10 @@ struct SpecificationSourceAuthorityTests {
     func rejectsAmbiguousOptionalEncoding() throws {
         let cases = #"case empty = "none", alice"#
         let plain = try declaration("enum Rider: String, CaseIterable { \(cases) }")
-        #expect(try TLASpecVerifier.collectEnumVariables(from: plain.memberBlock.members).count == 1)
+        #expect(try SourceDeclarationTypes.collectEnumVariables(from: plain.memberBlock.members).count == 1)
         let optional = try declaration("enum Rider: String, NoneEncodedOptionalElement { \(cases) }")
         #expect(throws: CompiledValueType.diagnostic("types.Rider", "the formal string \"none\" is reserved for nil")) {
-            _ = try TLASpecVerifier.collectEnumVariables(from: optional.memberBlock.members)
+            _ = try SourceDeclarationTypes.collectEnumVariables(from: optional.memberBlock.members)
         }
     }
 
@@ -400,7 +401,7 @@ struct SpecificationSourceAuthorityTests {
                 }
             }
             """)
-            let enums = try TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members)
+            let enums = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
             let domain = try #require(enums.first?.finiteValues)
             #expect(domain.count == count)
             #expect(enums.first?.cases.map(\.name) == ["first", "second"])
@@ -426,7 +427,7 @@ struct SpecificationSourceAuthorityTests {
             }
             """)
             #expect(throws: ModelMacroError.dynamicFiniteDomain(typeName: "Phase")) {
-                _ = try TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members)
+                _ = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
             }
         }
     }
@@ -441,7 +442,7 @@ struct SpecificationSourceAuthorityTests {
                 static let finiteValues: [Self] = [.second]
             }
             """)
-            let info = try #require(TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members).first)
+            let info = try #require(SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members).first)
             #expect(info.cases.map(\.value) == [.constant("k1"), .constant("k2")])
             #expect(info.finiteValues == [.constant("k2")])
         }
@@ -451,14 +452,14 @@ struct SpecificationSourceAuthorityTests {
             var tlaValue: TLAValue { .string(rawValue) }
         }
         """)
-        #expect(try TLASpecVerifier.collectEnumVariables(from: strings.memberBlock.members).first?.cases.first?.value == .string("k1"))
+        #expect(try SourceDeclarationTypes.collectEnumVariables(from: strings.memberBlock.members).first?.cases.first?.value == .string("k1"))
         let integers = try declaration("""
         enum Key: Int, TLAValueType {
             case first = 4
             var tlaValue: TLAValue { .int(rawValue) }
         }
         """)
-        #expect(try TLASpecVerifier.collectEnumVariables(from: integers.memberBlock.members).first?.cases.first?.value == .int(4))
+        #expect(try SourceDeclarationTypes.collectEnumVariables(from: integers.memberBlock.members).first?.cases.first?.value == .int(4))
     }
 
     @Test("Integer enum raw values preserve signed and radix literals")
@@ -470,7 +471,7 @@ struct SpecificationSourceAuthorityTests {
             case minimum = -9223372036854775808
         }
         """)
-        let info = try #require(TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members).first)
+        let info = try #require(SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members).first)
         #expect(info.cases.map(\.value) == [.int(-16), .int(-15), .int(10), .int(15), .int(Int.min)])
     }
 
@@ -478,12 +479,12 @@ struct SpecificationSourceAuthorityTests {
     func maximumIntegerEnumCasesAreAdmitted() throws {
         for cases in ["case maximum = 9223372036854775807", "case previous = 9223372036854775806, maximum"] {
             let declaration = try declaration("enum Limit: Int, TLAValueType { \(cases) }")
-            let info = try #require(TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members).first)
+            let info = try #require(SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members).first)
             #expect(info.cases.last?.value == .int(Int.max))
         }
         let declaration = try declaration("enum Limit: Int, TLAValueType { case maximum = 9223372036854775807, overflow }")
         #expect(throws: ModelMacroError.invalidEnumRawValue(typeName: "Limit", caseName: "overflow")) {
-            _ = try TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members)
+            _ = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
         }
     }
 
@@ -495,7 +496,7 @@ struct SpecificationSourceAuthorityTests {
             static let finiteValues: [Self] = [Self.`repeat`]
         }
         """)
-        let info = try #require(TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members).first)
+        let info = try #require(SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members).first)
         #expect(info.cases.map(\.name) == ["repeat", "normal"])
         #expect(info.cases.map(\.value) == [.string("repeat"), .string("normal")])
         #expect(info.finiteValues == [.string("repeat")])
@@ -518,7 +519,7 @@ struct SpecificationSourceAuthorityTests {
             }
             """)
             #expect(throws: ModelMacroError.unsupportedEnumEncoding(typeName: "Key")) {
-                _ = try TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members)
+                _ = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
             }
         }
     }
@@ -536,7 +537,7 @@ struct SpecificationSourceAuthorityTests {
             }
         }
         """)
-        let info = try #require(TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members).first)
+        let info = try #require(SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members).first)
         #expect(info.cases.map(\.value) == [.constant("d1"), .constant("d2"), .string("d1_OF_DATUM")])
     }
 
@@ -558,7 +559,7 @@ struct SpecificationSourceAuthorityTests {
         }
         """)
         #expect(throws: ModelMacroError.unsupportedEnumEncoding(typeName: "Datum")) {
-            _ = try TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members)
+            _ = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
         }
     }
 

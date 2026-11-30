@@ -55,13 +55,10 @@ let package = Package(
         ], path: "Sources/SwiftTLAPlugin", exclude: [
             "DirectCopyParserSyntax.swift",
             "ModelMacro+Conformance.swift",
-            "ModelMacro+SourceTypes.swift",
             "ModelMacro.swift",
             "OrderedIntSourceSyntaxCheck.swift",
             "Plugin.swift",
             "RecordValueMacro.swift",
-            "SourceIntegerLiteral.swift",
-            "SourceTypes.swift",
             "SpecExpressionMacro.swift",
             "SpecParser+Algorithm.swift",
             "SpecParser+Checking.swift",

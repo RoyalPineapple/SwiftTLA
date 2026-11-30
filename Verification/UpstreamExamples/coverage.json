@@ -7186,7 +7186,7 @@
         "requiredChange": "Retain ordered typed OneOf alternatives through resolved types, projections, constructors, hashing, ordering, and formal emission. Use typed native conversions, not a TLAValue round trip. Then replace the operation-log schema with an ordinary Swift record and array, preserving upstream op/key/value fields, enum/model-value identities, and all transitions. Validate generated read/write operation records and strict boundary conversion before claiming schema removal.",
         "evidence": [
           "Sources/UpstreamParity/CanonicalCorpus/KVsnap.swift",
-          "Sources/SwiftTLAPlugin/SourceTypes.swift",
+          "Sources/SwiftTLACompilerSupport/SourceTypes.swift",
           "Sources/SwiftTLA/CompiledValueType.swift",
           "Sources/SwiftTLAPlugin/NativeTypeDeclarations.swift",
           "Sources/SwiftTLAPlugin/NativeSwiftEmitter.swift",

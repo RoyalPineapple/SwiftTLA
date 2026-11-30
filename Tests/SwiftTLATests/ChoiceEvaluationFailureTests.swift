@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import Foundation
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
@@ -642,8 +643,8 @@ struct ChoiceEvaluationFailureTests {
         let found = try TLASpecVerifier.findSpec(in: variant.memberBlock.members, defaultName: variant.name.text)
         let literal = try #require(found)
         let members = variant.memberBlock.members
-        let enums = try TLASpecVerifier.collectEnumVariables(from: members)
-        let parser = ParserSession(sourceTypes: try TLASpecVerifier.sourceTypes(in: members, enums: enums))
+        let enums = try SourceDeclarationTypes.collectEnumVariables(from: members)
+        let parser = ParserSession(sourceTypes: try SourceDeclarationTypes.metadata(in: members, enums: enums))
         parser.sourceModelTypeName = variant.name.text
         let spec = parser.parseSpecClosure(named: literal.name, literal.closure)
         let (compilation, receipts) = try spec.compileRetainingAtomicBranchContinuations()

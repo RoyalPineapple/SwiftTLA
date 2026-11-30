@@ -710,8 +710,8 @@ struct GeneratedAtomicUpdateProofTests {
         let members = declaration.memberBlock.members
         let source = try TLASpecVerifier.findSpec(in: members, defaultName: modelName)
         let literal = try #require(source)
-        let enums = try TLASpecVerifier.collectEnumVariables(from: members)
-        let parser = ParserSession(sourceTypes: try TLASpecVerifier.sourceTypes(in: members, enums: enums))
+        let enums = try SourceDeclarationTypes.collectEnumVariables(from: members)
+        let parser = ParserSession(sourceTypes: try SourceDeclarationTypes.metadata(in: members, enums: enums))
         parser.sourceModelTypeName = modelName
         return parser.parseSpecClosure(named: literal.name, literal.closure)
     }

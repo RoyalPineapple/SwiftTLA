@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import Foundation
 import Testing
 @testable import UpstreamParity
@@ -227,6 +228,65 @@ struct NativeCodeGenerationTests {
         #expect(throws: EvalError.noMatchingCase) {
             try view.operation.apply(to: &invalid, operandCount: 1)
         }
+    }
+
+    @Test("The evaluated model uses the complete enum declaration for both compiler outputs")
+    func resolvesEvaluatedNumericEnumDeclaration() throws {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("EvaluatedNumericEnumProjectionFixture.swift")
+        let name = String(describing: EvaluatedNumericEnumProjectionFixture.self)
+        let source = try String(contentsOf: fixture, encoding: .utf8)
+        let authored = try AuthoredCopySyntax.select(source: source, modelName: name)
+        let specification = EvaluatedNumericEnumProjectionFixture.spec
+        let (compilation, _) = try specification.compileRetainingSequentialControl(
+            retainingSequentialAssignmentTargets: true)
+        let inputs = try authored.resolvedInputs(for: compilation)
+        let program = try CompiledProgram(inputs: inputs)
+        #expect(program.enums.cases["Number"]?.map(\.value) == [.integer(1), .integer(7)])
+        let number = try #require(program.layout.variables.first { $0.declaration.name == "number" })
+        #expect(program.variableTypes[number.id] == .named("Number"))
+        let action = try #require(program.behavior.actions.first)
+        let definitions = try #require(program.verifiedDefinitions[action.id])
+        let first = try #require(definitions.first)
+        let second = try #require(definitions.dropFirst().first)
+        let convertedRead = try #require(second.value.children.first)
+        #expect(convertedRead.operation == .convert)
+        #expect(program.integerReadComputation(convertedRead)?.operation == .boundValue(first.binder))
+
+        // The earlier binding and the entry field both encode Number.one.
+        // A valid value conversion must still read the right declaration.
+        let entryRead = CompiledExpression(operation: .stateVariable(number.id),
+            resultType: convertedRead.computationType, children: [])
+        let staleRead = CompiledExpression(operation: convertedRead.operation,
+            resultType: convertedRead.resultType, children: [entryRead])
+        #expect(program.integerReadComputation(staleRead)?.operation == .stateVariable(number.id))
+        let stale = action.map { expression in
+            guard expression.hasSameOccurrence(as: second.value) else { return expression }
+            return .init(operation: expression.operation, resultType: expression.resultType,
+                children: [staleRead] + Array(expression.children.dropFirst()))
+        }
+        let original = try #require(inputs.semantics.behavior.actions.first { $0.id == action.id })
+        #expect(throws: CompilationDiagnostic.self) {
+            try StraightLineAssignmentCheck.verifyResolved(original, resolved: stale,
+                variableTypes: inputs.variableTypes, resolvedVariableTypes: program.variableTypes,
+                resolvedBindingTypes: program.bindingTypes, projectedProgram: program)
+        }
+
+        let artifacts = try SwiftNativeCompiler.artifacts(for: .init(typeName: name, program: program))
+        let visitor = try #require(artifacts.swiftMembers.first {
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(action.id.ordinal)"
+        })
+        #expect(visitor.description.contains("case .`seven`: return 7"))
+        let binder = try #require(program.binderNames[first.binder])
+        #expect(artifacts.tla.evaluationFailureDeclarations.contains {
+            $0.hasPrefix("__SwiftTLAOverflowBefore") && $0.contains(binder)
+        })
+        Attachment.record(Array(source.utf8), named: "\(name).swift")
+        Attachment.record(Array(artifacts.tla.renderedModuleSource.utf8), named: "\(name).tla")
+        let cfg = try artifacts.tla.configuration.render(usesSymmetryReduction: false)
+        Attachment.record(Array(cfg.utf8), named: "\(name).cfg")
+        let members = artifacts.swiftMembers.map(\.trimmedDescription).joined(separator: "\n\n")
+        Attachment.record(Array(members.utf8), named: "\(name)NativeMembers.swift")
     }
 
     @Test("Implicit representation changes are explicit typed conversion nodes")
@@ -918,7 +978,7 @@ extension NativeCodeGenerationTests {
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         let model = try TLASpecVerifier.parseAndVerify(declaration)
         let sourceSpec = try #require(try TLASpecVerifier.findSpec(in: declaration.memberBlock.members))
-        let enums = try TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members)
+        let enums = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
         let compilation = try SpecParser.parseSpecClosure(
             named: sourceSpec.name, sourceSpec.closure, sourceTypes: .init(enums: enums)).compile()
         #expect(model.program.identity == compilation.identity)

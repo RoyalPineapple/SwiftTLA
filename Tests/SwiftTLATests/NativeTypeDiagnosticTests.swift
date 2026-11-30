@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxBuilder
@@ -485,7 +486,7 @@ import Testing
         }
         """)
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let metadata = try TLASpecVerifier.sourceTypes(in: model.memberBlock.members, enums: [])
+        let metadata = try SourceDeclarationTypes.metadata(in: model.memberBlock.members, enums: [])
         let resolver = SourceTypeResolver(metadata: metadata)
         #expect(try resolver.resolve("Count") == .int)
         #expect(try resolver.resolve("`Count`") == .int)

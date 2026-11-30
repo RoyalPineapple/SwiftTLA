@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import Testing
 import Foundation
 import SwiftTLAMacros

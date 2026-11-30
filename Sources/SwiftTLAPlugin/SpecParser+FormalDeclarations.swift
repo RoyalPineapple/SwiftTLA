@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLACompilerSupport
 import SwiftSyntax
 
 extension ParserSession {

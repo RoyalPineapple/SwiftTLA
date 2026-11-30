@@ -1,30 +1,15 @@
-import SwiftTLACompilerSupport
 import SwiftTLA
 import SwiftSyntax
 import SwiftParser
 import Foundation
 
-extension CompiledValueType {
-    var selectedElement: Self? {
-        switch self {
-        case .set(let element), .array(let element), .dictionary(_, let element): return element
-        default: return nil
-        }
-    }
-
-    var enumerationType: String? {
-        guard case .named(let type) = self else { return nil }
-        return type
-    }
-}
-
 /// One enum declaration shared by source parsing and type resolution.
 package struct SourceEnum: Sendable {
-    let typeName: String
-    let cases: [(name: String, value: TLAValue)]
-    let finiteValues: [TLAValue]
-    let isFiniteDomain: Bool
-    let supportsOptional: Bool
+    package let typeName: String
+    package let cases: [(name: String, value: TLAValue)]
+    package let finiteValues: [TLAValue]
+    package let isFiniteDomain: Bool
+    package let supportsOptional: Bool
 
     package init(typeName: String, cases: [(name: String, value: TLAValue)] = [],
                  finiteValues: [TLAValue]? = nil, isFiniteDomain: Bool = false, supportsOptional: Bool = false) {
@@ -35,7 +20,7 @@ package struct SourceEnum: Sendable {
         self.supportsOptional = supportsOptional
     }
 
-    var stringRawValues: [(TLAValue, String)]? {
+    package var stringRawValues: [(TLAValue, String)]? {
         var result: [(TLAValue, String)] = []
         for entry in cases {
             switch entry.value {
@@ -46,7 +31,7 @@ package struct SourceEnum: Sendable {
         return result.isEmpty ? nil : result
     }
 
-    func value(named name: String) -> TLAValue? {
+    package func value(named name: String) -> TLAValue? {
         cases.first { $0.name == name }?.value
     }
 }
@@ -71,14 +56,14 @@ private struct ResolvedSourceType {
 }
 
 /// Resolves each source spelling and its dependencies once within an expansion stage.
-final class SourceTypeResolver {
-    let enums: CompiledEnums
+package final class SourceTypeResolver {
+    package let enums: CompiledEnums
     private var namedDomains: [String: Set<CompiledValue>] { enums.domains }
     private let metadata: SourceTypeMetadata
     private let nominalNames: [String: [String]]
     private var types: [String: ResolvedSourceType] = [:]
 
-    init(metadata: SourceTypeMetadata = .init()) {
+    package init(metadata: SourceTypeMetadata = .init()) {
         var cases: [String: [(name: String, value: CompiledValue)]] = [:]
         for declaration in metadata.enums {
             let members = declaration.cases.map { (name: $0.name, value: CompiledValue(formal: $0.value)) }
@@ -98,7 +83,7 @@ final class SourceTypeResolver {
         self.nominalNames = nominalNames
     }
 
-    static func qualifiedName(of declaration: StructDeclSyntax) -> String {
+    package static func qualifiedName(of declaration: StructDeclSyntax) -> String {
         var names = [declaration.name.text]
         var ancestor = declaration.parent
         while let node = ancestor {
@@ -109,11 +94,11 @@ final class SourceTypeResolver {
         return names.reversed().joined(separator: ".")
     }
 
-    func resolve(_ source: String) throws -> CompiledValueType {
+    package func resolve(_ source: String) throws -> CompiledValueType {
         try resolveType(source).type
     }
 
-    func normalizedStateType(_ spelling: String?, resolved: CompiledValueType?)
+    package func normalizedStateType(_ spelling: String?, resolved: CompiledValueType?)
         -> (spelling: String?, resolved: CompiledValueType?) {
         guard let resolved else { return (spelling, nil) }
         let primitives: [CompiledValueType] = [.int, .bool, .string]
@@ -126,11 +111,11 @@ final class SourceTypeResolver {
         return (spelling, needsWitness ? resolved : nil)
     }
 
-    func formalShape(for source: String) throws -> FormalValueShape {
+    package func formalShape(for source: String) throws -> FormalValueShape {
         try resolveType(source).view
     }
 
-    func resolve(_ type: TypeSyntax) throws -> CompiledValueType {
+    package func resolve(_ type: TypeSyntax) throws -> CompiledValueType {
         guard !type.hasError else {
             throw located(CompiledValueType.diagnostic("type",
                 "invalid Swift type syntax: \(type.trimmedDescription)"), at: type)
@@ -381,7 +366,7 @@ final class SourceTypeResolver {
 }
 
 extension SourceTypeResolver {
-    func resolve(in compilation: CompiledSpecification) throws -> CompiledTypeInputs {
+    package func resolve(in compilation: CompiledSpecification) throws -> CompiledTypeInputs {
         let namedDomains = self.namedDomains
         let formalNames = Dictionary(uniqueKeysWithValues: namedDomains.keys.map {
             ($0, TokenSyntax.identifier($0).sourceIdentifierName)
@@ -389,5 +374,14 @@ extension SourceTypeResolver {
         return try CompiledTypeInputs(compilation: compilation,
             types: CompiledTypeContext(enums: enums, formalNames: formalNames),
             resolveSourceType: resolve)
+    }
+}
+
+extension StructDeclSyntax {
+    package var hasTLATupleAttribute: Bool {
+        attributes.contains { attribute in
+            guard let name = attribute.as(AttributeSyntax.self)?.attributeName.trimmedDescription else { return false }
+            return name == "TLATuple" || name == "SwiftTLAMacros.TLATuple"
+        }
     }
 }

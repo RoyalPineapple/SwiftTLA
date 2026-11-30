@@ -551,7 +551,7 @@ The registered-Algorithm source-use argument above discharges the decoding premi
 
 The owners are [source inference](../../Sources/SwiftTLAPlugin/SpecParser+SpecBuilder.swift),
 [scoped declarations](../../Sources/SwiftTLAPlugin/SpecParser+Algorithm.swift),
-[source types](../../Sources/SwiftTLAPlugin/SourceTypes.swift), [the macro entry point](../../Sources/SwiftTLAPlugin/ModelMacro.swift),
+[source types](../../Sources/SwiftTLACompilerSupport/SourceTypes.swift), [the macro entry point](../../Sources/SwiftTLAPlugin/ModelMacro.swift),
 [algorithm lowering](../../Sources/SwiftTLA/AlgorithmLowering.swift), [layout](../../Sources/SwiftTLA/CompiledLayout.swift)
 and [type inputs](../../Sources/SwiftTLA/CompiledTypeInputs.swift).
 

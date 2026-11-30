@@ -64,11 +64,8 @@ package enum ArithmeticAssignmentEvidence {
         else { throw invalid }
         let (compilation, sequential) = try spec.compileRetainingSequentialControl(
             retainingSequentialAssignmentTargets: true)
-        let inputs = try CompiledTypeInputs(compilation: compilation,
-            types: CompiledTypeContext(enums: .init(), formalNames: [:])) { spelling in
-                guard ["Int", "Swift.Int"].contains(spelling) else { throw invalid }
-                return .int
-            }
+        let selection = try AuthoredCopySyntax.select(source: authored, modelName: modelName)
+        let inputs = try selection.resolvedInputs(for: compilation)
         let program = try CompiledProgram(inputs: inputs)
         let bundle = rendered.tlaBundle
         let direct = try program.renderModule()
@@ -81,7 +78,6 @@ package enum ArithmeticAssignmentEvidence {
               config.utf8.elementsEqual(try direct.configuration.render(usesSymmetryReduction: false).utf8)
         else { throw invalid }
 
-        let selection = try AuthoredCopySyntax.select(source: authored, modelName: modelName)
         let source = try AuthoredCopySyntax.arithmeticProofInput(selection, spec: spec,
             renderedModule: bundle.root.name, sourceAction: sourceAction, sequential: sequential)
         guard let output = try OrderedRHSTLAProof.render(rendered, program: program, source: source,

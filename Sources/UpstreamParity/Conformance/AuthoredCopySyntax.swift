@@ -16,6 +16,11 @@ enum AuthoredCopySyntax {
         fileprivate let registration: TokenSyntax
         fileprivate let hasExplicitCapture: Bool
         let hasPlainBehavior: Bool
+
+        func resolvedInputs(for compilation: CompiledSpecification) throws -> CompiledTypeInputs {
+            let metadata = try SourceDeclarationTypes.metadata(in: members)
+            return try SourceTypeResolver(metadata: metadata).resolve(in: compilation)
+        }
     }
 
     private struct Label: Hashable {

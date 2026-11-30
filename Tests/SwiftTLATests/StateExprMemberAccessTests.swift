@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import Foundation
 import Testing
 @testable import SwiftTLAPlugin
@@ -32,7 +33,7 @@ import SwiftTLAMacros
             .deletingLastPathComponent().appendingPathComponent("GeneratedSwiftRecordFixtures.swift"), encoding: .utf8))
         let model = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "GeneratedSwiftRecord" })
-        let metadata = try TLASpecVerifier.sourceTypes(in: model.memberBlock.members, enums: [])
+        let metadata = try SourceDeclarationTypes.metadata(in: model.memberBlock.members, enums: [])
         let member: String
         switch kind {
         case "wrappedRecord": member = "Expr(Packet(count: 7, ready: false)).count"

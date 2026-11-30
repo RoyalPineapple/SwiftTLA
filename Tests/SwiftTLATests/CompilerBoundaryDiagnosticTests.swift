@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import Foundation
 import Testing
 import SwiftParser
@@ -109,7 +110,7 @@ struct CompilerBoundaryDiagnosticTests {
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
 
         do {
-            _ = try TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members)
+            _ = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
             Issue.record("Expected an explicit unsupported enum raw value to fail.")
         } catch let error as ModelMacroError {
             #expect(error == .invalidEnumRawValue(typeName: "Phase", caseName: "waiting"))

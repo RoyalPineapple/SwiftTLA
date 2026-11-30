@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 @testable import SwiftTLAPlugin
 import SwiftParser
 import SwiftSyntax

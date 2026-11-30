@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLAPlugin
 @testable import SwiftTLANativeCompiler
@@ -1681,7 +1682,7 @@ import SwiftTLAMacros
             }
         }
         """#).statements.first?.item.as(StructDeclSyntax.self))
-        let enums = try TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members)
+        let enums = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
         let closure = try parseSpecTestClosure(source)
         let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: enums))
 

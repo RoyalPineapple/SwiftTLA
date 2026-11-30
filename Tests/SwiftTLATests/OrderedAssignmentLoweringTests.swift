@@ -605,7 +605,7 @@ struct OrderedAssignmentLoweringTests {
         }.first { $0.name.text == "GeneratedAlgorithmMachine" })
         let fixtureSource = try #require(try TLASpecVerifier.findSpec(in: fixture.memberBlock.members,
             defaultName: "GeneratedAlgorithmMachine"))
-        let fixtureEnums = try TLASpecVerifier.collectEnumVariables(from: fixture.memberBlock.members)
+        let fixtureEnums = try SourceDeclarationTypes.collectEnumVariables(from: fixture.memberBlock.members)
         for escaped in ["", "Algorithm", "Do", "Invariant", "sharedVar", "Assign"] {
             let fixtureText = escaped.isEmpty ? fixtureSource.closure.description
                 : fixtureSource.closure.description.replacingOccurrences(of: "\(escaped)(", with: "`\(escaped)`(")

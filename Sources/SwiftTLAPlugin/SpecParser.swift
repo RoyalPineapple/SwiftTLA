@@ -3552,3 +3552,17 @@ extension SourceParseDiagnostic {
     }
 
 }
+
+extension CompiledValueType {
+    var selectedElement: Self? {
+        switch self {
+        case .set(let element), .array(let element), .dictionary(_, let element): return element
+        default: return nil
+        }
+    }
+
+    var enumerationType: String? {
+        guard case .named(let type) = self else { return nil }
+        return type
+    }
+}

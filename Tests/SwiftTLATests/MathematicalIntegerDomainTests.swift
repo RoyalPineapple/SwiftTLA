@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import Foundation
 import Testing
 @testable import SwiftTLA

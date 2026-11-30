@@ -107,13 +107,12 @@ package enum InitialFailureEvidence {
         guard failures.count == 1 else { throw InitialFailureEvidenceError.unsupportedNativeOutcome }
         let source = CheckedAdditionPrefixInitialModel.spec
         let (compilation, sequentialControl) = try source.compileRetainingSequentialControl(retainingScalarCopyRoutes: true)
-        let typeInputs = try CompiledTypeInputs(compilation: compilation,
-            types: CompiledTypeContext(enums: .init(), formalNames: [:])) { spelling in
-            guard ["Int", "Swift.Int"].contains(spelling) else {
-                throw InitialFailureEvidenceError.unsupportedGeneratedOutput
-            }
-            return .int
+        guard let authoredText = String(data: authoredSource, encoding: .utf8) else {
+            throw InitialFailureEvidenceError.unsupportedGeneratedOutput
         }
+        let authoredSyntax = try AuthoredCopySyntax.select(source: authoredText,
+            modelName: String(describing: CheckedAdditionPrefixInitialModel.self))
+        let typeInputs = try authoredSyntax.resolvedInputs(for: compilation)
         let resolvedProgram = try CompiledProgram(inputs: typeInputs)
         let instanceCompilation = try MacroCompilation(typeName: String(describing: CheckedAdditionPrefixInitialModel.self),
             program: resolvedProgram, hasPublicActionDeclarations: !source.publicActionDeclarations.isEmpty)
@@ -142,11 +141,6 @@ package enum InitialFailureEvidence {
               }).first else {
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput
         }
-        guard let authoredText = String(data: authoredSource, encoding: .utf8) else {
-            throw InitialFailureEvidenceError.unsupportedGeneratedOutput
-        }
-        let authoredSyntax = try AuthoredCopySyntax.select(source: authoredText,
-            modelName: String(describing: CheckedAdditionPrefixInitialModel.self))
         let syntaxProof = try AuthoredCopySyntax.proofInputs(authoredSyntax)
         let authoredControl = try? AuthoredCopySyntax.controlMachine(authoredSyntax)
         guard let copyRoutes = compilation.scalarCopyRoutes[sourceControl] else {

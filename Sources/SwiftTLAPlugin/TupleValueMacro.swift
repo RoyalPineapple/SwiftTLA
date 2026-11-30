@@ -3,15 +3,6 @@ import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftTLA
 
-extension StructDeclSyntax {
-    var hasTLATupleAttribute: Bool {
-        attributes.contains { attribute in
-            guard let name = attribute.as(AttributeSyntax.self)?.attributeName.trimmedDescription else { return false }
-            return name == "TLATuple" || name == "SwiftTLAMacros.TLATuple"
-        }
-    }
-}
-
 public struct TupleValueMacro: ExtensionMacro, MemberMacro {
     public static func expansion(
         of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax,
