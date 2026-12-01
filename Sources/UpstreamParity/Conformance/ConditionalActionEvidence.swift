@@ -1324,7 +1324,8 @@ package enum ConditionalActionEvidence {
                     let suffix = "R\(row + 1)N\(node + 1)"
                     func rule(
                         on label: String, shows conclusion: String, literal: Int? = nil,
-                        predecessor: (row: Int, root: Int)? = nil
+                        predecessor: (row: Int, root: Int)? = nil, entryRead: String? = nil,
+                        addition: (left: Int, right: Int)? = nil
                     ) -> String {
                         let facts = (["ConditionalTypedState"] + priorObservations
                             + ["ConfiguredPhysicalAddRefinesSignedAddition", "SMT"]).joined(separator: ", ")
@@ -1347,9 +1348,64 @@ package enum ConditionalActionEvidence {
                         <3>. QED BY ONLY <3>wire, <3>ghost, <3>canonical, <3>value, SMT DEF \#(name)ReachedTerms\#(guardDefinitions)
                     """#
                         }
+                        if let field = entryRead {
+                            let guardCondition = precedingGuards.isEmpty ? "" : "(\(prefix)) => "
+                            let guardDefinitions = precedingGuards.isEmpty ? "" : ", \(table), \(table)Values"
+                            return #"""
+                    \#(label). (\#(prefix)) => \#(conclusion)
+                        <3>wire. \#(table).terms\#(coordinate) = \#(field)
+                            BY ONLY SMT DEF \#(table), \#(table)Values
+                        <3>ghost. \#(mathematicalTable).terms\#(coordinate) = ConfiguredDecode(\#(field))
+                            BY ONLY SMT DEF \#(mathematicalTable), \#(mathematicalTable)Values
+                        <3>canonical. \#(field) \in ConfiguredValues
+                            BY ONLY ConditionalTypedState, SMT DEF ConditionalTypedState
+                        <3>view. \#(guardCondition)
+                                      \#(name)ReachedTerms\#(coordinate) = <<ConfiguredDecode(\#(field))>>
+                            BY ONLY SMT DEF \#(name)ReachedTerms\#(guardDefinitions)
+                        <3>. QED BY ONLY <3>wire, <3>ghost, <3>canonical, <3>view, SMT
+                    """#
+                        }
+                        if let (left, right) = addition {
+                            let leftCoordinate = "[\(row + 1)][\(left)]"
+                            let rightCoordinate = "[\(row + 1)][\(right)]"
+                            let passes = "(\(prefix)) /\\ \(guardName)"
+                            return #"""
+                    \#(label). (\#(prefix)) => \#(conclusion)
+                        <3>. DEFINE a == \#(table).terms\#(leftCoordinate)
+                                    b == \#(table).terms\#(rightCoordinate)
+                                    sum == \#(table).terms\#(coordinate)
+                                    guard == \#(table).guards\#(coordinate)
+                        <3>wire. sum = ConfiguredPhysicalAdd(a, b)
+                            BY ONLY SMT DEF sum, a, b, \#(table), \#(table)Values
+                        <3>guard. guard = ConfiguredPhysicalCanAdd(a, b)
+                            BY ONLY SMT DEF guard, a, b, \#(table), \#(table)Values
+                        <3>ghost. \#(mathematicalTable).terms\#(coordinate) = \#(mathematicalTable).terms\#(leftCoordinate) + \#(mathematicalTable).terms\#(rightCoordinate)
+                            BY ONLY SMT DEF \#(mathematicalTable), \#(mathematicalTable)Values
+                        <3>left. (\#(passes)) =>
+                                     /\ a \in ConfiguredValues
+                                     /\ ConfiguredDecode(a) = \#(mathematicalTable).terms\#(leftCoordinate)
+                            <4>projection. (\#(passes)) => \#(name)ReachedTerms\#(leftCoordinate) = <<ConfiguredDecode(a)>>
+                                BY ONLY SMT DEF a, \#(name)ReachedTerms, \#(table), \#(table)Values
+                            <4>. QED BY ONLY <2>valueR\#(row + 1)N\#(left), <4>projection, SMT DEF a
+                        <3>right. (\#(passes)) =>
+                                      /\ b \in ConfiguredValues
+                                      /\ ConfiguredDecode(b) = \#(mathematicalTable).terms\#(rightCoordinate)
+                            <4>projection. (\#(passes)) => \#(name)ReachedTerms\#(rightCoordinate) = <<ConfiguredDecode(b)>>
+                                BY ONLY SMT DEF b, \#(name)ReachedTerms, \#(table), \#(table)Values
+                            <4>. QED BY ONLY <2>valueR\#(row + 1)N\#(right), <4>projection, SMT DEF b
+                        <3>checked. (\#(passes)) =>
+                                        /\ sum \in ConfiguredValues
+                                        /\ ConfiguredDecode(sum) = \#(mathematicalTable).terms\#(coordinate)
+                            BY ONLY <3>left, <3>right, <3>wire, <3>guard, <3>ghost,
+                                ConfiguredPhysicalAddRefinesSignedAddition, SMT DEF guard
+                        <3>reached. (\#(passes)) => \#(name)ReachedTerms\#(coordinate) = <<ConfiguredDecode(sum)>>
+                            BY ONLY SMT DEF sum, \#(name)ReachedTerms, \#(table), \#(table)Values
+                        <3>. QED BY ONLY <3>checked, <3>reached, SMT DEF sum
+                    """#
+                        }
                         if let predecessor {
                             let prior = "[\(predecessor.row)][\(predecessor.root)]"
-                            let fact = "<4>valueR\(predecessor.row)N\(predecessor.root)"
+                            let fact = "<2>valueR\(predecessor.row)N\(predecessor.root)"
                             let guardCondition = precedingGuards.isEmpty ? "" : "(\(prefix)) => "
                             let guardDefinitions = precedingGuards.isEmpty ? "" : ", \(table), \(table)Values"
                             return #"""
@@ -1374,8 +1430,56 @@ package enum ConditionalActionEvidence {
                     }
                     var result: [String] = []
                     if capture.additionNodes.contains(node + 1) {
-                        result.append(rule(on: "<4>guard" + suffix,
-                            shows: "(\(guardName) <=> \(mathematicalTable).guards\(coordinate))"))
+                        let guardLabel = "<2>guard" + suffix
+                        let conclusion = "(\(guardName) <=> \(mathematicalTable).guards\(coordinate))"
+                        if wide, case .int(let left) = capture.plan.left[node],
+                           case .int(let right) = capture.plan.right[node] {
+                            let leftCoordinate = "[\(row + 1)][\(left)]"
+                            let rightCoordinate = "[\(row + 1)][\(right)]"
+                            let leftFact = "<2>valueR\(row + 1)N\(left)"
+                            let rightFact = "<2>valueR\(row + 1)N\(right)"
+                            let reachedFact = precedingGuards.isEmpty ? "" : "(\(prefix)), "
+                            priorObservations.append(guardLabel)
+                            clauses.append("(\(prefix)) => \(conclusion)")
+                            result.append(#"""
+                    \#(guardLabel). (\#(prefix)) => \#(conclusion)
+                        <3>. SUFFICES ASSUME \#(prefix)
+                                      PROVE \#(guardName) <=> \#(mathematicalTable).guards\#(coordinate)
+                            OBVIOUS
+                        <3>. DEFINE a == \#(table).terms\#(leftCoordinate)
+                                    b == \#(table).terms\#(rightCoordinate)
+                                    x == \#(mathematicalTable).terms\#(leftCoordinate)
+                                    y == \#(mathematicalTable).terms\#(rightCoordinate)
+                        <3>wire. \#(guardName) <=> ConfiguredPhysicalCanAdd(a, b)
+                            BY ONLY SMT DEF a, b, \#(table), \#(table)Values
+                        <3>ghost. \#(mathematicalTable).guards\#(coordinate) <=> Arithmetic!GeneratedAddDefined(x, y)
+                            BY ONLY SMT DEF x, y, \#(mathematicalTable), \#(mathematicalTable)Values,
+                                Arithmetic!GeneratedAddDefined, Arithmetic!SmallAddOperands
+                        <3>left. \#(name)ReachedTerms\#(leftCoordinate) = <<ConfiguredDecode(a)>>
+                            BY ONLY \#(reachedFact)SMT DEF a, \#(name)ReachedTerms, \#(table), \#(table)Values
+                        <3>right. \#(name)ReachedTerms\#(rightCoordinate) = <<ConfiguredDecode(b)>>
+                            BY ONLY \#(reachedFact)SMT DEF b, \#(name)ReachedTerms, \#(table), \#(table)Values
+                        <3>operands. /\ a \in ConfiguredValues /\ b \in ConfiguredValues
+                                     /\ ConfiguredDecode(a) = x /\ ConfiguredDecode(b) = y
+                            BY ONLY \#(reachedFact)\#(leftFact), \#(rightFact), <3>left, <3>right, SMT DEF a, b, x, y
+                        <3>wordGuard. ConfiguredPhysicalCanAdd(a, b) <=> x + y \in ConfiguredSigned
+                            BY ONLY <3>operands, ConfiguredPhysicalAddRefinesSignedAddition, SMT
+                        <3>decodedDomain. /\ x \in ConditionalIntValues /\ y \in ConditionalIntValues
+                            BY ONLY <3>operands, ConditionalCanonicalDecodesIntoAuthoredRange, SMT
+                        <3>domain. \A i \in Int : (i \in ConfiguredSigned <=> Arithmetic!InRange(i))
+                            BY ONLY SMT DEF ConfiguredSigned, Arithmetic!InRange
+                        <3>ints. /\ x \in Int /\ y \in Int /\ x + y \in Int
+                                  /\ Arithmetic!InRange(x) /\ Arithmetic!InRange(y)
+                            BY ONLY <3>decodedDomain, <3>domain, SMT DEF ConditionalIntValues, ConfiguredSigned
+                        <3>integerDomain. Arithmetic!IntegerDomain
+                            BY ONLY SMT DEF Arithmetic!IntegerDomain
+                        <3>intGuard. Arithmetic!GeneratedAddDefined(x, y) <=> x + y \in ConfiguredSigned
+                            BY ONLY <3>ints, <3>domain, <3>integerDomain, Arithmetic!GeneratedAddGuardMatchesSource, SMT
+                        <3>. QED BY ONLY <3>wire, <3>ghost, <3>wordGuard, <3>intGuard, PTL
+                    """#)
+                        } else {
+                            result.append(rule(on: guardLabel, shows: conclusion))
+                        }
                         precedingGuards.append(guardName)
                     }
                     let pass = capture.additionNodes.contains(node + 1) ? "\(guardName) => " : ""
@@ -1393,9 +1497,23 @@ package enum ConditionalActionEvidence {
                     } else {
                         predecessor = nil
                     }
-                    result.append(rule(on: "<4>value" + suffix,
+                    let entryRead: String?
+                    if case .tuple(let reference) = capture.plan.reads[node], reference.count == 2,
+                       reference[0] == .string("state"), case .string(let field) = reference[1] {
+                        entryRead = field
+                    } else {
+                        entryRead = nil
+                    }
+                    let addition: (left: Int, right: Int)?
+                    if capture.additionNodes.contains(node + 1),
+                       case .int(let left) = capture.plan.left[node], case .int(let right) = capture.plan.right[node] {
+                        addition = (left, right)
+                    } else {
+                        addition = nil
+                    }
+                    result.append(rule(on: "<2>value" + suffix,
                         shows: "(\(pass)\(table).terms\(coordinate) \\in ConfiguredValues /\\ \(name)ReachedTerms\(coordinate) = <<\(mathematicalTable).terms\(coordinate)>>)",
-                        literal: literal, predecessor: predecessor))
+                        literal: literal, predecessor: predecessor, entryRead: entryRead, addition: addition))
                     return result
                 }
             }.joined(separator: "\n")
@@ -1490,8 +1608,8 @@ package enum ConditionalActionEvidence {
             """#
             let observations = wide && !clauses.isEmpty ? #"""
             <1>wireArm\#(arm). \#(clauses.map { "/\\ (" + $0 + ")" }.joined(separator: "\n             "))
-            \#(reachedFacts.replacingOccurrences(of: "<4>", with: "<2>"))
-            <2>. QED BY ONLY \#(priorObservations.map { $0.replacingOccurrences(of: "<4>", with: "<2>") }.joined(separator: ", ")), PTL
+            \#(reachedFacts)
+            <2>. QED BY ONLY \#(priorObservations.joined(separator: ", "))
             """# + "\n" : ""
             return (definitions + (wide ? "\n" + reachedTerms : ""), steps, observations)
         }
@@ -2771,6 +2889,36 @@ package enum ConditionalActionEvidence {
             IN \E history :
         \#(selectedHistoryBody)
         """#
+        let mixedOrderArms = sources.indices.map { index in
+            let arm = index + 1
+            let source = sources[index]
+            let range = ranges[index]
+            let count = arms[index].origins.count
+            return #"""
+            <2>arm\#(arm). CASE arm = \#(arm)
+                <3>. DEFINE evaluation == \#(arms[index].evaluation)
+                <3>projection. ConditionalSourceRows[arm].evaluation = evaluation
+                    BY ONLY <2>arm\#(arm), IsaM("auto"), SMT DEF ConditionalSourceRows, evaluation
+                <3>typedOrder. Arithmetic!MixedAssignmentOrder(evaluation, ConditionalIntegerPositions[\#(arm)])
+                    BY ONLY SMT DEF evaluation, ConditionalIntegerPositions, Arithmetic!MixedAssignmentOrder
+                <3>order. Arithmetic!MixedAssignmentOrder(ConditionalSourceRows[arm].evaluation, ConditionalIntegerPositions[arm])
+                    BY ONLY <2>arm\#(arm), <3>projection, <3>typedOrder, Zenon
+                <3>source. DOMAIN \#(source)Rows = \#(range)
+                    BY ONLY \#(source)RowsProjectEmittedColumns, IsaM("simp"), SMT
+                        DEF \#(source)NodeCounts
+                <3>positions. DOMAIN ConditionalIntegerPositions[arm] = \#(range)
+                    BY ONLY <2>arm\#(arm), SMT DEF ConditionalIntegerPositions
+                <3>slots. DOMAIN ConditionalIntegerPositions[arm] = DOMAIN ConditionalIntegerRows(arm)
+                    BY ONLY <2>arm\#(arm), <3>source, <3>positions, SMT DEF ConditionalIntegerRows
+                <3>evaluations. DOMAIN evaluation = 1..\#(count)
+                    BY ONLY SMT DEF evaluation
+                <3>origins. DOMAIN ConditionalAssignmentOrigins(arm) = 1..\#(count)
+                    BY ONLY <2>arm\#(arm), IsaM("simp"), SMT DEF ConditionalAssignmentOrigins, ConditionalSourceRows
+                <3>frame. DOMAIN ConditionalAssignmentOrigins(arm) = DOMAIN ConditionalSourceRows[arm].evaluation
+                    BY ONLY <3>projection, <3>evaluations, <3>origins, Zenon
+                <3>. QED BY ONLY <3>order, <3>slots, <3>frame, PTL
+            """#
+        }.joined(separator: "\n")
         let rowSteps = #"""
         <1>integerKeys. /\ ConditionalIntKeys = ConditionalLayoutIntKeys
                          /\ \#(sources[0])Fields = ConditionalLayoutIntKeys
@@ -2811,9 +2959,11 @@ package enum ConditionalActionEvidence {
             /\ Arithmetic!MixedAssignmentOrder(ConditionalSourceRows[arm].evaluation, ConditionalIntegerPositions[arm])
             /\ DOMAIN ConditionalIntegerPositions[arm] = DOMAIN ConditionalIntegerRows(arm)
             /\ DOMAIN ConditionalAssignmentOrigins(arm) = DOMAIN ConditionalSourceRows[arm].evaluation
-            BY ONLY <1>shape, <1>integerRows, IsaM("auto"), SMT
-                DEF Arithmetic!MixedAssignmentOrder, ConditionalSourceRows, ConditionalIntegerPositions,
-                    ConditionalAssignmentOrigins, ConditionalIntegerRows, \#(sources[0])Rows, \#(sources[1])Rows
+            <2>. TAKE arm \in ConditionalArms
+            <2>cases. arm = 1 \/ arm = 2
+                BY ONLY <1>shape, (arm \in ConditionalArms), SMT
+        \#(mixedOrderArms)
+            <2>. QED BY ONLY <2>cases, <2>arm1, <2>arm2, PTL
         <1>integerInventory. \A arm \in ConditionalArms :
             Arithmetic!RenderedAssignmentInventory(ConditionalIntegerRows(arm), ConditionalBefore,
                                                     ConditionalIntegerTable(arm))
