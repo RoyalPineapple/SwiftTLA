@@ -1,5 +1,5 @@
 -------------------- MODULE InitializationComposition --------------------
-EXTENDS InitializationOutcomeRules, IndexedHistoryRules
+EXTENDS InitializationOutcomeRules, IndexedHistoryRules, Sequences
 
 Finite == INSTANCE FiniteSetTheorems
 
@@ -179,6 +179,109 @@ InitializationOrder(count, order) ==
     /\ order \in [1..count -> Keys]
     /\ \A first, second \in 1..count : order[first] = order[second] => first = second
     /\ PrefixKeys(order, count) = Keys
+InitializerLayoutRow(layout,id) ==
+    CHOOSE j \in DOMAIN layout : layout[j].ordinal=id
+InitializerLayoutKey(layout,id) ==
+    layout[InitializerLayoutRow(layout,id)].declaration
+InitializerLayoutKeys(layout) ==
+    [i \in DOMAIN layout |-> layout[i].declaration]
+ReturnedInitializerKeys(layout,ids) ==
+    [i \in DOMAIN ids |-> InitializerLayoutKey(layout,ids[i])]
+
+InitializerIDProjectionInputs(layout,ids) ==
+    /\ Len(layout) \in Nat /\ DOMAIN layout=1..Len(layout)
+    /\ DOMAIN ids=DOMAIN layout
+    /\ Keys={layout[j].declaration : j \in DOMAIN layout}
+    /\ \A j,k \in DOMAIN layout :
+           /\ (layout[j].ordinal=layout[k].ordinal => j=k)
+           /\ (layout[j].declaration=layout[k].declaration => j=k)
+    /\ \A i,h \in DOMAIN ids : ids[i]=ids[h] => i=h
+    /\ {ids[i] : i \in DOMAIN ids}={layout[j].ordinal : j \in DOMAIN layout}
+
+THEOREM ReturnedInitializerIDsProjectToTheDeclaredKeys ==
+    ASSUME NEW layout, NEW ids, InitializerIDProjectionInputs(layout,ids)
+    PROVE /\ InitializationOrder(Len(layout),InitializerLayoutKeys(layout))
+          /\ InitializationOrder(Len(layout),ReturnedInitializerKeys(layout,ids))
+PROOF
+<1>. DEFINE d == InitializerLayoutKeys(layout)
+            r == ReturnedInitializerKeys(layout,ids)
+            pos(i) == InitializerLayoutRow(layout,ids[i])
+            n == Len(layout)
+<1>shape. /\ n \in Nat /\ DOMAIN layout=1..n /\ DOMAIN ids=DOMAIN layout
+           /\ DOMAIN d=DOMAIN layout /\ DOMAIN r=DOMAIN layout
+    BY ONLY InitializerIDProjectionInputs(layout,ids),SMT DEF InitializerIDProjectionInputs,n,d,r,
+        InitializerLayoutKeys,ReturnedInitializerKeys
+<1>match. \A i \in DOMAIN ids :
+                /\ pos(i) \in DOMAIN layout /\ layout[pos(i)].ordinal=ids[i]
+                /\ r[i]=layout[pos(i)].declaration
+    <2>. TAKE i \in DOMAIN ids
+    <2>exists. \E j \in DOMAIN layout : layout[j].ordinal=ids[i]
+        BY ONLY (i \in DOMAIN ids),InitializerIDProjectionInputs(layout,ids),SMT DEF InitializerIDProjectionInputs
+    <2>found. pos(i) \in DOMAIN layout /\ layout[pos(i)].ordinal=ids[i]
+        BY ONLY <2>exists,Zenon DEF pos,InitializerLayoutRow
+    <2>slot. r[i]=InitializerLayoutKey(layout,ids[i])
+        BY ONLY (i \in DOMAIN ids),IsaM("simp"),SMT DEF r,ReturnedInitializerKeys
+    <2>value. r[i]=layout[pos(i)].declaration
+        BY ONLY <2>slot,IsaM("simp") DEF InitializerLayoutKey,pos
+    <2>. QED BY ONLY <2>found,<2>value,PTL
+<1>complete. \A j \in DOMAIN layout : \E i \in DOMAIN ids : r[i]=layout[j].declaration
+    <2>. TAKE j \in DOMAIN layout
+    <2>idx. PICK i \in DOMAIN ids : ids[i]=layout[j].ordinal
+        BY ONLY (j \in DOMAIN layout),InitializerIDProjectionInputs(layout,ids),SMT DEF InitializerIDProjectionInputs
+    <2>in. i \in DOMAIN ids BY ONLY (i \in DOMAIN ids)
+    <2>point. /\ pos(i) \in DOMAIN layout /\ layout[pos(i)].ordinal=ids[i]
+               /\ r[i]=layout[pos(i)].declaration
+        BY ONLY <2>in,<1>match,Zenon
+    <2>unique. pos(i)=j
+        BY ONLY <2>point,(j \in DOMAIN layout),<2>idx,
+            InitializerIDProjectionInputs(layout,ids),SMT DEF InitializerIDProjectionInputs
+    <2>value. r[i]=layout[j].declaration
+        BY ONLY <2>point,<2>unique,IsaM("simp"),SMT
+    <2>. WITNESS i \in DOMAIN ids
+    <2>. QED BY ONLY <2>in,<2>value
+<1>intrinsic. /\ d \in [1..n -> Keys] /\ PrefixKeys(d,n)=Keys
+              /\ \A i,h \in 1..n : d[i]=d[h] => i=h
+    BY ONLY <1>shape,InitializerIDProjectionInputs(layout,ids),SetExtensionality,SMT
+       DEF d,InitializerLayoutKeys,InitializerIDProjectionInputs,PrefixKeys
+<1>range. \A i \in DOMAIN ids : r[i] \in Keys
+    <2>. TAKE i \in DOMAIN ids
+    <2>point. pos(i) \in DOMAIN layout /\ r[i]=layout[pos(i)].declaration
+        BY ONLY (i \in DOMAIN ids),<1>match,Zenon
+    <2>. QED BY ONLY <2>point,InitializerIDProjectionInputs(layout,ids),SMT DEF InitializerIDProjectionInputs
+<1>type. r \in [1..n -> Keys]
+    BY ONLY <1>shape,<1>range,SMT DEF r,ReturnedInitializerKeys
+<1>onto. PrefixKeys(r,n)=Keys
+    <2>into. \A key \in PrefixKeys(r,n) : key \in Keys
+        BY ONLY <1>shape,<1>range,SMT DEF PrefixKeys
+    <2>out. \A key \in Keys : key \in PrefixKeys(r,n)
+        <3>. TAKE key \in Keys
+        <3>row. PICK j \in DOMAIN layout : key=layout[j].declaration
+            BY ONLY (key \in Keys),InitializerIDProjectionInputs(layout,ids),SMT DEF InitializerIDProjectionInputs
+        <3>index. PICK i \in DOMAIN ids : r[i]=layout[j].declaration
+            BY ONLY <3>row,(j \in DOMAIN layout),<1>complete,Zenon
+        <3>. QED BY ONLY <3>row,<3>index,(i \in DOMAIN ids),<1>shape,SMT DEF PrefixKeys
+    <2>. QED BY ONLY <2>into,<2>out,SetExtensionality,Zenon
+<1>injective. \A i,h \in 1..n : r[i]=r[h] => i=h
+    <2>. TAKE i,h \in 1..n
+    <2>. SUFFICES ASSUME r[i]=r[h] PROVE i=h
+        OBVIOUS
+    <2>in. i \in DOMAIN ids /\ h \in DOMAIN ids
+        BY ONLY <1>shape,(i \in 1..n),(h \in 1..n),SMT
+    <2>point. /\ pos(i) \in DOMAIN layout /\ pos(h) \in DOMAIN layout
+              /\ layout[pos(i)].ordinal=ids[i] /\ layout[pos(h)].ordinal=ids[h]
+              /\ r[i]=layout[pos(i)].declaration /\ r[h]=layout[pos(h)].declaration
+        BY ONLY <2>in,<1>match,Zenon
+    <2>row. pos(i)=pos(h)
+        BY ONLY <2>point,(r[i]=r[h]),InitializerIDProjectionInputs(layout,ids),SMT DEF InitializerIDProjectionInputs
+    <2>ids. ids[i]=ids[h]
+        BY ONLY <2>point,<2>row,IsaM("simp"),SMT
+    <2>. QED BY ONLY <2>in,<2>ids,InitializerIDProjectionInputs(layout,ids),SMT DEF InitializerIDProjectionInputs
+<1>declaredOrder. InitializationOrder(n,d)
+    BY ONLY <1>shape,<1>intrinsic,Zenon,SMT DEF InitializationOrder
+<1>returnedOrder. InitializationOrder(n,r)
+    BY ONLY <1>shape,<1>type,<1>onto,<1>injective,Zenon,SMT DEF InitializationOrder
+<1>. QED BY ONLY <1>declaredOrder,<1>returnedOrder,PTL DEF n,d,r
+
 SourceReadyKeys(dependencies, bound) ==
     {key \in Keys \ bound : dependencies[key] \subseteq bound}
 GeneratedReadyKeys(dependencies, remaining) ==

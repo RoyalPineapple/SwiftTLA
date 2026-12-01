@@ -1493,9 +1493,21 @@ package enum InitialFailureEvidence {
           <1>4c. ProofOrder = <<"pc", "first", "second", "last">>
             BY ONLY <1>4a, <1>4b, NativeInitializationOrderMatchesResolvedIR, SMT DEF ProofOrder, ActualLayout
           <1>4. ProofInitialization!InitializationOrder(ProofCount, ProofOrder)
-            BY ONLY <1>0, <1>4a, <1>4b, NativeInitializationOrderMatchesResolvedIR, SetExtensionality, SMT
-              DEF ProofOrder, ProofAllKeys, ProofInitialization!InitializationOrder,
-                ProofInitialization!PrefixKeys
+            <2>columns. ProofInitialization!InitializerIDProjectionInputs(ActualLayout, ActualInitializationOrder)
+              BY ONLY <1>0, SetExtensionality, SMT
+                DEF ProofInitialization!InitializerIDProjectionInputs, ActualLayout, ActualInitializationOrder, ProofAllKeys
+            <2>returned. ProofInitialization!InitializationOrder(Len(ActualLayout),
+                          ProofInitialization!ReturnedInitializerKeys(ActualLayout, ActualInitializationOrder))
+              BY ONLY <2>columns, ProofInitialSentinels, ProofInitialization!ReturnedInitializerIDsProjectToTheDeclaredKeys, Zenon, SMT
+            <2>same. /\\ ProofCount = Len(ActualLayout)
+                      /\\ ProofOrder = ProofInitialization!ReturnedInitializerKeys(ActualLayout, ActualInitializationOrder)
+              <3>tuples. DOMAIN ActualInitializationOrder = DOMAIN ActualLayout
+                        /\\ DOMAIN ActualLayout = 1..Len(ActualLayout)
+                BY ONLY <2>columns, PTL DEF ProofInitialization!InitializerIDProjectionInputs
+              <3>. QED BY ONLY <3>tuples, NativeInitializationOrderMatchesResolvedIR, SMT
+                DEF ProofCount, ProofOrder, ProofOrdinalKey, ProofInitialization!ReturnedInitializerKeys,
+                    ProofInitialization!InitializerLayoutKey, ProofInitialization!InitializerLayoutRow, ActualLayout, ActualInitializationOrder
+            <2>. QED BY ONLY <2>returned, <2>same, SMT
           <1>5. ProofInitialization!IntInitializationDomains
             BY ONLY <1>3, ProofIntegerBounds, ProofInitialSentinels, SMT
               DEF ProofInitialization!IntInitializationDomains, ProofValues, ProofFailureValues,
