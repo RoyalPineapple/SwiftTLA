@@ -669,6 +669,16 @@ private struct FoldGeneratedModel {
         Attachment.record(Array(isolatedEntry.utf8), named: "FoldFailureEntry.txt")
 
         let bundle = try FoldGeneratedModel.render().tlaBundle
+        let isolated = bundle.tla.split(separator: "\n")
+        let diagnostics = isolated.filter {
+            $0.hasPrefix("__SwiftTLADivisionByZeroFailure") && $0.contains(#"pc = "maskedFailure""#)
+        }
+        try #require(diagnostics.count == 1)
+        let diagnostic = try #require(diagnostics.first)
+        #expect(diagnostic.contains("_foldObservation_suffix"))
+        #expect(diagnostic.contains("site |-> 1"))
+        let action = try #require(isolated.first { $0.hasPrefix("maskedFailure == ") })
+        #expect(action.contains("_foldObservation_suffix"))
         for file in bundle.files {
             Attachment.record(Array(file.tla.utf8), named: "\(file.name).tla")
             if let cfg = file.cfg {

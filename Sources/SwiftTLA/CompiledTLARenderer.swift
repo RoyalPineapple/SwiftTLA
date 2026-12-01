@@ -35,6 +35,30 @@ private enum OrderedEvaluationSite {
         }
     }
 
+    var operands: String? {
+        switch self {
+        case .arithmetic(_, _, let operands), .sequenceIndexOutOfBounds(_, let operands),
+             .divisionByZero(_, let operands), .negativeModuloDivisor(_, let operands): operands
+        default: nil
+        }
+    }
+
+    func observingFoldCell(_ cell: String, site: Int) -> Self {
+        let guard_ = "(\(cell).site # \(site))"
+        let operands = "\(cell).operands"
+        switch self {
+        case .choice: return .choice(guard_: guard_)
+        case .noMatchingCase: return .noMatchingCase(guard_: guard_)
+        case .arithmetic(let operation, _, _):
+            return .arithmetic(operation: operation, guard_: guard_, operands: operands)
+        case .divisionByZero: return .divisionByZero(guard_: guard_, divisor: operands)
+        case .negativeModuloDivisor: return .negativeModuloDivisor(guard_: guard_, divisor: operands)
+        case .functionArgumentOutsideDomain: return .functionArgumentOutsideDomain(guard_: guard_)
+        case .sequenceIndexOutOfBounds: return .sequenceIndexOutOfBounds(guard_: guard_, operands: operands)
+        case .emptySequence: return .emptySequence(guard_: guard_)
+        }
+    }
+
     func selected(by predicate: String, whenTrue: Bool) -> Self {
         let guarded = whenTrue
             ? "(IF \(predicate) THEN \(guard_) ELSE TRUE)"
@@ -1220,6 +1244,7 @@ struct CompiledTLARenderer {
     private func orderedFallibleSites(
         _ expression: CompiledExpression, stateNames: [VariableID: String] = [:]
     ) throws -> [OrderedEvaluationSite]? {
+        var checkedFoldCount = 0
         // shortcut: effectful expressions still need path-sensitive outcome rules.
         func collect(_ value: CompiledExpression) throws -> [OrderedEvaluationSite]? {
             switch value.operation {
@@ -1299,6 +1324,18 @@ struct CompiledTLARenderer {
                       let preceding = try collect(value.children[0]) else { return nil }
                 let sequence = try state(value.children[0], stateNames: stateNames)
                 return preceding + [.emptySequence(guard_: "Len(\(sequence)) > 0")]
+            case .foldFunction(let parameters):
+                guard parameters.count == 2, value.children.count == 3,
+                      let sequence = try collect(value.children[2]),
+                      let base = try collect(value.children[1]),
+                      let body = try collect(value.children[0]),
+                      !(sequence + base + body).contains(where: { if case .choice = $0 { return true }; return false })
+                else { return nil }
+                guard !body.isEmpty else { return sequence + base }
+                let cell = try foldFailureCell(value, parameters: parameters, sites: body,
+                    ordinal: checkedFoldCount, stateNames: stateNames)
+                checkedFoldCount += 1
+                return sequence + base + body.enumerated().map { $0.element.observingFoldCell(cell, site: $0.offset + 1) }
             case .setSum:
                 guard value.resultType == .int, value.children.count == 2,
                       case .dictionary = value.children[0].resultType else { return nil }
@@ -1385,8 +1422,46 @@ struct CompiledTLARenderer {
             default: return value.children.contains(where: hasLazyBranch)
             }
         }
-        guard !sites.isEmpty, hasSpecialFailure || hasNestedChoice || hasLazyBranch(expression) else { return nil }
+        guard !sites.isEmpty, checkedFoldCount > 0 || hasSpecialFailure || hasNestedChoice || hasLazyBranch(expression) else { return nil }
         return sites
+    }
+
+    private func foldFailureCell(
+        _ expression: CompiledExpression, parameters: [BinderID], sites: [OrderedEvaluationSite], ordinal: Int,
+        stateNames: [VariableID: String]
+    ) throws -> String {
+        let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
+            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
+            .union(layout.properties.map(\.formalName)).union(layout.actions.map(\.renderedName))
+            .union(stateNames.values)
+        func name(_ role: String) -> String {
+            var candidate = "__\(moduleName)_foldObservation_\(role)\(ordinal)"
+            while occupied.contains(candidate) { candidate += "_" }
+            return candidate
+        }
+        let setup = name("setup"), suffix = name("suffix"), index = name("index")
+        let previous = name("previous"), arguments = name("arguments"), returned = name("returned")
+        let member = try binderName(parameters[0]), accumulator = try binderName(parameters[1])
+        let children = expression.children
+        let sequence = try state(children[2], stateNames: stateNames)
+        let base = try state(children[1], stateNames: stateNames)
+        let body = try state(children[0], stateNames: stateNames)
+        let success = "[site |-> 0, operands |-> <<>>, value |-> \(body)]"
+        let selected = sites.enumerated().reversed().reduce(success) { rest, item in
+            let (offset, site) = item
+            return "(IF \(site.guard_) THEN \(rest) ELSE [site |-> \(offset + 1), "
+                + "operands |-> \(site.operands ?? "<<>>"), value |-> <<>>])"
+        }
+        let result = name("result")
+        return """
+        (CHOOSE \(result) \\in {(LET \(suffix)[\(index) \\in 1..(Len(\(setup)[1]) + 1)] ==
+            IF \(index) > Len(\(setup)[1]) THEN [site |-> 0, operands |-> <<>>, value |-> \(setup)[2]]
+            ELSE (CHOOSE \(returned) \\in {(LET \(previous) == \(arguments)[2]
+                  IN IF \(previous).site # 0 THEN \(previous)
+                     ELSE (LET \(member) == \(arguments)[1] \(accumulator) == \(previous).value
+                           IN \(selected))) : \(arguments) \\in {<<\(setup)[1][\(index)], \(suffix)[\(index) + 1]>>}} : TRUE)
+            IN \(suffix)[1]) : \(setup) \\in {<<\(sequence), \(base)>>}} : TRUE)
+        """.split(separator: "\n").joined(separator: " ")
     }
 
     private func sortedSummationOperands(
