@@ -53,15 +53,13 @@ enum TLASpecVerifier {
                 ? parsed.sourceAlgorithms.first?.model.directScalarCopyInput : nil
             let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
             let stackSeedSource = OrderedIntStackSeedSource.check(source.closure, program: program)
-            var result = try MacroCompilation(
+            return try MacroCompilation(
                 typeName: typeName, program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
                 authoredActionNames: parser.authoredActionNames, branchLocations: branchLocations,
-                directCopySource: directCopySource,
+                effectsType: source.effects, directCopySource: directCopySource,
                 directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
                 stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources
             )
-            result.effectsType = source.effects
-            return result
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset

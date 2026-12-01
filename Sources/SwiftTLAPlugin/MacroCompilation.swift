@@ -5,7 +5,7 @@ import SwiftTLACompilerSupport
 package struct MacroCompilation {
     let branchLocations: [Int: String]
     let hasPublicActionDeclarations: Bool
-    var effectsType: String?
+    let effectsType: String?
     let typeName: String
     let api: GeneratedMachineAPI
     package let program: CompiledProgram
@@ -15,10 +15,11 @@ package struct MacroCompilation {
     let procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource]
 
     package init(typeName: String, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:],
-         branchLocations: [Int: String] = [:], directCopySource: DirectCopySource? = nil,
+         branchLocations: [Int: String] = [:], effectsType: String? = nil, directCopySource: DirectCopySource? = nil,
          directCopyLexicalSource: DirectCopyLexicalSource? = nil,
          stackSeedSource: OrderedIntStackSeedSource? = nil,
          procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = []) throws {
+        self.effectsType = effectsType
         self.branchLocations = branchLocations
         self.hasPublicActionDeclarations = hasPublicActionDeclarations
         self.typeName = typeName
