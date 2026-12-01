@@ -4680,9 +4680,21 @@ package enum ConditionalActionEvidence {
                     BY ONLY <1>nativeQueue, <1>sendRoute, <3>sequences,
                         ConditionalSend!DecodedSendUsesTheFirstErrorOrCommitsExactlyOneCallback
                         DEF ConditionalPublicSend, queue, outcome, prior, binding
-                <3>. QED BY ONLY <2>shared, <3>queue, <3>send,
-                    ConditionalSend!PublicSendOutcomeUsesTheEmptyAndSingletonQueues, SMT
-                    DEF outcome, prior, ConditionalSourcePublicSend
+                <3>queueRewrite. outcome = ConditionalSend!PublicSendOutcome(binding, prior, ConditionalSendHandle,
+                    queue.callbacks, <<ConditionalSharedTerminal.failure.payload>>)
+                    BY ONLY <3>queue, Zenon DEF outcome
+                <3>canonical. ConditionalSend!PublicSendOutcome(binding, prior, ConditionalSendHandle,
+                    queue.callbacks, <<ConditionalSharedTerminal.failure.payload>>) =
+                    [kind |-> "evaluationFailure", current |-> prior, value |-> ConditionalSharedTerminal.failure.payload]
+                    BY ONLY ConditionalSend!EmptyAndSingletonSendQueuesHaveTheirLengths, IsaM("auto"), SMT
+                        DEF ConditionalSend!PublicSendOutcome
+                <3>returned. outcome =
+                    [kind |-> "evaluationFailure", current |-> prior, value |-> ConditionalSharedTerminal.failure.payload]
+                    BY ONLY <3>queueRewrite, <3>canonical, Zenon
+                <3>authored. ConditionalSourcePublicSend =
+                    [kind |-> "evaluationFailure", current |-> prior, value |-> ConditionalSharedTerminal.failure.payload]
+                    BY ONLY <2>shared, IsaM("simp"), SMT DEF ConditionalSourcePublicSend, prior
+                <3>. QED BY ONLY <3>send, <3>returned, <3>authored, Zenon
             <2>. SUFFICES ASSUME ConditionalSharedTerminal.failure = <<>>
                           PROVE ConditionalPublicSend = ConditionalSourcePublicSend
                 BY <2>shared, SMT
