@@ -26,6 +26,22 @@ final class CameraAdoptionProofTests: XCTestCase {
         XCTAssertEqual(observed.map(\.verdict), [.passed])
     }
 
+    func testCameraValidationCoversCaptureDecisionsAndReachesEachWorkflow() throws {
+        let scenario = try XCTUnwrap(CameraWorkflow.validationScenarios().first { $0.name == "cameraStart" })
+        let report = try scenario.checkReport(maximumStates: 16)
+        guard case .exhausted(let graph) = report.outcome else { return XCTFail(report.description) }
+        XCTAssertEqual(report.checking.properties, [
+            .busyCameraRejectsNewWork, .recordingOffersSaveAndDiscard, .stopAcceptsWriterResult,
+            .discardRejectsWriterResult, .finishingReturnsToLive, .canTakePhoto, .canRecord, .canStop, .canDiscard, .canPreview
+        ])
+        XCTAssertEqual(try scenario.render().checkNames, Set(report.checking.properties.compactMap { CameraWorkflow.formalPropertyNames[$0] }))
+        XCTAssertEqual(graph.temporalResults[.finishingReturnsToLive]?.status, .satisfied)
+        for goal: CameraWorkflow.Property in [.canTakePhoto, .canRecord, .canStop, .canDiscard, .canPreview] {
+            guard case .reached(_, false) = report.goals[goal] else { return XCTFail(report.description) }
+        }
+        XCTAssertEqual(report.publicActions.map(\.verdict), [.passed])
+    }
+
     func testGeneratedActorSerializesConcurrentDuplicateRecords() async throws {
         let actor = try CameraWorkflow.Actor()
         try await actor.send(.ready)

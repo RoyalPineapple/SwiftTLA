@@ -8,7 +8,6 @@ final class GeneratedAppleModelTests: XCTestCase {
     func testWorkflowsExportTheirUserGoals() throws {
         XCTAssertEqual(try BluetoothModel.render().checkNames, Set(["canScan"]))
         XCTAssertEqual(try PeripheralModel.render().checkNames, Set(["canBrowseServices"]))
-        XCTAssertEqual(try CameraWorkflow.render().checkNames, Set(["canRecord"]))
     }
 
     func testCommandLineWalkthroughRunsWithoutOpeningBluetooth() throws {
