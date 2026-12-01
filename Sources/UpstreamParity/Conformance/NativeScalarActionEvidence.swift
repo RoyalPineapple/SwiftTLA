@@ -2988,9 +2988,9 @@ func conditionalSharedFailureProof(
                     /\ terminal.completed = Arithmetic!HistoryPrefix(raw.roots, slot - 1)
             BY ONLY <1>sharedReached, <2>first, <2>node, SMT DEF terminal, ConditionalSharedTerminal,
                 raw, count, Arithmetic!RenderedAssignmentHistoryAt, Arithmetic!RenderedAssignmentFailure
-        <2>chosen. PICK p \in DOMAIN ConditionalProbePositions : ConditionalProbePositions[p] = <<<<>>, slot, node>>
+        <2>chosen. PICK p \in DOMAIN ConditionalProbePositions : ConditionalProbePositions[p] = <<0, slot, node>>
             BY ONLY <2>first, <2>node, <2>reached, <1>probeInventory, SMT DEF raw, count
-        <2>coordinates. /\ ConditionalProbePositions[p][1] = <<>>
+        <2>coordinates. /\ ConditionalProbePositions[p][1] = 0
                           /\ ConditionalProbePositions[p][2] = slot
                           /\ ConditionalProbePositions[p][3] = node
             BY ONLY <2>chosen, SMT
@@ -3007,9 +3007,9 @@ func conditionalSharedFailureProof(
                 (terminal.failure # <<>>), Arithmetic!MixedAssignmentHistoryLiftsTheExactFirstFailurePrefix,
                 SMT DEF terminal, rows, count, ConditionalSharedTerminal
         <2>eventData. /\ \#(projectedPayload) = terminal.failure.payload
-                      /\ \#(projectedPrefix) = ConditionalProbeFailurePrefix(<<>>, slot, terminal.completed)
+                      /\ \#(projectedPrefix) = ConditionalProbeFailurePrefix(0, slot, terminal.completed)
             <3>observed. /\ \#(projectedPayload) = Arithmetic!RenderedAssignmentFailure(rows, ConditionalBefore, raw, slot, node).payload
-                         /\ \#(projectedPrefix) = ConditionalProbeFailurePrefix(<<>>, slot, Arithmetic!HistoryPrefix(raw.roots, slot - 1))
+                         /\ \#(projectedPrefix) = ConditionalProbeFailurePrefix(0, slot, Arithmetic!HistoryPrefix(raw.roots, slot - 1))
                 BY ONLY (p \in DOMAIN ConditionalProbePositions), <2>fires, <1>probeValues, <2>coordinates, <2>selectors, SMT DEF rows
             <3>. QED BY ONLY <3>observed, <2>reached, SMT
         <2>history. ActualConditionalHistory = ConditionalSharedEvent(terminal)
@@ -3024,7 +3024,7 @@ func conditionalSharedFailureProof(
             <3>observation. \#(observedProbe) = <<event(\#(projectedPayload), \#(projectedPrefix))>>
                 BY ONLY <3>physical, IsaM("auto"), SMT DEF event\#(decodeHistoryDefinition)
             <3>authored. ConditionalSharedEvent(terminal) = <<event(terminal.failure.payload,
-                            ConditionalProbeFailurePrefix(<<>>, slot, terminal.completed))>>
+                            ConditionalProbeFailurePrefix(0, slot, terminal.completed))>>
                 BY ONLY <2>reached, (terminal.failure # <<>>), SMT DEF event, origin, ConditionalSharedEvent, ConditionalProbeFailurePrefix
             <3>. QED BY ONLY <3>actual, <3>observation, <2>eventData, <3>authored, SMT
         <2>checking. ~ConditionalSelectedEvaluationCheck

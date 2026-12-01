@@ -49,10 +49,12 @@ def configured_integer_proof(module, contents, rules, proof_module=None):
 def bind_raw_history_concatenation(physical, action_lines, prefix):
     """Check that the proof cells are the original emitted RHS in order."""
     cell_marker = r"\* SwiftTLA raw history cell: "
+    guard_marker = r"\* SwiftTLA raw history guard: "
+    guards = [line.removeprefix(guard_marker) for line in action_lines if line.startswith(guard_marker)]
     operator_marker = r"\* SwiftTLA raw history operator: "
     cells = [line.removeprefix(cell_marker) for line in action_lines if line.startswith(cell_marker)]
     operators = [line.removeprefix(operator_marker) for line in action_lines if line.startswith(operator_marker)]
-    if not cells and not operators:
+    if not cells and not operators and not guards:
         return physical
     if len(operators) != 1 or not re.fullmatch(r"__SwiftTLAActionFailureHistory[0-9]+_*", operators[0]):
         raise ValueError("invalid physical failure history operator")
@@ -62,16 +64,35 @@ def bind_raw_history_concatenation(physical, action_lines, prefix):
         raise ValueError("invalid or unordered physical failure history cells")
     physical_lines = physical.decode().splitlines()
     actual = [line.removeprefix(history + " == ") for line in physical_lines if line.startswith(history + " == ")]
-    projected = r" \o ".join(cell.partition(" == ")[2] for cell in cells)
+    if len(guards) != len(cells) or len(set(guards)) != len(guards) or any(
+            not re.fullmatch(r"__SwiftTLAOverflowFailure[0-9]+(?:_[0-9]+)?_*", guard) for guard in guards):
+        raise ValueError("invalid or missing named guards for the physical history cells")
     helpers = {f"ConfiguredPhysical{suffix}": prefix + suffix for suffix in ("Add", "CanAdd", "Less")}
     operators_pattern = r"\b(?:" + "|".join(helpers) + r")\b"
-    original = re.sub(operators_pattern, lambda match: helpers[match[0]], projected)
-    if actual != [original]:
+    bodies = [re.sub(operators_pattern, lambda match: helpers[match[0]], cell.partition(" == ")[2])
+              for cell in cells]
+    if actual != [r" \o ".join(bodies)]:
         raise ValueError("physical history cells differ from the original emitted concatenation")
-    definitions = ", ".join([history, *names, *helpers])
+    bound = []
+    for index, (cell, body, guard) in enumerate(zip(names, bodies, guards), 1):
+        header = guard + " == "
+        named = [line.removeprefix(header) for line in physical_lines if line.startswith(header)]
+        tail = " ELSE <<>>)"
+        if len(named) != 1 or not body.startswith(f"(IF {named[0]} THEN <<[source |-> ") or not body.endswith("]>>" + tail):
+            raise ValueError("physical history cell guard differs from the original named guard: " + guard)
+        event = f"ConditionalPhysicalEvent{index}"
+        raw_event = body[len(f"(IF {named[0]} THEN "):-len(tail)]
+        bound += [
+            f"{cell} == {body}",
+            f"{event} == {raw_event}",
+            f"THEOREM ConditionalRawHistoryCell{index}UsesNamedGuard ==",
+            f"    {cell} = IF {guard} THEN {event} ELSE <<>>",
+            f"    BY ONLY SMT DEF {cell}, {guard}, {event}",
+        ]
+    definitions = ", ".join([history, *names])
     concatenation = r" \o ".join(names)
     binding = "\n".join([
-        *cells,
+        *bound,
         "THEOREM ConditionalRawHistoryConcatenation ==",
         f"    {history} = {concatenation}",
         f'    BY ONLY Zenon, IsaM("rule refl"), SMT DEF {definitions}',
