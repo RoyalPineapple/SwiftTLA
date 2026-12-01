@@ -5,16 +5,32 @@ import Foundation
 import XCTest
 
 final class GeneratedAppleModelTests: XCTestCase {
-    private struct RecordingFailure: Error {}
+    func testWorkflowsExportTheirUserGoals() throws {
+        XCTAssertEqual(try BluetoothModel.render().checkNames, Set(["canScan"]))
+        XCTAssertEqual(try PeripheralModel.render().checkNames, Set(["canBrowseServices"]))
+        XCTAssertEqual(try CameraWorkflow.render().checkNames, Set(["canRecord"]))
+    }
 
-    func testBoundInvariantsRemainSelectedForExport() throws {
-        XCTAssertEqual(try BluetoothModel.render().checkNames, Set(["knownCentralPhase"]))
-        XCTAssertEqual(try PeripheralModel.render().checkNames, Set(["knownPeripheralPhase"]))
-        XCTAssertEqual(try CameraWorkflow.render().checkNames, Set(["validPhase"]))
+    func testCommandLineWalkthroughRunsWithoutOpeningBluetooth() throws {
+        let products = Bundle(for: Self.self).bundleURL.deletingLastPathComponent()
+        let client = Process()
+        client.executableURL = products.appendingPathComponent("bluetooth-cli")
+        client.arguments = ["--exercise"]
+        let output = Pipe()
+        client.standardOutput = output
+        try client.run()
+        let transcript = try XCTUnwrap(try output.fileHandleForReading.readToEnd())
+        client.waitUntilExit()
+        XCTAssertEqual(client.terminationStatus, 0)
+        let phases = String(decoding: transcript, as: UTF8.self).split(separator: "\n").map {
+            $0.components(separatedBy: " → ").last
+        }
+        XCTAssertEqual(phases, ["poweredOn", "scanning", "poweredOn", "connecting", "connected", "discovering", "ready"])
     }
 
     func testBluetoothGeneratedLifecycleExposesScanActions() async throws {
         var machine = try BluetoothModel.makeMachine()
+        try machine.send(.unauthorized)
         try machine.send(.poweredOn)
         XCTAssertTrue(try machine.isEnabled(.startScan))
         XCTAssertFalse(try machine.isEnabled(.stopScan))
@@ -33,11 +49,12 @@ final class GeneratedAppleModelTests: XCTestCase {
     func testBluetoothManagerStatesMapToTypedActions() {
         XCTAssertEqual(BluetoothModel.Action(managerState: .poweredOn), .poweredOn)
         XCTAssertEqual(BluetoothModel.Action(managerState: .poweredOff), .poweredOff)
-        XCTAssertNil(BluetoothModel.Action(managerState: .unknown))
+        XCTAssertEqual(BluetoothModel.Action(managerState: .unknown), .unknown)
     }
 
     func testPeripheralGeneratedLifecycle() async throws {
         var machine = try PeripheralModel.makeMachine()
+        try machine.send(.connect)
         try machine.send(.connected)
         try machine.send(.beginDiscovery)
         try machine.send(.finishDiscovery)
@@ -48,70 +65,41 @@ final class GeneratedAppleModelTests: XCTestCase {
         XCTAssertEqual(disconnected.phase, .disconnected)
 
         var failedDiscovery = try PeripheralModel.makeMachine()
+        try failedDiscovery.send(.connect)
         try failedDiscovery.send(.connected)
         try failedDiscovery.send(.beginDiscovery)
         try failedDiscovery.send(.discoveryFailed)
         XCTAssertEqual(failedDiscovery.state.phase, .connected)
+        try failedDiscovery.send(.beginDiscovery)
+        try failedDiscovery.send(.cancelConnection)
+        XCTAssertThrowsError(try failedDiscovery.send(.finishDiscovery))
+        try failedDiscovery.send(.disconnect)
+        XCTAssertTrue(try failedDiscovery.isEnabled(.connect))
     }
 
-    func testRecordingCallbacksClassifyCompletionFailureAndCancellation() throws {
-        let id = try XCTUnwrap(UUID(uuidString: "4A9661D8-49EF-4ACF-A33D-506E42512407"))
+    func testSuccessfulFileCallbackAfterCancelDiscardsTheMovie() throws {
+        var camera = try CameraWorkflow.makeMachine()
+        try camera.send(.ready)
+        try camera.send(.record)
+        try camera.send(.cancelRecording)
+        XCTAssertEqual(try camera.finishRecording(fileWasWritten: true), .recordingCancelled)
+        XCTAssertTrue(try camera.isEnabled(.record))
 
-        var completed = RecordingCallbackCorrelation()
-        XCTAssertEqual(completed.begin(id: id), id)
-        XCTAssertEqual(completed.consumeCallback(for: id, error: nil), .recordingSucceeded)
-
-        var failed = RecordingCallbackCorrelation()
-        XCTAssertEqual(failed.begin(id: id), id)
-        XCTAssertEqual(failed.consumeCallback(for: id, error: RecordingFailure()), .recordingFailed)
-
-        var cancelled = RecordingCallbackCorrelation()
-        XCTAssertEqual(cancelled.begin(id: id), id)
-        XCTAssertTrue(cancelled.requestCancellation(for: id))
-        XCTAssertEqual(cancelled.consumeCallback(for: id, error: nil), .recordingCancelled)
+        try camera.send(.record)
+        XCTAssertEqual(try camera.finishRecording(fileWasWritten: true), .recordingSucceeded)
+        try camera.send(.record)
+        XCTAssertEqual(try camera.finishRecording(fileWasWritten: false), .recordingFailed)
     }
 
-    func testRecordingCallbacksIgnoreDuplicateCallbacks() throws {
-        let id = try XCTUnwrap(UUID(uuidString: "4A9661D8-49EF-4ACF-A33D-506E42512407"))
-        var callbacks = RecordingCallbackCorrelation()
-
-        XCTAssertEqual(callbacks.begin(id: id), id)
-        XCTAssertEqual(callbacks.consumeCallback(for: id, error: nil), .recordingSucceeded)
-        XCTAssertNil(callbacks.consumeCallback(for: id, error: RecordingFailure()))
+    func testLateDelegateCannotConsumeANewerRecordingAttempt() throws {
+        var recording = RecordingAttempt()
+        let first = try XCTUnwrap(recording.begin())
+        XCTAssertTrue(recording.finish(id: first))
+        let second = try XCTUnwrap(recording.begin())
+        XCTAssertNil(recording.begin())
+        XCTAssertFalse(recording.finish(id: first))
+        XCTAssertEqual(recording.id, second)
+        XCTAssertTrue(recording.finish(id: second))
+        XCTAssertFalse(recording.finish(id: second))
     }
-
-    func testLateAndDuplicateCallbacksPreserveTheCurrentGeneratedState() throws {
-        let firstID = try XCTUnwrap(UUID(uuidString: "4A9661D8-49EF-4ACF-A33D-506E42512407"))
-        let secondID = try XCTUnwrap(UUID(uuidString: "D4E4A2B5-C85B-49BD-B8D7-6B28E959CD42"))
-        var correlation = RecordingCallbackCorrelation()
-        var machine = try CameraWorkflow.makeMachine()
-
-        try machine.send(.ready)
-
-        XCTAssertEqual(correlation.begin(id: firstID), firstID)
-        try machine.send(.record)
-        try machine.send(.stopRecording)
-        let completedAction = try XCTUnwrap(correlation.consumeCallback(for: firstID, error: nil))
-        try machine.send(completedAction)
-        XCTAssertEqual(machine.state.phase, .live)
-
-        XCTAssertEqual(correlation.begin(id: secondID), secondID)
-        try machine.send(.record)
-        let stateBeforeLateCallback = machine.state
-        XCTAssertEqual(correlation.pendingAttemptID, secondID)
-        XCTAssertNil(correlation.consumeCallback(for: firstID, error: nil))
-        XCTAssertEqual(correlation.pendingAttemptID, secondID)
-        XCTAssertEqual(machine.state, stateBeforeLateCallback)
-
-        let submittedAction = try XCTUnwrap(correlation.consumeCallback(for: secondID, error: RecordingFailure()))
-        let secondTransitionBefore = machine.state
-        try machine.send(submittedAction)
-        XCTAssertEqual(secondTransitionBefore.phase, .recording)
-        XCTAssertEqual(machine.state.phase, .live)
-
-        let stateBeforeDuplicateCallback = machine.state
-        XCTAssertNil(correlation.consumeCallback(for: secondID, error: nil))
-        XCTAssertEqual(machine.state, stateBeforeDuplicateCallback)
-    }
-
 }

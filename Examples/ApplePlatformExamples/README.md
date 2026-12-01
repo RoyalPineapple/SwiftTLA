@@ -1,72 +1,43 @@
-# Apple Platform Examples
+# A camera and a Bluetooth browser
 
-This macOS package contains two separate SwiftTLA consumer applications:
+Open this folder’s `Package.swift` in Xcode and run either macOS app. The examples use the local SwiftTLA package. macOS will ask for camera or Bluetooth access when the corresponding app uses the device.
 
-- `bluetooth-example`: a CoreBluetooth central and per-peripheral actor example.
-- `bluetooth-cli`: the same Bluetooth actor as a terminal scanner. Use
-  `swift run bluetooth-cli --seconds 20`.
-- `av-pipeline-example`: an AVFoundation capture, writer, and player pipeline.
+## Browse a peripheral
 
-`Bluetooth` and `AVPipeline` are separate library targets. Each app imports only
-the model it demonstrates. Both consume the local SwiftTLA package through
-`../../Package.swift`; every example source remains outside the SwiftTLA library target.
+Run **bluetooth-example**. Scan, pick a nearby peripheral, connect, and discover its services. Each row has its own lifecycle. You can stop scanning and keep browsing a connected device. If discovery fails, the row offers Discover Services again. If the device disconnects, the row clears the service list and offers Connect.
 
-The Bluetooth model comments identify the central policy, the per-device lifecycle,
-the bounded symmetric verification population, and the generated-machine ID routing.
+Start in [PeripheralModel.swift](Sources/Bluetooth/PeripheralModel.swift). One declaration describes when service discovery can start and what changes when it does:
 
-## Camera adoption proof
-
-`av-pipeline-example` is the external generated-machine proof. `CameraWorkflow`
-owns the typed formal `State` and `Action` values; the SwiftUI
-app uses the generated machine for every state change. The focused adoption
-tests exercise the generated actor under concurrent sends. The app never reads or exposes a raw
-TLA state map, compiled storage, or compiler-internal API.
-
-AVFoundation stays at the application edge. Each recording request has an
-immutable attempt ID and one callback delegate. One correlation value classifies its
-completion, failure, or cancellation before submitting exactly one matching
-typed outcome action. A late or duplicate callback is logged and ignored, so it
-cannot change a later request's generated state.
-
-### Supported verification
-
-Run the focused package contracts serially through the repository wrapper:
-
-```sh
-../../scripts/local-validation.sh xcode-test ApplePlatformExamplesTests/GeneratedAppleModelTests
-../../scripts/local-validation.sh xcode-test ApplePlatformExamplesTests/CameraAdoptionProofTests
+```swift
+Do(Step.beginDiscovery, when: phase == .connected) {
+    phase.set(Phase.discovering)
+}
 ```
 
-The hosted `apple-platform-examples` job runs
-`xcodebuild -scheme av-pipeline-example -destination 'platform=macOS' -jobs 1 build`,
-runs both focused suites in one serial test invocation, verifies that each suite
-passed exactly six tests, and uploads the four records as one SHA-named artifact.
-GitHub Actions is the admission authority. After push, release
-reviewers verify that the hosted run and its artifact belong to the submitted
-SHA before making an admission decision.
+[Device.swift](Sources/Bluetooth/Device.swift) uses that declaration at the point where work begins:
 
-### Manual camera check (pending)
+```swift
+try machine.send(.beginDiscovery)
+peripheral.discoverServices(nil)
+```
 
-On a macOS host with an available camera and the required permission:
+The [device row](Sources/BluetoothExample/BluetoothExampleApp.swift) asks the same machine whether to enable the button. The CoreBluetooth delegate sends the outcome back. The peripheral and service UUIDs stay in the adapter.
 
-1. Build and launch `av-pipeline-example`, then confirm the displayed generated
-   state reaches `live`.
-2. Start and stop a recording; confirm the state returns to `live` after the
-   resulting media is retained at the application edge.
-3. Start a second recording and cancel it; confirm its typed cancellation
-   outcome returns the generated state to `live`.
-4. With a permitted removable camera, start a recording and disconnect the
-   active camera before it finishes. Confirm the callback submits
-   `.recordingFailed`, the displayed generated state returns to `live`, and
-   retain the shown recording operation ID and error diagnostic. If no approved
-   controlled-failure setup is available, record this sub-check as an unmet
-   manual gate rather than treating cancellation or a synthetic action as a
-   failure result.
-5. Use **Demonstrate Rejection** from `live`; confirm the diagnostic names the
-   rejected action and preserves the displayed prior/current generated state.
+[BluetoothModel.swift](Sources/Bluetooth/BluetoothModel.swift) owns the radio lifecycle. The scanner window and [command-line scanner](Sources/BluetoothCLI/BluetoothCLIApp.swift) share the same [central manager](Sources/Bluetooth/Bluetooth.swift). From this package directory:
 
-Hardware permission and real camera media are manual checks. This walkthrough
-is pending until it is performed on permitted hardware, including the
-controlled-failure sub-check; the focused tests cover the deterministic
-completion, failure, cancellation, late-callback, and duplicate-callback
-contracts without representing the manual result as done.
+```sh
+swift run bluetooth-cli --seconds 10
+swift run bluetooth-cli --exercise
+```
+
+The first command prints nearby peripherals. The second runs the scan and service-discovery actions without opening the radio and prints the phase after each send.
+
+## Capture a clip
+
+Run **av-pipeline-example**. Take a photo, record a clip, then select the clip in the filmstrip to play it. Stop and Save keeps the clip in `~/Pictures/SwiftTLA/camera`, alongside your photos. Discard Recording releases the camera without adding a clip. Reopen the app to see your saved roll.
+
+[CameraWorkflow.swift](Sources/AVPipeline/CameraWorkflow.swift) contains the recording and playback controls. The [SwiftUI app](Sources/AVPipelineExample/AVPipelineExampleApp.swift) queries the machine for the available controls and sends an action before performing its AVFoundation effect. Every recording gets its own delegate and UUID so a delayed callback from an earlier clip cannot finish the current one. The [camera adapter](Sources/AVPipelineExample/Camera.swift) owns the capture session, player and media files.
+
+## Run the hardware-independent checks
+
+From this directory, run `../../scripts/local-validation.sh xcode-test ApplePlatformExamplesTests`. The package exercises generated actions, rejected sends, discovery retries, cancellation and callback identity. The physical-device walkthroughs above require a camera or a connectable Bluetooth peripheral.

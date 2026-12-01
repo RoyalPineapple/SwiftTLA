@@ -1,42 +1,32 @@
 import Foundation
 
-public struct RecordingCallbackCorrelation: Sendable {
-    private struct Attempt: Sendable {
-        let id: UUID
-        var cancellationRequested = false
-    }
-
-    private var pendingAttempt: Attempt?
-
-    public var pendingAttemptID: UUID? { pendingAttempt?.id }
+/// A callback delegate carries the immutable ID returned when recording starts.
+public struct RecordingAttempt: Sendable {
+    public private(set) var id: UUID?
 
     public init() {}
 
     public mutating func begin(id: UUID = UUID()) -> UUID? {
-        guard pendingAttempt == nil else { return nil }
-        pendingAttempt = Attempt(id: id)
+        guard self.id == nil else { return nil }
+        self.id = id
         return id
     }
 
-    public mutating func discard(attemptID: UUID) {
-        guard pendingAttemptID == attemptID else { return }
-        pendingAttempt = nil
-    }
-
     @discardableResult
-    public mutating func requestCancellation(for attemptID: UUID) -> Bool {
-        guard var pendingAttempt, pendingAttempt.id == attemptID else { return false }
-        pendingAttempt.cancellationRequested = true
-        self.pendingAttempt = pendingAttempt
+    public mutating func finish(id: UUID) -> Bool {
+        guard self.id == id else { return false }
+        self.id = nil
         return true
     }
+}
 
-    public mutating func consumeCallback(for attemptID: UUID, error: Error?) -> CameraWorkflow.Action? {
-        guard let pendingAttempt, pendingAttempt.id == attemptID else { return nil }
-        self.pendingAttempt = nil
-        if pendingAttempt.cancellationRequested {
-            return .recordingCancelled
-        }
-        return error == nil ? .recordingSucceeded : .recordingFailed
+public extension CameraWorkflow {
+    /// AVFoundation can deliver a valid movie after the user has asked to discard it.
+    mutating func finishRecording(fileWasWritten: Bool) throws -> Action {
+        let outcome: Action
+        if try isEnabled(.recordingCancelled) { outcome = .recordingCancelled }
+        else { outcome = fileWasWritten ? .recordingSucceeded : .recordingFailed }
+        try send(outcome)
+        return outcome
     }
 }

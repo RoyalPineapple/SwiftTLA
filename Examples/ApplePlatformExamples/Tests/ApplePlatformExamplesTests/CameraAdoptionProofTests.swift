@@ -42,6 +42,17 @@ final class CameraAdoptionProofTests: XCTestCase {
         XCTAssertEqual(finalState.phase, .recording)
     }
 
+    func testPendingPhotoKeepsTheCameraBusyUntilItsCallback() throws {
+        var camera = try CameraWorkflow.makeMachine()
+        try camera.send(.ready)
+        try camera.send(.takePhoto)
+        XCTAssertFalse(try camera.isEnabled(.takePhoto))
+        XCTAssertThrowsError(try camera.send(.record))
+        try camera.send(.photoFinished)
+        XCTAssertTrue(try camera.isEnabled(.takePhoto))
+        XCTAssertTrue(try camera.isEnabled(.record))
+    }
+
     func testTypedRecordingOutcomesReturnToLiveState() throws {
         for outcome in [
             CameraWorkflow.Action.recordingSucceeded,
@@ -51,7 +62,9 @@ final class CameraAdoptionProofTests: XCTestCase {
             var machine = try CameraWorkflow.makeMachine()
             try machine.send(.ready)
             try machine.send(.record)
-            if outcome == .recordingSucceeded {
+            if outcome == .recordingCancelled {
+                try machine.send(.cancelRecording)
+            } else if outcome == .recordingSucceeded {
                 try machine.send(.stopRecording)
             }
 

@@ -1,108 +1,64 @@
+import Combine
 import CoreBluetooth
-import Foundation
-import SwiftTLA
-import SwiftTLAMacros
 
-@TLAModel
-public struct PeripheralModel {
-    public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
-        case disconnected, connected, discovering, ready
-        public static var defaultValue: Self { .disconnected }
-        public static let finiteValues = allCases
-    }
-    private enum ConnectProcess: String, FiniteTLAValueDomain { case connectEvent
-        static var defaultValue: Self { .connectEvent }
-        static let finiteValues: [Self] = [.connectEvent]
-    }
-    private enum BeginDiscoveryProcess: String, FiniteTLAValueDomain { case beginDiscoveryEvent
-        static var defaultValue: Self { .beginDiscoveryEvent }
-        static let finiteValues: [Self] = [.beginDiscoveryEvent]
-    }
-    private enum FinishDiscoveryProcess: String, FiniteTLAValueDomain { case finishDiscoveryEvent
-        static var defaultValue: Self { .finishDiscoveryEvent }
-        static let finiteValues: [Self] = [.finishDiscoveryEvent]
-    }
-    private enum DiscoveryFailedProcess: String, FiniteTLAValueDomain { case discoveryFailedEvent
-        static var defaultValue: Self { .discoveryFailedEvent }
-        static let finiteValues: [Self] = [.discoveryFailedEvent]
-    }
-    private enum DisconnectProcess: String, FiniteTLAValueDomain { case disconnectEvent
-        static var defaultValue: Self { .disconnectEvent }
-        static let finiteValues: [Self] = [.disconnectEvent]
-    }
-    private enum Step: String, CaseIterable { case connected, beginDiscovery, finishDiscovery, discoveryFailed, disconnect }
-
-    public static var spec: TLASpec {
-        #spec {
-            Algorithm("peripheralModel") { scope in
-                let phase = scope.sharedVar(initial: Phase.disconnected)
-                Each(ConnectProcess.all) { _ in
-                    Do(Step.connected, when: phase == .disconnected) {
-                        phase.set(Phase.connected)
-                        Goto(Step.connected)
-                    }
-                }
-                Each(BeginDiscoveryProcess.all) { _ in Do(Step.beginDiscovery, when: phase == .connected) { phase.set(Phase.discovering); Goto(Step.beginDiscovery) } }
-                Each(FinishDiscoveryProcess.all) { _ in Do(Step.finishDiscovery, when: phase == .discovering) { phase.set(Phase.ready); Goto(Step.finishDiscovery) } }
-                Each(DiscoveryFailedProcess.all) { _ in Do(Step.discoveryFailed, when: phase == .discovering) { phase.set(Phase.connected); Goto(Step.discoveryFailed) } }
-                Each(DisconnectProcess.all) { _ in Do(Step.disconnect, when: phase == .ready) { phase.set(Phase.disconnected); Goto(Step.disconnect) } }
-                Invariant("knownPeripheralPhase") { phase == .disconnected || phase == .connected || phase == .discovering || phase == .ready }
-            }
-        }
-    }
-
-}
-
-private final class DeviceDelegate: NSObject, CBPeripheralDelegate {
-    weak var owner: Device?
-    func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: (any Error)?) {
-        Task { await owner?.finishedDiscoveringServices(error) }
-    }
-}
-
-/// UUID identity and CoreBluetooth callbacks live here. The formal lifecycle
-/// lives exclusively in the generated `PeripheralModel` value.
-public actor Device: Identifiable {
+@MainActor
+public final class Device: NSObject, ObservableObject, Identifiable, @preconcurrency CBPeripheralDelegate {
     public nonisolated let id: UUID
-    private let peripheral: CBPeripheral?
-    private let delegate = DeviceDelegate()
-    private var machine: PeripheralModel
-    private var servicesContinuation: CheckedContinuation<[CBService], Error>?
+    let peripheral: CBPeripheral
+    private let central: CBCentralManager
+    @Published private var machine: PeripheralModel
+    @Published public private(set) var services: [CBUUID] = []
+    @Published public private(set) var diagnostic: String?
 
-    init(peripheral: CBPeripheral) throws {
+    init(peripheral: CBPeripheral, central: CBCentralManager) throws {
         id = peripheral.identifier
         self.peripheral = peripheral
+        self.central = central
         machine = try PeripheralModel.makeMachine()
-        peripheral.delegate = delegate
-        delegate.owner = self
+        super.init()
+        peripheral.delegate = self
     }
 
-    public var name: String? { peripheral?.name }
-    public var state: PeripheralModel.State { machine.state }
-
-    func connected() async throws {
-        try machine.send(.connected)
+    public var name: String { peripheral.name ?? "Unnamed device" }
+    public var phase: PeripheralModel.Phase { machine.state.phase }
+    public func isEnabled(_ action: PeripheralModel.Action) -> Bool {
+        (try? machine.isEnabled(action)) == true
     }
 
-    public func discoverServices(_ uuids: [CBUUID]? = nil) async throws -> [CBService] {
-        guard let peripheral else { throw BleError.notReady }
-        guard try machine.isEnabled(.beginDiscovery) else { throw BleError.notReady }
+    public func connect() throws {
+        try machine.send(.connect)
+        diagnostic = nil
+        central.connect(peripheral)
+    }
+
+    public func disconnect() throws {
+        try machine.send(.cancelConnection)
+        central.cancelPeripheralConnection(peripheral)
+    }
+
+    func didConnect() throws {
+        // A cancellation may already be on its way to CoreBluetooth.
+        if try machine.isEnabled(.connected) { try machine.send(.connected) }
+    }
+
+    func didDisconnect() throws {
+        if try machine.isEnabled(.disconnect) { try machine.send(.disconnect) }
+        services.removeAll()
+    }
+
+    public func discoverServices() throws {
         try machine.send(.beginDiscovery)
-        return try await withCheckedThrowingContinuation { servicesContinuation = $0; peripheral.discoverServices(uuids) }
+        diagnostic = nil
+        peripheral.discoverServices(nil)
     }
 
-    func finishedDiscoveringServices(_ error: (any Error)?) async {
+    public func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        let action: PeripheralModel.Action = error == nil ? .finishDiscovery : .discoveryFailed
         do {
-            if let error {
-                try machine.send(.discoveryFailed)
-                servicesContinuation?.resume(throwing: error)
-            } else {
-                try machine.send(.finishDiscovery)
-                servicesContinuation?.resume(returning: peripheral?.services ?? [])
-            }
-        } catch {
-            servicesContinuation?.resume(throwing: error)
-        }
-        servicesContinuation = nil
+            guard try machine.isEnabled(action) else { return }
+            try machine.send(action)
+            services = error == nil ? (peripheral.services ?? []).map(\.uuid) : []
+            diagnostic = error?.localizedDescription
+        } catch { diagnostic = error.localizedDescription }
     }
 }

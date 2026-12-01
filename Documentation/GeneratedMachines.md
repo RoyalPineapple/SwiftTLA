@@ -190,13 +190,11 @@ The generated machine owns state that controls which transition can occur.
 Platform handles, received data, diagnostics, and animation are presentation
 data.
 
-The platform examples use this division directly:
-
-- `CameraWorkflow` owns camera phase transitions, including recording and
-  stopping. `CameraEffects` owns AVFoundation objects, captured media, and
-  selected thumbnails.
-- `BluetoothModel` owns scanning transitions. `BluetoothEffects` owns the
-  devices reported by Core Bluetooth.
+The [Apple example apps](../Examples/ApplePlatformExamples/README.md) use the
+same division. In the camera, the machine remembers whether the user asked to
+save or cancel a recording. The delegate identifies the clip by UUID. In the
+Bluetooth browser, each device row gets its available commands from its own
+peripheral machine. CoreBluetooth supplies the service UUIDs for that row.
 
 An effect first applies the action that authorizes it. When the platform
 reports an outcome, the application sends the corresponding typed action back
