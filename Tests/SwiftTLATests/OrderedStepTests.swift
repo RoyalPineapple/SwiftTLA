@@ -154,6 +154,20 @@ import SwiftSyntax
                 module: "SwiftTLAOrderedAssignmentCatalogOrderedCopySendBinding", binding: "CatalogSendBinding")
         }
         #expect(try !sendBinding(members).isEmpty)
+        let wrapperIndex = try #require(members.firstIndex {
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitSuccessors0"
+        })
+        let wrapper = members[wrapperIndex].description
+        let wrongSnapshot = wrapper.replacingOccurrences(of: "try visit(updates.applying(to: state))",
+            with: "try visit(state)")
+        #expect(wrongSnapshot != wrapper)
+        var wrongSnapshotMembers = members
+        wrongSnapshotMembers[wrapperIndex] = try #require(
+            Parser.parse(source: wrongSnapshot).statements.first?.item.as(DeclSyntax.self))
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            try sendBinding(wrongSnapshotMembers)
+        }
+
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
             try sendBinding(wrongMembers)
         }

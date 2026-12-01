@@ -119,7 +119,32 @@ package func verifyGeneratedSuccessorOutput(
     _ declaration: DeclSyntax?, body: CompiledActionExpr, actionID: Int, parameters: String, arguments: String,
     configurationParameters: String, configurationArguments: String, usesCollectionCommit: Bool = false, recordsBranchOrigins: Bool = false
 ) throws {
-    let single = body.emitsAtMostOneCandidate
+    guard matchesGeneratedSuccessorOutput(declaration, single: body.emitsAtMostOneCandidate, actionID: actionID,
+        parameters: parameters, arguments: arguments, configurationParameters: configurationParameters,
+        configurationArguments: configurationArguments, usesCollectionCommit: usesCollectionCommit,
+        recordsBranchOrigins: recordsBranchOrigins) else {
+        throw invalidGeneratedSuccessor(actionID)
+    }
+}
+
+package func verifyCapturedScalarSendVisitor(_ declaration: DeclSyntax, actionID: Int) throws {
+    for single in [true, false] {
+        for recordsBranchOrigins in [true, false] {
+            if matchesGeneratedSuccessorOutput(declaration, single: single, actionID: actionID,
+                parameters: "", arguments: "", configurationParameters: "", configurationArguments: "",
+                usesCollectionCommit: false, recordsBranchOrigins: recordsBranchOrigins) {
+                return
+            }
+        }
+    }
+    throw invalidGeneratedSuccessor(actionID)
+}
+
+private func matchesGeneratedSuccessorOutput(
+    _ declaration: DeclSyntax?, single: Bool, actionID: Int, parameters: String, arguments: String,
+    configurationParameters: String, configurationArguments: String, usesCollectionCommit: Bool,
+    recordsBranchOrigins: Bool
+) -> Bool {
     let recordOrigins = recordsBranchOrigins
     let singleYield = recordOrigins ? "yields?.append(.init(arm: updates.arm, retained: true))\n" : ""
     let callback = single ? singleYield + "try visit(updates.applying(to: state))" : recordOrigins ? """
@@ -158,17 +183,19 @@ package func verifyGeneratedSuccessorOutput(
         }
     }
     """).statements.first?.item.as(FunctionDeclSyntax.self)
-    guard let actual = declaration?.as(FunctionDeclSyntax.self), let expected,
-          Array(actual.tokens(viewMode: .sourceAccurate)).map(\.text)
-            == Array(expected.tokens(viewMode: .sourceAccurate)).map(\.text) else {
-        throw CompilationDiagnostic(
-            code: .unsupportedGeneratedValueShape, stage: .validation,
-            path: "native.action.successor.\(actionID)",
-            expected: "apply every complete compiled update and visit each resulting snapshot once",
-            actual: "the emitted successor wrapper differs from the checked rule",
-            nextSafeAction: "Report this native successor generation failure."
-        )
-    }
+    guard let actual = declaration?.as(FunctionDeclSyntax.self), let expected else { return false }
+    return Array(actual.tokens(viewMode: .sourceAccurate)).map(\.text)
+        == Array(expected.tokens(viewMode: .sourceAccurate)).map(\.text)
+}
+
+private func invalidGeneratedSuccessor(_ actionID: Int) -> CompilationDiagnostic {
+    CompilationDiagnostic(
+        code: .unsupportedGeneratedValueShape, stage: .validation,
+        path: "native.action.successor.\(actionID)",
+        expected: "apply every complete compiled update and visit each resulting snapshot once",
+        actual: "the emitted successor wrapper differs from the checked rule",
+        nextSafeAction: "Report this native successor generation failure."
+    )
 }
 
 package func nativeOrderedIntAssignmentFailureSource(actionOrdinal: Int, preceding: [String]) -> String {

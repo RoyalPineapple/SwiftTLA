@@ -573,6 +573,16 @@ private func nativePublicSendFlow(_ declarations: [DeclSyntax], state: VariableD
         throw invalid
     }
     let receivers = try scalarDispatchRoutes(method(visitor, arity: 3), handles: scalarActionHandles(declarations))
+    for receiver in receivers {
+        let ordinal = receiver.visitor - 1
+        let wrapper = try checked(methods.filter { $0.name.text == "_visitSuccessors\(ordinal)" })
+        do {
+            try verifyCapturedScalarSendVisitor(DeclSyntax(wrapper), actionID: ordinal)
+        } catch {
+            throw invalid
+        }
+    }
+
 
     let selectorSteps = try instructions(singleton)
     guard let step = selectorSteps.first, let selection = value(step)?.as(SwitchExprSyntax.self),
