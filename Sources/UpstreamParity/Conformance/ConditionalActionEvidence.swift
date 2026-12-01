@@ -3886,9 +3886,18 @@ package enum ConditionalActionEvidence {
                               /\ queue.reasons = <<>>
                         BY ONLY \#(armFacts)<3>succeeded, SMT
                             DEF queue, next, arm, terminal, ConditionalCertifiedVisitorOutput
+                    <4>queueRewrite. outcome = ConditionalSend!PublicSendOutcome(
+                        binding, prior, ConditionalSendHandle, <<next>>, <<>>)
+                        BY ONLY <4>queue, Zenon DEF outcome
+                    <4>canonical. ConditionalSend!PublicSendOutcome(
+                        binding, prior, ConditionalSendHandle, <<next>>, <<>>) =
+                        [kind |-> "success", current |-> next,
+                            value |-> [action |-> ConditionalSendHandle, before |-> prior[2], after |-> next[2]]]
+                        BY ONLY ConditionalSend!EmptyAndSingletonSendQueuesHaveTheirLengths, IsaM("auto"), SMT
+                            DEF ConditionalSend!PublicSendOutcome
                     <4>outcome. outcome = [kind |-> "success", current |-> next,
                         value |-> [action |-> ConditionalSendHandle, before |-> prior[2], after |-> next[2]]]
-                        BY ONLY <4>queue, ConditionalSend!PublicSendOutcomeUsesTheEmptyAndSingletonQueues, SMT DEF outcome
+                        BY ONLY <4>queueRewrite, <4>canonical, Zenon
                     <4>authored. ConditionalSourcePublicSend = [kind |-> "success", current |-> next,
                         value |-> [action |-> ConditionalSendHandle, before |-> prior[2], after |-> next[2]]]
                         BY ONLY \#(armFacts)<3>succeeded, SMT
@@ -3898,9 +3907,17 @@ package enum ConditionalActionEvidence {
                     <4>queue. queue.reasons = <<terminal.failure.payload>>
                         BY ONLY \#(armFacts)<3>failed, SMT
                             DEF queue, arm, terminal, ConditionalCertifiedVisitorOutput
+                    <4>queueRewrite. outcome = ConditionalSend!PublicSendOutcome(
+                        binding, prior, ConditionalSendHandle, queue.callbacks, <<terminal.failure.payload>>)
+                        BY ONLY <4>queue, Zenon DEF outcome
+                    <4>canonical. ConditionalSend!PublicSendOutcome(
+                        binding, prior, ConditionalSendHandle, queue.callbacks, <<terminal.failure.payload>>) =
+                        [kind |-> "evaluationFailure", current |-> prior, value |-> terminal.failure.payload]
+                        BY ONLY ConditionalSend!EmptyAndSingletonSendQueuesHaveTheirLengths, IsaM("auto"), SMT
+                            DEF ConditionalSend!PublicSendOutcome
                     <4>outcome. outcome = [kind |-> "evaluationFailure", current |-> prior,
                         value |-> terminal.failure.payload]
-                        BY ONLY <4>queue, ConditionalSend!PublicSendOutcomeUsesTheEmptyAndSingletonQueues, SMT DEF outcome
+                        BY ONLY <4>queueRewrite, <4>canonical, Zenon
                     <4>authored. ConditionalSourcePublicSend = [kind |-> "evaluationFailure", current |-> prior,
                         value |-> terminal.failure.payload]
                         BY ONLY \#(armFacts)<3>failed, SMT
