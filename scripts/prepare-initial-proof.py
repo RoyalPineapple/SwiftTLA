@@ -55,9 +55,9 @@ def retain_configured_integer_proofs(root, packet, attached):
         directory.mkdir(parents=True)
         for extension in ("tla", "cfg"):
             name = f"{module}.{extension}"
-            source = attached[name]
-            if source.is_symlink():
-                raise ValueError(f"unexpected configured int64 attachment link: {name}")
+            source = attached.pop(name, None)
+            if source is None or source.is_symlink() or not source.is_file() or not source.stat().st_size:
+                raise ValueError(f"missing or invalid configured int64 attachment: {name}")
             shutil.copyfile(source, directory / name)
         emitted = directory / f"{module}.tla"
         config = directory / f"{module}.cfg"
@@ -1117,15 +1117,15 @@ def main():
             conditional_variants = (
                 ("GeneratedScalarConditionalOverflowProofModel", "conditional-overflow",
                  "conditionalOverflowKeepsTheSelectedArmHistory", "conditionalOverflowHistory",
-                 "conditionalPublicSendBinding", "SwiftTLAConditionalPublicSendBinding", False),
+                 "conditionalPublicSendBinding", "SwiftTLAConditionalPublicSendBinding", False, True),
                 ("GeneratedScalarConditionalSharedPrefixProofModel", "conditional-shared-prefix",
                  "sharedConditionalWriteSelectsOrStops", "conditionalSharedPrefixHistory",
                  "conditionalSharedPrefixPublicSendBinding",
-                 "SwiftTLAGeneratedScalarConditionalSharedPrefixProofModelPublicSendBinding", True),
+                 "SwiftTLAGeneratedScalarConditionalSharedPrefixProofModelPublicSendBinding", True, False),
             )
             conditional_sends = []
             variant_files = {}
-            for variant, task, test, history_key, send_key, send_module, has_prefix in conditional_variants:
+            for variant, task, test, history_key, send_key, send_module, has_prefix, has_observations in conditional_variants:
                 variant_proof = f"SwiftTLA{variant}ConditionalOverflowHistory"
                 variant_cfg = variant + ".cfg"
                 variant_configured = variant_proof + "ConfiguredProof.tla"
@@ -1137,6 +1137,8 @@ def main():
                 companions = [domain_source, *shared_sources, *arm_sources]
                 variant_names = {variant + ".swift", variant + ".tla", variant_cfg, variant_members,
                                  variant_proof + ".tla", variant_configured, *companions}
+                if has_observations:
+                    variant_names.add(f"{variant}NativeObservations.txt")
                 if not variant_names.issubset(attached):
                     raise ValueError(f"missing the conditional source, members, configuration, or proof for {variant}")
                 files = {name: attached.pop(name) for name in variant_names}
@@ -1270,7 +1272,8 @@ def main():
             if (ordinals != [1, 2] or set(attached) != expected
                     or any(path.is_symlink() or not path.is_file() for path in attached.values())
                     or digest(attached[attached_source]) != inputs[swift_source]):
-                raise ValueError("selected OrderedCopy test did not attach its authored source and complete catalog proofs")
+                raise ValueError("selected OrderedCopy test did not attach its authored source and complete catalog proofs: "
+                                 f"missing={sorted(expected - attached.keys())}, unexpected={sorted(attached.keys() - expected)}")
             catalog_extends = "EXTENDS " + ", ".join(native_row_modules)
             row_extends = f"EXTENDS {catalog_module}NativeData"
             configured_extends = f"EXTENDS {catalog_module}, CallerInputPageBlock1, {catalog_module}SendBinding"
