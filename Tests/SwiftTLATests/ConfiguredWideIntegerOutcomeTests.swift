@@ -27,6 +27,19 @@ struct ConfiguredWideIntegerOutcomeTests {
         #expect(rendered.intrinsicInvariantNames.count == 1)
     }
 
+    @Test("Configured ranges and literal domains bind the selected wide integer values")
+    func wideIntegerParameterBindings() throws {
+        let scenario = try #require(ConfiguredWideIntegerParameterModel.validationScenarios().first)
+        let rendered = try scenario.render()
+        try retainConfiguredOutput(rendered)
+        let cfg = try #require(rendered.tlaBundle.root.cfg)
+        for (name, value) in [("increment", 2), ("ceiling", Int.max)] {
+            let assignment = try #require(cfg.split(separator: "\n").first { $0.hasPrefix("CONSTANT \(name) <- ") })
+            let definition = try #require(assignment.split(separator: " ").last)
+            #expect(rendered.tlaBundle.root.tla.contains("\(definition) == \(ConfiguredInt64.literal(value))"))
+        }
+    }
+
     @Test("Linked integer refinements interpret mathematical state substitutions")
     func integerRefinementSubstitutions() throws {
         let source = try GeneratedMixedPrefixOverflowModel.render()

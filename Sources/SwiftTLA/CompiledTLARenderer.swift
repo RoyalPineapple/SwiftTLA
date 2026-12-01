@@ -457,7 +457,22 @@ struct CompiledTLARenderer {
                     path: "parameters.\(parameter.reference.name).domain", expected: "a resolved domain", actual: "missing domain",
                     nextSafeAction: "Resolve the parameter domain before export.")
             }
-            return "ASSUME \(try binderName(parameter.binder)) \\in \(try state(domain))"
+            let name = try binderName(parameter.binder)
+            if let integers = configuredInt64, domain.operation == .integerRange {
+                let lower = try state(domain.children[0])
+                let upper = try state(domain.children[1])
+                return "ASSUME \(integers.lessOrEqual(lower, name)) /\\ \(integers.lessOrEqual(name, upper))"
+            }
+            if configuredInt64 != nil, case .value(.set(let members)) = domain.operation {
+                let values = try members.sorted().map { member in
+                    guard case .integer(let value) = member else {
+                        throw CompiledValueType.diagnostic("rendering.int64", "expected an integer parameter domain")
+                    }
+                    return ConfiguredInt64.literal(value)
+                }
+                return "ASSUME \(name) \\in {\(values.joined(separator: ", "))}"
+            }
+            return "ASSUME \(name) \\in \(try state(domain))"
         }
         for register in layout.checkingRegisters {
             guard let initial = behavior.checkingRegisterInitializations[register.id] else {

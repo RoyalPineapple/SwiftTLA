@@ -264,6 +264,21 @@ struct NativeCodeGenerationTests {
         #expect(supplyingBinder == first.binder)
         #expect(targets[supplyingBinder] == number.id)
 
+        let proofRows = try #require(OrderedRHSTLAProof.verifiedAssignmentDefinitionRows(definitions, program: program))
+        let conversion = try #require(proofRows.dropFirst().first)
+        let child = #"[operation |-> <<"binding", \#(supplyingBinder.ordinal)>>, children |-> <<>>, resultType |-> <<"named", "Number">>]"#
+        #expect(conversion.contains(#"operation |-> "convert", children |-> <<\#(child)>>"#))
+        #expect(conversion.contains(#"cases |-> <<<<"one", 1>>, <<"seven", 7>>>>"#))
+        #expect(conversion.contains(#"formalDomain |-> {1, 7}"#))
+        #expect(conversion.contains("readProjections |-> <<["))
+        let compared = try #require(definitions.dropFirst().first?.readProjections.first)
+        #expect(compared.original.operation == .boundValue(supplyingBinder))
+        #expect(compared.child.operation == .boundValue(supplyingBinder))
+        #expect(compared.wrapper.operation == .convert)
+        #expect(compared.incomingType == .named("Number"))
+        #expect(compared.expectedType == .int)
+        Attachment.record(Array(proofRows.joined(separator: "\n").utf8), named: "\(name)VerifiedAssignmentRows.txt")
+
         // The earlier binding and the entry field both encode Number.one.
         // A valid value conversion must still read the right declaration.
         let entryRead = CompiledExpression(operation: .stateVariable(number.id),
@@ -284,6 +299,11 @@ struct NativeCodeGenerationTests {
         }
 
         let artifacts = try SwiftNativeCompiler.artifacts(for: .init(typeName: name, program: program))
+        try #require(ConfiguredInt64.isDeclared(in: artifacts.tla.renderedModuleSource))
+        let renderedPlusCal = try program.renderAuthoredPlusCal(declarations: artifacts.tla)
+        let plusCal = try #require(renderedPlusCal)
+        #expect(!ConfiguredInt64.isDeclared(in: plusCal))
+        #expect(!plusCal.contains("__\(name)_Int64"))
         let visitor = try #require(artifacts.swiftMembers.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(action.id.ordinal)"
         })
@@ -313,8 +333,64 @@ struct NativeCodeGenerationTests {
             verified: definitions))
         let actualReads = try #require(actual.assignments.first { $0.binder == second.binder }?.rhsReads)
         #expect(actualReads.contains(.tuple([.string("binding"), .int(supplyingBinder.ordinal), .int(1)])))
+        let probes = try #require(OrderedRHSPhysicalAction.overflowProbes(in: artifacts.tla,
+            actionOrdinal: action.id.ordinal, paths: [actual.action.captures], requiringNamedBefore: true))
+        let probe = try #require(probes.sites.first { $0.row == 2 })
+        let prefix = try #require(probe.before)
+        #expect(probe.operands.body.contains(ConfiguredInt64.literal(.max)))
+        #expect(prefix.body.contains(ConfiguredInt64.literal(1)))
+
+        // The observer runs on the same initial world, independently of the
+        // original CFG's evaluation invariant, which deliberately reports failure.
+        let observerName = name + "OverflowObserver"
+        let observer = """
+        ---- MODULE \(observerName) ----
+        EXTENDS \(name)
+        CapturedOverflow ==
+            /\\ \(probe.failed.name)
+            /\\ \(probe.operation.name) = "addition"
+            /\\ \(probe.operands.name) = <<\(ConfiguredInt64.literal(1)), \(ConfiguredInt64.literal(.max))>>
+            /\\ \(prefix.name) = <<\(ConfiguredInt64.literal(1))>>
+            /\\ ~ENABLED \(actionLayout.renderedName)
+        ====
+        """
+        Attachment.record(Array(observer.utf8), named: "\(observerName).tla")
+        Attachment.record(Array("INIT Init\nNEXT Next\nCHECK_DEADLOCK FALSE\nINVARIANT CapturedOverflow\n".utf8),
+            named: "\(observerName).cfg")
+
+
+        let nativeRows = try nativeScalarActionDefinitions(members, program: program,
+            selectedActionOrdinal: action.id.ordinal)
+        let nativeProjections = try #require(nativeRows.split(whereSeparator: \.isNewline).first {
+            $0.hasPrefix("NativeSelectedProjectedReads == ")
+        })
+        #expect(nativeProjections.contains("capture |-> 2"))
+        #expect(nativeProjections.contains("node |-> 1"))
+        #expect(nativeProjections.contains("operand |-> <<\"capture\", 1>>"))
+        #expect(nativeProjections.contains("sourceType |-> <<\"named\", \"Number\">>"))
+        #expect(nativeProjections.contains("destinationType |-> \"int\""))
+        #expect(nativeProjections.contains("cases |-> <<<<\"one\", 1>>, <<\"seven\", 7>>>>"))
+        let changedVisitor = visitor.description.replacingOccurrences(of: "case .`seven`: return 7",
+                                                                     with: "case .`seven`: return 1")
+        #expect(changedVisitor != visitor.description)
+        let changedMembers = artifacts.swiftMembers.map {
+            $0.id == visitor.id ? changedVisitor : $0.trimmedDescription
+        }.joined(separator: "\n\n")
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            try nativeScalarActionDefinitions(changedMembers, program: program, selectedActionOrdinal: action.id.ordinal)
+        }
 
         let model = try #require(specification.sourceAlgorithms.first).model
+        var multiStep = specification
+        let followUp = AlgorithmStepModel(label: .init(name: "followUp"), statements: [.skip], loopCondition: nil)
+        multiStep.sourceAlgorithms = [.init(model: .init(name: model.name, components: model.components + [.step(followUp)]))]
+        let (multiStepCompilation, _) = try multiStep.compileRetainingSequentialControl(
+            retainingSequentialAssignmentTargets: true)
+        let multiStepProgram = try CompiledProgram(inputs: authored.resolvedInputs(for: multiStepCompilation))
+        let multiStepModule = try multiStepProgram.renderModule()
+        #expect(ConfiguredInt64.isDeclared(in: multiStepModule.renderedModuleSource))
+        #expect(multiStepProgram.layout.actions.contains { $0.declaration.name == "followUp" })
+
         func withStepPrefix(_ statement: AlgorithmStatementModel) -> TLASpec {
             let components = model.components.map { component in
                 guard case .step(let step) = component else { return component }
@@ -410,14 +486,17 @@ struct NativeCodeGenerationTests {
         let body = String(declaration.dropFirst(header.count))
         let before = try #require(output.evaluationFailureDeclarations.first { $0.hasPrefix("__SwiftTLAOverflowBefore0 == ") })
         let prior = try #require(program.binderNames[first])
-        #expect(before.contains("(LET \(prior) == 1 IN <<\(prior)>>)"))
-        try StraightLineRenderedActionCheck.verify(action.body, rendered: body, layout: program.layout,
+        let checkedModule = try ConfiguredInt64.checkingModuleComponents(output.renderedModuleSource)
+        let wire = try #require(checkedModule.wire)
+        #expect(before.contains("(LET \(prior) == \(ConfiguredInt64.literal(1)) IN <<\(prior)>>)"))
+        try StraightLineRenderedActionCheck.verify(action.body, rendered: wire.checkingView(body), layout: program.layout,
             binders: program.binderNames, moduleName: program.moduleName, required: true, enums: program.enums)
-        let binderName = try #require(program.binderNames[first])
-        let wrongOperand = body.replacingOccurrences(of: "(\(binderName) + ", with: "(0 + ")
-        #expect(wrongOperand != body)
+        let addWithPrior = "\(wire.add)(\(prior), "
+        try #require(body.components(separatedBy: addWithPrior).count == 2)
+        let wrongOperand = body.replacingOccurrences(of: addWithPrior, with: "\(wire.add)(\(ConfiguredInt64.literal(0)), ")
+        let wrongView = try wire.checkingView(wrongOperand)
         #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineRenderedActionCheck.verify(action.body, rendered: wrongOperand, layout: program.layout,
+            try StraightLineRenderedActionCheck.verify(action.body, rendered: wrongView, layout: program.layout,
                 binders: program.binderNames, moduleName: program.moduleName, required: true, enums: program.enums)
         }
 

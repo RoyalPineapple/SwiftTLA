@@ -141,6 +141,12 @@ public struct ModuleDescription: Sendable, Equatable {
 }
 
 /// TLA+ output and declaration text shared with authored PlusCal rendering.
+package struct RenderedActionFailureSite: Sendable, Equatable {
+    package let predicate: String
+    package let operation: String?
+    package let operands: String?
+}
+
 package struct RenderedModule: Sendable, Equatable {
     var moduleReplacements: [TLCModuleReplacement] = []
     package var imports: [TLAModuleFile] = []
@@ -165,6 +171,7 @@ package struct RenderedModule: Sendable, Equatable {
     package var temporalObligations: [PropertyID: [_RenderedTemporalObligation]] = [:]
     package var temporalBindingNames: [BinderID: String] = [:]
     package var actionFailureOperators: [String: String] = [:]
+    package var orderedActionFailures: [String: [RenderedActionFailureSite]] = [:]
     package var actionCaptureGuards: [ActionID: [BinderID: StraightLineRenderedActionCheck.CaptureGuard]] = [:]
 }
 
@@ -530,7 +537,8 @@ public struct CompiledSpecification: Sendable {
             configuration: rootModule.configuration, constantValues: metadata.constants, parameterNames: [],
             initialEvaluationFailure: rootModule.initialEvaluationFailure,
             initialEvaluationFailureRecord: rootModule.initialEvaluationFailureRecord,
-            actionFailureOperators: rootModule.actionFailureOperators, actions: rootModule.renderedActions, renderedPlusCalModuleBundle: plusCalBundle.map { .success($0) },
+            actionFailureOperators: rootModule.actionFailureOperators, orderedActionFailures: rootModule.orderedActionFailures,
+            actions: rootModule.renderedActions, renderedPlusCalModuleBundle: plusCalBundle.map { .success($0) },
             fairnessProfileOperators: Dictionary(uniqueKeysWithValues: module.semantics.behavior.fairnessProfiles.map {
                 ($0.name, $0.operatorName)
             }),
@@ -547,6 +555,7 @@ public struct RenderedSpecification: Sendable {
     /// Each selected one-send contract owns a separate, one-step TLC check.
     public private(set) var publicActionChecks: [RenderedPublicActionCheck] = []
     private let actionFailureOperators: [String: String]
+    private let orderedActionFailures: [String: [RenderedActionFailureSite]]
     public let tlaBundle: TLAModuleBundle
     fileprivate let configuration: TLCConfiguration
     private let constantValues: [ConstantDecl]
@@ -567,7 +576,8 @@ public struct RenderedSpecification: Sendable {
         configurationDefinitionNames: Set<String> = [],
         refinementBundle: TLAModuleBundle? = nil,
         initialEvaluationFailure: String? = nil, initialEvaluationFailureRecord: String? = nil,
-        actionFailureOperators: [String: String] = [:], actions: [RenderedAction],
+        actionFailureOperators: [String: String] = [:], orderedActionFailures: [String: [RenderedActionFailureSite]] = [:],
+        actions: [RenderedAction],
         renderedPlusCalModuleBundle: Result<TLAModuleBundle, CompilationDiagnostic>?,
         renderedPlusCalProfiles: [String: Result<TLAModuleBundle, CompilationDiagnostic>] = [:],
         fairnessProfileOperators: [String: String] = [:],
@@ -583,7 +593,8 @@ public struct RenderedSpecification: Sendable {
             }
         }
         var declarations = configuration.declarations
-        var definitions: [String] = []
+        var configuredDefinitions: [String] = []
+        var mathematicalDefinitions: [String] = []
         var prefix = "__SwiftTLAParameter"
         // Runtime configuration values are data, not a declaration namespace.
         var namespaceSources: [String]
@@ -604,11 +615,21 @@ public struct RenderedSpecification: Sendable {
                 modelValueNames[value] = binding.name
             }
         }
-        for (index, constant) in constantValues.enumerated() where !constant.value.isTLCConfigurationLiteral {
+        for (index, constant) in constantValues.enumerated() {
+            let configuredValue: String?
+            if tlaBundle.usesConfiguredInt64, parameterNames.contains(constant.name),
+               case .int(let integer) = constant.value {
+                configuredValue = ConfiguredInt64.literal(integer)
+            } else {
+                configuredValue = nil
+            }
+            guard configuredValue != nil || !constant.value.isTLCConfigurationLiteral else { continue }
             let assignment = "CONSTANT \(constant.name) = \(constant.value)"
             guard let position = declarations.firstIndex(of: assignment) else { continue }
             let definition = "\(prefix)\(index)"
-            definitions.append("\(definition) == \(Self.renamingModelValues(constant.value, names: modelValueNames))")
+            let mathematicalValue = Self.renamingModelValues(constant.value, names: modelValueNames).description
+            configuredDefinitions.append("\(definition) == \(configuredValue ?? mathematicalValue)")
+            mathematicalDefinitions.append("\(definition) == \(mathematicalValue)")
             declarations[position] = "CONSTANT \(constant.name) <- \(definition)"
         }
         let configuration = TLCConfiguration(behavior: configuration.behavior,
@@ -620,6 +641,7 @@ public struct RenderedSpecification: Sendable {
             symmetry: configuration.symmetry, viewOperators: configuration.viewOperators, view: configuration.view,
             postconditionOperators: configuration.postconditionOperators, postcondition: configuration.postcondition)
         func configured(_ bundle: TLAModuleBundle) throws -> TLAModuleBundle {
+            let definitions = bundle.usesConfiguredInt64 ? configuredDefinitions : mathematicalDefinitions
             guard !definitions.isEmpty else { return bundle }
             guard let end = bundle.root.tla.range(of: "====", options: .backwards) else {
                 throw CompilationDiagnostic(code: .unknownReference, stage: .rendering, path: "configuration",
@@ -648,6 +670,7 @@ public struct RenderedSpecification: Sendable {
             constantValues.indices.map { "\(prefix)\($0)" })
         self.refinementBundle = refinementBundle ?? tlaBundle
         self.actionFailureOperators = actionFailureOperators
+        self.orderedActionFailures = orderedActionFailures
         self.initialEvaluationFailure = initialEvaluationFailure
         self.initialEvaluationFailureRecord = initialEvaluationFailureRecord
         self.actions = actions
@@ -678,6 +701,7 @@ public struct RenderedSpecification: Sendable {
         _generatedInitialEvaluationFailure: String? = nil,
         _generatedInitialEvaluationFailureRecord: String? = nil,
         _generatedActionFailureOperators: [String: String] = [:],
+        _generatedOrderedActionFailures: [String: [(predicate: String, operation: String?, operands: String?)]] = [:],
         _generatedTemporalObligations: [String: [_RenderedTemporalObligation]] = [:]) throws {
         guard _generatedIntegerBitWidth == Int.bitWidth else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
@@ -725,7 +749,11 @@ public struct RenderedSpecification: Sendable {
             parameterNames: Set(_generatedParameters.map(\.name)),
             initialEvaluationFailure: _generatedInitialEvaluationFailure,
             initialEvaluationFailureRecord: _generatedInitialEvaluationFailureRecord,
-            actionFailureOperators: _generatedActionFailureOperators, actions: actions, renderedPlusCalModuleBundle: plusCal,
+            actionFailureOperators: _generatedActionFailureOperators,
+            orderedActionFailures: _generatedOrderedActionFailures.mapValues { sites in
+                sites.map { RenderedActionFailureSite(predicate: $0.predicate, operation: $0.operation, operands: $0.operands) }
+            },
+            actions: actions, renderedPlusCalModuleBundle: plusCal,
             renderedPlusCalProfiles: plusCalProfiles,
             fairnessProfileOperators: _generatedFairnessProfileOperators,
             temporalObligations: _generatedTemporalObligations)
@@ -927,7 +955,8 @@ public struct RenderedSpecification: Sendable {
             configurationDefinitionNames: configurationDefinitionNames,
             refinementBundle: template,
             initialEvaluationFailure: initialEvaluationFailure,
-            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actionFailureOperators: actionFailureOperators, actions: actions,
+            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actionFailureOperators: actionFailureOperators,
+            orderedActionFailures: orderedActionFailures, actions: actions,
             renderedPlusCalModuleBundle: renderedPlusCalModuleBundle.map(linkedResult),
             renderedPlusCalProfiles: renderedPlusCalProfiles.mapValues(linkedResult),
             fairnessProfileOperators: fairnessProfileOperators, temporalObligations: temporalObligations)
@@ -997,14 +1026,43 @@ public struct RenderedSpecification: Sendable {
         let expected = contract.target.map(matches) ?? "FALSE"
         // The phase separates even a genuine self-loop from its start. With an enabled
         // dispatch at every start, two distinct full states imply exactly one of each.
-        let initialCheck = contract.target == nil ? "TRUE" : "ENABLED (\(action))"
+        let observation: String
+        let overflowDeclaration: String
+        if let overflow = contract.overflow {
+            guard actionFailureOperators[call.name] != nil,
+                  let sites = orderedActionFailures[call.name], !sites.isEmpty else {
+                throw FormalPublicActionContract.unsupported(contract.name, "no ordered emitted overflow evidence for \(call)")
+            }
+            let operands = overflow.operands.map {
+                usesConfiguredInt64 ? ConfiguredInt64.literal($0) : TLAValue.int($0).description
+            }
+            let tuple = "<<\(operands.joined(separator: ", "))>>"
+            let firstFailureMatch = sites.reversed().reduce("FALSE") { later, site in
+                let condition = formalActionCall(named: site.predicate, arguments: arguments)
+                let matches: String
+                if site.operation == overflow.operation.rawValue, let operands = site.operands {
+                    matches = "\(formalActionCall(named: operands, arguments: arguments)) = \(tuple)"
+                } else {
+                    matches = "FALSE"
+                }
+                return "(IF \(condition) THEN \(matches) ELSE \(later))"
+            }
+            let match = prefix + "MatchesOverflow"
+            overflowDeclaration = "\(match) == \(firstFailureMatch)\n"
+            // Check the emitted action independently of its failure report.
+            observation = "IF \(failure) THEN (\(match) /\\ ~ENABLED (\(action))) ELSE FALSE"
+        } else {
+            let initialCheck = contract.target == nil ? "TRUE" : "ENABLED (\(action))"
+            observation = "~(\(failure)) /\\ \(initialCheck)"
+            overflowDeclaration = ""
+        }
         let source = """
             ---- MODULE \(prefix) ----\(integerDeclaration)
             EXTENDS \(base), TLC
             VARIABLE \(phase)
             \(prefix)Init == (\(matches(contract.start))) /\\ Init /\\ \(phase) = FALSE
-            \(prefix)Next == ~\(phase) /\\ \(action) /\\ \(phase)' = TRUE
-            \(invariant) == IF \(phase) THEN (\(expected)) ELSE (~(\(failure)) /\\ \(initialCheck))
+            \(overflowDeclaration)\(prefix)Next == ~\(phase) /\\ \(action) /\\ \(phase)' = TRUE
+            \(invariant) == IF \(phase) THEN (\(expected)) ELSE (\(observation))
             \(cardinality) == TLCGet("stats").distinct = \(contract.target == nil ? 1 : 2)
             ====
 
@@ -1161,7 +1219,8 @@ public struct RenderedSpecification: Sendable {
             configurationNamespaceSources: configurationNamespaceSources,
             configurationDefinitionNames: configurationDefinitionNames, refinementBundle: refinementBundle,
             initialEvaluationFailure: initialEvaluationFailure,
-            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actionFailureOperators: actionFailureOperators, actions: actions,
+            initialEvaluationFailureRecord: initialEvaluationFailureRecord, actionFailureOperators: actionFailureOperators,
+            orderedActionFailures: orderedActionFailures, actions: actions,
             renderedPlusCalModuleBundle: selectedPlusCal,
             renderedPlusCalProfiles: renderedPlusCalProfiles,
             fairnessProfileOperators: fairnessProfileOperators,
@@ -2531,9 +2590,14 @@ private struct CanonicalSpecificationEncoder {
 
 extension CompiledProgram {
     package func renderAuthoredPlusCal(
-        declarations: RenderedModule, fairnessProfile: CompiledFairnessProfile? = nil
+        declarations rendered: RenderedModule, fairnessProfile: CompiledFairnessProfile? = nil
     ) throws -> String? {
         guard let authoredAlgorithm else { return nil }
+        // PlusCal's translated program and declarations use mathematical integers.
+        let declarations = try ConfiguredInt64.isDeclared(in: rendered.renderedModuleSource)
+            ? renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [],
+                allowConfiguredIntegers: false)
+            : rendered
         for function in functions {
             var pending = [function.body] + (function.domainGuard.map { [$0] } ?? [])
             while let expression = pending.popLast() {
@@ -2599,7 +2663,8 @@ extension CompiledProgram {
     }
 
     private func renderModule(named name: String, owningRoot: String, structuralPath: [String],
-        reserving reservedModuleNames: Set<String>, retainingCaptureGuards: Bool = false) throws -> RenderedModule {
+        reserving reservedModuleNames: Set<String>, retainingCaptureGuards: Bool = false,
+        allowConfiguredIntegers: Bool = true) throws -> RenderedModule {
         guard moduleMetadata.formalParameters.isEmpty else {
             throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .rendering,
                 path: "export.\(moduleMetadata.name)", expected: "a resolved standalone module",
@@ -2643,7 +2708,7 @@ extension CompiledProgram {
             groupTotalRecordFields: structuralPath.isEmpty && metadata.imports.isEmpty && refinements.isEmpty
                 && formalModuleReplacements.isEmpty && metadata.symmetrySets.isEmpty
                 && requiredStandardModules.union(metadata.extendsModules).isSubset(of: [.integers, .naturals, .finiteSets, .sequences]))
-        if structuralPath.isEmpty && isEligibleForConfiguredInt64 {
+        if structuralPath.isEmpty && allowConfiguredIntegers && isEligibleForConfiguredInt64 {
             let occupied = reserved.union(binderNames.values).union(modelValues)
                 .union(layout.actions.map(\.renderedName)).union(moduleNames.values)
             var prefix = "__\(renderedName)_Int64"
@@ -2969,7 +3034,8 @@ private extension CompiledModuleMetadata {
                 return (property.id, obligations)
             }),
             temporalBindingNames: renderer.bindings.binders,
-            actionFailureOperators: directOutput.actionFailures, actionCaptureGuards: actionCaptureGuards
+            actionFailureOperators: directOutput.actionFailures, orderedActionFailures: directOutput.orderedActionFailures,
+            actionCaptureGuards: actionCaptureGuards
         )
     }
 
@@ -2993,7 +3059,8 @@ private extension CompiledModuleMetadata {
         importedNames: [String],
         instancesAfterBehavior: Bool
     ) throws -> (source: String, evaluationFailureDeclarations: [String],
-        evaluationInvariant: String?, initialFailureAggregate: String?, initialFailureRecord: String?, actionFailures: [String: String]) {
+        evaluationInvariant: String?, initialFailureAggregate: String?, initialFailureRecord: String?, actionFailures: [String: String],
+        orderedActionFailures: [String: [RenderedActionFailureSite]]) {
         let varNames = layout.variables.map(\.formalName)
         let varsTuple = varNames.count == 1 ? varNames[0] : "<<\(varNames.joined(separator: ", "))>>"
         let isLibraryModule = varNames.isEmpty && renderedActions.isEmpty
@@ -3079,6 +3146,7 @@ private extension CompiledModuleMetadata {
         }
         var evaluationFailureDeclarations: [String] = []
         var actionFailures: [String: String] = [:]
+        var orderedActionFailures: [String: [RenderedActionFailureSite]] = [:]
         var actionFailureReferences: [String] = []
         var actionDeclarations: [(header: String, definition: String)] = []
         for index in behavior.enabledActionIndices {
@@ -3091,7 +3159,8 @@ private extension CompiledModuleMetadata {
             let definition = "\(header) == \(renderedAction.renderedBody)"
             lines.append(definition)
             actionDeclarations.append((header, definition))
-            if let failure = try renderer.choiceFailure(behavior.actions[index].body) {
+            let choiceFailure = try renderer.choiceFailure(behavior.actions[index].body)
+            if let failure = choiceFailure {
                 var failureName = "__SwiftTLAChoiceFailure\(index)"
                 while occupied.contains(failureName) { failureName += "_" }
                 let failureHeader = parameters.isEmpty ? failureName : "\(failureName)(\(parameters))"
@@ -3111,6 +3180,7 @@ private extension CompiledModuleMetadata {
                 retainingRHSBindings: orderedIntProofActionNames.contains(renderedAction.sourceName)
                     || (behavior.actions[index].bindings.isEmpty
                         && renderer.enums.integerAssignmentBinders(in: behavior.actions[index].body, requiresProjection: false) != nil))
+            var orderedSites: [RenderedActionFailureSite] = []
             for failure in failures {
                 let occurrence: Int
                 let failurePrefix: String
@@ -3168,6 +3238,7 @@ private extension CompiledModuleMetadata {
                 lines.append(failureDeclaration)
                 evaluationFailureDeclarations.append(failureDeclaration)
                 occupied.insert(failureName)
+                var retainedOperandsName: String?
                 if let operandsPrefix {
                     guard let operands = failure.operands else {
                         throw CompiledValueType.diagnostic("rendering.evaluationFailure", "missing failure operands")
@@ -3179,7 +3250,9 @@ private extension CompiledModuleMetadata {
                     lines.append(operandsDeclaration)
                     evaluationFailureDeclarations.append(operandsDeclaration)
                     occupied.insert(operandsName)
+                    retainedOperandsName = operandsName
                 }
+                orderedSites.append(.init(predicate: failureName, operation: operation, operands: retainedOperandsName))
                 if let operation {
                     var operationName = "__SwiftTLAOverflowOperation\(suffix)"
                     while occupied.contains(operationName) { operationName += "_" }
@@ -3208,6 +3281,11 @@ private extension CompiledModuleMetadata {
                 let historyHeader = parameters.isEmpty ? historyName : "\(historyName)(\(parameters))"
                 lines.append("\(historyHeader) == \(history)")
                 occupied.insert(historyName)
+            }
+            // Preserve callback precedence without imposing a traversal order on independent alternatives.
+            if behavior.actions[index].body.emitsAtMostOneCandidate,
+               choiceFailure == nil, orderedSites.contains(where: { $0.operation != nil }) {
+                orderedActionFailures[emittedName] = orderedSites
             }
             for call in renderedAction.calls where call.arguments.isEmpty == false {
                 lines.append("\(call.renderedName) == \(formalActionCall(named: emittedName, arguments: call.arguments))")
@@ -3256,7 +3334,7 @@ private extension CompiledModuleMetadata {
             lines.append("====")
             let source = completedSource()
             try verifyRenderedVariableDeclaration(source, names: varNames + formalVariableSymbols)
-            return (source, evaluationFailureDeclarations, evaluationInvariant, nil, nil, actionFailures)
+            return (source, evaluationFailureDeclarations, evaluationInvariant, nil, nil, actionFailures, orderedActionFailures)
         }
 
         let initializations = Dictionary(
@@ -3744,7 +3822,7 @@ private extension CompiledModuleMetadata {
                     + expectedControlLocations.count == layout.variables.count)
         try verifyRenderedActionDeclarations(source, declarations: actionDeclarations)
         return (source, evaluationFailureDeclarations, evaluationInvariant,
-            initialFailureAggregate, initialFailureRecord, actionFailures)
+            initialFailureAggregate, initialFailureRecord, actionFailures, orderedActionFailures)
     }
 
     func tlcConfiguration(specificationName: String, behavior: CompiledBehavior, replacements: [TLCModuleReplacement],

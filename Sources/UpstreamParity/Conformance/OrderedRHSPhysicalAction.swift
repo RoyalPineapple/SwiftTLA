@@ -362,8 +362,45 @@ enum OrderedRHSPhysicalAction {
         return body
     }
 
+    struct NativeReadProjection {
+        let capture: Int
+        let node: Int
+        let operand: TLAValue
+        let sourceType: String
+        let cases: [String: Int]
+
+        func wire(includingTypes: Bool) -> TLAValue {
+            let entries = cases.sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
+                .map { entry in
+                    let name = includingTypes ? String(entry.key.dropFirst().dropLast()) : entry.key
+                    return TLAValue.tuple([.string(name), .int(entry.value)])
+                }
+            var fields: [TLARecord.Field] = [
+                .init("capture", .int(capture)), .init("node", .int(node)),
+                .init("operand", operand), .init("cases", .tuple(entries)),
+            ]
+            if includingTypes {
+                fields.append(.init("sourceType", .tuple([.string("named"), .string(sourceType)])))
+                fields.append(.init("destinationType", .string("int")))
+            }
+            return .record(TLARecord(fields))
+        }
+
+        func matches(wrapper: CompiledExpression, child: CompiledExpression, program: CompiledProgram) -> Bool {
+            // The decoder checks the Swift projection's result signature against nativeIntTypeTokens.
+            guard wrapper.resultType == .int, case .named(let name) = child.resultType,
+                  sourceType.utf8.elementsEqual(name.utf8), let declared = program.enums.cases[name],
+                  declared.count == cases.count else { return false }
+            return declared.allSatisfy { member in
+                guard case .integer(let value) = member.value else { return false }
+                return cases["`\(member.name)`"] == value
+            }
+        }
+    }
+
     /// Retain the resolved reads only after their actual native captures match.
     static func matchedNativeAssignmentReads(_ captures: [(local: String, plan: Plan)],
+                                             projections: [NativeReadProjection],
                                              action: CompiledAction, program: CompiledProgram) -> [[TLAValue]]? {
         guard let verified = program.verifiedDefinitions[action.id], verified.count == captures.count,
               action.bindings.isEmpty, case .and(.guard_, let body) = action.body,
@@ -372,16 +409,29 @@ enum OrderedRHSPhysicalAction {
         let names = Dictionary(uniqueKeysWithValues: program.layout.variables.map { ($0.id, $0.formalName) })
         var remaining = assignmentDefinitions(in: body, counter: counter.id)
         var prior: [BinderID: Int] = [:]
+        var projectionsByCapture: [Int: [Int: NativeReadProjection]] = [:]
+        for projection in projections {
+            guard captures.indices.contains(projection.capture - 1),
+                  projectionsByCapture[projection.capture, default: [:]]
+                    .updateValue(projection, forKey: projection.node) == nil else { return nil }
+        }
         var matched: [[TLAValue]] = []
         for (offset, capture) in captures.enumerated() {
             var reads = Array(repeating: TLAValue.tuple([]), count: capture.plan.kinds.count)
             let definition = verified[offset]
+            var projectedReads = projectionsByCapture[offset + 1] ?? [:]
             guard case .define(let binder, let value, let child) = remaining,
                   binder == definition.binder, value.hasSameOccurrence(as: definition.value),
                   let name = program.binderNames[binder], prior[binder] == nil,
                   capture.local.utf8.elementsEqual("_\(name)_\(binder.ordinal)".utf8),
                   matches(capture.plan, definition.value, rawNames: names, captures: prior, program: program,
-                          original: definition.original, recordRead: { node, read in reads[node] = read })
+                          original: definition.original, recordRead: { node, read in reads[node] = read },
+                          checkReadConversion: { node, wrapper, child in
+                              guard let projection = projectedReads.removeValue(forKey: node + 1),
+                                    projection.operand == capture.plan.reads[node] else { return false }
+                              return projection.matches(wrapper: wrapper, child: child, program: program)
+                          }),
+                  projectedReads.isEmpty
             else { return nil }
             matched.append(reads)
             prior[binder] = offset + 1
@@ -397,9 +447,10 @@ enum OrderedRHSPhysicalAction {
                        verified: [StraightLineAssignmentCheck.VerifiedDefinition])
         -> (action: Action, assignments: [(binder: BinderID, target: String, rhsReads: [TLAValue])])? {
         guard let text = actionText(in: module, named: action),
+              let moduleView = try? ConfiguredInt64.checkingModuleComponents(module),
               let tokens = StraightLineRenderedActionCheck.tokens(text) else { return nil }
         let rawNames = Dictionary(uniqueKeysWithValues: fields.map { ($0.id, $0.declaration.name) })
-        var scope = CaptureScope(reads: originalReads(fields))
+        var scope = CaptureScope(reads: originalReads(fields), wide: moduleView.wire)
         let definitions = tokens.indices.filter { tokens[$0] == "LET" }
         var remaining = assignmentDefinitions(in: body, counter: counter.id)
         var captures: [Capture] = []
@@ -415,7 +466,7 @@ enum OrderedRHSPhysicalAction {
                   let target = assignmentTargets[binder], let field = rawNames[target],
                   tokens[offset + 2] == "==",
                   let end = tokens[(offset + 3)...].firstIndex(of: "IN"),
-                  let expression = expression(tokens[(offset + 3)..<end], bindings: scope.reads),
+                  let expression = expression(tokens[(offset + 3)..<end], bindings: scope.reads, wide: scope.wide),
                   let guardParts = additionGuards(tokens, before: offset, count: expression.additionNodes.count),
                   scope.reads[name] == nil, scope.positions[binder] == nil else { return nil }
             var rhsReads = Array(repeating: TLAValue.tuple([]), count: expression.plan.kinds.count)
@@ -423,6 +474,15 @@ enum OrderedRHSPhysicalAction {
                 original: definition.original, recordRead: { node, read in rhsReads[node] = read })
             else { return nil }
             let position = captures.count + 1
+            if let wire = scope.wide {
+                for (site, guardText) in zip(expression.additionNodes, guardParts) {
+                    let node = site - 1
+                    guard case .int(let left) = expression.plan.left[node],
+                          case .int(let right) = expression.plan.right[node],
+                          sameTokens(guardText, "\(wire.canAdd)(\(expression.terms[left - 1]), \(expression.terms[right - 1]))")
+                    else { return nil }
+                }
+            }
             scope.reads[name] = .tuple([.string("capture"), .int(position)])
             scope.positions[binder] = position
             captures.append(capture(named: name, rhs: tokens[(offset + 3)..<end],
@@ -628,12 +688,15 @@ enum OrderedRHSPhysicalAction {
     private static func matches(_ plan: Plan, _ root: CompiledExpression, rawNames: [VariableID: String],
                                 captures: [BinderID: Int], program: CompiledProgram,
                                 original: CompiledExpression? = nil,
-                                recordRead: ((Int, TLAValue) -> Void)? = nil) -> Bool {
+                                recordRead: ((Int, TLAValue) -> Void)? = nil,
+                                checkReadConversion: ((Int, CompiledExpression, CompiledExpression) -> Bool)? = nil
+    ) -> Bool {
         var pending = [(plan.kinds.count - 1, root, original)]
         while let (index, returned, source) = pending.popLast() {
             let expression: CompiledExpression
             if returned.operation == .convert {
-                guard let read = program.integerReadComputation(returned) else { return false }
+                guard let read = program.integerReadComputation(returned),
+                      checkReadConversion?(index, returned, read) != false else { return false }
                 expression = read
             } else {
                 expression = returned

@@ -72,13 +72,18 @@ public struct PublicActionExpectation<State: Hashable & Sendable, Action: Sendab
     public func _formalContract(state: (State) throws -> TLAStateProjection,
                                 call: (Action) throws -> FormalActionCall) throws -> FormalPublicActionContract {
         let target: TLAStateProjection?
+        var overflow: (operation: NativeMachineEvaluationError.IntegerOperation, operands: [Int])? = nil
         switch expected {
         case .state(let wanted): target = try state(wanted)
         case .rejection(.noMatchingSuccessor): target = nil
         case .rejection(let error): throw FormalPublicActionContract.unsupported(reference.name, "\(error)")
+        case .evaluation(.integerOverflow(let operation, let operands)):
+            target = nil
+            overflow = (operation, operands)
         case .evaluation(let error): throw FormalPublicActionContract.unsupported(reference.name, error.description)
         }
-        return try FormalPublicActionContract(name: reference.name, start: state(start), action: call(action), target: target)
+        return try FormalPublicActionContract(name: reference.name, start: state(start), action: call(action),
+            target: target, overflow: overflow)
     }
 
     @_documentation(visibility: internal)
@@ -137,13 +142,14 @@ extension TLASpec {
     }
 }
 
-/// A request for exactly one public dispatch. A nil target means no matching successor.
+/// A request for exactly one public dispatch, with a successful target or a failure expectation.
 @_documentation(visibility: internal)
 public struct FormalPublicActionContract: Sendable {
     let name: String
     let start: TLAStateProjection
     let action: FormalActionCall
     let target: TLAStateProjection?
+    let overflow: (operation: NativeMachineEvaluationError.IntegerOperation, operands: [Int])?
 
     static func unsupported(_ name: String, _ detail: String) -> CompilationDiagnostic {
         .init(code: .unsupportedGeneratedValueShape, stage: .rendering, path: "Expect.\(name)",

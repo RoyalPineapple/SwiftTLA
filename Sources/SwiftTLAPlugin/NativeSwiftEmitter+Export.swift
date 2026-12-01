@@ -119,6 +119,18 @@ extension NativeSwiftEmitter {
                 "\(String(reflecting: $0.key)): \(String(reflecting: $0.value))"
             }
             let failureOperators = "[" + (failures.isEmpty ? ":" : failures.joined(separator: ", ")) + "]"
+            let ordered = module.orderedActionFailures.sorted { $0.key < $1.key }.map { name, sites in
+                let rows = sites.map { site in
+                    let predicate = String(reflecting: site.predicate)
+                    let operation = site.operation.map { String(reflecting: $0) } ?? "nil"
+                    let operands = site.operands.map { String(reflecting: $0) } ?? "nil"
+                    return "(" + [predicate, operation, operands].joined(separator: ", ") + ")"
+                }
+                return String(reflecting: name) + ": [" + rows.joined(separator: ", ") + "]"
+            }
+            let orderedFailureArgument = model.hasPublicActionDeclarations && !ordered.isEmpty
+                ? "_generatedOrderedActionFailures: [" + ordered.joined(separator: ", ") + "],"
+                : ""
             body = """
             \(actionMetadata)
             \(obligationMetadata)
@@ -148,7 +160,7 @@ extension NativeSwiftEmitter {
                 }.joined(separator: ", ") + "]"),
                 _generatedInitialEvaluationFailure: \(module.initialEvaluationFailure.map { String(reflecting: $0) } ?? "nil"),
                 _generatedInitialEvaluationFailureRecord: \(module.initialEvaluationFailureRecord.map { String(reflecting: $0) } ?? "nil"),
-                \(model.hasPublicActionDeclarations ? "_generatedActionFailureOperators: \(failureOperators)," : "")
+                \(model.hasPublicActionDeclarations ? "_generatedActionFailureOperators: \(failureOperators)," : "")\(orderedFailureArgument.isEmpty ? "" : "\n    " + orderedFailureArgument)
                 _generatedTemporalObligations: _obligations)
             \(generatedLinks.joined(separator: "\n"))
             return _rendered

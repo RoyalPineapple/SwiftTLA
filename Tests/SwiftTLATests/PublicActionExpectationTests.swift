@@ -218,7 +218,11 @@ struct PublicActionExpectationTests {
 
     @Test("an overflow expectation observes the selected configuration and ordered operands")
     func configuredOverflow() throws {
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: work) }
         let client = try runExternalGeneratedConsumer(#"""
+        import Foundation
         import SwiftTLA
         import SwiftTLAMacros
 
@@ -241,19 +245,102 @@ struct PublicActionExpectationTests {
         @main struct Client {
             static func main() throws {
                 let scenarios = try Accumulator.validationScenarios()
-                do {
-                    _ = try scenarios.first { $0.name == "two" }!.render()
-                    fatalError("export silently accepted an unsupported evaluation outcome")
-                } catch let error as CompilationDiagnostic {
-                    precondition(error.path == "Expect.overflow")
+                let root = URL(fileURLWithPath: \#(String(reflecting: work.path)))
+                var projected: [[String]] = []
+                for scenario in scenarios where ["one", "two"].contains(scenario.name) {
+                    let rendered = try scenario.render()
+                    let native = try scenario.checkPublicActions()
+                    precondition(native.map(\.name) == rendered.publicActionChecks.map(\.name))
+                    for (check, outcome) in zip(rendered.publicActionChecks, native) {
+                        let directory = root.appendingPathComponent("\(scenario.name)-\(check.name)")
+                        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+                        for file in check.bundle.files {
+                            try Data(file.tla.utf8).write(to: directory.appendingPathComponent(file.name + ".tla"))
+                        }
+                        try Data(check.bundle.cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
+                        projected.append([scenario.name, check.name, outcome.verdict.rawValue, check.bundle.root.name,
+                                          check.invariant, check.postcondition])
+                        if scenario.name == "two", check.name == "overflow" {
+                            let selected = rendered.actions.filter { $0.sourceName == "add" && $0.arguments.isEmpty }
+                            precondition(selected.count == 1)
+                            let base = rendered.tlaBundle.root
+                            let declarations = base.tla.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("VARIABLES ") }
+                            precondition(declarations.count == 1)
+                            let variables = declarations[0].dropFirst("VARIABLES ".count)
+                            let header = "\n\(selected[0].emittedBaseName) == "
+                            var mutated = base.tla
+                            let original = "__SwiftTLAOriginalOverflowControl"
+                            precondition(!mutated.contains(original))
+                            guard let declaration = mutated.range(of: header) else {
+                                fatalError("missing selected emitted action declaration")
+                            }
+                            precondition(mutated[declaration.upperBound...].range(of: header) == nil)
+                            mutated.replaceSubrange(declaration, with:
+                                "\(header)UNCHANGED <<\(variables)>>\n\(original) == ")
+                            let control = root.appendingPathComponent("two-overflow-self-loop")
+                            try FileManager.default.copyItem(at: directory, to: control)
+                            try Data(mutated.utf8).write(to: control.appendingPathComponent(base.name + ".tla"))
+                            projected.append([scenario.name, "overflow-self-loop", outcome.verdict.rawValue,
+                                              check.bundle.root.name, check.invariant, check.postcondition])
+                        }
+                    }
                 }
                 let one = try scenarios.first { $0.name == "one" }!.checkPublicActions()
                 let two = try scenarios.first { $0.name == "two" }!.checkPublicActions()
                 precondition(one.map(\.verdict) == [.failed] && two.map(\.verdict) == [.passed, .failed])
+                print(String(decoding: try JSONEncoder().encode(projected), as: UTF8.self))
             }
         }
         """#)
         try #require(client.status == 0, "\(client.output)")
+        let rows = try JSONDecoder().decode([[String]].self, from: Data(client.output.utf8))
+        try #require(rows.count == 4)
+        let expected = ["one-overflow": "failed", "two-overflow": "passed", "two-reversed": "failed"]
+        func pinnedTools() throws -> (ResolvedTLCToolchain, TLCReferencePin)? {
+            guard let tools = ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] else { return nil }
+            let toolRoot = URL(fileURLWithPath: tools)
+            let root = packageRoot()
+            let lock = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
+                root.appendingPathComponent("Verification/FiniteGraph/toolchain.json")))
+            #if arch(arm64)
+            let architecture = "arm64"
+            #else
+            let architecture = "x86_64"
+            #endif
+            let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: toolRoot)
+            return (try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: root, pin: pin), pin)
+        }
+        let pinned = try pinnedTools()
+        for row in rows {
+            try #require(row.count == 6)
+            let key = "\(row[0])-\(row[1])"
+            let selfLoopControl = key == "two-overflow-self-loop"
+            #expect(row[2] == expected[selfLoopControl ? "two-overflow" : key])
+            let directory = work.appendingPathComponent(key)
+            let file = directory.appendingPathComponent(row[3] + ".tla")
+            let source = try String(contentsOf: file, encoding: .utf8)
+            #expect(source.contains("MatchesOverflow"))
+            let operand = row[1] == "reversed" ? [2, Int.max] : [Int.max, 2]
+            let expectedWire = operand.map(ConfiguredInt64.literal).joined(separator: ", ")
+            #expect(source.contains("<<\(expectedWire)>>"))
+            Attachment.record(Array(source.utf8), named: "\(key).tla")
+            let config = directory.appendingPathComponent("model.cfg")
+            Attachment.record(Array(try Data(contentsOf: config)), named: "\(key).cfg")
+            let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            let imports = files.filter { $0.pathExtension == "tla" && $0.lastPathComponent != file.lastPathComponent }
+            for imported in imports {
+                Attachment.record(Array(try Data(contentsOf: imported)), named: "\(key)-\(imported.lastPathComponent)")
+            }
+            if let (tools, pin) = pinned {
+                let bundle = try TLCProcessRequest.declaredBundle(root: file, configuration: config, imports: imports,
+                    dependencies: imports.map { .init(importingModule: row[3],
+                        importedModule: $0.deletingPathExtension().lastPathComponent, structuralPath: []) })
+                let result = try GeneratedTLCOracle.publicActionVerdict(bundle: bundle, invariant: row[4],
+                    postcondition: row[5], id: key, maximumStates: 10, timeout: 60,
+                    tools: tools, pin: pin, work: work, retained: directory.appendingPathComponent("observed"))
+                #expect(result == (!selfLoopControl && expected[key] == "passed" ? .satisfied : .violated))
+            }
+        }
     }
 
     @Test("camera rejection checks its exact error and complete snapshot after one public send")

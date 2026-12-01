@@ -1460,10 +1460,20 @@ package enum StraightLineAssignmentCheck {
         return true
     }
 
+    package struct VerifiedReadProjection: Sendable {
+        package let pop: Int
+        package let original: CompiledExpression
+        package let incomingType: CompiledValueType
+        package let expectedType: CompiledValueType
+        package let wrapper: CompiledExpression
+        package let child: CompiledExpression
+    }
+
     package struct VerifiedDefinition: Sendable {
         package let binder: BinderID
         package let original: CompiledExpression
         package let value: CompiledExpression
+        package let readProjections: [VerifiedReadProjection]
     }
 
     @discardableResult
@@ -1646,29 +1656,37 @@ package enum StraightLineAssignmentCheck {
                   }) else { throw mismatch() }
         }
         func same(_ before: CompiledExpression, _ after: CompiledExpression,
-                  bindings: [BinderID: CompiledValueType], definition: BinderID? = nil) -> Bool {
+                  bindings: [BinderID: CompiledValueType], definition: BinderID? = nil) -> [VerifiedReadProjection]? {
             var reads: Set<VariableID> = []
-            guard let root = expressionType(before, bindings: bindings, reads: &reads) else { return false }
+            guard let root = expressionType(before, bindings: bindings, reads: &reads) else { return nil }
             let type = definition.flatMap { definitionType($0, expression: before, bindings: bindings) } ?? root
             var pending = [(before, after, type)]
+            var readProjections: [VerifiedReadProjection] = []
+            var pop = 0
             while let (before, after, type) = pending.popLast() {
+                pop += 1
                 if let projectedProgram, type == .int, after.operation == .convert {
                     guard let read = projectedProgram.integerReadComputation(after),
                           read.operation == before.operation,
-                          read.resultType == nodeType(before, bindings: bindings) else { return false }
+                          let incomingType = nodeType(before, bindings: bindings),
+                          read.resultType == incomingType else { return nil }
+                    if definition != nil {
+                        readProjections.append(.init(pop: pop, original: before, incomingType: incomingType,
+                                                     expectedType: type, wrapper: after, child: read))
+                    }
                     continue
                 }
                 guard projectedProgram == nil || !isRead(before) || type == nodeType(before, bindings: bindings),
                       before.operation == after.operation,
                       before.children.count == after.children.count,
-                      after.resultType == type else { return false }
+                      after.resultType == type else { return nil }
                 for (source, resolved) in zip(before.children, after.children) {
-                    guard let sourceType = nodeType(source, bindings: bindings) else { return false }
+                    guard let sourceType = nodeType(source, bindings: bindings) else { return nil }
                     let expected: CompiledValueType = projectedProgram != nil && before.operation == .add ? .int : sourceType
                     pending.append((source, resolved, expected))
                 }
             }
-            return true
+            return readProjections
         }
         var definitions: [VerifiedDefinition] = []
         bindings = parameterTypes
@@ -1683,8 +1701,10 @@ package enum StraightLineAssignmentCheck {
                       .define(let secondID, let secondValue, let secondBody)):
                     guard firstID == secondID,
                           let type = definitionType(firstID, expression: firstValue, bindings: bindings),
-                          same(firstValue, secondValue, bindings: bindings, definition: firstID) else { throw mismatch() }
-                    definitions.append(.init(binder: secondID, original: firstValue, value: secondValue))
+                          let readProjections = same(firstValue, secondValue, bindings: bindings, definition: firstID)
+                    else { throw mismatch() }
+                    definitions.append(.init(binder: secondID, original: firstValue, value: secondValue,
+                                             readProjections: readProjections))
                     bindings[firstID] = type
                     pending.append(.unbind(firstID))
                     pending.append(.pair(firstBody, secondBody))
@@ -1696,14 +1716,14 @@ package enum StraightLineAssignmentCheck {
                     pending.append(.pair(firstLeft, secondLeft))
                 case (.assign(let firstID, let firstValue), .assign(let secondID, let secondValue)):
                     guard firstID == secondID,
-                          same(firstValue, secondValue, bindings: bindings) else { throw mismatch() }
+                          same(firstValue, secondValue, bindings: bindings) != nil else { throw mismatch() }
                 case (.unchanged(let firstID), .unchanged(let secondID)):
                     guard firstID == secondID else { throw mismatch() }
                 case (.guard_(let firstValue), .guard_(let secondValue)):
-                    guard same(firstValue, secondValue, bindings: bindings) else { throw mismatch() }
+                    guard same(firstValue, secondValue, bindings: bindings) != nil else { throw mismatch() }
                 case (.ifElse(let firstValue, let firstYes, let firstNo),
                       .ifElse(let secondValue, let secondYes, let secondNo)):
-                    guard same(firstValue, secondValue, bindings: bindings) else { throw mismatch() }
+                    guard same(firstValue, secondValue, bindings: bindings) != nil else { throw mismatch() }
                     pending.append(.pair(firstNo, secondNo))
                     pending.append(.pair(firstYes, secondYes))
                 default: throw mismatch()

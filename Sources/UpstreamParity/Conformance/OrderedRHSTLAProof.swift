@@ -2,7 +2,41 @@ import Foundation
 import SwiftTLA
 
 package enum OrderedRHSTLAProof {
-    private static func verifiedExpression(_ root: CompiledExpression, resolved: Bool) -> String? {
+    private static func integerRepresentation(_ type: CompiledValueType, program: CompiledProgram)
+        -> (type: TLAValue, domain: TLAValue, cases: TLAValue)? {
+        let members: [CompiledValue]
+        let enumCases: [(name: String, value: CompiledValue)]
+        let name: String?
+        switch type {
+        case .named(let nominal):
+            guard let declaration = program.enums.cases[nominal] else { return nil }
+            name = nominal
+            enumCases = declaration
+            members = declaration.map(\.value)
+        case .finite(let values):
+            name = nil
+            enumCases = []
+            members = values
+        default:
+            return nil
+        }
+        let integers: [TLAValue] = members.compactMap {
+            if case .integer(let value) = $0 { return .int(value) }
+            return nil
+        }
+        guard !integers.isEmpty, integers.count == members.count else { return nil }
+        let typeName: TLAValue = if let name {
+            .tuple([.string("named"), .string(name)])
+        } else {
+            .tuple([.string("finite"), .tuple(integers)])
+        }
+        return (typeName, .set(Set(integers)), .tuple(zip(enumCases, integers).map { declared, formal in
+            .tuple([.string(declared.name), formal])
+        }))
+    }
+
+    private static func verifiedExpression(_ root: CompiledExpression, resolved: Bool, program: CompiledProgram)
+        -> String? {
         enum Part {
             case node(CompiledExpression)
             case text(String)
@@ -14,21 +48,43 @@ package enum OrderedRHSTLAProof {
             case .text(let text):
                 result += text
             case .node(let node):
-                guard !resolved || node.resultType == .int else { return nil }
+                let resultType: TLAValue?
+                if !resolved {
+                    resultType = nil
+                } else if node.resultType == .int {
+                    resultType = .string("int")
+                } else {
+                    guard let representation = integerRepresentation(node.resultType, program: program) else { return nil }
+                    resultType = representation.type
+                }
+                var suffix = resultType.map { ">>, resultType |-> \($0)" } ?? ">>"
                 let operation: String
                 switch node.operation {
                 case .value(.integer(let value)): operation = "<<\"literal\", \(TLAValue.int(value))>>"
                 case .stateVariable(let id): operation = "<<\"state\", \(id.ordinal)>>"
                 case .boundValue(let id): operation = "<<\"binding\", \(id.ordinal)>>"
                 case .add: operation = "\"add\""
+                case .convert:
+                    guard resolved, let child = program.integerReadComputation(node),
+                          child.hasSameOccurrence(as: node.children[0]),
+                          let representation = integerRepresentation(child.resultType, program: program)
+                    else { return nil }
+                    operation = "\"convert\""
+                    let data = TLAValue.record([
+                        "sourceType": representation.type, "destinationType": .string("int"),
+                        "formalDomain": representation.domain, "cases": representation.cases,
+                    ])
+                    suffix += ", projection |-> \(data)"
                 default: return nil
                 }
                 result += "[operation |-> \(operation), children |-> <<"
-                pending.append(.text(resolved ? ">>, resultType |-> \"int\"]" : ">>]"))
+                pending.append(.text(suffix + "]"))
                 if node.operation == .add {
                     guard node.children.count == 2 else { return nil }
                     pending.append(.node(node.children[1]))
                     pending.append(.text(", "))
+                    pending.append(.node(node.children[0]))
+                } else if node.operation == .convert {
                     pending.append(.node(node.children[0]))
                 } else if !node.children.isEmpty {
                     return nil
@@ -36,6 +92,52 @@ package enum OrderedRHSTLAProof {
             }
         }
         return result
+    }
+
+    private static func comparisonProjections(
+        _ definition: StraightLineAssignmentCheck.VerifiedDefinition, program: CompiledProgram
+    ) -> String? {
+        guard !definition.readProjections.isEmpty else { return "" }
+        var pending = [(definition.original, definition.value)]
+        var next = definition.readProjections.makeIterator()
+        var projection = next.next()
+        var pop = 0
+        var entries: [String] = []
+        while let (original, returned) = pending.popLast() {
+            pop += 1
+            if returned.operation == .convert {
+                guard let observed = projection, observed.pop == pop,
+                      observed.original.hasSameOccurrence(as: original),
+                      observed.wrapper.hasSameOccurrence(as: returned),
+                      original.operation == observed.child.operation,
+                      observed.expectedType == .int, returned.resultType == observed.expectedType,
+                      observed.incomingType == observed.child.resultType,
+                      returned.children.count == 1,
+                      returned.children[0].hasSameOccurrence(as: observed.child),
+                      let representation = integerRepresentation(observed.incomingType, program: program)
+                else { return nil }
+                entries.append("[pop |-> \(pop), sourceType |-> \(representation.type), destinationType |-> \(TLAValue.string("int")), formalDomain |-> \(representation.domain), cases |-> \(representation.cases)]")
+                projection = next.next()
+            } else {
+                guard original.operation == returned.operation, original.children.count == returned.children.count
+                else { return nil }
+                pending.append(contentsOf: zip(original.children, returned.children))
+            }
+        }
+        guard projection == nil else { return nil }
+        return ", readProjections |-> <<" + entries.joined(separator: ", ") + ">>"
+    }
+
+    static func verifiedAssignmentDefinitionRows(_ verified: [StraightLineAssignmentCheck.VerifiedDefinition],
+                                                 program: CompiledProgram) -> [String]? {
+        var rows: [String] = []
+        for definition in verified {
+            guard let original = verifiedExpression(definition.original, resolved: false, program: program),
+                  let value = verifiedExpression(definition.value, resolved: true, program: program),
+                  let projections = comparisonProjections(definition, program: program) else { return nil }
+            rows.append("[binder |-> \(definition.binder.ordinal), original |-> \(original), value |-> \(value)\(projections)]")
+        }
+        return rows
     }
 
     /// Project the verifier's two returned roots along the physical plan's child positions.
@@ -116,12 +218,7 @@ package enum OrderedRHSTLAProof {
               let decoded = OrderedRHSPhysicalAction.decode(in: bundle.root.tla, action: step.renderedName,
                   body: body, fields: roots, counter: counter, destination: endControl.description,
                   program: program, assignmentTargets: targets, verified: verified) else { return nil }
-        var verifiedRows: [String] = []
-        for definition in verified {
-            guard let original = verifiedExpression(definition.original, resolved: false),
-                  let value = verifiedExpression(definition.value, resolved: true) else { return nil }
-            verifiedRows.append("[binder |-> \(definition.binder.ordinal), original |-> \(original), value |-> \(value)]")
-        }
+        guard let verifiedRows = verifiedAssignmentDefinitionRows(verified, program: program) else { return nil }
         let physical = decoded.action
 
         // Preserve the original one-action packet. In a larger machine the selected action proof

@@ -176,7 +176,7 @@ private struct ActionInstructions {
     var failureAppendSites: [Int] = []
     var failurePreceding: [(site: Int, operands: [(local: String, tokens: [String])])] = []
     var conditionalFailureCalls: [NativeConditionalFailureCall] = []
-    var integerProjections: [TLAValue] = []
+    var integerProjections: [OrderedRHSPhysicalAction.NativeReadProjection] = []
     var disabled = false
 
     var tla: String {
@@ -215,7 +215,7 @@ private struct ActionInstructions {
             actionTuple(plans.map { TLAValue.tuple($0[keyPath: path]).description })
         }
         let projections = integerProjections.isEmpty ? ""
-            : "\(prefix)ProjectedReads == \(TLAValue.tuple(integerProjections))\n"
+            : "\(prefix)ProjectedReads == \(TLAValue.tuple(integerProjections.map { $0.wire(includingTypes: matchedReads != nil) }))\n"
         let matched = matchedReads.map { reads in
             "\(prefix)MatchedReads == \(TLAValue.tuple(reads.map(TLAValue.tuple)))\n"
         } ?? ""
@@ -790,10 +790,11 @@ func nativeScalarActionDefinitions(_ source: String, program: CompiledProgram,
         if selectedActionOrdinal == index || retainingFailureSites {
             let layout = program.layout.actions[index]
             let matchedReads: [[TLAValue]]?
-            if !layout.isTermination, program.requiresOrderedIntOutput(layout.id) {
+            let selectedProjection = selectedActionOrdinal == index && !plan.integerProjections.isEmpty
+            if !layout.isTermination, program.requiresOrderedIntOutput(layout.id) || selectedProjection {
                 let captures = plan.captures.map { (local: $0.declaredLocal, plan: $0.columns) }
                 guard let matched = OrderedRHSPhysicalAction.matchedNativeAssignmentReads(captures,
-                    action: program[layout.id], program: program)
+                    projections: plan.integerProjections, action: program[layout.id], program: program)
                 else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
                 matchedReads = matched
             } else {
@@ -1707,7 +1708,8 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
         stateIdentity = """
         public static func == (lhs: Self, rhs: Self) -> \(boolType) {
             \(equalities.joined(separator: "\n"))
-            return \(comparisons.joined(separator: " && "))
+            \(comparisons.map { "guard \($0) else { return false }" }.joined(separator: "\n"))
+            return true
         }
         public func hash(into hasher: inout \(hasher)) {
             \(hashes.joined(separator: "\n"))
@@ -2219,11 +2221,9 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                             guard let operand = Int(read.read), reads.indices.contains(operand) else {
                                 throw InitialFailureEvidenceError.unsupportedGeneratedOutput
                             }
-                            let cases = read.cases.sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
-                                .map { TLAValue.tuple([.string($0.key), .int($0.value)]) }
-                            instructions.integerProjections.append(.record([
-                                "capture": .int(index), "node": .int(read.step + 1), "operand": reads[operand].1.wire,
-                                "cases": .tuple(cases)]))
+                            let reference = reads[operand].1
+                            instructions.integerProjections.append(.init(capture: index, node: read.step + 1,
+                                operand: reference.wire, sourceType: reference.type, cases: read.cases))
                         }
                         // The verified catch appends the reached error; the continuation requires a completed capture.
                         if recordsFailure { instructions.failureAppendSites.append(index) }
