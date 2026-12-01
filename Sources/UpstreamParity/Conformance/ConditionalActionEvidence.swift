@@ -1790,6 +1790,66 @@ package enum ConditionalActionEvidence {
     private static func conditionalIntegerHistoryProof(
         _ input: ConditionalHistoryInput, tables: [String], planNames: [[String]], entryIntegerTypes: String
     ) throws -> (rowDefinitions: String, definitions: String, beforeSelection: String, steps: String) {
+        let keys = input.source.fields.sorted()
+        let keyCases = keys.map { "key = \($0)" }.joined(separator: #" \/ "#)
+        let keyFacts = keys.indices.map { "<6>key\($0 + 1)" }.joined(separator: ", ")
+        let commitLayoutProof = try input.arms.enumerated().map { index, descriptor in
+            guard case .tuple(let targets) = descriptor.targets,
+                  case .function(let writers) = descriptor.finalWriters,
+                  case .function(let routes) = descriptor.finalRoutes else {
+                throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+            }
+            let arm = index + 1
+            let count = targets.count
+            let writes = try keys.enumerated().map { offset, key in
+                guard let writer = writers[key], let route = routes[key] else {
+                    throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+                }
+                let slot = offset + 1
+                return #"""
+                    <6>key\#(slot). CASE key = \#(key)
+                        <7>writer. row.finalWriters[key] = \#(writer)
+                            BY ONLY <3>arm\#(arm), <6>key\#(slot), IsaM("auto"), SMT DEF row, ConditionalSourceRows
+                        <7>route. row.finalRoutes[key] = \#(route)
+                            BY ONLY <3>arm\#(arm), <6>key\#(slot), IsaM("auto"), SMT DEF row, ConditionalSourceRows
+                        <7>latest. Arithmetic!LastDirectCopy(projectedTargets, \#(count), \#(key), \#(writer))
+                            BY ONLY IsaM("auto"), SMT DEF projectedTargets, Arithmetic!LastDirectCopy
+                        <7>length. Len(row.targets) = \#(count)
+                            BY ONLY <4>targets, <4>shape, Zenon
+                        <7>authored. Arithmetic!LastDirectCopy(row.targets, Len(row.targets), key, row.finalWriters[key])
+                            BY ONLY <4>targets, <7>length, <6>key\#(slot), <7>writer, <7>latest, Zenon
+                        <7>reference. Arithmetic!DirectCopyReference(key, row.finalWriters[key]) = \#(route)
+                            BY ONLY <6>key\#(slot), <7>writer, SMT DEF Arithmetic!DirectCopyReference
+                        <7>. QED BY ONLY <7>authored, <7>reference, <7>route, Zenon
+                """#
+            }.joined(separator: "\n")
+            return #"""
+                <3>arm\#(arm). CASE arm = \#(arm)
+                    <4>. DEFINE projectedTargets == \#(descriptor.targets)
+                                projectedEvaluation == \#(descriptor.evaluation)
+                    <4>targets. row.targets = projectedTargets
+                        BY ONLY <3>arm\#(arm), IsaM("auto"), SMT DEF row, ConditionalSourceRows, projectedTargets
+                    <4>evaluation. row.evaluation = projectedEvaluation
+                        BY ONLY <3>arm\#(arm), IsaM("auto"), SMT DEF row, ConditionalSourceRows, projectedEvaluation
+                    <4>shape. /\ Len(projectedTargets) = \#(count) /\ DOMAIN projectedTargets = 1..\#(count)
+                               /\ Len(projectedEvaluation) = \#(count) /\ DOMAIN projectedEvaluation = 1..\#(count)
+                        BY ONLY IsaM("auto"), SMT DEF projectedTargets, projectedEvaluation
+                    <4>lengths. /\ Len(row.targets) \in Nat /\ DOMAIN row.targets = DOMAIN row.evaluation
+                                /\ Len(row.targets) = Len(row.evaluation)
+                        BY ONLY <4>targets, <4>evaluation, <4>shape, SMT
+                    <4>routes. Arithmetic!MixedAssignmentCommitRoutes(ConditionalStateKeys, row.targets, row.finalRoutes, row.finalWriters)
+                        <5>point. ASSUME NEW key \in ConditionalStateKeys
+                            PROVE /\ Arithmetic!LastDirectCopy(row.targets, Len(row.targets), key, row.finalWriters[key])
+                                  /\ row.finalRoutes[key] = Arithmetic!DirectCopyReference(key, row.finalWriters[key])
+                            <6>keys. \#(keyCases)
+                            BY ONLY (key \in ConditionalStateKeys), SMT DEF ConditionalStateKeys
+                \#(writes)
+                            <6>. QED BY ONLY <6>keys, \#(keyFacts), PTL
+                        <5>. QED BY ONLY <5>point DEF Arithmetic!MixedAssignmentCommitRoutes
+                    <4>. QED BY ONLY <4>lengths, <4>routes
+                """#
+        }.joined(separator: "\n")
+
         let entryProjection = input.configuredIntegers == nil ? "" : input.integers.enumerated().map { offset, field in
             #"""
             <2>field\#(offset + 1). ConfiguredDecode(\#(field.formalName)) \in ConditionalIntValues
@@ -3457,8 +3517,10 @@ package enum ConditionalActionEvidence {
             <2>layout. /\ Len(row.targets) \in Nat /\ DOMAIN row.targets = DOMAIN row.evaluation
                         /\ Len(row.targets) = Len(row.evaluation)
                         /\ Arithmetic!MixedAssignmentCommitRoutes(ConditionalStateKeys, row.targets, row.finalRoutes, row.finalWriters)
-                BY ONLY (arm \in ConditionalArms), <1>shape, IsaM("auto"), SMT DEF row, ConditionalSourceRows,
-                    ConditionalStateKeys, Arithmetic!MixedAssignmentCommitRoutes, Arithmetic!LastDirectCopy, Arithmetic!DirectCopyReference
+                <3>arms. arm = 1 \/ arm = 2
+                    BY ONLY (arm \in ConditionalArms), <1>shape, SMT
+                \#(commitLayoutProof)
+                <3>. QED BY ONLY <3>arms, <3>arm1, <3>arm2, PTL
             <2>prefix. Arithmetic!AssignmentPrefixMeaning(ConditionalBefore, rows, history, Len(rows))
                 BY ONLY <2>ready, <1>integerEntry, Arithmetic!OrderedAssignmentHistoriesRetainTheExactFirstFailurePrefix, SMT
             <2>typed. terminal.completed \in Seq(ConditionalIntValues)
@@ -3471,9 +3533,42 @@ package enum ConditionalActionEvidence {
             <2>values. values = Arithmetic!MixedAssignmentPrefixValues(row.evaluation, terminal.completed, Len(row.targets))
                 BY ONLY <2>layout, <2>ready, IsaM("simp"), SMT DEF values, ConditionalEvaluationValues,
                     Arithmetic!MixedAssignmentOrder, Arithmetic!MixedAssignmentPrefixValues
-            <2>. QED BY ONLY <2>ready, <2>layout, <2>complete, <2>values,
-                Arithmetic!MixedAssignmentLastWritersSupplyTheSuccessfulCommit, SMT
-                DEF ConditionalSourceSuccessor, ConditionalAuthoredCommit, row, positions, values
+            <2>success. ASSUME terminal.failure = <<>>
+                PROVE ConditionalSourceSuccessor(arm, terminal) = ConditionalAuthoredCommit(arm, terminal)
+                <3>bounds. /\ \#(TLAValue.int(Int.min)) \in Int
+                           /\ \#(TLAValue.int(Int.max)) \in Int
+                           /\ \#(TLAValue.int(Int.min)) <= -2000000000
+                           /\ 2000000000 <= \#(TLAValue.int(Int.max))
+                    BY ONLY SMT
+                <3>. DEFINE count == Len(row.targets)
+                            emitted == Arithmetic!CopyMaterializedState(ConditionalStateKeys, ConditionalStateBefore, values, row.finalRoutes)
+                            authored == Arithmetic!MixedAssignmentSourceCommit(ConditionalStateKeys, ConditionalStateBefore,
+                                            row.targets, row.evaluation, terminal.completed)
+                <3>count. count \in Nat /\ count \in 0..Len(row.targets)
+                    BY ONLY <2>layout, SMT DEF count
+                <3>keys. /\ DOMAIN emitted = ConditionalStateKeys /\ DOMAIN authored = ConditionalStateKeys
+                    BY ONLY IsaM("simp") DEF emitted, authored, Arithmetic!CopyMaterializedState, Arithmetic!MixedAssignmentSourceCommit
+                <3>pointwise. \A key \in ConditionalStateKeys : emitted[key] = authored[key]
+                    <4>. TAKE key \in ConditionalStateKeys
+                    <4>. DEFINE chosen == Arithmetic!DirectCopyRoutes(ConditionalStateKeys, row.targets)[count][key]
+                    <4>writer. /\ Arithmetic!LastDirectCopy(row.targets, count, key, row.finalWriters[key])
+                               /\ row.finalRoutes[key] = Arithmetic!DirectCopyReference(key, row.finalWriters[key])
+                        BY ONLY <2>layout, (key \in ConditionalStateKeys), SMT DEF count, Arithmetic!MixedAssignmentCommitRoutes
+                    <4>route. chosen = Arithmetic!DirectCopyReference(key, row.finalWriters[key])
+                        BY ONLY <3>bounds, <3>count, <4>writer, (key \in ConditionalStateKeys),
+                            Arithmetic!RecordedWriterSuppliesTheProjectedRead, SMT DEF chosen
+                    <4>source. authored[key] = Arithmetic!CopyReferenceValue(ConditionalStateBefore, values, chosen)
+                        BY ONLY <2>values, <3>count, (key \in ConditionalStateKeys), SMT
+                            DEF authored, chosen, count, Arithmetic!MixedAssignmentSourceCommit,
+                                Arithmetic!DirectCopyRoutes, Arithmetic!DirectCopyReference, Arithmetic!CopyReferenceValue
+                    <4>physical. emitted[key] = Arithmetic!CopyReferenceValue(ConditionalStateBefore, values, row.finalRoutes[key])
+                        BY ONLY (key \in ConditionalStateKeys), IsaM("simp") DEF emitted, Arithmetic!CopyMaterializedState
+                    <4>. QED BY ONLY <4>writer, <4>route, <4>source, <4>physical, SMT
+                <3>commit. emitted = authored
+                    BY ONLY <3>keys, <3>pointwise, IsaM("(auto intro!: fcnCong)")
+                        DEF emitted, authored, Arithmetic!CopyMaterializedState, Arithmetic!MixedAssignmentSourceCommit
+                <3>. QED BY ONLY <3>commit DEF ConditionalSourceSuccessor, ConditionalAuthoredCommit, row, values, emitted, authored
+            <2>. QED BY ONLY <2>success DEF terminal
         <1>certified. ConditionalObservationUsesOrderedRows
             <2>. DEFINE arm == ConditionalSelectedArm
                         rows == ConditionalIntegerRows(arm)
