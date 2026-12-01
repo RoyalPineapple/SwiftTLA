@@ -19,7 +19,7 @@ package enum ModelSpecificationSyntax {
         }
     }
 
-    package static func find(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws(Failure) -> (name: String, closure: ClosureExprSyntax)? {
+    package static func find(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws(Failure) -> (name: String, closure: ClosureExprSyntax, effects: String?)? {
         let declarations = members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.filter {
             $0.bindings.contains { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "spec" }
         }
@@ -60,7 +60,7 @@ package enum ModelSpecificationSyntax {
         return source
     }
 
-    private static func specMacroSource(from expression: ExprSyntax?, defaultName: String?) throws(Failure) -> (name: String, closure: ClosureExprSyntax)? {
+    private static func specMacroSource(from expression: ExprSyntax?, defaultName: String?) throws(Failure) -> (name: String, closure: ClosureExprSyntax, effects: String?)? {
         guard let macro = expression?.as(MacroExpansionExprSyntax.self),
               macro.macroName.text == "spec" else { return nil }
         guard macro.additionalTrailingClosures.isEmpty else {
@@ -68,8 +68,14 @@ package enum ModelSpecificationSyntax {
         }
         let arguments = macro.arguments
         let trailingClosure = macro.trailingClosure
+        if arguments.count == 1, arguments.first?.label?.text == "effects", let defaultName, let trailingClosure,
+           let metatype = arguments.first?.expression.as(MemberAccessExprSyntax.self),
+           metatype.declName.baseName.text == "self", let type = metatype.base?.as(DeclReferenceExprSyntax.self),
+           parameterNames(in: trailingClosure).count == 2 {
+            return (defaultName, trailingClosure, type.baseName.text)
+        }
         if arguments.isEmpty, let trailingClosure, let defaultName {
-            return (defaultName, trailingClosure)
+            return (defaultName, trailingClosure, nil)
         }
         guard let first = arguments.first,
               first.label == nil,
@@ -77,13 +83,13 @@ package enum ModelSpecificationSyntax {
             throw Failure.dynamicModuleName
         }
         if arguments.count == 1, let trailingClosure {
-            return (name, trailingClosure)
+            return (name, trailingClosure, nil)
         }
         if arguments.count == 2, trailingClosure == nil,
            let last = arguments.last,
            last.label == nil || last.label?.text == "scoped",
            let closure = last.expression.as(ClosureExprSyntax.self) {
-            return (name, closure)
+            return (name, closure, nil)
         }
         throw Failure.nonLiteralSpecification
     }

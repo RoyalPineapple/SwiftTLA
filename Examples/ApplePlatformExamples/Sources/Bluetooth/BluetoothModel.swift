@@ -1,6 +1,13 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@TLAEffects
+@MainActor
+public protocol ScanEffects: Sendable {
+    func startScanning()
+    func stopScanning()
+}
+
 @TLAModel
 public struct BluetoothModel {
     public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
@@ -15,7 +22,7 @@ public struct BluetoothModel {
     }
 
     public static var spec: TLASpec {
-        #spec { scope in
+        #spec(effects: ScanEffectsRequests.self) { scope, effects in
             let phase = scope.sharedVar(initial: Phase.unknown)
 
             Do(Step.unknown, when: phase != .unknown) {
@@ -38,9 +45,11 @@ public struct BluetoothModel {
             }
             Do(Step.startScan, when: phase == .poweredOn) {
                 phase.set(Phase.scanning)
+                effects.startScanning()
             }
             Do(Step.stopScan, when: phase == .scanning) {
                 phase.set(Phase.poweredOn)
+                effects.stopScanning()
             }
 
             Reachable("canScan") { phase == .scanning }

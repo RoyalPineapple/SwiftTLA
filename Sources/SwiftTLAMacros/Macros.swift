@@ -42,3 +42,12 @@ public macro spec(_ name: StaticString, @SpecBuilder scoped body: (Specification
 @attached(member, names: named(expression))
 @attached(extension, conformances: _GeneratedTupleValue, names: named(defaultValue), named(formalValueShape), named(tlaValue), named(init), named(_formalTupleIndex), named(sourceIssue))
 public macro TLATuple() = #externalMacro(module: "SwiftTLAPlugin", type: "TupleValueMacro")
+
+/// Derives a typed request builder and delegate dispatch from effect requirements.
+@attached(peer, names: suffixed(Requests))
+public macro TLAEffects() = #externalMacro(module: "SwiftTLAPlugin", type: "EffectsMacro")
+
+@freestanding(expression)
+public macro spec<Effects: TransitionEffects>(effects: Effects.Type,
+    @SpecBuilder _ body: (SpecificationScope, Effects) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro")

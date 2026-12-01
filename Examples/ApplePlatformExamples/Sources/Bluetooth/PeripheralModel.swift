@@ -1,6 +1,14 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@TLAEffects
+@MainActor
+public protocol PeripheralEffects: Sendable {
+    func openConnection()
+    func closeConnection()
+    func discoverServices()
+}
+
 @TLAModel
 public struct PeripheralModel {
     public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
@@ -13,17 +21,19 @@ public struct PeripheralModel {
     }
 
     public static var spec: TLASpec {
-        #spec { scope in
+        #spec(effects: PeripheralEffectsRequests.self) { scope, effects in
             let phase = scope.sharedVar(initial: Phase.disconnected)
 
             Do(Step.connect, when: phase == .disconnected) {
                 phase.set(Phase.connecting)
+                effects.openConnection()
             }
             Do(Step.connected, when: phase == .connecting) {
                 phase.set(Phase.connected)
             }
             Do(Step.beginDiscovery, when: phase == .connected) {
                 phase.set(Phase.discovering)
+                effects.discoverServices()
             }
             Do(Step.finishDiscovery, when: phase == .discovering) {
                 phase.set(Phase.ready)
@@ -33,6 +43,7 @@ public struct PeripheralModel {
             }
             Do(Step.cancelConnection, when: phase != .disconnected && phase != .disconnecting) {
                 phase.set(Phase.disconnecting)
+                effects.closeConnection()
             }
             Do(Step.disconnect, when: phase != .disconnected) {
                 phase.set(Phase.disconnected)

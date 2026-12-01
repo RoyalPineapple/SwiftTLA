@@ -7,6 +7,7 @@ import Foundation
 
 final class ParserSession {
     var locateArm: ((FunctionCallExprSyntax) -> Int?)?
+    var effectBinding: String?
     var sourceModelTypeName: String?
     var symmetryDeclarations: [SymmetrySetDecl] = []
     var symmetryDeclarationOffsets: [Int] = []
@@ -1689,6 +1690,7 @@ final class ParserSession {
     ) -> StateExpr? {
         let expectedType = expectedType ?? expectedEnumType.flatMap { try? sourceTypeResolver.resolve($0) }
         let expectedEnumType = expectedType?.enumerationType ?? expectedEnumType
+        if let observation = effectObservation(expression, scope: scope) { return observation }
         if let optional = expectedEnumType, optional.hasSuffix("?") {
             if expression.is(NilLiteralExprSyntax.self) { return .value(.string("none")) }
             let wrapped = String(optional.dropLast())
@@ -2145,6 +2147,7 @@ final class ParserSession {
         _ expression: ExprSyntax,
         scope: TypedFacadeScope
     ) -> CompiledValueType? {
+        if effectObservation(expression, scope: scope) != nil { return .bool }
         if let domain = builtinDomain(expression, scope: scope) { return domain.type }
         if let checking = decodeCheckingExpression(expression, scope: scope) {
             if case .checkingLevel = checking { return .int }

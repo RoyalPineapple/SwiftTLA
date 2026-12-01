@@ -1,5 +1,13 @@
 import Combine
 import CoreBluetooth
+import SwiftTLA
+
+@MainActor
+private struct ScanDriver: ScanEffects {
+    let central: CBCentralManager
+    func startScanning() { central.scanForPeripherals(withServices: nil) }
+    func stopScanning() { central.stopScan() }
+}
 
 extension BluetoothModel.Action {
     public init?(managerState: CBManagerState) {
@@ -17,27 +25,31 @@ extension BluetoothModel.Action {
 
 @MainActor
 public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCentralManagerDelegate {
-    @Published private var machine: BluetoothModel
+    private let session: TransitionEffectSession<BluetoothModel, BluetoothModel.Action, ScanEffectsRequests>
+    private let radioUpdates = CurrentValueSubject<Void, Never>(())
     @Published public private(set) var devices: [Device] = []
     @Published public private(set) var diagnostic: String?
-    private var central: CBCentralManager!
+    private let central: CBCentralManager
 
     private init(machine: BluetoothModel) {
-        self.machine = machine
+        let manager = CBCentralManager(delegate: nil, queue: .main)
+        central = manager
+        session = machine.live { _ in ScanDriver(central: manager) }
         super.init()
-        central = CBCentralManager(delegate: self, queue: .main)
+        manager.delegate = self
     }
 
     public static func open() throws -> Bluetooth {
         try Bluetooth(machine: BluetoothModel.makeMachine())
     }
 
-    public var phase: BluetoothModel.Phase { machine.state.phase }
-    public var canStartScan: Bool { (try? machine.isEnabled(.startScan)) == true }
-    public var canStopScan: Bool { (try? machine.isEnabled(.stopScan)) == true }
+    public var phase: BluetoothModel.Phase { session.machine.state.phase }
+    public var canStartScan: Bool { (try? session.machine.isEnabled(.startScan)) == true }
+    public var canStopScan: Bool { (try? session.machine.isEnabled(.stopScan)) == true }
 
     public func ready() async throws {
-        for await radio in $machine.values {
+        for await _ in radioUpdates.values {
+            let radio = session.machine
             if try radio.isEnabled(.startScan) { return }
             switch radio.state.phase {
             case .unknown, .resetting: continue
@@ -48,19 +60,23 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
     }
 
     public func startScan() throws {
-        try machine.send(.startScan)
-        central.scanForPeripherals(withServices: nil)
+        try send(.startScan)
     }
 
     public func stopScan() throws {
-        try machine.send(.stopScan)
-        central.stopScan()
+        try send(.stopScan)
+    }
+
+    private func send(_ action: BluetoothModel.Action) throws {
+        objectWillChange.send()
+        try session.send(action)
+        radioUpdates.send(())
     }
 
     public func centralManagerDidUpdateState(_ central: CBCentralManager) {
         do {
-            if let action = BluetoothModel.Action(managerState: central.state), try machine.isEnabled(action) {
-                try machine.send(action)
+            if let action = BluetoothModel.Action(managerState: central.state), try session.machine.isEnabled(action) {
+                try send(action)
             }
             if central.state != .poweredOn {
                 for device in devices { try device.didDisconnect() }

@@ -12,6 +12,7 @@ let package = Package(
   platforms: [.macOS(.v14)],
   dependencies: [.package(name: "SwiftTLA", path: "../../..")],
   targets: [
+    .executableTarget(name: "EffectDelegateConsumer", dependencies: generatedMachineDependencies),
     .executableTarget(
       name: "GeneratedTypedSurface",
       dependencies: generatedMachineDependencies,

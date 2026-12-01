@@ -11,14 +11,14 @@ Start in [PeripheralModel.swift](Sources/Bluetooth/PeripheralModel.swift). One d
 ```swift
 Do(Step.beginDiscovery, when: phase == .connected) {
     phase.set(Phase.discovering)
+    effects.discoverServices()
 }
 ```
 
-[Device.swift](Sources/Bluetooth/Device.swift) uses that declaration at the point where work begins:
+The button in [Device.swift](Sources/Bluetooth/Device.swift) sends one action. Its effect delegate calls CoreBluetooth after the machine enters discovery:
 
 ```swift
-try machine.send(.beginDiscovery)
-peripheral.discoverServices(nil)
+try session.send(.beginDiscovery)
 ```
 
 The [device row](Sources/BluetoothExample/BluetoothExampleApp.swift) asks the same machine whether to enable the button. The CoreBluetooth delegate sends the outcome back. The peripheral and service UUIDs stay in the adapter.
@@ -30,15 +30,15 @@ swift run bluetooth-cli --seconds 10
 swift run bluetooth-cli --exercise
 ```
 
-The first command prints nearby peripherals. The second runs the scan and service-discovery actions without opening the radio and prints the phase after each send.
+The first command prints nearby peripherals. The second walks through the same generated machines without opening the radio. Each line shows the action, the resulting phase, and any requested work. For example, `startScan → scanning · requested startScanning` starts the scan. The unsolicited `disconnect → disconnected` event updates the peripheral without requesting another disconnect.
 
 ## Capture a clip
 
 Run **av-pipeline-example**. Take a photo, record a clip, then select the clip in the filmstrip to play it. Stop and Save keeps the clip in `~/Pictures/SwiftTLA/camera`, alongside your photos. Discard Recording releases the camera without adding a clip. Reopen the app to see your saved roll.
 
-[CameraWorkflow.swift](Sources/AVPipeline/CameraWorkflow.swift) contains the recording and playback controls. The [SwiftUI app](Sources/AVPipelineExample/AVPipelineExampleApp.swift) queries the machine for the available controls and sends an action before performing its AVFoundation effect. Every recording gets its own delegate and UUID so a delayed callback from an earlier clip cannot finish the current one. The [camera adapter](Sources/AVPipelineExample/Camera.swift) owns the capture session, player and media files.
+[CameraWorkflow.swift](Sources/AVPipeline/CameraWorkflow.swift) contains the recording and playback controls. The [SwiftUI app](Sources/AVPipelineExample/AVPipelineExampleApp.swift) queries the machine for the available controls and sends actions for startup, photos, recording, preview, and deletion. The selected transition requests work from the [camera driver](Sources/AVPipelineExample/CameraDriver.swift). Each writer callback carries its original attempt ID. The [camera adapter](Sources/AVPipelineExample/Camera.swift) keeps file URLs, the capture session, and the player at the platform boundary. The machine uses stable roll item IDs. Deleting the item being previewed requests dismissal before file removal. The delete control is available in Live and Preview.
 
-The `cameraStart` validation checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a pending discard disables the writer’s success action even if the file was written. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
+The `cameraStart` validation checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. Only the matching save confirmation updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
 
 ## Run the hardware-independent checks
 

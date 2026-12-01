@@ -317,6 +317,7 @@ public struct TLASpec: Sendable {
   package var symmetrySets: [SymmetrySet]
   /// The authored Algorithm declaration that supplies the compiled PlusCal plan.
   package var sourceAlgorithms: [Algorithm]
+  package var observesTransitionEffects = false
   package var sourceAtomicSteps: [AtomicStep] = []
   var authoredPlusCalAlgorithmPlan: AuthoredPlusCalAlgorithmPlan?
   package var algorithmPhase: AlgorithmPhase

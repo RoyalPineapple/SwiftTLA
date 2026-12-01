@@ -1,5 +1,6 @@
 import AVFoundation
 import AVKit
+import AVPipeline
 import SwiftUI
 
 @main
@@ -30,8 +31,8 @@ private struct CameraWindow: View {
             do {
                 let camera = try Camera()
                 self.camera = camera
-                do { try await camera.start() }
-                catch { camera.diagnostic = error.localizedDescription }
+                do { try camera.send(.start) }
+                catch { camera.media.diagnostic = error.localizedDescription }
             } catch { startupError = error.localizedDescription }
         }
     }
@@ -39,31 +40,32 @@ private struct CameraWindow: View {
 
 private struct CameraView: View {
     let camera: Camera
-    @State private var pendingDeletion: URL?
+    @State private var pendingDeletion: CameraMedia.Item?
 
     var body: some View {
         VStack(spacing: 0) {
             Group {
-                if let player = camera.player {
+                if let player = camera.media.player {
                     VideoPlayer(player: player)
-                } else if let file = camera.selection, let photo = NSImage(contentsOf: file) {
+                } else if let file = camera.media.selection, let photo = NSImage(contentsOf: file) {
                     Image(nsImage: photo).resizable().scaledToFit()
                 } else {
-                    CameraPreview(session: camera.session)
+                    CameraPreview(session: camera.media.capture.session)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.black)
 
-            if !camera.roll.isEmpty {
+            if !camera.media.roll.isEmpty {
                 ScrollView(.horizontal) {
                     LazyHStack {
-                        ForEach(camera.roll, id: \.self) { file in
-                            Button { perform { try camera.preview(file) } } label: { Thumbnail(file: file) }
+                        ForEach(camera.media.roll) { item in
+                            Button { send(.preview(item: item.id)) } label: { Thumbnail(file: item.file) }
                                 .buttonStyle(.plain)
-                                .disabled(!camera.isEnabled(.preview))
+                                .disabled(!camera.isEnabled(.preview(item: item.id)))
                                 .contextMenu {
-                                    Button("Delete…", role: .destructive) { pendingDeletion = file }
+                                    Button("Delete…", role: .destructive) { pendingDeletion = item }
+                                        .disabled(!camera.isEnabled(.deleteItem(item: item.id)))
                                 }
                         }
                     }
@@ -72,34 +74,33 @@ private struct CameraView: View {
                 .frame(height: 76)
             }
             controls.padding()
-            if let message = camera.diagnostic {
+            if let message = camera.media.diagnostic {
                 Text(message).foregroundStyle(.secondary).textSelection(.enabled).padding(.bottom)
             }
         }
         .confirmationDialog("Delete this item from the camera roll?", isPresented: Binding(
             get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
-            presenting: pendingDeletion) { file in
-            Button("Delete", role: .destructive) { perform { try camera.delete(file) } }
+            presenting: pendingDeletion) { item in
+            Button("Delete", role: .destructive) { send(.deleteItem(item: item.id)) }
         }
     }
 
     private var controls: some View {
         HStack {
-            if camera.isEnabled(.closePreview) {
-                Button("Back to Camera", systemImage: "camera") { perform(camera.closePreview) }
+            if camera.isEnabled(.start) {
+                Button("Start Camera") { send(.start) }
+            } else if camera.isEnabled(.closePreview) {
+                Button("Back to Camera", systemImage: "camera") { send(.closePreview) }
             } else if camera.isEnabled(.stopRecording) {
-                Button("Stop and Save", systemImage: "stop.fill") { perform(camera.stopRecording) }
+                Button("Stop and Save", systemImage: "stop.fill") { send(.stopRecording) }
                     .buttonStyle(.borderedProminent)
-                Button("Discard Recording", role: .destructive) { perform(camera.cancelRecording) }
+                Button("Discard Recording", role: .destructive) { send(.cancelRecording) }
             } else {
                 Button("Take Photo", systemImage: "camera") {
-                    Task {
-                        do { try await camera.takePhoto() }
-                        catch { camera.diagnostic = error.localizedDescription }
-                    }
+                    send(.takePhoto)
                 }
                 .disabled(!camera.isEnabled(.takePhoto))
-                Button("Record Video", systemImage: "record.circle") { perform(camera.record) }
+                Button("Record Video", systemImage: "record.circle") { send(.record) }
                     .disabled(!camera.isEnabled(.record))
             }
             Spacer()
@@ -109,19 +110,21 @@ private struct CameraView: View {
 
     private var status: String {
         switch camera.phase {
-        case .starting: "Starting camera…"
+        case .starting, .opening: "Starting camera…"
         case .live: "Live"
         case .takingPhoto: "Capturing photo…"
         case .recording: "Recording"
-        case .stopping: "Saving clip…"
-        case .cancelling: "Discarding clip…"
+        case .stopping: "Stopping recording…"
+        case .saving: "Saving clip…"
+        case .cancelling: "Stopping recording…"
+        case .discarding: "Discarding clip…"
         case .reviewing: "Preview"
         }
     }
 
-    private func perform(_ action: () throws -> Void) {
-        do { try action(); camera.diagnostic = nil }
-        catch { camera.diagnostic = error.localizedDescription }
+    private func send(_ action: CameraWorkflow.Action) {
+        do { camera.media.diagnostic = nil; try camera.send(action) }
+        catch { camera.media.diagnostic = error.localizedDescription }
     }
 }
 

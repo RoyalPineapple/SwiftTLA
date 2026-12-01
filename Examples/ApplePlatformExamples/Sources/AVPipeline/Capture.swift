@@ -70,6 +70,6 @@ public actor CameraCapture {
 
 public enum CameraCaptureError: Error {
     case captureInProgress, unsupportedConfiguration
-    case notRunning
+    case noDevice, notRunning
     case noData
 }

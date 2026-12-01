@@ -2170,3 +2170,9 @@ package enum AlgorithmValidator {
         }
     }
 }
+
+extension DoBuilder {
+    public static func buildExpression(_ call: TransitionEffectCall) -> [StepStatement] {
+        [StepStatement(model: call.append)]
+    }
+}

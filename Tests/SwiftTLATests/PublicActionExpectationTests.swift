@@ -51,7 +51,7 @@ struct PublicActionExpectationTests {
         """
         let cases = [
             (clock, "ClockModel", "clockCorrectness", "toProduce: .init(hour: 0", "toProduce: .init(hour: 23"),
-            (camera, "CameraWorkflow", "cameraStart", "toFailWith: .noMatchingSuccessor", "toProduce: .init(phase: .recording)"),
+            (camera, "CameraWorkflow", "cameraStart", "toFailWith: .noMatchingSuccessor", "toProduce: .init(phase: .recording, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0)"),
             (branch, "Branch", "selfLoop", "When(value == 1)", "When(value == 0)")
         ]
         for (source, model, scenario, original, wrong) in cases {
@@ -209,13 +209,14 @@ struct PublicActionExpectationTests {
                 let scenario = try CameraWorkflow.validationScenarios().first!
                 let results = try scenario.checkPublicActions()
                 precondition(results.map(\.verdict) == [.passed])
-                let valid = CameraWorkflow.Expect("record", sending: .record, from: .init(phase: .starting), toFailWith: .noMatchingSuccessor)
-                let wrong = CameraWorkflow.Expect("wrong", sending: .record, from: .init(phase: .starting), toFailWith: .ambiguousAction)
-                var live = try CameraWorkflow.makeMachine()
+                let valid = CameraWorkflow.Expect("record", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .noMatchingSuccessor)
+                let wrong = CameraWorkflow.Expect("wrong", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .ambiguousAction)
+                var live = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+                try live.send(.start)
                 try live.send(.ready)
                 var calls = 0
                 func observe(_ expectation: CameraWorkflow.Expect, changeAfterRejection: Bool) -> PublicActionResult {
-                    expectation._check(make: { try CameraWorkflow.makeMachine($0) }, send: { machine, action in
+                    expectation._check(make: { try CameraWorkflow.makeMachine($0, configuration: .init(attemptLimit: 8, mediaLimit: 2)) }, send: { machine, action in
                         calls += 1
                         do { try machine.send(action) } catch {
                             if changeAfterRejection { machine = live }
@@ -225,7 +226,7 @@ struct PublicActionExpectationTests {
                 }
                 precondition(observe(wrong, changeAfterRejection: false).verdict == .failed && calls == 1)
                 precondition(observe(valid, changeAfterRejection: true).verdict == .failed && calls == 2)
-                let invalid = CameraWorkflow.Expect("invalid", sending: .record, from: .init(phase: .live), toFailWith: .invalidInitialState)
+                let invalid = CameraWorkflow.Expect("invalid", sending: .record, from: .init(phase: .live, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .invalidInitialState)
                 precondition(observe(invalid, changeAfterRejection: false).verdict == .invalidStart && calls == 2)
             }
         }

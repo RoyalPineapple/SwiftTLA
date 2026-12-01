@@ -21,10 +21,13 @@ final class GeneratedAppleModelTests: XCTestCase {
         let transcript = try XCTUnwrap(try output.fileHandleForReading.readToEnd())
         client.waitUntilExit()
         XCTAssertEqual(client.terminationStatus, 0)
-        let phases = String(decoding: transcript, as: UTF8.self).split(separator: "\n").map {
-            $0.components(separatedBy: " → ").last
-        }
-        XCTAssertEqual(phases, ["poweredOn", "scanning", "poweredOn", "connecting", "connected", "discovering", "ready"])
+        let lines = String(decoding: transcript, as: UTF8.self).split(whereSeparator: \.isNewline)
+        XCTAssertEqual(lines, [
+            "poweredOn → poweredOn", "startScan → scanning · requested startScanning",
+            "stopScan → poweredOn · requested stopScanning", "connect → connecting · requested openConnection",
+            "connected → connected", "beginDiscovery → discovering · requested discoverServices",
+            "finishDiscovery → ready", "disconnect → disconnected"
+        ])
     }
 
     func testBluetoothGeneratedLifecycleExposesScanActions() async throws {
@@ -35,12 +38,14 @@ final class GeneratedAppleModelTests: XCTestCase {
         XCTAssertFalse(try machine.isEnabled(.stopScan))
 
         try machine.send(.startScan)
+        XCTAssertEqual(try machine.requestedEffects(), [.startScanning])
         let scanning = machine.state
         XCTAssertEqual(scanning.phase, .scanning)
         XCTAssertFalse(try machine.isEnabled(.startScan))
         XCTAssertTrue(try machine.isEnabled(.stopScan))
 
         try machine.send(.stopScan)
+        XCTAssertEqual(try machine.requestedEffects(), [.stopScanning])
         let poweredOn = machine.state
         XCTAssertEqual(poweredOn.phase, .poweredOn)
     }
@@ -49,6 +54,29 @@ final class GeneratedAppleModelTests: XCTestCase {
         XCTAssertEqual(BluetoothModel.Action(managerState: .poweredOn), .poweredOn)
         XCTAssertEqual(BluetoothModel.Action(managerState: .poweredOff), .poweredOff)
         XCTAssertEqual(BluetoothModel.Action(managerState: .unknown), .unknown)
+    }
+
+    @MainActor
+    func testUnsolicitedDisconnectEntersThroughTheLiveEventSender() async throws {
+        final class Radio: PeripheralEffects {
+            var commands: [PeripheralEffectsRequests.Request] = []
+            func openConnection() { commands.append(.openConnection) }
+            func closeConnection() { commands.append(.closeConnection) }
+            func discoverServices() { commands.append(.discoverServices) }
+        }
+        let radio = Radio()
+        var event: (@Sendable (PeripheralModel.Action) async throws -> Void)?
+        let session = try PeripheralModel.makeMachine().live { send in
+            event = send
+            return radio
+        }
+        let receive = try XCTUnwrap(event)
+        try session.send(.connect)
+        try await receive(.connected)
+        try await receive(.disconnect)
+        XCTAssertEqual(session.machine.state.phase, .disconnected)
+        XCTAssertEqual(try session.machine.requestedEffects(), [])
+        XCTAssertEqual(radio.commands, [.openConnection])
     }
 
     func testPeripheralGeneratedLifecycle() async throws {
@@ -76,29 +104,26 @@ final class GeneratedAppleModelTests: XCTestCase {
         XCTAssertTrue(try failedDiscovery.isEnabled(.connect))
     }
 
-    func testSuccessfulFileCallbackAfterCancelDiscardsTheMovie() throws {
-        var camera = try CameraWorkflow.makeMachine()
+    func testSaveFailureAndLateCallbackCannotSaveAnotherRecording() throws {
+        var camera = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        try camera.send(.start)
         try camera.send(.ready)
         try camera.send(.record)
+        try camera.send(.writerFinished(attempt: 1))
+        try camera.send(.saveFailed(attempt: 1))
+        XCTAssertEqual(camera.state.lastSavedAttempt, 0)
+        XCTAssertEqual(camera.state.lastFailedAttempt, 1)
+        try camera.send(.record)
+        let before = camera.snapshot
+        XCTAssertThrowsError(try camera.send(.writerFinished(attempt: 1)))
+        XCTAssertEqual(camera.snapshot, before)
+        XCTAssertEqual(camera.state.phase, .recording)
+        XCTAssertEqual(camera.state.currentAttempt, 2)
         try camera.send(.cancelRecording)
-        XCTAssertEqual(try camera.finishRecording(fileWasWritten: true), .recordingCancelled)
-        XCTAssertTrue(try camera.isEnabled(.record))
-
-        try camera.send(.record)
-        XCTAssertEqual(try camera.finishRecording(fileWasWritten: true), .recordingSucceeded)
-        try camera.send(.record)
-        XCTAssertEqual(try camera.finishRecording(fileWasWritten: false), .recordingFailed)
-    }
-
-    func testLateDelegateCannotConsumeANewerRecordingAttempt() throws {
-        var recording = RecordingAttempt()
-        let first = try XCTUnwrap(recording.begin())
-        XCTAssertTrue(recording.finish(id: first))
-        let second = try XCTUnwrap(recording.begin())
-        XCTAssertNil(recording.begin())
-        XCTAssertFalse(recording.finish(id: first))
-        XCTAssertEqual(recording.id, second)
-        XCTAssertTrue(recording.finish(id: second))
-        XCTAssertFalse(recording.finish(id: second))
+        try camera.send(.writerFinished(attempt: 2))
+        try camera.send(.discardFailed(attempt: 2))
+        XCTAssertEqual(camera.state.lastFailedAttempt, 2)
+        XCTAssertEqual(camera.state.lastSavedAttempt, 0)
+        XCTAssertEqual(camera.state.phase, .live)
     }
 }
