@@ -7,7 +7,7 @@ extension NativeSwiftEmitter {
         let parameters = program.layout.parameters.isEmpty ? "" : "configuration: Configuration"
         let body: String
         do {
-            let module = try program.renderModule()
+            let module = try renderedExport ?? program.renderModule()
             let plusCal: String
             do {
                 plusCal = try program.renderAuthoredPlusCal(declarations: module).map {

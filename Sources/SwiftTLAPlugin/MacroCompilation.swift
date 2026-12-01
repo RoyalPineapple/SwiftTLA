@@ -37,18 +37,25 @@ package enum SwiftNativeCompiler {
     package static func artifacts(for compilation: MacroCompilation)
         throws -> (tla: RenderedModule, swiftMembers: [DeclSyntax]) {
         let tla = try compilation.program.renderModule()
-        return (tla, try members(for: compilation))
+        var emitter = NativeSwiftEmitter(model: compilation, renderedExport: tla)
+        return (tla, try emitter.members(includeParameterlessRefinement: false))
     }
 
     package static func members(for compilation: MacroCompilation, includeParameterlessRefinement: Bool = false)
         throws -> [DeclSyntax] {
         var emitter = NativeSwiftEmitter(model: compilation)
-        if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
-            return try emitter.assumptionMembers()
+        return try emitter.members(includeParameterlessRefinement: includeParameterlessRefinement)
+    }
+}
+
+private extension NativeSwiftEmitter {
+    mutating func members(includeParameterlessRefinement: Bool) throws -> [DeclSyntax] {
+        if program.layout.variables.isEmpty && program.behavior.actions.isEmpty {
+            return try assumptionMembers()
         }
-        var members = try emitter.machineMembers()
+        var members = try machineMembers()
         if includeParameterlessRefinement {
-            members += try emitter.parameterlessRefinementTarget()
+            members += try parameterlessRefinementTarget()
         }
         return members
     }
