@@ -256,6 +256,7 @@ package enum ConditionalActionEvidence {
         let firstBodyBinder: Int
         let entryComparison: String
         let initialPredicate: String?
+        let configuredInitialProof: String?
         let configuration: String
         let cfgProof: String
     }
@@ -570,9 +571,15 @@ package enum ConditionalActionEvidence {
             cfgProof = selection
         }
 
-        let initialClauses = initialFields.compactMap { field, sourceField in sourceField.initializer?.predicate(for: field.formalName) }
-        let initialPredicate = initialClauses.count == fields.count ? initialClauses.joined(separator: " /\\ ") : nil
         let configuredIntegers = try ConfiguredInt64.checkingModuleComponents(rendered.renderedModuleSource).wire
+        let authoredInitials = initialFields.compactMap { field, sourceField in
+            sourceField.initializer.map { (field.formalName, $0) }
+        }
+        let configuredInitial = configuredIntegers != nil && authoredInitials.count == fields.count
+            ? try configuredConditionalInitialProof(authoredInitials) : nil
+        let initialPredicate = authoredInitials.count == fields.count
+            ? configuredInitial?.predicate ?? authoredInitials.map { $1.predicate(for: $0) }.joined(separator: " /\\ ")
+            : nil
         return .init(shared: sharedInput, configuredIntegers: configuredIntegers, arms: descriptors, source: source,
                      routedSelector: .tuple([predicate[0]] + compactSelector), physical: physical,
                      native: native, nativeComparison: .tuple([nativeSelector[0]] + compactNativeSelector), nativeRows: .tuple(nativeRows),
@@ -582,7 +589,7 @@ package enum ConditionalActionEvidence {
                      entryComparison: configuredIntegers == nil
                         ? "\(lhs.formalName) < \(rhs.formalName)"
                         : "ConfiguredDecode(\(lhs.formalName)) < ConfiguredDecode(\(rhs.formalName))",
-                     initialPredicate: initialPredicate,
+                     initialPredicate: initialPredicate, configuredInitialProof: configuredInitial?.proof,
                      configuration: configuration, cfgProof: cfgProof)
     }
 
@@ -599,9 +606,11 @@ package enum ConditionalActionEvidence {
         let proof = try conditionalAssignmentProof(name: proofName, model: rendered.moduleName, input: input)
         let configuredName = proofName + (input.initialPredicate == nil ? "ActionOnlyConfiguredProof" : "ConfiguredProof")
         let configured = conditionalConfiguredProof(name: configuredName, actionProof: proofName, cfgProof: input.cfgProof,
-            initialPredicate: input.initialPredicate, actionLayout: input.actionLayout, authoredLabel: input.source.label,
+            initialPredicate: input.initialPredicate, configuredInitialProof: input.configuredInitialProof,
+            actionLayout: input.actionLayout, authoredLabel: input.source.label,
             nativeAction: input.native, sendBindingModule: sendBindingModule, observesFailures: input.failureOutput != nil,
-            sharedPrefix: input.shared != nil, descriptors: input.arms)
+            sharedPrefix: input.shared != nil, descriptors: input.arms,
+            configuredIntegers: input.configuredIntegers != nil)
         let companions = [input.shared?.integerInput].compactMap { $0 } + input.arms.map(\.integerInput)
         return (proofName, Data(proof.utf8), input.configuration, (configuredName, Data(configured.utf8)), companions,
                 (input.integerDomain, Data(AuthoredCopySyntax.conditionalIntegerDomain(
@@ -3496,7 +3505,16 @@ package enum ConditionalActionEvidence {
         return (native.rowDefinitions, definitions, "", rowSteps + probeSteps + native.steps + "\n" + physicalSteps + successorSteps + certification)
     }
 
-    private static func conditionalTypePreservationProof(_ arms: [ConditionalOverflowArm], sharedPrefix: Bool) -> String {
+    private static func conditionalTypePreservationProof(_ arms: [ConditionalOverflowArm], sharedPrefix: Bool,
+                                                         configuredIntegers: Bool) -> String {
+        if configuredIntegers {
+            return #"""
+            LOCAL THEOREM ConditionalSourceStepPreservesType ==
+                ASSUME ConditionalTypedState, ConditionalSourceStep
+                PROVE ConditionalTypedState'
+            BY ONLY ConditionalSourceStep, SMT DEF ConditionalSourceStep, ConditionalOrderedStep
+            """#
+        }
         let counts = arms.map { $0.integerCaptures.count }
         let roleCases = arms.indices.map { index in
             let arm = index + 1
@@ -3588,15 +3606,97 @@ package enum ConditionalActionEvidence {
         """#
     }
 
+    private static func configuredConditionalInitialProof(
+        _ fields: [(String, AuthoredCopySyntax.ConditionalInput.Initializer)]
+    ) throws -> (predicate: String, proof: String) {
+        var authored = ["ConditionalTypedState"]
+        var rawFacts: [String] = []
+        var guards: [String] = []
+        var fieldsProof: [String] = []
+        var fieldLabels: [String] = []
+        var guardLabels: [String] = []
+        for (index, field) in fields.enumerated() {
+            let (name, initial) = field
+            let fieldLabel = "<2>field\(index + 1)"
+            let decoded = initial.predicate(for: initial.type == .int ? "ConfiguredDecode(\(name))" : name)
+            authored.append(decoded)
+            if initial.type != .int {
+                rawFacts.append(decoded)
+                continue
+            }
+            let values: [TLAValue]
+            let isSet: Bool
+            if case .set(let members) = initial.literal {
+                values = members.sorted { $0.description.utf8.lexicographicallyPrecedes($1.description.utf8) }
+                isSet = true
+            } else {
+                values = [initial.literal]
+                isSet = false
+            }
+            let words = try values.map { value -> String in
+                guard case .int(let integer) = value else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+                return ConfiguredInt64.literal(integer)
+            }
+            let raw = isSet ? "\(name) \\in {\(words.joined(separator: ", "))}" : "\(name) = \(words[0])"
+            let literals = zip(words, values).enumerated().map { position, pair in
+                #"""
+                    <3>word\#(position + 1). /\ \#(pair.0) \in ConfiguredValues
+                                 /\ ConfiguredDecode(\#(pair.0)) = \#(pair.1)
+                        BY ONLY SMT DEF ConfiguredValues, ConfiguredHigh, ConfiguredLimb, ConfiguredDecode
+                """#
+            }.joined(separator: "\n")
+            let facts = words.indices.map { "<3>word\($0 + 1)" }
+            let factsPrefix = facts.isEmpty ? "" : facts.joined(separator: ", ") + ", "
+            rawFacts.append(raw)
+            fieldLabels.append(fieldLabel)
+            let guardLabel = "<2>range\(index + 1)"
+            guards.append("ConfiguredPhysicalInRange(\(name))")
+            guardLabels.append(guardLabel)
+            fieldsProof.append(#"""
+                \#(fieldLabel). (\#(raw)) <=> (\#(name) \in ConfiguredValues /\ \#(decoded))
+                \#(literals)
+                    <3>forward. (\#(raw)) => (\#(name) \in ConfiguredValues /\ \#(decoded))
+                        BY ONLY \#(factsPrefix)SMT
+                    <3>reverse. (\#(name) \in ConfiguredValues /\ \#(decoded)) => (\#(raw))
+                        BY ONLY \#(factsPrefix)ConfiguredDecodeIsInjective, SMT
+                    <3>. QED BY ONLY <3>forward, <3>reverse, PTL
+                \#(guardLabel). (\#(raw)) => ConfiguredPhysicalInRange(\#(name))
+                    <3>canonical. (\#(raw)) => \#(name) \in ConfiguredValues
+                        BY ONLY \#(fieldLabel), PTL
+                    <3>shape. (\#(raw)) => \#(name) \in STRING \X Int \X Int \X Int \X Int
+                        BY ONLY <3>canonical, SMT DEF ConfiguredValues, ConfiguredHigh, ConfiguredLimb
+                    <3>. QED BY ONLY <3>canonical, <3>shape, ConfiguredPhysicalRangeTestsCanonicalLimbs, SMT
+                """#)
+        }
+        let rawPredicate = rawFacts.joined(separator: " /\\ ")
+        let rawWithGuards = (rawFacts + guards).joined(separator: " /\\ ")
+        let guardFacts = guardLabels.joined(separator: ", ")
+        let fieldFacts = fieldLabels.joined(separator: ", ")
+        let proof = #"""
+        <1>initial. Init <=> ConditionalSourceInit
+        \#(fieldsProof.joined(separator: "\n"))
+            <2>emitted. Init <=> (\#(rawWithGuards))
+                BY ONLY SMT DEF Init, ConfiguredPhysicalInRange
+            <2>guarded. (\#(rawWithGuards)) <=> (\#(rawPredicate))
+                BY ONLY \#(guardFacts), PTL
+            <2>authored. (\#(rawPredicate)) <=> ConditionalSourceInit
+                BY ONLY \#(fieldFacts), SMT DEF ConditionalSourceInit, ConditionalTypedState
+            <2>. QED BY ONLY <2>emitted, <2>guarded, <2>authored, PTL
+
+        """#
+        return (authored.joined(separator: " /\\ "), proof)
+    }
+
     private static func conditionalConfiguredProof(name: String, actionProof: String, cfgProof: String,
-                                                   initialPredicate: String?, actionLayout: CompiledActionLayout,
+                                                   initialPredicate: String?, configuredInitialProof: String?,
+                                                   actionLayout: CompiledActionLayout,
                                                    authoredLabel: TLAValue, nativeAction: NativeConditionalActionOutput,
                                                    sendBindingModule: String, observesFailures: Bool, sharedPrefix: Bool,
-                                                   descriptors: [ConditionalOverflowArm]) -> String {
+                                                   descriptors: [ConditionalOverflowArm], configuredIntegers: Bool) -> String {
         let initName = initialPredicate == nil ? "Init" : "ConditionalSourceInit"
         let initDefinition = initialPredicate.map { "ConditionalSourceInit == \($0)\n" } ?? ""
         let initClaim = initialPredicate == nil ? "" : "    /\\ (Init <=> ConditionalSourceInit)\n"
-        let initProof = initialPredicate == nil ? "" : "<1>initial. Init <=> ConditionalSourceInit\n    BY ONLY SMT DEF Init, ConditionalSourceInit\n"
+        let initProof = initialPredicate == nil ? "" : configuredInitialProof ?? "<1>initial. Init <=> ConditionalSourceInit\n    BY ONLY SMT DEF Init, ConditionalSourceInit\n"
         let initFact = initialPredicate == nil ? "" : "<1>initial, "
         let typedClaims = initialPredicate == nil ? "" : #"""
             /\ (Spec => []ConditionalTypedState)
@@ -3607,10 +3707,11 @@ package enum ConditionalActionEvidence {
         let behaviorStatement = initialPredicate == nil
             ? "[]ConditionalTypedState => (Spec <=> ConditionalConfiguredBehavior)"
             : "Spec <=> ConditionalConfiguredBehavior"
-        let typeProof = initialPredicate == nil ? "" : conditionalTypePreservationProof(descriptors, sharedPrefix: sharedPrefix) + "\n\n"
+        let typeProof = initialPredicate == nil ? "" : conditionalTypePreservationProof(descriptors,
+            sharedPrefix: sharedPrefix, configuredIntegers: configuredIntegers) + "\n\n"
         let invariantProof = initialPredicate == nil ? "" : #"""
         <1>initialType. ConditionalSourceInit => ConditionalTypedState
-            BY ONLY SMT DEF ConditionalSourceInit, ConditionalTypedState, ConditionalIntValues
+            \#(configuredInitialProof == nil ? "BY ONLY SMT DEF ConditionalSourceInit, ConditionalTypedState, ConditionalIntValues" : "BY ONLY PTL DEF ConditionalSourceInit")
         <1>stutterType. ConditionalTypedState /\ UNCHANGED vars => ConditionalTypedState'
             BY ONLY SMT DEF ConditionalTypedState, vars
         <1>sourceStepType. ConditionalTypedState /\ [ConditionalSourceStep]_vars => ConditionalTypedState'
