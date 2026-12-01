@@ -3740,17 +3740,12 @@ package enum ConditionalActionEvidence {
             let liftFacts = relevant.indices.map { "<4>lift\($0 + 1), " }.joined()
             let scopedSelector = input.physical.sharedScope(input.physical.predicate)
             let selected = isShared ? "TRUE" : (arm == 0 ? "(\(scopedSelector))" : "~(\(scopedSelector))")
-            let plans = planNames[arm].prefix(row).joined(separator: ", ")
-            let tableDefs = isShared ? ", ConditionalSharedTable, ConditionalSharedTableValues, " + sharedPlanNames.prefix(row).joined(separator: ", ") : ""
-            let prefixFacts = isShared ? "<1>sharedTablePrefix, <1>sharedRows, " : ""
             let width = captures[row - 1].plan.kinds.count
             let plan = isShared ? sharedPlanNames[row - 1] : planNames[arm][row - 1]
             let source = sources[arm]
-            let dimensions = isShared ? #"""
+            let length = isShared ? #"""
                     <4>length. count = ConditionalSharedCount
                         BY ONLY <4>coordinate, <1>integerRows, SMT DEF count, ConditionalProbeCount, ConditionalIntegerRows
-                    <4>width. raw.plans[row].count = \#(width)
-                        BY ONLY <4>coordinate, SMT DEF \#(math), \#(plans)\#(tableDefs)
             """# : #"""
                     <4>length. count = \#(captures.count)
                         <5>member. \#(arm + 1) \in ConditionalArms
@@ -3760,9 +3755,11 @@ package enum ConditionalActionEvidence {
                         <5>count. count = Len(ConditionalIntegerRows(\#(arm + 1)))
                             BY ONLY <4>coordinate, SMT DEF count, ConditionalProbeCount
                         <5>. QED BY ONLY <5>count, <5>length, SMT
+            """#
+            let dimensions = length + "\n" + #"""
                     <4>width. raw.plans[row].count = \#(width)
-                        <5>plans. \#(math).plans = \#(tuple(planNames[arm]))
-                            BY ONLY SMT DEF \#(math)
+                        <5>plans. \#(target).plans = \#(tuple(isShared ? sharedPlanNames : planNames[arm]))
+                            BY ONLY SMT DEF \#(target)
                         <5>plan. raw.plans[row] = \#(plan)
                             BY ONLY <4>coordinate, <5>plans, SMT
                         <5>source. \#(source)Rows[\#(row)].emitted.count = \#(width)
@@ -3771,15 +3768,94 @@ package enum ConditionalActionEvidence {
                             BY ONLY <5>source, SMT DEF \#(plan)
                         <5>. QED BY ONLY <5>plan, <5>count, <5>source, SMT
             """#
+            let prefixRows = captures.prefix(row).enumerated().map { offset, capture in
+                let r = offset + 1
+                let width = capture.plan.kinds.count
+                let end = r == row ? node - 1 : width
+                let guardVector = "\(math).guards[\(r)]"
+                let adds = capture.additionNodes.map { (r, $0) }
+                let condition = conjunction(adds.filter { $0.1 <= end }, math)
+                let entries = (1...width).map { n in capture.additionNodes.contains(n) ? "\(guardVector)[\(n)]" : "TRUE" }
+                let column = tuple(entries)
+                let physicalPlan = planNames[arm][offset]
+                let rowProjection = isShared ? #"""
+                        <6>projection. /\ raw.guards[\#(r)] = \#(guardVector)
+                                       /\ raw.plans[\#(r)].count = \#(math).plans[\#(r)].count
+                            BY ONLY <4>coordinate, <1>shape, <1>sharedGuardColumns, SMT
+                                DEF ConditionalSharedCount, ConditionalIntegerTable
+                """# : #"""
+                        <6>projection. /\ raw.guards[\#(r)] = \#(guardVector)
+                                       /\ raw.plans[\#(r)].count = \#(math).plans[\#(r)].count
+                            BY ONLY <4>coordinate, SMT
+                """#
+                let limit = r == row ? "node - 1" : "raw.plans[\(r)].count"
+                let planWidth = r == row ? "" : #"""
+                        <6>plan. \#(math).plans[\#(r)] = \#(physicalPlan)
+                            BY ONLY SMT DEF \#(math)
+                        <6>limit. raw.plans[\#(r)].count = \#(end)
+                            BY ONLY <6>projection, <6>plan, SMT DEF \#(physicalPlan)
+
+                """#
+                let limitFacts = r == row ? "<4>coordinate" : "<6>limit"
+                return #"""
+                    <5>row\#(r). Arithmetic!EveryRenderedGuardPasses(raw.guards[\#(r)], \#(limit)) <=> (\#(condition))
+                \#(rowProjection)
+                        <6>shape. \#(guardVector) = \#(column)
+                            BY ONLY SMT DEF \#(math), \#(math)Values
+                \#(planWidth)        <6>. QED BY ONLY <6>projection, <6>shape, \#(limitFacts), SMT DEF Arithmetic!EveryRenderedGuardPasses
+                """#
+            }.joined(separator: "\n")
+            let earlierFacts = (0..<(row - 1)).map { "<5>row\($0 + 1), " }.joined()
+            let earlier = conjunction(prior.filter { $0.0 < row }, math)
+            let local = conjunction(prior.filter { $0.0 == row }, math)
+            let rejectedProjection = isShared
+                ? "<1>shape, <1>sharedGuardColumns, SMT DEF ConditionalSharedCount, ConditionalIntegerTable" : "SMT"
+            let mathProof = #"""
+                    <4>math. falls <=> ((\#(priorMath)) /\ ~\#(mathNode))
+                        <5>form. falls <=>
+                            (/\ Arithmetic!RenderedAssignmentsPass(raw, row - 1)
+                             /\ Arithmetic!EveryRenderedGuardPasses(raw.guards[row], node - 1)
+                             /\ ~raw.guards[row][node])
+                            BY ONLY <4>bounds DEF falls, Arithmetic!RenderedAssignmentFailsAt, Arithmetic!FirstRejectedRenderedGuard
+                \#(prefixRows)
+                        <5>earlier. Arithmetic!RenderedAssignmentsPass(raw, row - 1) <=> (\#(earlier))
+                            BY ONLY <4>coordinate, \#(earlierFacts)SMT DEF Arithmetic!RenderedAssignmentsPass
+                        <5>local. Arithmetic!EveryRenderedGuardPasses(raw.guards[row], node - 1) <=> (\#(local))
+                            BY ONLY <4>coordinate, <5>row\#(row), SMT
+                        <5>rejected. raw.guards[row][node] = \#(mathNode)
+                            BY ONLY <4>coordinate, \#(rejectedProjection)
+                        <5>. QED BY ONLY <5>form, <5>earlier, <5>local, <5>rejected, SMT
+            """#
             let selectCut = isShared ? "" : #"""
-                    <4>selection. (\#(priorWire)) =>
-                        (\#(selected) <=> (Arithmetic!RenderedAssignmentsPass(ConditionalSharedTable, ConditionalSharedCount)
-                            /\ ConditionalPhysicalDecision = <<\#(ownerValue)>>))
-                        BY ONLY <1>sharedWirePrefix, <1>sharedWirePasses, <1>sharedRows, SMT
-                            DEF ConditionalPhysicalDecision, ConditionalSharedCount, Arithmetic!RenderedAssignmentTablesAgreeOnPrefix,
-                                Arithmetic!RenderedAssignmentsPass, Arithmetic!EveryRenderedGuardPasses,
-                                ConditionalSharedTableWire, ConditionalSharedTableWireValues, \#(sharedPlanNames.joined(separator: ", ")),
-                                \#(wire), \#(wire)Values, \#(plans)
+                    <4>selection. ASSUME (\#(priorWire)) /\ ~\#(wireNode)
+                                  PROVE \#(selected) <=> (Arithmetic!RenderedAssignmentsPass(ConditionalSharedTable, ConditionalSharedCount)
+                                      /\ ConditionalPhysicalDecision = <<\#(ownerValue)>>)
+                        <5>fails. falls
+                            BY ONLY ((\#(priorWire)) /\ ~\#(wireNode)), <4>lift, <4>math, PTL
+                        <5>earlier. Arithmetic!RenderedAssignmentsPass(raw, row - 1)
+                            BY ONLY <5>fails DEF falls, Arithmetic!RenderedAssignmentFailsAt
+                        <5>arm. \#(ownerValue) \in ConditionalArms
+                            BY ONLY <4>coordinate, <4>owner, SMT
+                        <5>rows. 1..ConditionalSharedCount \subseteq 1..(row - 1)
+                            BY ONLY <4>coordinate, <4>owner, SMT DEF ConditionalSharedCount
+                        <5>mathPass. Arithmetic!RenderedAssignmentsPass(ConditionalSharedTable, ConditionalSharedCount)
+                            <6>all. \A i \in 1..ConditionalSharedCount :
+                                Arithmetic!EveryRenderedGuardPasses(ConditionalSharedTable.guards[i], ConditionalSharedTable.plans[i].count)
+                                <7>. TAKE i \in 1..ConditionalSharedCount
+                                <7>columns. /\ ConditionalSharedTable.guards[i] = raw.guards[i]
+                                             /\ ConditionalSharedTable.plans[i].count = raw.plans[i].count
+                                    BY ONLY (i \in 1..ConditionalSharedCount), <5>arm, <4>coordinate, <1>sharedGuardColumns, SMT
+                                        DEF ConditionalIntegerTable
+                                <7>joined. Arithmetic!EveryRenderedGuardPasses(raw.guards[i], raw.plans[i].count)
+                                    BY ONLY (i \in 1..ConditionalSharedCount), <5>rows, <5>earlier, SMT
+                                        DEF Arithmetic!RenderedAssignmentsPass
+                                <7>. QED BY ONLY <7>columns, <7>joined
+                            <6>. QED BY ONLY <6>all DEF Arithmetic!RenderedAssignmentsPass
+                        <5>wirePass. Arithmetic!RenderedAssignmentsPass(ConditionalSharedTableWire, ConditionalSharedCount)
+                            BY ONLY <5>mathPass, <1>sharedWirePasses, PTL
+                        <5>selects. \#(selected) <=> ConditionalPhysicalDecision = <<\#(ownerValue)>>
+                            BY ONLY <5>wirePass, SMT DEF ConditionalPhysicalDecision
+                        <5>. QED BY ONLY <5>mathPass, <5>selects, PTL
 
             """#
             return #"""
@@ -3801,12 +3877,7 @@ package enum ConditionalActionEvidence {
                 \#(lifts)
                     <4>lift. ((\#(priorWire)) /\ ~\#(wireNode)) <=> ((\#(priorMath)) /\ ~\#(mathNode))
                         BY ONLY \#(liftFacts)PTL
-                    <4>math. falls <=> ((\#(priorMath)) /\ ~\#(mathNode))
-                        BY ONLY <4>coordinate, <4>bounds, \#(prefixFacts)SMT
-                            DEF falls, Arithmetic!RenderedAssignmentFailsAt, Arithmetic!FirstRejectedRenderedGuard,
-                                Arithmetic!RenderedAssignmentsPass, Arithmetic!EveryRenderedGuardPasses,
-                                Arithmetic!RenderedAssignmentTablesAgreeOnPrefix, ConditionalSharedCount, ConditionalIntegerTable,
-                                \#(math), \#(math)Values, \#(plans)\#(tableDefs)
+                \#(mathProof)
                 \#(selectCut)    <4>. QED BY ONLY <4>coordinate, <4>owner, <4>bounds, <4>wire, <4>lift, <4>math,
                         \#(isShared ? "" : "<4>selection, ")SMT
             """#
