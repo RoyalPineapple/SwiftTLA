@@ -762,6 +762,24 @@ struct GeneratedAtomicUpdateProofTests {
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(owner))
         var members = try emitter.machineMembers()
         _ = try decodeGeneratedTraversalSeedOutput(members)
+        let initialization = try decodeGeneratedTraversalSeedInitialization(members)
+        #expect(initialization.leftChild == 0)
+        #expect(initialization.rightChild == 0)
+        let initialIndex = try #require(members.firstIndex { $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates" })
+        let initial = members[initialIndex].description
+        let constructor = "= [Pair<SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.BooleanLiteralType>]()"
+        try #require(initial.components(separatedBy: constructor).count == 2)
+        let wrongType = constructor.replacingOccurrences(of: "BooleanLiteralType", with: "IntegerLiteralType")
+        var wrongInitializer = members
+        wrongInitializer[initialIndex] = try #require(Parser.parse(
+            source: initial.replacingOccurrences(of: constructor, with: wrongType)
+        ).statements.first?.item.as(DeclSyntax.self))
+        do {
+            _ = try decodeGeneratedTraversalSeedInitialization(wrongInitializer)
+            Issue.record("The stack proof accepted a different empty array element type")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.path == "native.traversal.initial.pending")
+        }
         let index = try #require(members.firstIndex { $0.as(StructDeclSyntax.self)?.name.text == "_Updates" })
         let correct = members[index].description
         let original = "leftChild: _value_leftChild_1 ?? state.state.leftChild"

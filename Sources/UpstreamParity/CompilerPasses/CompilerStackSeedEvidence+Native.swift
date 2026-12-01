@@ -452,7 +452,7 @@ func decodeGeneratedTraversalSeedInitialization(_ declarations: [DeclSyntax]) th
         }
         let literal = words(value).joined()
         if index == 0 {
-            guard let array = value.as(ArrayExprSyntax.self), array.elements.isEmpty else {
+            guard matches(value, "[]") || matches(value, "\(stackType)()") else {
                 throw invalid(fields[index])
             }
         } else {
