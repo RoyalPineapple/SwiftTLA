@@ -54,6 +54,7 @@ let package = Package(
             .product(name: "SwiftParser", package: "swift-syntax")
         ], path: "Sources/SwiftTLAPlugin", exclude: [
             "DirectCopyParserSyntax.swift",
+            "EffectsMacro.swift",
             "ModelMacro+Conformance.swift",
             "ModelMacro.swift",
             "OrderedIntSourceSyntaxCheck.swift",
