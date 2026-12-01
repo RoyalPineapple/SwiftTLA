@@ -2849,6 +2849,7 @@ func conditionalNativeOutputProof(writeOrders: [[String]], nativeRows: TLAValue,
 /// and the single native visitor path ending at the selector.
 func conditionalSharedFailureProof(
     native: NativeConditionalActionOutput, physicalCount: Int, integerPositions: [Int], guardNames: [String],
+    projectedPayload: String, projectedPrefix: String, configuredHistory: Bool,
     overflow: (aggregate: String, evaluationCheck: String)?, actionName: String, tableDefinitions: [String]
 ) throws -> (planDefinitions: String, collectorDefinitions: String, observationDefinition: String,
              inventorySteps: String, failureSteps: String) {
@@ -2956,6 +2957,11 @@ func conditionalSharedFailureProof(
                [callbacks |-> <<>>, reasons |-> <<ConditionalSharedTerminal.failure.payload>>]
         /\ ConditionalNativeVisitorOutput[ConditionalSendVisitor] = ConditionalCertifiedVisitorOutput
     """#
+    let observedProbe = configuredHistory ? "ConditionalDecodeHistory(ConditionalExportedProbe(p))" : "ConditionalExportedProbe(p)"
+    let actualHistoryDefinition = configuredHistory ? " DEF ActualConditionalHistory" : ""
+    let wirePass = configuredHistory ? "<1>sharedWirePasses, " : ""
+    let wireTables = configuredHistory ? ", ConditionalSharedTableWire, ConditionalSharedTableWireValues" : ""
+    let decodeHistoryDefinition = configuredHistory ? ", ConditionalDecodeHistory" : ""
     let failureSteps = #"""
     <1>sharedFailure. ConditionalSharedTerminal.failure # <<>> => ConditionalSharedFailureObservations
         <2>. DEFINE terminal == ConditionalSharedTerminal
@@ -3000,18 +3006,32 @@ func conditionalSharedFailureProof(
             BY ONLY <1>sharedRows, <1>sharedRun, <1>sharedMixedOrder, <1>integerEntry,
                 (terminal.failure # <<>>), Arithmetic!MixedAssignmentHistoryLiftsTheExactFirstFailurePrefix,
                 SMT DEF terminal, rows, count, ConditionalSharedTerminal
-        <2>eventData. /\ ConditionalProbePayloads[p] = terminal.failure.payload
-                      /\ ConditionalProbeBefore[p] = ConditionalProbeFailurePrefix(<<>>, slot, terminal.completed)
-            BY ONLY <2>chosen, <2>fires, <2>reached, <1>probeValues, SMT DEF rows, raw
+        <2>eventData. /\ \#(projectedPayload) = terminal.failure.payload
+                      /\ \#(projectedPrefix) = ConditionalProbeFailurePrefix(<<>>, slot, terminal.completed)
+            <3>observed. /\ \#(projectedPayload) = Arithmetic!RenderedAssignmentFailure(rows, ConditionalBefore, raw, slot, node).payload
+                         /\ \#(projectedPrefix) = ConditionalProbeFailurePrefix(<<>>, slot, Arithmetic!HistoryPrefix(raw.roots, slot - 1))
+                BY ONLY (p \in DOMAIN ConditionalProbePositions), <2>fires, <1>probeValues, <2>coordinates, <2>selectors, SMT DEF rows
+            <3>. QED BY ONLY <3>observed, <2>reached, SMT
         <2>history. ActualConditionalHistory = ConditionalSharedEvent(terminal)
-            BY ONLY <2>chosen, <2>fires, <2>eventData, <2>reached, <1>probeOne, (terminal.failure # <<>>), SMT
-                DEF ConditionalExportedProbe, ConditionalSharedEvent, ConditionalProbeFailurePrefix,
-                    ConditionalProbeAssignmentPosition, ConditionalProbeOrigins, ConditionalSharedOrigins, ConditionalSharedIntegerPositions
+            <3>. DEFINE origin == ConditionalSharedOrigins[ConditionalSharedIntegerPositions[slot]]
+                        event(payload, before) == [source |-> ConditionalEntry, action |-> ConditionalActionOrdinal,
+                            branch |-> <<>>, site |-> origin.binding, target |-> origin.field, payload |-> payload, before |-> before]
+            <3>physical. ConditionalExportedProbe(p) = <<event(ConditionalProbePayloads[p], ConditionalProbeBefore[p])>>
+                BY ONLY <2>coordinates, <2>fires, SMT DEF event, origin, ConditionalExportedProbe,
+                    ConditionalProbeAssignmentPosition, ConditionalProbeOrigins
+            <3>actual. ActualConditionalHistory = \#(observedProbe)
+                BY ONLY (p \in DOMAIN ConditionalProbePositions), <2>fires, <1>probeOne, SMT\#(actualHistoryDefinition)
+            <3>observation. \#(observedProbe) = <<event(\#(projectedPayload), \#(projectedPrefix))>>
+                BY ONLY <3>physical, IsaM("auto"), SMT DEF event\#(decodeHistoryDefinition)
+            <3>authored. ConditionalSharedEvent(terminal) = <<event(terminal.failure.payload,
+                            ConditionalProbeFailurePrefix(<<>>, slot, terminal.completed))>>
+                BY ONLY <2>reached, (terminal.failure # <<>>), SMT DEF event, origin, ConditionalSharedEvent, ConditionalProbeFailurePrefix
+            <3>. QED BY ONLY <3>actual, <3>observation, <2>eventData, <3>authored, SMT
         <2>checking. ~ConditionalSelectedEvaluationCheck
             BY ONLY <2>chosen, <2>fires, SMT DEF ConditionalSelectedEvaluationCheck, \#(guardDefinitions)
         <2>physicalDisabled. ~ConditionalPhysicalStep
-            BY ONLY <2>failed, SMT DEF ConditionalPhysicalStep, \#(actionName), raw, count,
-                ConditionalSharedCount, \#(tables), Arithmetic!RenderedAssignmentsPass, Arithmetic!EveryRenderedGuardPasses
+            BY ONLY <2>failed, \#(wirePass)SMT DEF ConditionalPhysicalStep, \#(actionName), raw, count,
+                ConditionalSharedCount, \#(tables)\#(wireTables), Arithmetic!RenderedAssignmentsPass, Arithmetic!EveryRenderedGuardPasses
         <2>disabled. ~ENABLED Next
             BY ONLY <2>checking, ConditionalFailedCheckDisablesEmittedNext, PTL
         <2>nativePlans. ConditionalNativeSharedPlan.captures = raw.plans

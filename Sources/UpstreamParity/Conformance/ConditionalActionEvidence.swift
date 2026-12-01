@@ -805,6 +805,12 @@ package enum ConditionalActionEvidence {
         LOCAL ConditionalDecodeHistory(history) ==
             [i \in DOMAIN history |-> [history[i] EXCEPT
                 !.payload = ConditionalDecodePayload(@), !.before = ConditionalDecodePrefix(@)]]
+
+        LOCAL THEOREM ConditionalDecodeSingletonHistory ==
+            ASSUME NEW event
+            PROVE ConditionalDecodeHistory(<<event>>) = <<[event EXCEPT
+                !.payload = ConditionalDecodePayload(@), !.before = ConditionalDecodePrefix(@)]>>
+            BY ONLY IsaM("simp"), SMT DEF ConditionalDecodeHistory
         ActualConditionalHistory == ConditionalDecodeHistory(ConditionalPhysicalHistory)
         ConditionalSelectedEvaluationCheck == \#(observation.evaluationCheck)
         """# + "\n" : #"""
@@ -909,7 +915,7 @@ package enum ConditionalActionEvidence {
             BY ONLY <1>comparison, SMT DEF ConditionalNativeSelectedArm, ConditionalSelectedArm
         """#
         let comparison = hasPrefix ? physical.sharedScope(physical.predicate) : input.entryComparison
-        let physicalComparison = wide ? physical.predicate : comparison
+        let physicalComparison = wide && !hasPrefix ? physical.predicate : comparison
         let physicalSelector = wide && !hasPrefix ? #"""
                 <3>operands. /\ \#(input.integers.map { "\($0.formalName) \\in ConfiguredValues" }.joined(separator: " /\\ "))
                     BY ONLY ConditionalTypedState DEF ConditionalTypedState
@@ -920,7 +926,8 @@ package enum ConditionalActionEvidence {
                     BY ONLY <3>operands, ConfiguredPhysicalLessReadsDecodedValues, SMT
                 <3>. QED BY ONLY <3>meaning, <3>physical, PTL
         """# : hasPrefix ? #"""
-                BY ONLY <1>selectedPhysical, <1>prefixPass, <1>sharedPasses, SMT DEF ConditionalPhysicalDecision
+                BY ONLY <1>selectedPhysical, <1>prefixPass, <1>sharedPasses, \#(wide ? "<1>sharedWirePasses, " : "")SMT
+                    DEF ConditionalPhysicalDecision
         """# : #"""
                 BY ONLY SMT DEF ConditionalSelectedArm, ConditionalArmFor, ConditionalSourceComparison,
                     ConditionalBefore, ConditionalLayoutIntKeys, Arithmetic!CopyReferenceValue
@@ -961,8 +968,8 @@ package enum ConditionalActionEvidence {
         <1>layout. /\ vars = ConditionalEntry
                    /\ (Next <=> ConditionalPhysicalStep)
             BY ONLY SMT DEF vars, ConditionalEntry, Next, ConditionalPhysicalStep
-        \#(certified.beforeSelection)\#(selecting)
-        \#(tableStep.observations)<1>tableStep. ConditionalPhysicalStep <=> ConditionalTableStep(ConditionalSelectedArm)
+        \#(tableStep.observations)\#(certified.beforeSelection)\#(selecting)
+        <1>tableStep. ConditionalPhysicalStep <=> ConditionalTableStep(ConditionalSelectedArm)
             <2>select. (ConditionalSelectedArm = 1) <=> \#(physicalComparison)
         \#(physicalSelector)
             \#(tableStep.steps)
@@ -1106,9 +1113,11 @@ package enum ConditionalActionEvidence {
             let physicalCounts = tuple(plans[index].map { "\($0).count" })
             let countDefinitions = (["physicalCounts", name + "Widths"] + plans[index]).joined(separator: ", ")
             let prefixFacts = physical.sharedCaptures.isEmpty ? "" : "<1>prefixPass, <1>sharedPasses, "
+                + (wide ? "<1>sharedWirePasses, " : "")
             let prefixTable = physical.sharedCaptures.isEmpty ? "" :
                 ", ConditionalSharedTable, ConditionalSharedTableValues, Arithmetic!RenderedAssignmentsPass, Arithmetic!EveryRenderedGuardPasses"
                 + (0..<sharedPlanCount).map { ", ConditionalSharedTablePlan\($0 + 1)" }.joined()
+                + (wide && !physical.sharedCaptures.isEmpty ? ", ConditionalSharedTableWire, ConditionalSharedTableWireValues" : "")
             let integerPositions = descriptors[index].integerPositions
             let integerTuple = scoped(captures, tuple(integerPositions.map { captures[$0].binding }))
             func capturesPass(_ preceding: ArraySlice<OrderedRHSPhysicalAction.Capture>) -> String {
@@ -1676,7 +1685,10 @@ package enum ConditionalActionEvidence {
     }
 
     static func conditionalSharedSelectorProof(_ input: ConditionalHistoryInput)
-        -> (definitions: String, runSteps: String, decisionSteps: String) {
+        throws -> (definitions: String, runSteps: String, decisionSteps: String) {
+        let configured = input.configuredIntegers != nil
+        let physicalTable = configured ? "ConditionalSharedTableWire" : "ConditionalSharedTable"
+        let wireFact = configured ? "<1>sharedWirePasses, " : ""
         let definitions = #"""
         ConditionalSharedRun ==
             CHOOSE h : /\ Arithmetic!AssignmentListHistory(FALSE, ConditionalBefore, ConditionalSharedRows, h)
@@ -1692,7 +1704,7 @@ package enum ConditionalActionEvidence {
             IF ConditionalSharedTerminal.failure # <<>> THEN <<>>
             ELSE <<ConditionalArmAt(ConditionalSourceComparison, ConditionalSharedTerminal.bindings, <<>>)>>
         ConditionalPhysicalDecision ==
-            IF Arithmetic!RenderedAssignmentsPass(ConditionalSharedTable, ConditionalSharedCount)
+            IF Arithmetic!RenderedAssignmentsPass(\#(physicalTable), ConditionalSharedCount)
             THEN <<IF \#(input.physical.sharedScope(input.physical.predicate)) THEN 1 ELSE 2>>
             ELSE <<>>
         ConditionalNativeDecision ==
@@ -1719,6 +1731,77 @@ package enum ConditionalActionEvidence {
             <2>. QED BY ONLY <2>bad, <1>sharedReached, SMT
                 DEF ConditionalSharedTerminal, Arithmetic!RenderedAssignmentHistoryAt, Arithmetic!RenderedAssignmentFailure
         """#
+        let actualPredicate = input.physical.sharedScope(input.physical.predicate)
+        let authoredPredicate = "ConditionalArmAt(ConditionalRoutedComparison, ConditionalBefore, raw.roots) = 1"
+        let physicalSelection: String
+        if let shared = input.shared, configured {
+            guard case .tuple(let references) = input.routedSelector, references.count == 3 else {
+                throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+            }
+            let operandFacts = try references.dropFirst().enumerated().map { index, reference in
+                guard case .tuple(let route) = reference, route.count == 2 else {
+                    throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+                }
+                let label = "operand\(index + 1)"
+                let value = "Arithmetic!CopyReferenceValue(ConditionalBefore, raw.roots, \(reference))"
+                let claim: String
+                let proof: String
+                if route[0] == .string("capture"), case .int(let slot) = route[1],
+                   shared.captures.indices.contains(slot - 1) {
+                    let capture = shared.captures[slot - 1]
+                    let node = capture.terms.count
+                    let word = input.physical.sharedScope(capture.binding)
+                    claim = #"""
+                    /\ \#(word) \in ConfiguredValues
+                    /\ ConfiguredDecode(\#(word)) = \#(value)
+                    """#
+                    proof = #"""
+                        <4>guards. \A j \in 1..\#(node) : ConditionalFirstIntegerTableWire.guards[\#(slot)][j]
+                            BY ONLY <3>passes, <1>sharedRows, <1>sharedWirePrefix, SMT
+                                DEF Arithmetic!RenderedAssignmentsPass, Arithmetic!EveryRenderedGuardPasses,
+                                    Arithmetic!RenderedAssignmentTablesAgreeOnPrefix, ConditionalSharedCount,
+                                    ConditionalSharedTableWire, ConditionalSharedTableWireValues, ConditionalSharedTablePlan\#(slot)
+                        <4>word. \#(word) = ConditionalFirstIntegerTableWire.terms[\#(slot)][\#(node)]
+                            BY ONLY SMT DEF ConditionalFirstIntegerTableWire, ConditionalFirstIntegerTableWireValues
+                        <4>root. \#(value) = ConditionalFirstIntegerTable.terms[\#(slot)][\#(node)]
+                            BY ONLY <1>sharedRows, <1>sharedTablePrefix, SMT
+                                DEF raw, Arithmetic!CopyReferenceValue, Arithmetic!RenderedAssignmentTablesAgreeOnPrefix,
+                                    ConditionalFirstIntegerTable, ConditionalFirstIntegerTableValues
+                        <4>. QED BY ONLY <4>guards, <4>word, <4>root, <1>wireArm1, <3>passes, <1>sharedRows, <1>sharedWirePrefix, SMT
+                            DEF Arithmetic!RenderedAssignmentsPass, Arithmetic!EveryRenderedGuardPasses,
+                                Arithmetic!RenderedAssignmentTablesAgreeOnPrefix, ConditionalSharedCount, ConditionalSharedTableWire,
+                                ConditionalFirstIntegerTableWire, ConditionalFirstIntegerTableWireValues,
+                                ConditionalFirstIntegerTablePhysicalReachedTerms
+                    """#
+                } else if route[0] == .string("state"), case .string(let key) = route[1],
+                          let field = input.integers.first(where: { $0.declaration.name.utf8.elementsEqual(key.utf8) }) {
+                    claim = #"""
+                    /\ \#(field.formalName) \in ConfiguredValues
+                    /\ ConfiguredDecode(\#(field.formalName)) = \#(value)
+                    """#
+                    proof = #"""
+                        BY ONLY ConditionalTypedState, SMT DEF ConditionalTypedState, ConditionalBefore,
+                            ConditionalLayoutIntKeys, Arithmetic!CopyReferenceValue
+                    """#
+                } else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+                return "<3>\(label). \(claim)\n\(proof)"
+            }
+            physicalSelection = #"""
+            <2>physical. ASSUME t.failure = <<>>
+                         PROVE (\#(actualPredicate)) <=> \#(authoredPredicate)
+                <3>passes. Arithmetic!RenderedAssignmentsPass(ConditionalSharedTableWire, k)
+                    BY ONLY <1>sharedPasses, <1>sharedWirePasses, (t.failure = <<>>), SMT DEF k, t
+                \#(operandFacts.joined(separator: "\n"))
+                <3>. QED BY ONLY <3>operand1, <3>operand2, ConfiguredPhysicalLessReadsDecodedValues, SMT
+                    DEF ConditionalArmAt, ConditionalRoutedComparison
+            """#
+        } else {
+            physicalSelection = #"""
+            <2>physical. (\#(actualPredicate)) <=> \#(authoredPredicate)
+                BY ONLY SMT DEF raw, ConditionalSharedTable, ConditionalSharedTableValues, ConditionalArmAt,
+                    ConditionalRoutedComparison, ConditionalBefore, ConditionalLayoutIntKeys, Arithmetic!CopyReferenceValue
+            """#
+        }
         let decisionSteps = #"""
         <1>sharedDecision. /\ ConditionalNativeDecision = ConditionalSourceDecision
                            /\ ConditionalPhysicalDecision = ConditionalSourceDecision
@@ -1762,11 +1845,8 @@ package enum ConditionalActionEvidence {
                 BY ONLY <2>routes, <2>cases, <1>integerKeys, SMT DEF t, k, rows, raw,
                     Arithmetic!CompletedAssignmentBindings, Arithmetic!CopyMaterializedState,
                     Arithmetic!CopyReferenceValue, Arithmetic!HistoryPrefix
-            <2>physical. (\#(input.physical.sharedScope(input.physical.predicate))) <=>
-                ConditionalArmAt(ConditionalRoutedComparison, ConditionalBefore, raw.roots) = 1
-                BY ONLY SMT DEF raw, ConditionalSharedTable, ConditionalSharedTableValues, ConditionalArmAt,
-                    ConditionalRoutedComparison, ConditionalBefore, ConditionalLayoutIntKeys, Arithmetic!CopyReferenceValue
-            <2>. QED BY ONLY <2>cases, <1>sharedPasses, <2>operands, <2>physical, <1>sharedNativeReplay, SMT
+            \#(physicalSelection)
+            <2>. QED BY ONLY <2>cases, <1>sharedPasses, \#(wireFact)<2>operands, <2>physical, <1>sharedNativeReplay, SMT
                 DEF k, rows, raw, t, key, ref, ConditionalSourceDecision, ConditionalNativeDecision,
                     ConditionalPhysicalDecision, ConditionalArmAt, ConditionalRoutedComparison,
                     ConditionalNativeComparison, ConditionalSourceComparison, Arithmetic!NativeAssignmentPrefix,
@@ -1793,13 +1873,18 @@ package enum ConditionalActionEvidence {
              "NodeReadKeys", "NodeLeft", "NodeRight"].map { name + $0 }
         }.joined(separator: ", ")
         let sourceCount = shared.captures.count
+        let mathematical = try input.configuredIntegers.map {
+            try mathematicalCaptures(shared.captures, wire: $0, integerFields: input.integers)
+        }
+        let wires = mathematical == nil ? "" : "\n" + conditionalRawTable(
+            sharedTable + "Wire", shared.captures, sharedPlans, declaringPlans: false)
         let definitions = #"""
         ConditionalSharedRows == ConditionalSharedIntegerSourceRows
         ConditionalSharedCount == \#(sourceCount)
         ConditionalSharedPhysicalCount == \#(shared.origins.count)
         ConditionalSharedEvaluation == \#(shared.evaluation)
         ConditionalSharedIntegerPositions == \#(TLAValue.tuple(shared.integerPositions.map { .int($0 + 1) }))
-        \#(conditionalRawTable(sharedTable, shared.captures, sharedPlans))
+        \#(conditionalRawTable(sharedTable, mathematical ?? shared.captures, sharedPlans))\#(wires)
         """#
         let projectedColumns = ["plans", "starts", "terms", "guards", "roots"].map { column in
             let definitions: String = switch column {
@@ -1816,6 +1901,22 @@ package enum ConditionalActionEvidence {
             """#
         }.joined(separator: "\n")
 
+        let wirePrefix = mathematical == nil ? "" : #"""
+        <1>sharedWirePrefix. Arithmetic!RenderedAssignmentTablesAgreeOnPrefix(
+                ConditionalSharedRows, ConditionalFirstIntegerTableWire, ConditionalSharedTableWire)
+            <2>routes. \A i \in DOMAIN ConditionalSharedRows :
+                /\ ConditionalSharedTableWire.plans[i] = ConditionalFirstIntegerTableWire.plans[i]
+                /\ ConditionalSharedTableWire.starts[i] = ConditionalFirstIntegerTableWire.starts[i]
+                BY ONLY <1>sharedRows, SMT DEF ConditionalSharedTableWire, ConditionalFirstIntegerTableWire,
+                    \#(planDefinitions)
+            <2>values. \A i \in DOMAIN ConditionalSharedRows :
+                /\ ConditionalSharedTableWire.terms[i] = ConditionalFirstIntegerTableWire.terms[i]
+                /\ ConditionalSharedTableWire.guards[i] = ConditionalFirstIntegerTableWire.guards[i]
+                /\ ConditionalSharedTableWire.roots[i] = ConditionalFirstIntegerTableWire.roots[i]
+                BY ONLY <1>sharedRows, SMT DEF ConditionalSharedTableWire, ConditionalFirstIntegerTableWire,
+                    ConditionalSharedTableWireValues, ConditionalFirstIntegerTableWireValues
+            <2>. QED BY ONLY <2>routes, <2>values DEF Arithmetic!RenderedAssignmentTablesAgreeOnPrefix
+        """# + "\n"
         let guardColumns = input.arms.enumerated().map { offset, path in
             let arm = offset + 1
             let table = offset == 0 ? "ConditionalFirstIntegerTable" : "ConditionalSecondIntegerTable"
@@ -1827,6 +1928,15 @@ package enum ConditionalActionEvidence {
                         ConditionalSharedTableValues, \#(table), \#(table)Values\#(plans.map { ", " + $0 }.joined())
             """#
         }.joined(separator: "\n")
+        let wirePass = mathematical == nil ? "" : #"""
+        <1>sharedWirePasses. Arithmetic!RenderedAssignmentsPass(ConditionalSharedTableWire, ConditionalSharedCount) <=>
+                             Arithmetic!RenderedAssignmentsPass(ConditionalSharedTable, ConditionalSharedCount)
+            BY ONLY <1>sharedRows, <1>sharedWirePrefix, <1>sharedTablePrefix, <1>wireArm1, SMT
+                DEF Arithmetic!RenderedAssignmentTablesAgreeOnPrefix, Arithmetic!RenderedAssignmentsPass,
+                    Arithmetic!EveryRenderedGuardPasses, ConditionalSharedCount, ConditionalIntegerTable,
+                    ConditionalSharedTableWire, ConditionalSharedTable, ConditionalFirstIntegerTableWire,
+                    ConditionalFirstIntegerTable, \#(planDefinitions)
+        """# + "\n"
         let renderedSteps = #"""
         <1>sharedRows. /\ Arithmetic!SupportedAssignmentList(ConditionalSharedRows)
                        /\ ConditionalSharedCount \in Nat
@@ -1876,7 +1986,7 @@ package enum ConditionalActionEvidence {
         \#(projectedColumns)
             <2>. QED BY ONLY <2>plans, <2>starts, <2>terms, <2>guards, <2>roots
                 DEF Arithmetic!RenderedAssignmentTablesAgreeOnPrefix
-        <1>sharedInventory. Arithmetic!RenderedAssignmentInventory(ConditionalSharedRows, ConditionalBefore, ConditionalSharedTable)
+        \#(wirePrefix)\#(wirePass)<1>sharedInventory. Arithmetic!RenderedAssignmentInventory(ConditionalSharedRows, ConditionalBefore, ConditionalSharedTable)
             <2>joined. Arithmetic!RenderedAssignmentInventory(ConditionalIntegerRows(1), ConditionalBefore, ConditionalIntegerTable(1))
                 BY ONLY <1>shape, <1>integerInventory, SMT DEF ConditionalArms
             <2>. QED BY ONLY <1>sharedPrefix, <1>sharedTablePrefix, <2>joined,
@@ -2687,7 +2797,8 @@ package enum ConditionalActionEvidence {
         let physicalEventNames = indices.map { "ConditionalPhysicalEvent\($0)" }
         let physicalEvents = failureOutput?.historyEvents ?? []
         let physicalCellDefinitions = zip(physicalCellNames, physicalEvents).map {
-            "LOCAL \($0) == \($1.body)"
+            let declaration = "\($0) == \($1.body)"
+            return configuredHistory ? #"\* SwiftTLA raw history cell: \#(declaration)"# : "LOCAL \(declaration)"
         } + zip(physicalEventNames, physicalEvents).map {
             "LOCAL \($0) == \($1.event)"
         }
@@ -2771,13 +2882,22 @@ package enum ConditionalActionEvidence {
             return "    " + block.replacingOccurrences(of: "\n", with: "\n    ")
         }.joined(separator: "\n")
         let wireCellFacts = indices.map { "<2>cell\($0)" }.joined(separator: ", ")
-        let probeWire = failureOutput.map { observation in #"""
-        <1>probeWire. \#(exactHistory) = ConditionalExportedHistory
-            <2>actual. ActualConditionalHistory = \#(physicalHistory)
-                BY ONLY SMT DEF ActualConditionalHistory, \#(observation.history), \#(physicalCellNames.joined(separator: ", "))
-        \#(wireCells)
-            <2>. QED BY ONLY <2>actual, \#(wireCellFacts), SMT DEF ConditionalExportedHistory
-        """# } ?? ""
+        let probeWire = failureOutput.map { observation in
+            let raw = configuredHistory ? #"""
+            \* SwiftTLA raw history operator: \#(observation.history)
+                <2>actual. ConditionalPhysicalHistory = \#(physicalHistory)
+                    BY ONLY ConditionalRawHistoryConcatenation, Zenon DEF ConditionalPhysicalHistory
+            """# : #"""
+                <2>actual. ActualConditionalHistory = \#(physicalHistory)
+                    BY ONLY SMT DEF ActualConditionalHistory, \#(observation.history), \#(physicalCellNames.joined(separator: ", "))
+            """#
+            return #"""
+            <1>probeWire. \#(exactHistory) = ConditionalExportedHistory
+            \#(raw)
+            \#(wireCells)
+                <2>. QED BY ONLY <2>actual, \#(wireCellFacts), SMT DEF ConditionalExportedHistory
+            """#
+        } ?? ""
         let exportedProbe = input.shared == nil ? #"""
         LOCAL ConditionalExportedProbe(p) ==
             LET place == ConditionalProbePositions[p]
@@ -2829,10 +2949,11 @@ package enum ConditionalActionEvidence {
         var beforeSelection = ""
         if let shared = input.shared {
             let inventory = try conditionalSharedInventory(input, nativePlanNames: Array(native.captureNames[0].prefix(shared.captures.count)))
-            let selector = conditionalSharedSelectorProof(input)
+            let selector = try conditionalSharedSelectorProof(input)
             let failure = try conditionalSharedFailureProof(native: input.native, physicalCount: shared.origins.count,
                 integerPositions: shared.integerPositions,
                 guardNames: probes.map(\.failed.name),
+                projectedPayload: projectedPayload, projectedPrefix: projectedPrefix, configuredHistory: configuredHistory,
                 overflow: failureOutput.map { (aggregate: $0.aggregate, evaluationCheck: $0.evaluationCheck) },
                 actionName: input.actionLayout.renderedName,
                 tableDefinitions: ["ConditionalSharedTableValues"] + shared.captures.indices.map { "ConditionalSharedTablePlan\($0 + 1)" })
@@ -3018,6 +3139,7 @@ package enum ConditionalActionEvidence {
         let sharedPhysicalTables = (["ConditionalSharedTable"] + sharedPlanNames + tableDefinitions)
             .joined(separator: ", ")
         let sharedEvaluatedTables = sharedPhysicalTables + ", ConditionalSharedTableValues, "
+            + (configuredHistory ? "ConditionalSharedTableWire, ConditionalSharedTableWireValues, " : "")
             + tables.map { $0 + "Values" }.joined(separator: ", ")
         let hasPrefix = input.shared != nil
         let probePosition = hasPrefix ? "ConditionalJoinedProbePosition(arm, row, node)" : "<<arm, row, node>>"
@@ -3132,25 +3254,48 @@ package enum ConditionalActionEvidence {
                 let right = capture.plan.right[node - 1]
                 let reachedOperands: String
                 let reachedFacts: String
-                if configuredHistory, case .arm(let arm) = probe.owner {
-                    let wire = table + "Wire"
-                    let reached = table + "PhysicalReachedTerms"
+                if configuredHistory {
+                    let arm: Int
+                    let sharedCorrespondence: String
+                    switch probe.owner {
+                    case .sharedPrefix:
+                        arm = 0
+                        sharedCorrespondence = #"""
+                    <4>prefixWire. ConditionalSharedTableWire.terms[\#(row)] = ConditionalFirstIntegerTableWire.terms[\#(row)]
+                        BY ONLY <1>sharedWirePrefix, <1>sharedRows, SMT
+                            DEF Arithmetic!RenderedAssignmentTablesAgreeOnPrefix, ConditionalSharedCount
+                    <4>prefixMath. ConditionalSharedTable.terms[\#(row)] = ConditionalFirstIntegerTable.terms[\#(row)]
+                        BY ONLY <1>sharedTablePrefix, <1>sharedRows, SMT
+                            DEF Arithmetic!RenderedAssignmentTablesAgreeOnPrefix, ConditionalSharedCount, ConditionalIntegerTable
+                    """# + "\n"
+                    case .arm(let selected):
+                        arm = selected
+                        sharedCorrespondence = ""
+                    }
+                    let joined = tables[arm]
+                    let wire = joined + "Wire"
+                    let reached = joined + "PhysicalReachedTerms"
+                    let wireFacts = sharedCorrespondence.isEmpty ? "" : "<4>prefixWire, "
+                    let mathFacts = sharedCorrespondence.isEmpty ? "" : "<4>prefixMath, "
+                    let mathTables = sharedCorrespondence.isEmpty ? table : "\(table), \(joined)"
+                    let wireTables = sharedCorrespondence.isEmpty ? observedValues : "\(wire)Values, \(observedValues)"
                     let prior = arms[arm].integerCaptures.prefix(row).enumerated().flatMap { prefixRow, prior in
                         prior.additionNodes.filter { prefixRow + 1 < row || $0 < node }
                             .map { "\(wire).guards[\(prefixRow + 1)][\($0)]" }
                     }.joined(separator: " /\\ ")
                     let condition = prior.isEmpty ? "TRUE" : prior
                     reachedOperands = #"""
-                    <4>arrives. \#(condition)
+                    \#(sharedCorrespondence)<4>arrives. \#(condition)
                         BY ONLY <3>probe\#(position), ConditionalProbeGuards[p], SMT
                             DEF ConditionalProbeGuards, \#(probe.failed.name), \#(wire), \#(observedValues),
                                 ConfiguredPhysicalLess, ConfiguredPhysicalCanAdd, ConfiguredPhysicalAdd
                     <4>children. /\ \#(reached)[\#(row)][\#(left)] = <<\#(values).terms[\#(row)][\#(left)]>>
                                  /\ \#(reached)[\#(row)][\#(right)] = <<\#(values).terms[\#(row)][\#(right)]>>
-                        BY ONLY <4>arrives, <1>wireArm\#(arm + 1), SMT DEF \#(table)
+                        BY ONLY <4>arrives, <1>wireArm\#(arm + 1), \#(mathFacts)SMT DEF \#(mathTables)
                     <4>decoded. /\ ConfiguredDecode(\#(probe.operands.name)[1]) = \#(values).terms[\#(row)][\#(left)]
                                 /\ ConfiguredDecode(\#(probe.operands.name)[2]) = \#(values).terms[\#(row)][\#(right)]
-                        BY ONLY <4>arrives, <4>children, <4>pair, SMT DEF \#(reached), \#(wire), \#(observedValues)
+                        BY ONLY <4>arrives, <4>children, <4>pair, \#(wireFacts)SMT
+                            DEF \#(reached), \#(wire), \#(wireTables)
                     """# + "\n"
                     reachedFacts = "<4>decoded, "
                 } else {
@@ -3377,9 +3522,9 @@ package enum ConditionalActionEvidence {
                             ELSE /\ Arithmetic!RenderedAssignmentsPass(ConditionalSharedTable, ConditionalSharedCount)
                                  /\ ConditionalPhysicalDecision = <<owner>>
                                  /\ falls)
-                    BY ONLY <1>shape, <1>integerRows, <1>probeSlots, SMT DEF ConditionalProbePositions, ConditionalProbeGuards,
-                        ConditionalProbeTable, ConditionalProbeCount, ConditionalIntegerTable, ConditionalIntegerRows,
-                        ConditionalSharedCount, ConditionalPhysicalDecision, Arithmetic!RenderedAssignmentFailsAt,
+                    BY ONLY <1>shape, <1>integerRows, <1>probeSlots, \#(configuredHistory ? "<1>sharedWirePasses, <1>wireArm1, <1>wireArm2, " : "")SMT
+                        DEF ConditionalProbePositions, ConditionalProbeGuards, ConditionalProbeTable, ConditionalProbeCount,
+                        ConditionalIntegerTable, ConditionalIntegerRows, ConditionalSharedCount, ConditionalPhysicalDecision, Arithmetic!RenderedAssignmentFailsAt,
                         Arithmetic!RenderedAssignmentsPass, Arithmetic!FirstRejectedRenderedGuard,
                         Arithmetic!EveryRenderedGuardPasses, \#(sharedEvaluatedTables), \#(guardNames.joined(separator: ", "))
                 \#(probeValues)
@@ -3514,6 +3659,47 @@ package enum ConditionalActionEvidence {
         let probePrefix = input.shared == nil ? "" : ", ConditionalProbeFailurePrefix, ConditionalProbeOrigins, ConditionalFailurePrefix"
         let probeOrigin = ", ConditionalAssignmentOrigins, ConditionalIntegerPosition, ConditionalIntegerPositions"
             + (input.shared == nil ? "" : ", ConditionalProbeOrigins, ConditionalProbeAssignmentPosition, ConditionalSharedIntegerPositions")
+        let physicalEmptyProvers = configuredHistory ? ", IsaM(\"simp\"), SMT" : ""
+        let physicalEmptyDefinitions = configuredHistory ? ", ActualConditionalHistory, ConditionalDecodeHistory" : ""
+        let rawEventContext = input.shared == nil ? "" : ", ConditionalProbeOrigins, ConditionalProbeAssignmentPosition"
+        let physicalSingleton = configuredHistory ? #"""
+                    <4>. DEFINE origin == ConditionalAssignmentOrigins(arm)[ConditionalIntegerPosition(arm, row)]
+                                event == [source |-> ConditionalEntry, action |-> ConditionalActionOrdinal, branch |-> arm - 1,
+                                    site |-> origin.binding, target |-> origin.field,
+                                    payload |-> ConditionalProbePayloads[p], before |-> ConditionalProbeBefore[p]]
+                    <4>rawSingleton. ConditionalExportedProbe(p) = <<event>>
+                        BY ONLY <4>probe, <4>fires, \#(prefixMatch)SMT DEF ConditionalExportedProbe, event, origin\#(rawEventContext)
+                    <4>decodedSingleton. ActualConditionalHistory = <<[event EXCEPT
+                        !.payload = ConditionalDecodePayload(@), !.before = ConditionalDecodePrefix(@)]>>
+                        BY ONLY <4>label, <4>rawSingleton, ConditionalDecodeSingletonHistory, SMT
+        """# + "\n" : ""
+        let physicalFailure = configuredHistory ? #"""
+                    <4>. DEFINE authoredEvent == [source |-> ConditionalEntry, action |-> ConditionalActionOrdinal,
+                        branch |-> arm - 1, site |-> origin.binding, target |-> origin.field,
+                        payload |-> terminal.failure.payload, before |-> ConditionalFailurePrefix(arm, row, terminal.completed)]
+                    <4>decodedFields. [event EXCEPT !.payload = ConditionalDecodePayload(@),
+                            !.before = ConditionalDecodePrefix(@)] = authoredEvent
+                        BY ONLY <4>data, IsaM("simp"), SMT DEF event, authoredEvent
+                    <4>actualEvent. ActualConditionalHistory = <<authoredEvent>>
+                        BY ONLY <4>decodedSingleton, <4>decodedFields, Zenon
+                    <4>failureShape. /\ terminal.failure.site = row
+                                      /\ DOMAIN terminal.failure = {"before", "site", "payload"}
+                        BY ONLY <4>result, IsaM("simp"), SMT DEF Arithmetic!RenderedAssignmentFailure
+                    <4>nonempty. terminal.failure # <<>>
+                        BY ONLY <4>failureShape, EmptySeq, IsaM("simp"), SMT
+                    <4>sourceLabel. ConditionalSourceHistory =
+                            ConditionalLabeledFailure(arm, row, terminal.failure.payload, terminal.completed)
+                        BY ONLY \#(prefixPassed)<4>failureShape, <4>nonempty, IsaM("simp"), SMT
+                            DEF ConditionalSourceHistory, ConditionalOrderedFailure, arm, terminal
+                    <4>sourceEvent. ConditionalLabeledFailure(arm, row, terminal.failure.payload, terminal.completed)
+                            = <<authoredEvent>>
+                        BY ONLY IsaM("simp"), SMT DEF ConditionalLabeledFailure, authoredEvent, origin
+                    <4>. QED BY ONLY <4>actualEvent, <4>sourceLabel, <4>sourceEvent, Zenon
+        """# : #"""
+                    <4>. QED BY ONLY \#(prefixPassed)\#(prefixMatch)<4>label, <4>data, <4>prefix, <4>fires, <4>probe, <4>result, SMT
+                        DEF ConditionalExportedProbe, ConditionalSourceHistory, arm, terminal, ConditionalOrderedFailure, ConditionalLabeledFailure,
+                            Arithmetic!RenderedAssignmentFailure\#(probeOrigin)
+        """#
         let physicalSteps = failureOutput != nil ? #"""
         <1>physicalHistory. ActualConditionalHistory = ConditionalSourceHistory
             <2>. DEFINE arm == ConditionalSelectedArm
@@ -3534,7 +3720,8 @@ package enum ConditionalActionEvidence {
                         BY ONLY <3>pass, \#(prefixMatch)<1>probeReach, SMT DEF arm, rows, raw, last,
                             Arithmetic!RenderedAssignmentsPass, Arithmetic!RenderedAssignmentFailsAt,
                             Arithmetic!FirstRejectedRenderedGuard, Arithmetic!EveryRenderedGuardPasses\#(probePath)
-                    <4>. QED BY ONLY \#(prefixPassed)<4>empty, <4>disabled, <1>probeNone DEF ConditionalOrderedFailure, ConditionalSourceHistory, arm, terminal
+                    <4>. QED BY ONLY \#(prefixPassed)<4>empty, <4>disabled, <1>probeNone\#(physicalEmptyProvers)
+                        DEF ConditionalOrderedFailure, ConditionalSourceHistory, arm, terminal\#(physicalEmptyDefinitions)
                 <3>fail. CASE ~Arithmetic!RenderedAssignmentsPass(raw, last)
                     <4>first. \E row \in 1..last : \E node \in 1..raw.plans[row].count :
                                       Arithmetic!RenderedAssignmentFailsAt(raw, last, row, node)
@@ -3565,17 +3752,26 @@ package enum ConditionalActionEvidence {
                                IN /\ DOMAIN values = 1..(positions[row] - 1)
                                   /\ \A i \in DOMAIN values : source[i].kind = "integer" =>
                                          source[i].slot \in DOMAIN terminal.completed
+                        <5>rowDomain. DOMAIN rows = 1..last
+                            BY ONLY <2>input, SMT DEF Arithmetic!SupportedAssignmentList, last
+                        <5>order. /\ Arithmetic!MixedAssignmentOrder(ConditionalSourceRows[arm].evaluation,
+                                                                     ConditionalIntegerPositions[arm])
+                                  /\ DOMAIN ConditionalIntegerPositions[arm] = DOMAIN rows
+                            BY ONLY <1>selector, <1>mixedOrder, SMT DEF arm, rows
+                        <5>position. row \in DOMAIN ConditionalIntegerPositions[arm]
+                            BY ONLY <4>row, <5>rowDomain, <5>order, Zenon
+                        <5>completedDomain. DOMAIN terminal.completed = 1..(row - 1)
+                            <6>prefixDomain. DOMAIN Arithmetic!HistoryPrefix(raw.roots, row - 1) = 1..(row - 1)
+                                BY ONLY IsaM("simp"), SMT DEF Arithmetic!HistoryPrefix
+                            <6>. QED BY ONLY <4>result, <6>prefixDomain, Zenon
                         <5>scope. /\ arm \in ConditionalArms
                                    /\ row \in DOMAIN ConditionalIntegerPositions[arm]
                                    /\ Arithmetic!MixedAssignmentOrder(ConditionalSourceRows[arm].evaluation,
                                                                         ConditionalIntegerPositions[arm])
                                    /\ DOMAIN terminal.completed = 1..(row - 1)
-                            BY ONLY <4>row, <4>result, <1>selector, <1>mixedOrder, SMT
-                                DEF arm, rows, last, Arithmetic!HistoryPrefix
+                            BY ONLY <1>selector, <5>order, <5>position, <5>completedDomain, Zenon DEF arm
                         <5>. QED BY ONLY <5>scope, Arithmetic!PrecedingMixedOccurrencesUseOnlyCompletedIntegers, SMT
-                    <4>. QED BY ONLY \#(prefixPassed)\#(prefixMatch)<4>label, <4>data, <4>prefix, <4>fires, <4>probe, <4>result, SMT
-                        DEF ConditionalExportedProbe, ConditionalSourceHistory, arm, terminal, ConditionalOrderedFailure, ConditionalLabeledFailure,
-                            Arithmetic!RenderedAssignmentFailure\#(probeOrigin)
+        \#(physicalSingleton)\#(physicalFailure)
                 <3>. QED BY ONLY <3>pass, <3>fail, SMT
             <2>. QED BY ONLY <2>physical
         """# + "\n" : #"""

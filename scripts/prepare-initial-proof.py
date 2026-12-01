@@ -46,6 +46,42 @@ def configured_integer_proof(module, contents, rules, proof_module=None):
     return proof, prefix.decode()
 
 
+def bind_raw_history_concatenation(physical, action_lines, prefix):
+    """Check that the proof cells are the original emitted RHS in order."""
+    cell_marker = r"\* SwiftTLA raw history cell: "
+    operator_marker = r"\* SwiftTLA raw history operator: "
+    cells = [line.removeprefix(cell_marker) for line in action_lines if line.startswith(cell_marker)]
+    operators = [line.removeprefix(operator_marker) for line in action_lines if line.startswith(operator_marker)]
+    if not cells and not operators:
+        return physical
+    if len(operators) != 1 or not re.fullmatch(r"__SwiftTLAActionFailureHistory[0-9]+_*", operators[0]):
+        raise ValueError("invalid physical failure history operator")
+    history = operators[0]
+    names = [f"ConditionalPhysicalHistoryCell{i}" for i in range(1, len(cells) + 1)]
+    if not cells or any(not cell.startswith(name + " == ") for name, cell in zip(names, cells)):
+        raise ValueError("invalid or unordered physical failure history cells")
+    physical_lines = physical.decode().splitlines()
+    actual = [line.removeprefix(history + " == ") for line in physical_lines if line.startswith(history + " == ")]
+    projected = r" \o ".join(cell.partition(" == ")[2] for cell in cells)
+    helpers = {f"ConfiguredPhysical{suffix}": prefix + suffix for suffix in ("Add", "CanAdd", "Less")}
+    operators_pattern = r"\b(?:" + "|".join(helpers) + r")\b"
+    original = re.sub(operators_pattern, lambda match: helpers[match[0]], projected)
+    if actual != [original]:
+        raise ValueError("physical history cells differ from the original emitted concatenation")
+    definitions = ", ".join([history, *names, *helpers])
+    concatenation = r" \o ".join(names)
+    binding = "\n".join([
+        *cells,
+        "THEOREM ConditionalRawHistoryConcatenation ==",
+        f"    {history} = {concatenation}",
+        f'    BY ONLY Zenon, IsaM("rule refl"), SMT DEF {definitions}',
+    ])
+    terminator = re.search(rb"^={4,}[^\S\r\n]*\r?\n?\Z", physical, re.M)
+    if terminator is None:
+        raise ValueError("missing physical failure history module delimiter")
+    return physical[:terminator.start()] + b"\n" + binding.encode() + b"\n" + physical[terminator.start():]
+
+
 def retain_configured_integer_proofs(root, packet, attached):
     rules = root / CONFIGURED_INTEGER_PROOF_RULES
     rules_bytes = rules.read_bytes()
@@ -1155,6 +1191,7 @@ def main():
                     if hashlib.sha256(template).hexdigest() != inputs[CONFIGURED_INTEGER_PROOF_RULES]:
                         raise ValueError("configured integer proof rules differ from the captured source")
                     physical, prefix = configured_integer_proof(variant, emitted.read_bytes(), template, physical_module)
+                    physical = bind_raw_history_concatenation(physical, action_lines, prefix)
                     physical_path = imports / f"{physical_module}.tla"
                     with physical_path.open("xb") as proof_file:
                         proof_file.write(physical)
