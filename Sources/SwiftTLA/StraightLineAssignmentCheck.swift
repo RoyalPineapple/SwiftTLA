@@ -30,7 +30,7 @@ package enum StraightLineAssignmentCheck {
         package let origins: [Int]
         package let indices: [Int]
 
-        fileprivate init(source: [OrderedIntNode], nodes: [OrderedIntNode], origins: [Int], indices: [Int]) {
+        package init(source: [OrderedIntNode], nodes: [OrderedIntNode], origins: [Int], indices: [Int]) {
             self.source = source
             self.nodes = nodes
             self.origins = origins
@@ -38,7 +38,7 @@ package enum StraightLineAssignmentCheck {
         }
     }
 
-    package static func orderedIntCertificate(_ root: StateExpr, reads: Set<String>) -> OrderedIntCertificate? {
+    package static func orderedIntSource(_ root: StateExpr, reads: Set<String>) -> [OrderedIntNode]? {
         // Occurrences, not expression equality: repeated subtrees keep distinct identities.
         var expressions = [root]
         var source: [OrderedIntNode] = []
@@ -56,6 +56,94 @@ package enum StraightLineAssignmentCheck {
             }
             position += 1
         }
+        return source
+    }
+
+    package struct OrderedIntDriverInput {
+        package let kinds: [Int]
+        package let first: [Int]
+        package let second: [Int]
+        package let high: [Int]
+        package let middleHigh: [Int]
+        package let middleLow: [Int]
+        package let low: [Int]
+        private let names: [String]
+
+        package init?(_ root: StateExpr, reads: Set<String>) {
+            guard let table = StraightLineAssignmentCheck.orderedIntSource(root, reads: reads) else { return nil }
+            // Keep read keys outside the generated numeric representation. The same
+            // injective table encodes source reads and decodes both returned arrays.
+            var names: [String] = []
+            var nameIDs: [String: Int] = [:]
+            var kinds: [Int] = [], first: [Int] = [], second: [Int] = []
+            var high: [Int] = [], middleHigh: [Int] = [], middleLow: [Int] = [], low: [Int] = []
+            for term in table {
+                let word: (high: Int, first: Int, second: Int, low: Int)
+                switch term {
+                case .literal(let value):
+                    word = ConfiguredInt64.limbs(value)
+                    kinds.append(1)
+                    first.append(0)
+                    second.append(0)
+                case .read(let name):
+                    if nameIDs[name] == nil {
+                        nameIDs[name] = names.count
+                        names.append(name)
+                    }
+                    guard let id = nameIDs[name] else { return nil }
+                    word = (0, 0, 0, 0)
+                    kinds.append(2)
+                    first.append(id)
+                    second.append(0)
+                case .add(let left, let right):
+                    word = (0, 0, 0, 0)
+                    kinds.append(3)
+                    first.append(left)
+                    second.append(right)
+                default: return nil
+                }
+                high.append(word.high)
+                middleHigh.append(word.first)
+                middleLow.append(word.second)
+                low.append(word.low)
+            }
+
+            self.kinds = kinds
+            self.first = first
+            self.second = second
+            self.high = high
+            self.middleHigh = middleHigh
+            self.middleLow = middleLow
+            self.low = low
+            self.names = names
+        }
+
+        package func certificate(source: [Quintuple<Int, Int, Int, Int, Int>],
+                                 nodes: [Quintuple<Int, Int, Int, Int, Int>],
+                                 origins: [Int], indices: [Int]) -> OrderedIntCertificate? {
+            guard let source = decode(source), let nodes = decode(nodes) else { return nil }
+            return OrderedIntCertificate(source: source, nodes: nodes, origins: origins, indices: indices)
+        }
+
+        private func decode(_ column: [Quintuple<Int, Int, Int, Int, Int>]) -> [OrderedIntNode]? {
+            var decoded: [OrderedIntNode] = []
+            for row in column {
+                switch row.first {
+                case 1:
+                    guard let value = ConfiguredInt64.decodeLimbs([row.second, row.third, row.fourth, row.fifth])
+                    else { return nil }
+                    decoded.append(.literal(value))
+                case 2 where names.indices.contains(row.second): decoded.append(.read(names[row.second]))
+                case 3: decoded.append(.add(row.second, row.third))
+                default: return nil
+                }
+            }
+            return decoded
+        }
+    }
+
+    package static func orderedIntCertificate(_ root: StateExpr, reads: Set<String>) -> OrderedIntCertificate? {
+        guard let source = orderedIntSource(root, reads: reads) else { return nil }
         var pending = [(origin: 1, expanded: false)]
         var nodes: [OrderedIntNode] = []
         var origins: [Int] = []

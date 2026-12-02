@@ -1027,6 +1027,44 @@ def main():
                          + bodies["members"] + b"}\n" + bodies["extension"])
             candidate = stack / "OrderedIntTraversalPass.swift"
             candidate.write_bytes(expansion_bytes)
+            driver_owner = "OrderedIntCertificatePass"
+            if b"package struct OrderedIntCertificatePass: Sendable {" in (root / stack_seed).read_bytes():
+                driver = packet / "compiler-certificate-driver"
+                driver.mkdir()
+                driver_plugin_sha = digest(plugin)
+                captures = capture_model_expansion(stack_seed, "compiler-certificate-driver",
+                                                   include_extension=True, owner=driver_owner)
+                driver_bodies = {}
+                for part, (captured, origin) in captures.items():
+                    (driver / f"{part}.swift").write_bytes(captured)
+                    if part == "extension" and origin.startswith("@__swiftmacro_"):
+                        driver_bodies[part] = captured
+                        continue
+                    footer = origin.encode("utf-8") + b"\n"
+                    if not captured.endswith(footer):
+                        raise ValueError(f"unexpected certificate driver {part} origin footer")
+                    driver_bodies[part] = captured[:-len(footer)]
+                if not re.fullmatch(
+                    rb"\s*extension OrderedIntCertificatePass: SwiftTLA\.StateMachine,"
+                    rb"\s*SwiftTLA\.ConfiguredGeneratedModel\s*\{\s*\}\s*",
+                    driver_bodies["extension"],
+                ):
+                    raise ValueError("the certificate driver lost its configured model conformance")
+                if digest(plugin) != driver_plugin_sha or digest(root / stack_seed) != inputs[stack_seed]:
+                    raise ValueError("certificate driver compiler or source changed during capture")
+                packaged = driver / "OrderedIntCertificatePass.swift"
+                packaged.write_bytes(
+                    b"// Generated from OrderedIntTraversalPass.swift by the SwiftTLA macro.\n"
+                    b"package struct OrderedIntCertificatePass: Sendable {\n"
+                    + driver_bodies["members"] + b"}\n" + driver_bodies["extension"])
+                receipt["certificateDriverCapture"] = {
+                    "sourceSHA": head,
+                    "authoredSHA256": inputs[stack_seed],
+                    "compilerPluginSHA256": driver_plugin_sha,
+                    "membersSHA256": digest(driver / "members.swift"),
+                    "extensionSHA256": digest(driver / "extension.swift"),
+                    "candidateSHA256": digest(packaged),
+                }
             if installed and ((root / installed_seed).is_symlink() or (root / installed_seed).read_bytes() != expansion_bytes):
                 raise ValueError("installed stack pass differs from the fresh macro output")
             authored = stack / "authored-model.swift"

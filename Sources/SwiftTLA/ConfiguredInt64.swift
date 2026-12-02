@@ -16,13 +16,25 @@ package struct ConfiguredInt64 {
     package var greaterEqual: String { prefix + "GreaterEqual" }
     package var inRange: String { prefix + "InRange" }
 
-    package static func literal(_ value: Int) -> String {
+    package static func limbs(_ value: Int) -> (high: Int, first: Int, second: Int, low: Int) {
         let bits = UInt64(bitPattern: Int64(value))
         let high = Int16(bitPattern: UInt16(truncatingIfNeeded: bits >> 48))
         let first = UInt16(truncatingIfNeeded: bits >> 32)
         let second = UInt16(truncatingIfNeeded: bits >> 16)
         let low = UInt16(truncatingIfNeeded: bits)
-        return "<<\"\(tag)\", \(high), \(first), \(second), \(low)>>"
+        return (Int(high), Int(first), Int(second), Int(low))
+    }
+
+    package static func decodeLimbs(_ limbs: [Int]) -> Int? {
+        guard limbs.count == 4, (-32768...32767).contains(limbs[0]),
+              limbs.dropFirst().allSatisfy({ (0...65535).contains($0) }) else { return nil }
+        let exact = limbs.reduce(Int64.zero) { $0 * 65536 + Int64($1) }
+        return Int(exactly: exact)
+    }
+
+    package static func literal(_ value: Int) -> String {
+        let word = limbs(value)
+        return "<<\"\(tag)\", \(word.high), \(word.first), \(word.second), \(word.low)>>"
     }
 
     package func lessOrEqual(_ lhs: String, _ rhs: String) -> String {

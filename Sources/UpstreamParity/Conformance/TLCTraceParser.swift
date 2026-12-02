@@ -296,7 +296,7 @@ package struct TLCTraceParser: Sendable {
             if decodesConfiguredInt64, let parts = raw as? [Any], parts.count == 5,
                parts.first as? String == ConfiguredInt64.tag {
                 let limbs = parts.dropFirst().compactMap(Self.jsonInteger)
-                return CanonicalValue.configuredInt64(limbs) == expected
+                return ConfiguredInt64.decodeLimbs(limbs) == expected
             }
             guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
                   !CFNumberIsFloatType(number), let actual = Int(number.stringValue) else { return false }

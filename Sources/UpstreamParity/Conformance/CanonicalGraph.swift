@@ -97,7 +97,7 @@ package enum CanonicalValue: Hashable, Sendable {
             return .set(try values.map { try $0.decodingConfiguredValues(formalStrings: formalStrings, int64: int64) })
         case .orderedTuple(let values):
             if int64, case .string(ConfiguredInt64.tag)? = values.first {
-                guard let integer = Self.configuredInt64(values.dropFirst().compactMap {
+                guard let integer = ConfiguredInt64.decodeLimbs(values.dropFirst().compactMap {
                     if case .integer(let value) = $0 { return value }
                     return nil
                 }), values.count == 5 else {
@@ -117,13 +117,6 @@ package enum CanonicalValue: Hashable, Sendable {
                     value: $0.value.decodingConfiguredValues(formalStrings: formalStrings, int64: int64))
             })
         }
-    }
-
-    static func configuredInt64(_ limbs: [Int]) -> Int? {
-        guard limbs.count == 4, (-32768...32767).contains(limbs[0]),
-              limbs.dropFirst().allSatisfy({ (0...65535).contains($0) }) else { return nil }
-        let exact = limbs.reduce(Int64.zero) { $0 * 65536 + Int64($1) }
-        return Int(exactly: exact)
     }
 
     // Formal string identity follows the encoded bytes, not Swift's Unicode equivalence.
