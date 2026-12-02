@@ -359,6 +359,26 @@ package indirect enum CompiledActionExpr: Sendable {
 }
 
 extension CompiledActionExpr {
+    var hasOnlyTotalFrameOperations: Bool {
+        var pending = [self]
+        while let node = pending.popLast() {
+            switch node {
+            case .and(let left, let right):
+                pending.append(right)
+                pending.append(left)
+            case .unchanged: break
+            case .guard_(let test) where test.children.isEmpty && test.booleanConstant != nil: break
+            case .assign(_, let rhs) where rhs.children.isEmpty:
+                switch rhs.operation {
+                case .value, .stateVariable, .controlLocation: break
+                default: return false
+                }
+            default: return false
+            }
+        }
+        return true
+    }
+
     /// The update visitor for one fully bound action calls its continuation zero or one times.
     package var emitsAtMostOneCandidate: Bool {
         var pending = [self]

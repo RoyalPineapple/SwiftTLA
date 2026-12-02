@@ -152,7 +152,7 @@ extension NativeSwiftEmitter {
             }
             return String(reflecting: name) + ": [" + rows.joined(separator: ", ") + "]"
         }
-        let orderedFailureArgument = model.hasPublicActionDeclarations && !ordered.isEmpty
+        let orderedFailureArgument = !ordered.isEmpty
             ? "_generatedOrderedActionFailures: [" + ordered.joined(separator: ", ") + "],"
             : ""
         return """
@@ -184,7 +184,7 @@ extension NativeSwiftEmitter {
             }.joined(separator: ", ") + "]"),
             _generatedInitialEvaluationFailure: \(module.initialEvaluationFailure.map { String(reflecting: $0) } ?? "nil"),
             _generatedInitialEvaluationFailureRecord: \(module.initialEvaluationFailureRecord.map { String(reflecting: $0) } ?? "nil"),
-            \(model.hasPublicActionDeclarations ? "_generatedActionFailureOperators: \(failureOperators)," : "")\(orderedFailureArgument.isEmpty ? "" : "\n    " + orderedFailureArgument)
+            \(!failures.isEmpty ? "_generatedActionFailureOperators: \(failureOperators)," : "")\(orderedFailureArgument.isEmpty ? "" : "\n    " + orderedFailureArgument)
             _generatedTemporalObligations: _obligations)
         \(generatedLinks.joined(separator: "\n"))
         return _rendered

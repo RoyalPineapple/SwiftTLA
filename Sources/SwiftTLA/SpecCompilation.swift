@@ -1028,7 +1028,10 @@ public struct RenderedSpecification: Sendable {
         // dispatch at every start, two distinct full states imply exactly one of each.
         let observation: String
         let overflowDeclaration: String
-        if let overflow = contract.overflow {
+        if contract.overflow != nil, actionFailureOperators[call.name] == nil, orderedActionFailures[call.name]?.isEmpty == true {
+            observation = "FALSE"
+            overflowDeclaration = ""
+        } else if let overflow = contract.overflow {
             guard actionFailureOperators[call.name] != nil,
                   let sites = orderedActionFailures[call.name], !sites.isEmpty else {
                 throw FormalPublicActionContract.unsupported(contract.name, "no ordered emitted overflow evidence for \(call)")
@@ -3300,6 +3303,10 @@ private extension CompiledModuleMetadata {
             guard aggregate != nil || evaluationFailureDeclarations.count == detailedFailureStart else {
                 throw CompiledValueType.diagnostic("rendering.anyEvaluationFailure",
                     "an action failure has no aggregate predicate")
+            }
+            // An empty row records a checked frame. An absent row means the exporter has no such evidence.
+            if aggregate == nil, behavior.actions[index].body.hasOnlyTotalFrameOperations {
+                orderedActionFailures[emittedName] = []
             }
             if let aggregate {
                 var name = "__SwiftTLAAnyEvaluationFailure\(index)"

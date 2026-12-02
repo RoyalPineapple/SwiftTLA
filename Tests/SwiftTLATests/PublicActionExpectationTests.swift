@@ -216,6 +216,84 @@ struct PublicActionExpectationTests {
         #expect(observed.detail.contains("noMatchingSuccessor (snapshot changed)"))
     }
 
+    private func pinnedTools() throws -> (ResolvedTLCToolchain, TLCReferencePin)? {
+        guard let tools = ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] else { return nil }
+        let toolRoot = URL(fileURLWithPath: tools)
+        let root = packageRoot()
+        let lock = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
+            root.appendingPathComponent("Verification/FiniteGraph/toolchain.json")))
+        #if arch(arm64)
+        let architecture = "arm64"
+        #else
+        let architecture = "x86_64"
+        #endif
+        let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: toolRoot)
+        return (try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: root, pin: pin), pin)
+    }
+
+    @Test("An overflow selected after compilation uses the failure from the generated action")
+    func overflowSelectedAfterCompilation() throws {
+        typealias Model = NestedAdditionOverflowModel
+        let machine = try Model.makeMachine()
+        let expected = PublicActionExpectation<Model.State, Model.Action>("later", sending: .advance,
+            from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
+        let native = expected._check(make: { try Model.makeMachine($0) },
+            send: { try $0.send($1) }, state: { $0.state })
+        #expect(native.verdict == .passed)
+        let contract = try expected._formalContract(state: { state in
+            let start = try Model.makeMachine(state)
+            return try start.formalProjection(of: start.snapshot)
+        }, call: machine.formalCall(for:))
+        let rendered = try Model.render().selectingChecks(ModelChecks<String>(properties: []),
+            formalPropertyNames: [:], publicActions: [contract])
+        let check = try #require(rendered.publicActionChecks.first)
+        for file in check.bundle.files {
+            Attachment.record(Array(file.tla.utf8), named: file.name + ".tla")
+        }
+        Attachment.record(Array(check.bundle.cfg.utf8), named: check.bundle.root.name + ".cfg")
+        if let (tools, pin) = try pinnedTools() {
+            let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
+            defer { try? FileManager.default.removeItem(at: work) }
+            let verdict = try GeneratedTLCOracle.publicActionVerdict(bundle: check.bundle, invariant: check.invariant,
+                postcondition: check.postcondition, id: "later-overflow", maximumStates: 10, timeout: 60,
+                tools: tools, pin: pin, work: work, retained: work.appendingPathComponent("observed"))
+            #expect(verdict == .satisfied)
+        }
+    }
+
+    @Test("Expecting overflow from a total action produces a failed formal check")
+    func impossibleOverflowIsACheckedOutcome() throws {
+        typealias Model = GeneratedSkipFrameModel
+        let machine = try Model.makeMachine()
+        let impossible = PublicActionExpectation<Model.State, Model.Action>("impossible", sending: .stay,
+            from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
+        let native = impossible._check(make: { try Model.makeMachine($0) },
+            send: { try $0.send($1) }, state: { $0.state })
+        #expect(native.verdict == .failed)
+        let contract = try impossible._formalContract(state: { state in
+            let start = try Model.makeMachine(state)
+            return try start.formalProjection(of: start.snapshot)
+        }, call: machine.formalCall(for:))
+        let rendered = try Model.render().selectingChecks(ModelChecks<String>(properties: []),
+            formalPropertyNames: [:], publicActions: [contract])
+        let check = try #require(rendered.publicActionChecks.first)
+        #expect(check.name == "impossible")
+        for file in check.bundle.files {
+            Attachment.record(Array(file.tla.utf8), named: file.name + ".tla")
+        }
+        Attachment.record(Array(check.bundle.cfg.utf8), named: check.bundle.root.name + ".cfg")
+        if let (tools, pin) = try pinnedTools() {
+            let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
+            defer { try? FileManager.default.removeItem(at: work) }
+            let verdict = try GeneratedTLCOracle.publicActionVerdict(bundle: check.bundle, invariant: check.invariant,
+                postcondition: check.postcondition, id: "impossible-overflow", maximumStates: 10, timeout: 60,
+                tools: tools, pin: pin, work: work, retained: work.appendingPathComponent("observed"))
+            #expect(verdict == .violated)
+        }
+    }
+
     @Test("an overflow expectation observes the selected configuration and ordered operands")
     func configuredOverflow() throws {
         let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -296,20 +374,6 @@ struct PublicActionExpectationTests {
         let rows = try JSONDecoder().decode([[String]].self, from: Data(client.output.utf8))
         try #require(rows.count == 4)
         let expected = ["one-overflow": "failed", "two-overflow": "passed", "two-reversed": "failed"]
-        func pinnedTools() throws -> (ResolvedTLCToolchain, TLCReferencePin)? {
-            guard let tools = ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] else { return nil }
-            let toolRoot = URL(fileURLWithPath: tools)
-            let root = packageRoot()
-            let lock = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
-                root.appendingPathComponent("Verification/FiniteGraph/toolchain.json")))
-            #if arch(arm64)
-            let architecture = "arm64"
-            #else
-            let architecture = "x86_64"
-            #endif
-            let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: toolRoot)
-            return (try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: root, pin: pin), pin)
-        }
         let pinned = try pinnedTools()
         for row in rows {
             try #require(row.count == 6)
