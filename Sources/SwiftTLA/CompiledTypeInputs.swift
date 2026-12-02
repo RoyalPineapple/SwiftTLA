@@ -86,7 +86,7 @@ package struct CompiledEnums: Sendable {
 
     package init(cases: [String: [(name: String, value: CompiledValue)]] = [:]) {
         self.cases = cases.mapValues { $0.sorted { $0.value < $1.value } }
-        domains = cases.mapValues { Set($0.map(\.value)) }
+        domains = self.cases.mapValues { Set($0.map(\.value)) }
     }
 }
 
