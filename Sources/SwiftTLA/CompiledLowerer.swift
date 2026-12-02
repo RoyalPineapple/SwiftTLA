@@ -74,7 +74,7 @@ struct CompiledLowerer {
     private(set) var operators = CompiledOperators()
     private(set) var modelValueNames: Set<String> = []
     private(set) var requiredStandardModules: Set<StandardModule> = []
-    private(set) var orderedActionBodyBinderOrdinals: [ActionID: Range<Int>] = [:]
+    private(set) var orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] = [:]
     private(set) var orderedSequentialAssignmentTargets: [ActionID: [BinderID: VariableID]] = [:]
 
     init(
@@ -1296,7 +1296,7 @@ struct CompiledLowerer {
         let bodyBinderOrdinals = checkingBodyBinderOrdinals ? firstBodyBinder..<nextBinderOrdinal : nil
         let ordered = try StraightLineAssignmentCheck.verifyCompiled(action, bindings: bindings,
             body: body, layout: layout, bodyBinderOrdinals: bodyBinderOrdinals)
-        if let ordered { orderedActionBodyBinderOrdinals[id] = ordered }
+        if let ordered { orderedActionComparisons[id] = ordered }
         try body.verifyBranchwiseContinuation(at: "actions.\(action.name).body")
         return CompiledAction(
             id: id,

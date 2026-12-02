@@ -81,7 +81,7 @@ package enum ArithmeticAssignmentEvidence {
         let source = try AuthoredCopySyntax.arithmeticProofInput(selection, spec: spec,
             renderedModule: bundle.root.name, sourceAction: sourceAction, sequential: sequential)
         guard let output = try OrderedRHSTLAProof.render(rendered, program: program, source: source,
-            assignmentTargets: compilation.orderedSequentialAssignmentTargets)
+            assignmentTargets: compilation.orderedSequentialAssignmentTargets, comparisons: compilation.orderedActionComparisons)
         else { throw invalid }
 
         return .init(sourceAction: source.label, actionOrdinal: source.ordinal, sourceContinuation: source.continuation,

@@ -65,6 +65,10 @@ The physical lookup key also needs its production family. The layout groups decl
 
 Gap: actual caller/return bindings across the listed operations. Historical seed parent checks use shared contracts as premises; indexed scheduler and branch-shaped packet checks cover narrower input boundaries. Consumers: `SeedSharedCompiler.SeedCompilerReachesAnActualReturn`, `ReturnedSeedReadsUseTheLatestAuthoredDeclarationAndValue`, `SharedSeedRunObservationsFollowEdgesAndCuts` → `SharedSeedOperationsSupplyCompilerAndReadContracts`.
 
+**Clauses 2 and 7, conditional assignment reads.** On the capture path, `verifyCompiled` compares the source read with its compiled declaration under the bindings in force before the write. It returns the read name and the exact entry-field or binder operation in `CompiledComparison.reads`, keyed by the enclosing definition’s binder. The lowerer retains this comparison under the action ID. `boundArithmeticView` consumes those reads in traversal order, checks the resolved operand under any supported conversion, and requires the iterator to be exhausted. The regression redirects a read from the third write to the first while both supply the same integer. The original passes and the changed capture is rejected. [Verifier](../../../Sources/SwiftTLA/StraightLineAssignmentCheck.swift#L1194) · [Capture consumer](../../../Sources/UpstreamParity/Conformance/AuthoredCopySyntax.swift#L915) · [Regression](../../../Tests/SwiftTLATests/GeneratedAtomicUpdateProofTests.swift#L395)
+
+The mathematical handoff remains open. For an arbitrary returned block, the frame parent must derive that each indexed read came from the completed comparison for that same definition and reached the corresponding operand in both outputs. A successful comparison on a captured action establishes regression evidence for this handoff. [Frame parent](SeedAssignmentFrameHistory.tla)
+
 ### 3. `SeedPrimitiveConstructorCoverage` · 2 clauses
 
 1. Parser/lowerer route each non-literal/read/add seed expression occurrence to its admitted primitive token and eligible reached operand sequence, including bounds.

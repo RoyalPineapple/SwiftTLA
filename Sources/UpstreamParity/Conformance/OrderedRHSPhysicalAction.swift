@@ -444,7 +444,8 @@ enum OrderedRHSPhysicalAction {
     static func decode(in module: String, action: String, body: CompiledActionExpr,
                        fields: [CompiledVariableLayout], counter: CompiledVariableLayout, destination: String,
                        program: CompiledProgram, assignmentTargets: [BinderID: VariableID],
-                       verified: [StraightLineAssignmentCheck.VerifiedDefinition])
+                       verified: [StraightLineAssignmentCheck.VerifiedDefinition],
+                       comparison: StraightLineAssignmentCheck.CompiledComparison? = nil)
         -> (action: Action, assignments: [(binder: BinderID, target: String, rhsReads: [TLAValue])])? {
         guard let text = actionText(in: module, named: action),
               let moduleView = try? ConfiguredInt64.checkingModuleComponents(module),
@@ -471,7 +472,8 @@ enum OrderedRHSPhysicalAction {
                   scope.reads[name] == nil, scope.positions[binder] == nil else { return nil }
             var rhsReads = Array(repeating: TLAValue.tuple([]), count: expression.plan.kinds.count)
             guard matches(expression.plan, definition.value, rawNames: rawNames, captures: scope.positions, program: program,
-                original: definition.original, recordRead: { node, read in rhsReads[node] = read })
+                original: definition.original, checkedReads: comparison.map { $0.reads[binder] ?? [] },
+                recordRead: { node, read in rhsReads[node] = read })
             else { return nil }
             let position = captures.count + 1
             if let wire = scope.wide {
@@ -688,9 +690,14 @@ enum OrderedRHSPhysicalAction {
     private static func matches(_ plan: Plan, _ root: CompiledExpression, rawNames: [VariableID: String],
                                 captures: [BinderID: Int], program: CompiledProgram,
                                 original: CompiledExpression? = nil,
+                                checkedReads: [StraightLineAssignmentCheck.CompiledComparison.Read]? = nil,
                                 recordRead: ((Int, TLAValue) -> Void)? = nil,
                                 checkReadConversion: ((Int, CompiledExpression, CompiledExpression) -> Bool)? = nil
     ) -> Bool {
+        var declarations = checkedReads?.makeIterator()
+        func matchesDeclaration(_ operation: CompiledOperation) -> Bool {
+            checkedReads == nil || declarations?.next()?.operation == operation
+        }
         var pending = [(plan.kinds.count - 1, root, original)]
         while let (index, returned, source) = pending.popLast() {
             let expression: CompiledExpression
@@ -712,11 +719,11 @@ enum OrderedRHSPhysicalAction {
             case .value(.boolean(let value)):
                 guard plan.kinds[index] == .string("literal"), plan.literals[index] == .bool(value) else { return false }
             case .stateVariable(let id):
-                guard let field = rawNames[id], plan.kinds[index] == .string("read"),
+                guard matchesDeclaration(expression.operation), let field = rawNames[id], plan.kinds[index] == .string("read"),
                       plan.reads[index] == .tuple([.string("state"), .string(field)]) else { return false }
                 recordRead?(index, .tuple([.string("state"), .int(id.ordinal), .int(0)]))
             case .boundValue(let binder):
-                guard let position = captures[binder], plan.kinds[index] == .string("read"),
+                guard matchesDeclaration(expression.operation), let position = captures[binder], plan.kinds[index] == .string("read"),
                       plan.reads[index] == .tuple([.string("capture"), .int(position)]) else { return false }
                 recordRead?(index, .tuple([.string("binding"), .int(binder.ordinal), .int(position)]))
             case .add:
@@ -728,7 +735,7 @@ enum OrderedRHSPhysicalAction {
             default: return false
             }
         }
-        return true
+        return declarations?.next() == nil
     }
 
     private static func parentheses(_ tokens: ArraySlice<String>) -> ArraySlice<String>? {

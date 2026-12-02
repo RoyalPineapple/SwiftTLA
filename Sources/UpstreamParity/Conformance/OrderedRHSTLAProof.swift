@@ -169,7 +169,7 @@ package enum OrderedRHSTLAProof {
     /// The source module owns independently selected authored rows and their certificate support.
     static func render(
         _ rendered: RenderedSpecification, program: CompiledProgram, source: AuthoredCopySyntax.ArithmeticProofInput,
-        assignmentTargets: [ActionID: [BinderID: VariableID]]
+        assignmentTargets: [ActionID: [BinderID: VariableID]], comparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison]
     ) throws -> (name: String, bytes: Data, failureOperator: String?)? {
         let bundle = rendered.tlaBundle
         let layout = program.layout
@@ -215,9 +215,10 @@ package enum OrderedRHSTLAProof {
         let entryControl = try CompiledValue.controlLocation(entry.id).rendered(using: layout)
         let endControl = try CompiledValue.controlLocation(destination.id).rendered(using: layout)
         guard let targets = assignmentTargets[step.id], let verified = program.verifiedDefinitions[step.id],
+              let comparison = comparisons[step.id],
               let decoded = OrderedRHSPhysicalAction.decode(in: bundle.root.tla, action: step.renderedName,
                   body: body, fields: roots, counter: counter, destination: endControl.description,
-                  program: program, assignmentTargets: targets, verified: verified) else { return nil }
+                  program: program, assignmentTargets: targets, verified: verified, comparison: comparison) else { return nil }
         guard let verifiedRows = verifiedAssignmentDefinitionRows(verified, program: program) else { return nil }
         let physical = decoded.action
 

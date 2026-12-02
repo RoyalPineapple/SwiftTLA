@@ -274,7 +274,7 @@ package enum ConditionalActionEvidence {
               actionLayout.id == action.id,
               let continuation = continuations[actionLayout.declaration.name],
               continuation.suffixLength == 0,
-              let bodyBinderOrdinals = compilation.orderedActionBodyBinderOrdinals[action.id],
+              let comparison = compilation.orderedActionComparisons[action.id],
               let source = try AuthoredCopySyntax.conditionalProofInput(source: authoredSource, modelName: modelName),
               source.sharedWrites.count == continuation.prefix.count,
               source.label == .string(actionLayout.declaration.name),
@@ -356,7 +356,7 @@ package enum ConditionalActionEvidence {
         guard physical.sharedCaptures.count == sharedCount, native.sharedPrefix.capturePlans.count == sharedCount,
               let firstDefinitions = continuation.first.definitions, firstDefinitions.count >= sharedCount else { throw invalid }
         let sourceFieldOrdinals = Dictionary(uniqueKeysWithValues: zip(source.fieldOrder, source.fieldOrder.indices))
-        var expectedBinders = bodyBinderOrdinals.makeIterator()
+        var expectedBinders = comparison.bodyBinderOrdinals.makeIterator()
 
         func bind(_ writes: [AuthoredCopySyntax.ConditionalInput.Write],
                   _ scheduled: ArraySlice<StraightLineAssignmentCheck.AtomicBranchContinuationReceipt.Definition>,
@@ -419,7 +419,7 @@ package enum ConditionalActionEvidence {
                     try OrderedRHSPhysicalAction.Plan.compactingCaptureRead($0, slots: compactSlots, before: index + 1)
                 }
                 return AuthoredCopySyntax.ScheduledRHS(program: program, definition: definitions[index], compiled: compiled[index],
-                    target: origins[index].target, terms: terms)
+                    target: origins[index].target, terms: terms, checkedReads: comparison.reads[compiled[index].binder] ?? [])
             }
             let sourceName = integerModule + "Arm" + String(arm + 1)
             let sourceModule = try source.integerAssignmentProof(arm: arm, positions: integerPositions, parsed: parsed,
@@ -511,7 +511,8 @@ package enum ConditionalActionEvidence {
                     try OrderedRHSPhysicalAction.Plan.compactingCaptureRead($0, slots: sharedSlots, before: index + 1)
                 }
                 return AuthoredCopySyntax.ScheduledRHS(program: program, definition: firstDefinitions[index],
-                    compiled: shared[index], target: sharedOrigins[index].target, terms: terms)
+                    compiled: shared[index], target: sharedOrigins[index].target, terms: terms,
+                    checkedReads: comparison.reads[shared[index].binder] ?? [])
             }
             let name = integerModule + "Shared"
             let rows = try source.integerAssignmentProof(arm: 0, positions: sharedIntegerPositions, parsed: parsed,
@@ -585,7 +586,7 @@ package enum ConditionalActionEvidence {
                      native: native, nativeComparison: .tuple([nativeSelector[0]] + compactNativeSelector), nativeRows: .tuple(nativeRows),
                      failureOutput: failureOutput, fields: fields, integers: integers, booleans: booleans,
                      integerKeys: keys, integerFields: integerFields, integerDomain: integerDomain,
-                     actionLayout: actionLayout, firstBodyBinder: bodyBinderOrdinals.lowerBound,
+                     actionLayout: actionLayout, firstBodyBinder: comparison.bodyBinderOrdinals.lowerBound,
                      entryComparison: configuredIntegers == nil
                         ? "\(lhs.formalName) < \(rhs.formalName)"
                         : "ConfiguredDecode(\(lhs.formalName)) < ConfiguredDecode(\(rhs.formalName))",
@@ -964,7 +965,9 @@ package enum ConditionalActionEvidence {
             PROVE \#(claim)
         PROOF
         <1>shape. ConditionalArms = 1..2
-            BY ONLY SMT DEF ConditionalArms, ConditionalSourceRows
+            <2>width. \A first, second : 1..Len(<<first, second>>) = 1..2
+                BY ONLY IsaM("simp"), SMT
+            <2>. QED BY ONLY <2>width, Zenon DEF ConditionalArms, ConditionalSourceRows
         <1>layout. /\ vars = ConditionalEntry
                    /\ (Next <=> ConditionalPhysicalStep)
             BY ONLY SMT DEF vars, ConditionalEntry, Next, ConditionalPhysicalStep
@@ -1868,10 +1871,17 @@ package enum ConditionalActionEvidence {
         let planDefinitions = (sharedPlans + joinedPlans).joined(separator: ", ")
         let source = "ConditionalSharedIntegerSource"
         let joinedSource = integerSourcePrefixes[0]
-        let planColumns = [source, joinedSource].flatMap { name in
-            ["InventoryPlan", "InventoryLiterals", "NodeCounts", "NodeKinds", "NodeLiterals",
-             "NodeReadKeys", "NodeLeft", "NodeRight"].map { name + $0 }
-        }.joined(separator: ", ")
+        let sharedSlots = shared.captures.indices.map { String($0 + 1) }.joined(separator: ", ")
+        let planColumns = ["NodeCounts", "NodeKinds", "InventoryLiterals", "NodeReadKeys", "NodeLeft", "NodeRight"]
+        let columnProofs = planColumns.map { column in
+            let columns = [source + column, joinedSource + column]
+            let definitions = column == "InventoryLiterals" ? columns + [source + "NodeLiterals", joinedSource + "NodeLiterals"] : columns
+            return #"""
+            <3>same\#(column). \A i \in {\#(sharedSlots)} : \#(source)\#(column)[i] = \#(joinedSource)\#(column)[i]
+                BY ONLY SMT DEF \#(definitions.joined(separator: ", "))
+            """#
+        }.joined(separator: "\n")
+        let columnFacts = planColumns.map { "<3>same" + $0 }.joined(separator: ", ")
         let sourceCount = shared.captures.count
         let mathematical = try input.configuredIntegers.map {
             try mathematicalCaptures(shared.captures, wire: $0, integerFields: input.integers)
@@ -1975,10 +1985,16 @@ package enum ConditionalActionEvidence {
                     \#(joinedSource)RowsProjectInventoryPlans, SMT DEF ConditionalSharedRows, ConditionalIntegerRows
             <2>targets. \A i \in DOMAIN ConditionalSharedRows :
                 ConditionalSharedIntegerSourceTargets[i] = \#(joinedSource)Targets[i]
-                BY ONLY <1>sharedRows, IsaM("simp"), SMT DEF ConditionalSharedIntegerSourceTargets, \#(joinedSource)Targets
+                <3>slots. DOMAIN ConditionalSharedRows = {\#(sharedSlots)}
+                    BY ONLY <1>sharedRows, SMT DEF ConditionalSharedCount
+                <3>same. \A i \in {\#(sharedSlots)} : ConditionalSharedIntegerSourceTargets[i] = \#(joinedSource)Targets[i]
+                    BY ONLY IsaM("auto"), SMT DEF ConditionalSharedIntegerSourceTargets, \#(joinedSource)Targets
+                <3>. QED BY ONLY <3>slots, <3>same, SMT
             <2>plans. \A i \in DOMAIN ConditionalSharedRows :
                 \#(source)InventoryPlan(i) = \#(joinedSource)InventoryPlan(i)
-                BY ONLY <1>sharedRows, IsaM("simp"), SMT DEF \#(planColumns)
+                \#(columnProofs)
+                <3>. QED BY ONLY <1>sharedRows, \#(columnFacts), SMT
+                    DEF ConditionalSharedCount, \#(source)InventoryPlan, \#(joinedSource)InventoryPlan
             <2>. QED BY ONLY <1>sharedRows, <1>sharedTargets, <2>lengths, <2>projections, <2>targets, <2>plans,
                 SMT DEF Arithmetic!AssignmentRhsRowsArePrefix
         <1>sharedTablePrefix. Arithmetic!RenderedAssignmentTablesAgreeOnPrefix(
@@ -2209,9 +2225,30 @@ package enum ConditionalActionEvidence {
                 <4>physical. plan = \#(physicalPlans)[index]
                     BY ONLY <3>arm\#(arm), SMT DEF plan, raw, ConditionalIntegerTable, \#(table)
             \#(columnProofs)
-                <4>. QED BY ONLY <4>row, <4>count, <4>kinds, <4>literals, <4>left, <4>right, SMT
-                    DEF Arithmetic!PhysicalAssignmentOperandsMatch, Arithmetic!AssignmentRhsPlan,
-                        Arithmetic!ExtractedNodePlan, \#(source)Nodes
+                <4>width. expected.count = plan.count
+                    BY ONLY <4>row, <4>count, SMT DEF expected, Arithmetic!AssignmentRhsPlan, Arithmetic!ExtractedNodePlan
+                <4>nodes. \A node \in 1..expected.count :
+                    /\ plan.kinds[node] = expected.kinds[node]
+                    /\ (expected.kinds[node] = "literal" => plan.literals[node] = expected.literals[node])
+                    /\ (expected.kinds[node] = "add" => /\ plan.left[node] = expected.left[node]
+                                                       /\ plan.right[node] = expected.right[node])
+                    <5>. TAKE node \in 1..expected.count
+                    <5>. DEFINE cell == rows[index].emitted.nodes[node]
+                    <5>inColumn. node \in 1..\#(source)NodeCounts[index]
+                        BY ONLY <4>width, <4>count, (node \in 1..expected.count), SMT
+                    <5>source. /\ cell.kind = \#(source)NodeKinds[index][node]
+                               /\ (cell.kind = "literal" => cell.payload = \#(source)NodeLiterals[index][node])
+                               /\ cell.left = \#(source)NodeLeft[index][node]
+                               /\ cell.right = \#(source)NodeRight[index][node]
+                        BY ONLY <4>row, <5>inColumn, SMT DEF cell, \#(source)Nodes
+                    <5>extract. /\ expected.kinds[node] = cell.kind
+                                /\ (cell.kind = "literal" => expected.literals[node] = cell.payload)
+                                /\ expected.left[node] = cell.left
+                                /\ expected.right[node] = cell.right
+                        BY ONLY (node \in 1..expected.count), SMT
+                            DEF cell, expected, Arithmetic!AssignmentRhsPlan, Arithmetic!ExtractedNodePlan
+                    <5>. QED BY ONLY <5>source, <5>extract, <4>kinds, <4>literals, <4>left, <4>right, SMT
+                <4>. QED BY ONLY <4>width, <4>nodes, Zenon DEF Arithmetic!PhysicalAssignmentOperandsMatch, expected
             """#
         }.joined(separator: "\n        ")
         let routedReads = sources.indices.map { arm -> (receipt: String, proof: String) in
@@ -2266,9 +2303,17 @@ package enum ConditionalActionEvidence {
                         <6>compiled. \A position \in 1..Len(rows) :
                             /\ \#(targetColumn)[position] = ConditionalSourceRows[arm].targets[ConditionalIntegerPosition(arm, position)].field
                             /\ ConditionalIntegerFieldNames[\#(targetColumn)[position]] = \#(source)Targets[position]
-                            BY ONLY <3>arm\#(arm + 1), <5>range, SMT
-                                DEF \#(targetColumn), ConditionalIntegerFieldNames, ConditionalSourceRows, \#(source)Targets,
-                                    ConditionalIntegerPosition, ConditionalIntegerPositions
+                            <7>. DEFINE projectedTargets == \#(arms[arm].targets)
+                            <7>projection. ConditionalSourceRows[arm].targets = projectedTargets
+                                BY ONLY <3>arm\#(arm + 1), IsaM("simp"), SMT DEF ConditionalSourceRows, projectedTargets
+                            <7>fields. \A position \in 1..\#(scheduled.count) :
+                                \#(targetColumn)[position] = projectedTargets[ConditionalIntegerPosition(arm, position)].field
+                                BY ONLY <3>arm\#(arm + 1), IsaM("simp"), SMT
+                                    DEF \#(targetColumn), projectedTargets, ConditionalIntegerPosition, ConditionalIntegerPositions
+                            <7>names. \A position \in 1..\#(scheduled.count) :
+                                ConditionalIntegerFieldNames[\#(targetColumn)[position]] = \#(source)Targets[position]
+                                BY ONLY IsaM("simp"), SMT DEF ConditionalIntegerFieldNames, \#(targetColumn), \#(source)Targets
+                            <7>. QED BY ONLY <5>range, <7>projection, <7>fields, <7>names, SMT
                         <6>. QED BY ONLY <6>source, <6>compiled, SMT
                     <5>. DEFINE maps == \#(mapsColumn)
                                 writes == \#(writesColumn)
@@ -2580,7 +2625,7 @@ package enum ConditionalActionEvidence {
                         <6>projected. \#(values).terms = capturedTerms
                             BY ONLY SMT DEF \#(values), capturedTerms
                         <6>entry. \#(entryIntegerTypes)
-                            BY ONLY ConditionalTypedState, SMT DEF ConditionalTypedState, ConditionalIntValues
+                            BY ONLY ConditionalTypedState, \#(configuredHistory ? "ConditionalCanonicalDecodesIntoAuthoredRange, " : "")SMT DEF ConditionalTypedState, ConditionalIntValues
                         <6>typed. capturedTerms[index][node] \in Int
                             BY ONLY <4>index, <5>bound, <6>entry, SMT DEF capturedTerms, widths
                         <6>. QED BY ONLY <6>projected, <6>typed, SMT
@@ -2594,13 +2639,44 @@ package enum ConditionalActionEvidence {
                             ConditionalBefore, ConditionalLayoutIntKeys, Arithmetic!HistoryPrefix, Arithmetic!CopyReferenceValue
                     <5>read. plan.kinds[node] = "read" =>
                         terms[node] = Arithmetic!PhysicalRhsBindings(plan, ConditionalBefore, completed)[node]
-                        BY ONLY <5>reference, <5>terms, <4>planColumns, (node \in 1..plan.count), SMT
-                            DEF Arithmetic!PhysicalRhsBindings
+                        <6>. SUFFICES ASSUME plan.kinds[node] = "read"
+                                     PROVE terms[node] = Arithmetic!PhysicalRhsBindings(plan, ConditionalBefore, completed)[node]
+                            BY PTL
+                        <6>columns. /\ kinds[index][node] = "read"
+                                    /\ plan.reads[node] = reads[index][node]
+                            BY ONLY <4>planColumns, (plan.kinds[node] = "read"), SMT
+                        <6>referenceValue. terms[node] = Arithmetic!CopyReferenceValue(ConditionalBefore, completed, plan.reads[node])
+                            BY ONLY <5>reference, <5>terms, <6>columns, SMT
+                        <6>physicalValue. Arithmetic!PhysicalRhsBindings(plan, ConditionalBefore, completed)[node]
+                                           = Arithmetic!CopyReferenceValue(ConditionalBefore, completed, plan.reads[node])
+                            BY ONLY (node \in 1..plan.count), (plan.kinds[node] = "read"), SMT
+                                DEF Arithmetic!PhysicalRhsBindings
+                        <6>. QED BY ONLY <6>referenceValue, <6>physicalValue, SMT
                     <5>sum. kinds[index][node] = "add" =>
                         LET actual == \#(values).terms[index]
                         IN actual[node] = actual[lhs[index][node]] + actual[rhs[index][node]]
                         BY ONLY <4>index, <5>bound, SMT DEF \#(values), widths, kinds, lhs, rhs
-                    <5>. QED BY ONLY <4>planColumns, <5>terms, <5>integer, <5>literal, <5>read, <5>sum, SMT
+                    <5>termType. terms[node] \in Int
+                        BY ONLY <5>terms, <5>integer, SMT
+                    <5>termLiteral. plan.kinds[node] = "literal" => terms[node] = plan.literals[node]
+                        <6>. SUFFICES ASSUME plan.kinds[node] = "literal"
+                                     PROVE terms[node] = plan.literals[node]
+                            BY PTL
+                        <6>columns. /\ kinds[index][node] = "literal" /\ plan.literals[node] = literals[index][node]
+                            BY ONLY <4>planColumns, (plan.kinds[node] = "literal"), SMT
+                        <6>. QED BY ONLY <6>columns, <5>terms, <5>literal, SMT
+                    <5>termSum. plan.kinds[node] = "add" => terms[node] = terms[plan.left[node]] + terms[plan.right[node]]
+                        <6>. SUFFICES ASSUME plan.kinds[node] = "add"
+                                     PROVE terms[node] = terms[plan.left[node]] + terms[plan.right[node]]
+                            BY PTL
+                        <6>columns. /\ kinds[index][node] = "add"
+                                    /\ plan.left[node] = lhs[index][node]
+                                    /\ plan.right[node] = rhs[index][node]
+                            BY ONLY <4>planColumns, (plan.kinds[node] = "add"), SMT
+                        <6>sum. terms[node] = terms[lhs[index][node]] + terms[rhs[index][node]]
+                            BY ONLY <6>columns, <5>terms, <5>sum, SMT
+                        <6>. QED BY ONLY <6>columns, <6>sum, SMT
+                    <5>. QED BY ONLY <5>termType, <5>termLiteral, <5>read, <5>termSum, PTL
                 <4>. QED BY ONLY <4>root, <4>tree, <4>values, SMT DEF Arithmetic!RenderedRhsTerms, starts, terms
             """#
         }.joined(separator: "\n        ")
@@ -2656,17 +2732,14 @@ package enum ConditionalActionEvidence {
                 let operandDefinitions = sites.map { ", " + probes[$0].operands.name }.joined()
                 let position = input.shared == nil ? "<<arm, index, node>>" : "ConditionalJoinedProbePosition(arm, index, node)"
                 let positionDefinitions = input.shared == nil ? "" : ", ConditionalJoinedProbePosition, ConditionalSharedCount"
-                addCase = #"""
-                            <6>add. CASE actualPlan.kinds[node] = "add"
-                                <7>location. /\ node \in 1..\#(source)NodeCounts[index]
-                                             /\ \#(source)NodeKinds[index][node] = "add"
-                                    BY ONLY <6>add, (node \in 1..actualPlan.count), <2>operands, <4>project, <4>sourceColumns, SMT
-                                        DEF expected, Arithmetic!PhysicalAssignmentOperandsMatch
-                                <7>. DEFINE p == \#(probeWitnesses[index])[index][node]
-                                <7>site. /\ p \in {\#(places)} /\ p \in DOMAIN ConditionalProbePositions
-                                          /\ ConditionalProbePositions[p] = \#(position)
-                                    BY ONLY <7>location, <3>arm\#(arm), <4>range, SMT
-                                        DEF p, \#(source)NodeCounts, \#(source)NodeKinds, ConditionalProbePositions\#(positionDefinitions)
+                // The total arithmetic table uses decoded terms. Physical failure probes return words.
+                let guardProof = configuredHistory ? #"""
+                                <7>guardValue. actualGuards[node] =
+                                    physicalBounds(actualTerms[actualPlan.left[node]], actualTerms[actualPlan.right[node]])
+                                    BY ONLY <6>add, <4>range, (node \in 1..actualPlan.count), SMT
+                                        DEF actualPlan, actualGuards, actualTerms, \#(planDefinitions), \#(values), physicalBounds
+                                <7>. QED BY ONLY <6>add, <7>guardValue, <3>bound, SMT
+                """# : #"""
                                 <7>. DEFINE operands == ConditionalProbePayloads[p][3]
                                 <7>left. operands[1] = actualTerms[\#(source)NodeLeft[index][node]]
                                     BY ONLY <7>site, SMT DEF operands, actualTerms, \#(source)NodeLeft,
@@ -2682,6 +2755,19 @@ package enum ConditionalActionEvidence {
                                     BY ONLY <7>site, SMT DEF operands, actualGuards, ConditionalProbePositions, ConditionalProbePayloads,
                                         \#(values), physicalBounds\#(operandDefinitions)
                                 <7>. QED BY ONLY <6>add, <7>indices, <7>left, <7>right, <7>physical, <3>bound, SMT
+                """#
+                addCase = #"""
+                            <6>add. CASE actualPlan.kinds[node] = "add"
+                                <7>location. /\ node \in 1..\#(source)NodeCounts[index]
+                                             /\ \#(source)NodeKinds[index][node] = "add"
+                                    BY ONLY <6>add, (node \in 1..actualPlan.count), <2>operands, <4>project, <4>sourceColumns, SMT
+                                        DEF expected, Arithmetic!PhysicalAssignmentOperandsMatch
+                                <7>. DEFINE p == \#(probeWitnesses[index])[index][node]
+                                <7>site. /\ p \in {\#(places)} /\ p \in DOMAIN ConditionalProbePositions
+                                          /\ ConditionalProbePositions[p] = \#(position)
+                                    BY ONLY <7>location, <3>arm\#(arm), <4>range, SMT
+                                        DEF p, \#(source)NodeCounts, \#(source)NodeKinds, ConditionalProbePositions\#(positionDefinitions)
+                \#(guardProof)
                 """#
             }
             return #"""

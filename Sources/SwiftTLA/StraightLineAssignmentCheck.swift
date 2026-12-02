@@ -1191,10 +1191,20 @@ package enum StraightLineAssignmentCheck {
               control == nil || (sawControlGuard && sawControlWrite) else { throw mismatch() }
     }
 
+    package struct CompiledComparison: Sendable {
+        package struct Read: Sendable {
+            package let name: String
+            package let operation: CompiledOperation
+        }
+
+        package let bodyBinderOrdinals: Range<Int>
+        package let reads: [BinderID: [Read]]
+    }
+
     @discardableResult
     static func verifyCompiled(_ action: NamedAction, bindings compiledBindings: [CompiledActionBinding],
                                body: CompiledActionExpr,
-                               layout: CompiledLayout, bodyBinderOrdinals: Range<Int>? = nil) throws -> Range<Int>? {
+                               layout: CompiledLayout, bodyBinderOrdinals: Range<Int>? = nil) throws -> CompiledComparison? {
         let stateIDs = Dictionary(uniqueKeysWithValues: layout.variables.map {
             ($0.declaration.name, $0.id)
         })
@@ -1286,8 +1296,9 @@ package enum StraightLineAssignmentCheck {
                 nextSafeAction: "Report this compiled assignment lowering failure."
             )
         }
+        var matchedReads: [BinderID: [CompiledComparison.Read]] = [:]
         func matching(_ source: StateExpr, _ compiled: CompiledExpression,
-                      bindings: [String: BinderID]) -> Bool {
+                      bindings: [String: BinderID], recording definition: BinderID? = nil) -> Bool {
             var pending = [(source, compiled)]
             while let (source, compiled) = pending.popLast() {
                 switch source {
@@ -1352,6 +1363,9 @@ package enum StraightLineAssignmentCheck {
                         guard let variable = stateIDs[name],
                               compiled.operation == .stateVariable(variable) else { return false }
                     }
+                    if let definition, checkingBodyBinderOrdinals {
+                        matchedReads[definition, default: []].append(.init(name: name, operation: compiled.operation))
+                    }
                 case .parameter(let reference):
                     let parameters = layout.parameters.filter { $0.reference == reference }
                     guard parameters.count == 1, compiled.children.isEmpty,
@@ -1391,7 +1405,7 @@ package enum StraightLineAssignmentCheck {
                 case (.define(let name, let expression, let child),
                       .define(let binder, let value, let compiledChild)):
                     guard bindings[name] == nil, usedBinders.insert(binder).inserted,
-                          matching(expression, value, bindings: bindings) else { throw mismatch() }
+                          matching(expression, value, bindings: bindings, recording: binder) else { throw mismatch() }
                     if checkingBodyBinderOrdinals, expectedBodyBinders?.next() != binder.ordinal { throw mismatch() }
                     bindings[name] = binder
                     pending.append(.unbind(name))
@@ -1426,7 +1440,7 @@ package enum StraightLineAssignmentCheck {
             }
         }
         guard expectedBodyBinders?.next() == nil else { throw mismatch() }
-        return bodyBinderOrdinals
+        return bodyBinderOrdinals.map { .init(bodyBinderOrdinals: $0, reads: matchedReads) }
     }
 
     private static func simple(_ expression: StateExpr, reads: inout Set<String>, checkingBodyBinderOrdinals: Bool) -> Bool {

@@ -570,7 +570,8 @@ struct GeneratedAtomicUpdateProofTests {
 
         let action = try #require(program.behavior.actions.first)
         let label = try #require(program.layout.actions.first { $0.id == action.id }?.renderedName)
-        let physical = try #require(OrderedRHSPhysicalAction.decodeConditional(in: tla, action: action, program: program))
+        let physical = try #require(OrderedRHSPhysicalAction.decodeConditional(in: tla, action: action, program: program,
+            retainingDefinitions: true))
         let wire = try #require(try ConfiguredInt64.checkingModuleComponents(tla).wire)
         let leftName = try #require(program.layout.variables.first { $0.declaration.name == "left" }).formalName
         let rightName = try #require(program.layout.variables.first { $0.declaration.name == "right" }).formalName
@@ -587,6 +588,33 @@ struct GeneratedAtomicUpdateProofTests {
         try #require(earlier.plan.literals == [.int(Int.max)] && latest.plan.literals == earlier.plan.literals)
         try #require(addition.additionNodes == [3, 5])
         try #require(addition.plan.reads.first == .tuple([.string("capture"), .int(3)]))
+
+        let source = try #require(try AuthoredCopySyntax.conditionalProofInput(source: authored, modelName: modelName))
+        let (retainedCompilation, continuations) = try parsed.compileRetainingAtomicBranchContinuations(checkingBodyBinderOrdinals: true)
+        let comparison = try #require(retainedCompilation.orderedActionComparisons[action.id])
+        let branch = try #require(continuations[program.layout.actions[action.id.ordinal].declaration.name]?.second)
+        let definitions = try #require(branch.definitions)
+        let resolved = try #require(physical.ifFalse.definitions)
+        let integerFields = Set(program.layout.variables.filter { program.variableTypes[$0.id] == .int }.map { $0.declaration.name })
+        let positions = branch.targets.indices.filter { integerFields.contains(branch.targets[$0]) }
+        try #require(positions == [0, 1, 2, 3])
+        func bindReads(_ captures: [[TLAValue]]) throws {
+            let scheduled = try positions.map { index in
+                let field = try #require(program.layout.variables.first { $0.declaration.name == definitions[index].target })
+                return AuthoredCopySyntax.ScheduledRHS(program: program, definition: definitions[index],
+                    compiled: resolved[index], target: field.id, terms: captures[index],
+                    checkedReads: comparison.reads[resolved[index].binder] ?? [])
+            }
+            _ = try source.integerAssignmentProof(arm: 1, positions: positions, parsed: parsed, integerFields: integerFields,
+                scheduled: scheduled, name: "ReadBinding", domain: "ReadDomain", prefix: "Authored")
+        }
+        try bindReads(branch.captures)
+        let correctRead = TLAValue.tuple([.string("capture"), .int(3)])
+        let readIndices = branch.captures[3].indices.filter { branch.captures[3][$0] == correctRead }
+        try #require(readIndices.count == 1)
+        var wrongWriter = branch.captures
+        wrongWriter[3][try #require(readIndices.first)] = .tuple([.string("capture"), .int(1)])
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) { try bindReads(wrongWriter) }
 
         // Redirect only the evaluated RHS. The earlier writer has the same value.
         let declarationText = try #require(tla.split(separator: "\n").first { $0.hasPrefix("\(label) == ") })
@@ -697,13 +725,20 @@ struct GeneratedAtomicUpdateProofTests {
         let done = try #require(program.layout.controlLocations.first { $0.sourceName == "Done" })
         let destination = try CompiledValue.controlLocation(done.id).rendered(using: program.layout).description
         let targets = try #require(compilation.orderedSequentialAssignmentTargets[action.id])
-        func matches(_ module: String) -> Bool {
+        let comparison = try #require(compilation.orderedActionComparisons[action.id])
+        func matches(_ module: String, _ compared: StraightLineAssignmentCheck.CompiledComparison) -> Bool {
             OrderedRHSPhysicalAction.decode(in: module, action: layout.renderedName, body: body, fields: fields,
                 counter: counter, destination: destination, program: program, assignmentTargets: targets,
-                verified: verified) != nil
+                verified: verified, comparison: compared) != nil
         }
-        #expect(matches(tla))
-        #expect(!matches(wrongTLA))
+        #expect(matches(tla, comparison))
+        #expect(!matches(wrongTLA, comparison))
+        let consumer = verified[2].binder
+        var wrongReads = comparison.reads
+        let actual = try #require(wrongReads[consumer]?.first)
+        try #require(actual.operation == .boundValue(latest))
+        wrongReads[consumer]![0] = .init(name: actual.name, operation: .boundValue(first))
+        #expect(!matches(tla, .init(bodyBinderOrdinals: comparison.bodyBinderOrdinals, reads: wrongReads)))
     }
 
     private func parsedConditionalSource(_ declaration: StructDeclSyntax, modelName: String) throws -> TLASpec {

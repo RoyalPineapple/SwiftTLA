@@ -914,8 +914,8 @@ enum AuthoredCopySyntax {
 
     private static func boundArithmeticView(
         _ authored: StateExpr, source: [StraightLineAssignmentCheck.OrderedIntNode],
-        scheduled: ScheduledRHS?, literal: (Int) -> String
-    ) throws -> (view: String, parents: String, scheduledReads: [TLAValue]?,
+        scheduled: ScheduledRHS?, preceding: ArraySlice<ScheduledRHS>, literal: (Int) -> String
+    ) throws -> (view: String, parents: String, left: TLAValue, right: TLAValue, scheduledReads: [TLAValue]?,
                  loweredNames: [TLAValue]?, loweredReadIDs: [TLAValue]?,
                  sourceKinds: TLAValue, sourceReadKeys: TLAValue) {
         var pending: [(origin: Int, syntax: StateExpr, parent: Int, lowered: StateExpr?, compiled: CompiledExpression?)] = [
@@ -929,6 +929,7 @@ enum AuthoredCopySyntax {
         var parents = reads
         var bound = 0
         var captureTerms = scheduled?.terms.makeIterator()
+        var checkedReads = scheduled?.checkedReads.makeIterator()
         var scheduledReads = scheduled.map { _ in Array(repeating: TLAValue.tuple([]), count: source.count) }
         var loweredNames = scheduledReads
         var loweredReadIDs = scheduledReads
@@ -955,14 +956,29 @@ enum AuthoredCopySyntax {
                 if let captured {
                     guard case .tuple(let reference) = captured, reference.count == 2,
                           case .variable(let name)? = lowered, let compiled, let scheduled,
-                          let read = scheduled.program.integerReadComputation(compiled)
+                          let read = scheduled.program.integerReadComputation(compiled),
+                          let checked = checkedReads?.next(), checked.name.utf8.elementsEqual(name.utf8),
+                          checked.operation == read.operation
                     else { throw unsupported }
                     let identity: TLAValue
                     switch (reference[0], reference[1], read.operation) {
                     case (.string("state"), .string(let key), .stateVariable(let id))
                         where key.utf8.elementsEqual(authoredName.utf8):
+                        let fields = scheduled.program.layout.variables
+                        guard scheduled.definition.incomingBindings[authoredName] == nil,
+                              name.utf8.elementsEqual(key.utf8), fields.indices.contains(id.ordinal),
+                              fields[id.ordinal].id == id,
+                              fields[id.ordinal].declaration.name.utf8.elementsEqual(key.utf8)
+                        else { throw unsupported }
                         identity = .tuple([.string("state"), .int(id.ordinal)])
                     case (.string("capture"), .int(let position), .boundValue(let binder)) where position > 0:
+                        guard preceding.indices.contains(position - 1),
+                              case .variable(let replacement)? = scheduled.definition.incomingBindings[authoredName],
+                              replacement.utf8.elementsEqual(name.utf8) else { throw unsupported }
+                        let writer = preceding[position - 1]
+                        guard writer.definition.name.utf8.elementsEqual(name.utf8), writer.compiled.binder == binder,
+                              writer.definition.target.utf8.elementsEqual(authoredName.utf8)
+                        else { throw unsupported }
                         identity = .tuple([.string("binding"), .int(binder.ordinal)])
                     default: throw unsupported
                     }
@@ -992,13 +1008,14 @@ enum AuthoredCopySyntax {
             bound += 1
         }
         // The returned indices address the proof rows. The tags and leaf values come from authored syntax.
-        guard bound == source.count, captureTerms?.next() == nil else { throw unsupported }
+        guard bound == source.count, captureTerms?.next() == nil, checkedReads?.next() == nil else { throw unsupported }
         let sourceKinds = TLAValue.tuple(kinds.map(TLAValue.string))
         let sourceReadKeys = TLAValue.tuple(reads)
         let view = "[root |-> 1, kinds |-> \(sourceKinds), "
             + "literals |-> \(tuple(literals)), reads |-> \(sourceReadKeys), "
             + "left |-> \(TLAValue.tuple(left)), right |-> \(TLAValue.tuple(right))]"
-        return (view, TLAValue.tuple(parents).description, scheduledReads, loweredNames, loweredReadIDs,
+        return (view, TLAValue.tuple(parents).description, .tuple(left), .tuple(right),
+                scheduledReads, loweredNames, loweredReadIDs,
                 sourceKinds, sourceReadKeys)
     }
 
@@ -1019,6 +1036,7 @@ enum AuthoredCopySyntax {
         let compiled: OrderedRHSPhysicalAction.Conditional.Definition
         let target: VariableID
         let terms: [TLAValue]
+        let checkedReads: [StraightLineAssignmentCheck.CompiledComparison.Read]
     }
 
     struct ScheduledIntReads {
@@ -1038,6 +1056,7 @@ enum AuthoredCopySyntax {
         let retained: (view: String, origins: String, inverse: String)
         let authoredView: String
         let authoredParents: String
+        let authoredEdges: (kinds: TLAValue, left: TLAValue, right: TLAValue)
         let nodes: [(kind: String, payload: String, left: Int, right: Int)]
         let scheduledReads: ScheduledIntReads?
     }
@@ -1046,12 +1065,13 @@ enum AuthoredCopySyntax {
 
     private static func arithmeticRow(target: String, authored: StateExpr, returned: AlgorithmStatementModel,
                                       fields: Set<String>, scheduled: ScheduledRHS? = nil,
-                                      aliases: inout ArithmeticLiteralAliases) throws -> ArithmeticRow {
+                                      preceding: ArraySlice<ScheduledRHS> = [], aliases: inout ArithmeticLiteralAliases) throws -> ArithmeticRow {
         guard fields.contains(target), case .set(.root(let actualTarget), let expression) = returned,
               actualTarget.utf8.elementsEqual(target.utf8), authored == expression,
               let certificate = StraightLineAssignmentCheck.orderedIntCertificate(expression, reads: fields)
         else { throw unsupported }
-        let authoredBinding = try boundArithmeticView(authored, source: certificate.source, scheduled: scheduled) { value in
+        let authoredBinding = try boundArithmeticView(authored, source: certificate.source,
+                                                      scheduled: scheduled, preceding: preceding) { value in
             let literal = TLAValue.int(value).description
             guard literal.hasPrefix("(") else { return literal }
             if let names = aliases[value] { return names.authored }
@@ -1076,7 +1096,9 @@ enum AuthoredCopySyntax {
                          sourceKinds: authoredBinding.sourceKinds, sourceReadKeys: authoredBinding.sourceReadKeys)
         }
         return .init(target: TLAValue.string(target).description, retained: retained,
-                     authoredView: authoredBinding.view, authoredParents: authoredBinding.parents, nodes: syntax.emitted,
+                     authoredView: authoredBinding.view, authoredParents: authoredBinding.parents,
+                     authoredEdges: (authoredBinding.sourceKinds, authoredBinding.left, authoredBinding.right),
+                     nodes: syntax.emitted,
                      scheduledReads: scheduledReads)
     }
 
@@ -1290,6 +1312,7 @@ enum AuthoredCopySyntax {
         let numericFact = literals.isEmpty ? "" : "<1>numeric, "
         let returnedDefinitions = literals.map { ", \($0.value.returned)" }.joined()
         let prefix = conditional?.prefix ?? "Master"
+        let originColumn = conditional == nil ? "MasterRetainedOrigins" : prefix + "SourceOccurrenceOrigins"
         let authoredBindings = conditional.map { "\($0.prefix)AuthoredRHSBindsTheReturnedSourceOccurrences" }
             ?? "ActualAuthoredRHSBindsTheReturnedSourceOccurrences"
         let emittedColumns = conditional != nil ? #"""
@@ -1337,7 +1360,7 @@ enum AuthoredCopySyntax {
                     /\ Arithmetic!AssignmentRhsPlan(\#(prefix)Rows[i]) = \#(prefix)InventoryPlan(i)
             PROOF
             <1>literals. \#(prefix)InventoryLiterals = \#(prefix)NodeLiterals
-                BY ONLY IsaM("simp"), SMT DEF \#(prefix)InventoryLiterals, \#(prefix)NodeLiterals\#(extraDefinitions)
+                BY ONLY SMT DEF \#(prefix)InventoryLiterals, \#(prefix)NodeLiterals\#(extraDefinitions)
             <1>fallback. \A i \in DOMAIN \#(prefix)Rows : \#(prefix)Rows[i].fallback = \#(formalFallback)
                 BY ONLY SMT DEF \#(prefix)Rows
             <1>. QED BY ONLY <1>literals, <1>fallback, \#(prefix)RowsProjectEmittedColumns, SMT
@@ -1347,14 +1370,16 @@ enum AuthoredCopySyntax {
             inventoryProjection = ""
         }
         let occurrenceColumns: String
+        let sourceOccurrenceProof: String
         if conditional != nil {
             let retained = rows.compactMap(\.scheduledReads)
             guard retained.count == rows.count else { throw unsupported }
             occurrenceColumns = #"""
             \#(prefix)SourceOccurrenceKinds == \#(TLAValue.tuple(retained.map(\.sourceKinds)))
             \#(prefix)SourceOccurrenceReadKeys == \#(TLAValue.tuple(retained.map(\.sourceReadKeys)))
-            \#(prefix)SourceOccurrenceOrigins == MasterRetainedOrigins
 
+            """# + "\n"
+            sourceOccurrenceProof = #"""
             THEOREM \#(prefix)RowsProjectSourceOccurrences ==
                 \A row \in DOMAIN \#(prefix)Rows :
                     /\ \#(prefix)Rows[row].view.kinds = \#(prefix)SourceOccurrenceKinds[row]
@@ -1379,7 +1404,22 @@ enum AuthoredCopySyntax {
             """# + "\n\n"
         } else {
             occurrenceColumns = ""
+            sourceOccurrenceProof = ""
         }
+        let readPayloadProof = conditional == nil ? #"""
+                    BY ONLY <2>index, (j \in 1..count), SMT DEF kind, read, view, origin, origins, count,
+                        \#(prefix)NodeKinds, \#(prefix)NodeReadKeys, \#(prefix)NodeCounts, \#(originColumn), MasterRetainedViews
+        """# : #"""
+                    <5>projection. MasterAuthoredViews[i].reads = \#(prefix)SourceOccurrenceReadKeys[i]
+                        BY ONLY <2>index, IsaM("simp"), SMT DEF MasterAuthoredViews, \#(prefix)SourceOccurrenceReadKeys, \#(prefix)NodeCounts
+                    <5>returned. view.reads = \#(prefix)SourceOccurrenceReadKeys[i]
+                        BY ONLY <2>authored, <5>projection, SMT
+                    <5>columns. kind = "read" => read = \#(prefix)SourceOccurrenceReadKeys[i][origin]
+                        BY ONLY <2>index, (j \in 1..count), IsaM("simp"), SMT
+                            DEF kind, read, origin, origins, count, \#(prefix)NodeKinds, \#(prefix)NodeReadKeys,
+                                \#(prefix)NodeCounts, \#(originColumn), \#(prefix)SourceOccurrenceReadKeys
+                    <5>. QED BY ONLY <5>returned, <5>columns, SMT
+        """#
         let keys = TLAValue.set(Set(fields.map(TLAValue.string)))
         let rule = conditional == nil ? "Rule" : "Arithmetic"
         let keyAgreement = conditional == nil ? "" : "MasterFieldsUseCommonDomain, "
@@ -1397,13 +1437,16 @@ enum AuthoredCopySyntax {
         \#(prefix)NodeReadKeys == \#(readColumns)
         \#(prefix)NodeLeft == \#(leftColumns)
         \#(prefix)NodeRight == \#(rightColumns)
-        LOCAL MasterAuthoredViews == \#(tuple(rows.map(\.authoredView)))
+        \#(occurrenceColumns)LOCAL MasterAuthoredViews == \#(tuple(rows.map(\.authoredView)))
         LOCAL MasterAuthoredParents == \#(tuple(rows.map(\.authoredParents)))
+        LOCAL MasterAuthoredKinds == \#(tuple(rows.map { $0.authoredEdges.kinds.description }))
+        LOCAL MasterAuthoredLeft == \#(tuple(rows.map { $0.authoredEdges.left.description }))
+        LOCAL MasterAuthoredRight == \#(tuple(rows.map { $0.authoredEdges.right.description }))
         LOCAL MasterRetainedViews == \#(tuple(rows.map { $0.retained.view }))
-        MasterRetainedOrigins == \#(tuple(rows.map { $0.retained.origins }))
+        \#(originColumn) == \#(tuple(rows.map { $0.retained.origins }))
         LOCAL MasterRetainedInverses == \#(tuple(rows.map { $0.retained.inverse }))
         LOCAL MasterRetainedRows == [index \in DOMAIN \#(prefix)NodeCounts |->
-            [view |-> MasterRetainedViews[index], origins |-> MasterRetainedOrigins[index],
+            [view |-> MasterRetainedViews[index], origins |-> \#(originColumn)[index],
              inverse |-> MasterRetainedInverses[index]]]
         \#(prefix)Nodes(index) == [node \in 1..\#(prefix)NodeCounts[index] |->
             [kind |-> \#(prefix)NodeKinds[index][node],
@@ -1414,7 +1457,7 @@ enum AuthoredCopySyntax {
             [target |-> \#(prefix)Targets[index], view |-> MasterAuthoredViews[index],
              inverse |-> MasterRetainedInverses[index], fallback |-> \#(formalFallback),
              emitted |-> [count |-> \#(prefix)NodeCounts[index], height |-> 1,
-                          indices |-> <<\#(prefix)NodeCounts[index]>>, origins |-> MasterRetainedOrigins[index],
+                          indices |-> <<\#(prefix)NodeCounts[index]>>, origins |-> \#(originColumn)[index],
                           nodes |-> \#(prefix)Nodes(index)]]]
         \#(arithmetic)
         LOCAL THEOREM MasterRetainedRowsProjectTheirViews ==
@@ -1451,6 +1494,13 @@ enum AuthoredCopySyntax {
                 (view.kinds[first] = "add" /\ view.kinds[second] = "add" /\
                  {view.left[first], view.right[first]} \cap {view.left[second], view.right[second]} # {}) => first = second
                 BY ONLY (row \in DOMAIN \#(prefix)NodeCounts), SMT DEF view, count, MasterAuthoredViews, \#(prefix)NodeCounts
+            <2>kindColumn. view.kinds = MasterAuthoredKinds[row]
+                BY ONLY (row \in DOMAIN \#(prefix)NodeCounts), IsaM("simp"), SMT
+                    DEF view, MasterAuthoredViews, MasterAuthoredKinds, \#(prefix)NodeCounts
+            <2>edgeColumns. /\ view.left = MasterAuthoredLeft[row]
+                            /\ view.right = MasterAuthoredRight[row]
+                BY ONLY (row \in DOMAIN \#(prefix)NodeCounts), IsaM("simp"), SMT
+                    DEF view, MasterAuthoredViews, MasterAuthoredLeft, MasterAuthoredRight, \#(prefix)NodeCounts
             <2>coverage. \A child \in 2..count :
                 \E parent \in 1..(child - 1) :
                     view.kinds[parent] = "add" /\ child \in {view.left[parent], view.right[parent]}
@@ -1459,9 +1509,16 @@ enum AuthoredCopySyntax {
                 <3>index. parent \in 1..(child - 1)
                     BY ONLY (row \in DOMAIN \#(prefix)NodeCounts), (child \in 2..count), SMT
                         DEF parent, count, MasterAuthoredParents, \#(prefix)NodeCounts
+                <3>bounded. parent \in 1..count
+                    BY ONLY (row \in DOMAIN \#(prefix)NodeCounts), (child \in 2..count), <3>index, SMT DEF parent, count, MasterAuthoredParents, \#(prefix)NodeCounts
+                <3>kind. MasterAuthoredKinds[row][parent] = "add"
+                    BY ONLY (row \in DOMAIN \#(prefix)NodeCounts), (child \in 2..count), <3>bounded, IsaM("simp"), SMT
+                        DEF parent, count, MasterAuthoredParents, MasterAuthoredKinds, \#(prefix)NodeCounts
+                <3>child. child = MasterAuthoredLeft[row][parent] \/ child = MasterAuthoredRight[row][parent]
+                    BY ONLY (row \in DOMAIN \#(prefix)NodeCounts), (child \in 2..count), <3>bounded, IsaM("simp"), SMT
+                        DEF parent, count, MasterAuthoredParents, MasterAuthoredLeft, MasterAuthoredRight, \#(prefix)NodeCounts
                 <3>edge. view.kinds[parent] = "add" /\ child \in {view.left[parent], view.right[parent]}
-                    BY ONLY (row \in DOMAIN \#(prefix)NodeCounts), (child \in 2..count), SMT
-                        DEF parent, view, count, MasterAuthoredParents, MasterAuthoredViews, \#(prefix)NodeCounts
+                    BY ONLY <2>kindColumn, <2>edgeColumns, <3>kind, <3>child, SMT
                 <3>. QED BY ONLY <3>index, <3>edge, Zenon
             <2>. QED BY ONLY <2>shape, <2>children, <2>unique, <2>coverage, SMT
                 DEF view, count, \#(rule)!CompilerOccurrenceTree
@@ -1493,7 +1550,7 @@ enum AuthoredCopySyntax {
             <2>. DEFINE row == \#(prefix)Rows[i]
                         count == \#(prefix)NodeCounts[i]
                         view == MasterRetainedViews[i]
-                        origins == MasterRetainedOrigins[i]
+                        origins == \#(originColumn)[i]
                         inverse == MasterRetainedInverses[i]
                         nodes == \#(prefix)Nodes(i)
             <2>index. i \in DOMAIN \#(prefix)NodeCounts
@@ -1522,7 +1579,7 @@ enum AuthoredCopySyntax {
                 <3>count. count \in Nat \ {0}
                     BY ONLY <2>index, SMT DEF count, \#(prefix)NodeCounts
                 <3>origins. origins = [j \in 1..count |-> origins[j]]
-                    BY ONLY <2>index, SMT DEF origins, count, \#(prefix)NodeCounts, MasterRetainedOrigins
+                    BY ONLY <2>index, SMT DEF origins, count, \#(prefix)NodeCounts, \#(originColumn)
                 <3>. QED BY ONLY <2>projection, <3>names, <3>count, <3>origins, SMT DEF nodes, \#(prefix)Nodes, \#(rule)!NodeEmissionArrays
             <2>maps. /\ inverse \in [1..count -> 1..count]
                      /\ origins \in [1..count -> 1..count]
@@ -1532,15 +1589,15 @@ enum AuthoredCopySyntax {
                 <3>domains. /\ inverse \in [1..count -> 1..count]
                              /\ origins \in [1..count -> 1..count]
                     BY ONLY <2>index, SMT DEF inverse, origins, count,
-                        \#(prefix)NodeCounts, MasterRetainedOrigins, MasterRetainedInverses
+                        \#(prefix)NodeCounts, \#(originColumn), MasterRetainedInverses
                 <3>preorder. \A j \in 1..count : inverse[origins[j]] = j
                     BY ONLY <2>index, SMT DEF inverse, origins, count,
-                        \#(prefix)NodeCounts, MasterRetainedOrigins, MasterRetainedInverses
+                        \#(prefix)NodeCounts, \#(originColumn), MasterRetainedInverses
                 <3>postorder. \A node \in 1..count : origins[inverse[node]] = node
                     BY ONLY <2>index, SMT DEF inverse, origins, count,
-                        \#(prefix)NodeCounts, MasterRetainedOrigins, MasterRetainedInverses
+                        \#(prefix)NodeCounts, \#(originColumn), MasterRetainedInverses
                 <3>root. origins[count] = 1
-                    BY ONLY <2>index, SMT DEF origins, count, \#(prefix)NodeCounts, MasterRetainedOrigins
+                    BY ONLY <2>index, SMT DEF origins, count, \#(prefix)NodeCounts, \#(originColumn)
                 <3>. QED BY ONLY <3>domains, <3>preorder, <3>postorder, <3>root
             <2>domains. /\ row.inverse \in [DOMAIN row.view.kinds -> 1..row.emitted.count]
                          /\ row.emitted.origins \in [1..row.emitted.count -> DOMAIN row.view.kinds]
@@ -1562,20 +1619,19 @@ enum AuthoredCopySyntax {
                                 right == \#(prefix)NodeRight[i][j]
                     <4>kind. kind \in {"literal", "read", "add"} /\ kind = view.kinds[origin]
                         BY ONLY <2>index, (j \in 1..count), SMT DEF kind, view, origin, origins, count,
-                            \#(prefix)NodeKinds, \#(prefix)NodeCounts, MasterRetainedOrigins, MasterRetainedViews
+                            \#(prefix)NodeKinds, \#(prefix)NodeCounts, \#(originColumn), MasterRetainedViews
                     <4>literal. /\ (kind = "literal" => literal = view.literals[origin])
                                 /\ (kind = "add" => literal = 0)
                         BY ONLY <2>index, (j \in 1..count), SMT DEF kind, literal, view, origin, origins, count,
-                            \#(prefix)NodeKinds, \#(prefix)NodeLiterals, \#(prefix)NodeCounts, MasterRetainedOrigins, MasterRetainedViews\#(returnedDefinitions)
+                            \#(prefix)NodeKinds, \#(prefix)NodeLiterals, \#(prefix)NodeCounts, \#(originColumn), MasterRetainedViews\#(returnedDefinitions)
                     <4>read. kind = "read" => read = view.reads[origin]
-                        BY ONLY <2>index, (j \in 1..count), SMT DEF kind, read, view, origin, origins, count,
-                            \#(prefix)NodeKinds, \#(prefix)NodeReadKeys, \#(prefix)NodeCounts, MasterRetainedOrigins, MasterRetainedViews
+        \#(readPayloadProof)
                     <4>left. IF kind = "add" THEN left \in 1..(j - 1) /\ origins[left] = view.left[origin] ELSE left = 0
                         BY ONLY <2>index, (j \in 1..count), SMT DEF kind, left, view, origin, origins, count,
-                            \#(prefix)NodeKinds, \#(prefix)NodeLeft, \#(prefix)NodeCounts, MasterRetainedOrigins, MasterRetainedViews
+                            \#(prefix)NodeKinds, \#(prefix)NodeLeft, \#(prefix)NodeCounts, \#(originColumn), MasterRetainedViews
                     <4>right. IF kind = "add" THEN right \in 1..(j - 1) /\ origins[right] = view.right[origin] ELSE right = 0
                         BY ONLY <2>index, (j \in 1..count), SMT DEF kind, right, view, origin, origins, count,
-                            \#(prefix)NodeKinds, \#(prefix)NodeRight, \#(prefix)NodeCounts, MasterRetainedOrigins, MasterRetainedViews
+                            \#(prefix)NodeKinds, \#(prefix)NodeRight, \#(prefix)NodeCounts, \#(originColumn), MasterRetainedViews
                     <4>. DEFINE cell == row.emitted.nodes[j]
                     <4>record. cell = [kind |-> kind, payload |-> IF kind = "read" THEN read ELSE literal,
                                        left |-> left, right |-> right]
@@ -1616,10 +1672,10 @@ enum AuthoredCopySyntax {
                              row.emitted.nodes[j].kind = "read" => row.emitted.nodes[j].payload \in \#(prefix)Fields
                 <3>literals. \A j \in 1..count :
                     view.kinds[origins[j]] = "literal" => \#(rule)!InRange(view.literals[origins[j]])
-                    BY ONLY <2>index, SMT DEF count, view, origins, \#(prefix)NodeCounts, MasterRetainedOrigins, MasterRetainedViews, \#(rule)!InRange\#(returnedDefinitions)
+                    BY ONLY <2>index, SMT DEF count, view, origins, \#(prefix)NodeCounts, \#(originColumn), MasterRetainedViews, \#(rule)!InRange\#(returnedDefinitions)
                 <3>reads. \A j \in 1..count :
                     view.kinds[origins[j]] = "read" => view.reads[origins[j]] \in \#(prefix)Fields
-                    BY ONLY <2>index, SMT DEF count, view, origins, \#(prefix)NodeCounts, MasterRetainedOrigins, MasterRetainedViews, \#(prefix)Fields
+                    BY ONLY <2>index, SMT DEF count, view, origins, \#(prefix)NodeCounts, \#(originColumn), MasterRetainedViews, \#(prefix)Fields
                 <3>emitted. \A j \in 1..count :
                     \#(prefix)NodeKinds[i][j] = "read" => \#(prefix)NodeReadKeys[i][j] \in \#(prefix)Fields
                     BY ONLY <2>index, SMT DEF count, \#(prefix)NodeCounts, \#(prefix)NodeKinds, \#(prefix)NodeReadKeys, \#(prefix)Fields
@@ -1628,7 +1684,7 @@ enum AuthoredCopySyntax {
             <2>. QED BY ONLY <2>types, <2>domains, <2>preorder, <2>postorder, <2>root, <2>payload, <2>bound, \#(keyAgreement)SMT
                 DEF row, \#(rule)!AssignmentRhsCertificate, \#(rule)!LiteralReadAddCertificate
         <1>. QED BY ONLY <1>shape, <1>rows, \#(keyAgreement)SMT DEF \#(rule)!SupportedAssignmentList
-        \#(emittedColumns)\#(occurrenceColumns)\#(inventoryProjection)
+        \#(emittedColumns)\#(sourceOccurrenceProof)\#(inventoryProjection)
         """#
         let imports = conditional?.domain ?? "TLAPS, Integers, Sequences"
         return "---- MODULE \(name) ----\nEXTENDS \(imports)\n" + body + "====\n"
@@ -1701,7 +1757,8 @@ enum AuthoredCopySyntax {
             let rows = try positions.enumerated().map { slot, index in
                 let write = authored[index]
                 return try arithmeticRow(target: write.target, authored: write.expression, returned: returned[index],
-                                         fields: integerFields, scheduled: scheduled[slot], aliases: &aliases)
+                                         fields: integerFields, scheduled: scheduled[slot],
+                                         preceding: scheduled[..<slot], aliases: &aliases)
             }
             let scheduledReads = rows.compactMap(\.scheduledReads)
             guard scheduledReads.count == rows.count else { throw unsupported }

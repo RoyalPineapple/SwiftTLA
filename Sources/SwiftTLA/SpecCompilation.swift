@@ -326,7 +326,7 @@ fileprivate struct CompiledModule: Sendable {
     var layout: CompiledLayout
     var bindings: CompiledBindingTable
     let semantics: CompiledSemantics
-    let orderedActionBodyBinderOrdinals: [ActionID: Range<Int>]
+    let orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison]
     let orderedSequentialAssignmentTargets: [ActionID: [BinderID: VariableID]]
     let refinements: [CompiledRefinement]
     let generatedRefinements: [CompiledGeneratedModelRefinement]
@@ -425,7 +425,7 @@ public struct CompiledSpecification: Sendable {
     var requiredStandardModules: Set<StandardModule> { module.requiredStandardModules }
     package var layout: CompiledLayout { module.layout }
     package var semantics: CompiledSemantics { module.semantics }
-    package var orderedActionBodyBinderOrdinals: [ActionID: Range<Int>] { module.orderedActionBodyBinderOrdinals }
+    package var orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] { module.orderedActionComparisons }
     package var orderedSequentialAssignmentTargets: [ActionID: [BinderID: VariableID]] {
         module.orderedSequentialAssignmentTargets
     }
@@ -1473,6 +1473,7 @@ public extension TLASpec {
                                                    retainingSequentialAssignmentTargets: Bool = false) throws
         -> (CompiledSpecification, SequentialControlEvidence?) {
         try compile(retainingScalarCopyRoutes: retainingScalarCopyRoutes,
+                    checkingBodyBinderOrdinals: retainingSequentialAssignmentTargets,
                     retainingSequentialAssignmentTargets: retainingSequentialAssignmentTargets, projection: {
             SequentialControlEvidence.capture(source: self, lowered: $0)
         })
@@ -1831,7 +1832,7 @@ public extension TLASpec {
             metadata: .init(source: self, modelValueNames: lowerer.modelValueNames,
                 reserving: constantReservations, aliasingModelValues: aliasedModelValues),
             layout: layout, bindings: resolvedBindings, semantics: semantics,
-            orderedActionBodyBinderOrdinals: lowerer.orderedActionBodyBinderOrdinals,
+            orderedActionComparisons: lowerer.orderedActionComparisons,
             orderedSequentialAssignmentTargets: lowerer.orderedSequentialAssignmentTargets,
             refinements: resolvedRefinements, generatedRefinements: resolvedGenerated,
             authoredAlgorithm: authoredAlgorithm,
