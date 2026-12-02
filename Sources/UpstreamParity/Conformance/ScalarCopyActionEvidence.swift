@@ -109,11 +109,17 @@ package enum ScalarCopyActionEvidence {
         ====
 
         """
+        let fieldsByID = Dictionary(uniqueKeysWithValues: variables.map { ($0.id, $0.declaration.name) })
         let rows = try actualRows.enumerated().map { offset, row in
             let number = offset + 1
             guard let receipt = compilation.scalarCopyRoutes[row.label],
                   receipt.reads.count == row.copyCount,
-                  Set(receipt.writes.keys) == fields else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+                  Set(receipt.writes.keys) == fields,
+                  let comparison = compilation.orderedActionComparisons[actions[offset].id],
+                  let targets = compilation.orderedSequentialAssignmentTargets[actions[offset].id],
+                  matchesLoweredCopy(receipt, comparison: comparison, targets: targets,
+                                     copies: frontend.rows[offset].copies, fields: fieldsByID)
+            else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
             let entry = entryControls[offset]
             let next = number < labels.count ? entryControls[number] : terminal
             return try copyProofRow(number, count: row.copyCount, receipt: receipt,
@@ -396,6 +402,35 @@ package enum ScalarCopyActionEvidence {
         let decoder = JSONDecoder()
         return (try decoder.decode(DirectCopySource.self, from: resolvedBytes),
             try decoder.decode(DirectCopyLexicalSource.self, from: lexicalBytes))
+    }
+
+    private static func matchesLoweredCopy(
+        _ receipt: StraightLineAssignmentCheck.ScalarCopyReceipt,
+        comparison: StraightLineAssignmentCheck.CompiledComparison,
+        targets: [BinderID: VariableID], copies: [DirectCopySource.Copy], fields: [VariableID: String]
+    ) -> Bool {
+        let definitions = comparison.reads.keys.sorted { $0.ordinal < $1.ordinal }
+        guard definitions.map(\.ordinal).elementsEqual(comparison.bodyBinderOrdinals),
+              definitions.count == copies.count, targets.count == copies.count else { return false }
+        let positions = Dictionary(uniqueKeysWithValues: definitions.enumerated().map { ($0.element, $0.offset + 1) })
+        for (index, binder) in definitions.enumerated() {
+            guard let target = targets[binder].flatMap({ fields[$0] }),
+                  target.utf8.elementsEqual(copies[index].target.utf8),
+                  let reads = comparison.reads[binder], reads.count == 1 else { return false }
+            let sourceRead = copies[index].read
+            switch (reads[0].operation, receipt.reads[index]) {
+            case (.stateVariable(let id), .state(let name)):
+                guard fields[id]?.utf8.elementsEqual(sourceRead.utf8) == true,
+                      name.utf8.elementsEqual(sourceRead.utf8) else { return false }
+            case (.boundValue(let id), .capture(let position)):
+                guard positions[id] == position, position <= index,
+                      targets[id].flatMap({ fields[$0] })?.utf8.elementsEqual(sourceRead.utf8) == true
+                else { return false }
+            default:
+                return false
+            }
+        }
+        return true
     }
 
     private static func copyRows(_ source: DirectCopySource) -> [CopyRow] {

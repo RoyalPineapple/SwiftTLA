@@ -62,7 +62,8 @@ struct InitialFailureEvidenceTests {
             "let from = last\n                Do(Step.stay) { Assign(last, to: from) }").utf8)
         let aliasedNative = try emitNative(aliased)
         let builder = CheckedAdditionPrefixInitialModel.spec
-        let (compiled, _) = try builder.compileRetainingSequentialControl(retainingScalarCopyRoutes: true)
+        let (compiled, _) = try builder.compileRetainingSequentialControl(
+            retainingScalarCopyRoutes: true, retainingSequentialAssignmentTargets: true)
         let rendered = try compiled.render()
         func aliasProof(using native: String) throws -> ScalarCopyActionEvidence.Proof? {
             try ScalarCopyActionEvidence.proof(source: builder, compilation: compiled, rendered: rendered,

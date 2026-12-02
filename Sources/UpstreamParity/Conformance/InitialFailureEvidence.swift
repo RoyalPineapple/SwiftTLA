@@ -106,7 +106,8 @@ package enum InitialFailureEvidence {
         }
         guard failures.count == 1 else { throw InitialFailureEvidenceError.unsupportedNativeOutcome }
         let source = CheckedAdditionPrefixInitialModel.spec
-        let (compilation, sequentialControl) = try source.compileRetainingSequentialControl(retainingScalarCopyRoutes: true)
+        let (compilation, sequentialControl) = try source.compileRetainingSequentialControl(
+            retainingScalarCopyRoutes: true, retainingSequentialAssignmentTargets: true)
         guard let authoredText = String(data: authoredSource, encoding: .utf8) else {
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput
         }
