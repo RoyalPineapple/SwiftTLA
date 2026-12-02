@@ -11,6 +11,34 @@ import SwiftBasicFormat
 @testable import SwiftTLANativeCompiler
 
 struct NativeCodeGenerationTests {
+
+    @Test("Paired compiler output retains the host's parameterless refinement entry")
+    func pairedParameterlessRefinementEntry() throws {
+        let state = ConfiguredWideIntegerSuccessModel.State(small: 3, maximum: 7, committed: false)
+        let machine = try ConfiguredWideIntegerSuccessModel._machineForRefinement(state, configuration: .init())
+        #expect(machine.state == state)
+
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("ConfiguredWideIntegerOutcomeFixtures.swift")
+        let file = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
+        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "ConfiguredWideIntegerSuccessModel" })
+        let model = try TLASpecVerifier.parseAndVerify(declaration)
+        let artifacts = try SwiftNativeCompiler.artifacts(for: model)
+        let entries = artifacts.swiftMembers.compactMap { $0.as(FunctionDeclSyntax.self) }.filter {
+            $0.name.text == "_machineForRefinement" &&
+                $0.signature.parameterClause.parameters.map(\.firstName.text) == ["_", "configuration"]
+        }
+        try #require(entries.count == 1, "The paired Swift product lost the macro's refinement entry")
+        let members = try SwiftNativeCompiler.members(for: model)
+        #expect(members.map(\.trimmedDescription) == artifacts.swiftMembers.map(\.trimmedDescription))
+        let swift = artifacts.swiftMembers.map(\.trimmedDescription).joined(separator: "\n\n")
+        Attachment.record(Array(swift.utf8), named: "PairedParameterlessMembers.swift")
+        Attachment.record(Array(artifacts.tla.renderedModuleSource.utf8), named: "PairedParameterless.tla")
+        let cfg = try artifacts.tla.configuration.render(usesSymmetryReduction: false)
+        Attachment.record(Array(cfg.utf8), named: "PairedParameterless.cfg")
+    }
+
     @Test("finite union ordering emits linear rank switches instead of a Cartesian case table")
     func boundsFiniteUnionOrderingSize() throws {
         let compilation = try TLASpec("FiniteOrdering") { Var("value", 0) }.compile()

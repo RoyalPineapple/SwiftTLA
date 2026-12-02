@@ -20,7 +20,7 @@ extension ModelMacro: ExtensionMacro {
         guard declaration.is(StructDeclSyntax.self), !protocols.isEmpty,
               let model = try? TLASpecVerifier.parseAndVerify(declaration),
               !model.program.layout.variables.isEmpty else { return [] }
-        if model.program.layout.parameters.isEmpty && !isParameterlessRefinementTarget(declaration) {
+        if model.program.layout.parameters.isEmpty && !model.isParameterlessRefinementTarget {
             return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine {}")]
         }
         return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine, SwiftTLA.ConfiguredGeneratedModel {}")]

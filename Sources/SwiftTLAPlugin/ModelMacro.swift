@@ -71,7 +71,9 @@ enum TLASpecVerifier {
             let stackSeedSource = OrderedIntStackSeedSource.check(source.closure, program: program)
             let model = try MacroCompilation(
                 typeName: typeName, program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
-                authoredActionNames: parser.authoredActionNames, branchLocations: branchLocations,
+                authoredActionNames: parser.authoredActionNames,
+                isParameterlessRefinementTarget: ModelMacro.isParameterlessRefinementTarget(declaration),
+                branchLocations: branchLocations,
                 effectsType: source.effects, directCopySource: directCopySource,
                 directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
                 stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources
@@ -196,8 +198,7 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro {
                       let end = context.location(of: endToken, at: .beforeTrailingTrivia, filePathMode: .filePath) else { return nil }
                 return ".init(file: \(start.file), line: \(start.line), column: \(start.column), endLine: \(end.line), endColumn: \(end.column))"
             }
-            return try SwiftNativeCompiler.members(for: model,
-                includeParameterlessRefinement: isParameterlessRefinementTarget(declaration))
+            return try SwiftNativeCompiler.members(for: model)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
             return []

@@ -161,11 +161,12 @@ extension NativeSwiftEmitter {
         }.joined(separator: ",\n")
         let interactions = model.hasPublicActionDeclarations ? """
             let interactions: [Machine.Expect]
+            private static func interactionProjection(_ state: Machine.State) throws -> SwiftTLA.TLAStateProjection {
+                try SwiftTLA._nativeFormalProjection([\(publicFields)])
+            }
             private func formalInteractions() throws -> [SwiftTLA.FormalPublicActionContract] {
                 try interactions.map {
-                    try $0._formalContract(state: { state in
-                        try SwiftTLA._nativeFormalProjection([\(publicFields)])
-                    }, call: Machine._formalCall(for:))
+                    try $0._formalContract(state: Self.interactionProjection, call: Machine._formalCall(for:))
                 }
             }
             public func checkPublicActions() throws -> [SwiftTLA.PublicActionResult] {
