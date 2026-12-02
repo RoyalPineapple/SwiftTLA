@@ -14,6 +14,16 @@ struct NativeCounterReportTests {
         @main struct Client {
             static func main() throws {
                 let machine = try ConfiguredCounter.makeMachine(configuration: .init(limit: 2, stopAtLimit: true))
+                precondition(ConfiguredCounter.authoredBranchLocations.isEmpty)
+                var context = CheckingContext(registers: try machine.initialCheckingRegisters())
+                context.startRecordingBranchYields()
+                let step = try machine.successors(checking: &context)
+                let yields = context.finishRecordingBranchYields()
+                precondition(step.count == 1 && step[0].action == .advance, "Expected one complete counter successor")
+                precondition(yields == [.init(arm: nil, retained: true)], "Expected one retained yield without an authored arm, got \(yields)")
+                var committed = machine
+                try committed.send(.advance)
+                precondition(committed.snapshot == step[0].machine.snapshot)
                 let report = try machine.checkReport(properties: [.Bounded, .AtLimit], checkDeadlock: false, maximumStates: 10)
                 guard case .exhausted(let graph) = report.outcome, case .unreachable = report.goals[.AtLimit]
                     else { fatalError(report.description) }

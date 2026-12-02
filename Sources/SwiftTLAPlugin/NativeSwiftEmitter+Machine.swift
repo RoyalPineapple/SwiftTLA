@@ -1396,19 +1396,13 @@ extension NativeSwiftEmitter {
         }.joined(separator: ", ")
         let arguments = action.bindings.map { "\(binder($0.binder)): \(binder($0.binder))" }.joined(separator: ", ")
         let single = action.body.emitsAtMostOneCandidate
-        let recordOrigins = !branchLocations.isEmpty
-        let singleYield = recordOrigins ? "yields?.append(.init(arm: updates.arm, retained: true))\n" : ""
-        let emit = single ? singleYield + "try visit(updates.applying(to: state))" : recordOrigins ? """
+        let origin = branchLocations.isEmpty ? "nil" : "updates.arm"
+        let recordSingle = "yields?.append(.init(arm: \(origin), retained: true))"
+        let emit = single ? recordSingle + "\ntry visit(updates.applying(to: state))" : """
         let candidate = updates.applying(to: state)
         let retained = !emitted.contains(candidate)
-        yields?.append(.init(arm: updates.arm, retained: retained))
+        yields?.append(.init(arm: \(origin), retained: retained))
         if retained {
-            emitted.append(candidate)
-            try visit(candidate)
-        }
-        """ : """
-        let candidate = updates.applying(to: state)
-        if !emitted.contains(candidate) {
             emitted.append(candidate)
             try visit(candidate)
         }
@@ -1429,7 +1423,8 @@ extension NativeSwiftEmitter {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             \(direct)
             \(single ? "" : "var emitted: [Snapshot] = []")
-            \(recordOrigins ? "var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil\ndefer { if let yields { context?._appendBranchYields(yields) } }" : "")
+            var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
+            defer { if let yields { context?._appendBranchYields(yields) } }
             return try _visitUpdates\(action.id.ordinal)(from: state\(arguments.isEmpty ? "" : ", " + arguments)\(configurationArguments), checking: &context) { updates in
                 \(emit)
             }
@@ -1438,7 +1433,7 @@ extension NativeSwiftEmitter {
         try verifyGeneratedSuccessorOutput(declaration, body: action.body, actionID: action.id.ordinal,
             parameters: parameters, arguments: arguments,
             configurationParameters: configurationParameters,
-            configurationArguments: configurationArguments, usesCollectionCommit: usesCollectionCommit, recordsBranchOrigins: recordOrigins)
+            configurationArguments: configurationArguments, usesCollectionCommit: usesCollectionCommit, recordsBranchOrigins: !branchLocations.isEmpty)
         return declaration
     }
 
