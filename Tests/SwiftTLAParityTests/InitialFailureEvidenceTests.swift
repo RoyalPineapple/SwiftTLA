@@ -31,6 +31,13 @@ struct InitialFailureEvidenceTests {
         let nativeSource = try emitNative(authoredSource)
         let report = try InitialFailureEvidence.prepare(sourceSHA: sha, authoredSource: authoredSource,
             nativeSource: nativeSource, to: directory)
+        for name in ["SwiftTLACopyActionProof.tla", "SwiftTLACopyAuthored.tla", "SwiftTLAInitialFailureProof.tla",
+                     "CheckedAdditionPrefixInitialModel.tla", "CheckedAdditionPrefixInitialModel.cfg"] {
+            let bytes = try Data(contentsOf: directory.appendingPathComponent("generated-tla")
+                .appendingPathComponent(name))
+            Attachment.record(Array(bytes), named: name)
+        }
+        Attachment.record(Array(authoredSource), named: "DirectCopyAuthoredModel.swift")
         let changedRHS = String(decoding: authoredSource, as: UTF8.self)
             .replacingOccurrences(of: "initial: first + 2", with: "initial: first + 7")
         try #require(Data(changedRHS.utf8) != authoredSource)
@@ -47,32 +54,8 @@ struct InitialFailureEvidenceTests {
         let comparisonBytes = try Data(contentsOf: directory.appendingPathComponent("instance-native-initial-comparison.json"))
         #expect(report.instanceNativeSourceSHA256 == SHA256.hex(instanceBytes))
         #expect(report.instanceNativeComparisonSHA256 == SHA256.hex(comparisonBytes))
-        let receiptPrefix = "// SwiftTLA.DirectCopySource.v1 "
-        let receipt = try #require(nativeSource.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { $0.hasPrefix(receiptPrefix) })
-        let withoutParserResult = nativeSource.replacingOccurrences(of: String(receipt), with: "")
-        try #require(withoutParserResult != nativeSource)
-        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try InitialFailureEvidence.prepare(sourceSHA: sha, authoredSource: authoredSource,
-                nativeSource: withoutParserResult, to: directory.appendingPathComponent("missing-parser-result"))
-        }
-        let authored = String(decoding: authoredSource, as: UTF8.self)
-        let copy = "Do(Step.stay) { Assign(last, to: last) }"
-        try #require(authored.components(separatedBy: copy).count == 2)
-        let aliased = Data(authored.replacingOccurrences(of: copy, with:
-            "let from = last\n                Do(Step.stay) { Assign(last, to: from) }").utf8)
-        let aliasedNative = try emitNative(aliased)
-        let builder = CheckedAdditionPrefixInitialModel.spec
-        let (compiled, _) = try builder.compileRetainingSequentialControl(
-            retainingScalarCopyRoutes: true, retainingSequentialAssignmentTargets: true)
-        let rendered = try compiled.render()
-        func aliasProof(using native: String) throws -> ScalarCopyActionEvidence.Proof? {
-            try ScalarCopyActionEvidence.proof(source: builder, compilation: compiled, rendered: rendered,
-                authoredSource: aliased, nativeSource: native, modelName: "CheckedAdditionPrefixInitialModel")
-        }
-        _ = try #require(try aliasProof(using: aliasedNative))
-        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try aliasProof(using: nativeSource)
-        }
+        try checkCopyReadEvidence(sourceSHA: sha, directory: directory, authoredSource: authoredSource,
+            nativeSource: nativeSource, emitNative: emitNative)
         #expect(report.schema == "swifttla.initial-failure-proof-v15")
         #expect(report.result == "prepared")
         #expect(report.sourceSHA == sha)
@@ -303,4 +286,56 @@ struct InitialFailureEvidenceTests {
         }
         #expect(!FileManager.default.fileExists(atPath: directory.path))
     }
+    private func checkCopyReadEvidence(
+        sourceSHA: String, directory: URL, authoredSource: Data, nativeSource: String,
+        emitNative: (Data) throws -> String
+    ) throws {
+        let modelName = "CheckedAdditionPrefixInitialModel"
+        let authored = String(decoding: authoredSource, as: UTF8.self)
+        let selected = try AuthoredCopySyntax.select(source: authored, modelName: modelName)
+        let builder = CheckedAdditionPrefixInitialModel.spec
+        let (compiled, _) = try builder.compileRetainingSequentialControl(
+            retainingScalarCopyRoutes: true, retainingSequentialAssignmentTargets: true)
+        let rendered = try compiled.render()
+        let program = try CompiledProgram(inputs: selected.resolvedInputs(for: compiled))
+        func proof(authored: Data, native: String) throws -> ScalarCopyActionEvidence.Proof? {
+            try ScalarCopyActionEvidence.proof(source: builder, compilation: compiled, program: program, rendered: rendered,
+                authoredSource: authored, nativeSource: native, modelName: modelName)
+        }
+
+        let receiptPrefix = "// SwiftTLA.DirectCopySource.v1 "
+        let receipt = try #require(nativeSource.split(separator: "\n").map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }.first { $0.hasPrefix(receiptPrefix) })
+        let withoutParserResult = nativeSource.replacingOccurrences(of: receipt, with: "")
+        try #require(withoutParserResult != nativeSource)
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            try InitialFailureEvidence.prepare(sourceSHA: sourceSHA, authoredSource: authoredSource,
+                nativeSource: withoutParserResult, to: directory.appendingPathComponent("missing-parser-result"))
+        }
+        let copy = "Do(Step.stay) {\n                    Assign(first, to: last)"
+        try #require(authored.components(separatedBy: copy).count == 2)
+        let aliased = Data(authored.replacingOccurrences(of: copy, with:
+            "let from = last\n                Do(Step.stay) {\n                    Assign(first, to: from)").utf8)
+        let aliasedNative = try emitNative(aliased)
+        _ = try #require(try proof(authored: aliased, native: aliasedNative))
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            try proof(authored: aliased, native: nativeSource)
+        }
+
+        // Both prior declarations copy the same entry value. Only lexical identity changes.
+        let physicalRead = "let ___atomic_2_2 = ___atomic_0_0"
+        try #require(nativeSource.components(separatedBy: physicalRead).count == 2)
+        let wrongRead = nativeSource.replacingOccurrences(of: physicalRead, with: "let ___atomic_2_2 = ___atomic_1_1")
+        let action = try #require(program.layout.actions.first { $0.declaration.name == "stay" })
+        let positiveRead = try #require(try nativeScalarCopyReads(nativeSource, program: program)[action.id]?.last)
+        let negativeRead = try #require(try nativeScalarCopyReads(wrongRead, program: program)[action.id]?.last)
+        #expect(positiveRead.declaration == negativeRead.declaration)
+        #expect(positiveRead.reference == .capture(1))
+        #expect(negativeRead.reference == .capture(2))
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            try proof(authored: authoredSource, native: wrongRead)
+        }
+    }
+
 }

@@ -159,4 +159,69 @@ THEOREM CheckedReceiptIsTheScheduledReceipt ==
     <1>. QED BY <1>reads, <1>writes, <1>returned, SMT
         DEF ReceiptNamesLastWriters, routes, DirectCopyRoutes, count
 
+\* The first operand component is a declaration kind. The second is a
+\* VariableID or BinderID from the verifier's returned comparison.
+LoweredCopyOperandReference(binders, names, operation) ==
+    IF Len(operation) # 2 THEN <<>>
+    ELSE IF operation[1] = "state" THEN <<"state", names[operation[2]]>>
+    ELSE IF operation[1] = "binding" THEN
+        <<"capture", CHOOSE j \in DOMAIN binders : binders[j] = operation[2]>>
+    ELSE <<>>
+
+THEOREM VerifiedLoweredOperandsSupplyTheCheckedCopyPlan ==
+    ASSUME NEW keys, NEW copies, NEW reads, NEW writes, NEW binders, NEW names, NEW operations,
+           Len(copies) \in Nat, DOMAIN copies = 1..Len(copies),
+           \A i \in DOMAIN copies : copies[i].target \in keys /\ copies[i].read \in keys,
+           /\ DOMAIN binders = DOMAIN copies /\ DOMAIN operations = DOMAIN copies
+           /\ \A i \in DOMAIN copies :
+                  /\ Len(operations[i]) = 2
+                  /\ operations[i][1] \in {"state","binding"}
+                  /\ reads[i] = LoweredCopyOperandReference(binders,names,operations[i])
+                  /\ (operations[i][1] = "state" =>
+                        operations[i][2] \in DOMAIN names)
+                  /\ (operations[i][1] = "binding" =>
+                        \E j \in 1..(i-1) : binders[j] = operations[i][2])
+           /\ \A i,j \in DOMAIN binders : binders[i] = binders[j] => i = j,
+           ReceiptNamesLastWriters(keys,copies,reads,writes)
+    PROVE /\ CopyPlan(keys,copies,reads,writes,DirectCopyRoutes(keys,copies))
+          /\ \A i \in DOMAIN copies :
+               /\ (operations[i][1] = "state" => reads[i] = <<"state",names[operations[i][2]]>>)
+               /\ (operations[i][1] = "binding" =>
+                      \E j \in 1..(i-1) : binders[j] = operations[i][2] /\ reads[i] = <<"capture",j>>)
+PROOF
+<1>receipt. /\ reads = DirectCopyScheduledReceipt(keys,copies).reads
+             /\ writes = DirectCopyScheduledReceipt(keys,copies).writes
+    BY CheckedReceiptIsTheScheduledReceipt, SMT
+<1>plan. CopyPlan(keys,copies,reads,writes,DirectCopyRoutes(keys,copies))
+    BY <1>receipt, DirectCopySchedulerConstructsTheCompleteCapturePlan, SMT
+<1>routes. \A i \in DOMAIN copies :
+               /\ (operations[i][1] = "state" => reads[i] = <<"state",names[operations[i][2]]>>)
+               /\ (operations[i][1] = "binding" =>
+                      \E j \in 1..(i-1) : binders[j] = operations[i][2] /\ reads[i] = <<"capture",j>>)
+    <2>. TAKE i \in DOMAIN copies
+    <2>width. Len(operations[i]) = 2
+        BY SMT
+    <2>recorded. reads[i] = LoweredCopyOperandReference(binders,names,operations[i])
+        BY SMT
+    <2>earlier. operations[i][1] = "binding" => \E j \in 1..(i-1) : binders[j] = operations[i][2]
+        BY SMT
+    <2>source. operations[i][1] = "state" => reads[i] = <<"state",names[operations[i][2]]>>
+        BY ONLY <2>width, <2>recorded, SMT DEF LoweredCopyOperandReference
+    <2>capture. operations[i][1] = "binding" =>
+                   \E j \in 1..(i-1) : binders[j] = operations[i][2] /\ reads[i] = <<"capture",j>>
+        <3>. SUFFICES ASSUME operations[i][1] = "binding"
+                      PROVE \E j \in 1..(i-1) : binders[j] = operations[i][2] /\ reads[i] = <<"capture",j>>
+            OBVIOUS
+        <3>pos. PICK j \in 1..(i-1) : binders[j] = operations[i][2]
+            BY ONLY <2>earlier, (operations[i][1] = "binding"), SMT
+        <3>in. j \in DOMAIN binders
+            BY <3>pos, SMT
+        <3>chosen. (CHOOSE k \in DOMAIN binders : binders[k] = operations[i][2]) = j
+            BY <3>pos, <3>in, SMT
+        <3>route. reads[i] = <<"capture",j>>
+            BY ONLY <2>width, <2>recorded, (operations[i][1] = "binding"), <3>chosen, SMT DEF LoweredCopyOperandReference
+        <3>. QED BY ONLY <3>pos, <3>route, SMT
+    <2>. QED BY ONLY <2>source, <2>capture, PTL
+<1>. QED BY <1>plan, <1>routes, PTL
+
 ====

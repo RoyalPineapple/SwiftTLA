@@ -769,6 +769,43 @@ package func nativeScalarActionEvidence(_ source: String, program: CompiledProgr
     """.utf8)
 }
 
+struct NativeScalarCopyRead {
+    let declaration: BinderID
+    let reference: StraightLineAssignmentCheck.ScalarCopyReceipt.Reference
+}
+
+func nativeScalarCopyReads(_ source: String, program: CompiledProgram)
+throws -> [ActionID: [NativeScalarCopyRead]] {
+    let actions = try decodeScalarActions(source, program: program, predicate: nil)
+    let declarations = nativeBindersByLocal(program)
+    let sourceNames = Dictionary(uniqueKeysWithValues: program.layout.variables
+        .filter { $0.declaration.origin == .source }
+        .map { ($0.formalName, $0.declaration.name) })
+    let rows = try program.layout.actions.enumerated().filter { !$0.element.isTermination }.map { index, action in
+        let actual = actions[index]
+        guard actual.visit == nil, actual.shared == nil, actual.plans.count == 1 else {
+            throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+        }
+        let reads = try actual.plans[0].captures.enumerated().map { offset, capture -> NativeScalarCopyRead in
+            guard let declaration = declarations[Array(capture.declaredLocal.utf8)],
+                  case .reference(let operand, _, _) = capture else {
+                throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+            }
+            switch (operand.kind, operand.value) {
+            case ("state", .string(let name)):
+                guard let field = sourceNames[name] else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+                return .init(declaration: declaration, reference: .state(field))
+            case ("capture", .int(let position)) where (1..<(offset + 1)).contains(position):
+                return .init(declaration: declaration, reference: .capture(position))
+            default:
+                throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+            }
+        }
+        return (action.id, reads)
+    }
+    return Dictionary(uniqueKeysWithValues: rows)
+}
+
 private func nativeBindersByLocal(_ program: CompiledProgram) -> [[UInt8]: BinderID] {
     Dictionary(uniqueKeysWithValues: program.binderNames.map { binder, name in
         (Array("_\(name)_\(binder.ordinal)".utf8), binder)

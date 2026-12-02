@@ -14,7 +14,7 @@ package enum ScalarCopyActionEvidence {
     }
 
     package static func proof(
-        source: TLASpec, compilation: CompiledSpecification, rendered: RenderedSpecification,
+        source: TLASpec, compilation: CompiledSpecification, program: CompiledProgram, rendered: RenderedSpecification,
         authoredSource: Data, nativeSource: String, modelName: String
     ) throws -> Proof? {
         guard source.sourceAlgorithms.count == 1, let model = source.sourceAlgorithms.first?.model,
@@ -31,7 +31,7 @@ package enum ScalarCopyActionEvidence {
         let layout = compilation.layout
         let output = rendered.tlaBundle
         let parsed = receipt.resolved
-        guard layout.parameters.isEmpty, layout.checkingRegisters.isEmpty,
+        guard program.identity == compilation.identity, layout.parameters.isEmpty, layout.checkingRegisters.isEmpty,
               output.imports.isEmpty, case .compiled(let id, _, _) = output.provenance,
               id == compilation.identity else { return nil }
         let checked = try compilation.render()
@@ -109,6 +109,7 @@ package enum ScalarCopyActionEvidence {
         ====
 
         """
+        let nativeReads = try nativeScalarCopyReads(nativeSource, program: program)
         let fieldsByID = Dictionary(uniqueKeysWithValues: variables.map { ($0.id, $0.declaration.name) })
         let rows = try actualRows.enumerated().map { offset, row in
             let number = offset + 1
@@ -117,12 +118,16 @@ package enum ScalarCopyActionEvidence {
                   Set(receipt.writes.keys) == fields,
                   let comparison = compilation.orderedActionComparisons[actions[offset].id],
                   let targets = compilation.orderedSequentialAssignmentTargets[actions[offset].id],
-                  matchesLoweredCopy(receipt, comparison: comparison, targets: targets,
-                                     copies: frontend.rows[offset].copies, fields: fieldsByID)
+                  let observed = nativeReads[actions[offset].id],
+                  let lowered = loweredCopyReads(comparison, targets: targets,
+                                               copies: frontend.rows[offset].copies, fields: fieldsByID),
+                  observed.map(\.declaration) == lowered.binders,
+                  observed.map(\.reference).elementsEqual(receipt.reads, by: sameCopyRead),
+                  lowered.reads.elementsEqual(receipt.reads, by: sameCopyRead)
             else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
             let entry = entryControls[offset]
             let next = number < labels.count ? entryControls[number] : terminal
-            return try copyProofRow(number, count: row.copyCount, receipt: receipt,
+            return try copyProofRow(number, count: row.copyCount, lowered: lowered, native: observed, writes: receipt.writes,
                 action: actions[offset].renderedName, entry: entry, next: next, counter: counter,
                 prefix: prefix)
         }
@@ -237,12 +242,67 @@ package enum ScalarCopyActionEvidence {
             /\ \A \#(label) : \#(emittedLabeled)(\#(label)) <=> \#(sourceLabeled)(\#(label))
             /\ (Next <=> (\E \#(label) : \#(sourceLabeled)(\#(label))))
         PROOF
+        <1>domain. /\ DOMAIN \#(prefix)Rows = 1..\#(labels.count)
+                   /\ DOMAIN \#(prefix)ActualAuthoredLabels = 1..\#(labels.count + 1)
+            BY ONLY \#(prefix)ActualSourceLabelOrder, SMT
+                DEF \#(labelsAt), \#(prefix)ActualAuthoredLabels, \#(prefix)ActualActionRoutes
+        <1>liveLabels. \A i \in DOMAIN \#(prefix)Rows :
+            \#(prefix)ActualAuthoredLabels[i] = \#(prefix)Rows[i].label
+            BY ONLY \#(prefix)ActualSourceLabelOrder, <1>domain, SMT
+                DEF \#(labelsAt), \#(prefix)ActualAuthoredLabels, \#(prefix)ActualActionRoutes
+        <1>terminalLabel. \#(prefix)ActualAuthoredLabels[\#(labels.count + 1)] = \#(prefix)TerminalLabel
+            BY ONLY SMT DEF \#(prefix)TerminalLabel, \#(prefix)ActualAuthoredLabels, \#(prefix)ActualActionRoutes
+        <1>liveActions. \A i \in DOMAIN \#(prefix)Rows :
+            \#(prefix)ActualActionValues[i] <=> \#(branch)(i)
+            BY ONLY <1>domain, \#(labels.indices.map { prefix + "Row" + String($0 + 1) }.joined(separator: ", ")), SMT
+                DEF \#(prefix)ActualActionValues
+        <1>terminalAction. \#(prefix)ActualActionValues[\#(labels.count + 1)] <=> \#(terminatingRule)
+            BY ONLY \#(prefix)ActualTerminationRetainsTheCompleteFrame, SMT DEF \#(prefix)ActualActionValues
         <1>selected. \A \#(label) : \#(emittedLabeled)(\#(label)) <=> \#(sourceLabeled)(\#(label))
-            BY \#(prefix)ActualSourceLabelOrder, \#(prefix)ActualTerminationRetainsTheCompleteFrame,
-                \#(labels.indices.map { prefix + "Row" + String($0 + 1) }.joined(separator: ", ")), SMT
-                DEF \#(emittedLabeled), \#(dispatch)!CatalogLabeledBranches,
-                    \#(prefix)ActualActionValues, \#(prefix)ActualAuthoredLabels, \#(prefix)ActualActionRoutes,
-                    \#(sourceLabeled), \#(prefix)Rows, \#(labelsAt)
+            <2>. TAKE \#(label)
+            <2>forward. ASSUME \#(emittedLabeled)(\#(label)) PROVE \#(sourceLabeled)(\#(label))
+                <3>row. PICK i \in DOMAIN \#(prefix)ActualAuthoredLabels :
+                    \#(prefix)ActualAuthoredLabels[i] = \#(label) /\ \#(prefix)ActualActionValues[i]
+                    BY ONLY \#(emittedLabeled)(\#(label)) DEF \#(emittedLabeled), \#(dispatch)!CatalogLabeledBranches
+                <3>live. CASE i \in DOMAIN \#(prefix)Rows
+                    BY ONLY <3>live, <3>row, <1>liveLabels, <1>liveActions, SMT
+                        DEF \#(sourceLabeled), \#(prefix)Rows
+                <3>terminal. CASE i \notin DOMAIN \#(prefix)Rows
+                    <4>index. i = \#(labels.count + 1)
+                        BY ONLY <3>terminal, (i \in DOMAIN \#(prefix)ActualAuthoredLabels), <1>domain, SMT
+                    <4>. QED BY ONLY <4>index, <3>row, <1>terminalLabel, <1>terminalAction, SMT
+                        DEF \#(sourceLabeled), \#(prefix)TerminalLabel
+                <3>. QED BY ONLY <3>live, <3>terminal, SMT
+            <2>reverse. ASSUME \#(sourceLabeled)(\#(label)) PROVE \#(emittedLabeled)(\#(label))
+                <3>shape. (\E i \in DOMAIN \#(prefix)Rows :
+                    \#(prefix)Rows[i].label = \#(label) /\ \#(branch)(i))
+                    \/ (\#(label) = \#(prefix)TerminalLabel /\ \#(terminatingRule))
+                    BY ONLY \#(sourceLabeled)(\#(label)) DEF \#(sourceLabeled), \#(prefix)Rows, \#(prefix)TerminalLabel
+                <3>live. ASSUME \E i \in DOMAIN \#(prefix)Rows :
+                    \#(prefix)Rows[i].label = \#(label) /\ \#(branch)(i)
+                    PROVE \#(emittedLabeled)(\#(label))
+                    <4>row. PICK i \in DOMAIN \#(prefix)Rows :
+                        \#(prefix)Rows[i].label = \#(label) /\ \#(branch)(i)
+                        BY ONLY (\E i \in DOMAIN \#(prefix)Rows :
+                            \#(prefix)Rows[i].label = \#(label) /\ \#(branch)(i))
+                    <4>. QED BY ONLY <4>row, (i \in DOMAIN \#(prefix)Rows),
+                        <1>domain, <1>liveLabels, <1>liveActions, SMT
+                        DEF \#(emittedLabeled), \#(dispatch)!CatalogLabeledBranches
+                <3>terminal. ASSUME \#(label) = \#(prefix)TerminalLabel, \#(terminatingRule)
+                    PROVE \#(emittedLabeled)(\#(label))
+                    BY ONLY (\#(label) = \#(prefix)TerminalLabel), \#(terminatingRule),
+                        <1>domain, <1>terminalLabel, <1>terminalAction, SMT
+                        DEF \#(emittedLabeled), \#(dispatch)!CatalogLabeledBranches
+                <3>. QED BY ONLY <3>shape, <3>live, <3>terminal, SMT
+            <2>outside. CASE /\ \#(label) # \#(prefix)TerminalLabel
+                              /\ \A i \in DOMAIN \#(prefix)Rows : \#(prefix)Rows[i].label # \#(label)
+                <3>noSource. ~\#(sourceLabeled)(\#(label))
+                    BY ONLY <2>outside, SMT DEF \#(sourceLabeled), \#(prefix)Rows, \#(prefix)TerminalLabel
+                <3>. QED BY ONLY <3>noSource, <2>forward, PTL
+            <2>known. CASE ~(/\ \#(label) # \#(prefix)TerminalLabel
+                              /\ \A i \in DOMAIN \#(prefix)Rows : \#(prefix)Rows[i].label # \#(label))
+                BY ONLY <2>forward, <2>reverse, PTL
+            <2>. QED BY ONLY <2>outside, <2>known, SMT
         <1>next. Next <=> (\E \#(label) : \#(emittedLabeled)(\#(label)))
             BY ONLY \#(prefix)ActualNextUsesTheCompleteLabeledActionCatalog,
                 \#(dispatch)!CatalogLabeledBranchesComposeTheFiniteUnion, SMT DEF \#(emittedLabeled)
@@ -257,7 +317,10 @@ package enum ScalarCopyActionEvidence {
 
     private static func copyProofRow(
         _ number: Int, count: Int,
-        receipt: StraightLineAssignmentCheck.ScalarCopyReceipt, action: String,
+        lowered: LoweredCopyReads,
+        native: [NativeScalarCopyRead],
+        writes verifiedWrites: [String: StraightLineAssignmentCheck.ScalarCopyReceipt.Reference],
+        action: String,
         entry: String, next: String, counter: String, prefix: String
     ) throws -> String {
         let before = prefix + "Before"
@@ -270,26 +333,36 @@ package enum ScalarCopyActionEvidence {
         let writes = prefix + "Writes" + String(number)
         let captured = prefix + "Captured" + String(number)
         let compiledBranch = prefix + "CompiledBranch" + String(number)
-        let fixedRead = TLAValue.tuple(receipt.reads.map(reference))
-        let fixedWrite = cases(receipt.writes.sorted(by: { $0.key < $1.key }).map { ($0.key, reference($0.value).description) },
+        let lowerOperands = prefix + "LoweredOperations" + String(number)
+        let lowerBinders = prefix + "LoweredBinders" + String(number)
+        let lowerFields = prefix + "LoweredFields" + String(number)
+        let nativeReferences = prefix + "NativeReadReferences" + String(number)
+        let nativeDeclarations = prefix + "NativeReadDeclarations" + String(number)
+        let fixedRead = TLAValue.tuple(lowered.reads.map(reference))
+        let fixedWrite = cases(verifiedWrites.sorted(by: { $0.key < $1.key }).map { ($0.key, reference($0.value).description) },
                                key: key)
 
         func capture(_ index: Int) -> String { prefix + "Capture" + String(index) }
         func binding(_ read: StraightLineAssignmentCheck.ScalarCopyReceipt.Reference, at index: Int) throws -> String {
             switch read {
-            case .state(let field) where receipt.writes[field] != nil:
+            case .state(let field) where verifiedWrites[field] != nil:
                 return "\(before)[\(TLAValue.string(field))]"
             case .capture(let position) where (1..<index).contains(position):
                 return capture(position)
             default: throw InitialFailureEvidenceError.unsupportedGeneratedOutput
             }
         }
-        let history = try receipt.reads.enumerated().map { offset, read in
+        let history = try lowered.reads.enumerated().map { offset, read in
             "LET \(capture(offset + 1)) == \(try binding(read, at: offset + 1)) IN"
         } + ["<<\((1...count).map(capture).joined(separator: ", "))>>"]
 
         return #"""
         \#(reads) == \#(fixedRead)
+        LOCAL \#(lowerBinders) == \#(TLAValue.tuple(lowered.binders.map { .int($0.ordinal) }))
+        LOCAL \#(lowerOperands) == \#(TLAValue.tuple(lowered.operations))
+        LOCAL \#(lowerFields) == \#(TLAValue.function(lowered.fields))
+        LOCAL \#(nativeReferences) == \#(TLAValue.tuple(native.map { reference($0.reference) }))
+        LOCAL \#(nativeDeclarations) == \#(TLAValue.tuple(native.map { .int($0.declaration.ordinal) }))
         \#(writes) == [\#(key) \in \#(source)WitnessCopyFields |-> \#(fixedWrite)]
         LOCAL \#(captured) ==
             \#(history.joined(separator: "\n    "))
@@ -320,13 +393,25 @@ package enum ScalarCopyActionEvidence {
             BY SMT DEF \#(rules)ReceiptNamesLastWriters, \#(rules)CopyReceiptNamesWriter, \#(rules)CopyReceiptOrdinal,
                 \#(rules)LastDirectCopy, \#(rules)DirectCopyReference, fields, copies,
                 \#(source)WitnessCopyActionRows, \#(source)WitnessCopyFields, \#(reads), \#(writes)
-        <1>receipt. /\ \#(reads) = \#(rules)DirectCopyScheduledReceipt(fields, copies).reads
-                     /\ \#(writes) = \#(rules)DirectCopyScheduledReceipt(fields, copies).writes
-            BY <1>shape, <1>checked, \#(rules)CheckedReceiptIsTheScheduledReceipt, SMT
-        <1>plan. \#(rules)CopyPlan(fields, copies, \#(reads), \#(writes), routes)
-            BY ONLY <1>row, <1>receipt, \#(prefix)ActualFrontendSuppliesTheScheduledCopyRows,
-                \#(source)AuthoredCopyFrontendProducesTheCompilerRows, SMT
-                DEF fields, copies, routes, \#(prefix)Keys, \#(prefix)Rows
+        <1>lowered.
+            /\ DOMAIN \#(lowerBinders) = DOMAIN copies /\ DOMAIN \#(lowerOperands) = DOMAIN copies
+            /\ \A i \in DOMAIN copies :
+                   /\ Len(\#(lowerOperands)[i]) = 2
+                   /\ \#(lowerOperands)[i][1] \in {"state", "binding"}
+                   /\ \#(reads)[i] = \#(rules)LoweredCopyOperandReference(\#(lowerBinders),\#(lowerFields),\#(lowerOperands)[i])
+                   /\ (\#(lowerOperands)[i][1] = "state" => \#(lowerOperands)[i][2] \in DOMAIN \#(lowerFields))
+                   /\ (\#(lowerOperands)[i][1] = "binding" =>
+                         \E j \in 1..(i-1) : \#(lowerBinders)[j] = \#(lowerOperands)[i][2])
+            /\ \A i,j \in DOMAIN \#(lowerBinders) : \#(lowerBinders)[i] = \#(lowerBinders)[j] => i = j
+            BY SMT DEF \#(reads), \#(lowerBinders), \#(lowerOperands), \#(lowerFields), copies,
+                \#(source)WitnessCopyActionRows, \#(rules)LoweredCopyOperandReference
+        <1>native.
+            /\ \#(nativeDeclarations) = \#(lowerBinders)
+            /\ \#(nativeReferences) = \#(reads)
+            BY ONLY IsaM("simp") DEF \#(nativeDeclarations), \#(lowerBinders), \#(nativeReferences), \#(reads)
+        <1>plan. \#(rules)CopyPlan(fields, copies, \#(nativeReferences), \#(writes), routes)
+            BY ONLY <1>shape, <1>checked, <1>lowered, <1>native, \#(rules)VerifiedLoweredOperandsSupplyTheCheckedCopyPlan,
+                SMT DEF routes
         <1>earlier.
             /\ Len(\#(reads)) \in Nat
             /\ DOMAIN \#(reads) = 1..Len(\#(reads))
@@ -361,13 +446,27 @@ package enum ScalarCopyActionEvidence {
         <1>authored. \#(rules)CompiledCopyBranch(fields, \#(before), \#(reads), \#(writes), \#(after)) <=>
                      \#(rules)SourceCopyBranch(\#(source)AuthoredCopyFields,
                          \#(source)AuthoredCopyActionRows[\#(number)].copies, \#(before), \#(after))
-            BY <1>plan, \#(source)AuthoredCopyFrontendProducesTheCompilerRows,
+            BY <1>plan, <1>native, \#(source)AuthoredCopyFrontendProducesTheCompilerRows,
                 \#(rules)OrderedScalarCopyPlanPreservesTheCompleteBranch, SMT DEF fields, copies
         <1>. QED BY <1>physical, <1>compiled, <1>authored, \#(source)AuthoredCopyFrontendProducesTheCompilerRows, SMT
             DEF \#(prefix)SourceBranch, \#(prefix)Entries, \#(prefix)Destinations, \#(compiledBranch),
                 \#(prefix)Keys, \#(prefix)ControlBefore, \#(prefix)ControlAfter, fields
 
         """#
+    }
+
+    private static func sameCopyRead(
+        _ observed: StraightLineAssignmentCheck.ScalarCopyReceipt.Reference,
+        _ scheduled: StraightLineAssignmentCheck.ScalarCopyReceipt.Reference
+    ) -> Bool {
+        switch (observed, scheduled) {
+        case (.state(let actual), .state(let expected)):
+            actual.utf8.elementsEqual(expected.utf8)
+        case (.capture(let actual), .capture(let expected)):
+            actual == expected
+        default:
+            false
+        }
     }
 
     private static func reference(_ value: StraightLineAssignmentCheck.ScalarCopyReceipt.Reference) -> TLAValue {
@@ -404,33 +503,46 @@ package enum ScalarCopyActionEvidence {
             try decoder.decode(DirectCopyLexicalSource.self, from: lexicalBytes))
     }
 
-    private static func matchesLoweredCopy(
-        _ receipt: StraightLineAssignmentCheck.ScalarCopyReceipt,
-        comparison: StraightLineAssignmentCheck.CompiledComparison,
+    private struct LoweredCopyReads {
+        let reads: [StraightLineAssignmentCheck.ScalarCopyReceipt.Reference]
+        let binders: [BinderID]
+        let operations: [TLAValue]
+        let fields: [TLAValue: TLAValue]
+    }
+
+    private static func loweredCopyReads(
+        _ comparison: StraightLineAssignmentCheck.CompiledComparison,
         targets: [BinderID: VariableID], copies: [DirectCopySource.Copy], fields: [VariableID: String]
-    ) -> Bool {
+    ) -> LoweredCopyReads? {
         let definitions = comparison.reads.keys.sorted { $0.ordinal < $1.ordinal }
         guard definitions.map(\.ordinal).elementsEqual(comparison.bodyBinderOrdinals),
-              definitions.count == copies.count, targets.count == copies.count else { return false }
+              definitions.count == copies.count, targets.count == copies.count else { return nil }
         let positions = Dictionary(uniqueKeysWithValues: definitions.enumerated().map { ($0.element, $0.offset + 1) })
+        var projected: [StraightLineAssignmentCheck.ScalarCopyReceipt.Reference] = []
+        var operations: [TLAValue] = []
+        var names: [TLAValue: TLAValue] = [:]
         for (index, binder) in definitions.enumerated() {
             guard let target = targets[binder].flatMap({ fields[$0] }),
                   target.utf8.elementsEqual(copies[index].target.utf8),
-                  let reads = comparison.reads[binder], reads.count == 1 else { return false }
+                  let reads = comparison.reads[binder], reads.count == 1 else { return nil }
             let sourceRead = copies[index].read
-            switch (reads[0].operation, receipt.reads[index]) {
-            case (.stateVariable(let id), .state(let name)):
-                guard fields[id]?.utf8.elementsEqual(sourceRead.utf8) == true,
-                      name.utf8.elementsEqual(sourceRead.utf8) else { return false }
-            case (.boundValue(let id), .capture(let position)):
-                guard positions[id] == position, position <= index,
+            switch reads[0].operation {
+            case .stateVariable(let id):
+                guard let name = fields[id], name.utf8.elementsEqual(sourceRead.utf8) else { return nil }
+                names[.int(id.ordinal)] = .string(name)
+                operations.append(.tuple([.string("state"), .int(id.ordinal)]))
+                projected.append(.state(name))
+            case .boundValue(let id):
+                guard let position = positions[id], position <= index,
                       targets[id].flatMap({ fields[$0] })?.utf8.elementsEqual(sourceRead.utf8) == true
-                else { return false }
+                else { return nil }
+                operations.append(.tuple([.string("binding"), .int(id.ordinal)]))
+                projected.append(.capture(position))
             default:
-                return false
+                return nil
             }
         }
-        return true
+        return .init(reads: projected, binders: definitions, operations: operations, fields: names)
     }
 
     private static func copyRows(_ source: DirectCopySource) -> [CopyRow] {

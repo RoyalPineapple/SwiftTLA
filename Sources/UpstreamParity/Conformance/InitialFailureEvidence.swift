@@ -117,10 +117,14 @@ package enum InitialFailureEvidence {
         let resolvedProgram = try CompiledProgram(inputs: typeInputs)
         let instanceCompilation = try MacroCompilation(typeName: String(describing: CheckedAdditionPrefixInitialModel.self),
             program: resolvedProgram, hasPublicActionDeclarations: !source.publicActionDeclarations.isEmpty)
+        let rendered = try CheckedAdditionPrefixInitialModel.render()
+        let scalarCopyProof = try ScalarCopyActionEvidence.proof(source: source,
+            compilation: compilation, program: resolvedProgram, rendered: rendered,
+            authoredSource: authoredSource, nativeSource: nativeSource,
+            modelName: String(describing: CheckedAdditionPrefixInitialModel.self))
         let instanceArtifacts = try SwiftNativeCompiler.artifacts(for: instanceCompilation)
         let resolvedModule = instanceArtifacts.tla
         let resolvedConfiguration = try resolvedModule.configuration.render(usesSymmetryReduction: false)
-        let rendered = try CheckedAdditionPrefixInitialModel.render()
         let loweredOutput = try compilation.render().tlaBundle
         guard case .compiled(let identity, _, _) = rendered.tlaBundle.provenance,
               identity == compilation.identity,
@@ -148,9 +152,6 @@ package enum InitialFailureEvidence {
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput
         }
         let actionSource = try authoredActionSource(sourceWitness, syntaxProof: syntaxProof, copyRoutes: copyRoutes)
-        let scalarCopyProof = try ScalarCopyActionEvidence.proof(source: source,
-            compilation: compilation, rendered: rendered, authoredSource: authoredSource, nativeSource: nativeSource,
-            modelName: String(describing: CheckedAdditionPrefixInitialModel.self))
         let sourceInputs = try sourceInitializerInputs(sourceWitness)
         let sourceInitializers = sourceInputs.plans
         let sourceInitialControl = TLAValue.string(sourceControl).description
