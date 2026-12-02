@@ -1,6 +1,7 @@
 import SwiftTLACompilerSupport
 import Foundation
 @testable import SwiftTLA
+import SwiftTLAMacros
 @testable import SwiftTLAPlugin
 @testable import SwiftTLANativeCompiler
 import SwiftParser
@@ -232,6 +233,36 @@ struct ChoiceEvaluationFailureTests {
         #expect(!tla.utf8.contains(0))
         Attachment.record(Array(tla.utf8), named: "\(module.name).tla")
         Attachment.record(Array(cfg.utf8), named: "\(module.name).cfg")
+    }
+
+    @Test("Fallible choice over state-held sequences uses the first lexicographic failure")
+    func stateDependentSequenceCandidateOrder() throws {
+        enum Step: String, CaseIterable { case pick, replace }
+        let spec = #spec("FallibleSequenceOrder") { scope in
+            let members = scope.sharedVar(initial: Set<[Int]>([[1], [1, 0]]))
+            let replacement = scope.sharedVar(initial: Set<[Int]>([[2], [1, 0]]))
+            let divisor = scope.sharedVar(initial: 0)
+            let modulus = scope.sharedVar(initial: -1)
+            let result = scope.sharedVar(initial: 0)
+            Do(Step.replace) { Assign(members, to: replacement) }
+            Do(Step.pick) {
+                With(members) { candidate in
+                    Assign(result, to: If(candidate.count == 1, then: 1 / divisor, else: 1 % modulus))
+                }
+            }
+        }
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        let runtime = CompiledRuntime(program: program)
+        let start = try #require(try runtime.initialStates().first)
+        let pick = try #require(program.layout.actions.first { $0.declaration.name == "pick" })
+        let replace = try #require(program.layout.actions.first { $0.declaration.name == "replace" })
+        #expect(throws: EvalError.divisionByZero) { try runtime.successors(for: pick.id, from: start) }
+        let next = try #require(try runtime.successors(for: replace.id, from: start).first)
+        #expect(throws: EvalError.negativeModuloDivisor(-1)) { try runtime.successors(for: pick.id, from: next.state) }
+        let products = try SwiftNativeCompiler.artifacts(for: MacroCompilation(typeName: "FallibleSequenceOrder", program: program))
+        let cfg = try products.tla.configuration.render(usesSymmetryReduction: false)
+        Attachment.record(Array(products.tla.renderedModuleSource.utf8), named: "FallibleSequenceOrder.tla")
+        Attachment.record(Array(cfg.utf8), named: "FallibleSequenceOrder.cfg")
     }
 
     @Test("A failing sole candidate is reported by both generated checking paths")

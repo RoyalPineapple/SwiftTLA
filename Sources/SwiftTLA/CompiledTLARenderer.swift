@@ -1106,6 +1106,17 @@ struct CompiledTLARenderer {
         }
     }
 
+    private func sequenceLeast(_ member: String, _ other: String, integerElements: Bool,
+                               index: String, prefix: String) -> String {
+        let equalPrefix = "(\\A \(prefix) \\in 1..(\(index) - 1) : \(member)[\(prefix)] = \(other)[\(prefix)])"
+        let less = integerElements
+            ? "\(member)[\(index)] < \(other)[\(index)]"
+            : "(\(member)[\(index)] = FALSE /\\ \(other)[\(index)] = TRUE)"
+        let firstDifference = "(\\E \(index) \\in 1..Len(\(member)) : IF \(index) <= Len(\(other)) THEN (\(equalPrefix) /\\ \(less)) ELSE FALSE)"
+        let properPrefix = "(IF Len(\(member)) < Len(\(other)) THEN (\\A \(prefix) \\in 1..Len(\(member)) : \(member)[\(prefix)] = \(other)[\(prefix)]) ELSE FALSE)"
+        return "(\(member) = \(other) \\/ \(firstDifference) \\/ \(properPrefix))"
+    }
+
     private func lexicographicLeast(_ fields: [(String, CompiledValueType)], _ member: String, _ other: String,
                                     dynamicStrings: Bool) throws -> String? {
         var suffix = "TRUE"
@@ -1142,20 +1153,19 @@ struct CompiledTLARenderer {
                 actual: "the branch has no aggregate failure predicate",
                 nextSafeAction: "Report the missing compiled failure predicate for this With branch.")
         }
-        let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
+        var occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
             .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
             .union(layout.properties.map(\.formalName))
             .union(layout.actions.map(\.renderedName))
-        var names: [String] = []
-        for stem in ["FailedCandidates", "FirstFailingCandidate", "EarlierCandidate"] {
+        func fresh(_ stem: String) -> String {
             var name = "__SwiftTLA\(stem)\(binder.ordinal)"
-            while occupied.contains(name) || names.contains(name) { name += "_" }
-            names.append(name)
+            while !occupied.insert(name).inserted { name += "_" }
+            return name
         }
         let bound = try binderName(binder)
-        let failed = names[0]
-        let first = names[1]
-        let earlier = names[2]
+        let failed = fresh("FailedCandidates")
+        let first = fresh("FirstFailingCandidate")
+        let earlier = fresh("EarlierCandidate")
         let ordered: String
         if case .set(let memberType) = domain.resultType,
            let typedOrder = try canonicalLeastPredicate(memberType, first, earlier) {
@@ -1165,6 +1175,9 @@ struct CompiledTLARenderer {
         } else if case .set(let memberType) = domain.resultType,
                   let dynamicOrder = try canonicalLeastPredicate(memberType, first, earlier, dynamicStrings: true) {
             ordered = dynamicOrder
+        } else if case .set(let type) = domain.resultType, type == .array(.int) || type == .array(.bool) {
+            ordered = sequenceLeast(first, earlier, integerElements: type == .array(.int),
+                                    index: fresh("ChoiceIndex"), prefix: fresh("ChoicePrefix"))
         } else {
             throw CompilationDiagnostic(code: .unsupportedCanonicalCandidateOrder, stage: .rendering,
                 path: "actions.with[\(binder.ordinal)].domain",
@@ -2138,13 +2151,8 @@ struct CompiledTLARenderer {
                     } else if expression.resultType == .array(.int) || expression.resultType == .array(.bool) {
                         let index = localName("choiceIndex")
                         let prefix = localName("choicePrefix")
-                        let equalPrefix = "(\\A \(prefix) \\in 1..(\(index) - 1) : \(member)[\(prefix)] = \(other)[\(prefix)])"
-                        let less = expression.resultType == .array(.int)
-                            ? "\(member)[\(index)] < \(other)[\(index)]"
-                            : "(\(member)[\(index)] = FALSE /\\ \(other)[\(index)] = TRUE)"
-                        let firstDifference = "(\\E \(index) \\in 1..Len(\(member)) : IF \(index) <= Len(\(other)) THEN (\(equalPrefix) /\\ \(less)) ELSE FALSE)"
-                        let properPrefix = "(IF Len(\(member)) < Len(\(other)) THEN (\\A \(prefix) \\in 1..Len(\(member)) : \(member)[\(prefix)] = \(other)[\(prefix)]) ELSE FALSE)"
-                        least = "(\(member) = \(other) \\/ \(firstDifference) \\/ \(properPrefix))"
+                        least = sequenceLeast(member, other, integerElements: expression.resultType == .array(.int),
+                                              index: index, prefix: prefix)
                     } else {
                         throw CompiledValueType.diagnostic("rendering.choose", "choice has no finite member order")
                     }
