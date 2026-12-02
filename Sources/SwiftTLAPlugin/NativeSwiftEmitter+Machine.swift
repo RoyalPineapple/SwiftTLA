@@ -185,6 +185,32 @@ extension NativeSwiftEmitter {
             try updateFunction($0, configurationParameters: appendedParameters)
         }
         declarations += try enabledDeclarations(configurationParameters: appendedParameters, configurationArguments: appendedArguments)
+        try appendPublicActionMembers(to: &declarations, parameters: appendedParameters, arguments: appendedArguments)
+        declarations += try propertyDeclarations(configurationParameters: appendedParameters)
+        declarations += try refinementDeclarations(nested: nested)
+        if nested {
+            declarations += try choiceCacheDeclarations()
+            return declarations
+        }
+        declarations += try exportDeclarations()
+        declarations += actorMembers()
+        if !program.layout.controlLocations.isEmpty {
+            declarations += try nativeDeclarations("""
+            @_documentation(visibility: internal)
+            public enum _ControlLocation: \(nativeIntType), Hashable, Sendable {
+                \(program.layout.controlLocations.map { "case location\($0.id.ordinal) = \($0.id.ordinal)" }.joined(separator: "\n"))
+            }
+            """)
+        }
+        declarations += try valueTypeDeclarations()
+        declarations += try choiceCacheDeclarations()
+        return declarations
+    }
+
+    private mutating func appendPublicActionMembers(
+        to declarations: inout [DeclSyntax], parameters appendedParameters: String, arguments appendedArguments: String
+    ) throws {
+        let api = model.api
         var commitHelpers: [DeclSyntax] = []
         var collectionActions: [(name: String, ordinal: Int)] = []
         for apiAction in api.actions {
@@ -256,25 +282,6 @@ extension NativeSwiftEmitter {
         if model.hasPublicActionDeclarations {
             declarations.append("typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>")
         }
-        declarations += try propertyDeclarations(configurationParameters: appendedParameters)
-        declarations += try refinementDeclarations(nested: nested)
-        if nested {
-            declarations += try choiceCacheDeclarations()
-            return declarations
-        }
-        declarations += try exportDeclarations()
-        declarations += actorMembers()
-        if !program.layout.controlLocations.isEmpty {
-            declarations += try nativeDeclarations("""
-            @_documentation(visibility: internal)
-            public enum _ControlLocation: \(nativeIntType), Hashable, Sendable {
-                \(program.layout.controlLocations.map { "case location\($0.id.ordinal) = \($0.id.ordinal)" }.joined(separator: "\n"))
-            }
-            """)
-        }
-        declarations += try valueTypeDeclarations()
-        declarations += try choiceCacheDeclarations()
-        return declarations
     }
 
     func addStructuralIdentity(
