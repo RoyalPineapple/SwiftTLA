@@ -401,7 +401,8 @@ enum OrderedRHSPhysicalAction {
     /// Retain the resolved reads only after their actual native captures match.
     static func matchedNativeAssignmentReads(_ captures: [(local: String, plan: Plan)],
                                              projections: [NativeReadProjection],
-                                             action: CompiledAction, program: CompiledProgram) -> [[TLAValue]]? {
+                                             action: CompiledAction, program: CompiledProgram,
+                                             comparison: StraightLineAssignmentCheck.CompiledComparison) -> [[TLAValue]]? {
         guard let verified = program.verifiedDefinitions[action.id], verified.count == captures.count,
               action.bindings.isEmpty, case .and(.guard_, let body) = action.body,
               let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter })
@@ -425,7 +426,8 @@ enum OrderedRHSPhysicalAction {
                   let name = program.binderNames[binder], prior[binder] == nil,
                   capture.local.utf8.elementsEqual("_\(name)_\(binder.ordinal)".utf8),
                   matches(capture.plan, definition.value, rawNames: names, captures: prior, program: program,
-                          original: definition.original, recordRead: { node, read in reads[node] = read },
+                          original: definition.original, checkedReads: comparison.reads[binder] ?? [],
+                          recordRead: { node, read in reads[node] = read },
                           checkReadConversion: { node, wrapper, child in
                               guard let projection = projectedReads.removeValue(forKey: node + 1),
                                     projection.operand == capture.plan.reads[node] else { return false }

@@ -48,6 +48,7 @@ package enum ArithmeticAssignmentEvidence {
         package let source: (name: String, bytes: Data)
         package let output: (name: String, bytes: Data, failureOperator: String?)
         fileprivate let program: CompiledProgram
+        fileprivate let comparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison]
         fileprivate let authoredSourceSHA256: String
         fileprivate let catalog: StraightLineRenderedActionCheck.FiniteActionCatalog
         fileprivate let configuration: String
@@ -85,7 +86,8 @@ package enum ArithmeticAssignmentEvidence {
         else { throw invalid }
 
         return .init(sourceAction: source.label, actionOrdinal: source.ordinal, sourceContinuation: source.continuation,
-            source: (source.name, Data(source.module.utf8)), output: output, program: program, authoredSourceSHA256: SHA256.hex(authoredSource), catalog: catalog,
+            source: (source.name, Data(source.module.utf8)), output: output, program: program,
+            comparisons: compilation.orderedActionComparisons, authoredSourceSHA256: SHA256.hex(authoredSource), catalog: catalog,
             configuration: config)
     }
 
@@ -169,7 +171,7 @@ package enum ArithmeticAssignmentEvidence {
             #"/\ (\#(prefix)ActualActionValues[\#(slot)] <=> \#(prefix)CertifiedActions(histories)[\#(slot)])"#
         }.joined(separator: "\n    ")
         let nativeDefinitions = try nativeSource.map {
-            try nativeScalarActionDefinitions($0, program: first.program, retainingFailureSites: true)
+            try nativeScalarActionDefinitions($0, program: first.program, comparisons: first.comparisons, retainingFailureSites: true)
         }
         let names = TLAValue.function(Dictionary(uniqueKeysWithValues:
             first.program.layout.variables.filter { $0.declaration.origin == .source }.map {
@@ -770,7 +772,7 @@ package enum ArithmeticAssignmentEvidence {
               let configured = OrderedRHSCFGProof.render(for: rendered, catalog: translation.catalog,
                 actionProofModule: translation.output.name) else { throw invalid }
         let nativeDefinitions = try nativeScalarActionDefinitions(native,
-            program: translation.program, selectedActionOrdinal: live.actionOrdinal)
+            program: translation.program, comparisons: translation.comparisons, selectedActionOrdinal: live.actionOrdinal)
         let nativeModule = """
         ---- MODULE SwiftTLANativeAssignmentActions ----
         EXTENDS Integers

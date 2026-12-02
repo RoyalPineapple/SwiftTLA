@@ -702,9 +702,10 @@ struct GeneratedAtomicUpdateProofTests {
         try #require(native.components(separatedBy: nativeOperand).count == 2)
         let wrongNative = native.replacingOccurrences(of: nativeOperand, with: " = \(emitter.binder(first))\n")
         try #require(wrongNative != native)
-        _ = try nativeScalarActionDefinitions(native, program: program, selectedActionOrdinal: action.id.ordinal)
+        let comparisons = compilation.orderedActionComparisons
+        _ = try nativeScalarActionDefinitions(native, program: program, comparisons: comparisons, selectedActionOrdinal: action.id.ordinal)
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try nativeScalarActionDefinitions(wrongNative, program: program, selectedActionOrdinal: action.id.ordinal)
+            try nativeScalarActionDefinitions(wrongNative, program: program, comparisons: comparisons, selectedActionOrdinal: action.id.ordinal)
         }
 
         let tla = try program.renderModule().renderedModuleSource
@@ -746,7 +747,12 @@ struct GeneratedAtomicUpdateProofTests {
         let actual = try #require(wrongReads[consumer]?.first)
         try #require(actual.operation == .boundValue(latest))
         wrongReads[consumer]![0] = .init(name: actual.name, operation: .boundValue(first))
-        #expect(!matches(tla, .init(bodyBinderOrdinals: comparison.bodyBinderOrdinals, reads: wrongReads)))
+        let staleWriter = StraightLineAssignmentCheck.CompiledComparison(bodyBinderOrdinals: comparison.bodyBinderOrdinals, reads: wrongReads)
+        #expect(!matches(tla, staleWriter))
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            try nativeScalarActionDefinitions(native, program: program, comparisons: [action.id: staleWriter],
+                                              selectedActionOrdinal: action.id.ordinal)
+        }
     }
 
     private func parsedConditionalSource(_ declaration: StructDeclSyntax, modelName: String) throws -> TLASpec {

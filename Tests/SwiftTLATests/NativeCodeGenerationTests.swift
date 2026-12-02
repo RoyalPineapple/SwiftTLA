@@ -360,7 +360,7 @@ struct NativeCodeGenerationTests {
 
 
         let nativeRows = try nativeScalarActionDefinitions(members, program: program,
-            selectedActionOrdinal: action.id.ordinal)
+            comparisons: compilation.orderedActionComparisons, selectedActionOrdinal: action.id.ordinal)
         let nativeProjections = try #require(nativeRows.split(whereSeparator: \.isNewline).first {
             $0.hasPrefix("NativeSelectedProjectedReads == ")
         })
@@ -377,7 +377,8 @@ struct NativeCodeGenerationTests {
             $0.id == visitor.id ? changedVisitor : $0.trimmedDescription
         }.joined(separator: "\n\n")
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try nativeScalarActionDefinitions(changedMembers, program: program, selectedActionOrdinal: action.id.ordinal)
+            try nativeScalarActionDefinitions(changedMembers, program: program,
+                comparisons: compilation.orderedActionComparisons, selectedActionOrdinal: action.id.ordinal)
         }
 
         let model = try #require(specification.sourceAlgorithms.first).model
@@ -562,11 +563,13 @@ struct NativeCodeGenerationTests {
         let types = SourceTypeResolver(metadata: .init(enums: [
             .init(typeName: "Number", cases: [(name: "one", value: .int(1)), (name: "seven", value: .int(7))]),
         ]))
-        let program = try CompiledProgram(inputs: types.resolve(in: specification.compile()))
+        let (compilation, _) = try specification.compileRetainingSequentialControl(retainingSequentialAssignmentTargets: true)
+        let program = try CompiledProgram(inputs: types.resolve(in: compilation))
         try #require(program.layout.programCounterID() != nil)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "ControlledConversions", program: program))
         let native = try emitter.machineMembers().map(\.description).joined(separator: "\n")
-        let proof = try nativeScalarActionDefinitions(native, program: program, retainingFailureSites: true)
+        let comparisons = compilation.orderedActionComparisons
+        let proof = try nativeScalarActionDefinitions(native, program: program, comparisons: comparisons, retainingFailureSites: true)
         let first = try #require(proof.split(separator: "\n").first { $0.hasPrefix("NativeVisitor1ProjectedReads ==") })
         let second = try #require(proof.split(separator: "\n").first { $0.hasPrefix("NativeVisitor2ProjectedReads ==") })
         #expect(first.contains("operand |-> <<\"capture\", 1>>"))
@@ -575,14 +578,14 @@ struct NativeCodeGenerationTests {
         let changedCase = try #require(native.range(of: projected))
         let changed = native.replacingCharacters(in: changedCase, with: "case .`one`: return 9")
         #expect(throws: InitialFailureEvidenceError.self) {
-            try nativeScalarActionDefinitions(changed, program: program, retainingFailureSites: true)
+            try nativeScalarActionDefinitions(changed, program: program, comparisons: comparisons, retainingFailureSites: true)
         }
         let formalProjection = "case .`one`: return SwiftTLA._nativeFormalInt(1)"
         let changedField = try #require(native.range(of: formalProjection))
         let wrongField = native.replacingCharacters(in: changedField,
             with: "case .`one`: return SwiftTLA._nativeFormalInt(9)")
         #expect(throws: CompilationDiagnostic.self) {
-            try nativeScalarActionDefinitions(wrongField, program: program, retainingFailureSites: true)
+            try nativeScalarActionDefinitions(wrongField, program: program, comparisons: comparisons, retainingFailureSites: true)
         }
     }
 

@@ -759,7 +759,7 @@ private func nativePublicSendFlow(_ declarations: [DeclSyntax], state: VariableD
 
 // Interpret the scalar continuation grammar. Its reads come from the retained Swift.
 package func nativeScalarActionEvidence(_ source: String, program: CompiledProgram) throws -> Data {
-    let definitions = try nativeScalarActionDefinitions(source, program: program)
+    let definitions = try nativeScalarActionDefinitions(source, program: program, comparisons: [:])
     return Data("""
     ---- MODULE SwiftTLANativeActions ----
     \(definitions)
@@ -775,6 +775,7 @@ private func nativeBindersByLocal(_ program: CompiledProgram) -> [[UInt8]: Binde
 }
 
 func nativeScalarActionDefinitions(_ source: String, program: CompiledProgram,
+                                   comparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison],
                                    selectedActionOrdinal: Int? = nil, retainingFailureSites: Bool = false) throws -> String {
     let actions = try decodeScalarActions(source, program: program, predicate: nil)
     if let selectedActionOrdinal, !actions.indices.contains(selectedActionOrdinal) {
@@ -790,11 +791,11 @@ func nativeScalarActionDefinitions(_ source: String, program: CompiledProgram,
         if selectedActionOrdinal == index || retainingFailureSites {
             let layout = program.layout.actions[index]
             let matchedReads: [[TLAValue]]?
-            let selectedProjection = selectedActionOrdinal == index && !plan.integerProjections.isEmpty
-            if !layout.isTermination, program.requiresOrderedIntOutput(layout.id) || selectedProjection {
+            if !layout.isTermination, program.requiresOrderedIntOutput(layout.id) || !plan.integerProjections.isEmpty {
                 let captures = plan.captures.map { (local: $0.declaredLocal, plan: $0.columns) }
-                guard let matched = OrderedRHSPhysicalAction.matchedNativeAssignmentReads(captures,
-                    projections: plan.integerProjections, action: program[layout.id], program: program)
+                guard let comparison = comparisons[layout.id],
+                      let matched = OrderedRHSPhysicalAction.matchedNativeAssignmentReads(captures,
+                        projections: plan.integerProjections, action: program[layout.id], program: program, comparison: comparison)
                 else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
                 matchedReads = matched
             } else {
