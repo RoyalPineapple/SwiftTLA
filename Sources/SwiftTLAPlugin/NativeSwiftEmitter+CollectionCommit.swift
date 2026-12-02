@@ -4,7 +4,7 @@ import SwiftTLA
 extension NativeSwiftEmitter {
     /// Stage a single append or point write. Every expression that can throw runs
     /// against the original snapshot, before its collection storage is released.
-    mutating func collectionCommit(_ action: CompiledAction, configurationParameters: String) throws -> DeclSyntax? {
+    mutating func collectionCommit(_ action: CompiledAction, configurationParameters: String) throws -> (helper: DeclSyntax, target: VariableID, operation: CompiledOperation)? {
         guard action.bindings.isEmpty else { return nil }
         var pending = [action.body]
         var prefix: [String] = []
@@ -14,6 +14,7 @@ extension NativeSwiftEmitter {
         var deferredBinder: BinderID?
         var applied = false
         var empty = "", mutation = ""
+        var operation: CompiledOperation?
         var operands: [(name: String, type: String)] = []
 
         func supports(_ expression: CompiledExpression) -> Bool {
@@ -46,6 +47,7 @@ extension NativeSwiftEmitter {
         }
         func stage(_ node: CompiledExpression, at id: VariableID) throws {
             collection = id
+            operation = node.operation
             if node.operation == .tupleAppend {
                 try evaluate(node.children[1], as: "_element")
                 empty = "[]"
@@ -98,12 +100,12 @@ extension NativeSwiftEmitter {
             default: return nil
             }
         }
-        guard applied, let collection, values[collection] == nil else { return nil }
+        guard applied, let collection, let operation, values[collection] == nil else { return nil }
         let release = executionState { $0 == collection ? empty : stateValue($0) }
         let result = executionState { $0 == collection ? "_buffer" : values[$0] ?? stateValue($0) }
         let names = operands.map(\.name).joined(separator: ", ")
         let types = operands.map(\.type).joined(separator: ", ")
-        return DeclSyntax(stringLiteral: """
+        let helper = DeclSyntax(stringLiteral: """
         private static func _commit\(action.id.ordinal)(_ state: inout Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
             func prepare(_ state: Snapshot) throws -> (\(types))? {
                 \(prefix.joined(separator: "\n"))
@@ -121,5 +123,6 @@ extension NativeSwiftEmitter {
             return true
         }
         """)
+        return (helper, collection, operation)
     }
 }

@@ -251,7 +251,10 @@ package func nativeActionFailureRecordingSource(value: CompiledExpression, site:
 
 /// Check the two call boundaries of the prepare/install rule independently of the RHS renderer.
 package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, helpers: [DeclSyntax],
-    routes: [(name: String, ordinal: Int)], configurationArguments: String) throws {
+    routes: [(name: String, action: CompiledAction, target: VariableID, operation: CompiledOperation)],
+    configurationArguments: String,
+    publicFields: [(id: VariableID, label: String, field: String)],
+    hiddenSlots: [(id: VariableID, slot: String)]) throws {
     func words(_ text: String) -> [String] {
         Parser.parse(source: text).tokens(viewMode: .sourceAccurate).filter { $0.tokenKind != .endOfFile }.map(\.text)
     }
@@ -266,7 +269,7 @@ package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, helpers: [DeclSynt
     let arms = routes.map { route in
         """
         if case .\(route.name) = action {
-            guard try Self._commit\(route.ordinal)(&_execution\(configurationArguments)) else {
+            guard try Self._commit\(route.action.id.ordinal)(&_execution\(configurationArguments)) else {
                 throw GeneratedMachineError.noMatchingSuccessor
             }
             return
@@ -275,9 +278,12 @@ package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, helpers: [DeclSynt
     }
     guard tokens(entry) == words("public mutating func send(_ action: Action) throws { " +
             arms.joined(separator: "\n") + "\ntry _applySelected(action) }"),
-          routes.count == helpers.count else { throw mismatch() }
+          routes.count == helpers.count,
+          routes.allSatisfy({ $0.action.bindings.isEmpty && $0.action.body.emitsAtMostOneCandidate }) else {
+        throw mismatch()
+    }
     for (route, helper) in zip(routes, helpers) {
-        guard let method = helper.as(FunctionDeclSyntax.self), method.name.text == "_commit\(route.ordinal)",
+        guard let method = helper.as(FunctionDeclSyntax.self), method.name.text == "_commit\(route.action.id.ordinal)",
               let items = method.body?.statements.map({ $0 }), items.count == 5,
               let prepare = items[0].item.as(FunctionDeclSyntax.self), prepare.name.text == "prepare",
               tokens(prepare.signature.parameterClause) == words("(_ state: Snapshot)"),
@@ -286,6 +292,69 @@ package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, helpers: [DeclSynt
               let destination = install.signature.parameterClause.parameters.last, tokens(destination) == words("into state: inout Snapshot"),
               tokens(items[2]) == words("guard let prepared = try prepare(state) else { return false }"),
               tokens(items[3]) == words("install(prepared, into: &state)"),
-              tokens(items[4]) == words("return true") else { throw mismatch() }
+              tokens(items[4]) == words("return true"),
+              let prepared = prepare.body?.statements.last?.item.as(ReturnStmtSyntax.self)?.expression,
+              let installation = install.body?.statements.map({ $0 }), installation.count == 5,
+              tokens(installation[0]) == words("let \(prepared.trimmedDescription) = prepared")
+        else { throw mismatch() }
+
+        let empty: String
+        let update: String
+        switch route.operation {
+        case .tupleAppend:
+            empty = "[]"
+            update = "_buffer.append(_element)"
+        case .except:
+            empty = "[:]"
+            update = "if _buffer[_key] != nil { _buffer[_key] = _element }"
+        default: throw mismatch()
+        }
+        let fields = publicFields.map { ($0.id, "state.state.\($0.field)") }
+            + hiddenSlots.map { ($0.id, "state.\($0.slot)") }
+        guard let original = fields.first(where: { $0.0 == route.target })?.1 else { throw mismatch() }
+        var assigned: Set<VariableID> = []
+        var definitions: [BinderID: CompiledExpression] = [:]
+        var targetValue: CompiledExpression?
+        var pending = [route.action.body]
+        while let part = pending.popLast() {
+            switch part {
+            case .assign(let id, let value):
+                guard assigned.insert(id).inserted else { throw mismatch() }
+                if id == route.target { targetValue = value }
+            case .and(let first, let second): pending.append(contentsOf: [first, second])
+            case .define(let id, let value, let body):
+                definitions[id] = value
+                pending.append(body)
+            case .guard_, .unchanged: break
+            default: throw mismatch()
+            }
+        }
+        guard var targetValue else { throw mismatch() }
+        if case .boundValue(let binder) = targetValue.operation {
+            guard let definition = definitions[binder] else { throw mismatch() }
+            targetValue = definition
+        }
+        guard targetValue.operation == route.operation,
+              targetValue.children.first?.operation == .stateVariable(route.target)
+        else { throw mismatch() }
+        func snapshotExpression(installing: Bool) -> String {
+            func expression(_ id: VariableID, original: String) -> String {
+                if id == route.target { return installing ? "_buffer" : empty }
+                if installing && assigned.contains(id) { return "_staged\(id.ordinal)" }
+                return original
+            }
+            let state = publicFields.map { field in
+                "\(field.label): \(expression(field.id, original: "state.state." + field.field))"
+            }.joined(separator: ", ")
+            let hidden = hiddenSlots.map { field in
+                ", \(field.slot): \(expression(field.id, original: "state." + field.slot))"
+            }.joined()
+            return "Snapshot(state: State(\(state))\(hidden))"
+        }
+        guard tokens(installation[1]) == words("var _buffer = \(original)"),
+              tokens(installation[2]) == words("state = \(snapshotExpression(installing: false))"),
+              tokens(installation[3]) == words(update),
+              tokens(installation[4]) == words("state = \(snapshotExpression(installing: true))")
+        else { throw mismatch() }
     }
 }

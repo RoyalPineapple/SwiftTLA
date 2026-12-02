@@ -212,26 +212,26 @@ extension NativeSwiftEmitter {
     ) throws {
         let api = model.api
         var commitHelpers: [DeclSyntax] = []
-        var collectionActions: [(name: String, ordinal: Int)] = []
+        var collectionActions: [(name: String, action: CompiledAction, target: VariableID, operation: CompiledOperation)] = []
         for apiAction in api.actions {
             let action = program[apiAction.compiledAction]
             var candidate = self
             let mutation = try? candidate.collectionCommit(action, configurationParameters: appendedParameters)
             if let mutation {
                 self = candidate
-                commitHelpers.append(mutation)
-                declarations.append(mutation)
-                collectionActions.append((apiAction.swiftIdentifier, action.id.ordinal))
+                commitHelpers.append(mutation.helper)
+                declarations.append(mutation.helper)
+                collectionActions.append((apiAction.swiftIdentifier, action, mutation.target, mutation.operation))
             }
             declarations.append(try successorFunction(action, api: apiAction, configurationParameters: appendedParameters,
                 configurationArguments: appendedArguments, usesCollectionCommit: mutation != nil))
         }
         declarations += try dispatchDeclarations(configurationArguments: appendedArguments)
         if !api.actions.isEmpty {
-            let routes = collectionActions.map { name, ordinal in
+            let routes = collectionActions.map { route in
                 """
-                if case .\(name) = action {
-                    guard try Self._commit\(ordinal)(&_execution\(appendedArguments)) else {
+                if case .\(route.name) = action {
+                    guard try Self._commit\(route.action.id.ordinal)(&_execution\(appendedArguments)) else {
                         throw GeneratedMachineError.noMatchingSuccessor
                     }
                     return
@@ -244,7 +244,12 @@ extension NativeSwiftEmitter {
                 try _applySelected(action)
             }
             """)
-            try verifyGeneratedCommitOutput(entry, helpers: commitHelpers, routes: collectionActions, configurationArguments: appendedArguments)
+            try verifyGeneratedCommitOutput(entry, helpers: commitHelpers, routes: collectionActions,
+                configurationArguments: appendedArguments,
+                publicFields: model.api.variables.map { ($0.id, $0.argumentLabel, $0.swiftIdentifier) },
+                hiddenSlots: program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map {
+                    ($0.id, variable($0.id))
+                })
             declarations.append(entry)
         }
         if let effects = model.effectsType {

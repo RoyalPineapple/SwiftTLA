@@ -1,6 +1,10 @@
 import Foundation
 import Testing
-import SwiftTLA
+import SwiftParser
+import SwiftSyntax
+import SwiftTLACompilerSupport
+@testable import SwiftTLA
+@testable import SwiftTLANativeCompiler
 
 struct CollectionCheckingTests {
     @Test("Send preserves the first failure and rolls back an earlier collection write")
@@ -51,14 +55,49 @@ struct CollectionCheckingTests {
             #expect(outgoing.contains { $0.action == .append && $0.target.state.values == target })
         }
         var committed = try ArrayStepMachine.makeMachine()
-        let before = committed.snapshot
-        try committed.send(.append)
-        let first = committed.snapshot
-        try committed.send(.append)
+        var checking = CheckingContext(registers: try committed.initialCheckingRegisters())
+        for expected in [[1], [1, 1]] {
+            var reached: [ArrayStepMachine.Snapshot] = []
+            #expect(try committed.visitSuccessors(for: .append, checking: &checking) {
+                reached.append($0.snapshot)
+                return true
+            })
+            try committed.send(.append)
+            #expect(reached == [committed.snapshot])
+            #expect(committed.snapshot.state.values == expected)
+        }
         let full = committed.snapshot
-        #expect(before.state.values == [] && first.state.values == [1] && full.state.values == [1, 1])
+        #expect(try !committed.visitSuccessors(for: .append, checking: &checking) { _ in
+            Issue.record("A full collection should leave no successor")
+            return true
+        })
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try committed.send(.append) }
         #expect(committed.snapshot == full)
+        let compilation = try ArrayStepMachine.spec.compile()
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let model = try MacroCompilation(typeName: "ArrayStepMachine", program: program)
+        var emitter = NativeSwiftEmitter(model: model)
+        let members = try emitter.machineMembers()
+        let action = try #require(program.behavior.actions.first)
+        let field = try #require(model.api.variables.first)
+        let helper = try #require(members.first {
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_commit\(action.id.ordinal)"
+        })
+        let send = try #require(members.first {
+            $0.as(FunctionDeclSyntax.self)?.name.text == "send"
+        })
+        let routes: [(name: String, action: CompiledAction, target: VariableID, operation: CompiledOperation)] =
+            [("append", action, field.id, .tupleAppend)]
+        let fields = [(field.id, field.argumentLabel, field.swiftIdentifier)]
+        try verifyGeneratedCommitOutput(send, helpers: [helper], routes: routes, configurationArguments: "",
+            publicFields: fields, hiddenSlots: [])
+        let dropped = helper.description.replacingOccurrences(of: "_buffer.append(_element)", with: "")
+        try #require(dropped != helper.description)
+        let mutant = try #require(Parser.parse(source: dropped).statements.first?.item.as(DeclSyntax.self))
+        #expect(throws: CompilationDiagnostic.self) {
+            try verifyGeneratedCommitOutput(send, helpers: [mutant], routes: routes, configurationArguments: "",
+                publicFields: fields, hiddenSlots: [])
+        }
         let tla = try ArrayStepMachine.render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
