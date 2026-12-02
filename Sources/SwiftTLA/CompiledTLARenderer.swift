@@ -1835,6 +1835,18 @@ struct CompiledTLARenderer {
     }
 
     func state(_ expression: CompiledExpression, stateNames: [VariableID: String] = [:]) throws -> String {
+        var operand = expression
+        while operand.operation == .convert { operand = operand.children[0] }
+        switch operand.operation {
+        case .value(.integer(let value)) where configuredInt64 != nil: return ConfiguredInt64.literal(value)
+        case .value(let value): return try literal(value)
+        case .stateVariable(let variable): return try stateNames[variable] ?? variableName(variable)
+        case .boundValue(let binder): return try binderName(binder)
+        default: return try compositeState(operand, stateNames: stateNames)
+        }
+    }
+
+    private func compositeState(_ expression: CompiledExpression, stateNames: [VariableID: String]) throws -> String {
         var tasks = [StateRenderingTask.expression(expression)]
         var parts: [String] = []
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
@@ -1969,12 +1981,9 @@ struct CompiledTLARenderer {
                     tasks.append(.expression(value))
                 case .nextState, .stutteringStep:
                     try schedule(expression.operation, expression.children)
-                case .value(.integer(let value)) where configuredInt64 != nil:
-                    parts.append(ConfiguredInt64.literal(value))
-                case .value(let value): parts.append(try literal(value))
+                case .value, .stateVariable, .boundValue:
+                    parts.append(try state(expression, stateNames: stateNames))
                 case .integerSet: parts.append("Int")
-                case .stateVariable(let variable): parts.append(try stateNames[variable] ?? variableName(variable))
-                case .boundValue(let binder): parts.append(try binderName(binder))
                 case .checkingRegister(let id): parts.append("TLCGet(\(id.ordinal))")
                 case .checkingLevel: parts.append("TLCGet(\"level\")")
                 case .checkingDiameter: parts.append("TLCGet(\"stats\").diameter")
