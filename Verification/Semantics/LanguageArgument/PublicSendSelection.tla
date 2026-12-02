@@ -1,7 +1,7 @@
 ------------------------ MODULE PublicSendSelection ------------------------
-EXTENDS TLAPS, SequenceTheorems
+EXTENDS NativePublicSendFlowRule
 LOCAL INSTANCE NaturalsInduction
-LOCAL Flow == INSTANCE NativePublicSendFlowRule
+
 
 Targets(xs) == Range(xs)
 Prefix(xs,n) == {xs[i] : i \in 1..n}
@@ -63,7 +63,7 @@ PROOF
 \* history has one row per candidate, including repeats. emitted is the Swift
 \* snapshot array after contains/append. selection is the recorder after visit.
 DeliverySteps(xs,history) ==
-    /\ history[0].emitted=<<>> /\ history[0].selection=None
+    /\ history[0].emitted = <<>> /\ history[0].selection=None
     /\ \A i \in 1..Len(xs) :
           LET prev == history[i-1]
               fresh == xs[i] \notin Targets(prev.emitted)
@@ -154,12 +154,12 @@ ReturnedVisits(run) == run.history[Len(run.candidates)].emitted
 
 DecodedInvocation(run,before,errors,reply,View(_)) ==
     LET plan == run.plan
-    IN /\ Flow!DecodedSendOperands(plan,run.action)
+    IN /\ DecodedSendOperands(plan,run.action)
        /\ plan.errors[plan.selectorGuards[1].error]="noMatchingSuccessor"
        /\ plan.errors[plan.selectorGuards[2].error]="ambiguousAction"
        /\ errors \in Seq(Targets(errors)) /\ <<>> \notin Targets(errors)
        /\ View(run.prior)=before
-       /\ reply=ObserveReply(Flow!DecodedPublicSend(plan,run.prior,run.action,ReturnedVisits(run),errors),View)
+       /\ reply=ObserveReply(DecodedPublicSend(plan,run.prior,run.action,ReturnedVisits(run),errors),View)
 
 THEOREM TheDecodedCallSelectsFromTheDeliveredCallbacks ==
     ASSUME NEW run, NEW before, NEW errors, NEW reply, NEW View(_),
@@ -170,13 +170,13 @@ PROOF
 <1>. DEFINE plan == run.plan
             q == ReturnedVisits(run)
             selection == run.history[Len(run.candidates)].selection
-            out == Flow!PublicSendOutcome(plan,run.prior,run.action,q,errors)
+            out == PublicSendOutcome(plan,run.prior,run.action,q,errors)
 <1>visits. /\ q \in Seq(Targets(run.candidates)) /\ CallbackChoice(q)=selection
     BY ONLY (run.candidates \in Seq(Targets(run.candidates))),DeliverySteps(run.candidates,run.history),
             EachFirstSnapshotReachesSendOnce,IsaM("blast") DEF q,selection,ReturnedVisits
-<1>decoded. Flow!DecodedPublicSend(plan,run.prior,run.action,q,errors)=out
+<1>decoded. DecodedPublicSend(plan,run.prior,run.action,q,errors)=out
     BY ONLY DecodedInvocation(run,before,errors,reply,View),<1>visits,
-            Flow!DecodedSendUsesTheFirstErrorOrCommitsExactlyOneCallback,IsaM("blast")
+            DecodedSendUsesTheFirstErrorOrCommitsExactlyOneCallback,IsaM("blast")
        DEF DecodedInvocation,plan,out,q
 <1>observed. /\ reply=ObserveReply(out,View) /\ View(run.prior)=before
              /\ plan.errors[plan.selectorGuards[1].error]="noMatchingSuccessor"
@@ -185,13 +185,13 @@ PROOF
 <1>length. Len(errors) \in Nat
     BY ONLY DecodedInvocation(run,before,errors,reply,View),LenProperties,SMT DEF DecodedInvocation
 <1>failed. CASE Len(errors)#0
-    BY ONLY <1>failed,<1>observed,<1>length,SMT DEF out,Flow!PublicSendOutcome,ObserveReply,Reply
+    BY ONLY <1>failed,<1>observed,<1>length,SMT DEF out,PublicSendOutcome,ObserveReply,Reply
 <1>empty. CASE Len(errors)=0 /\ Len(q)=0
-    BY ONLY <1>empty,<1>observed,<1>visits,SMT DEF out,Flow!PublicSendOutcome,ObserveReply,Reply,CallbackChoice,MapSelection,None
+    BY ONLY <1>empty,<1>observed,<1>visits,SMT DEF out,PublicSendOutcome,ObserveReply,Reply,CallbackChoice,MapSelection,None
 <1>one. CASE Len(errors)=0 /\ Len(q)=1
-    BY ONLY <1>one,<1>observed,<1>visits,SMT DEF out,Flow!PublicSendOutcome,ObserveReply,Reply,CallbackChoice,MapSelection,One
+    BY ONLY <1>one,<1>observed,<1>visits,SMT DEF out,PublicSendOutcome,ObserveReply,Reply,CallbackChoice,MapSelection,One
 <1>many. CASE Len(errors)=0 /\ Len(q)#0 /\ Len(q)#1
-    BY ONLY <1>many,<1>observed,<1>visits,SMT DEF out,Flow!PublicSendOutcome,ObserveReply,Reply,CallbackChoice,MapSelection,Many
+    BY ONLY <1>many,<1>observed,<1>visits,SMT DEF out,PublicSendOutcome,ObserveReply,Reply,CallbackChoice,MapSelection,Many
 <1>. QED BY ONLY <1>failed,<1>empty,<1>one,<1>many,PTL
 
 AuthoredTargets(xs) == {xs[i].state : i \in DOMAIN xs}
