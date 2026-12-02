@@ -841,21 +841,90 @@ enum AuthoredCopySyntax {
         return (selection.algorithm, authored.fields, authored.steps)
     }
 
-    private static func authoredSteps(_ selection: Selection) throws
-        -> (fields: Set<String>, steps: [AlgorithmStepModel], literalInitials: [(name: String, value: TLAValue)]?) {
+    private static func authoredSteps(_ selection: Selection, numericArithmetic: Bool = false) throws
+        -> (fields: Set<String>, steps: [AlgorithmStepModel], literalInitials: [(name: String, value: TLAValue)]?,
+            nominalOccurrences: [TLAValue]) {
         var roots = selection.capturedRoots
         var steps: [AlgorithmStepModel] = []
         var literalInitials: [(name: String, value: TLAValue)]? = roots.isEmpty ? [] : nil
         var labels: [Label: String] = [:]
         var enumNames: Set<String> = []
+        let tables = numericArithmetic ? try SourceDeclarationTypes.metadata(in: selection.members).enums : []
+        let integerEnums = Dictionary(uniqueKeysWithValues: tables.filter { table in
+            !table.cases.isEmpty && table.cases.allSatisfy {
+                if case .int = $0.value { return true }
+                return false
+            }
+        }.map { ($0.typeName, $0) })
+        var nominalRoots: [String: String] = [:]
+        var nominalOccurrences: [TLAValue] = []
+
+        func enumCase(_ expression: ExprSyntax) -> (owner: String, member: String, raw: Int)? {
+            guard let access = expression.as(MemberAccessExprSyntax.self), access.declName.argumentNames == nil,
+                  let owner = reference(access.base), let table = integerEnums[owner],
+                  let entry = table.cases.first(where: { $0.name == name(access.declName.baseName) }),
+                  case .int(let raw) = entry.value else { return nil }
+            return (owner, entry.name, raw)
+        }
+
+        func record(_ kind: String, syntax: ExprSyntax, root: String, owner: String, member: String) {
+            guard let table = integerEnums[owner] else { return }
+            nominalOccurrences.append(.tuple([
+                .int(steps.count + 1), .int(syntax.positionAfterSkippingLeadingTrivia.utf8Offset),
+                .string(kind), .string(root), .string(owner), .string(member),
+                .tuple(table.cases.map { .tuple([.string($0.name), $0.value]) }),
+            ]))
+        }
+
+        // A bare Expr<Int> must denote the built-ins for this spelling.
+        let shadowsIntegerProjection = selection.members.contains { member in
+            let identifier = member.decl.as(TypeAliasDeclSyntax.self)?.name
+                ?? member.decl.as(StructDeclSyntax.self)?.name
+                ?? member.decl.as(EnumDeclSyntax.self)?.name
+                ?? member.decl.as(ClassDeclSyntax.self)?.name
+            return identifier.map { ["Expr", "Int"].contains(name($0)) } ?? false
+        }
+
+        func assignment(_ root: String, _ expression: ExprSyntax) throws -> StateExpr {
+            if let literal = enumCase(expression) {
+                guard nominalRoots[root] == literal.owner else { throw unsupported }
+                record("literal", syntax: expression, root: root, owner: literal.owner, member: literal.member)
+                return .int(literal.raw)
+            }
+            return try controlExpression(expression, roots: roots, projectedRead: { syntax in
+                guard let call = syntax.as(FunctionCallExprSyntax.self),
+                      let generic = call.calledExpression.as(GenericSpecializationExprSyntax.self),
+                      reference(generic.expression) == "Expr",
+                      generic.genericArgumentClause.arguments.count == 1,
+                      generic.genericArgumentClause.arguments.first?.argument.trimmedDescription == "Int"
+                else { return nil }
+                guard !shadowsIntegerProjection, roots["Expr"] == nil, roots["Int"] == nil,
+                      call.arguments.count == 1, let argument = call.arguments.first,
+                      argument.label == nil, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+                      let access = argument.expression.as(MemberAccessExprSyntax.self),
+                      access.declName.argumentNames == nil, name(access.declName.baseName) == "stateExpr",
+                      let binding = reference(access.base), let inputRoot = roots[binding],
+                      let owner = nominalRoots[inputRoot]
+                else { throw unsupported }
+                record("projectInt", syntax: syntax, root: inputRoot, owner: owner, member: "")
+                return .variable(inputRoot)
+            })
+        }
 
         func resolve(_ expression: ExprSyntax?) throws -> String {
             guard let key = labelReference(expression) else {
                 throw UnsupportedControlSyntax(reason: "The proof requires a model-local String enum case reference for each label.")
             }
             if enumNames.insert(key.enumName).inserted {
-                for (item, raw) in try enumBindings(in: selection.members, named: [key.enumName]) {
-                    labels[item] = raw ?? item.caseName
+                if let table = tables.first(where: { $0.typeName == key.enumName }) {
+                    for entry in table.cases {
+                        guard case .string(let label) = entry.value else { throw unsupported }
+                        labels[.init(enumName: table.typeName, caseName: entry.name)] = label
+                    }
+                } else {
+                    for (item, raw) in try enumBindings(in: selection.members, named: [key.enumName]) {
+                        labels[item] = raw ?? item.caseName
+                    }
                 }
             }
             guard let label = labels[key] else {
@@ -868,6 +937,10 @@ enum AuthoredCopySyntax {
             if steps.isEmpty, let declaration = try scopedRootDeclaration(item, in: selection.scope) {
                 let root = declaration.explicit ?? declaration.binding
                 guard roots.updateValue(root, forKey: declaration.binding) == nil else { throw unsupported }
+                if declaration.initializer.label?.text == "initial",
+                   let literal = enumCase(declaration.initializer.expression) {
+                    nominalRoots[root] = literal.owner
+                }
                 if let value = scalarLiteralInitializer(declaration.initializer) {
                     literalInitials?.append((root, value))
                 } else {
@@ -892,7 +965,8 @@ enum AuthoredCopySyntax {
             guard body.signature == nil else { throw unsupported }
             let extra = call.arguments.dropFirst()
             let loop: StateExpr?
-            var statements = try controlStatements(body.statements, roots: roots, resolve: resolve)
+            var statements = try controlStatements(body.statements, roots: roots, resolve: resolve,
+                assignment: numericArithmetic ? assignment : nil)
             if kind == "While", extra.count == 1, let predicate = extra.first, predicate.label == nil {
                 loop = try controlExpression(predicate.expression, roots: roots)
             } else if kind == "Do", extra.count <= 1, extra.allSatisfy({ $0.label?.text == "when" }) {
@@ -909,7 +983,7 @@ enum AuthoredCopySyntax {
         guard fields.count == roots.count, !steps.isEmpty, Set(steps.map(\.label)).count == steps.count else {
             throw UnsupportedControlSyntax(reason: "Expected distinct roots and a nonempty sequence of distinct control labels.")
         }
-        return (fields, steps, literalInitials)
+        return (fields, steps, literalInitials, nominalOccurrences)
     }
 
     private static func boundArithmeticView(
@@ -1111,11 +1185,11 @@ enum AuthoredCopySyntax {
 
     static func arithmeticProofInput(
         _ selection: Selection, spec: TLASpec, renderedModule: String, sourceAction: String?,
-        sequential: SequentialControlEvidence?
+        sequential: SequentialControlEvidence?, moduleSuffix: String = ""
     ) throws -> ArithmeticProofInput {
-        let authored = try authoredSteps(selection)
+        let authored = try authoredSteps(selection, numericArithmetic: true)
         guard spec.sourceAlgorithms.count == 1, let built = spec.sourceAlgorithms.first?.model,
-              built.name.utf8.elementsEqual(selection.algorithm.utf8) else { throw unsupported }
+              built.name.utf8.elementsEqual(selection.algorithm.utf8) else { throw UnsupportedControlSyntax(reason: "Arithmetic source registration differs: \(selection.algorithm), \(spec.sourceAlgorithms.map { $0.model.name })") }
         let actual = built.components.compactMap { component -> AlgorithmStepModel? in
             guard case .step(let step) = component else { return nil }
             return step
@@ -1125,12 +1199,12 @@ enum AuthoredCopySyntax {
               zip(actual, authored.steps).allSatisfy({
                   $0.0.label.name.utf8.elementsEqual($0.1.label.name.utf8)
                       && $0.0.loopCondition == nil && $0.1.loopCondition == nil
-              }) else { throw unsupported }
+              }) else { throw UnsupportedControlSyntax(reason: "Arithmetic source control labels and conditions did not match") }
         let matching = labels.indices.filter { index in
             if let sourceAction { return labels[index].utf8.elementsEqual(sourceAction.utf8) }
             return labels.count == 1
         }
-        guard matching.count == 1, let ordinal = matching.first else { throw unsupported }
+        guard matching.count == 1, let ordinal = matching.first else { throw UnsupportedControlSyntax(reason: "Arithmetic source selected authored action did not match") }
         let step = authored.steps[ordinal]
         let action = actual[ordinal]
         let fields = built.components.compactMap { component -> String? in
@@ -1138,15 +1212,19 @@ enum AuthoredCopySyntax {
             return declaration.root
         }
         guard fields.count == authored.fields.count, Set(fields) == authored.fields,
-              action.statements.count == step.statements.count else { throw unsupported }
+              action.statements.count == step.statements.count else { throw UnsupportedControlSyntax(reason: "Arithmetic source source roots/assignment count did not match") }
         var aliases: ArithmeticLiteralAliases = [:]
         let rows = try zip(step.statements, action.statements).map { source, returned in
-            guard case .set(.root(let target), let sourceValue) = source else { throw unsupported }
-            return try arithmeticRow(target: target, authored: sourceValue, returned: returned,
-                                     fields: authored.fields, aliases: &aliases)
+            guard case .set(.root(let target), let sourceValue) = source else { throw UnsupportedControlSyntax(reason: "Arithmetic source assignment kind did not match") }
+            do {
+                return try arithmeticRow(target: target, authored: sourceValue, returned: returned,
+                                         fields: authored.fields, aliases: &aliases)
+            } catch {
+                throw UnsupportedControlSyntax(reason: "Arithmetic row \(target) differs: source \(sourceValue), builder \(returned), \(error)")
+            }
         }
         let suffix = labels.count == 1 ? "" : "\(renderedModule)Action\(ordinal + 1)"
-        let moduleName = "SwiftTLAArithmeticAssignmentSource" + suffix
+        let moduleName = "SwiftTLAArithmeticAssignmentSource" + suffix + moduleSuffix
         let entries = TLAValue.tuple(labels.map { .tuple([.string($0)]) })
         let routeDeclaration = suffix.isEmpty ? "" : #"""
 
@@ -1162,13 +1240,21 @@ enum AuthoredCopySyntax {
         """#
         var scheduledDeclaration = ""
         if let sequential, let scheduled = sequential.compilerScheduledSteps {
-            let witness = try scheduledDefinitions(scheduled, lowered: sequential.lowered,
-                label: labels[ordinal], ordinal: ordinal, authored: step.statements)
+            let witness: (definitions: TLAValue, incoming: TLAValue)
+            do {
+                witness = try scheduledDefinitions(scheduled, lowered: sequential.lowered,
+                    label: labels[ordinal], ordinal: ordinal, authored: step.statements)
+            } catch {
+                throw UnsupportedControlSyntax(reason: "Scheduled row witness for \(labels[ordinal]) failed: \(error)")
+            }
             scheduledDeclaration = """
 
             MasterScheduledDefinitions == \(witness.definitions)
             MasterScheduledIncomingNames == \(witness.incoming)
             """
+        }
+        if !authored.nominalOccurrences.isEmpty {
+            scheduledDeclaration += "\nMasterAuthoredNominalOccurrences == \(TLAValue.tuple(authored.nominalOccurrences))\n"
         }
         let module = try arithmeticSourceModule(name: moduleName, fields: authored.fields, rows: rows, aliases: aliases,
                                                 routeDeclaration: routeDeclaration + scheduledDeclaration)
@@ -1315,7 +1401,40 @@ enum AuthoredCopySyntax {
         let originColumn = conditional == nil ? "MasterRetainedOrigins" : prefix + "SourceOccurrenceOrigins"
         let authoredBindings = conditional.map { "\($0.prefix)AuthoredRHSBindsTheReturnedSourceOccurrences" }
             ?? "ActualAuthoredRHSBindsTheReturnedSourceOccurrences"
-        let emittedColumns = conditional != nil ? #"""
+        let rowColumns = conditional == nil ? #"""
+        \#(prefix)EmittedRow(index) ==
+            [count |-> \#(prefix)NodeCounts[index], height |-> 1,
+             indices |-> <<\#(prefix)NodeCounts[index]>>, origins |-> \#(originColumn)[index],
+             nodes |-> \#(prefix)Nodes(index)]
+        \#(prefix)AssignmentRow(index) ==
+            [target |-> \#(prefix)Targets[index], view |-> MasterAuthoredViews[index],
+             inverse |-> MasterRetainedInverses[index], fallback |-> \#(formalFallback),
+             emitted |-> \#(prefix)EmittedRow(index)]
+        \#(prefix)Rows == [index \in DOMAIN \#(prefix)NodeCounts |-> \#(prefix)AssignmentRow(index)]
+        """# : #"""
+        \#(prefix)Rows == [index \in DOMAIN \#(prefix)NodeCounts |->
+            [target |-> \#(prefix)Targets[index], view |-> MasterAuthoredViews[index],
+             inverse |-> MasterRetainedInverses[index], fallback |-> \#(formalFallback),
+             emitted |-> [count |-> \#(prefix)NodeCounts[index], height |-> 1,
+                          indices |-> <<\#(prefix)NodeCounts[index]>>, origins |-> \#(originColumn)[index],
+                          nodes |-> \#(prefix)Nodes(index)]]]
+        """#
+        let rowColumnDefinitions = conditional == nil ? ", " + prefix + "AssignmentRow, " + prefix + "EmittedRow" : ""
+        let rowProjection = conditional == nil ? #"""
+            <2>. TAKE index \in DOMAIN \#(prefix)NodeCounts
+            <2>record. \#(prefix)Rows[index] = \#(prefix)AssignmentRow(index)
+                BY ONLY (index \in DOMAIN \#(prefix)NodeCounts), SMT DEF \#(prefix)Rows
+            <2>target. \#(prefix)AssignmentRow(index).target = \#(prefix)Targets[index]
+                BY ONLY DEF \#(prefix)AssignmentRow
+            <2>emit. \#(prefix)AssignmentRow(index).emitted = \#(prefix)EmittedRow(index)
+                BY ONLY DEF \#(prefix)AssignmentRow
+            <2>count. \#(prefix)EmittedRow(index).count = \#(prefix)NodeCounts[index]
+                BY ONLY DEF \#(prefix)EmittedRow
+            <2>nodes. \#(prefix)EmittedRow(index).nodes = \#(prefix)Nodes(index)
+                BY ONLY DEF \#(prefix)EmittedRow
+            <2>. QED BY ONLY <2>record,<2>target,<2>emit,<2>count,<2>nodes,SMT
+        """# : #"    BY ONLY SMT DEF \#(prefix)Rows"#
+        let emittedColumns = #"""
         THEOREM \#(prefix)RowsProjectEmittedColumns ==
             /\ DOMAIN \#(prefix)Rows = DOMAIN \#(prefix)NodeCounts
             /\ \A index \in DOMAIN \#(prefix)NodeCounts :
@@ -1329,9 +1448,9 @@ enum AuthoredCopySyntax {
             /\ \#(prefix)Rows[index].target = \#(prefix)Targets[index]
             /\ \#(prefix)Rows[index].emitted.count = \#(prefix)NodeCounts[index]
             /\ \#(prefix)Rows[index].emitted.nodes = \#(prefix)Nodes(index)
-            BY ONLY SMT DEF \#(prefix)Rows
+        \#(rowProjection)
         <1>. QED BY ONLY <1>domain, <1>records
-        """# + "\n\n" : ""
+        """# + "\n\n"
         let inventoryProjection: String
         if projectingSharedPrefix {
             let expandedAliases = Dictionary(uniqueKeysWithValues: aliases.map { value, names in
@@ -1453,12 +1572,7 @@ enum AuthoredCopySyntax {
              payload |-> IF \#(prefix)NodeKinds[index][node] = "read"
                          THEN \#(prefix)NodeReadKeys[index][node] ELSE \#(prefix)NodeLiterals[index][node],
              left |-> \#(prefix)NodeLeft[index][node], right |-> \#(prefix)NodeRight[index][node]]]
-        \#(prefix)Rows == [index \in DOMAIN \#(prefix)NodeCounts |->
-            [target |-> \#(prefix)Targets[index], view |-> MasterAuthoredViews[index],
-             inverse |-> MasterRetainedInverses[index], fallback |-> \#(formalFallback),
-             emitted |-> [count |-> \#(prefix)NodeCounts[index], height |-> 1,
-                          indices |-> <<\#(prefix)NodeCounts[index]>>, origins |-> \#(originColumn)[index],
-                          nodes |-> \#(prefix)Nodes(index)]]]
+        \#(rowColumns)
         \#(arithmetic)
         LOCAL THEOREM MasterRetainedRowsProjectTheirViews ==
             \A row \in DOMAIN \#(prefix)NodeCounts : MasterRetainedRows[row].view = MasterRetainedViews[row]
@@ -1563,7 +1677,7 @@ enum AuthoredCopySyntax {
                 [target |-> \#(prefix)Targets[i], view |-> view, inverse |-> inverse,
                  fallback |-> \#(formalFallback), emitted |-> [count |-> count, height |-> 1, indices |-> <<count>>,
                                                   origins |-> origins, nodes |-> nodes]]
-                BY ONLY <2>index, <2>authored, SMT DEF row, \#(prefix)Rows, count, origins, inverse, nodes
+                BY ONLY <2>index, <2>authored, SMT DEF row, \#(prefix)Rows\#(rowColumnDefinitions), count, origins, inverse, nodes
             <2>sourceDomain. /\ DOMAIN view.kinds = 1..count /\ view.root = 1
                 BY ONLY <2>authored DEF \#(rule)!CompilerOccurrenceTree
             <2>projection. /\ row.target = \#(prefix)Targets[i] /\ row.fallback = \#(formalFallback)
@@ -1920,7 +2034,8 @@ enum AuthoredCopySyntax {
     }
 
     private static func controlStatements(_ statements: CodeBlockItemListSyntax, roots: [String: String],
-                                          resolve: (ExprSyntax?) throws -> String) throws -> [AlgorithmStatementModel] {
+                                          resolve: (ExprSyntax?) throws -> String,
+                                          assignment: ((String, ExprSyntax) throws -> StateExpr)? = nil) throws -> [AlgorithmStatementModel] {
         try statements.map { item in
             let error = UnsupportedControlSyntax(reason: "Unsupported control statement: \(item.trimmedDescription)")
             guard let call = item.item.as(FunctionCallExprSyntax.self), let kind = reference(call.calledExpression) else {
@@ -1935,8 +2050,8 @@ enum AuthoredCopySyntax {
                       call.additionalTrailingClosures.allSatisfy({ $0.label.text == "else" }) else { throw error }
                 let noClosure = call.additionalTrailingClosures.first?.closure ?? extra.first?.expression.as(ClosureExprSyntax.self)
                 guard (extra.isEmpty || noClosure != nil), noClosure?.signature == nil else { throw error }
-                let yes = try controlStatements(body.statements, roots: roots, resolve: resolve)
-                let no = try noClosure.map { try controlStatements($0.statements, roots: roots, resolve: resolve) } ?? []
+                let yes = try controlStatements(body.statements, roots: roots, resolve: resolve, assignment: assignment)
+                let no = try noClosure.map { try controlStatements($0.statements, roots: roots, resolve: resolve, assignment: assignment) } ?? []
                 return .ifElse(try controlExpression(predicate.expression, roots: roots), yes, no)
             }
             if kind == "Either" {
@@ -1944,8 +2059,8 @@ enum AuthoredCopySyntax {
                       call.additionalTrailingClosures.count == 1,
                       let other = call.additionalTrailingClosures.first,
                       other.label.text == "or", other.closure.signature == nil else { throw error }
-                return try .either(controlStatements(first.statements, roots: roots, resolve: resolve),
-                                   controlStatements(other.closure.statements, roots: roots, resolve: resolve))
+                return try .either(controlStatements(first.statements, roots: roots, resolve: resolve, assignment: assignment),
+                                   controlStatements(other.closure.statements, roots: roots, resolve: resolve, assignment: assignment))
             }
             guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { throw error }
             switch kind {
@@ -1959,7 +2074,7 @@ enum AuthoredCopySyntax {
                 guard call.arguments.count == 2, let target = call.arguments.first, target.label == nil,
                       let binding = reference(target.expression), let root = roots[binding],
                       let value = call.arguments.last, value.label?.text == "to" else { throw error }
-                return .set(target: .root(root), value: try controlExpression(value.expression, roots: roots))
+                return .set(target: .root(root), value: try assignment?(root, value.expression) ?? controlExpression(value.expression, roots: roots))
             default: throw error
             }
         }
@@ -2001,8 +2116,10 @@ enum AuthoredCopySyntax {
         }
     }
 
-    private static func controlExpression(_ expression: ExprSyntax, roots: [String: String]) throws -> StateExpr {
+    private static func controlExpression(_ expression: ExprSyntax, roots: [String: String],
+                                          projectedRead: ((ExprSyntax) throws -> StateExpr?)? = nil) throws -> StateExpr {
         let error = UnsupportedControlSyntax(reason: "Unsupported scalar control expression: \(expression.trimmedDescription)")
+        if let projected = try projectedRead?(expression) { return projected }
         if let binding = reference(expression), let root = roots[binding] { return .variable(root) }
         if let member = expression.as(MemberAccessExprSyntax.self), name(member.declName.baseName) == "expr",
            let binding = reference(member.base), let root = roots[binding] { return .variable(root) }
@@ -2024,10 +2141,10 @@ enum AuthoredCopySyntax {
         }
         if let group = expression.as(TupleExprSyntax.self), group.elements.count == 1,
            let part = group.elements.first, part.label == nil {
-            return try controlExpression(part.expression, roots: roots)
+            return try controlExpression(part.expression, roots: roots, projectedRead: projectedRead)
         }
         if let prefix = expression.as(PrefixOperatorExprSyntax.self), prefix.operator.text == "!" {
-            return .not(try controlExpression(prefix.expression, roots: roots))
+            return .not(try controlExpression(prefix.expression, roots: roots, projectedRead: projectedRead))
         }
         let elements: [ExprSyntax]
         if let sequence = expression.as(SequenceExprSyntax.self) { elements = Array(sequence.elements) }
@@ -2038,17 +2155,17 @@ enum AuthoredCopySyntax {
            stride(from: 1, to: elements.count, by: 2).allSatisfy({
                elements[$0].as(BinaryOperatorExprSyntax.self)?.operator.text == "+"
            }) {
-            var value = try controlExpression(elements[0], roots: roots)
+            var value = try controlExpression(elements[0], roots: roots, projectedRead: projectedRead)
             for index in stride(from: 2, to: elements.count, by: 2) {
-                value = .add(value, try controlExpression(elements[index], roots: roots))
+                value = .add(value, try controlExpression(elements[index], roots: roots, projectedRead: projectedRead))
             }
             return value
         }
         guard elements.count == 3, let operation = elements[1].as(BinaryOperatorExprSyntax.self)?.operator.text else {
             throw error
         }
-        let lhs = try controlExpression(elements[0], roots: roots)
-        let rhs = try controlExpression(elements[2], roots: roots)
+        let lhs = try controlExpression(elements[0], roots: roots, projectedRead: projectedRead)
+        let rhs = try controlExpression(elements[2], roots: roots, projectedRead: projectedRead)
         switch operation {
         case "==": return .equal(lhs, rhs)
         case "!=": return .notEqual(lhs, rhs)

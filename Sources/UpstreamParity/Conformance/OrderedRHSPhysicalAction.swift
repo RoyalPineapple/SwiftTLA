@@ -219,15 +219,31 @@ enum OrderedRHSPhysicalAction {
 
     static func overflowProbes(in rendered: RenderedModule, actionOrdinal: Int, paths: [[Capture]],
                                requiringNamedBefore: Bool) -> (sites: [OverflowProbe], aggregate: String?)? {
+        overflowProbes(inModule: rendered.renderedModuleSource,
+            failureDeclarations: rendered.evaluationFailureDeclarations, actionOrdinal: actionOrdinal,
+            paths: paths, requiringNamedBefore: requiringNamedBefore)
+    }
+
+    static func overflowProbes(inModule module: String, failureDeclarations: [String], actionOrdinal: Int,
+                               paths: [[Capture]], requiringNamedBefore: Bool)
+        -> (sites: [OverflowProbe], aggregate: String?)? {
         let owners = paths.enumerated().map { arm, captures in
             OverflowPath(owner: .arm(arm), captures: captures, firstOwnedIndex: 0)
         }
-        return overflowProbes(in: rendered, actionOrdinal: actionOrdinal, probing: owners,
-                              requiringNamedBefore: requiringNamedBefore)
+        return overflowProbes(inModule: module, failureDeclarations: failureDeclarations,
+            actionOrdinal: actionOrdinal, probing: owners, requiringNamedBefore: requiringNamedBefore)
     }
 
     private static func overflowProbes(in rendered: RenderedModule, actionOrdinal: Int, probing paths: [OverflowPath],
                                        requiringNamedBefore: Bool) -> (sites: [OverflowProbe], aggregate: String?)? {
+        overflowProbes(inModule: rendered.renderedModuleSource,
+            failureDeclarations: rendered.evaluationFailureDeclarations, actionOrdinal: actionOrdinal,
+            probing: paths, requiringNamedBefore: requiringNamedBefore)
+    }
+
+    private static func overflowProbes(inModule module: String, failureDeclarations: [String], actionOrdinal: Int,
+                                       probing paths: [OverflowPath], requiringNamedBefore: Bool)
+        -> (sites: [OverflowProbe], aggregate: String?)? {
         let locations = paths.flatMap { path in
             path.captures.indices.dropFirst(path.firstOwnedIndex).flatMap { index in
                 path.captures[index].additionNodes.map { (path: path, row: index + 1, node: $0) }
@@ -238,8 +254,7 @@ enum OrderedRHSPhysicalAction {
         let emittedRoles = requiringNamedBefore ? roles : Array(roles.dropLast())
         let aggregate = "__SwiftTLAAnyEvaluationFailure" + ordinal
         let actionStems = roles.map { $0 + ordinal } + [aggregate]
-        let generated = Set(rendered.evaluationFailureDeclarations)
-        let module = rendered.renderedModuleSource
+        let generated = Set(failureDeclarations)
         let declarations = module.split(separator: "\n").compactMap { line -> Declaration? in
             let text = String(line)
             guard generated.contains(text), let declaration = Declaration(text),

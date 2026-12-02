@@ -2,6 +2,10 @@ import Foundation
 import SwiftTLA
 
 package enum OrderedRHSCFGProof {
+    static func fairnessSuffix(_ conjuncts: [String]) -> String {
+        conjuncts.map { " /\\ (\($0))" }.joined()
+    }
+
     package static func render(
         for rendered: RenderedSpecification, catalog: StraightLineRenderedActionCheck.FiniteActionCatalog,
         actionProofModule: String
@@ -36,7 +40,7 @@ package enum OrderedRHSCFGProof {
         RHSConfiguredCatalogSteps == \E label : SwiftTLAOrderedRHSEmittedLabeled(label)
         RHSConfiguredCatalogStuttering ==
             RHSConfiguredCatalogSteps \/ SwiftTLAOrderedRHSActualFrameAfter = SwiftTLAOrderedRHSActualFrameBefore
-        RHSConfiguredCatalogBehavior == Init /\ [][RHSConfiguredCatalogSteps]_vars
+        RHSConfiguredCatalogBehavior == Init /\ [][RHSConfiguredCatalogSteps]_vars\#(fairnessSuffix(catalog.fairnessConjuncts))
 
         THEOREM ConfiguredArithmeticUsesTheCompleteLabeledActionCatalog ==
             /\ LocalOrderedRHSActualCFG = LocalOrderedRHSExpectedCFG
@@ -70,7 +74,8 @@ package enum OrderedRHSCFGProof {
 
     /// Uses the same emitted CFG grammar and caller-byte proof as the single-action case.
     static func renderCatalog(
-        for rendered: RenderedSpecification, catalogModule: String, prefix: String, counter: String,
+        for rendered: RenderedSpecification, catalog: StraightLineRenderedActionCheck.FiniteActionCatalog,
+        catalogModule: String, prefix: String, counter: String,
         actions: [(instance: String, failureOperator: String?)]
     ) -> (name: String, bytes: Data)? {
         guard let selection = normalSelection(for: rendered), let last = actions.last else { return nil }
@@ -145,7 +150,7 @@ package enum OrderedRHSCFGProof {
         \#(selection.proof)
 
         \#(prefix)ConfiguredSteps == \E label : \#(prefix)EmittedLabeled(label)
-        \#(prefix)ConfiguredBehavior == Init /\ [][\#(prefix)ConfiguredSteps]_vars
+        \#(prefix)ConfiguredBehavior == Init /\ [][\#(prefix)ConfiguredSteps]_vars\#(fairnessSuffix(catalog.fairnessConjuncts))
         \#(prefix)SelectedEvaluationCheck == \#(checking)
         \#(prefix)ConfiguredContinuations ==
             \#(continuations)
@@ -304,25 +309,23 @@ package enum OrderedRHSCFGProof {
     }
 
     static func normalSelection(cfg: String, intrinsicInvariants: Set<String>) -> (checking: String, proof: String)? {
-        let lines = cfg.split(separator: "\n")
-        let invariant = "INVARIANT __SwiftTLAEvaluationOK"
-        guard lines.count == 3, lines[0] == "SPECIFICATION Spec", lines[1] == "CHECK_DEADLOCK TRUE",
-              lines[2].hasPrefix(invariant), lines[2].dropFirst(invariant.count).allSatisfy({ $0 == "_" }),
-              cfg.utf8.elementsEqual((lines.joined(separator: "\n") + "\n").utf8) else { return nil }
-        let checking = lines[2].dropFirst("INVARIANT ".count)
-        guard intrinsicInvariants == [String(checking)] else { return nil }
-        return (String(checking), selectionProof(cfg: cfg, theorem: "NormalOrderedRHSCFGSelectsSpecDeadlockAndEvaluationChecking"))
+        let base = "__SwiftTLAEvaluationOK"
+        guard intrinsicInvariants.count == 1, let checking = intrinsicInvariants.first,
+              checking.hasPrefix(base), checking.dropFirst(base.count).allSatisfy({ $0 == "_" }) else { return nil }
+        let expected = "SPECIFICATION Spec\nCHECK_DEADLOCK TRUE\nINVARIANT \(checking)\n"
+        guard cfg.utf8.elementsEqual(expected.utf8) else { return nil }
+        return (checking, selectionProof(expectedCFG: expected, theorem: "NormalOrderedRHSCFGSelectsSpecDeadlockAndEvaluationChecking"))
     }
 
     static func normalTotalSelection(cfg: String, intrinsicInvariants: Set<String>) -> String? {
-        guard intrinsicInvariants.isEmpty,
-              cfg.utf8.elementsEqual("SPECIFICATION Spec\nCHECK_DEADLOCK TRUE\n".utf8) else { return nil }
-        return selectionProof(cfg: cfg, theorem: "NormalOrderedRHSCFGSelectsSpecAndDeadlock")
+        let expected = "SPECIFICATION Spec\nCHECK_DEADLOCK TRUE\n"
+        guard intrinsicInvariants.isEmpty, cfg.utf8.elementsEqual(expected.utf8) else { return nil }
+        return selectionProof(expectedCFG: expected, theorem: "NormalOrderedRHSCFGSelectsSpecAndDeadlock")
     }
 
-    private static func selectionProof(cfg: String, theorem: String) -> String {
-        let expected = "<<\(cfg.utf8.map(String.init).joined(separator: ", "))>>"
-        let pages = (1...((cfg.utf8.count + 15) / 16)).map { "CallerInputPage\($0)" }.joined(separator: " ")
+    private static func selectionProof(expectedCFG: String, theorem: String) -> String {
+        let expected = "<<\(expectedCFG.utf8.map(String.init).joined(separator: ", "))>>"
+        let pages = (1...((expectedCFG.utf8.count + 15) / 16)).map { "CallerInputPage\($0)" }.joined(separator: " ")
         return #"""
         \* \#(pages)
         LocalOrderedRHSActualCFG == [byte \in 1..CallerInputSize |-> CallerInputByte[byte - 1]]

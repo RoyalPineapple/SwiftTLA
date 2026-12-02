@@ -817,6 +817,7 @@ def main():
                             "|GeneratedAtomicUpdateProofTests/conditionalOverflowKeepsTheSelectedArmHistory"
                             "|GeneratedAtomicUpdateProofTests/sharedConditionalWriteSelectsOrStops"
                             "|ConfiguredWideIntegerOutcomeTests"
+                            "|NativeCodeGenerationTests/configuredNominalWordOutcomeProof"
                             "|SequentialLoopControlTests/preservesCompletion"
                             "|ProcedureLoweringTests/callReturnRestoresFrame"
                             "|ProcedureLoweringTests/eachProcessesIsolateProcedureFrames"
@@ -1121,6 +1122,7 @@ def main():
                  "NativeOrderedRhsRouting", "NativeMatchedRhsTokens", "ReturnedRhsProjection", "LocallyCheckedAssignmentReads",
                  "AtomicScheduler/AtomicSchedulerFiniteBlock.imports/AtomicPriorReadBindings",
                  "RenderedIntAssignmentTerms", "RenderedIntAssignmentActionRule", "OrderedAssignmentOutputRules",
+                 "NominalWordAssignmentHistory",
                  "ActionOutcomeInterface", "FrameActionRule", "PendingWriteOutcomeRule", "NativePendingWriteFold", "NativeScalarCopyRule", "ConditionalOutcomeRules", "NormalSeedCFG"]
         names += ["NativePublicSendFlowRule",
                   "CompilerOutput/SeedAndArithmeticConfiguredBehavior", "CompilerOutput/SeedConfiguredBehavior",
@@ -1171,6 +1173,46 @@ def main():
             catalog_module = "SwiftTLAOrderedAssignmentCatalogOrderedCopy"
             attached = {path.name: path for path in ordered_copy_attachments.iterdir()}
             receipt["configuredInt64Proofs"] = retain_configured_integer_proofs(root, packet, attached)
+            enum_module = "EvaluatedNumericEnumProjectionFixture"
+            enum_selected = enum_module + "ConfiguredReadProof0"
+            enum_physical = enum_module + "ConfiguredPhysical"
+            enum_source = "SwiftTLAArithmeticAssignmentSourceNominalWord.tla"
+            enum_names = {enum_module + extension for extension in (".tla", ".cfg", ".swift")} | {
+                enum_selected + ".tla", enum_source,
+            }
+            enum_files = {}
+            for name in enum_names:
+                path = attached.pop(name, None)
+                if path is None or path.is_symlink() or not path.is_file() or not path.stat().st_size:
+                    raise ValueError(f"missing configured nominal read attachment: {name}")
+                enum_files[name] = path
+            fixture = root / "Tests/SwiftTLATests" / (enum_module + ".swift")
+            if enum_files[fixture.name].read_bytes() != fixture.read_bytes():
+                raise ValueError("configured nominal read is from a different authored fixture")
+            selected_lines = enum_files[enum_selected + ".tla"].read_text().splitlines()
+            signed_instance = ("INSTANCE NominalWordAssignmentHistory WITH Keys <- RHSWordFields, "
+                               "SwiftIntMin <- RHSWordMin, SwiftIntMax <- RHSWordMax")
+            if (selected_lines[:2] != [
+                    f"---- MODULE {enum_selected} ----", f"EXTENDS {enum_physical}, TLAPS, {Path(enum_source).stem}, CallerInputPageBlock1"]
+                    or selected_lines.count(signed_instance) != 1):
+                raise ValueError("configured nominal read does not import the selected physical module")
+            rules = (root / CONFIGURED_INTEGER_PROOF_RULES).read_bytes()
+            if hashlib.sha256(rules).hexdigest() != inputs[CONFIGURED_INTEGER_PROOF_RULES]:
+                raise ValueError("configured integer proof rules differ from the captured source")
+            physical, helper = configured_integer_proof(enum_module,
+                enum_files[enum_module + ".tla"].read_bytes(), rules, enum_physical)
+            (imports / (enum_physical + ".tla")).write_bytes(physical)
+            for name, path in enum_files.items():
+                shutil.copyfile(path, imports / name)
+            retained_enum = sorted(enum_names | {enum_physical + ".tla"})
+            for name in retained_enum:
+                artifact = imports / name
+                proof_hashes.append(f"{digest(artifact)}  {artifact.relative_to(packet)}\n")
+            receipt["configuredNominalRead"] = {
+                "helperPrefix": helper, "selected": enum_selected, "physical": enum_physical,
+                "files": {name: digest(imports / name) for name in retained_enum},
+            }
+
             conditional_variants = (
                 ("GeneratedScalarConditionalOverflowProofModel", "conditional-overflow",
                  "conditionalOverflowKeepsTheSelectedArmHistory", "conditionalOverflowHistory",

@@ -1534,18 +1534,32 @@ package enum StraightLineRenderedActionCheck {
                   behavior.actions[id.ordinal].bindings.isEmpty else { return nil }
             return layout.actions[id.ordinal].renderedName
         }
+        func selector(_ expression: CompiledExpression) throws -> String {
+            var node = expression
+            var fields: [String] = []
+            while case .recordAccess(let field) = node.operation, node.children.count == 1 {
+                fields.append(isTLARecordFieldName(field) ? ").\(field)" : ")[\(TLAValue.string(field))]")
+                node = node.children[0]
+            }
+            if case .stateVariable(let id) = node.operation, node.children.isEmpty,
+               layout.variables.indices.contains(id.ordinal), layout.variables[id.ordinal].id == id {
+                return String(repeating: "(", count: fields.count) + layout.variables[id.ordinal].formalName
+                    + fields.reversed().joined()
+            }
+            guard let renderState else { throw mismatch() }
+            return try renderState(expression)
+        }
         let specifications = [(layout.specificationName, behavior.fairness)]
             + behavior.fairnessProfiles.map { ($0.operatorName, $0.fairness) }
-        // shortcut: projected and bound fairness tails still need independent constructor rules.
+        // Bound fairness scopes still need their own invocation check.
         for (name, fairness) in specifications {
             let prefix = ["\(name) ==", "  /\\ Init", "  /\\ [][Next]_\(frame)"]
-            let clauses = try fairness.compactMap { condition -> String? in
+            let clauses = try fairness.map { condition -> String? in
+                let subscriptFrame = try condition.projection.map { "(\(try selector($0)))" } ?? frame
                 if let value = condition.preserved {
-                    guard case .next = condition.scope, let renderState else { throw mismatch() }
-                    let subscriptFrame = try condition.projection.map { "(\(try renderState($0)))" } ?? frame
-                    return "  /\\ WF_\(subscriptFrame)(Next /\\ UNCHANGED (\(try renderState(value))))"
+                    guard case .next = condition.scope else { throw mismatch() }
+                    return "  /\\ \(condition.isStrong ? "SF" : "WF")_\(subscriptFrame)(Next /\\ UNCHANGED (\(try selector(value))))"
                 }
-                guard condition.projection == nil else { return nil }
                 let action: String
                 switch condition.scope {
                 case .next: action = "Next"
@@ -1558,13 +1572,14 @@ package enum StraightLineRenderedActionCheck {
                     action = "(" + names.joined(separator: " \\/ ") + ")"
                 default: return nil
                 }
-                return "  /\\ \(condition.isStrong ? "SF" : "WF")_\(frame)(\(action))"
+                return "  /\\ \(condition.isStrong ? "SF" : "WF")_\(subscriptFrame)(\(action))"
             }
-            let complete = clauses.count == fairness.count
-            let expected = prefix + clauses
-            guard let definition = definitionBlock(name, in: lines),
-                  definition.starts(with: prefix),
-                  (complete ? definition == expected : clauses.allSatisfy(definition.contains)) else {
+            guard let definition = definitionBlock(name, in: lines), definition.starts(with: prefix),
+                  let emittedClauses = fairnessConjuncts(definition.dropFirst(prefix.count)),
+                  emittedClauses.count == fairness.count,
+                  zip(clauses, emittedClauses).allSatisfy({ expected, emitted in
+                      expected.map { $0 == emitted } ?? true
+                  }) else {
                 throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
                     path: "tla.\(name)", expected: "the compiled Init, stuttering Next, complete state frame and checked fairness clauses",
                     actual: "the emitted \(name) changes its behavior or a checked fairness clause",
@@ -1646,6 +1661,7 @@ package enum StraightLineRenderedActionCheck {
         package let invocations: [RenderedAction]
         package let physicalInvocations: [String]
         package let frameFields: [String]
+        package let fairnessConjuncts: [String]
     }
 
     package static func unboundActionCatalog(in rendered: RenderedSpecification, layout: CompiledLayout) -> FiniteActionCatalog? {
@@ -1680,13 +1696,49 @@ package enum StraightLineRenderedActionCheck {
         do { try verifyRenderedActionDeclarations(module, declarations: aliases) }
         catch { return nil }
         let lines = module.components(separatedBy: "\n")
-        let frame = "<<\(fields.joined(separator: ", "))>>"
-        let behavior = ["Spec ==", "  /\\ Init", "  /\\ [][Next]_\(frame)"]
         guard let physicalInvocations = physicalNextInvocations(in: lines, directNext: names == ["Next"]),
               physicalInvocations.elementsEqual(names, by: { $0.utf8.elementsEqual($1.utf8) }),
-              definitionBlock("vars", in: lines) == ["vars == \(frame)"],
-              definitionBlock("Spec", in: lines)?.starts(with: behavior) == true else { return nil }
-        return .init(invocations: invocations, physicalInvocations: physicalInvocations, frameFields: fields)
+              let fairness = emittedSpecFairness(in: lines, frameFields: fields) else { return nil }
+        return .init(invocations: invocations, physicalInvocations: physicalInvocations,
+                     frameFields: fields, fairnessConjuncts: fairness)
+    }
+
+    package static func emittedSpecFairness(in lines: [String], frameFields fields: [String]) -> [String]? {
+        let frame = "<<\(fields.joined(separator: ", "))>>"
+        let prefix = ["Spec ==", "  /\\ Init", "  /\\ [][Next]_\(frame)"]
+        let and = "  /\\ "
+        guard definitionBlock("vars", in: lines) == ["vars == \(frame)"],
+              let body = definitionBlock("Spec", in: lines), body.starts(with: prefix) else { return nil }
+        return fairnessConjuncts(body.dropFirst(prefix.count))?.map { String($0.dropFirst(and.count)) }
+    }
+
+    private static func fairnessConjuncts(_ lines: ArraySlice<String>) -> [String]? {
+        let conjunction = "  /\\ "
+        var clauses: [String] = []
+        var depth = 0
+        for line in lines {
+            if depth == 0 {
+                guard line.hasPrefix(conjunction), line.count > conjunction.count else { return nil }
+                clauses.append(line)
+            } else {
+                clauses[clauses.count - 1] += "\n" + line
+            }
+            // The renderer puts a local operator's IN on a new line inside parentheses.
+            var quoted = false
+            var escaped = false
+            for character in line {
+                if escaped { escaped = false }
+                else if quoted && character == "\\" { escaped = true }
+                else if character == "\"" { quoted.toggle() }
+                else if !quoted && character == "(" { depth += 1 }
+                else if !quoted && character == ")" {
+                    guard depth > 0 else { return nil }
+                    depth -= 1
+                }
+            }
+            guard !quoted else { return nil }
+        }
+        return depth == 0 ? clauses : nil
     }
 
     private static func hasInvocationDisjunction(_ invocations: [String], in lines: [String]) -> Bool {

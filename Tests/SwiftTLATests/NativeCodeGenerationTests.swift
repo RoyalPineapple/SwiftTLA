@@ -449,6 +449,81 @@ struct NativeCodeGenerationTests {
         }
     }
 
+
+    @Test("The nominal word outcome consumes independent authored assignment rows")
+    func configuredNominalWordOutcomeProof() throws {
+        let name = String(describing: EvaluatedNumericEnumProjectionFixture.self)
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent(name + ".swift")
+        let source = try String(contentsOf: fixture, encoding: .utf8)
+        let selection = try AuthoredCopySyntax.select(source: source, modelName: name)
+        let spec = EvaluatedNumericEnumProjectionFixture.spec
+        let (compiled, sequential) = try spec.compileRetainingSequentialControl(
+            retainingSequentialAssignmentTargets: true)
+        let program = try CompiledProgram(inputs: selection.resolvedInputs(for: compiled))
+        let rendered = try program.renderModule()
+        let action = try #require(program.behavior.actions.first)
+        let targets = try #require(compiled.orderedSequentialAssignmentTargets[action.id])
+        let comparison = try #require(compiled.orderedActionComparisons[action.id])
+        let authored: AuthoredCopySyntax.ArithmeticProofInput
+        do {
+            authored = try AuthoredCopySyntax.arithmeticProofInput(selection, spec: spec,
+                renderedModule: rendered.moduleName, sourceAction: "advance", sequential: sequential, moduleSuffix: "NominalWord")
+        } catch {
+            Issue.record("Independent authored arithmetic input failed: \(error)")
+            return
+        }
+        #expect(authored.module.contains("MasterAuthoredNominalOccurrences"))
+        let configured: (name: String, bytes: Data, configuration: String)?
+        do {
+            configured = try OrderedRHSTLAProof.configuredReadProof(
+                rendered, program: program, selected: action.id, assignmentTargets: targets,
+                comparison: comparison, source: authored)
+        } catch {
+            Issue.record("Configured read proof generation failed: \(error)")
+            return
+        }
+        let proof = try #require(configured)
+        let layout = program.layout
+        let pc = try #require(layout.variables.first { $0.declaration.origin == .programCounter })
+        let done = try #require(layout.controlLocations.first { $0.sourceName == "Done" })
+        let destination = try CompiledValue.controlLocation(done.id).rendered(using: layout)
+        guard case .and(.guard_, let body) = action.body else {
+            Issue.record("Missing selected control guard")
+            return
+        }
+        let actionLayout = try #require(layout.actions.first { $0.id == action.id })
+        let verifiedDefinitions = try #require(program.verifiedDefinitions[action.id])
+        let decoded = try #require(OrderedRHSPhysicalAction.decode(in: rendered.renderedModuleSource,
+            action: actionLayout.renderedName, body: body, fields: layout.variables.filter { $0.declaration.origin == .source },
+            counter: pc, destination: destination.description, program: program, assignmentTargets: targets,
+            verified: verifiedDefinitions, comparison: comparison))
+        let original = try #require(OrderedRHSPhysicalAction.overflowProbes(in: rendered,
+            actionOrdinal: action.id.ordinal, paths: [decoded.action.captures], requiringNamedBefore: true))
+        let probe = try #require(original.sites.first)
+        let before = try #require(probe.before)
+        #expect(probe.row > 1)
+        let previous = before.name + " == " + before.body
+        let dropped = before.name + " == (IF " + probe.failed.name + " THEN <<>> ELSE <<>>)"
+        let changed = rendered.renderedModuleSource.replacingOccurrences(of: previous, with: dropped)
+        #expect(changed != rendered.renderedModuleSource)
+        #expect(OrderedRHSPhysicalAction.overflowProbes(inModule: changed,
+            failureDeclarations: rendered.evaluationFailureDeclarations.map { $0 == previous ? dropped : $0 },
+            actionOrdinal: action.id.ordinal, paths: [decoded.action.captures], requiringNamedBefore: true) == nil)
+        #expect(String(decoding: proof.bytes, as: UTF8.self).contains("RHSWordObservesActualOutput(ghost,history)"))
+        Attachment.record(Array(authored.module.utf8), named: authored.name + ".tla")
+        Attachment.record(Array(proof.bytes), named: proof.name + ".tla")
+        Attachment.record(Array(rendered.renderedModuleSource.utf8), named: name + ".tla")
+        try #require(rendered.configuration.intrinsicInvariants.count == 1)
+        let invariant = try #require(rendered.configuration.intrinsicInvariants.first)
+        let wrongCFG = proof.configuration.replacingOccurrences(of: "INVARIANT " + invariant + "\n",
+            with: "INVARIANT " + invariant + "_\n")
+        #expect(wrongCFG != proof.configuration)
+        #expect(OrderedRHSCFGProof.normalSelection(cfg: wrongCFG, intrinsicInvariants: [invariant]) == nil)
+        Attachment.record(Array(proof.configuration.utf8), named: name + ".cfg")
+        Attachment.record(Array(source.utf8), named: name + ".swift")
+    }
+
     @Test("Implicit representation changes are explicit typed conversion nodes")
     func resolvesExplicitConversions() throws {
         let step = AtomicStep(model: .init(label: .init(name: "advance"), statements: [

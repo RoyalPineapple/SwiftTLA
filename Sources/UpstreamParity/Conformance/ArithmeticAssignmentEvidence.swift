@@ -751,7 +751,7 @@ package enum ArithmeticAssignmentEvidence {
 
         """#
         let configured = nativeSource == nil ? nil : OrderedRHSCFGProof.renderCatalog(
-            for: rendered, catalogModule: name, prefix: prefix, counter: pc, actions: zip(modules, ordered).map {
+            for: rendered, catalog: catalog, catalogModule: name, prefix: prefix, counter: pc, actions: zip(modules, ordered).map {
                 (instance: $0.0.instance, failureOperator: $0.1.output.failureOperator)
             })
         return .init(name: name, bytes: Data(proof.utf8), dependencies: dependencies, configured: configured)

@@ -17,14 +17,20 @@ struct ProjectedFairnessTests {
         let compilation = try ProjectedProgress.spec.compile()
         func checkSpec(_ module: String) throws {
             try StraightLineRenderedActionCheck.verifyFiniteInvocations(compilation.semantics.behavior,
-                layout: compilation.layout, binders: compilation.bindings.binders, module: module,
-                renderState: { _ in "(position).noise" })
+                layout: compilation.layout, binders: compilation.bindings.binders, module: module)
         }
         try checkSpec(tla)
         try #require(tla.components(separatedBy: preserved).count == 2)
         for wrong in ["Next", "Next /\\ UNCHANGED ((position).progress)"] {
             #expect(throws: CompilationDiagnostic.self) {
                 try checkSpec(tla.replacingOccurrences(of: preserved, with: wrong))
+            }
+        }
+        let strong = "SF_((position).progress)(Next)"
+        try #require(tla.components(separatedBy: strong).count == 2)
+        for wrong in ["WF_((position).progress)(Next)", "SF_((position).noise)(Next)"] {
+            #expect(throws: CompilationDiagnostic.self) {
+                try checkSpec(tla.replacingOccurrences(of: strong, with: wrong))
             }
         }
         let obligations = try machine.fairnessConditions()
@@ -52,8 +58,10 @@ struct ProjectedFairnessTests {
         #expect(witness.cycle == [machine.snapshot, machine.snapshot])
         #expect(witness.cycleActions == [nil])
         let tla = try ProjectedStuttering.render().tlaBundle.tla
-        #expect(tla.contains("WF_(progress)(toggle)"))
-        #expect(tla.contains("SF_(progress)(toggle)"))
+        let layout = try ProjectedStuttering.spec.compile().layout
+        let fairness = try #require(StraightLineRenderedActionCheck.emittedSpecFairness(
+            in: tla.components(separatedBy: "\n"), frameFields: layout.variables.map(\.formalName)))
+        #expect(fairness == ["WF_(progress)(toggle)", "SF_(progress)(toggle)"])
     }
 
     @Test("fairness arguments must name a resolved current-state projection")
@@ -66,6 +74,22 @@ struct ProjectedFairnessTests {
         for source: ExprSyntax in ["WeakFairnessNext(progress)", "WeakFairnessNext(on: progress, on: progress)"] {
             #expect(parser.decodeFairness(try #require(source.as(FunctionCallExprSyntax.self)), scope: scope) == nil)
         }
+        var local = ProjectedStuttering.spec
+        local.fairness = [.projected(.weakFairnessNext, .letIn([
+            LocalOperator("Selected", body: .variable("progress"))
+        ], .operatorApplication(.reference("Selected", arity: 0), [])))]
+        let compiled = try local.compile()
+        let tla = try compiled.render().tlaBundle.tla
+        let clauses = try #require(StraightLineRenderedActionCheck.emittedSpecFairness(
+            in: tla.components(separatedBy: "\n"), frameFields: compiled.layout.variables.map(\.formalName)))
+        try #require(clauses.count == 1)
+        #expect(clauses[0].hasPrefix("WF_") && clauses[0].contains("\nIN ") && clauses[0].hasSuffix("(Next)"))
+        let selected = "  /\\ " + clauses[0]
+        try #require(tla.components(separatedBy: selected).count == 2)
+        let changed = tla.replacingOccurrences(of: selected, with: selected + "\n  \\/ TRUE")
+        #expect(StraightLineRenderedActionCheck.emittedSpecFairness(
+            in: changed.components(separatedBy: "\n"), frameFields: compiled.layout.variables.map(\.formalName)) == nil)
+
         for projection: StateExpr in [.variable("missing"), .nextState(.variable("progress"))] {
             var spec = ProjectedStuttering.spec
             spec.fairness = [.projected(.weakFairnessNext, projection)]
