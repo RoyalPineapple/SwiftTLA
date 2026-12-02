@@ -1618,8 +1618,13 @@ enum AuthoredCopySyntax {
                                 left == \#(prefix)NodeLeft[i][j]
                                 right == \#(prefix)NodeRight[i][j]
                     <4>kind. kind \in {"literal", "read", "add"} /\ kind = view.kinds[origin]
-                        BY ONLY <2>index, (j \in 1..count), SMT DEF kind, view, origin, origins, count,
-                            \#(prefix)NodeKinds, \#(prefix)NodeCounts, \#(originColumn), MasterRetainedViews
+                        <5>source. MasterAuthoredViews[i].kinds = MasterAuthoredKinds[i]
+                            BY ONLY <2>index, IsaM("simp"), SMT DEF MasterAuthoredViews, MasterAuthoredKinds, \#(prefix)NodeCounts
+                        <5>column. /\ kind \in {"literal", "read", "add"}
+                                   /\ kind = MasterAuthoredKinds[i][origin]
+                            BY ONLY <2>index, (j \in 1..count), IsaM("simp"), SMT
+                                DEF kind, origin, origins, count, \#(prefix)NodeKinds, \#(prefix)NodeCounts, \#(originColumn), MasterAuthoredKinds
+                        <5>. QED BY ONLY <5>source, <5>column, <2>authored, SMT
                     <4>literal. /\ (kind = "literal" => literal = view.literals[origin])
                                 /\ (kind = "add" => literal = 0)
                         BY ONLY <2>index, (j \in 1..count), SMT DEF kind, literal, view, origin, origins, count,
