@@ -420,6 +420,22 @@ struct AlgorithmBuilderTests {
         ))
     }
 
+    @Test("Renaming a process binder keeps the free declaration used only in a choice domain")
+    func preservesFreeChoiceDomainDuringProcessSubstitution() throws {
+        let domain = StateExpr.setLiteral([.variable("self_1")])
+        let statement = AlgorithmStatementModel.letBinding(variable: "self", value: .int(1), [
+            .choose(variable: "member", domain: domain, [.assert(.equal(.currentProcess, .variable("self")))])
+        ])
+        guard case .letBinding(let binder, _, let body) = statement.replacingCurrentProcess(with: .variable("self")),
+              case .choose(_, let returnedDomain, let branch) = try #require(body.first) else {
+            Issue.record("The returned statement lost its choice")
+            return
+        }
+        #expect(returnedDomain == domain)
+        #expect(binder != "self_1", "The returned LET captured the entry declaration in the choice domain")
+        #expect(branch == [.assert(.equal(.variable("self"), .variable(binder)))])
+    }
+
     @Test("process-local family references preserve lexical bindings")
     func processLocalFamilyReplacementPreservesLexicalBindings() {
         let scope = ProcessScope()

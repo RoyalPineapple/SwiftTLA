@@ -237,8 +237,9 @@ extension Array where Element == AlgorithmStatementModel {
                 names.insert(variable)
                 names.formUnion(source.freeVariableNames)
                 names.formUnion(body.algorithmScopeNames)
-            case .choose(let variable, _, let body):
+            case .choose(let variable, let domain, let body):
                 names.insert(variable)
+                names.formUnion(domain.freeVariableNames)
                 names.formUnion(body.algorithmScopeNames)
             case .ifElse(let condition, let then, let otherwise):
                 names.formUnion(condition.freeVariableNames)
