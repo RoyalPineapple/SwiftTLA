@@ -430,7 +430,7 @@ struct NativeCodeGenerationTests {
         let specification = TLASpec(name: "Conversions", variables: [
             .init(name: "number", initialization: .value(.int(1)), generatedSwiftType: "Number", origin: .source),
             .init(name: "sum", initial: .int(0)),
-        ], actions: [.init(name: "advance", body: try AlgorithmLowerer.lowerAtomicStep(step).action)], invariants: [
+        ], actions: [.init(name: "advance", body: try AlgorithmLowerer.lowerAtomicStep(step, avoiding: ["number", "sum"]).action)], invariants: [
             .init(name: "Small", body: .lessThan(.variable("number"), .int(2)))
         ])
         let types = SourceTypeResolver(metadata: .init(enums: [.init(typeName: "Number", cases: [(name: "one", value: .int(1))])]))

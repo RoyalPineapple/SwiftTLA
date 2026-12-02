@@ -1156,7 +1156,7 @@ struct OrderedAssignmentLoweringTests {
 
     private func lower(_ statements: [AlgorithmStatementModel], roots: [String]) throws -> ActionExpr {
         let step = AtomicStep(model: .init(label: .init(name: "advance"), statements: statements))
-        let action = try AlgorithmLowerer.lowerAtomicStep(step).action
+        let action = try AlgorithmLowerer.lowerAtomicStep(step, avoiding: Set(roots)).action
         return ActionNormalization.complete(action, variables: roots.map { NamedVar(name: $0, initial: .int(0)) })
     }
 
@@ -1358,6 +1358,23 @@ struct OrderedAssignmentLoweringTests {
         }
     }
 
+    @Test("A standalone write keeps untouched roots and unused action parameters out of its capture names")
+    func independentCapturesAvoidEntryDeclarations() throws {
+        var specification = GeneratedAtomicCopyProofModel.spec
+        specification.variables.append(NamedVar(name: "__atomic_0", initial: .int(7)))
+        let step = try #require(specification.sourceAtomicSteps.first)
+        specification.sourceAtomicSteps[0] = AtomicStep(model: step.model,
+            bindings: [ActionBinding(name: "__atomic_1", values: [.int(3)])])
+        let lowered = try #require(specification.loweredSourceModel().actions.first)
+        guard case .define(let first, _, .define(let second, .variable(let read), _)) = lowered.body else {
+            throw InvalidShape.lowered
+        }
+        let captures: Set = [first, second]
+        #expect(captures.count == 2 && captures.isDisjoint(with: ["__atomic_0", "__atomic_1"]))
+        #expect(read == first)
+        _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+    }
+
     @Test("A stale pre-step read is rejected by the independent symbolic rule")
     func staleReadMutationChangesTheResult() throws {
         let roots = ["first", "second"]
@@ -1365,7 +1382,7 @@ struct OrderedAssignmentLoweringTests {
         let step = try #require(specification.sourceAtomicSteps.first)
         let source = step.model.statements
         let action = ActionNormalization.complete(
-            try AlgorithmLowerer.lowerAtomicStep(step).action, variables: specification.variables)
+            try AlgorithmLowerer.lowerAtomicStep(step, avoiding: Set(roots)).action, variables: specification.variables)
         guard case .define(let first, let read, .define(let second, _, let writes)) = action else {
             throw InvalidShape.lowered
         }
@@ -1427,7 +1444,7 @@ struct OrderedAssignmentLoweringTests {
         let step = AtomicStep(model: .init(label: .init(name: "advance"), statements: [
             .set(target: .root("value"), value: .value(.int(1))),
         ]))
-        let lowered = try AlgorithmLowerer.lowerAtomicStep(step).action
+        let lowered = try AlgorithmLowerer.lowerAtomicStep(step, avoiding: ["value"]).action
         try StraightLineAssignmentCheck.verify(step, lowered: lowered, stateRoots: ["value"])
         let duplicate = ActionExpr.and(lowered, .assign(.named("value"), .value(.int(1))))
         #expect(throws: CompilationDiagnostic.self) {
@@ -1546,7 +1563,7 @@ struct OrderedAssignmentLoweringTests {
         let step = AtomicStep(model: .init(label: .init(name: "advance"), statements: [
             .set(target: .root("value"), value: expression),
         ]))
-        let action = try AlgorithmLowerer.lowerAtomicStep(step).action
+        let action = try AlgorithmLowerer.lowerAtomicStep(step, avoiding: ["value", "divisor"]).action
         try StraightLineAssignmentCheck.verify(step, lowered: action,
             stateRoots: ["value", "divisor"])
         guard case .define(let binder, _, let body) = action else {
@@ -2656,6 +2673,32 @@ struct OrderedAssignmentLoweringTests {
             #expect(diagnostic.path == "actions.repeatWrites.orderedAssignments")
         }
 
+        // Preserve the visitation order and names while moving a read outside its declaration.
+        func endingScopeEarly(_ action: ActionExpr, at capture: Int) -> ActionExpr {
+            switch action {
+            case .define(let name, let value, let body):
+                if capture == 1 { return .and(.define(name, value, .guard_(.bool(true))), body) }
+                return .define(name, value, endingScopeEarly(body, at: capture - 1))
+            case .and(let left, let right):
+                return .and(endingScopeEarly(left, at: capture), endingScopeEarly(right, at: capture))
+            default: return action
+            }
+        }
+        let copy = lowered.actions[0]
+        for position in 1...2 {
+            var escaped = lowered
+            let body = endingScopeEarly(copy.body, at: position)
+            try #require(body != copy.body)
+            escaped.actions[0] = NamedAction(name: copy.name, body: body)
+            do {
+                _ = try StraightLineAssignmentCheck.verifySequential(source, lowered: escaped,
+                    enumerateInitialControl: false)
+                Issue.record("Accepted a use outside capture scope at position \(position)")
+            } catch let diagnostic as CompilationDiagnostic {
+                #expect(diagnostic.path == "actions.\(copy.name).orderedAssignments")
+            }
+        }
+
         func replacingSecondCapture(in action: ActionExpr, with replacement: StateExpr) -> ActionExpr {
             var captures = 0
             func replace(_ action: ActionExpr) -> ActionExpr {
@@ -2698,7 +2741,7 @@ struct OrderedAssignmentLoweringTests {
             .set(target: .root("copied"), value: .variable("value")),
         ]), bindings: [ActionBinding(name: "member", values: [.int(1), .int(2)])])
         let lowered = ActionNormalization.complete(
-            try AlgorithmLowerer.lowerAtomicStep(step).action, variables: variables)
+            try AlgorithmLowerer.lowerAtomicStep(step, avoiding: Set(variables.map(\.name))).action, variables: variables)
         try StraightLineAssignmentCheck.verify(step, lowered: lowered,
             stateRoots: ["value", "copied"])
         let stale = ActionExpr.and(

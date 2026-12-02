@@ -1073,18 +1073,18 @@ package enum StraightLineAssignmentCheck {
         var guardSeen = false
         var controlWriteSeen = false
         var writes: [String: String] = [:]
-        var pending = [lowered]
-        while let action = pending.popLast() {
+        var pending = [(lowered, 0)]
+        while let (action, scopeDepth) = pending.popLast() {
             switch action {
             case .and(let left, let right):
-                pending.append(right)
-                pending.append(left)
+                pending.append((right, scopeDepth))
+                pending.append((left, scopeDepth))
             case .guard_(.equal(.programCounter, .controlLocation(let location))):
                 guard !guardSeen, captured == 0, location == control.entry else { throw mismatch() }
                 guardSeen = true
             case .guard_(.value(.bool(true))): break
             case .define(let name, let value, let body):
-                guard guardSeen, captured < source.count, writes.isEmpty,
+                guard guardSeen, scopeDepth == captured, captured < source.count, writes.isEmpty,
                       !stateRoots.contains(name),
                       capturePositions[name] == nil,
                       matches(source[captured].expression, value) else { throw mismatch() }
@@ -1100,13 +1100,14 @@ package enum StraightLineAssignmentCheck {
                 current[source[captured].root] = name
                 captured += 1
                 capturePositions[name] = captured
-                pending.append(body)
+                pending.append((body, captured))
             case .assign(.programCounter, .controlLocation(let location)):
                 guard captured == source.count, !controlWriteSeen,
                       location == control.next else { throw mismatch() }
                 controlWriteSeen = true
             case .assign(.named(let root), .variable(let value)):
                 guard captured == source.count, stateRoots.contains(root),
+                      (capturePositions[value] ?? 0) <= scopeDepth,
                       writes.updateValue(value, forKey: root) == nil else { throw mismatch() }
             case .unchanged(.named(let root)):
                 guard captured == source.count, stateRoots.contains(root),

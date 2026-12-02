@@ -69,7 +69,7 @@ struct TypedActionParameterTests {
         let specification = BoundOrderedAssignment.spec
         let step = try #require(specification.sourceAtomicSteps.first)
         let lowered = ActionNormalization.complete(
-            try AlgorithmLowerer.lowerAtomicStep(step).action, variables: specification.variables)
+            try AlgorithmLowerer.lowerAtomicStep(step, avoiding: Set(specification.variables.map(\.name))).action, variables: specification.variables)
         try StraightLineAssignmentCheck.verify(step, lowered: lowered,
             stateRoots: ["value", "copied"])
         let inputs = try SourceTypeResolver().resolve(in: specification.compile())

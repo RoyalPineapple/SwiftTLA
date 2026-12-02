@@ -178,9 +178,10 @@ extension TLASpec {
       let record = recordAtomicAssignment.map { record in
         { (name: String, assignment: ScheduledAtomicAssignment) in record(step.model.label.name, name, assignment) }
       }
-      let lowered = try AlgorithmLowerer.lowerAtomicStep(step, recordScheduledAssignment: record)
+      let stateRoots = Set(variables.map(\.name))
+      let lowered = try AlgorithmLowerer.lowerAtomicStep(step, avoiding: stateRoots, recordScheduledAssignment: record)
       try StraightLineAssignmentCheck.verify(step, lowered: lowered.action,
-        stateRoots: Set(variables.map(\.name)))
+        stateRoots: stateRoots)
       actions.append(.init(name: step.model.label.name, body: lowered.action, bindings: step.bindings,
         isTermination: false, displacedAssignmentTargets: lowered.displacedAssignmentTargets))
       invariants += lowered.assertions.enumerated().map {
