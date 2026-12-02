@@ -13,6 +13,22 @@ import SwiftTLANativeCompiler
 
 enum TLASpecVerifier {
     static func parseAndVerify(_ declaration: some DeclGroupSyntax, armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> MacroCompilation {
+        try verifiedModel(declaration, armLocation: armLocation) { parsed in
+            (try parsed.compile(), ())
+        }.model
+    }
+
+    static func parseAndVerifyConditionalAssignments(_ declaration: some DeclGroupSyntax) throws
+        -> (model: MacroCompilation, evidence: (parsed: TLASpec, returned: TLASpec.AtomicBranchCompilation)) {
+        try verifiedModel(declaration, armLocation: nil) { parsed in
+            let returned = try parsed.compileRetainingAtomicBranchContinuations(checkingBodyBinderOrdinals: true)
+            return (returned.specification, (parsed: parsed, returned: returned))
+        }
+    }
+
+    private static func verifiedModel<Evidence>(_ declaration: some DeclGroupSyntax,
+        armLocation: ((FunctionCallExprSyntax) -> String?)?,
+        compile: (TLASpec) throws -> (CompiledSpecification, Evidence)) throws -> (model: MacroCompilation, evidence: Evidence) {
         guard let declaration = declaration.as(StructDeclSyntax.self) else {
             throw ModelMacroError.invalidHost
         }
@@ -43,7 +59,7 @@ enum TLASpecVerifier {
             parser.actionDeclarationOffset(for: "actions.\($0)")
         }
         do {
-            let compilation = try parsed.compile()
+            let (compilation, evidence) = try compile(parsed)
             try OrderedIntSourceSyntaxCheck.verify(source.closure, parsed: parsed, enums: enumInfos,
                 sourceTypes: sourceMetadata)
             if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
@@ -53,13 +69,14 @@ enum TLASpecVerifier {
                 ? parsed.sourceAlgorithms.first?.model.directScalarCopyInput : nil
             let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
             let stackSeedSource = OrderedIntStackSeedSource.check(source.closure, program: program)
-            return try MacroCompilation(
+            let model = try MacroCompilation(
                 typeName: typeName, program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
                 authoredActionNames: parser.authoredActionNames, branchLocations: branchLocations,
                 effectsType: source.effects, directCopySource: directCopySource,
                 directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
                 stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources
             )
+            return (model, evidence)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset

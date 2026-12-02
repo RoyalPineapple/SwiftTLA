@@ -16,8 +16,8 @@ package enum ConditionalActionEvidence {
                   source: authored, modelName: String(describing: GeneratedScalarConditionalProofModel.self))?.scalarProof
         else { throw invalid }
         let parsed = GeneratedScalarConditionalProofModel.spec
-        let (compilation, continuations) = try parsed.compileRetainingAtomicBranchContinuations()
-        let inputs = try CompiledTypeInputs(compilation: compilation,
+        let returned = try parsed.compileRetainingAtomicBranchContinuations(checkingBodyBinderOrdinals: helpers != nil)
+        let inputs = try CompiledTypeInputs(compilation: returned.specification,
             types: CompiledTypeContext(enums: .init(), formalNames: [:])) {
             switch $0 {
             case "Int", "Swift.Int": .int
@@ -36,7 +36,7 @@ package enum ConditionalActionEvidence {
               predicate.resultType == .bool, predicate.operation == .lessThan,
               predicate.children.count == 2,
               let label = program.layout.actions.first(where: { $0.id == action.id })?.declaration.name,
-              let continuation = continuations[label], continuation.prefix.isEmpty,
+              let continuation = returned.continuations[label], continuation.prefix.isEmpty,
               let condition = continuation.condition,
               let actualTLA = OrderedRHSPhysicalAction.decodeConditional(in: rendered.root.tla,
                   action: action, program: program),
@@ -190,7 +190,7 @@ package enum ConditionalActionEvidence {
                   let cfg = rendered.root.cfg else { throw invalid }
             let sendBindingModule = "SwiftTLA\(compiledRender.moduleName)PublicSendBinding"
             let shared = try arithmeticHistoryProof(authoredSource: authored, modelName: compiledRender.moduleName,
-                parsed: parsed, program: program, rendered: compiledRender, nativeSource: native,
+                parsed: parsed, returned: returned, program: program, rendered: compiledRender, nativeSource: native,
                 operations: operations, checking: checking, sendBindingModule: sendBindingModule)
             guard shared.configuration.utf8.elementsEqual(cfg.utf8),
                   shared.configured.name == shared.name + "ConfiguredProof" else { throw invalid }
@@ -261,20 +261,20 @@ package enum ConditionalActionEvidence {
         let cfgProof: String
     }
 
-    static func conditionalHistoryInput(authoredSource: String, modelName: String, parsed: TLASpec,
+    private static func conditionalHistoryInput(authoredSource: String, modelName: String, parsed: TLASpec,
+                                        returned: TLASpec.AtomicBranchCompilation,
                                         program: CompiledProgram, rendered: RenderedModule,
                                         nativeSource: String, operations: String, checking: String) throws -> ConditionalHistoryInput {
         let invalid = InitialFailureEvidenceError.unsupportedGeneratedOutput
-        let (compilation, continuations) = try parsed.compileRetainingAtomicBranchContinuations(checkingBodyBinderOrdinals: true)
-        guard compilation.identity == program.identity,
+        guard returned.specification.identity == program.identity,
               modelName.utf8.elementsEqual(program.moduleName.utf8),
               modelName.utf8.elementsEqual(rendered.moduleName.utf8), rendered.imports.isEmpty,
               program.behavior.actions.count == 1, let action = program.behavior.actions.first,
               program.layout.actions.count == 1, let actionLayout = program.layout.actions.first,
               actionLayout.id == action.id,
-              let continuation = continuations[actionLayout.declaration.name],
+              let continuation = returned.continuations[actionLayout.declaration.name],
               continuation.suffixLength == 0,
-              let comparison = compilation.orderedActionComparisons[action.id],
+              let comparison = returned.specification.orderedActionComparisons[action.id],
               let source = try AuthoredCopySyntax.conditionalProofInput(source: authoredSource, modelName: modelName),
               source.sharedWrites.count == continuation.prefix.count,
               source.label == .string(actionLayout.declaration.name),
@@ -596,13 +596,14 @@ package enum ConditionalActionEvidence {
 
     /// Bind the checked shared captures and each arm's integer assignments and Boolean literals.
     static func arithmeticHistoryProof(authoredSource: String, modelName: String, parsed: TLASpec,
+                                       returned: TLASpec.AtomicBranchCompilation,
                                        program: CompiledProgram, rendered: RenderedModule,
                                        nativeSource: String, operations: String, checking: String,
                                        sendBindingModule: String = "SwiftTLAConditionalPublicSendBinding")
         throws -> (name: String, bytes: Data, configuration: String, configured: (name: String, bytes: Data),
                    arms: [(name: String, bytes: Data)], domain: (name: String, bytes: Data)) {
         let input = try conditionalHistoryInput(authoredSource: authoredSource, modelName: modelName, parsed: parsed,
-            program: program, rendered: rendered, nativeSource: nativeSource, operations: operations, checking: checking)
+            returned: returned, program: program, rendered: rendered, nativeSource: nativeSource, operations: operations, checking: checking)
         let proofName = "SwiftTLA" + rendered.moduleName + "ConditionalOverflowHistory"
         let proof = try conditionalAssignmentProof(name: proofName, model: rendered.moduleName, input: input)
         let configuredName = proofName + (input.initialPredicate == nil ? "ActionOnlyConfiguredProof" : "ConfiguredProof")

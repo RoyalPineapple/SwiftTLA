@@ -1479,8 +1479,13 @@ public extension TLASpec {
         })
     }
 
+    package typealias AtomicBranchCompilation = (
+        specification: CompiledSpecification,
+        continuations: [String: StraightLineAssignmentCheck.AtomicBranchContinuationReceipt]
+    )
+
     package func compileRetainingAtomicBranchContinuations(checkingBodyBinderOrdinals: Bool = false) throws
-        -> (CompiledSpecification, [String: StraightLineAssignmentCheck.AtomicBranchContinuationReceipt]) {
+        -> AtomicBranchCompilation {
         var scheduledAssignments: [String: [String: ScheduledAtomicAssignment]] = [:]
         let record: ((String, String, ScheduledAtomicAssignment) -> Void)? = checkingBodyBinderOrdinals ? { action, name, assignment in
             scheduledAssignments[action, default: [:]][name] = assignment

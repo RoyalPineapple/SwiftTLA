@@ -123,9 +123,10 @@ struct GeneratedAtomicUpdateProofTests {
         let declaration = try #require(Parser.parse(source: variant).statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == modelName })
-        let compilation = try TLASpecVerifier.parseAndVerify(declaration)
+        let (compilation, evidence) = try TLASpecVerifier.parseAndVerifyConditionalAssignments(declaration)
         let program = compilation.program
-        let module = try program.renderModule()
+        let artifacts = try SwiftNativeCompiler.artifacts(for: compilation)
+        let module = artifacts.tla
         let action = try #require(program.behavior.actions.first)
         let name = "__SwiftTLAActionFailureHistory\(action.id.ordinal) == "
         let histories = module.renderedModuleSource.split(separator: "\n").filter { $0.hasPrefix(name) }
@@ -190,14 +191,13 @@ struct GeneratedAtomicUpdateProofTests {
         """#)
         try #require(client.status == 0, Comment(rawValue: client.output))
 
-        var emitter = NativeSwiftEmitter(model: compilation)
-        let native = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        let native = artifacts.swiftMembers.map(\.description).joined(separator: "\n")
         let library = packageRoot().appendingPathComponent("Sources/SwiftTLA")
         let operations = try String(contentsOf: library.appendingPathComponent("NativeMachineOperations.swift"), encoding: .utf8)
         let checking = try String(contentsOf: library.appendingPathComponent("CheckingContext.swift"), encoding: .utf8)
-        let parsed = try parsedConditionalSource(declaration, modelName: modelName)
+        let (parsed, returned) = evidence
         let proof = try ConditionalActionEvidence.arithmeticHistoryProof(authoredSource: variant, modelName: modelName,
-            parsed: parsed, program: program, rendered: module, nativeSource: native, operations: operations, checking: checking,
+            parsed: parsed, returned: returned, program: program, rendered: module, nativeSource: native, operations: operations, checking: checking,
             sendBindingModule: "SwiftTLA\(modelName)PublicSendBinding")
         recordConditionalProof(modelName: modelName, authored: variant, native: native, tla: module.renderedModuleSource,
             configuration: proof.configuration, modules: [(proof.name, proof.bytes), proof.configured, proof.domain] + proof.arms)
@@ -423,9 +423,10 @@ struct GeneratedAtomicUpdateProofTests {
         let declaration = try #require(Parser.parse(source: authored).statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == modelName })
-        let compilation = try TLASpecVerifier.parseAndVerify(declaration)
+        let (compilation, evidence) = try TLASpecVerifier.parseAndVerifyConditionalAssignments(declaration)
         let program = compilation.program
-        let rendered = try program.renderModule()
+        let artifacts = try SwiftNativeCompiler.artifacts(for: compilation)
+        let rendered = artifacts.tla
         let tla = rendered.renderedModuleSource
         let configuration = try rendered.configuration.render(usesSymmetryReduction: false)
         Attachment.record(Array(authored.utf8), named: "\(modelName).swift")
@@ -506,16 +507,22 @@ struct GeneratedAtomicUpdateProofTests {
             "branch 1 target 0 before 1=\(Int.max),0=18,1=\(Int.max) ordered true reason true",
             "renamed label true",
         ])
-        var emitter = NativeSwiftEmitter(model: compilation)
-        let native = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        let native = artifacts.swiftMembers.map(\.description).joined(separator: "\n")
         let library = packageRoot().appendingPathComponent("Sources/SwiftTLA")
         let operations = try String(contentsOf: library.appendingPathComponent("NativeMachineOperations.swift"), encoding: .utf8)
         let checking = try String(contentsOf: library.appendingPathComponent("CheckingContext.swift"), encoding: .utf8)
-        let parsed = try parsedConditionalSource(declaration, modelName: modelName)
+        let (parsed, returned) = evidence
         let proof = try ConditionalActionEvidence.arithmeticHistoryProof(authoredSource: authored, modelName: modelName,
-            parsed: parsed, program: program, rendered: rendered, nativeSource: native, operations: operations, checking: checking)
+            parsed: parsed, returned: returned, program: program, rendered: rendered, nativeSource: native, operations: operations, checking: checking)
 
         try #require(proof.configured.name == proof.name + "ConfiguredProof")
+
+        // A missing continuation on this return must not be reconstructed by compiling again.
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            try ConditionalActionEvidence.arithmeticHistoryProof(authoredSource: authored, modelName: modelName,
+                parsed: parsed, returned: (returned.specification, [:]), program: program, rendered: rendered,
+                nativeSource: native, operations: operations, checking: checking)
+        }
 
         let sharedRecorders = Parser.parse(source: checking).statements.compactMap {
             $0.item.as(FunctionDeclSyntax.self)
@@ -526,7 +533,7 @@ struct GeneratedAtomicUpdateProofTests {
         let armOnlyChecking = checking.replacingOccurrences(of: sharedRecorder, with: "")
         func verifyArmRecording(_ checkingSource: String) throws {
             _ = try ConditionalActionEvidence.arithmeticHistoryProof(authoredSource: authored, modelName: modelName,
-                parsed: parsed, program: program, rendered: rendered, nativeSource: native, operations: operations,
+                parsed: parsed, returned: returned, program: program, rendered: rendered, nativeSource: native, operations: operations,
                 checking: checkingSource)
         }
         try verifyArmRecording(armOnlyChecking)
@@ -551,7 +558,7 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(changedRight.initializer?.literal == .int(5))
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
             try ConditionalActionEvidence.arithmeticHistoryProof(authoredSource: changedInitial, modelName: modelName,
-                parsed: parsed, program: program, rendered: rendered, nativeSource: native, operations: operations, checking: checking)
+                parsed: parsed, returned: returned, program: program, rendered: rendered, nativeSource: native, operations: operations, checking: checking)
         }
 
         // A reordered source has the same field names but assigns different failure-target ordinals.
@@ -565,7 +572,7 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(reorderedInput.fieldOrder == ["right", "left", "selected", "increment"])
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
             try ConditionalActionEvidence.arithmeticHistoryProof(authoredSource: reordered, modelName: modelName,
-                parsed: parsed, program: program, rendered: rendered, nativeSource: native, operations: operations, checking: checking)
+                parsed: parsed, returned: returned, program: program, rendered: rendered, nativeSource: native, operations: operations, checking: checking)
         }
 
         let action = try #require(program.behavior.actions.first)
@@ -590,7 +597,7 @@ struct GeneratedAtomicUpdateProofTests {
         try #require(addition.plan.reads.first == .tuple([.string("capture"), .int(3)]))
 
         let source = try #require(try AuthoredCopySyntax.conditionalProofInput(source: authored, modelName: modelName))
-        let (retainedCompilation, continuations) = try parsed.compileRetainingAtomicBranchContinuations(checkingBodyBinderOrdinals: true)
+        let (retainedCompilation, continuations) = returned
         let comparison = try #require(retainedCompilation.orderedActionComparisons[action.id])
         let branch = try #require(continuations[program.layout.actions[action.id.ordinal].declaration.name]?.second)
         let definitions = try #require(branch.definitions)
@@ -648,6 +655,7 @@ struct GeneratedAtomicUpdateProofTests {
 
         let visitor = try #require(Parser.parse(source: corruptedNative).statements.compactMap { $0.item.as(DeclSyntax.self) }
             .first { $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(action.id.ordinal)" })
+        var emitter = NativeSwiftEmitter(model: compilation)
         let parts = try emitter.actionFunctions(action)
         do {
             try verifyGeneratedActionWriteOutput(visitor, action: action.body, program: program,
