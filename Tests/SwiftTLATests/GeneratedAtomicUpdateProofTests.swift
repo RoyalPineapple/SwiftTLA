@@ -711,9 +711,10 @@ struct GeneratedAtomicUpdateProofTests {
         let tla = try program.renderModule().renderedModuleSource
         let firstName = try #require(program.binderNames[first])
         let latestName = try #require(program.binderNames[latest])
-        let thirdScope = "(LET \(latestName) == (\(firstName) + 1) IN "
-        let uses = [layout.renderedName: 5, "__SwiftTLAOverflowFailure0_2": 4,
-                    "__SwiftTLAOverflowOperands0_2": 1, "__SwiftTLAAnyEvaluationFailure0": 4]
+        let wire = try #require(try ConfiguredInt64.checkingModuleComponents(tla).wire)
+        let thirdScope = "(LET \(latestName) == \(wire.add)(\(firstName), \(ConfiguredInt64.literal(1))) IN "
+        let uses = [layout.renderedName: 2, "__SwiftTLAOverflowFailure0_2": 1,
+                    "__SwiftTLAOverflowOperands0_2": 1, "__SwiftTLAAnyEvaluationFailure0": 1]
         var amended: Set<String> = []
         let wrongTLA = try tla.components(separatedBy: "\n").map { line in
             guard let (name, count) = uses.first(where: { line.hasPrefix($0.key + " == ") }) else { return line }
