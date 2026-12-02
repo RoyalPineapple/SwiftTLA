@@ -1035,7 +1035,8 @@ package enum StraightLineAssignmentCheck {
         control: (entry: ControlLocationReference, next: ControlLocationReference)?,
         scheduledCopy: ScalarCopyReceipt? = nil, scheduledTargets: [String: String]? = nil
     ) throws -> VerifiedSequentialIntAction? {
-        guard control != nil, step.bindings.isEmpty, !step.model.statements.isEmpty else { return nil }
+        guard step.bindings.isEmpty, !step.model.statements.isEmpty,
+              control != nil || step.model.statements.count > 1 else { return nil }
         var source: [(root: String, expression: StateExpr)] = []
         for statement in step.model.statements {
             guard case .set(.root(let root), let expression) = statement,
@@ -1050,7 +1051,7 @@ package enum StraightLineAssignmentCheck {
                 actual: "the lowered action changes an ordered value, write, or control location",
                 nextSafeAction: "Report this sequential assignment lowering failure.")
         }
-        guard let lowered, let control else { throw mismatch() }
+        guard let lowered else { throw mismatch() }
         var current = Dictionary(uniqueKeysWithValues: stateRoots.map { ($0, $0) })
         func matches(_ authored: StateExpr, _ actual: StateExpr) -> Bool {
             guard Set(current.values).count == current.count else { return false }
@@ -1080,11 +1081,11 @@ package enum StraightLineAssignmentCheck {
                 pending.append((right, scopeDepth))
                 pending.append((left, scopeDepth))
             case .guard_(.equal(.programCounter, .controlLocation(let location))):
-                guard !guardSeen, captured == 0, location == control.entry else { throw mismatch() }
+                guard let control, !guardSeen, captured == 0, location == control.entry else { throw mismatch() }
                 guardSeen = true
             case .guard_(.value(.bool(true))): break
             case .define(let name, let value, let body):
-                guard guardSeen, scopeDepth == captured, captured < source.count, writes.isEmpty,
+                guard control == nil || guardSeen, scopeDepth == captured, captured < source.count, writes.isEmpty,
                       !stateRoots.contains(name),
                       capturePositions[name] == nil,
                       matches(source[captured].expression, value) else { throw mismatch() }
@@ -1102,7 +1103,7 @@ package enum StraightLineAssignmentCheck {
                 capturePositions[name] = captured
                 pending.append((body, captured))
             case .assign(.programCounter, .controlLocation(let location)):
-                guard captured == source.count, !controlWriteSeen,
+                guard let control, captured == source.count, !controlWriteSeen,
                       location == control.next else { throw mismatch() }
                 controlWriteSeen = true
             case .assign(.named(let root), .variable(let value)):
@@ -1115,9 +1116,9 @@ package enum StraightLineAssignmentCheck {
             default: throw mismatch()
             }
         }
-        guard guardSeen, controlWriteSeen, captured == source.count,
-              writes.count == stateRoots.count,
-              stateRoots.allSatisfy({ writes[$0] == current[$0] }) else { throw mismatch() }
+        guard captured == source.count,
+              control == nil || (guardSeen && controlWriteSeen && writes.count == stateRoots.count),
+              stateRoots.allSatisfy({ (writes[$0] ?? $0) == current[$0] }) else { throw mismatch() }
         if let scheduledTargets {
             guard scheduledTargets.count == captured else { throw mismatch() }
         }

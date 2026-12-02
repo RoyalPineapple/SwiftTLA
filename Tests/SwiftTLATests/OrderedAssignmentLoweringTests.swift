@@ -1375,6 +1375,27 @@ struct OrderedAssignmentLoweringTests {
         _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
     }
 
+    @Test("Standalone lowering retains an overflowing write superseded by a literal")
+    func standaloneRetainsSupersededOverflow() throws {
+        let step = AtomicStep(model: .init(label: .init(name: "update"), statements: [
+            .set(target: .root("x"), value: .int(Int.max)),
+            .set(target: .root("x"), value: .add(.variable("x"), .int(1))),
+            .set(target: .root("x"), value: .int(0)),
+        ]))
+        let roots: Set<String> = ["x", "unused"]
+        let original = try AlgorithmLowerer.lowerAtomicStep(step, avoiding: roots).action
+        guard case .define(let first, let initial, .define(_, .add(.variable(let read), .value(.int(1))), let tail)) = original,
+              read == first else { throw InvalidShape.lowered }
+        try StraightLineAssignmentCheck.verify(step, lowered: original, stateRoots: roots)
+        let dropped = ActionExpr.define(first, initial, tail)
+        do {
+            try StraightLineAssignmentCheck.verify(step, lowered: dropped, stateRoots: roots)
+            Issue.record("A standalone block dropped its superseded overflowing RHS")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.path == "actions.update.orderedAssignments")
+        }
+    }
+
     @Test("A stale pre-step read is rejected by the independent symbolic rule")
     func staleReadMutationChangesTheResult() throws {
         let roots = ["first", "second"]
