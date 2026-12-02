@@ -2535,7 +2535,8 @@ func verifyGeneratedActionRoutingOutput(
         $0.name.text == "_visitSuccessors"
             && $0.signature.parameterClause.parameters.last?.firstName.text == "onEvaluationFailure"
     }
-    let failureVisitor = Parser.parse(source: """
+    // Each template line ends at a token boundary. Verify the complete token stream without parsing nested closures again.
+    let failureVisitor = """
     private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                   _ visit: (Action, Self) throws -> \(nativeBoolType),
                                   onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) {
@@ -2572,10 +2573,10 @@ func verifyGeneratedActionRoutingOutput(
         }
         return found
     }
-    """).statements.first?.item.as(FunctionDeclSyntax.self)
-    guard visitors.count == 1, let visitor = visitors.first, let failureVisitor,
+    """
+    guard visitors.count == 1, let visitor = visitors.first,
           Array(visitor.tokens(viewMode: .sourceAccurate)).map(\.text)
-            == Array(failureVisitor.tokens(viewMode: .sourceAccurate)).map(\.text) else {
+            == failureVisitor.split(separator: "\n").flatMap({ tokens(String($0)) }) else {
         throw invalid("native.action.failureRouting",
             "preserve every successor and forward its exact action and evaluation failure")
     }
