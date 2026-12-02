@@ -35,6 +35,9 @@ struct AuthoredBranchWitnessTests {
                 let successors = try start.successors(checking: &context)
                 let yields = context.finishRecordingBranchYields()
                 precondition(successors.count == 1 && successors[0].action == .advance)
+                var sent = start
+                try sent.send(.advance)
+                precondition(sent.snapshot == successors[0].machine.snapshot && sent.state.value == 1)
                 precondition(yields.map(\.retained) == [true, false])
                 let origins = yields.compactMap { $0.arm.flatMap { Duplicate.authoredBranchLocations[$0] } }
                 precondition(origins.count == 2 && origins[0] != origins[1])

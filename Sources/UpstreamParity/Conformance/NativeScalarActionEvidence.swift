@@ -706,8 +706,9 @@ private func nativePublicSendFlow(_ declarations: [DeclSyntax], state: VariableD
     THEOREM \(binding)Receivers == \(binding).receivers = \(targets)
         BY ONLY IsaM("(subst fapply, simp, simp)") DEF \(try fieldProjection("receivers"))
 
-    THEOREM \(binding)ReportsMissingSuccessor ==
-        \(binding).errors[\(binding).selectorGuards[1].error] = "noMatchingSuccessor"
+    THEOREM \(binding)ReportsSelectorErrors ==
+        /\\ \(binding).errors[\(binding).selectorGuards[1].error] = "noMatchingSuccessor"
+        /\\ \(binding).errors[\(binding).selectorGuards[2].error] = "ambiguousAction"
     PROOF
     <1>errors. \(binding).errors = \(selectorErrors)
         BY ONLY IsaM("(subst fapply, simp, simp)") DEF \(try fieldProjection("errors"))

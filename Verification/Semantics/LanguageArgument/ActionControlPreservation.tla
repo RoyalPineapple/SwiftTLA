@@ -1,5 +1,6 @@
 ---------------------- MODULE ActionControlPreservation ----------------------
 EXTENDS ActionTreeOutcomeComposition, Sequences
+LOCAL Send == INSTANCE PublicSendSelection
 
 \* Source operators take the authored program and context. Runtime observations come from the returned machine or configured module.
 
@@ -278,88 +279,68 @@ TargetProjection ==
           IN /\ next \subseteq RuntimeStates(packet,route)
              /\ ViewImage(packet,route,next) = RuntimeObservation(packet,route,s,inv).successors
 
-RecordYield(previous,snapshot) ==
-    IF previous.kind = "none" THEN [kind |-> "one",state |-> snapshot] ELSE [kind |-> "many"]
-RecordedYields(xs) ==
-    LET recorded[i \in 0..Len(xs)] ==
-            IF i = 0 THEN [kind |-> "none"]
-            ELSE RecordYield(recorded[i-1],xs[i])
-    IN recorded[Len(xs)]
-
-YieldClass(xs) ==
-    CASE Len(xs) = 0 -> [kind |-> "none"]
-      [] Len(xs) = 1 -> [kind |-> "one",state |-> xs[1]]
-      [] OTHER -> [kind |-> "many"]
-
-THEOREM RecordingCallbacksCountsOccurrences ==
-    ASSUME NEW values, NEW xs \in Seq(values)
-    PROVE RecordedYields(xs) = YieldClass(xs)
-    PROOF
-    <1>. DEFINE P(n) == \A ys \in Seq(values) : Len(ys) = n => RecordedYields(ys) = YieldClass(ys)
-    <1>1. P(0) BY SMT DEF P,RecordedYields,YieldClass
-    <1>2. \A n \in 1..Len(xs) : (\A j \in 0..(n-1) : P(j)) => P(n)
-        BY SMT DEF P,RecordedYields,RecordYield,YieldClass,SubSeq
-    <1>. QED BY <1>1,<1>2,FiniteIndexedPrefixProperty, SMT DEF P
-
-SendReply(before,selection,errors) ==
-    IF Len(errors) > 0 THEN [kind |-> "failure",event |-> errors[1],state |-> before]
-    ELSE CASE selection.kind = "none" -> [kind |-> "noMatchingSuccessor",state |-> before]
-           [] selection.kind = "many" -> [kind |-> "ambiguousAction",state |-> before]
-           [] selection.kind = "one" -> [kind |-> "success",state |-> selection.state]
-
-ProjectedSelection(packet,route,out) ==
-    IF out.kind = "one" THEN [kind |-> "one",state |-> StateView(packet,route,out.state)] ELSE out
-
-ProjectedCallbackStates(packet,route,raw) ==
-    [i \in 1..Len(raw) |-> StateView(packet,route,raw[i])]
-
-THEOREM SelectionCommutesWithProjectingEachCallback ==
-    ASSUME NEW packet, NEW route, NEW raw \in Seq(RuntimeStates(packet,route))
-    PROVE ProjectedSelection(packet,route,RecordedYields(raw)) =
-              YieldClass(ProjectedCallbackStates(packet,route,raw))
-    BY RecordingCallbacksCountsOccurrences, SMT DEF ProjectedSelection,ProjectedCallbackStates,YieldClass,Len
-
-THEOREM RepeatedEqualYieldsAreAmbiguous ==
-    ASSUME NEW before, NEW target
-    PROVE /\ SendReply(before,RecordedYields(<<target>>),<<>>) = [kind |-> "success",state |-> target]
-          /\ SendReply(before,RecordedYields(<<target,target>>),<<>>) = [kind |-> "ambiguousAction",state |-> before]
-    BY RecordingCallbacksCountsOccurrences, SMT DEF SendReply,YieldClass
-
-\* Match successful occurrences before graph projection. The bijection allows
-\* permutations of successes. Failure order comes from the visitor theorem.
+\* VisitorYields is the actual invocation's candidate stream, collector history,
+\* and optional branch report. AuthoredYields enumerates source (arm,state) occurrences.
 PublicVisitorOccurrenceBinding ==
     \A p \in Programs : \A packet : CompileMachine(p,packet) =>
       LET route == "swiftPublicDispatch"
+          View(s) == StateView(packet,route,s)
       IN \A s \in RuntimeStates(packet,route) : \A inv \in Candidates(packet,route,s) :
-         LET before == StateView(packet,route,s)
-             raw == VisitorYields(packet,s,inv)
-             ys == ProjectedCallbackStates(packet,route,raw)
+         LET before == View(s)
+             run == VisitorYields(packet,s,inv)
              xs == AuthoredYields(p,before,inv)
              obs == RuntimeObservation(packet,route,s,inv)
              src == SourceAction(p,SiteQuery(p,before,inv))
-         IN /\ raw \in Seq(RuntimeStates(packet,route)) /\ ys \in Seq(AuthoredStates(p)) /\ xs \in Seq(AuthoredStates(p))
-            /\ {ys[i] : i \in DOMAIN ys} = obs.successors
-            /\ {xs[i] : i \in DOMAIN xs} = src.successors
-            /\ Len(xs) = Len(ys)
-            /\ \E perm \in [DOMAIN ys -> DOMAIN xs] :
-                /\ {perm[i] : i \in DOMAIN ys} = DOMAIN xs
-                /\ \A i \in DOMAIN ys : ys[i] = xs[perm[i]]
-            /\ PublicReply(packet,s,inv) = SendReply(before,ProjectedSelection(packet,route,RecordedYields(raw)),obs.failures)
+         IN /\ Send!InvocationOperations(xs,run,View)
+            /\ run["send"].candidates \in Seq(RuntimeStates(packet,route))
+            /\ Send!Image(Send!Targets(run["send"].candidates),View)=obs.successors
+            /\ Send!AuthoredTargets(xs)=src.successors
+            /\ Send!DecodedInvocation(run["send"],View(s),obs.failures,PublicReply(packet,s,inv),View)
 
 PublicSendPreservesAuthoredOutcome ==
     \A p \in Programs : \A packet : CompileMachine(p,packet) =>
-      \A s \in RuntimeStates(packet,"swiftPublicDispatch") :
-        LET a == StateView(packet,"swiftPublicDispatch",s)
-        IN \A inv \in Invocations(p,a) :
-             PublicReply(packet,s,inv) = SendReply(a,YieldClass(AuthoredYields(p,a,inv)),
-                                                   SourceAction(p,SiteQuery(p,a,inv)).failures)
+      LET route == "swiftPublicDispatch"
+          View(s) == StateView(packet,route,s)
+      IN \A s \in RuntimeStates(packet,route) : \A inv \in Invocations(p,View(s)) :
+         LET xs == AuthoredYields(p,View(s),inv)
+             run == VisitorYields(packet,s,inv)
+         IN /\ Send!InvocationObservations(xs,run,View)
+            /\ PublicReply(packet,s,inv)=Send!Reply(View(s),Send!Class(Send!AuthoredTargets(xs)),
+                   SourceAction(p,SiteQuery(p,View(s),inv)).failures)
 
 THEOREM PublicSendUsesTheAuthoredInvocationOutcome ==
     ASSUME DispatchPreservesCompleteSteps, PublicVisitorOccurrenceBinding
     PROVE PublicSendPreservesAuthoredOutcome
-    BY SelectionCommutesWithProjectingEachCallback, SMT
-       DEF PublicSendPreservesAuthoredOutcome,PublicVisitorOccurrenceBinding,
-           DispatchPreservesCompleteSteps,YieldClass
+PROOF
+<1>. SUFFICES ASSUME NEW p \in Programs, NEW packet, CompileMachine(p,packet),
+                     NEW s \in RuntimeStates(packet,"swiftPublicDispatch"),
+                     NEW inv \in Invocations(p,StateView(packet,"swiftPublicDispatch",s))
+              PROVE LET route == "swiftPublicDispatch"
+                        View(t) == StateView(packet,route,t)
+                        xs == AuthoredYields(p,View(s),inv)
+                        run == VisitorYields(packet,s,inv)
+                    IN /\ Send!InvocationObservations(xs,run,View)
+                       /\ PublicReply(packet,s,inv)=Send!Reply(View(s),Send!Class(Send!AuthoredTargets(xs)),
+                              SourceAction(p,SiteQuery(p,View(s),inv)).failures)
+    BY DEF PublicSendPreservesAuthoredOutcome
+<1>. DEFINE route == "swiftPublicDispatch"
+            View(t) == StateView(packet,route,t)
+            xs == AuthoredYields(p,View(s),inv)
+            run == VisitorYields(packet,s,inv)
+            obs == RuntimeObservation(packet,route,s,inv)
+            src == SourceAction(p,SiteQuery(p,View(s),inv))
+<1>dispatch. /\ inv \in Candidates(packet,route,s) /\ obs.failures=src.failures
+    BY DispatchPreservesCompleteSteps,SMT DEF DispatchPreservesCompleteSteps,MachineRoutes,route,View,obs,src
+<1>capture. /\ Send!InvocationOperations(xs,run,View)
+            /\ Send!DecodedInvocation(run["send"],View(s),obs.failures,PublicReply(packet,s,inv),View)
+    BY ONLY <1>dispatch,PublicVisitorOccurrenceBinding,Zenon DEF PublicVisitorOccurrenceBinding,route,View,xs,run,obs
+<1>physical. PublicReply(packet,s,inv)=Send!Reply(View(s),
+        Send!MapSelection(run["send"].history[Len(run["send"].candidates)].selection,View),obs.failures)
+    BY ONLY <1>capture,Send!TheDecodedCallSelectsFromTheDeliveredCallbacks,SMT
+        DEF Send!InvocationOperations,Send!VisitorOperations
+<1>observed. Send!InvocationObservations(xs,run,View)
+    BY ONLY <1>capture,Send!SendAndTheReportingVisitorUseTheSameAuthoredOutcomes,IsaM("blast")
+<1>. QED BY ONLY <1>observed,<1>physical,<1>dispatch,SMT DEF Send!InvocationObservations,Send!PublicObservation,route,View,xs,run,src
 
 \* The same invocation sequence indexes both executions; target projection
 \* at EACH raw state prevents splicing together incompatible representatives.

@@ -1371,7 +1371,7 @@ PROOF
     PROVE /\ sent.kind = "disabled" /\ sent.value = "noMatchingSuccessor"
           /\ sent.current = ArithmeticSendBefore
     <2>missing. ArithmeticSendBinding.errors[ArithmeticSendBinding.selectorGuards[1].error] = "noMatchingSuccessor"
-        BY ONLY ArithmeticSendBindingReportsMissingSuccessor, PTL
+        BY ONLY ArithmeticSendBindingReportsSelectorErrors, PTL
     <2>empty. /\ ArithmeticSendVisits = <<>> /\ ArithmeticSendFailures = <<>>
         BY ONLY ~RHSOutputSelected, <1>visit, <1>physicalQueues, IsaM("auto")
     <2>. QED BY ONLY <2>empty, <2>missing, <1>interpreted,

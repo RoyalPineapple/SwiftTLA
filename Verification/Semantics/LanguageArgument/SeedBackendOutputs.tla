@@ -1,5 +1,6 @@
 ---- MODULE SeedBackendOutputs ----
 EXTENDS SeedSharedCompiler
+LOCAL Send == INSTANCE PublicSendSelection
 
 \* The output relations record actual exporter and generator returns.
 \* Observe those artifacts and consume the independently authored S4 read postcondition.
@@ -322,51 +323,49 @@ ConfiguredTLASelectsRequestedBehavior ==
        /\ ReturnedControl("configuredTLA",input,out) = IRRunObservation(input,ir)
        /\ SelectedReports("configuredTLA",input,out) = IRReports(input,ir)
 
-\* Actual send records each successful callback before graph projection.
+\* IRYields retains authored arm/state occurrences. The visitor records candidate
+\* occurrences and delivers the first occurrence of each complete snapshot to send.
 CONSTANTS IRYields(_, _, _), VisitorYields(_, _, _), OldState(_, _),
           IRFailures(_, _, _), VisitorFailures(_, _, _), ActualReply(_, _, _),
           RawSnapshotCarrier(_), SeedFailureCarrier(_)
 
-YieldClass(ys) ==
-    CASE Len(ys)=0 -> [kind |-> "none"]
-      [] Len(ys)=1 -> [kind |-> "one",state |-> ys[1]]
-      [] OTHER -> [kind |-> "many"]
-
-SendResult(before,ys,errors) ==
-    IF Len(errors)>0 THEN [kind |-> "failure",event |-> errors[1],state |-> before]
-    ELSE LET c == YieldClass(ys)
-         IN IF c.kind="one" THEN [kind |-> "success",state |-> c.state]
-            ELSE [kind |-> c.kind,state |-> before]
+SendResult(before,ys,errors) == Send!Reply(before,Send!Class(Send!AuthoredTargets(ys)),errors)
 
 VisitorAndSendBindings(input,ir,out) ==
-    \A inv \in BackendInvocations(input,ir) :
+    LET View(s) == Projection("swift",out,s)
+    IN \A inv \in BackendInvocations(input,ir) :
       LET xs == IRYields(input,ir,inv)
-          raw == VisitorYields(input,out,inv)
-          ys == [i \in DOMAIN raw |-> Projection("swift",out,raw[i])]
+          run == VisitorYields(input,out,inv)
           errors == VisitorFailures(input,out,inv)
-      IN /\ raw \in Seq(RawSnapshotCarrier(out))
-         /\ xs \in Seq(EntryStates(input)) /\ ys \in Seq(EntryStates(input))
+      IN /\ Send!InvocationOperations(xs,run,View)
+         /\ run["send"].candidates \in Seq(RawSnapshotCarrier(out))
+         /\ Send!AuthoredTargets(xs) \subseteq EntryStates(input)
          /\ errors \in Seq(SeedFailureCarrier(input))
-         /\ Len(xs) = Len(ys)
-         /\ \E perm \in [DOMAIN ys -> DOMAIN xs] :
-              /\ {perm[i] : i \in DOMAIN ys} = DOMAIN xs
-              /\ \A i,j \in DOMAIN ys : perm[i] = perm[j] => i=j
-              /\ \A i \in DOMAIN ys : ys[i] = xs[perm[i]]
-         /\ errors = IRFailures(input,ir,inv)
-         /\ ActualReply(input,out,inv) = SendResult(OldState(input,inv),ys,errors)
-
-THEOREM SwiftSelectionDoesNotDeduplicateCallbacks ==
-    ASSUME NEW before, NEW state
-    PROVE /\ SendResult(before,<<state>>,<<>>).kind = "success"
-          /\ SendResult(before,<<state,state>>,<<>>).kind = "many"
-    BY SMT DEF SendResult,YieldClass
+         /\ errors=IRFailures(input,ir,inv)
+         /\ Send!DecodedInvocation(run["send"],OldState(input,inv),errors,ActualReply(input,out,inv),View)
 
 THEOREM ActualSendPreservesIRSelectionAndCommit ==
     ASSUME NEW input, NEW ir, NEW out, VisitorAndSendBindings(input,ir,out),
            NEW inv \in BackendInvocations(input,ir)
-    PROVE ActualReply(input,out,inv) =
-            SendResult(OldState(input,inv),IRYields(input,ir,inv),IRFailures(input,ir,inv))
-    BY SMT DEF VisitorAndSendBindings,SendResult,YieldClass
+    PROVE /\ ActualReply(input,out,inv) =
+                SendResult(OldState(input,inv),IRYields(input,ir,inv),IRFailures(input,ir,inv))
+          /\ Send!InvocationObservations(IRYields(input,ir,inv),VisitorYields(input,out,inv),
+                                      LAMBDA s : Projection("swift",out,s))
+PROOF
+<1>. DEFINE xs == IRYields(input,ir,inv)
+            run == VisitorYields(input,out,inv)
+            View(s) == Projection("swift",out,s)
+            errors == VisitorFailures(input,out,inv)
+<1>capture. /\ Send!InvocationOperations(xs,run,View) /\ errors=IRFailures(input,ir,inv)
+            /\ Send!DecodedInvocation(run["send"],OldState(input,inv),errors,ActualReply(input,out,inv),View)
+    BY ONLY VisitorAndSendBindings(input,ir,out),(inv \in BackendInvocations(input,ir)),Zenon DEF VisitorAndSendBindings,xs,run,View,errors
+<1>physical. ActualReply(input,out,inv)=Send!Reply(OldState(input,inv),
+        Send!MapSelection(run["send"].history[Len(run["send"].candidates)].selection,View),errors)
+    BY ONLY <1>capture,Send!TheDecodedCallSelectsFromTheDeliveredCallbacks,SMT
+        DEF Send!InvocationOperations,Send!VisitorOperations
+<1>observed. Send!InvocationObservations(xs,run,View)
+    BY ONLY <1>capture,Send!SendAndTheReportingVisitorUseTheSameAuthoredOutcomes,IsaM("blast")
+<1>. QED BY ONLY <1>capture,<1>physical,<1>observed,SMT DEF SendResult,Send!InvocationObservations,Send!PublicObservation,xs
 
 \* Open W3: both public dispatch and the checker recover the visitor emitted
 \* for the same source owner and ordered arguments. VisitorOrigin is traced
@@ -383,8 +382,8 @@ SwiftEntryBindings(input,ir,out) ==
          IN /\ DispatchEntry(input,out,inv) = origin
             /\ CheckerEntry(input,out,inv) = origin
             /\ CheckerResult(input,out,inv) =
-                    [successors |-> {Projection("swift",out,VisitorYields(input,out,inv)[i]) :
-                                       i \in DOMAIN VisitorYields(input,out,inv)},
+                    [successors |-> {Projection("swift",out,VisitorYields(input,out,inv)["report"].candidates[i]) :
+                                       i \in DOMAIN VisitorYields(input,out,inv)["report"].candidates},
                      failures |-> VisitorFailures(input,out,inv)]
     /\ \A inv \in AdmissibleRejectedCalls(input) :
          RejectedReply(input,out,inv) = IRRejectedReply(input,inv)
@@ -399,8 +398,10 @@ SwiftPublicRoutesPreserveIR ==
                /\ CheckerEntry(input,out,inv) = origin
                /\ ActualReply(input,out,inv) =
                      SendResult(OldState(input,inv),IRYields(input,ir,inv),IRFailures(input,ir,inv))
+               /\ Send!InvocationObservations(IRYields(input,ir,inv),VisitorYields(input,out,inv),
+                                         LAMBDA s : Projection("swift",out,s))
                /\ CheckerResult(input,out,inv) =
-                     [successors |-> {IRYields(input,ir,inv)[i] :
+                     [successors |-> {IRYields(input,ir,inv)[i].state :
                                          i \in DOMAIN IRYields(input,ir,inv)},
                       failures |-> IRFailures(input,ir,inv)]
        /\ \A inv \in AdmissibleRejectedCalls(input) :
@@ -809,5 +810,6 @@ THEOREM GeneratedPublicRoutesUseThePreservedVisitorAndCommitPolicy ==
     PROVE SwiftPublicRoutesPreserveIR
     BY ActualSendPreservesIRSelectionAndCommit,SMT
        DEF SwiftPublicRoutesPreserveIR,SeedSwiftPhysicalBindings,SeedRoutePhysicalBindings,
-           PhysicalProductBindings,SwiftEntryBindings,VisitorAndSendBindings,Emits
+           PhysicalProductBindings,SwiftEntryBindings,VisitorAndSendBindings,Emits,
+           Send!InvocationObservations,Send!PublicObservation,Send!Image,Send!AuthoredTargets,Send!Targets,Range
 ====
