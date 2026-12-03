@@ -190,15 +190,12 @@ The generated machine owns state that controls which transition can occur.
 Platform handles, received data, diagnostics, and animation are presentation
 data.
 
-The [Apple example apps](../Examples/ApplePlatformExamples/README.md) use the
-same division. In the camera, the machine remembers whether the user asked to
-save or cancel a recording. The delegate identifies the clip by UUID. In the
-Bluetooth browser, each device row gets its available commands from its own
-peripheral machine. CoreBluetooth supplies the service UUIDs for that row.
-
-An effect first applies the action that authorizes it. When the platform
-reports an outcome, the application sends the corresponding typed action back
-to the same machine.
+In the camera, sending `.cancelRecording` commits the cancelling phase. The
+session then delivers `stopWriter(attempt:)` to the connected receiver.
+AVFoundation's callback sends `.writerFinished(attempt:)` with the original
+writer's attempt ID. The machine selects whether to discard or keep the clip.
+The file URL stays in the camera adapter. The Bluetooth example uses the same
+pattern with an enum receiver. [Apple example apps](../Examples/ApplePlatformExamples/README.md)
 
 ## Actor
 

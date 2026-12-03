@@ -139,7 +139,6 @@ nesting:
 
 excluded:
   - .githooks
-  - Sources/SwiftTLADemo/App.swift
   # Build products, package checkouts, and generated sources are not authored code.
   - "**/.build/**"
   - "**/.swiftpm/**"

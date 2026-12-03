@@ -28,8 +28,6 @@ package struct ModelChecker {
         }
         return exploration.outcome
     }
-    func exploreGraph() throws -> StateGraph { try explore().graph }
-
     /// Safety violations are retained without truncating the reachable graph.
     package func explore() throws -> FiniteExploration {
         guard compilation.semantics.behavior.actionConstraint == nil else {

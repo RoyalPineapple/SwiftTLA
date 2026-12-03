@@ -238,7 +238,7 @@ running state, use the generated `Actor`. See
 - [Finite graph comparison](Documentation/FiniteGraphComparison.md)
 - [Temporal and symmetry conformance](Documentation/TemporalSymmetryConformance.md)
 - [SwiftTLA DocC](Sources/SwiftTLA/SwiftTLA.docc/SwiftTLA.md)
-- [Demonstrations app](Examples/SwiftTLADemoApp)
+- [Validated upstream ports](Sources/UpstreamParity/Examples)
 
 ## Requirements
 

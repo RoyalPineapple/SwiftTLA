@@ -3,19 +3,6 @@ import SwiftTLACompilerSupport
 import SwiftSyntax
 
 extension ParserSession {
-    func parseLiteralValue(_ expression: ExprSyntax) -> TLAValue? {
-        if let integer = SourceIntegerLiteral.value(expression) {
-            return .int(integer)
-        }
-        if let boolean = expression.as(BooleanLiteralExprSyntax.self) {
-            return .bool(boolean.literal.text == "true")
-        }
-        if let string = expression.as(StringLiteralExprSyntax.self) {
-            return string.representedLiteralValue.map(TLAValue.string)
-        }
-        return nil
-    }
-
     func extractStringArg(
         _ call: FunctionCallExprSyntax,
         index: Int,

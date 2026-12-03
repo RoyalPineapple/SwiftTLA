@@ -676,7 +676,6 @@ package enum ConditionalActionEvidence {
         }
     }
 
-    private typealias ArmOverflowProbe = (arm: Int, site: OrderedRHSPhysicalAction.OverflowProbe)
 
     private static func conditionalAssignmentProof(name: String, model: String, input: ConditionalHistoryInput) throws -> String {
         let descriptors = input.arms
