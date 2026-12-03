@@ -372,9 +372,12 @@ struct AlternativeTraversalTests {
             bindings: .init(binders: program.binderNames), operators: .init(),
             actions: program.behavior.actions, functions: program.functions,
             enums: program.enums, parameterDomains: program.behavior.parameterDomains)
+        #expect(ConfiguredInt64.isDeclared(in: output.renderedModuleSource) == !fallibleCondition)
         func verify(_ module: String, _ declarations: [String]) throws {
+            let checked = try ConfiguredInt64.checkingModuleComponents(module)
+            let checkedDeclarations = try declarations.map { try checked.wire?.checkingView($0) ?? $0 }
             try StraightLineRenderedActionCheck.verifyEvaluationSelection(program.behavior,
-                module: module, failureDeclarations: declarations,
+                module: checked.view, failureDeclarations: checkedDeclarations,
                 evaluationInvariant: "__SwiftTLAEvaluationOK",
                 configuration: output.configuration, renderer: renderer)
         }
