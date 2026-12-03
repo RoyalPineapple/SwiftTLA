@@ -9,6 +9,32 @@ import Testing
 
 @Suite("Alternative traversal")
 struct AlternativeTraversalTests {
+    @Test("Single-candidate choices preserve each yield and failure, and propagate a consumer error")
+    func singleCandidateChoices() throws {
+        var visited: [Int] = []
+        var emitted: [Int] = []
+        let failures = try _NativeMachineOperations.visitCandidates([0, 1, 2, 3, 4], emit: { emitted.append($0) }) { choice -> Int? in
+            visited.append(choice)
+            if choice == 0 { return nil }
+            if choice.isMultiple(of: 2) { throw NativeMachineEvaluationError.divisionByZero }
+            return 7
+        }
+        #expect(visited == [0, 1, 2, 3, 4])
+        #expect(emitted == [7, 7])
+        #expect(failures == [.divisionByZero, .divisionByZero])
+        visited.removeAll()
+        #expect(throws: NativeMachineEvaluationError.divisionByZero) {
+            _ = try _NativeMachineOperations.visitCandidates([1, 2], emit: { _ in
+                throw NativeMachineEvaluationError.divisionByZero
+            }) { choice -> Int? in
+                visited.append(choice)
+                return choice
+            }
+        }
+        #expect(visited == [1])
+    }
+
+
     @Test("Boolean conditions survive normalization, compilation, and TLA+ emission")
     func scalarConditionsSurviveNormalizationAndRendering() throws {
         let variables = [

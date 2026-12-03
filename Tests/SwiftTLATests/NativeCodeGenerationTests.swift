@@ -30,6 +30,19 @@ struct NativeCodeGenerationTests {
         }
     }
 
+    @Test("Readers–Writers emits one ordered choice over active actors")
+    func readerWriterChoice() throws {
+        let source = packageRoot().appendingPathComponent("Sources/UpstreamParity/Examples/ReadersWriters/ReadersWriters.swift")
+        let compiled = try CompiledModel(contentsOf: source, declarationNamed: "ReadersWritersModel")
+        let members = try compiled.nativeMembers()
+        let method = try #require(members.compactMap { $0.as(FunctionDeclSyntax.self) }.first {
+            $0.body?.description.contains("// releaseAnyActiveActor\n") == true
+        })
+        let tokens = method.tokens(viewMode: .sourceAccurate).map(\.text)
+        #expect(tokens.filter { $0 == "visitCandidates" }.count == 1)
+        #expect(tokens.contains("if"))
+        #expect(!tokens.contains { $0.hasPrefix("_actionPart") })
+    }
 
     @Test("An external app executes the generated machine after its source is removed")
     func standaloneMachine() throws {
@@ -498,7 +511,6 @@ struct NativeCodeGenerationTests {
             try rejected.compileRetainingSequentialControl(retainingSequentialAssignmentTargets: true)
         }
     }
-
 
     @Test("The nominal word outcome consumes independent authored assignment rows")
     func configuredNominalWordOutcomeProof() throws {

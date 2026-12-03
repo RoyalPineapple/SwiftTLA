@@ -573,6 +573,22 @@ public enum _NativeMachineOperations: Sendable {
         }
     }
 
+    /// Each choice can produce one update. Errors thrown by the consumer stop traversal.
+    public static func visitCandidates<Choice: Sendable, Update: Sendable>(_ choices: [Choice], emit: (Update) throws -> Void,
+        candidate: (Choice) throws -> Update?) throws -> [NativeMachineEvaluationError] {
+        var failures: [NativeMachineEvaluationError] = []
+        for choice in choices {
+            let update: Update?
+            do { update = try candidate(choice) }
+            catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+                failures.append(failure)
+                continue
+            }
+            if let update { try emit(update) }
+        }
+        return failures
+    }
+
     /// Visit independent alternatives, retaining successes and the first model failure.
     /// Execution limits propagate without visiting later alternatives.
     public static func visitAlternatives<Alternative: Sendable, Update: Sendable>(
