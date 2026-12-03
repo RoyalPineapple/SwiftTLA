@@ -1113,33 +1113,47 @@ struct NativeCodeGenerationTests {
         var emitter = NativeSwiftEmitter(model: model)
         let members = try emitter.machineMembers()
         let snapshot = try #require(members.first { $0.as(StructDeclSyntax.self)?.name.text == "Snapshot" })
-        let hidden = try model.program.layout.variables.filter { emitter.stateMemberNames[$0.id] == nil }
-            .map { (name: emitter.variable($0.id), type: try emitter.swiftType(model.program.variableTypes[$0.id]!)) }
-        try verifySnapshotEqualityControls(snapshot, hidden: hidden)
+        try verifySnapshotEqualityControls(snapshot, layout: emitter.snapshotEqualityLayout())
     }
 
-    private func verifySnapshotEqualityControls(_ snapshot: DeclSyntax,
-                                                hidden: [(name: String, type: String)]) throws {
-        try verifyGeneratedSnapshotOutput(snapshot, hiddenFields: hidden, structuralIdentity: true)
+    private func verifySnapshotEqualityControls(_ snapshot: DeclSyntax, layout: SnapshotEqualityLayout) throws {
+        try verifyGeneratedSnapshotOutput(snapshot, layout: layout)
 
         let comparison = "lhs.state == rhs.state"
         let original = snapshot.description
         try #require(original.components(separatedBy: comparison).count == 2)
         let corrupted = original.replacingOccurrences(of: comparison, with: "lhs.state == lhs.state")
         Attachment.record(Array(original.utf8), named: "SnapshotOriginal.swift")
-        let controlField = try #require(hidden.first { $0.type.contains("_ControlLocation") })
+        let controlField = try #require(layout.hidden.first { $0.type.contains("_ControlLocation") })
         let field = "`\(controlField.name)`"
         let hiddenGuard = "guard (lhs.\(field) == rhs.\(field)) else { return false }"
         try #require(original.components(separatedBy: hiddenGuard).count == 2)
         let omitted = original.replacingOccurrences(of: hiddenGuard + "\n", with: "")
         try #require(omitted != original)
-        for (text, name) in [(corrupted, "SnapshotSameOperand.swift"), (omitted, "SnapshotMissingControl.swift")] {
+        let countGuard = "guard (lhs.`count` == rhs.`count`) else { return false }\n"
+        try #require(original.components(separatedBy: countGuard).count == 2)
+        let unconditionalRecord = original.replacingOccurrences(of: countGuard, with: "")
+
+        let packetField = try #require(layout.hidden.first { $0.type.contains("SnapshotOperands.Packet") })
+        let packet = "`\(packetField.name)`"
+        let packetHelper = try #require(original.split(separator: "\n").first {
+            $0.hasPrefix("guard _identityEqual") && $0.contains("(lhs.\(packet), rhs.\(packet))")
+        })
+        let inlinePacket = original.replacingOccurrences(of: String(packetHelper),
+            with: "guard (lhs.\(packet) == rhs.\(packet)) else { return false }")
+
+        for (text, name) in [
+            (corrupted, "SnapshotSameOperand.swift"),
+            (omitted, "SnapshotMissingControl.swift"),
+            (unconditionalRecord, "SnapshotUnconditionalRecord.swift"),
+            (inlinePacket, "SnapshotInlineNominalEquality.swift"),
+        ] {
             Attachment.record(Array(text.utf8), named: name)
             let damage = Parser.parse(source: text)
             try #require(!damage.hasError)
             let changedSnapshot = try #require(damage.statements.first?.item.as(DeclSyntax.self))
             #expect(throws: CompilationDiagnostic.self, "\(name)") {
-                try verifyGeneratedSnapshotOutput(changedSnapshot, hiddenFields: hidden, structuralIdentity: true)
+                try verifyGeneratedSnapshotOutput(changedSnapshot, layout: layout)
             }
         }
     }
@@ -1155,17 +1169,16 @@ struct NativeCodeGenerationTests {
         let model = try TLASpecVerifier.parseAndVerify(declaration)
         var emitter = NativeSwiftEmitter(model: model)
         let members = try emitter.machineMembers()
-        let hiddenFields = try model.program.layout.variables.filter { emitter.stateMemberNames[$0.id] == nil }
-            .map { (name: emitter.variable($0.id), type: try emitter.swiftType(model.program.variableTypes[$0.id]!)) }
-        let hidden = try #require(hiddenFields.first)
-        #expect(hiddenFields.count == 1)
+        let layout = try emitter.snapshotEqualityLayout()
+        let hidden = try #require(layout.hidden.first)
+        #expect(layout.hidden.count == 1)
         let snapshot = try #require(members.first { $0.as(StructDeclSyntax.self)?.name.text == "Snapshot" })
         let wrongSource = snapshot.description.replacingOccurrences(
             of: "let \(hidden.name): \(hidden.type)", with: "")
         #expect(wrongSource != snapshot.description)
         let wrong = Parser.parse(source: wrongSource).statements.first?.item.as(DeclSyntax.self)
         #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedSnapshotOutput(wrong, hiddenFields: hiddenFields)
+            try verifyGeneratedSnapshotOutput(wrong, layout: layout)
         }
 
         let recordSource = Parser.parse(source: try String(contentsOf: fixture.deletingLastPathComponent()
@@ -1177,16 +1190,15 @@ struct NativeCodeGenerationTests {
         var recordEmitter = NativeSwiftEmitter(model: record)
         let recordMembers = try recordEmitter.machineMembers()
         let recordSnapshot = try #require(recordMembers.first { $0.as(StructDeclSyntax.self)?.name.text == "Snapshot" })
-        let recordHidden = try record.program.layout.variables.filter { recordEmitter.stateMemberNames[$0.id] == nil }
-            .map { (name: recordEmitter.variable($0.id), type: try recordEmitter.swiftType(record.program.variableTypes[$0.id]!)) }
-        try verifyGeneratedSnapshotOutput(recordSnapshot, hiddenFields: recordHidden, structuralIdentity: true)
+        let recordLayout = try recordEmitter.snapshotEqualityLayout()
+        try verifyGeneratedSnapshotOutput(recordSnapshot, layout: recordLayout)
         let stateField = "public let state: State"
         try #require(recordSnapshot.description.components(separatedBy: stateField).count - 1 == 1)
         let missingPublicState = recordSnapshot.description.replacingOccurrences(of: stateField, with: "")
         #expect(missingPublicState != recordSnapshot.description)
         let missingPublic = Parser.parse(source: missingPublicState).statements.first?.item.as(DeclSyntax.self)
         #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedSnapshotOutput(missingPublic, hiddenFields: recordHidden, structuralIdentity: true)
+            try verifyGeneratedSnapshotOutput(missingPublic, layout: recordLayout)
         }
     }
     @Test("Finite union state preserves declared Swift alternatives without anonymous replacement")

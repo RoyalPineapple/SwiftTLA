@@ -25,10 +25,8 @@ extension NativeSwiftEmitter {
         declarations += try propertyIdentityDeclarations()
         declarations += try validationDeclarations()
         let hiddenVariables = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
-        let hiddenFields = try hiddenVariables.map { variable in
-            (name: self.variable(variable.id), type: try swiftType(program.variableTypes[variable.id]!))
-        }
-        let fields = hiddenFields.map { "let \($0.name): \($0.type)" }.joined(separator: "\n")
+        let snapshotLayout = try snapshotEqualityLayout()
+        let fields = snapshotLayout.hidden.map { "let \($0.name): \($0.type)" }.joined(separator: "\n")
         let registers = program.layout.checkingRegisters
         let registerNames = GeneratedMachineAPI.generatedIdentifiers(registers.map { $0.reference.name }, fallback: "register")
         let registerFields = try zip(registers, registerNames).map { register, name in
@@ -76,8 +74,7 @@ extension NativeSwiftEmitter {
             (name: variable($0.id), type: program.variableTypes[$0.id]!)
         }, includingPublicState: true)
         machineDeclarations[snapshotIndex] = snapshotDeclarations[0]
-        try verifyGeneratedSnapshotOutput(machineDeclarations[snapshotIndex], hiddenFields: hiddenFields,
-            structuralIdentity: hiddenVariables.contains { containsSourceNominal(program.variableTypes[$0.id]!) })
+        try verifyGeneratedSnapshotOutput(machineDeclarations[snapshotIndex], layout: snapshotLayout)
         guard let validationIndex = machineDeclarations.firstIndex(where: {
             $0.as(FunctionDeclSyntax.self)?.name.text == "visitValidationOutcomes"
         }) else { throw unsupported("missing visitValidationOutcomes declaration") }
@@ -356,6 +353,31 @@ extension NativeSwiftEmitter {
         return "{ (lhs: \(try swiftType(type)), rhs: \(try swiftType(type))) -> \(nativeBoolType) in\n\(bodies.equality)\n}"
     }
 
+    private func needsIdentityHelper(_ type: CompiledValueType) -> Bool {
+        // Native dictionary storage already uses the modeled identity for both keys and values.
+        containsSourceNominal(type) && nativeDictionaryIdentities(for: type) == nil
+    }
+
+    func snapshotEqualityLayout() throws -> SnapshotEqualityLayout {
+        let hidden = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
+            .map { (name: variable($0.id), type: program.variableTypes[$0.id]!) }
+        func field(_ name: String, _ type: CompiledValueType) throws -> SnapshotEqualityLayout.Field {
+            try .init(name: name, type: swiftType(type), usesHelper: needsIdentityHelper(type))
+        }
+        var records: [String: [SnapshotEqualityLayout.Field]] = [:]
+        var pending = hidden.map(\.type)
+        var seen: Set<CompiledValueType> = []
+        while let type = pending.popLast() {
+            guard seen.insert(type).inserted, needsIdentityHelper(type) else { continue }
+            pending.append(contentsOf: type.components)
+            if let fields = type.recordFields {
+                records[try swiftType(type)] = try fields.map { try field($0.name, $0.type) }
+            }
+        }
+        return try .init(hidden: hidden.map { try field($0.name, $0.type) }, records: records,
+                         structuralIdentity: hidden.contains { containsSourceNominal($0.type) })
+    }
+
     private func structuralIdentityBodies(
         fields: [(name: String, type: CompiledValueType)],
         cases: [(name: String, types: [CompiledValueType])], includingPublicState: Bool,
@@ -370,10 +392,6 @@ extension NativeSwiftEmitter {
             indices[type] = result
             types.append(type)
             return result
-        }
-        func needsIdentityHelper(_ type: CompiledValueType) -> Bool {
-            // Native dictionary storage already uses the modeled identity for both keys and values.
-            containsSourceNominal(type) && nativeDictionaryIdentities(for: type) == nil
         }
         func equal(_ type: CompiledValueType, _ lhs: String, _ rhs: String) -> String {
             needsIdentityHelper(type) ? "_identityEqual\(index(type))(\(lhs), \(rhs))" : "(\(lhs) == \(rhs))"
@@ -2142,38 +2160,63 @@ func verifyGeneratedInitialBindings(
     }
 }
 
+struct SnapshotEqualityLayout {
+    struct Field {
+        let name: String
+        let type: String
+        let usesHelper: Bool
+    }
+
+    let hidden: [Field]
+    let records: [String: [Field]]
+    let structuralIdentity: Bool
+}
+
+private func snapshotIdentityParameterTypes(_ helper: FunctionDeclSyntax) -> [String] {
+    helper.signature.parameterClause.parameters.map { $0.type.trimmedDescription }
+}
+
 private func snapshotEqualityChecksEveryField(
-    _ method: FunctionDeclSyntax, hiddenFields: [(name: String, type: String)]
+    _ method: FunctionDeclSyntax, layout: SnapshotEqualityLayout
 ) -> Bool {
     guard let body = method.body else { return false }
     let helpers = body.statements.prefix { $0.item.is(FunctionDeclSyntax.self) }
-    let checks = body.statements.dropFirst(helpers.count).map { $0.tokens(viewMode: .sourceAccurate).map(\.text) }
+        .compactMap { $0.item.as(FunctionDeclSyntax.self) }
     let reject = ["else", "{", "return", "false", "}"]
-    guard checks.count == hiddenFields.count + 2,
-          checks.first == ["guard", "lhs", ".", "state", "==", "rhs", ".", "state"] + reject,
-          checks.last == ["return", "true"] else { return false }
-    for (field, check) in zip(hiddenFields, checks.dropFirst()) {
-        let name = field.name.hasPrefix("`") ? field.name : "`\(field.name)`"
-        let lhs = ["lhs", ".", name]
-        let rhs = ["rhs", ".", name]
-        if check == ["guard", "("] + lhs + ["=="] + rhs + [")"] + reject { continue }
-        guard let callee = check.dropFirst().first, callee.hasPrefix("_identityEqual"),
-              check == ["guard", callee, "("] + lhs + [","] + rhs + [")"] + reject,
-              helpers.contains(where: {
-                  guard let helper = $0.item.as(FunctionDeclSyntax.self), helper.name.text == callee else { return false }
-                  let types = helper.signature.parameterClause.parameters.map { $0.type.trimmedDescription }
-                  return types == [field.type, field.type]
-              }) else { return false }
+
+    func checksFields(_ checks: [[String]], fields: [SnapshotEqualityLayout.Field]) -> Bool {
+        guard checks.count == fields.count + 1, checks.last == ["return", "true"] else { return false }
+        return zip(fields, checks).allSatisfy { field, check in
+            let name = field.name.hasPrefix("`") ? field.name : "`\(field.name)`"
+            let lhs = ["lhs", ".", name]
+            let rhs = ["rhs", ".", name]
+            if !field.usesHelper {
+                return check == ["guard", "("] + lhs + ["=="] + rhs + [")"] + reject
+            }
+            guard let callee = check.dropFirst().first, callee.hasPrefix("_identityEqual"),
+                  check == ["guard", callee, "("] + lhs + [","] + rhs + [")"] + reject else { return false }
+            return helpers.contains {
+                $0.name.text == callee && snapshotIdentityParameterTypes($0) == [field.type, field.type]
+            }
+        }
+    }
+
+    let checks = body.statements.dropFirst(helpers.count).map { $0.tokens(viewMode: .sourceAccurate).map(\.text) }
+    guard checks.first == ["guard", "lhs", ".", "state", "==", "rhs", ".", "state"] + reject,
+          checksFields(Array(checks.dropFirst()), fields: layout.hidden) else { return false }
+    for helper in helpers {
+        let types = snapshotIdentityParameterTypes(helper)
+        guard let type = types.first, let fields = layout.records[type] else { continue }
+        guard types == [type, type], let body = helper.body,
+              checksFields(body.statements.map { $0.tokens(viewMode: .sourceAccurate).map(\.text) },
+                           fields: fields) else { return false }
     }
     return true
 }
 
-func verifyGeneratedSnapshotOutput(
-    _ declaration: DeclSyntax?, hiddenFields: [(name: String, type: String)],
-    structuralIdentity: Bool = false
-) throws {
+func verifyGeneratedSnapshotOutput(_ declaration: DeclSyntax?, layout: SnapshotEqualityLayout) throws {
     var checked = declaration
-    if structuralIdentity, var snapshot = declaration?.as(StructDeclSyntax.self) {
+    if layout.structuralIdentity, var snapshot = declaration?.as(StructDeclSyntax.self) {
         let methods = snapshot.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         let expectedMethods = Parser.parse(source: """
         public static func == (lhs: Self, rhs: Self) -> \(nativeBoolType) {}
@@ -2186,7 +2229,7 @@ func verifyGeneratedSnapshotOutput(
         }
         if methods.count == 2, expectedMethods.count == 2, methods.allSatisfy({ !$0.hasError }),
            Array(headers.prefix(2)) == Array(headers.suffix(2)),
-           snapshotEqualityChecksEveryField(methods[0], hiddenFields: hiddenFields) {
+           snapshotEqualityChecksEveryField(methods[0], layout: layout) {
             snapshot.memberBlock.members = snapshot.memberBlock.members.filter {
                 !$0.decl.is(FunctionDeclSyntax.self)
             }
@@ -2195,7 +2238,7 @@ func verifyGeneratedSnapshotOutput(
             checked = nil
         }
     }
-    let fields = hiddenFields.map { "let \($0.name): \($0.type)" }.joined(separator: "\n")
+    let fields = layout.hidden.map { "let \($0.name): \($0.type)" }.joined(separator: "\n")
     let expected = Parser.parse(source: """
     public struct Snapshot: Hashable, Sendable {
         public let state: State
