@@ -374,19 +374,19 @@ struct CompilerBoundaryDiagnosticTests {
 
     @Test("Generated property type errors point to their predicate registration")
     func generatedPropertyTypeErrorPointsToRegistration() throws {
-        for (handle, registration, insideAlgorithm, path) in [
-            ("Invariant", "Claim { 1 }", false, "invariants.Claim"),
-            ("Reachable", "Claim { 1 }", false, "reachabilityProperties.Claim"),
-            ("Invariant", "Claim { 1 }", true, "invariants.Claim"),
-            ("Eventually", "Claim(1)", false, "temporalProperties.Claim"),
-            ("Eventually", "Claim(1)", true, "temporalProperties.Claim")
+        for (handle, insideAlgorithm, path) in [
+            ("Invariant", false, "invariants.Claim"),
+            ("Reachable", false, "reachabilityProperties.Claim"),
+            ("Invariant", true, "invariants.Claim"),
+            ("Eventually", false, "temporalProperties.Claim"),
+            ("Eventually", true, "temporalProperties.Claim")
         ] {
+            let registration = "let Claim = " + handle + (handle == "Eventually" ? "(1)" : " { 1 }")
             let source = Parser.parse(source: """
         struct InvalidModel {
             enum Step: String, CaseIterable, FiniteTLAValueDomain { case advance }
             static var spec: TLASpec {
                 #spec {
-                    let Claim = \(handle)()
                     \(insideAlgorithm ? "" : registration)
                     let algorithm = Algorithm(scoped: { scope in
                         let count = scope.sharedVar(initial: 0)
@@ -399,7 +399,7 @@ struct CompilerBoundaryDiagnosticTests {
         }
         """)
             let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-            let registration = try #require(source.tokens(viewMode: .sourceAccurate).filter { $0.text == "Claim" }.last)
+            let registration = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == handle })
 
             do {
                 _ = try TLASpecVerifier.parseAndVerify(declaration)

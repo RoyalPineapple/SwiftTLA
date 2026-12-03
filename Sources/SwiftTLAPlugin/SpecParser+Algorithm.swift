@@ -371,7 +371,7 @@ extension ParserSession {
                let local = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
                let call = binding.initializer?.value.as(FunctionCallExprSyntax.self), isCompletePropertyDeclaration(call) {
                 guard variable.bindingSpecifier.text == "let", localProperties[local] == nil,
-                      let property = completedProperty(call, binding: local, scope: sourceScope) else {
+                      let property = try? completedProperty(call, binding: local, scope: sourceScope) else {
                     components.diagnostics.append(.init(message: "A property requires a unique immutable binding and a complete condition.", source: binding))
                     return nil
                 }
@@ -483,7 +483,7 @@ extension ParserSession {
                 recordCopyEvent(nil)
                 continue
             }
-            if let property = completedProperty(call, scope: sourceScope), let component = algorithmProperty(property) {
+            if let property = try? completedProperty(call, scope: sourceScope), let component = algorithmProperty(property) {
                 algorithmComponents.append(component)
                 recordCopyEvent(nil)
                 continue
@@ -785,7 +785,7 @@ extension ParserSession {
 
     func completedProperty(
         _ call: FunctionCallExprSyntax, binding: String? = nil, scope: TypedFacadeScope, atSpecRoot: Bool = false
-    ) -> (any ModelProperty)? {
+    ) throws(SourceParseDiagnostic) -> (any ModelProperty)? {
         guard let kind = compilerGrammarName(in: call.calledExpression),
               completePropertyConstructors.contains(kind), !isMissingPropertyCondition(call),
               call.additionalTrailingClosures.isEmpty else { return nil }
@@ -805,8 +805,7 @@ extension ParserSession {
             guard arguments.isEmpty, let closure = call.trailingClosure else { return nil }
             let body: StateExpr
             if atSpecRoot {
-                guard let parsed = try? parseInvariantBody(closure, named: name) else { return nil }
-                body = parsed
+                body = try parseInvariantBody(closure, named: name)
                 recordPropertyDeclaration(named: name, reachability: kind == "Reachable", at: call)
             } else {
                 guard let predicate = parseAlgorithmStateProperty(call, scope: scope,
@@ -974,7 +973,7 @@ extension ParserSession {
                let local = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
                let call = binding.initializer?.value.as(FunctionCallExprSyntax.self), isCompletePropertyDeclaration(call) {
                 guard variable.bindingSpecifier.text == "let", localProperties[local] == nil,
-                      let property = completedProperty(call, binding: local, scope: processScope) else {
+                      let property = try? completedProperty(call, binding: local, scope: processScope) else {
                     specification.diagnostics.append(.init(message: "A property requires a unique immutable binding and a complete condition.", source: binding))
                     return nil
                 }
@@ -1039,7 +1038,7 @@ extension ParserSession {
                 parseBuilderCall(componentCall, into: &specification)
                 continue
             }
-            if let property = completedProperty(componentCall, scope: processScope),
+            if let property = try? completedProperty(componentCall, scope: processScope),
                let component = algorithmProperty(property) {
                 components.append(component)
                 continue

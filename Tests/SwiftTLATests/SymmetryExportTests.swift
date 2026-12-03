@@ -90,7 +90,7 @@ struct SymmetryExportTests {
     func scenarioSymmetryRequiresSafetyOnlyChecks() throws {
         let state = Var<Int>("state")
         let members = Symmetry("members", Set([1, 2]))
-        let progress = Eventually(state == 1)
+        let progress = Eventually("progress", state == 1)
         let spec = TLASpec("TemporalSymmetry") {
             Variable(state, 1)
             members
@@ -108,7 +108,7 @@ struct SymmetryExportTests {
             Issue.record("Expected CompilationDiagnostic, got \(error)")
         }
 
-        let stable = Invariant { state >= 0 }
+        let stable = Invariant("stable") { state >= 0 }
         let safetyOnly = TLASpec("SelectedSafetySymmetry") {
             Variable(state, 1)
             members

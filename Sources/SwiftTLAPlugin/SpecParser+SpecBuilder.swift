@@ -1922,13 +1922,17 @@ extension ParserSession {
     private func parseDeclaredProperty(
         _ call: FunctionCallExprSyntax, binding: String? = nil, into components: inout TLASpec
     ) -> (any ModelProperty)? {
-        do { _ = try declarationDisplayLabel(call, kind: "property") }
-        catch { components.diagnostics.append(error); return nil }
-        guard let property = completedProperty(call, binding: binding, scope: sourceScope, atSpecRoot: true) else {
-            components.diagnostics.append(.init(message: "Supply the property condition in its declaration. Use a name literal or an immutable binding.", source: call))
+        do {
+            _ = try declarationDisplayLabel(call, kind: "property")
+            guard let property = try completedProperty(call, binding: binding, scope: sourceScope, atSpecRoot: true) else {
+                components.diagnostics.append(.init(message: "Supply the property condition in its declaration. Use a name literal or an immutable binding.", source: call))
+                return nil
+            }
+            return property
+        } catch {
+            components.diagnostics.append(error)
             return nil
         }
-        return property
     }
 
     func registerProperty(_ property: any ModelProperty, into components: inout TLASpec) {
