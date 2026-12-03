@@ -35,7 +35,7 @@ PROOF
     <2>. QED BY ONLY <1>zero,<1>len,<2>item,SMT DEF CallbackChoice,Record,None
 <1>some. CASE Len(q)#0
     BY ONLY <1>some,<1>len,SMT DEF Record,CallbackChoice,One,Many
-<1>. QED BY ONLY <1>zero,<1>some,PTL
+<1>. QED BY ONLY <1>zero,<1>some,SMT
 
 THEOREM SingletonSelectsItsMember ==
     ASSUME NEW s PROVE Class({s})=One(s)
@@ -58,7 +58,7 @@ PROOF
     <2>prior. Class(states).kind#"none"
         BY ONLY <1>nonempty,SMT DEF Class,One,Many
     <2>. QED BY ONLY <2>plural,<2>prior DEF Record
-<1>. QED BY ONLY <1>empty,<1>nonempty,PTL
+<1>. QED BY ONLY <1>empty,<1>nonempty,SMT
 
 \* history has one row per candidate, including repeats. emitted is the Swift
 \* snapshot array after contains/append. selection is the recorder after visit.
@@ -81,13 +81,20 @@ PROOF
 <1>. DEFINE P(k) == k <= Len(xs) =>
               /\ h[k].emitted \in Seq(states) /\ Targets(h[k].emitted)=Prefix(xs,k)
               /\ h[k].selection=Class(Prefix(xs,k)) /\ CallbackChoice(h[k].emitted)=h[k].selection
-<1>base. P(0) BY ONLY DeliverySteps(xs,h),SMT DEF P,DeliverySteps,Targets,Prefix,Class,CallbackChoice
-<1>step. ASSUME NEW k \in Nat, P(k) PROVE P(k+1)
-    <2>. SUFFICES ASSUME k+1<=Len(xs) PROVE
+<1>base. P(0)
+    <2>initial. /\ h[0].emitted = <<>> /\ h[0].selection=None
+        BY ONLY DeliverySteps(xs,h) DEF DeliverySteps
+    <2>empty. /\ <<>> \in Seq(states) /\ Len(<<>>)=0 BY ONLY EmptySeq,IsaM("blast")
+    <2>sets. /\ Targets(<<>>)={} /\ Prefix(xs,0)={}
+        BY ONLY IsaM("simp"),SMT DEF Targets,Range,Prefix
+    <2>. QED BY ONLY <2>initial,<2>empty,<2>sets,SMT DEF P,Class,CallbackChoice
+<1>step. \A k \in Nat : P(k) => P(k+1)
+    <2>. TAKE k \in Nat
+    <2>. SUFFICES ASSUME P(k), k+1<=Len(xs) PROVE
         /\ h[k+1].emitted \in Seq(states) /\ Targets(h[k+1].emitted)=Prefix(xs,k+1)
         /\ h[k+1].selection=Class(Prefix(xs,k+1))
         /\ CallbackChoice(h[k+1].emitted)=h[k+1].selection
-        BY ONLY PTL DEF P
+        BY DEF P
     <2>index. /\ k+1 \in 1..Len(xs) /\ k<=Len(xs) /\ (k+1)-1=k
         BY ONLY (k \in Nat),(k+1<=Len(xs)),SMT
     <2>prior. /\ h[k].emitted \in Seq(states) /\ Targets(h[k].emitted)=Prefix(xs,k)
@@ -105,8 +112,14 @@ PROOF
             BY ONLY <2>prior,<2>value,AppendProperties,IsaM("blast") DEF Targets
         <3>. QED BY ONLY <3>append,<3>members,<2>prior,<2>new,<2>prefix,<2>value,RecordingAnAppendedCallbackPreservesChoice,AddingANewSnapshotRecordsOneCallback,SMT
     <2>repeat. CASE xs[k+1] \in Prefix(xs,k)
-        BY ONLY <2>repeat,<2>prior,<2>prefix,<2>index,DeliverySteps(xs,h),SMT DEF DeliverySteps
-    <2>. QED BY ONLY <2>new,<2>repeat,PTL
+        <3>seen. xs[k+1] \in Targets(h[k].emitted)
+            BY ONLY <2>repeat,<2>prior,IsaM("simp")
+        <3>unchanged. /\ h[k+1].emitted=h[k].emitted /\ h[k+1].selection=h[k].selection
+            BY ONLY <3>seen,<2>index,DeliverySteps(xs,h),SMT DEF DeliverySteps
+        <3>members. Prefix(xs,k+1)=Prefix(xs,k)
+            BY ONLY <2>repeat,<2>prefix,SetExtensionality,SMT
+        <3>. QED BY ONLY <3>unchanged,<3>members,<2>prior,IsaM("simp")
+    <2>. QED BY ONLY <2>new,<2>repeat,SMT
 <1>all. \A k \in Nat : P(k) BY ONLY <1>base,<1>step,NatInduction
 <1>length. /\ Len(xs) \in Nat /\ DOMAIN xs=1..Len(xs)
     BY ONLY (xs \in Seq(states)),SeqDef,LenProperties,SMT
