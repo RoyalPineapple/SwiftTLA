@@ -146,4 +146,16 @@ chmod +x "$TMP/wrappers/scripts/setup-finite-graph-tools.sh" "$TMP/bin/swift"
 env PATH="$TMP/bin:$PATH" FINITE_GRAPH_GITHUB_TOKEN=fixture-token \
     "$TMP/wrappers/scripts/run_temporal_symmetry_conformance.sh" --output "$TMP/temporal-output"
 
+cat >"$TMP/bin/prepared-validator" <<'SH'
+#!/bin/bash
+set -eu
+[ -z "${FINITE_GRAPH_GITHUB_TOKEN+x}" ]
+test "$#:$1:$2:$3" = "4:temporal-symmetry:run:--output"
+touch "$4"
+SH
+chmod +x "$TMP/bin/prepared-validator"
+env PATH="$TMP/bin:$PATH" FINITE_GRAPH_GITHUB_TOKEN=fixture-token \
+    "$TMP/wrappers/scripts/run_temporal_symmetry_conformance.sh" --validator "$TMP/bin/prepared-validator" --output "$TMP/prepared-output"
+test -f "$TMP/prepared-output"
+
 echo "finite-graph command checks passed"
