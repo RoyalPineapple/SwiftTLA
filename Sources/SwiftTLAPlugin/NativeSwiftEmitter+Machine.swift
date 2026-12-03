@@ -2848,7 +2848,7 @@ private func compactTransition(_ declaration: DeclSyntax, entryValues: [String: 
     var thenWrites: [Set<String>] = []
     var visited = Set<String>()
     var targets = Set<String>()
-    var bindings = Set<String>()
+    var bindings: [String: (line: Int, token: Int, initializer: ExprSyntax)] = [:]
     while let segment = pending.popLast() {
         let name: String
         switch segment {
@@ -2868,9 +2868,12 @@ private func compactTransition(_ declaration: DeclSyntax, entryValues: [String: 
         }
         guard visited.insert(name).inserted, let body = parts[name], let first = body.first else { return nil }
         if let local = first.item.as(VariableDeclSyntax.self) {
-            guard body.count == 2, let identifier = local.bindings.first?.pattern.as(IdentifierPatternSyntax.self),
-                  bindings.insert(identifier.identifier.text).inserted,
+            guard body.count == 2, local.bindingSpecifier.text == "let", local.bindings.count == 1,
+                  let binding = local.bindings.first, let identifier = binding.pattern.as(IdentifierPatternSyntax.self),
+                  let initializer = binding.initializer?.value, bindings[identifier.identifier.text] == nil,
+                  words(local) == ["let", identifier.identifier.text, "="] + words(initializer),
                   let child = call(expression(body.last)) else { return nil }
+            bindings[identifier.identifier.text] = (lines.count, instructions.count + 1, initializer)
             canThrow = canThrow || local.tokens(viewMode: .sourceAccurate).contains { $0.text == "try" }
             instructions += words(local)
             lines.append(local.trimmedDescription)
@@ -2953,6 +2956,15 @@ private func compactTransition(_ declaration: DeclSyntax, entryValues: [String: 
         pending.append(.part(transfer.calledExpression.trimmedDescription))
     }
     guard visited.count == parts.count else { return nil }
+    // A superseded assignment can still fail. Discard its value at the original evaluation site.
+    var readBindings = Set<String>()
+    for (offset, token) in instructions.enumerated() {
+        if let binding = bindings[token], binding.token != offset { readBindings.insert(token) }
+    }
+    for (name, binding) in bindings where !readBindings.contains(name) {
+        instructions[binding.token] = "_"
+        lines[binding.line] = "let _ = \(binding.initializer.trimmedDescription)"
+    }
     let evaluation = lines.joined(separator: "\n")
     func catching(_ evaluation: String, _ canThrow: Bool) -> String {
         canThrow ? """
