@@ -100,10 +100,10 @@ struct CompiledLowerer {
         renderedNames.formUnion(spec.symmetrySets.map { "Symm\($0.variableName)" })
         renderedNames.formUnion(incomingModuleParameters.map(\.operatorName))
         reservedRenderedNames = renderedNames
-        let signatures = spec.formalOperatorDefinitions.map { ($0.name, $0.parameters.count) }
-            + spec.recursiveFuncs.map { ($0.name, $0.params.count) }
-            + closure.linkedOperators.formalOperatorDefinitions.map { ($0.name, $0.parameters.count) }
-            + closure.linkedOperators.recursiveFunctions.map { ($0.name, $0.params.count) }
+        var signatures: [(String, Int)] = spec.formalOperatorDefinitions.map { ($0.name, $0.parameters.count) }
+        signatures += spec.recursiveFuncs.map { ($0.name, $0.params.count) }
+        signatures += closure.linkedOperators.formalOperatorDefinitions.map { ($0.name, $0.parameters.count) }
+        signatures += closure.linkedOperators.recursiveFunctions.map { ($0.name, $0.params.count) }
         var operators: [String: OperatorID] = [:]
         var arities: [OperatorID: Int] = [:]
         for (name, arity) in signatures where operators[name] == nil {

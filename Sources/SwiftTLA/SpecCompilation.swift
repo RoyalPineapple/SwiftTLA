@@ -3077,14 +3077,15 @@ private extension CompiledModuleMetadata {
 
         lines.append("---- MODULE \(name) ----")
 
-        let symmetryModule: [StandardModule] = symmetrySets.isEmpty ? [] : [.tlc]
-        let integerModule: [StandardModule] = renderer.configuredInt64 == nil ? [] : [.integers]
-        let modules = ((extendsModules + [.finiteSets, .sequences] + integerModule + requiredStandardModules.sorted { $0.rawValue < $1.rawValue } + symmetryModule)
-            .map(\.rawValue)
-            + importedNames)
-            .reduce(into: [String]()) { names, module in
-                if !names.contains(module) { names.append(module) }
-            }
+        var standardModules = extendsModules
+        standardModules += [.finiteSets, .sequences]
+        if renderer.configuredInt64 != nil { standardModules.append(.integers) }
+        standardModules += requiredStandardModules.sorted { $0.rawValue < $1.rawValue }
+        if !symmetrySets.isEmpty { standardModules.append(.tlc) }
+        var modules: [String] = []
+        for module in standardModules.map(\.rawValue) + importedNames where !modules.contains(module) {
+            modules.append(module)
+        }
         lines.append("EXTENDS \(modules.joined(separator: ", "))")
         lines.append("")
 
