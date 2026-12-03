@@ -2020,6 +2020,10 @@ final class ParserSession {
         }
         guard !keys.isEmpty else { return .value(.function([:])) }
         let prefix = generatedBinderName(line: UInt(dictionary.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0)
+        if keys.count == 1 {
+            let binder = StateExpr.freshBoundName("\(prefix)_selected", avoiding: values[0].freeVariableNames)
+            return .functionLiteral(.setLiteral(keys), binder, values[0])
+        }
         let keyNames = keys.indices.map { "\(prefix)_key\($0)" }
         let valueNames = values.indices.map { "\(prefix)_value\($0)" }
         let selected = "\(prefix)_selected"

@@ -1839,6 +1839,18 @@ struct NativeSwiftEmitter {
             }
         case .functionLiteral(let binding):
             guard case .dictionary(let input, let result) = node.resultType else { throw unsupported("function literal") }
+            let domain = node.children[0]
+            if domain.operation == .setLiteral, expressionValues[domain] == nil,
+               domain.children.count == 1, let key = domain.children.first, key.resultType == input {
+                let keyCode = try self.expression(key, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+                let name = binder(binding)
+                return """
+                (try { () throws -> \(try swiftType(node.resultType)) in
+                    let \(name): \(try swiftType(input)) = \(keyCode)
+                    return [\(name): \(try emit(1))]
+                }())
+                """
+            }
             return "\(try dictionaryConstructor(node.resultType, inferred: true))(uniqueKeysWithValues: try \(try emit(0)).sorted(by: \(try ordering(input))).map { (\(binder(binding)): \(try swiftType(input))) throws -> (\(try swiftType(input)), \(try swiftType(result))) in (\(binder(binding)), \(try emit(1))) })"
         case .functionApply:
             if state == "state.", substitutions.isEmpty, expressionValues.isEmpty, let read = invariantReadBindings?[node] {
