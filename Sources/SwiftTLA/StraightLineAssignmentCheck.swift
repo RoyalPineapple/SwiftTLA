@@ -1308,8 +1308,8 @@ package enum StraightLineAssignmentCheck {
         func frameMismatch() -> CompilationDiagnostic {
             CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
                 path: "actions.\(action.name).compiledFrames",
-                expected: "the source action structure and state-variable targets",
-                actual: "the compiled action changes a constructor or state-variable target",
+                expected: "the source action structure, guard arm identities, and state-variable targets",
+                actual: "the compiled action changes a constructor, guard arm identity, or state-variable target",
                 nextSafeAction: "Report this action lowering failure.")
         }
         var actionPairs: [(ActionExpr, CompiledActionExpr)] = [(action.body, body)]
@@ -1318,7 +1318,10 @@ package enum StraightLineAssignmentCheck {
             case (.assign(let target, _), .assign(let id, _)),
                  (.unchanged(let target), .unchanged(let id)):
                 guard targetID(target) == id else { throw frameMismatch() }
-            case (.guard_, .guard_), (.authoredGuard, .guard_): break
+            case (.guard_, .guard_(let value)):
+                guard value.authoredArmOffset == nil else { throw frameMismatch() }
+            case (.authoredGuard(_, let offset), .guard_(let value)):
+                guard value.authoredArmOffset == offset else { throw frameMismatch() }
             case (.existsAction(_, _, let child), .existsAction(_, _, let lowered)),
                  (.define(_, _, let child), .define(_, _, let lowered)):
                 actionPairs.append((child, lowered))
@@ -1506,9 +1509,8 @@ package enum StraightLineAssignmentCheck {
                 case (.or(let left, let right), .or(let compiledLeft, let compiledRight)):
                     pending.append(.pair(right, compiledRight))
                     pending.append(.pair(left, compiledLeft))
-                case (.authoredGuard(let predicate, let offset), .guard_(let value)):
-                    guard offset == value.authoredArmOffset, matching(predicate, value, bindings: bindings) else { throw mismatch() }
-                case (.guard_(let predicate), .guard_(let value)):
+                case (.authoredGuard(let predicate, _), .guard_(let value)),
+                     (.guard_(let predicate), .guard_(let value)):
                     guard matching(predicate, value, bindings: bindings) else { throw mismatch() }
                 case (.ifElse(let predicate, let yes, let no),
                       .ifElse(let value, let compiledYes, let compiledNo)):
@@ -1824,7 +1826,8 @@ package enum StraightLineAssignmentCheck {
                 case (.unchanged(let firstID), .unchanged(let secondID)):
                     guard firstID == secondID else { throw mismatch() }
                 case (.guard_(let firstValue), .guard_(let secondValue)):
-                    guard same(firstValue, secondValue, bindings: bindings) != nil else { throw mismatch() }
+                    guard firstValue.authoredArmOffset == secondValue.authoredArmOffset,
+                          same(firstValue, secondValue, bindings: bindings) != nil else { throw mismatch() }
                 case (.ifElse(let firstValue, let firstYes, let firstNo),
                       .ifElse(let secondValue, let secondYes, let secondNo)):
                     guard same(firstValue, secondValue, bindings: bindings) != nil else { throw mismatch() }

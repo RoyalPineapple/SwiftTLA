@@ -1,8 +1,49 @@
 import Foundation
+import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
 
 struct ActionFrameConditionTests {
+    @Test("Lowering and resolution preserve which authored arm a guard reports",
+          arguments: [nil, 17] as [Int?])
+    func guardArmIdentity(_ offset: Int?) throws {
+        let condition: StateExpr = .bool(true)
+        let guardAction = offset.map { ActionExpr.authoredGuard(condition, armOffset: $0) } ?? .guard_(condition)
+        let spec = canonicalTestSpec(variables: [("value", .value(.int(0)))],
+            actions: [("stay", .and(guardAction, .unchanged(.named("value"))), [])])
+        let inputs = try SourceTypeResolver().resolve(in: spec.compile())
+        let program = try CompiledProgram(inputs: inputs)
+        let original = try #require(inputs.semantics.behavior.actions.first)
+        let resolved = try #require(program.behavior.actions.first { $0.id == original.id })
+        guard case .and(.guard_(let loweredGuard), let loweredTail) = original.body,
+              case .and(.guard_(let resolvedGuard), let resolvedTail) = resolved.body else {
+            Issue.record("The returned action must contain the guard and its frame")
+            return
+        }
+        try #require(loweredGuard.authoredArmOffset == offset)
+        try #require(resolvedGuard.authoredArmOffset == offset)
+        func checkLowering(_ body: CompiledActionExpr) throws {
+            let comparison = try StraightLineAssignmentCheck.verifyCompiled(spec.actions[0],
+                bindings: original.bindings, body: body, layout: program.layout, bodyBinderOrdinals: 0..<0)
+            _ = try #require(comparison)
+        }
+        func checkResolution(_ body: CompiledActionExpr) throws {
+            let comparison = try StraightLineAssignmentCheck.verifyResolved(original,
+                resolved: .init(id: resolved.id, bindings: resolved.bindings, body: body),
+                variableTypes: inputs.variableTypes, resolvedVariableTypes: program.variableTypes,
+                resolvedBindingTypes: program.bindingTypes)
+            _ = try #require(comparison)
+        }
+        try checkLowering(original.body)
+        try checkResolution(resolved.body)
+        #expect(throws: CompilationDiagnostic.self) {
+            try checkLowering(.and(.guard_(loweredGuard.recordingArm(23)), loweredTail))
+        }
+        #expect(throws: CompilationDiagnostic.self) {
+            try checkResolution(.and(.guard_(resolvedGuard.recordingArm(23)), resolvedTail))
+        }
+    }
+
     @Test("Nested frames retain source identities through lowering and TLA+ emission")
     func nestedFramesRetainVariableIdentity() throws {
         let source = ActionExpr.existsAction("selected", .setLiteral([.int(0)]),
