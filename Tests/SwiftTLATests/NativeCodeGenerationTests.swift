@@ -12,6 +12,25 @@ import SwiftBasicFormat
 
 struct NativeCodeGenerationTests {
 
+    @Test("Camera record and cancel each compile to one straight-line transition")
+    func cameraTransitionBodies() throws {
+        let source = packageRoot().appendingPathComponent("Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift")
+        let file = Parser.parse(source: try String(contentsOf: source, encoding: .utf8))
+        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "CameraWorkflow" })
+        let model = try TLASpecVerifier.parseAndVerify(declaration)
+        let methods = try SwiftNativeCompiler.members(for: model).compactMap { $0.as(FunctionDeclSyntax.self) }
+        for name in ["record", "cancelRecording"] {
+            let action = try #require(model.api.actions.first { $0.swiftIdentifier == name })
+            let method = try #require(methods.first { $0.name.text == "_visitUpdates\(action.compiledAction.ordinal)" })
+            let body = try #require(method.body)
+            let tokens = body.tokens(viewMode: .sourceAccurate).map(\.text)
+            #expect(!tokens.contains { $0.hasPrefix("_actionPart") })
+            #expect(tokens.filter { $0 == "_emit" }.count == 1)
+        }
+    }
+
+
     @Test("An external app executes the generated machine after its source is removed")
     func standaloneMachine() throws {
         let client = try runExternalGeneratedConsumer("""

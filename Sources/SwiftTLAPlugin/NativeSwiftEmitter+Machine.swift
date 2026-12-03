@@ -1380,6 +1380,13 @@ extension NativeSwiftEmitter {
             requireScalarLeaves: isTotalScalarAssignment(action.body)
                 || program.requiresOrderedIntOutput(action.id), externalBindings: action.bindings,
             integerRepresentation: nativeIntegerRepresentation)
+        if model.effectsType != nil, action.body.emitsAtMostOneCandidate,
+           let api = model.api.actions.first(where: { $0.compiledAction == action.id }) {
+            let frame = Dictionary(uniqueKeysWithValues: program.layout.variables.map { (variable($0.id), stateValue($0.id)) })
+            if let compact = try straightLineTransition(declaration, entryValues: frame, actionName: api.swiftIdentifier) {
+                return compact
+            }
+        }
         return declaration
     }
 
@@ -2787,6 +2794,128 @@ extension NativeSwiftEmitter {
         guard !integers.isEmpty, integers.count == cases.count else { return nil }
         return .init(type: swiftName, literalOwner: literalOwner, cases: integers)
     }
+}
+
+// Inline only the single-successor grammar of an already checked visitor. Every input
+// expression below is taken from that visitor, including the guard and each write operand.
+private func straightLineTransition(_ declaration: DeclSyntax, entryValues: [String: String], actionName: String) throws -> DeclSyntax? {
+    guard var method = declaration.as(FunctionDeclSyntax.self), let original = method.body else { return nil }
+    var parts: [String: CodeBlockItemListSyntax] = [:]
+    for item in original.statements {
+        guard let part = item.item.as(FunctionDeclSyntax.self), part.name.text.hasPrefix("_actionPart"),
+              let statements = part.body?.statements else { continue }
+        guard statements.count == 1, let operation = statements.first?.item.as(DoStmtSyntax.self),
+              let handler = operation.catchClauses.first, handler.body.statements.count == 1 else {
+            // A site-specific failure handler must retain the lexical bindings visible at that site.
+            return nil
+        }
+        parts[part.name.text] = operation.body.statements
+    }
+    func call(_ expression: ExprSyntax?) -> FunctionCallExprSyntax? {
+        (expression?.as(TryExprSyntax.self)?.expression ?? expression)?.as(FunctionCallExprSyntax.self)
+    }
+    func expression(_ item: CodeBlockItemSyntax?) -> ExprSyntax? {
+        item?.item.as(ExprSyntax.self) ?? item?.item.as(ExpressionStmtSyntax.self)?.expression
+    }
+    func words(_ syntax: some SyntaxProtocol) -> [String] {
+        syntax.tokens(viewMode: .sourceAccurate).map(\.text)
+    }
+    var lines: [String] = []
+    var instructions: [String] = []
+    var mutable = false
+    var canThrow = false
+    var pending = ["_actionPart0"]
+    var visited = Set<String>()
+    var targets = Set<String>()
+    var bindings = Set<String>()
+    while let name = pending.popLast() {
+        guard visited.insert(name).inserted, let body = parts[name], let first = body.first else { return nil }
+        if let local = first.item.as(VariableDeclSyntax.self) {
+            guard body.count == 2, let identifier = local.bindings.first?.pattern.as(IdentifierPatternSyntax.self),
+                  bindings.insert(identifier.identifier.text).inserted,
+                  let child = call(expression(body.last)) else { return nil }
+            canThrow = canThrow || local.tokens(viewMode: .sourceAccurate).contains { $0.text == "try" }
+            instructions += words(local)
+            lines.append(local.trimmedDescription)
+            pending.append(child.calledExpression.trimmedDescription)
+            continue
+        }
+        if let condition = first.item.as(GuardStmtSyntax.self) {
+            guard body.count == 2 else { return nil }
+            canThrow = canThrow || condition.conditions.tokens(viewMode: .sourceAccurate).contains { $0.text == "try" }
+            instructions += ["guard"] + words(condition.conditions) + ["else", "{", "return", "[", "]", "}"]
+            lines.append("guard \(condition.conditions.trimmedDescription) else { return [] }")
+        } else if body.count != 1 { return nil }
+        if let branch = expression(first)?.as(IfExprSyntax.self) {
+            guard body.count == 1,
+                  let test = branch.conditions.first?.condition.as(OptionalBindingConditionSyntax.self),
+                  let merge = call(test.initializer?.value),
+                  let update = call(merge.arguments.first?.expression),
+                  update.arguments.count == 1, let field = update.arguments.first,
+                  let slot = field.label?.text, targets.insert(slot).inserted else { return nil }
+            guard entryValues[slot] != field.expression.trimmedDescription else { continue }
+            canThrow = canThrow || field.expression.tokens(viewMode: .sourceAccurate).contains { $0.text == "try" }
+            mutable = true
+            instructions += ["updates", ".", slot, "="] + words(field.expression)
+            lines.append("updates.\(slot) = \(field.expression.trimmedDescription)")
+            continue
+        }
+        guard let transfer = call(expression(body.last)) else { return nil }
+        if transfer.calledExpression.trimmedDescription == "emit" {
+            guard let argument = transfer.arguments.first?.expression else { return nil }
+            if argument.trimmedDescription != "updates" {
+                mutable = true
+                instructions += ["updates", "="] + words(argument)
+                lines.append("updates = \(argument.trimmedDescription)")
+            }
+            continue
+        }
+        // A conjunction calls the left operation with a continuation for the right.
+        guard let continuation = transfer.arguments.last?.expression.as(ClosureExprSyntax.self),
+              continuation.statements.count == 1, let right = call(expression(continuation.statements.first)) else { return nil }
+        pending.append(right.calledExpression.trimmedDescription)
+        pending.append(transfer.calledExpression.trimmedDescription)
+    }
+    guard visited.count == parts.count else { return nil }
+    let evaluation = lines.joined(separator: "\n")
+    let checked = canThrow ? """
+    do {
+        \(evaluation)
+    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+        return [failure]
+    }
+    """ : evaluation
+    let source = """
+    func transition() {
+        // \(actionName)
+        \(mutable ? "var" : "let") updates = _Updates()
+        \(checked)
+        try _emit(updates)
+        return []
+    }
+    """
+    var parser = Parser(source, maximumNestingLevel: 256)
+    let file = SourceFileSyntax.parse(from: &parser)
+    guard !file.hasError, let body = file.statements.first?.item.as(FunctionDeclSyntax.self)?.body else {
+        throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+            path: "native.action.straightLine", expected: "a valid straight-line transition",
+            actual: "invalid generated Swift", nextSafeAction: "Report this native code generation failure.")
+    }
+    // Match the final Swift operands against the original guarded visitor in execution order.
+    // In particular, delivery must remain outside the model-failure handler.
+    let expected = ["{", mutable ? "var" : "let", "updates", "=", "_Updates", "(", ")"]
+        + (canThrow ? ["do", "{"] : []) + instructions
+        + (canThrow ? ["}", "catch", "let", "failure", "as", "NativeMachineEvaluationError", "where",
+                       "failure", ".", "isModelEvaluationFailure", "{", "return", "[", "failure", "]", "}"] : [])
+        + ["try", "_emit", "(", "updates", ")", "return", "[", "]", "}"]
+    guard words(body) == expected else {
+        throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+            path: "native.action.straightLine", expected: "the checked guards, bindings and writes followed by one yield",
+            actual: "the emitted transition changed an operand or its order",
+            nextSafeAction: "Report this native code generation failure.")
+    }
+    method.body = body
+    return DeclSyntax(method)
 }
 
 func verifyGeneratedActionWriteOutput(
