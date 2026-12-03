@@ -2142,6 +2142,32 @@ func verifyGeneratedInitialBindings(
     }
 }
 
+private func snapshotEqualityChecksEveryField(
+    _ method: FunctionDeclSyntax, hiddenFields: [(name: String, type: String)]
+) -> Bool {
+    guard let body = method.body else { return false }
+    let helpers = body.statements.prefix { $0.item.is(FunctionDeclSyntax.self) }
+    let checks = body.statements.dropFirst(helpers.count).map { $0.tokens(viewMode: .sourceAccurate).map(\.text) }
+    let reject = ["else", "{", "return", "false", "}"]
+    guard checks.count == hiddenFields.count + 2,
+          checks.first == ["guard", "lhs", ".", "state", "==", "rhs", ".", "state"] + reject,
+          checks.last == ["return", "true"] else { return false }
+    for (field, check) in zip(hiddenFields, checks.dropFirst()) {
+        let name = field.name.hasPrefix("`") ? field.name : "`\(field.name)`"
+        let lhs = ["lhs", ".", name]
+        let rhs = ["rhs", ".", name]
+        if check == ["guard", "("] + lhs + ["=="] + rhs + [")"] + reject { continue }
+        guard let callee = check.dropFirst().first, callee.hasPrefix("_identityEqual"),
+              check == ["guard", callee, "("] + lhs + [","] + rhs + [")"] + reject,
+              helpers.contains(where: {
+                  guard let helper = $0.item.as(FunctionDeclSyntax.self), helper.name.text == callee else { return false }
+                  let types = helper.signature.parameterClause.parameters.map { $0.type.trimmedDescription }
+                  return types == [field.type, field.type]
+              }) else { return false }
+    }
+    return true
+}
+
 func verifyGeneratedSnapshotOutput(
     _ declaration: DeclSyntax?, hiddenFields: [(name: String, type: String)],
     structuralIdentity: Bool = false
@@ -2158,12 +2184,9 @@ func verifyGeneratedSnapshotOutput(
             signature.body = nil
             return signature.tokens(viewMode: .sourceAccurate).map(\.text)
         }
-        let stateCheck = methods.first?.body?.statements
-            .first { !$0.item.is(FunctionDeclSyntax.self) }
-        let stateCheckTokens = stateCheck?.tokens(viewMode: .sourceAccurate).map(\.text)
         if methods.count == 2, expectedMethods.count == 2, methods.allSatisfy({ !$0.hasError }),
            Array(headers.prefix(2)) == Array(headers.suffix(2)),
-           stateCheckTokens == ["guard", "lhs", ".", "state", "==", "rhs", ".", "state", "else", "{", "return", "false", "}"] {
+           snapshotEqualityChecksEveryField(methods[0], hiddenFields: hiddenFields) {
             snapshot.memberBlock.members = snapshot.memberBlock.members.filter {
                 !$0.decl.is(FunctionDeclSyntax.self)
             }

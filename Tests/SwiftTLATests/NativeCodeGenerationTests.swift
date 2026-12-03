@@ -1080,7 +1080,7 @@ struct NativeCodeGenerationTests {
         print("native-code-generation model=counter declarations=\(members.count) sourceBytes=\(generated.utf8.count)")
     }
 
-    @Test("Structural snapshot equality compares both public state operands")
+    @Test("Structural snapshot equality compares both sides of each field")
     func structuralSnapshotEqualityComparesBothOperands() throws {
         let source = Parser.parse(source: """
         struct SnapshotOperands {
@@ -1115,6 +1115,11 @@ struct NativeCodeGenerationTests {
         let snapshot = try #require(members.first { $0.as(StructDeclSyntax.self)?.name.text == "Snapshot" })
         let hidden = try model.program.layout.variables.filter { emitter.stateMemberNames[$0.id] == nil }
             .map { (name: emitter.variable($0.id), type: try emitter.swiftType(model.program.variableTypes[$0.id]!)) }
+        try verifySnapshotEqualityControls(snapshot, hidden: hidden)
+    }
+
+    private func verifySnapshotEqualityControls(_ snapshot: DeclSyntax,
+                                                hidden: [(name: String, type: String)]) throws {
         try verifyGeneratedSnapshotOutput(snapshot, hiddenFields: hidden, structuralIdentity: true)
 
         let comparison = "lhs.state == rhs.state"
@@ -1122,12 +1127,20 @@ struct NativeCodeGenerationTests {
         try #require(original.components(separatedBy: comparison).count == 2)
         let corrupted = original.replacingOccurrences(of: comparison, with: "lhs.state == lhs.state")
         Attachment.record(Array(original.utf8), named: "SnapshotOriginal.swift")
-        Attachment.record(Array(corrupted.utf8), named: "SnapshotSameOperand.swift")
-        let damage = Parser.parse(source: corrupted)
-        try #require(!damage.hasError)
-        let changedSnapshot = try #require(damage.statements.first?.item.as(DeclSyntax.self))
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedSnapshotOutput(changedSnapshot, hiddenFields: hidden, structuralIdentity: true)
+        let controlField = try #require(hidden.first { $0.type.contains("_ControlLocation") })
+        let field = "`\(controlField.name)`"
+        let hiddenGuard = "guard (lhs.\(field) == rhs.\(field)) else { return false }"
+        try #require(original.components(separatedBy: hiddenGuard).count == 2)
+        let omitted = original.replacingOccurrences(of: hiddenGuard + "\n", with: "")
+        try #require(omitted != original)
+        for (text, name) in [(corrupted, "SnapshotSameOperand.swift"), (omitted, "SnapshotMissingControl.swift")] {
+            Attachment.record(Array(text.utf8), named: name)
+            let damage = Parser.parse(source: text)
+            try #require(!damage.hasError)
+            let changedSnapshot = try #require(damage.statements.first?.item.as(DeclSyntax.self))
+            #expect(throws: CompilationDiagnostic.self, "\(name)") {
+                try verifyGeneratedSnapshotOutput(changedSnapshot, hiddenFields: hidden, structuralIdentity: true)
+            }
         }
     }
 
