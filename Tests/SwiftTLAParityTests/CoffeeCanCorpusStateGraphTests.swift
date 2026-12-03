@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import SwiftTLA
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct CoffeeCanCorpusStateGraphTests {
     @Test("CoffeeCan preserves its typed record, every action edge, and all temporal claims")
     func completeDiagnosticGraph() throws {

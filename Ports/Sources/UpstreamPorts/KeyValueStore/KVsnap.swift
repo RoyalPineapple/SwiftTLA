@@ -3,6 +3,12 @@
 
 import SwiftTLA
 import SwiftTLAMacros
+import UpstreamFormalModules
+
+@attached(member, names: arbitrary)
+@attached(memberAttribute)
+@attached(extension, conformances: StateMachine, ConfiguredGeneratedModel)
+private macro ImportedModel() = #externalMacro(module: "UpstreamModelPlugin", type: "ImportedModelMacro")
 
 /// The bounded KeyValueStore snapshot-isolation model from the upstream
 /// PlusCal corpus.
@@ -10,7 +16,7 @@ import SwiftTLAMacros
 /// `ops` deliberately remains process-local.  `family(for:)` is used only by
 /// the published cross-transaction invariant, where the upstream model reads
 /// the complete generated local function through `Range(ops)`.
-@TLAModel
+@ImportedModel
 package struct KVsnapModel: Sendable {
     package enum Key: String, CaseIterable, FiniteTLAValueDomain {
         case k1, k2

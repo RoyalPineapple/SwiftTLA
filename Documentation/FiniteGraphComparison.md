@@ -6,8 +6,9 @@ The SwiftTLA product owns the DSL, compiler, generated Swift machine, TLA+ expor
 and native checker. An application can generate and check a machine without TLC,
 the upstream examples, this pipeline, or GitHub Actions.
 
-Validation infrastructure owns the `CanonicalUpstreamCorpus` and `UpstreamParity`
-targets, `tlc-validate`, the TLC bridge, evidence caches, and hosted comparison.
+The authored ports live in the `Ports` Swift package. The `tlc-validate` checker
+uses their registered scenarios for native and TLC comparisons and for PlusCal
+export. Validation infrastructure owns the TLC bridge, evidence caches, and hosted comparison.
 It consumes generated machines, rendered TLA+ bundles, and native check events.
 It does not define transitions, property predicates, or native check results.
 SwiftTLA does not depend on these targets.

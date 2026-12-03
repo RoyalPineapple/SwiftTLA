@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct SyncTerminationDetectionCorpusExecutionTests {
     @Test("termination may detect quiescence using the updated active state")
     func terminateUsesUpdatedState() throws {
@@ -34,7 +37,7 @@ struct SyncTerminationDetectionCorpusExecutionTests {
         #expect(outcomes.count == 1)
         #expect(outcomes[0].target.state.active[1] == true)
 
-        let rendered = try compiledFixture(SyncTerminationDetectionModel.self, in: "../../Sources/UpstreamParity/Examples/ewd840/SyncTerminationDetection.swift").render(configuration: SyncTerminationDetectionModel.Configuration(N: 2))
+        let rendered = try compiledFixture(SyncTerminationDetectionModel.self, in: "../../Ports/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift").render(configuration: SyncTerminationDetectionModel.Configuration(N: 2))
         #expect(rendered.tlaBundle.root.tla.contains("Wakeup(node, destination) =="))
     }
 

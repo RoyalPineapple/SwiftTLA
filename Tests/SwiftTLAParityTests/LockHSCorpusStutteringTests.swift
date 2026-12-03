@@ -1,7 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 import SwiftTLA
 import Testing
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct LockHSCorpusStutteringTests {
     @Test("both published refinements observe the complete target state, including the program counters")
     func publishedRefinements() throws {

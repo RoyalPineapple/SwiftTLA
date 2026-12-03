@@ -478,46 +478,4 @@ struct FormalOperatorTests {
     #expect(try FunctionsModule.module.compile().render().tlaBundle.tla.contains("Restrict(f, S) =="))
   }
 
-  @Test("Util definitions execute without flattening their Functions dependency")
-  func executesUtilModuleDefinitions() throws {
-    let add = FormalOperator.lambda(.init(
-      parameters: ["left", "right"],
-      body: .add(.variable("left"), .variable("right"))
-    ))
-    let reduced = StateExpr.operatorApplication(
-      .reference("ReduceSet", arity: 3), [
-        .operator(add),
-        .value(.setLiteral([.int(1), .int(2), .int(3)])),
-        .value(.int(0))
-      ]
-    )
-    let index = StateExpr.operatorApplication(
-      .reference("Index", arity: 2), [
-        .value(.tupleLiteral([.value(.string("a")), .value(.string("b"))])),
-        .value(.value(.string("b")))
-      ]
-    )
-    let sequenceSet = StateExpr.operatorApplication(
-      .reference("SeqToSet", arity: 1), [
-        .value(.tupleLiteral([.int(2), .int(1), .int(2)]))
-      ]
-    )
-    let permutations = StateExpr.operatorApplication(
-      .reference("PermSeqs", arity: 1), [
-        .value(.setLiteral([.int(1), .int(2)]))
-      ]
-    )
-
-    let util = try FormalModuleClosure.resolve(root: KeyValueStoreUtil.module)
-      .linkedOperators.formalOperatorDefinitions
-    #expect(try compiledValue(reduced, formalOperators: util) == .int(6))
-    #expect(try compiledValue(index, formalOperators: util) == .int(2))
-    #expect(try compiledValue(sequenceSet, formalOperators: util) == .set([.int(1), .int(2)]))
-    #expect(try compiledValue(permutations, formalOperators: util) == .set([
-      .tuple([.int(1), .int(2)]), .tuple([.int(2), .int(1)])
-    ]))
-    #expect(try KeyValueStoreUtil.module.compile().render().tlaBundle.tla.contains(
-      "ReduceSet(op(_, _),"
-    ))
-  }
 }

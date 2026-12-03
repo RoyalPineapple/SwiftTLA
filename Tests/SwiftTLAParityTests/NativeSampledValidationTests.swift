@@ -1,8 +1,10 @@
+import PortTestScope
 import Foundation
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct NativeSampledValidationTests {
     private struct Trace: Decodable {
         let kind: String

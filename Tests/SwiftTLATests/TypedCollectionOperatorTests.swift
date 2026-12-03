@@ -699,11 +699,6 @@ private struct FoldGeneratedModel {
         #expect(machine.state.functionTotal == 3)
     }
 
-    @Test("the bundled KeyValueStore Util module preserves its upstream imports")
-    func bundledUtilModulePreservesImports() throws {
-        let bundle = try KeyValueStoreUtil.module.compile().render().tlaBundle
-        #expect(bundle.imports.map(\.name) == ["Folds", "Functions"])
-    }
 
     @Test("bounded sequence domains and terminal predicates parse as formal expressions")
     func boundedSequencesAndFinishedParse() throws {

@@ -1,3 +1,4 @@
+import UpstreamPorts
 import Testing
 @testable import UpstreamParity
 

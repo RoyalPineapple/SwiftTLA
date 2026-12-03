@@ -83,8 +83,14 @@ jobs:
           printf '%s\n' "family=$PROOF_FAMILY" "check=$CHECK" \
             "run=$GITHUB_RUN_ID" "attempt=$GITHUB_RUN_ATTEMPT" \
             'claim=focused-diagnostic-not-admission' > .build/proof-family-evidence/context.txt
-          git ls-files -z -- .github scripts Sources Tests Verification Tools Package.swift Package.resolved \
-            | xargs -0 shasum -a 256 > .build/proof-family-evidence/source-inputs.sha256
+          python3 - <<'PYTHON' > .build/proof-family-evidence/source-inputs.sha256
+          import runpy
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          for path, digest in sorted(runpy.run_path("scripts/prepare-initial-proof.py")["payloads"](Path(".")).items()):
+              print(f"{digest}  {path}")
+          PYTHON
 
       - uses: ./.github/actions/setup-pinned-tlaps
         if: matrix.check == 'proofs'
@@ -186,6 +192,23 @@ jobs:
             grep -Fq "Camera discard check · $receiver · corrupt=true · TLC=safetyViolation" "$log"
           done
 
+      - name: Export the selected ports for the independent PlusCal checker
+        if: matrix.suite == 'ordinary'
+        run: |
+          swift run --configuration debug --skip-build tlc-validate oracle export-pluscal \
+            --output .build/canonical-corpus-export \
+            --swift-tla-sha "${{ env.SWIFT_TLA_SHA }}" \
+            bakery boulanger kvsnap
+
+      - name: Upload the revision-bound PlusCal inputs
+        if: matrix.suite == 'ordinary'
+        uses: actions/upload-artifact@v6
+        with:
+          name: canonical-corpus-${{ env.SWIFT_TLA_SHA }}
+          path: .build/canonical-corpus-export
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Retain Swift test stack samples
         if: always()
         uses: actions/upload-artifact@v6
@@ -235,26 +258,26 @@ jobs:
             Sources/SwiftTLACompilerSupport/NativeIntInitialOutput.swift \
             Sources/SwiftTLACompilerSupport/NativeIntInitialFunction.swift \
             Sources/SwiftTLACompilerSupport/NativeFormalProjectionOutput.swift \
-            Sources/SwiftTLAPlugin/NativeSwiftEmitter+Projection.swift \
-            Sources/SwiftTLAPlugin/GeneratedMachineAPI.swift \
+            Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Projection.swift \
+            Sources/SwiftTLANativeCompiler/GeneratedMachineAPI.swift \
             Sources/UpstreamParity/Conformance/InitialFailureEvidence.swift \
             Tests/SwiftTLAParityTests/InitialFailureEvidenceTests.swift \
-            Sources/SwiftTLAPlugin/NativeSwiftEmitter{,+Machine,+Boolean,+Refinement}.swift \
+            Sources/SwiftTLANativeCompiler/NativeSwiftEmitter{,+Machine,+Boolean,+Refinement}.swift \
             Tests/SwiftTLATests/NativeSupportBinding{Fixtures,Tests}.swift \
             Sources/SwiftTLA/StraightLineRenderedActionCheck.swift \
             Sources/SwiftTLA/TLCConfiguration.swift \
             Sources/SwiftTLA/SpecCompilation.swift \
             Sources/SwiftTLA/CompiledEvaluator.swift \
-            Sources/SwiftTLAPlugin/NativeSwiftEmitter+Validation.swift \
+            Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Validation.swift \
             Tests/SwiftTLATests/LexicalBindingTests.swift \
             Sources/SwiftTLA/StraightLineAssignmentCheck.swift \
             Sources/SwiftTLA/ProgramResolver.swift \
             Sources/SwiftTLA/CompiledProgram+InitializationDependencies.swift \
             Sources/SwiftTLA/CompiledTLARenderer.swift \
-            Sources/SwiftTLAPlugin/OrderedIntSourceSyntaxCheck.swift \
+            Sources/SwiftTLANativeCompiler/OrderedIntSourceSyntaxCheck.swift \
             Sources/SwiftTLA/StateExpr+Scope.swift \
-            Sources/SwiftTLAPlugin/SpecParser{,+SpecBuilder,+Algorithm}.swift \
-            Sources/SwiftTLAPlugin/{SpecExpressionMacro,ModelMacro}.swift \
+            Sources/SwiftTLANativeCompiler/SpecParser{,+SpecBuilder,+Algorithm}.swift \
+            Sources/SwiftTLAPlugin/{SpecExpressionMacro,ModelMacro}.swift Sources/SwiftTLAModelExpansion/ModelExpansion.swift \
             Sources/SwiftTLA/{TypedValues,TypedOps,NativeMachineOperations,AlgorithmBuilder,Var}.swift \
             Tests/SwiftTLATests/Signed{DivisionOutputFixtures,ModuloOutputFixtures,IntegerSemanticsTests}.swift \
             Tests/SwiftTLATests/TypedFacadeSyntaxTests.swift \
@@ -408,34 +431,5 @@ jobs:
           name: apple-platform-adoption-${{ steps.adoption-source.outputs.sha }}
           path: Examples/ApplePlatformExamples/.build/adoption-evidence
           include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 14
-
-  canonical-corpus-export:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
-    runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.SWIFT_TLA_SHA }}
-
-      - id: corpus-source
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Build canonical corpus exporter
-        run: swift build -Xswiftc -warnings-as-errors --product canonical-corpus-export -j "${{ runner.os == 'Linux' && 3 || 1 }}"
-
-      - name: Export canonical upstream corpus
-        run: |
-          swift run --skip-build canonical-corpus-export \
-            --output .build/canonical-corpus-export \
-            --swift-tla-sha "${{ steps.corpus-source.outputs.sha }}"
-
-      - name: Upload canonical corpus input
-        uses: actions/upload-artifact@v6
-        with:
-          name: canonical-corpus-${{ steps.corpus-source.outputs.sha }}
-          path: .build/canonical-corpus-export
           if-no-files-found: error
           retention-days: 14

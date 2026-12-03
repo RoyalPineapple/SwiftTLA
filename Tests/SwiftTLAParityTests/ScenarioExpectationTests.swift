@@ -1,7 +1,9 @@
+import PortTestScope
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct ScenarioExpectationTests {
     @Test("scenario admission requires complete agreeing checks and declared expectations")
     func validatesIndependentResults() throws {

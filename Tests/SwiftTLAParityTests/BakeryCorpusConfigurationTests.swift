@@ -1,6 +1,9 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct BakeryCorpusConfigurationTests {
     @Test("MCBakery is available to independent native validation")
     func nativePipelineSelectsPublishedConfiguration() throws {

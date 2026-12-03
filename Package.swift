@@ -1,5 +1,6 @@
 // swift-tools-version: 5.9
 
+import Foundation
 import PackageDescription
 import CompilerPluginSupport
 
@@ -9,42 +10,14 @@ let settings: [SwiftSetting] = [
 
 let crypto: Target.Dependency = .product(name: "Crypto", package: "swift-crypto")
 
-let nativeCompilerSources = [
-    "MacroCompilation.swift",
-    "ModelSourceCompiler.swift",
-    "DirectCopyParserSyntax.swift",
-    "OrderedIntSourceSyntaxCheck.swift",
-    "StateCopySyntax.swift",
-    "SpecParser+Algorithm.swift",
-    "SpecParser+Checking.swift",
-    "SpecParser+FormalDeclarations.swift",
-    "SpecParser+GeneratedComposition.swift",
-    "SpecParser+SpecBuilder.swift",
-    "SpecParser+Validation.swift",
-    "SpecParser.swift",
-    "NativeFunctionPlan.swift",
-    "NativeRecordValueMembers.swift",
-    "NativeSwiftEmitter+Actor.swift",
-    "NativeSwiftEmitter+Assumptions.swift",
-    "NativeSwiftEmitter+Boolean.swift",
-    "NativeSwiftEmitter+CollectionCommit.swift",
-    "NativeSwiftEmitter+Configuration.swift",
-    "NativeSwiftEmitter+Machine.swift",
-    "NativeSwiftEmitter+Projection.swift",
-    "NativeSwiftEmitter+Refinement.swift",
-    "NativeSwiftEmitter+Union.swift",
-    "NativeSwiftEmitter+Validation.swift",
-    "NativeSwiftEmitter.swift",
-    "NativeTypeDeclarations.swift",
-    "GeneratedMachineAPI.swift",
-]
-
 let package = Package(
     name: "SwiftTLA",
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "SwiftTLA", targets: ["SwiftTLA"]),
         .library(name: "SwiftTLAMacros", targets: ["SwiftTLAMacros"]),
+        .library(name: "SwiftTLAPortChecker", targets: ["SwiftTLAPortChecker", "UpstreamParity"]),
+        .library(name: "SwiftTLAModelExpansion", targets: ["SwiftTLAModelExpansion"]),
         .library(name: "SwiftTLANativeCompiler", targets: ["SwiftTLANativeCompiler"])
     ],
     dependencies: [
@@ -67,16 +40,17 @@ let package = Package(
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
-        ], path: "Sources/SwiftTLAPlugin", exclude: [
-            "EffectsMacro.swift",
-            "ModelMacro+Conformance.swift",
-            "ModelMacro.swift",
-            "Plugin.swift",
-            "RecordValueMacro.swift",
-            "SpecExpressionMacro.swift",
-            "TupleValueMacro.swift",
-        ], sources: nativeCompilerSources, swiftSettings: settings),
+        ], swiftSettings: settings),
+        .target(name: "SwiftTLAModelExpansion", dependencies: [
+            "SwiftTLA", "SwiftTLANativeCompiler", "SwiftTLACompilerSupport",
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
+            .product(name: "SwiftDiagnostics", package: "swift-syntax"),
+            .product(name: "SwiftParser", package: "swift-syntax")
+        ], swiftSettings: settings),
         .macro(name: "SwiftTLAPlugin", dependencies: [
+            "SwiftTLAModelExpansion",
             "SwiftTLACompilerSupport",
             "SwiftTLANativeCompiler",
             "SwiftTLA",
@@ -87,62 +61,68 @@ let package = Package(
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
-        ], exclude: nativeCompilerSources, swiftSettings: settings),
-        // Canonical compiler models used by repository validation tools.
-        .target(
-            name: "CanonicalUpstreamCorpus",
-            dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLANativeCompiler"],
-            path: "Sources/UpstreamParity/CanonicalCorpus",
-            swiftSettings: settings
-        ),
+        ], swiftSettings: settings),
         .target(
             name: "UpstreamParity",
             dependencies: [
                 "SwiftTLA",
                 "SwiftTLAMacros",
-                "CanonicalUpstreamCorpus",
                 "SwiftTLACompilerSupport",
                 "SwiftTLANativeCompiler",
                 crypto,
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax")
             ],
-            exclude: ["Examples/AGENTS.md", "CanonicalCorpus"],
             swiftSettings: settings
         ),
-        .executableTarget(
-            name: "tlc-validate",
-            dependencies: ["SwiftTLA", "UpstreamParity"],
-            path: "Sources/TLCValidate"
-        ),
-        // Exports the canonical upstream Algorithm corpus for independent
-        // translator and TLC evidence.
-        .executableTarget(
-            name: "canonical-corpus-export",
-            dependencies: ["SwiftTLA", "CanonicalUpstreamCorpus", crypto],
-            path: "Tools/CanonicalCorpusExport"
-        ),
-        // Compiler semantic tests.
-        .testTarget(name: "SwiftTLATests", dependencies: [
-            "SwiftTLA",
-            "SwiftTLAMacros",
-            "SwiftTLAPlugin",
-            "SwiftTLANativeCompiler",
-            "SwiftTLACompilerSupport",
-            "UpstreamParity",
-            .product(name: "SwiftParser", package: "swift-syntax"),
-            .product(name: "SwiftSyntax", package: "swift-syntax")
-        ], swiftSettings: settings),
+        .target(name: "SwiftTLAPortChecker", dependencies: ["SwiftTLA", "UpstreamParity"], path: "Sources/TLCValidate")
+    ]
+)
+
+// Build the repository's integrated validation suites when the ports are checked out alongside them.
+let hasPorts = FileManager.default.fileExists(atPath: Context.packageDirectory + "/Ports/Package.swift")
+if hasPorts {
+    package.targets += [
+        .target(name: "UpstreamFormalModules", dependencies: ["SwiftTLA"],
+            path: "Ports/Sources/UpstreamPorts/KeyValueStore/Modules", swiftSettings: settings),
+        .macro(name: "UpstreamModelPlugin", dependencies: [
+            "SwiftTLAModelExpansion", "UpstreamFormalModules",
+            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
+        ], path: "Ports/Plugins/UpstreamModelPlugin", swiftSettings: settings),
+        .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "UpstreamFormalModules", "UpstreamModelPlugin"],
+            path: "Ports/Sources/UpstreamPorts", exclude: ["KeyValueStore/Modules", "AGENTS.md"], swiftSettings: settings),
+        .target(name: "PortRegistry", dependencies: ["SwiftTLA", "UpstreamPorts", "UpstreamFormalModules", "UpstreamParity"],
+            path: "Ports/Sources/PortRegistry", swiftSettings: settings),
+        .executableTarget(name: "tlc-validate", dependencies: ["PortRegistry", "SwiftTLAPortChecker"],
+            path: "Ports/Sources/TLCValidate"),
+        .target(name: "PortTestScope", dependencies: ["PortRegistry", "UpstreamParity"], path: "Ports/Tests/Support"),
         // Corpus and conformance tests.
         .testTarget(name: "SwiftTLAParityTests", dependencies: [
             "SwiftTLA",
             "SwiftTLAMacros",
-            "CanonicalUpstreamCorpus",
+            "UpstreamPorts", "UpstreamFormalModules",
             "UpstreamParity",
-            "SwiftTLAPlugin",
+            "SwiftTLAPlugin", "SwiftTLAModelExpansion", "PortTestScope",
             "SwiftTLANativeCompiler",
             "SwiftTLACompilerSupport",
             crypto
         ], path: "Tests/SwiftTLAParityTests", swiftSettings: settings)
     ]
-)
+}
+
+if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests") {
+    let portTestDependencies: [Target.Dependency] = hasPorts ? ["PortTestScope", "UpstreamPorts", "UpstreamFormalModules"] : []
+    package.targets.append(
+        .testTarget(name: "SwiftTLATests", dependencies: [
+            "SwiftTLA",
+            "SwiftTLAMacros",
+            "SwiftTLAPlugin", "SwiftTLAModelExpansion",
+            "SwiftTLANativeCompiler",
+            "SwiftTLACompilerSupport",
+            "UpstreamParity",
+            .product(name: "SwiftParser", package: "swift-syntax"),
+            .product(name: "SwiftSyntax", package: "swift-syntax")
+        ] + portTestDependencies, exclude: hasPorts ? [] : ["PortIntegration"], swiftSettings: settings)
+    )
+}

@@ -1,3 +1,5 @@
+import SwiftTLA
+
 /// Executable formal port of the upstream KeyValueStore `ClientCentric` module.
 ///
 /// `ClientCentric` is a real parameterized TLA+ module.  It deliberately keeps

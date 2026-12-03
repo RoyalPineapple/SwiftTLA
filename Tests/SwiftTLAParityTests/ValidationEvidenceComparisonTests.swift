@@ -1,9 +1,11 @@
+import PortTestScope
 import Crypto
 import Foundation
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct ValidationEvidenceComparisonTests {
     private let actions = [
         RenderedAction(sourceName: "advance", arguments: [], renderedName: "advance"),

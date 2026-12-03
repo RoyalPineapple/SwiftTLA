@@ -1,7 +1,9 @@
+import PortTestScope
 import SwiftTLA
 import Testing
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct ParameterizedRefinementCheckingTests {
     @Test("configured refinement export binds the abstract module to its typed parameter")
     func exportsMappedAbstractParameters() throws {

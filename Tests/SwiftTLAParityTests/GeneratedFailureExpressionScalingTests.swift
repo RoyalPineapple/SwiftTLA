@@ -1,7 +1,9 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 @testable import UpstreamParity
 
-@Suite("Generated failure expressions")
+@Suite("Generated failure expressions", PublishedPortsScope())
 struct GeneratedFailureExpressionScalingTests {
     @Test("Nested candidate failures stay bounded in the TLA+ sent to TLC")
     func nestedCandidateFailures() throws {

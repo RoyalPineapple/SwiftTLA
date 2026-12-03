@@ -1,8 +1,10 @@
+import PortTestScope
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct CheckSelectionTests {
     @Test("selected checks preserve the complete graph and report omitted claims")
     func preservesGraph() throws {

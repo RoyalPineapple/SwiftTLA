@@ -33,9 +33,9 @@ def main():
         if not dest.exists() or source.read_bytes() != dest.read_bytes():
             shutil.copy2(source, dest)
     manifest = (repo/'Package.swift').read_text()
-    marker = '        // Canonical compiler models'
+    marker = '        .target(\n            name: "UpstreamParity"'
     assert manifest.count(marker)==1
-    (pkg/'Package.swift').write_text(manifest.split(marker)[0]+'''        .target(name: "BenchModels", dependencies: ["SwiftTLA", "SwiftTLAMacros"], swiftSettings: settings),
+    (pkg/'Package.swift').write_text(manifest.split(marker)[0].replace('        .library(name: "SwiftTLAPortChecker", targets: ["SwiftTLAPortChecker", "UpstreamParity"]),\n', '')+'''        .target(name: "BenchModels", dependencies: ["SwiftTLA", "SwiftTLAMacros"], swiftSettings: settings),
         .executableTarget(name: "tlc-validate", dependencies: ["SwiftTLA", "BenchModels"], path: "Sources/Client")
     ]
 )
@@ -52,7 +52,7 @@ def main():
     copy(repo/'Package.resolved', pkg/'Package.resolved')
     sources = {}
     (pkg/'Sources').mkdir(exist_ok=True)
-    for name in ['SwiftTLA','SwiftTLAMacros','SwiftTLACompilerSupport','SwiftTLAPlugin']:
+    for name in ['SwiftTLA','SwiftTLAMacros','SwiftTLACompilerSupport','SwiftTLAPlugin','SwiftTLANativeCompiler','SwiftTLAModelExpansion']:
         dest = pkg/'Sources'/name
         source = repo/'Sources'/name
         if not dest.exists(): dest.symlink_to(source, target_is_directory=True)
@@ -64,9 +64,9 @@ def main():
         manifest_file.write('// Production inputs ' + production_digest + '\n')
     for src, target in [(here/'Models.swift','BenchModels/Models.swift'),(here/'Client.swift','Client/main.swift'),
                         *((repo/path, f'BenchModels/{Path(path).name}') for path in [
-                            'Sources/UpstreamParity/Examples/SpecifyingSystems/FIFO/BoundedFIFO.swift',
-                            'Sources/UpstreamParity/Examples/CoffeeCan/CoffeeCan.swift',
-                            'Sources/UpstreamParity/Examples/NanoBlockchain/NanoBlockchain.swift',
+                            'Ports/Sources/UpstreamPorts/SpecifyingSystems/FIFO/BoundedFIFO.swift',
+                            'Ports/Sources/UpstreamPorts/CoffeeCan/CoffeeCan.swift',
+                            'Ports/Sources/UpstreamPorts/NanoBlockchain/NanoBlockchain.swift',
                         ]),
                         (repo/'Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift','BenchModels/ConfiguredCounter.swift')]:
         copy(src,pkg/'Sources'/target)

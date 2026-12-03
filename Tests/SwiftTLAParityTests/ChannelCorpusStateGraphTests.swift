@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct ChannelCorpusStateGraphTests {
     @Test("Channel pins each upstream wrapper and resolves its model-owned scenario")
     func pinsIndependentReferences() throws {

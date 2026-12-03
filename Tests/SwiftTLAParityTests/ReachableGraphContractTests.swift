@@ -1,8 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 @testable import SwiftTLA
 import Testing
 import UpstreamParity
 
-@Suite(.serialized) struct ReachableGraphContractTests {
+@Suite(.serialized, PublishedPortsScope()) struct ReachableGraphContractTests {
   @Test("DieHard canonical model has its declared reachable graph")
   func dieHardCanonicalGraph() throws {
     let graph = try ReachabilityGraph(initialMachines: DieHardModel.initialMachines(), maximumStates: 100)

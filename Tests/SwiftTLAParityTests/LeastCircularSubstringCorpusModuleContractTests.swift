@@ -1,8 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
-@Suite("Least Circular Substring corpus module contract")
+@Suite("Least Circular Substring corpus module contract", PublishedPortsScope())
 struct LeastCircularSubstringCorpusModuleContractTests {
   @Test("emits the upstream dependency as a separate module with its scoped finite configuration")
   func emitsModuleBundle() throws {

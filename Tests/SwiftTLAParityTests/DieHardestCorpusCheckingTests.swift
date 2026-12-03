@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct DieHardestCorpusCheckingTests {
     @Test("Global freeze keeps the faster instance at its shortest solution while the slower finishes")
     func checksGlobalFreeze() throws {

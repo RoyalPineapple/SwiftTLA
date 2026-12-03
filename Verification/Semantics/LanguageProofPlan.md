@@ -491,7 +491,7 @@ The remaining inventory continues alongside it; it does not justify another unbo
   State the relation between internal and source state. Include failure-only and empty-initial outcomes.
 
 Owners: [outcome rules](InitializationOutcomeRules.tla), [initialization histories](InitializationComposition.tla),
-[source witness](../../Sources/SwiftTLAPlugin/OrderedIntSourceSyntaxCheck.swift) and [compiled checks](../../Sources/SwiftTLA/StraightLineAssignmentCheck.swift).
+[source witness](../../Sources/SwiftTLANativeCompiler/OrderedIntSourceSyntaxCheck.swift) and [compiled checks](../../Sources/SwiftTLA/StraightLineAssignmentCheck.swift).
 
 Exit: the pilot theorem has explicit premises and observations. Failure sets cannot silently replace an observable event trace.
 
@@ -677,10 +677,10 @@ Complete these rows in order. Reuse the existing rules and checks.
   Derive the required child facts for arbitrary supported nesting and valid prior bindings.
 
 Implementation owners:
-[source witness](../../Sources/SwiftTLAPlugin/OrderedIntSourceSyntaxCheck.swift),
+[source witness](../../Sources/SwiftTLANativeCompiler/OrderedIntSourceSyntaxCheck.swift),
 [compiled checks](../../Sources/SwiftTLA/StraightLineAssignmentCheck.swift),
 [lowerer](../../Sources/SwiftTLA/CompiledLowerer.swift),
-[native emitter](../../Sources/SwiftTLAPlugin/NativeSwiftEmitter+Machine.swift) and
+[native emitter](../../Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Machine.swift) and
 [TLA output check](../../Sources/SwiftTLA/StraightLineRenderedActionCheck.swift).
 
 Formal owners: [expression rules](OrderedIntExpressionRule.tla),
@@ -750,7 +750,7 @@ Exit: actual accepted pilot expressions supply the child theorem premises. No ex
   The next unresolved connection is `ActualNativePrefixConstructsTheGeneratedInitializationHistory`, consumed by `CompleteInitializationMatchesActualOutputs` through history uniqueness. The new observed-prefix construction and its actual-output consumer differ from the checked `13b0e46b` inputs and require fresh pinned verification. Physical source/compiler/output interpretation remains open; M2.6 is not complete.
 
 Owners: [native runtime](../../Sources/SwiftTLA/CompiledRuntime.swift),
-[native emitter](../../Sources/SwiftTLAPlugin/NativeSwiftEmitter+Machine.swift),
+[native emitter](../../Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Machine.swift),
 [TLA producer](../../Sources/SwiftTLA/SpecCompilation.swift) and the existing initialization modules.
 
 Regression owners: `InitialBranchFailureTests`, `DependentInitializationOutputProofTests` and `OrderedAssignmentLoweringTests`.

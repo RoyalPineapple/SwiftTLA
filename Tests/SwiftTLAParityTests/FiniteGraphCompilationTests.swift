@@ -1,8 +1,10 @@
+import PortTestScope
 import Foundation
 import SwiftTLA
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct FiniteGraphCompilationTests {
   @Test("every declared finite graph case renders its generated model and preserves scenario selection")
   func rendersRegisteredGeneratedModels() throws {

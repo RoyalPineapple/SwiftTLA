@@ -1,7 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 import SwiftTLA
 import Testing
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct MovingCatCorpusStateGraphTests {
     @Test("all published box counts select the complete generated graph and checks")
     func preservesConfiguredGraphsAndChecks() throws {

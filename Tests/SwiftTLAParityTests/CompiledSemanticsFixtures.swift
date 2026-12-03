@@ -1,3 +1,4 @@
+import UpstreamFormalModules
 import Foundation
 import SwiftTLANativeCompiler
 @testable import SwiftTLA
@@ -51,5 +52,5 @@ enum PartialFunctionKey: Int, CaseIterable, FiniteTLAValueDomain {
 
 func compiledFixture<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> CompiledModel {
     let source = URL(fileURLWithPath: testFile).deletingLastPathComponent().appendingPathComponent(path)
-    return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model))
+    return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model), modules: UpstreamFormalModules.providers)
 }

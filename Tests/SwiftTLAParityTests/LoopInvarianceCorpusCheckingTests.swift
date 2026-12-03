@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct LoopInvarianceCorpusCheckingTests {
     @Test("LoopInvariance references resolve model-owned scenarios and preserve pinned inputs")
     func resolvesPinnedReferences() throws {

@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct DieHardestParallelCorpusCheckingTests {
     @Test("Parallel references select the original operators and complete graph comparison")
     func selectsUpstreamOperators() throws {

@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct NQueensCorpusStateGraphTests {
     @Test("The retained TLC NoSolutions counterexample belongs to the complete native graph")
     func decodesTLCCollectionCounterexample() throws {

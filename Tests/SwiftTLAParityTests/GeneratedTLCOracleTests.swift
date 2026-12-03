@@ -1,8 +1,11 @@
+import PortTestScope
+@testable import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct GeneratedTLCOracleTests {
     @Test("an imported assumption failure is not an initial evaluation failure")
     func attributesInitialFailureToProbe() throws {

@@ -581,12 +581,8 @@ def capture_native_artifact_field(root, scratch, output):
     """Retain the real typed field selection and a same-type replacement control."""
     git_dir = Path(subprocess.check_output(["git", "rev-parse", "--absolute-git-dir"], text=True).strip())
     products = (git_dir / "swifttla-product-cache/.build/out/Products/Debug").resolve(strict=True)
-    manifest = (root / "Package.swift").read_text()
-    inventory = re.search(r"let nativeCompilerSources = \[(.*?)\]", manifest, re.S)
-    if inventory is None:
-        raise ValueError("the real native compiler target lacks an explicit source inventory")
-    relative = Path("Sources/SwiftTLAPlugin")
-    sources = [root / relative / name for name in re.findall(r'"([^"]+\.swift)"', inventory[1])]
+    relative = Path("Sources/SwiftTLANativeCompiler")
+    sources = sorted((root / relative).glob("*.swift"))
     primary = root / relative / "MacroCompilation.swift"
     if len(set(sources)) != len(sources) or primary not in sources:
         raise ValueError("public paired artifact method lacks its real target source")

@@ -1,8 +1,10 @@
+import PortTestScope
 import Crypto
 import Foundation
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct UpstreamCorpusInventoryTests {
     private struct Coverage: Decodable {
         struct Implementation: Decodable {
@@ -117,7 +119,7 @@ struct UpstreamCorpusInventoryTests {
 
     private let directory = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("Verification/UpstreamExamples")
+        .appendingPathComponent("Ports/Verification/UpstreamExamples")
 
     private func publishedInputs(for declaration: FiniteGraphManifest.Case, in fixtures: URL) throws -> (module: String, cfg: String) {
         guard declaration.id == "ewd687a-counters" else { return (declaration.module, declaration.configuration) }

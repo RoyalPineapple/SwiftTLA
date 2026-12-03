@@ -30,19 +30,6 @@ struct NativeCodeGenerationTests {
         }
     }
 
-    @Test("Readers–Writers emits one ordered choice over active actors")
-    func readerWriterChoice() throws {
-        let source = packageRoot().appendingPathComponent("Sources/UpstreamParity/Examples/ReadersWriters/ReadersWriters.swift")
-        let compiled = try CompiledModel(contentsOf: source, declarationNamed: "ReadersWritersModel")
-        let members = try compiled.nativeMembers()
-        let method = try #require(members.compactMap { $0.as(FunctionDeclSyntax.self) }.first {
-            $0.body?.description.contains("// releaseAnyActiveActor\n") == true
-        })
-        let tokens = method.tokens(viewMode: .sourceAccurate).map(\.text)
-        #expect(tokens.filter { $0 == "visitCandidates" }.count == 1)
-        #expect(tokens.contains("if"))
-        #expect(!tokens.contains { $0.hasPrefix("_actionPart") })
-    }
 
     @Test("An external app executes the generated machine after its source is removed")
     func standaloneMachine() throws {
@@ -1393,15 +1380,5 @@ extension NativeCodeGenerationTests {
         let syntax = Parser.parse(source: "struct Expansion {\n\(generated)\n}")
         let diagnostics = ParseDiagnosticsGenerator.diagnostics(for: syntax).map(\.message)
         #expect(!syntax.hasError, "\(diagnostics)")
-    }
-}
-
-extension NativeCodeGenerationTests {
-    @Test("KVsnap type checking handles nested collection operators on a test worker")
-    func kvsnapTypeChecking() throws {
-        let sourceURL = packageRoot().appendingPathComponent("Sources/UpstreamParity/CanonicalCorpus/KVsnap.swift")
-        let source = Parser.parse(source: try String(contentsOf: sourceURL, encoding: .utf8))
-        let declaration = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        _ = try TLASpecVerifier.parseAndVerify(declaration)
     }
 }

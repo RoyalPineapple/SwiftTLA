@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct AsynchInterfaceCorpusStateGraphTests {
     @Test("AsynchInterface pins original and AP references with model-owned scenarios")
     func pinsIndependentReferences() throws {

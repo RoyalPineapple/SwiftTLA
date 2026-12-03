@@ -1,7 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct PrisonersCorpusStateGraphTests {
     @Test("the configured puzzle preserves four initial states, its complete graph, and every selected check")
     func configuredPuzzle() throws {

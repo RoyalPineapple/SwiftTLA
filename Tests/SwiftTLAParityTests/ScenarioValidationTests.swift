@@ -1,7 +1,9 @@
+import PortTestScope
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct ScenarioValidationTests {
     @Test("registered scenarios retain exhausted graphs or decisive counterexamples with declared outcomes",
         arguments: try modelValidationScenarios().map(\.id))

@@ -22,26 +22,6 @@ struct SequentialLoopControlTests {
         }
     }
 
-    @Test("HourClock preserves all twelve initial states and labeled transitions without control state")
-    func preservesHourClockGraph() throws {
-        let scenario = try #require(try HourClockModel.validationScenarios().first)
-        let graph = try scenario.explore(maximumStates: 12)
-        #expect(graph.initialStates.count == 12)
-        #expect(graph.transitions.count == 12)
-        #expect(graph.transitions.values.flatMap { $0 }.count == 12)
-        #expect(graph.deadlockedStates.isEmpty)
-        for (source, successors) in graph.transitions {
-            let successor = try #require(successors.first)
-            #expect(successor.target.state.hr == (source.state.hr == 12 ? 1 : source.state.hr + 1))
-            #expect(successor.action == .tick)
-        }
-        let run = try NativeScenarioRun(scenario, maximumStates: 12)
-        try run.validateExpectations()
-        let rendered = try renderCorpusValidation(scenario)
-        #expect(rendered.tlaBundle.tla.contains("VARIABLES hr\n"))
-        #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
-        #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
-    }
 
     @Test("a blocked endless loop remains a deadlock without synthetic termination")
     func preservesDeadlock() throws {

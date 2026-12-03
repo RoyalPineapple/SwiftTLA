@@ -34,8 +34,8 @@ package enum TLASpecVerifier {
         }
     }
 
-    package static func parseAndVerify(_ declaration: some DeclGroupSyntax, armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> MacroCompilation {
-        try verifiedModel(declaration, armLocation: armLocation) { parsed in
+    package static func parseAndVerify(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:], armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> MacroCompilation {
+        try verifiedModel(declaration, modules: modules, armLocation: armLocation) { parsed in
             (try parsed.compile(), ())
         }.model
     }
@@ -48,7 +48,7 @@ package enum TLASpecVerifier {
         }
     }
 
-    private static func verifiedModel<Evidence>(_ declaration: some DeclGroupSyntax,
+    private static func verifiedModel<Evidence>(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
         armLocation: ((FunctionCallExprSyntax) -> String?)?,
         compile: (TLASpec) throws -> (CompiledSpecification, Evidence)) throws -> (model: MacroCompilation, evidence: Evidence) {
         guard let declaration = declaration.as(StructDeclSyntax.self) else {
@@ -63,7 +63,7 @@ package enum TLASpecVerifier {
 
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList)
         let enumInfos = sourceMetadata.enums
-        let parser = ParserSession(sourceTypes: sourceMetadata)
+        let parser = ParserSession(sourceTypes: sourceMetadata, importedModules: modules)
         parser.sourceModelTypeName = typeName
         var branchLocations: [Int: String] = [:]
         if let armLocation {
@@ -134,14 +134,14 @@ package enum TLASpecVerifier {
 public struct CompiledModel: Sendable {
     private let compilation: MacroCompilation
 
-    public init(declaration: StructDeclSyntax, fileName: String = "<source>") throws {
+    public init(declaration: StructDeclSyntax, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
         if TLASpecVerifier.storedInstanceBinding(in: declaration) != nil {
             throw CompiledValueType.diagnostic(declaration.name.text, TLASpecVerifier.storedInstanceMessage)
         }
         let converter = SourceLocationConverter(fileName: fileName, tree: declaration.root)
         let base = declaration.position.utf8Offset
         // Attached macros receive the declaration as a detached syntax root. Synthetic binders use offsets in that root.
-        self.compilation = try TLASpecVerifier.parseAndVerify(declaration.detached) { arm in
+        self.compilation = try TLASpecVerifier.parseAndVerify(declaration.detached, modules: modules) { arm in
             guard let end = arm.rightParen else { return nil }
             let start = converter.location(for: .init(utf8Offset: base + arm.calledExpression.positionAfterSkippingLeadingTrivia.utf8Offset))
             let finish = converter.location(for: .init(utf8Offset: base + end.endPositionBeforeTrailingTrivia.utf8Offset))
@@ -150,7 +150,7 @@ public struct CompiledModel: Sendable {
     }
 
     /// Selects one top-level model by its Swift declaration name.
-    public init(source: String, declarationNamed name: String, fileName: String = "<source>") throws {
+    public init(source: String, declarationNamed name: String, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
         let file = Parser.parse(source: source)
         let matches = file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.filter { $0.name.text == name }
         guard !file.hasError, matches.count == 1, let declaration = matches.first else {
@@ -159,11 +159,11 @@ public struct CompiledModel: Sendable {
                 actual: "found \(matches.count) matching declarations",
                 nextSafeAction: "Supply the model's source and Swift declaration name.")
         }
-        try self.init(declaration: declaration, fileName: fileName)
+        try self.init(declaration: declaration, fileName: fileName, modules: modules)
     }
 
-    public init(contentsOf file: URL, declarationNamed name: String) throws {
-        try self.init(source: String(contentsOf: file, encoding: .utf8), declarationNamed: name, fileName: file.path)
+    public init(contentsOf file: URL, declarationNamed name: String, modules: [String: TLASpec] = [:]) throws {
+        try self.init(source: String(contentsOf: file, encoding: .utf8), declarationNamed: name, fileName: file.path, modules: modules)
     }
 
     /// The same member declarations the attached macro emits from this resolved program.

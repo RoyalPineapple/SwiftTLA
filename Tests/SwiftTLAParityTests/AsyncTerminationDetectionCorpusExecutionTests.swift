@@ -1,7 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct AsyncTerminationDetectionCorpusExecutionTests {
     @Test("the published four-node configuration retains all initial states and selected checks")
     func publishedConfiguration() throws {

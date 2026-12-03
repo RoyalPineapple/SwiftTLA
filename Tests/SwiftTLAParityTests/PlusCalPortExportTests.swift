@@ -1,17 +1,20 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import UpstreamParity
 
-struct CanonicalCorpusEntryTests {
+@Suite(PublishedPortsScope())
+struct PlusCalPortExportTests {
     @Test("corpus exports retain every compiled check in both backends")
     func configurationIncludesAllDeclaredChecks() throws {
         let sources = [BakeryModel.spec, BoulangerModel.spec, KVsnapModel.spec]
-        #expect(CanonicalCorpus.entries.map(\.id) == [
-            "bakery-upstream-port", "boulanger-upstream-port", "kvsnap-upstream-port"
-        ])
-        let sourceDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources/UpstreamParity/CanonicalCorpus")
-        for entry in CanonicalCorpus.entries {
-            let rendered = try entry.rendered(from: sourceDirectory)
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..")
+        let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
+            from: Data(contentsOf: root.appendingPathComponent("Verification/FiniteGraph/cases.json")))
+        for id in ["bakery", "boulanger", "kvsnap"] {
+            let port = try #require(manifest.cases.first { $0.id == id })
+            let rendered = try port.renderModel(root: root)
             let source = try #require(sources.first { $0.name == rendered.tlaBundle.root.name })
             let compiled = try source.compile()
             let configuration = rendered.tlaBundle.cfg

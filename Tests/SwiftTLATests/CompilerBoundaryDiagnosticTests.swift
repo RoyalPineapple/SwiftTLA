@@ -1,3 +1,4 @@
+import SwiftTLAModelExpansion
 import SwiftTLACompilerSupport
 import Foundation
 import Testing

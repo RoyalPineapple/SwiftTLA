@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct EWD840AnimationCorpusExecutionTests {
     @Test("animated TLC case declares and pins its community-module closure")
     func pinnedSimulationInputs() throws {
@@ -99,7 +102,7 @@ struct EWD840AnimationCorpusExecutionTests {
         #expect(machine.state.tpos == 1)
         #expect(machine.state.history.tlaValue == .tuple([.int(0), .int(1), .string("InitiateProbe")]))
 
-        let rendered = try compiledFixture(EWD840AnimationModel.self, in: "../../Sources/UpstreamParity/Examples/ewd840/EWD840Animation.swift").render(configuration: configuration)
+        let rendered = try compiledFixture(EWD840AnimationModel.self, in: "../../Ports/Sources/UpstreamPorts/ewd840/EWD840Animation.swift").render(configuration: configuration)
         #expect(rendered.tlaBundle.root.tla.contains("EXTENDS Integers, Naturals, TLC"))
         #expect(rendered.tlaBundle.root.tla.contains("TLCGet(\"level\")"))
         #expect(rendered.checkNames.contains("AnimInv"))

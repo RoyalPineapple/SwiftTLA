@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct MissionariesAndCannibalsCorpusExecutionTests {
     @Test("both published configurations resolve to pinned independent inputs")
     func pinnedConfigurations() throws {

@@ -549,8 +549,8 @@ and parsing/compilation return normally. The parser supplies the `.int` input pr
 including a model that declares its own `Int`.
 The registered-Algorithm source-use argument above discharges the decoding premise for its stated syntax route.
 
-The owners are [source inference](../../Sources/SwiftTLAPlugin/SpecParser+SpecBuilder.swift),
-[scoped declarations](../../Sources/SwiftTLAPlugin/SpecParser+Algorithm.swift),
+The owners are [source inference](../../Sources/SwiftTLANativeCompiler/SpecParser+SpecBuilder.swift),
+[scoped declarations](../../Sources/SwiftTLANativeCompiler/SpecParser+Algorithm.swift),
 [source types](../../Sources/SwiftTLACompilerSupport/SourceTypes.swift), [the macro entry point](../../Sources/SwiftTLAPlugin/ModelMacro.swift),
 [algorithm lowering](../../Sources/SwiftTLA/AlgorithmLowering.swift), [layout](../../Sources/SwiftTLA/CompiledLayout.swift)
 and [type inputs](../../Sources/SwiftTLA/CompiledTypeInputs.swift).
@@ -618,8 +618,8 @@ The emitter and target use the same `Int` width. The mathematical source outcome
 the literal reads no binding, performs no state write and reaches no model failure.
 The result below derives the emitted value. Actual namespace/operator binding, parsing and checker execution retain their separate obligations.
 
-The owners are [native emission](../../Sources/SwiftTLAPlugin/NativeSwiftEmitter.swift),
-[native initial declarations](../../Sources/SwiftTLAPlugin/NativeSwiftEmitter+Machine.swift),
+The owners are [native emission](../../Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift),
+[native initial declarations](../../Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Machine.swift),
 [formal value transport](../../Sources/SwiftTLA/CompiledValue.swift),
 [formal expression emission](../../Sources/SwiftTLA/CompiledTLARenderer.swift),
 [integer formatting](../../Sources/SwiftTLA/TLAValue.swift) and
@@ -782,10 +782,10 @@ It does not assume that the emitted initializer agrees with the source evaluator
 **Native target and value.** Project a reached lexical prefix by reading the actual slot for each initialized ID.
 Project a completed Snapshot by reading the actual generated field route at that same ID.
 Both are proof relations on existing values, not new runtime observers or definitions through the initializer evaluator.
-The owners are [the emitter name table](../../Sources/SwiftTLAPlugin/NativeSwiftEmitter.swift),
-[API field selection](../../Sources/SwiftTLAPlugin/GeneratedMachineAPI.swift),
-[state/initializer emission](../../Sources/SwiftTLAPlugin/NativeSwiftEmitter+Machine.swift) and
-[the formal projection](../../Sources/SwiftTLAPlugin/NativeSwiftEmitter+Projection.swift).
+The owners are [the emitter name table](../../Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift),
+[API field selection](../../Sources/SwiftTLANativeCompiler/GeneratedMachineAPI.swift),
+[state/initializer emission](../../Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Machine.swift) and
+[the formal projection](../../Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Projection.swift).
 
 1. `variableNames` enumerates the complete layout and stores `_value_<sanitized source name>_<ordinal>` under each retained ID.
    The decimal ordinal is the suffix after the final underscore. Equal slot strings therefore imply equal ordinals and equal IDs.

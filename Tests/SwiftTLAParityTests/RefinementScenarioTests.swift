@@ -1,7 +1,9 @@
+import PortTestScope
 import Testing
 @testable import SwiftTLA
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct RefinementScenarioTests {
     @Test("refinement scenarios preserve all checks and retain expected failure traces")
     func checksRefinementScenarios() throws {

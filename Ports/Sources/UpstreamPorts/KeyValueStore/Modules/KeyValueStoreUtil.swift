@@ -1,3 +1,5 @@
+import SwiftTLA
+
 /// The typed source for the KeyValueStore example's `Util` module.
 ///
 /// Its module closure preserves the upstream `Util -> Functions -> Folds`

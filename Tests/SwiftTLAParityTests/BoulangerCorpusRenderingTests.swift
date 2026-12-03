@@ -1,6 +1,9 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct BoulangerCorpusRenderingTests {
     @Test("Boulanger preserves its Algorithm source through parser and builder")
     func parserBuilderFidelity() throws {

@@ -181,7 +181,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/acp/NonBlockingAtomicCommit.swift"
+            "Sources/UpstreamPorts/acp/NonBlockingAtomicCommit.swift"
           ],
           "dispositionComplete": false
         },
@@ -190,7 +190,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/acp/NonBlockingAtomicCommit.swift"
+            "Sources/UpstreamPorts/acp/NonBlockingAtomicCommit.swift"
           ],
           "dispositionComplete": false
         },
@@ -199,7 +199,7 @@
           "role": "imported dependency",
           "reason": "Defines the non-blocking protocol extended by the TLC root.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/acp/NonBlockingAtomicCommit.swift"
+            "Sources/UpstreamPorts/acp/NonBlockingAtomicCommit.swift"
           ],
           "dispositionComplete": false
         },
@@ -208,7 +208,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/acp/AtomicCommitProtocol.swift"
+            "Sources/UpstreamPorts/acp/AtomicCommitProtocol.swift"
           ],
           "dispositionComplete": false
         },
@@ -217,8 +217,8 @@
           "role": "imported dependency",
           "reason": "Defines the simple-broadcast protocol extended by the TLC root.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/acp/AtomicCommitProtocol.swift",
-            "Sources/UpstreamParity/Examples/acp/NonBlockingAtomicCommit.swift"
+            "Sources/UpstreamPorts/acp/AtomicCommitProtocol.swift",
+            "Sources/UpstreamPorts/acp/NonBlockingAtomicCommit.swift"
           ],
           "dispositionComplete": false
         },
@@ -227,7 +227,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/acp/AtomicCommitProtocol.swift"
+            "Sources/UpstreamPorts/acp/AtomicCommitProtocol.swift"
           ],
           "dispositionComplete": false
         }
@@ -242,7 +242,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/acp/NonBlockingAtomicCommit.swift",
+              "file": "Sources/UpstreamPorts/acp/NonBlockingAtomicCommit.swift",
               "scenario": "twoParticipants",
               "caseID": "acp-nb"
             }
@@ -258,7 +258,7 @@
           "upstreamExpectedResult": "safety failure",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/acp/NonBlockingAtomicCommit.swift",
+              "file": "Sources/UpstreamPorts/acp/NonBlockingAtomicCommit.swift",
               "scenario": "earlyDecision",
               "caseID": "acp-nb-wrong"
             }
@@ -274,7 +274,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/acp/AtomicCommitProtocol.swift",
+              "file": "Sources/UpstreamPorts/acp/AtomicCommitProtocol.swift",
               "scenario": "simpleBroadcast",
               "caseID": "acp-sb"
             }
@@ -290,7 +290,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/acp/AtomicCommitProtocol.swift",
+              "file": "Sources/UpstreamPorts/acp/AtomicCommitProtocol.swift",
               "scenario": "APACP_SB",
               "caseID": "ap-acp-sb"
             }
@@ -326,7 +326,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/allocator/SchedulingAllocator.swift"
+            "Sources/UpstreamPorts/allocator/SchedulingAllocator.swift"
           ],
           "dispositionComplete": false
         },
@@ -342,7 +342,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/allocator/SchedulingAllocator.swift"
+            "Sources/UpstreamPorts/allocator/SchedulingAllocator.swift"
           ],
           "dispositionComplete": false
         },
@@ -358,7 +358,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/allocator/SimpleAllocator.swift"
+            "Sources/UpstreamPorts/allocator/SimpleAllocator.swift"
           ],
           "dispositionComplete": false
         }
@@ -383,7 +383,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/allocator/SchedulingAllocator.swift",
+              "file": "Sources/UpstreamPorts/allocator/SchedulingAllocator.swift",
               "scenario": "refinement",
               "caseID": "allocator-refinement"
             }
@@ -399,7 +399,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/allocator/SchedulingAllocator.swift",
+              "file": "Sources/UpstreamPorts/allocator/SchedulingAllocator.swift",
               "scenario": "published",
               "caseID": "scheduling-allocator"
             }
@@ -415,7 +415,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/allocator/SimpleAllocator.swift",
+              "file": "Sources/UpstreamPorts/allocator/SimpleAllocator.swift",
               "scenario": "published",
               "caseID": "simple-allocator"
             }
@@ -437,7 +437,7 @@
           "role": "behavior dependency",
           "reason": "This module contains the Bakery algorithm, safety invariants, ISpec, and proofs. The canonical BakeryModel selects Inv-defined initial states for MCBakery. Its generated TLA and native machine each matched their independent hosted oracles in the full matrix on fb1439bb.",
           "implementations": [
-            "Sources/UpstreamParity/CanonicalCorpus/Bakery.swift"
+            "Sources/UpstreamPorts/Bakery/Bakery.swift"
           ],
           "dispositionComplete": true
         },
@@ -454,7 +454,7 @@
           "role": "behavior dependency",
           "reason": "The Swift port retains all nine transitions, TypeOK, MutualExclusion, all nine IInv clauses with Before, and the ncs fairness exemption. Typed dictionaries retain configured process keys. The pinned upstream module and TLAPS helper remain unchanged. Both full-matrix hosted comparisons matched on fb1439bb. No TLAPS proof-verification claim is made.",
           "implementations": [
-            "Sources/UpstreamParity/CanonicalCorpus/Boulanger.swift"
+            "Sources/UpstreamPorts/Bakery/Boulanger.swift"
           ],
           "dispositionComplete": true
         },
@@ -462,14 +462,14 @@
           "path": "specifications/Bakery-Boulangerie/MCBakery.tla",
           "role": "configured root",
           "reason": "The configuration binds N=2 and MaxNat=2, replaces Nat with 0..MaxNat, and selects ISpec. It checks MutualExclusion, TypeOK, and Inv with deadlock checking disabled. DeadlockFree and StarvationFree are commented out.",
-          "implementations": ["Sources/UpstreamParity/CanonicalCorpus/Bakery.swift"],
+          "implementations": ["Sources/UpstreamPorts/Bakery/Bakery.swift"],
           "dispositionComplete": true
         },
         {
           "path": "specifications/Bakery-Boulangerie/MCBoulanger.tla",
           "role": "configured root",
           "reason": "The configuration binds N=3 and MaxNat=3, replaces Nat with 0..MaxNat, and selects Spec. StateConstraint requires every ticket to be less than MaxNat. MutualExclusion, TypeOK, Inv, and default deadlock checking remain required.",
-          "implementations": ["Sources/UpstreamParity/CanonicalCorpus/Boulanger.swift"],
+          "implementations": ["Sources/UpstreamPorts/Bakery/Boulanger.swift"],
           "dispositionComplete": true
         }
       ],
@@ -494,7 +494,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/CanonicalCorpus/Bakery.swift",
+              "file": "Sources/UpstreamPorts/Bakery/Bakery.swift",
               "scenario": "MCBakery",
               "caseID": "bakery"
             }
@@ -572,7 +572,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/CanonicalCorpus/Boulanger.swift",
+              "file": "Sources/UpstreamPorts/Bakery/Boulanger.swift",
               "scenario": "MCBoulanger",
               "caseID": "boulanger"
             }
@@ -635,7 +635,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/barriers/Barrier.swift"
+            "Sources/UpstreamPorts/barriers/Barrier.swift"
           ],
           "dispositionComplete": false
         },
@@ -644,7 +644,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/barriers/Barrier.swift"
+            "Sources/UpstreamPorts/barriers/Barrier.swift"
           ],
           "dispositionComplete": false
         },
@@ -653,7 +653,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/barriers/Barriers.swift"
+            "Sources/UpstreamPorts/barriers/Barriers.swift"
           ],
           "dispositionComplete": false
         }
@@ -668,7 +668,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/barriers/Barrier.swift",
+              "file": "Sources/UpstreamPorts/barriers/Barrier.swift",
               "scenario": "APBarrier",
               "caseID": "ap-barrier"
             }
@@ -684,7 +684,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/barriers/Barrier.swift",
+              "file": "Sources/UpstreamPorts/barriers/Barrier.swift",
               "scenario": "Barrier",
               "caseID": "barrier"
             }
@@ -700,7 +700,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/barriers/Barriers.swift",
+              "file": "Sources/UpstreamPorts/barriers/Barriers.swift",
               "scenario": "published",
               "caseID": "barriers"
             }
@@ -722,7 +722,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/bcastByz/ByzantineBroadcast.swift"
+            "Sources/UpstreamPorts/bcastByz/ByzantineBroadcast.swift"
           ],
           "dispositionComplete": false
         }
@@ -737,7 +737,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/bcastByz/ByzantineBroadcast.swift",
+              "file": "Sources/UpstreamPorts/bcastByz/ByzantineBroadcast.swift",
               "scenario": "Broadcast",
               "caseID": "bcastbyz-bcastbyz"
             }
@@ -753,7 +753,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/bcastByz/ByzantineBroadcast.swift",
+              "file": "Sources/UpstreamPorts/bcastByz/ByzantineBroadcast.swift",
               "scenario": "NoBroadcast",
               "caseID": "bcastbyz-bcastbyznobcast"
             }
@@ -782,7 +782,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/bcastFolklore/FolkloreBroadcast.swift"
+            "Sources/UpstreamPorts/bcastFolklore/FolkloreBroadcast.swift"
           ],
           "dispositionComplete": false
         }
@@ -807,7 +807,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/bcastFolklore/FolkloreBroadcast.swift",
+              "file": "Sources/UpstreamPorts/bcastFolklore/FolkloreBroadcast.swift",
               "scenario": "Upstream",
               "caseID": "bcastfolklore"
             }
@@ -829,7 +829,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/bosco/Bosco.swift"
+            "Sources/UpstreamPorts/bosco/Bosco.swift"
           ],
           "dispositionComplete": true
         },
@@ -838,7 +838,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/bosco/Bosco.swift"
+            "Sources/UpstreamPorts/bosco/Bosco.swift"
           ],
           "dispositionComplete": true
         }
@@ -853,7 +853,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/bosco/Bosco.swift",
+              "file": "Sources/UpstreamPorts/bosco/Bosco.swift",
               "scenario": "FourProcesses",
               "caseID": "bosco-apbosco"
             }
@@ -869,7 +869,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/bosco/Bosco.swift",
+              "file": "Sources/UpstreamPorts/bosco/Bosco.swift",
               "scenario": "FourProcesses",
               "caseID": "bosco-bosco"
             }
@@ -909,8 +909,8 @@
           "role": "configured root",
           "reason": "Configured root; the same file also defines the RandomAccessFile refinement target and Common helper module, both required by the root's module closure.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/braf/BufferedRandomAccessFile.swift",
-            "Sources/UpstreamParity/Examples/braf/RandomAccessFile.swift"
+            "Sources/UpstreamPorts/braf/BufferedRandomAccessFile.swift",
+            "Sources/UpstreamPorts/braf/RandomAccessFile.swift"
           ],
           "dispositionComplete": false
         }
@@ -930,7 +930,7 @@
       "partialCases": [
         {
           "caseID": "diagnostic-buffered-random-access-file-bufferedfile",
-          "implementation": "Sources/UpstreamParity/Examples/braf/BufferedRandomAccessFile.swift",
+          "implementation": "Sources/UpstreamPorts/braf/BufferedRandomAccessFile.swift",
           "reason": "The diagnostic scenario checks Safety and the five selected invariants. The published configuration also selects eight other temporal properties and an alias."
         }
       ]
@@ -954,7 +954,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/btree/KeyValueStore.swift"
+            "Sources/UpstreamPorts/btree/KeyValueStore.swift"
           ],
           "dispositionComplete": false
         },
@@ -963,7 +963,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/btree/BoundedBTree.swift"
+            "Sources/UpstreamPorts/btree/BoundedBTree.swift"
           ],
           "dispositionComplete": false
         }
@@ -978,7 +978,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/btree/BoundedBTree.swift",
+              "file": "Sources/UpstreamPorts/btree/BoundedBTree.swift",
               "scenario": "Upstream",
               "caseID": "btree-bounded"
             }
@@ -994,7 +994,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/btree/KeyValueStore.swift",
+              "file": "Sources/UpstreamPorts/btree/KeyValueStore.swift",
               "scenario": "published",
               "caseID": "btree-kvstore"
             }
@@ -1016,7 +1016,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/byihive/VoucherCancel.swift"
+            "Sources/UpstreamPorts/byihive/VoucherCancel.swift"
           ],
           "dispositionComplete": false
         },
@@ -1025,7 +1025,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/byihive/VoucherIssue.swift"
+            "Sources/UpstreamPorts/byihive/VoucherIssue.swift"
           ],
           "dispositionComplete": false
         },
@@ -1041,7 +1041,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/byihive/VoucherLifeCycle.swift"
+            "Sources/UpstreamPorts/byihive/VoucherLifeCycle.swift"
           ],
           "dispositionComplete": false
         },
@@ -1050,7 +1050,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/byihive/VoucherRedeem.swift"
+            "Sources/UpstreamPorts/byihive/VoucherRedeem.swift"
           ],
           "dispositionComplete": false
         },
@@ -1059,7 +1059,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/byihive/VoucherTransfer.swift"
+            "Sources/UpstreamPorts/byihive/VoucherTransfer.swift"
           ],
           "dispositionComplete": false
         }
@@ -1074,7 +1074,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/byihive/VoucherCancel.swift",
+              "file": "Sources/UpstreamPorts/byihive/VoucherCancel.swift",
               "scenario": "published",
               "caseID": "voucher-cancel"
             }
@@ -1090,7 +1090,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/byihive/VoucherIssue.swift",
+              "file": "Sources/UpstreamPorts/byihive/VoucherIssue.swift",
               "scenario": "published",
               "caseID": "voucher-issue"
             }
@@ -1106,7 +1106,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/byihive/VoucherLifeCycle.swift",
+              "file": "Sources/UpstreamPorts/byihive/VoucherLifeCycle.swift",
               "scenario": "published",
               "caseID": "voucher-life-cycle"
             }
@@ -1122,7 +1122,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/byihive/VoucherRedeem.swift",
+              "file": "Sources/UpstreamPorts/byihive/VoucherRedeem.swift",
               "scenario": "published",
               "caseID": "voucher-redeem"
             }
@@ -1138,7 +1138,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/byihive/VoucherTransfer.swift",
+              "file": "Sources/UpstreamPorts/byihive/VoucherTransfer.swift",
               "scenario": "published",
               "caseID": "voucher-transfer"
             }
@@ -1167,7 +1167,7 @@
           "role": "configured root",
           "reason": "The configuration binds three model values and selects LiveSpec, TypeOK, Inv, and Success with deadlock checking disabled. LiveSpec adds weak fairness to the safety specification.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/byzpaxos/Consensus.swift"
+            "Sources/UpstreamPorts/byzpaxos/Consensus.swift"
           ],
           "dispositionComplete": false
         },
@@ -1183,7 +1183,7 @@
           "role": "configured root",
           "reason": "The configuration binds two values, three acceptors, all four majority quorums, and ballots 0 through 2. It selects Spec, TypeOK, VInv1 through VInv4, and Refines with deadlock checking disabled. The published scenario uses the parameterized acceptor action.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/byzpaxos/PublishedVoteProof.swift"
+            "Sources/UpstreamPorts/byzpaxos/PublishedVoteProof.swift"
           ],
           "dispositionComplete": false
         }
@@ -1208,7 +1208,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/byzpaxos/Consensus.swift",
+              "file": "Sources/UpstreamPorts/byzpaxos/Consensus.swift",
               "scenario": "published",
               "caseID": "byzpaxos-consensus"
             }
@@ -1234,7 +1234,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/byzpaxos/PublishedVoteProof.swift",
+              "file": "Sources/UpstreamPorts/byzpaxos/PublishedVoteProof.swift",
               "scenario": "published",
               "caseID": "byzpaxos-voteproof"
             }
@@ -1323,7 +1323,7 @@
           "role": "configured root",
           "reason": "The published cfg binds N=40/P=4; an ASSUME PrintT evaluates <<3^5 - 1, 40 + 3^4>> with zero states.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/CarTalkPuzzle/CarTalkPuzzle.swift"
+            "Sources/UpstreamPorts/CarTalkPuzzle/CarTalkPuzzle.swift"
           ],
           "dispositionComplete": false
         },
@@ -1332,7 +1332,7 @@
           "role": "imported Toolbox module",
           "reason": "Model_2/MC.tla EXTENDS this local copy, which defines AllSolutions over the function-valued Break set.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/CarTalkPuzzle/CarTalkPuzzle.swift"
+            "Sources/UpstreamPorts/CarTalkPuzzle/CarTalkPuzzle.swift"
           ],
           "dispositionComplete": false
         },
@@ -1341,7 +1341,7 @@
           "role": "configured root",
           "reason": "The published cfg binds N=15/P=4 and evaluates AllSolutions through ASSUME PrintT with zero states.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/CarTalkPuzzle/CarTalkPuzzle.swift"
+            "Sources/UpstreamPorts/CarTalkPuzzle/CarTalkPuzzle.swift"
           ],
           "dispositionComplete": false
         },
@@ -1370,7 +1370,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/CarTalkPuzzle/CarTalkPuzzle.swift",
+              "file": "Sources/UpstreamPorts/CarTalkPuzzle/CarTalkPuzzle.swift",
               "scenario": "Arithmetic",
               "caseID": "car-talk-puzzle-1"
             }
@@ -1386,7 +1386,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/CarTalkPuzzle/CarTalkPuzzle.swift",
+              "file": "Sources/UpstreamPorts/CarTalkPuzzle/CarTalkPuzzle.swift",
               "scenario": "AllSolutions",
               "caseID": "car-talk-puzzle-2"
             }
@@ -1425,7 +1425,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/cf1s-folklore/OneStepByzantineConsensus.swift"
+            "Sources/UpstreamPorts/cf1s-folklore/OneStepByzantineConsensus.swift"
           ],
           "dispositionComplete": false
         }
@@ -1440,7 +1440,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/cf1s-folklore/OneStepByzantineConsensus.swift",
+              "file": "Sources/UpstreamPorts/cf1s-folklore/OneStepByzantineConsensus.swift",
               "scenario": "Upstream",
               "caseID": "cf1s-folklore-cf1s-folklore"
             }
@@ -1471,14 +1471,14 @@
           "path": "specifications/Chameneos/APChameneos.tla",
           "role": "annotation wrapper",
           "reason": "The pinned module adds Apalache type comments and an identical Sum definition, then instantiates Chameneos without substitution. Its manifest models list is empty and it has no TLC configuration, new Init, Next, Spec, or property. The configured Chameneos behavior is represented by the typed model. This disposition does not claim Apalache validation.",
-          "implementations": ["Sources/UpstreamParity/Examples/Chameneos/Chameneos.swift"],
+          "implementations": ["Sources/UpstreamPorts/Chameneos/Chameneos.swift"],
           "dispositionComplete": true
         },
         {
           "path": "specifications/Chameneos/Chameneos.tla",
           "role": "configured root",
           "reason": "The model-owned scenario preserves N=4, M=4, Faded and MeetingPlaceEmpty model values, the complete initial function domain, one Next action over a typed nondeterministic creature choice, TypeOK, SumMet, and disabled deadlock checking. Hosted semantic parity matches on 8ee66710.",
-          "implementations": ["Sources/UpstreamParity/Examples/Chameneos/Chameneos.swift"],
+          "implementations": ["Sources/UpstreamPorts/Chameneos/Chameneos.swift"],
           "dispositionComplete": true
         }
       ],
@@ -1493,7 +1493,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Chameneos/Chameneos.swift",
+              "file": "Sources/UpstreamPorts/Chameneos/Chameneos.swift",
               "scenario": "Chameneos",
               "caseID": "chameneos-0"
             }
@@ -1527,21 +1527,21 @@
           "path": "specifications/chang_roberts/APChangRoberts.tla",
           "role": "configured Apalache-annotation wrapper",
           "reason": "The published AP configuration selects Init and Next with N=3, Id=<<3,1,2>>, TypeOK, Correctness, and deadlock disabled. TLC can check the same wrapper; its type annotations are comments and do not change transitions.",
-          "implementations": ["Sources/UpstreamParity/Examples/chang_roberts/ChangRoberts.swift"],
+          "implementations": ["Sources/UpstreamPorts/chang_roberts/ChangRoberts.swift"],
           "dispositionComplete": true
         },
         {
           "path": "specifications/chang_roberts/ChangRoberts.tla",
           "role": "shared PlusCal algorithm dependency",
           "reason": "Both configured roots instantiate this module. It defines the state variables, labeled n0/n1 transitions, weak process fairness, TypeOK, Correctness, and Liveness; no standalone configuration is published.",
-          "implementations": ["Sources/UpstreamParity/Examples/chang_roberts/ChangRoberts.swift"],
+          "implementations": ["Sources/UpstreamPorts/chang_roberts/ChangRoberts.swift"],
           "dispositionComplete": true
         },
         {
           "path": "specifications/chang_roberts/MCChangRoberts.tla",
           "role": "configured root",
           "reason": "The published MC configuration selects Spec with N=3, Id=<<1,2,3>>, TypeOK, Correctness, Liveness, and deadlock disabled.",
-          "implementations": ["Sources/UpstreamParity/Examples/chang_roberts/ChangRoberts.swift"],
+          "implementations": ["Sources/UpstreamPorts/chang_roberts/ChangRoberts.swift"],
           "dispositionComplete": true
         }
       ],
@@ -1556,7 +1556,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/chang_roberts/ChangRoberts.swift",
+              "file": "Sources/UpstreamPorts/chang_roberts/ChangRoberts.swift",
               "scenario": "APChangRoberts",
               "caseID": "chang-roberts-ap"
             }
@@ -1584,7 +1584,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/chang_roberts/ChangRoberts.swift",
+              "file": "Sources/UpstreamPorts/chang_roberts/ChangRoberts.swift",
               "scenario": "MCChangRoberts",
               "caseID": "chang-roberts-mc"
             }
@@ -1624,7 +1624,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/CheckpointCoordination/CheckpointCoordination.swift"
+            "Sources/UpstreamPorts/CheckpointCoordination/CheckpointCoordination.swift"
           ],
           "dispositionComplete": false
         }
@@ -1639,7 +1639,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/CheckpointCoordination/CheckpointCoordination.swift",
+              "file": "Sources/UpstreamPorts/CheckpointCoordination/CheckpointCoordination.swift",
               "scenario": "Upstream",
               "caseID": "checkpoint-coordination"
             }
@@ -1655,7 +1655,7 @@
           "upstreamExpectedResult": "safety failure",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/CheckpointCoordination/CheckpointCoordination.swift",
+              "file": "Sources/UpstreamPorts/CheckpointCoordination/CheckpointCoordination.swift",
               "scenario": "IncorrectLease",
               "caseID": "checkpoint-coordination-failure"
             }
@@ -1676,7 +1676,7 @@
           "path": "specifications/CigaretteSmokers/APCigaretteSmokers.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": ["Sources/UpstreamParity/Examples/CigaretteSmokers/CigaretteSmokers.swift"],
+          "implementations": ["Sources/UpstreamPorts/CigaretteSmokers/CigaretteSmokers.swift"],
           "dispositionComplete": true
         },
         {
@@ -1690,7 +1690,7 @@
           "path": "specifications/CigaretteSmokers/CigaretteSmokers.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": ["Sources/UpstreamParity/Examples/CigaretteSmokers/CigaretteSmokers.swift"],
+          "implementations": ["Sources/UpstreamPorts/CigaretteSmokers/CigaretteSmokers.swift"],
           "dispositionComplete": true
         }
       ],
@@ -1704,7 +1704,7 @@
           "upstreamMode": "symbolic",
           "upstreamExpectedResult": "success",
           "implementations": [{
-            "file": "Sources/UpstreamParity/Examples/CigaretteSmokers/CigaretteSmokers.swift",
+            "file": "Sources/UpstreamPorts/CigaretteSmokers/CigaretteSmokers.swift",
             "scenario": "APCigaretteSmokers",
             "caseID": "ap-cigarette-smokers"
           }],
@@ -1740,7 +1740,7 @@
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
           "implementations": [{
-            "file": "Sources/UpstreamParity/Examples/CigaretteSmokers/CigaretteSmokers.swift",
+            "file": "Sources/UpstreamPorts/CigaretteSmokers/CigaretteSmokers.swift",
             "scenario": "CigaretteSmokers",
             "caseID": "cigarette-smokers"
           }],
@@ -1782,7 +1782,7 @@
           "role": "configured root",
           "reason": "This annotation wrapper instantiates CoffeeCan. Its configuration selects Spec and TypeInvariant with MaxBeanCount = 5. The APCoffeeCan scenario retains that selection and weak fairness.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/CoffeeCan/CoffeeCan.swift"
+            "Sources/UpstreamPorts/CoffeeCan/CoffeeCan.swift"
           ],
           "dispositionComplete": true
         },
@@ -1798,7 +1798,7 @@
           "role": "configured root",
           "reason": "CoffeeCanModel retains the can record, three picking actions, terminating stutter, and weak fairness for Next. Configurations 100, 1000, and 3000 select TypeInvariant and four temporal properties.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/CoffeeCan/CoffeeCan.swift"
+            "Sources/UpstreamPorts/CoffeeCan/CoffeeCan.swift"
           ],
           "dispositionComplete": true
         }
@@ -1814,7 +1814,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/CoffeeCan/CoffeeCan.swift",
+              "file": "Sources/UpstreamPorts/CoffeeCan/CoffeeCan.swift",
               "scenario": "APCoffeeCan",
               "caseID": "coffee-can-ap"
             }
@@ -1861,7 +1861,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/CoffeeCan/CoffeeCan.swift",
+              "file": "Sources/UpstreamPorts/CoffeeCan/CoffeeCan.swift",
               "scenario": "CoffeeCan1000Beans",
               "caseID": "coffee-can-1000"
             }
@@ -1910,7 +1910,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/CoffeeCan/CoffeeCan.swift",
+              "file": "Sources/UpstreamPorts/CoffeeCan/CoffeeCan.swift",
               "scenario": "CoffeeCan100Beans",
               "caseID": "coffee-can-100"
             }
@@ -1959,7 +1959,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/CoffeeCan/CoffeeCan.swift",
+              "file": "Sources/UpstreamPorts/CoffeeCan/CoffeeCan.swift",
               "scenario": "CoffeeCan3000Beans",
               "caseID": "coffee-can-3000"
             }
@@ -2009,7 +2009,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/dag-consensus/BlockDAGAssumptions.swift"
+            "Sources/UpstreamPorts/dag-consensus/BlockDAGAssumptions.swift"
           ],
           "dispositionComplete": false
         },
@@ -2032,7 +2032,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/dag-consensus/SailfishConsensus.swift"
+            "Sources/UpstreamPorts/dag-consensus/SailfishConsensus.swift"
           ],
           "dispositionComplete": false
         },
@@ -2061,7 +2061,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/dag-consensus/BlockDAGAssumptions.swift",
+              "file": "Sources/UpstreamPorts/dag-consensus/BlockDAGAssumptions.swift",
               "scenario": "Upstream",
               "caseID": "dag-consensus-blockdagtest"
             }
@@ -2077,7 +2077,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/dag-consensus/SailfishConsensus.swift",
+              "file": "Sources/UpstreamPorts/dag-consensus/SailfishConsensus.swift",
               "scenario": "ThreeNodes",
               "caseID": "sailfish-1"
             }
@@ -2164,7 +2164,7 @@
         "reproducer": "The pinned operator uses TLCGet(level), TLCGet(2), TLCGet(3), and TLCSet to freeze copies after global BFS discovery. Its running example binds Goal=2 and capacities 9/10 versus 1/3.",
         "nativeBoundary": "Typed run-owned registers preserve the source-defined global-freeze behavior at 6563d8d0. Registers remain outside model state. Hosted evidence compares the unchanged operator through a local configuration harness.",
         "implementation": {
-          "file": "Sources/UpstreamParity/Examples/DieHard/DieHardestGlobalFreeze.swift",
+          "file": "Sources/UpstreamPorts/DieHard/DieHardestGlobalFreeze.swift",
           "caseID": "die-hardest-global-freeze",
           "scenario": "NextParallelGlobalFreeze"
         },
@@ -2176,7 +2176,7 @@
             "status": "hosted match",
             "verifiedSourceSHA": "6563d8d058a9fe083d9e0daefcca028641843e94",
             "implementation": {
-              "file": "Sources/UpstreamParity/Examples/DieHard/DieHardestParallel.swift",
+              "file": "Sources/UpstreamPorts/DieHard/DieHardestParallel.swift",
               "caseID": "die-hardest-parallel",
               "scenario": "NextParallel"
             },
@@ -2198,7 +2198,7 @@
             "status": "hosted match",
             "verifiedSourceSHA": "6563d8d058a9fe083d9e0daefcca028641843e94",
             "implementation": {
-              "file": "Sources/UpstreamParity/Examples/DieHard/DieHardestParallel.swift",
+              "file": "Sources/UpstreamPorts/DieHard/DieHardestParallel.swift",
               "caseID": "die-hardest-parallel-freeze",
               "scenario": "NextParallelFreeze"
             },
@@ -2254,11 +2254,11 @@
       "legacyCleanupComplete": true,
       "legacyCleanupAudit": {
         "corpusFiles": [
-          "Sources/UpstreamParity/Examples/DieHard/DieHard.swift",
-          "Sources/UpstreamParity/Examples/DieHard/DieHarder.swift",
-          "Sources/UpstreamParity/Examples/DieHard/DieHardest.swift",
-          "Sources/UpstreamParity/Examples/DieHard/DieHardestGlobalFreeze.swift",
-          "Sources/UpstreamParity/Examples/DieHard/DieHardestParallel.swift"
+          "Sources/UpstreamPorts/DieHard/DieHard.swift",
+          "Sources/UpstreamPorts/DieHard/DieHarder.swift",
+          "Sources/UpstreamPorts/DieHard/DieHardest.swift",
+          "Sources/UpstreamPorts/DieHard/DieHardestGlobalFreeze.swift",
+          "Sources/UpstreamPorts/DieHard/DieHardestParallel.swift"
         ],
         "consumerFile": "Examples/SwiftTLADemos/Sources/TwoBuckets.swift",
         "consumerTest": "Examples/SwiftTLADemos/Tests/TwoBucketsDemoTests.swift",
@@ -2282,7 +2282,7 @@
           "role": "configured annotation wrapper",
           "reason": "At the pinned revision, ConstInit binds Goal=4 and the same 5/3 and 5/3/3 capacity functions as MCDieHardest. The documented command selects NextInterleaved and NotSolved from DieHardest. These bindings and behavior match the retained MCDieHardest implementation and hosted counterexample at 3f5e3ac20cc003efa78d6e530ec3632afd182e80. The length 13 is an Apalache search option, not a model bound. This annotation wrapper adds no independent TLC configuration. No Apalache execution or graph exhaustion is claimed.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/DieHard/DieHardest.swift"
+            "Sources/UpstreamPorts/DieHard/DieHardest.swift"
           ],
           "dispositionComplete": true
         },
@@ -2291,7 +2291,7 @@
           "role": "configured root",
           "reason": "The annotation wrapper instantiates DieHarder with string jug identities small_OF_JUG and big_OF_JUG, capacities 3 and 5, and Goal=4. Its published configuration checks TypeOK only. DieHarderModel.APDieHarder preserves these bindings and that check selection; retained hosted evidence compares all 16 states, 96 labeled edges, TypeOK, and deadlock. Annotations add no separate transition system.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/DieHard/DieHarder.swift"
+            "Sources/UpstreamPorts/DieHard/DieHarder.swift"
           ],
           "dispositionComplete": true
         },
@@ -2307,7 +2307,7 @@
           "role": "configured root",
           "reason": "DieHardModel preserves the six named fill, empty, and pour actions, including self-loops, initial big=small=0, TypeOK, and NotSolved. Its Upstream scenario selects both published invariants and retains default deadlock checking. Hosted evidence compares the complete 16-state, 96-edge labeled graph and every selected property; there are no additional operators requiring a separate model.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/DieHard/DieHard.swift"
+            "Sources/UpstreamPorts/DieHard/DieHard.swift"
           ],
           "dispositionComplete": true
         },
@@ -2316,7 +2316,7 @@
           "role": "behavior dependency",
           "reason": "DieHarderModel preserves the parameterized FillJug, EmptyJug, and distinct-jug JugToJug relations, zero initialization, parameter assumption, TypeOK, and NotSolved for both published wrapper configurations. Both complete hosted graphs and property sets match. DieHardest instances reuse the same jug arithmetic; their composed operators are tracked under DieHardest rather than counted as additional standalone configurations of this dependency.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/DieHard/DieHarder.swift"
+            "Sources/UpstreamPorts/DieHard/DieHarder.swift"
           ],
           "dispositionComplete": true
         },
@@ -2325,9 +2325,9 @@
           "role": "behavior dependency",
           "reason": "All four source-defined next-state operators have intended-DSL implementations and audited independent hosted matches. MCDieHardest selects NextInterleaved with unbounded counters and single-worker BFS. The Section 3 global-freeze running example matches at 5d3025dd. NextParallel and NextParallelFreeze complete graphs and properties match at 26574bc0. The three source-defined parallel harnesses use the source running example and do not increase the published CFG count. Helpers and assumptions introduce no separate configured transition system.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/DieHard/DieHardest.swift",
-            "Sources/UpstreamParity/Examples/DieHard/DieHardestGlobalFreeze.swift",
-            "Sources/UpstreamParity/Examples/DieHard/DieHardestParallel.swift"
+            "Sources/UpstreamPorts/DieHard/DieHardest.swift",
+            "Sources/UpstreamPorts/DieHard/DieHardestGlobalFreeze.swift",
+            "Sources/UpstreamPorts/DieHard/DieHardestParallel.swift"
           ],
           "dispositionComplete": true
         },
@@ -2336,7 +2336,7 @@
           "role": "configured root",
           "reason": "This wrapper supplies MCJug={j1,j2} and MCCapacity=[j1|->3,j2|->5]. DieHarderModel.MCDieHarder binds those values and Goal=4, checks both TypeOK and NotSolved, and retains default deadlock checking. Retained hosted evidence compares the complete graph and all selected properties against the unchanged wrapper and configuration.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/DieHard/DieHarder.swift"
+            "Sources/UpstreamPorts/DieHard/DieHarder.swift"
           ],
           "dispositionComplete": true
         },
@@ -2345,7 +2345,7 @@
           "role": "configured root",
           "reason": "The configuration selects Spec and NotSolved, with Goal=4 and capacities 5/3 versus 5/3/3. Hosted run 35506180618 retains matching native, upstream, and generated counterexamples at 3f5e3ac20cc003efa78d6e530ec3632afd182e80. The complete shortest witness records step counts 6 and 5. This closes the configured root, not the alternative operators in DieHardest or its infinite graph.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/DieHard/DieHardest.swift"
+            "Sources/UpstreamPorts/DieHard/DieHardest.swift"
           ],
           "dispositionComplete": true
         }
@@ -2361,7 +2361,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/DieHard/DieHarder.swift",
+              "file": "Sources/UpstreamPorts/DieHard/DieHarder.swift",
               "scenario": "APDieHarder",
               "caseID": "ap-die-harder"
             }
@@ -2421,7 +2421,7 @@
           "upstreamExpectedResult": "safety failure",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/DieHard/DieHard.swift",
+              "file": "Sources/UpstreamPorts/DieHard/DieHard.swift",
               "scenario": "Upstream",
               "caseID": "die-hard"
             }
@@ -2470,7 +2470,7 @@
           "upstreamExpectedResult": "safety failure",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/DieHard/DieHarder.swift",
+              "file": "Sources/UpstreamPorts/DieHard/DieHarder.swift",
               "scenario": "MCDieHarder",
               "caseID": "mc-die-harder"
             }
@@ -2551,7 +2551,7 @@
           },
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/DieHard/DieHardest.swift",
+              "file": "Sources/UpstreamPorts/DieHard/DieHardest.swift",
               "scenario": "MCDieHardest",
               "caseID": "mc-die-hardest"
             }
@@ -2597,35 +2597,35 @@
           "path": "specifications/dijkstra-mutex/DijkstraMutex.tla",
           "role": "algorithm source",
           "reason": "Defines the 13 labeled actions, Spec, LSpec, MutualExclusion, DeadlockFree, StarvationFree, and DeadlockFreedom. The Toolbox copies differ only in comments. Both configured fairness profiles have hosted complete graph and selected-verdict parity; the other declared temporal properties are not selected by the published configurations.",
-          "implementations": ["Sources/UpstreamParity/Examples/dijkstra-mutex/DijkstraMutex.swift"],
+          "implementations": ["Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift"],
           "dispositionComplete": true
         },
         {
           "path": "specifications/dijkstra-mutex/DijkstraMutex.toolbox/LSpec-model/DijkstraMutex.tla",
           "role": "behavior dependency",
           "reason": "Pinned snapshot d25e4aa00a765366f20b0281441599c09e4e9460 supplies LSpec and DeadlockFreedom to the adjacent MC wrapper. Liveness3Processors selects the ncs-exempt weak-fairness profile and DeadlockFreedom; both independent hosted paths match complete graphs and selected verdicts on 04a38db6.",
-          "implementations": ["Sources/UpstreamParity/Examples/dijkstra-mutex/DijkstraMutex.swift"],
+          "implementations": ["Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift"],
           "dispositionComplete": true
         },
         {
           "path": "specifications/dijkstra-mutex/DijkstraMutex.toolbox/LSpec-model/MC.tla",
           "role": "configured root",
           "reason": "The wrapper selects Proc={p1,p2,p3}, LSpec, MutualExclusion, and DeadlockFreedom. The configuration uses opaque model values and defaultInitValue. It does not disable TLC deadlock checks. Temporal DeadlockFreedom is a separate check.",
-          "implementations": ["Sources/UpstreamParity/Examples/dijkstra-mutex/DijkstraMutex.swift"],
+          "implementations": ["Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift"],
           "dispositionComplete": true
         },
         {
           "path": "specifications/dijkstra-mutex/DijkstraMutex.toolbox/Safety-4-processors/DijkstraMutex.tla",
           "role": "behavior dependency",
           "reason": "This snapshot has the same blob as the LSpec-model dependency. Its adjacent MC wrapper selects Spec, which retains weak fairness at ncs. Both independent hosted parity paths are exact for that configuration on 033c3c42.",
-          "implementations": ["Sources/UpstreamParity/Examples/dijkstra-mutex/DijkstraMutex.swift"],
+          "implementations": ["Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift"],
           "dispositionComplete": true
         },
         {
           "path": "specifications/dijkstra-mutex/DijkstraMutex.toolbox/Safety-4-processors/MC.tla",
           "role": "configured root",
           "reason": "The wrapper selects Proc={p1,p2,p3,p4}, Spec, and MutualExclusion. The configuration uses opaque model values and defaultInitValue, selects no temporal property, and does not disable TLC deadlock checks. Both independent hosted parity paths match its complete graph, MutualExclusion, and default deadlock verdict on 033c3c42.",
-          "implementations": ["Sources/UpstreamParity/Examples/dijkstra-mutex/DijkstraMutex.swift"],
+          "implementations": ["Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift"],
           "dispositionComplete": true
         }
       ],
@@ -2638,7 +2638,7 @@
           "verifiedSourceSHA": "04a38db61b14fdbf51ab5a07a4a55606aff393fc",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [{"file": "Sources/UpstreamParity/Examples/dijkstra-mutex/DijkstraMutex.swift", "scenario": "Liveness3Processors", "caseID": "dijkstra-mutex-1"}],
+          "implementations": [{"file": "Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift", "scenario": "Liveness3Processors", "caseID": "dijkstra-mutex-1"}],
           "evidence": [{
             "sourceSHA": "04a38db61b14fdbf51ab5a07a4a55606aff393fc",
             "developerToolsVersion": "16.4",
@@ -2660,7 +2660,7 @@
           "verifiedSourceSHA": "033c3c4225f0b9d88582aebb11806ea15a009bd5",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [{"file": "Sources/UpstreamParity/Examples/dijkstra-mutex/DijkstraMutex.swift", "scenario": "Safety4Processors", "caseID": "dijkstra-mutex-0"}],
+          "implementations": [{"file": "Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift", "scenario": "Safety4Processors", "caseID": "dijkstra-mutex-0"}],
           "evidence": [{
             "sourceSHA": "033c3c4225f0b9d88582aebb11806ea15a009bd5",
             "developerToolsVersion": "16.4",
@@ -2689,7 +2689,7 @@
           "role": "configured root",
           "reason": "Typed annotation wrapper instantiates DiningPhilosophers. Its INIT/NEXT configuration has a separate reference case.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/DiningPhilosophers/DiningPhilosophers.swift"
+            "Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift"
           ],
           "dispositionComplete": true
         },
@@ -2698,7 +2698,7 @@
           "role": "configured root",
           "reason": "Canonical PlusCal algorithm. Its Spec configuration includes per-process weak fairness and NobodyStarves.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/DiningPhilosophers/DiningPhilosophers.swift"
+            "Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift"
           ],
           "dispositionComplete": true
         }
@@ -2714,7 +2714,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/DiningPhilosophers/DiningPhilosophers.swift",
+              "file": "Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift",
               "scenario": "apNP5",
               "caseID": "ap-dining-philosophers"
             }
@@ -2752,7 +2752,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/DiningPhilosophers/DiningPhilosophers.swift",
+              "file": "Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift",
               "scenario": "NP5",
               "caseID": "dining-philosophers"
             }
@@ -2866,7 +2866,7 @@
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Disruptor/DisruptorMPMC.swift"
+            "Sources/UpstreamPorts/Disruptor/DisruptorMPMC.swift"
           ],
           "dispositionComplete": false
         },
@@ -2875,7 +2875,7 @@
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Disruptor/DisruptorSPMC.swift"
+            "Sources/UpstreamPorts/Disruptor/DisruptorSPMC.swift"
           ],
           "dispositionComplete": false
         },
@@ -2884,7 +2884,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Disruptor/DisruptorMPMC.swift"
+            "Sources/UpstreamPorts/Disruptor/DisruptorMPMC.swift"
           ],
           "dispositionComplete": false
         },
@@ -2893,7 +2893,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Disruptor/DisruptorSPMC.swift"
+            "Sources/UpstreamPorts/Disruptor/DisruptorSPMC.swift"
           ],
           "dispositionComplete": false
         },
@@ -2902,8 +2902,8 @@
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Disruptor/DisruptorMPMC.swift",
-            "Sources/UpstreamParity/Examples/Disruptor/DisruptorSPMC.swift"
+            "Sources/UpstreamPorts/Disruptor/DisruptorMPMC.swift",
+            "Sources/UpstreamPorts/Disruptor/DisruptorSPMC.swift"
           ],
           "dispositionComplete": false
         }
@@ -2938,7 +2938,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Disruptor/DisruptorMPMC.swift",
+              "file": "Sources/UpstreamPorts/Disruptor/DisruptorMPMC.swift",
               "scenario": "Upstream",
               "caseID": "disruptor-mpmc"
             }
@@ -2954,7 +2954,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Disruptor/DisruptorMPMC.swift",
+              "file": "Sources/UpstreamPorts/Disruptor/DisruptorMPMC.swift",
               "scenario": "LivelinessCheck",
               "caseID": "disruptor-mpmc-liveliness"
             }
@@ -2970,7 +2970,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Disruptor/DisruptorSPMC.swift",
+              "file": "Sources/UpstreamPorts/Disruptor/DisruptorSPMC.swift",
               "scenario": "Upstream",
               "caseID": "disruptor-spmc"
             }
@@ -2991,14 +2991,14 @@
           "path": "specifications/echo/Echo.tla",
           "role": "algorithm dependency",
           "reason": "MCEcho extends this module. Echo owns the PlusCal algorithm, translated state, and the configured TypeOK and AncestorProperties invariants. The bounded Swift port is implemented locally but not hosted-verified.",
-          "implementations": ["Sources/UpstreamParity/Examples/echo/Echo.swift"],
+          "implementations": ["Sources/UpstreamPorts/echo/Echo.swift"],
           "dispositionComplete": false
         },
         {
           "path": "specifications/echo/MCEcho.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": ["Sources/UpstreamParity/Examples/echo/Echo.swift"],
+          "implementations": ["Sources/UpstreamPorts/echo/Echo.swift"],
           "dispositionComplete": false
         },
         {
@@ -3017,12 +3017,12 @@
           "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [{"file": "Sources/UpstreamParity/Examples/echo/Echo.swift", "scenario": "MCEcho", "caseID": "echo-mc"}],
+          "implementations": [{"file": "Sources/UpstreamPorts/echo/Echo.swift", "scenario": "MCEcho", "caseID": "echo-mc"}],
           "evidence": []
         }
       ],
       "partialCases": [{
-        "implementation": "Sources/UpstreamParity/Examples/echo/Echo.swift",
+        "implementation": "Sources/UpstreamPorts/echo/Echo.swift",
         "reason": "MCEcho has a hosted exact-graph upstream comparison log at 716a7783, but the case job failed during selected-check annotation; the local correction is unhosted. Full hosted parity and final-revision admission remain open."
       }]
     },
@@ -3038,7 +3038,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/ewd426/TokenRing.swift"
+            "Sources/UpstreamPorts/ewd426/TokenRing.swift"
           ],
           "dispositionComplete": false
         },
@@ -3054,7 +3054,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/ewd426/TokenRing.swift"
+            "Sources/UpstreamPorts/ewd426/TokenRing.swift"
           ],
           "dispositionComplete": false
         }
@@ -3069,7 +3069,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ewd426/TokenRing.swift",
+              "file": "Sources/UpstreamPorts/ewd426/TokenRing.swift",
               "scenario": "APTokenRing",
               "caseID": "ap-token-ring"
             }
@@ -3095,7 +3095,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ewd426/TokenRing.swift",
+              "file": "Sources/UpstreamPorts/ewd426/TokenRing.swift",
               "scenario": "sixNodes",
               "caseID": "token-ring"
             }
@@ -3144,7 +3144,7 @@
           "path": "specifications/ewd687a/MCEWD687a.tla",
           "role": "configured root",
           "reason": "The stock TLC adapter binds Graphs!AreConnectedIn to the published Graphs module's finite ConnectionsIn operator. It retains the published model, constants, state constraint, and all five selected checks.",
-          "implementations": ["Sources/UpstreamParity/Examples/ewd687a/DijkstraScholten.swift"],
+          "implementations": ["Sources/UpstreamPorts/ewd687a/DijkstraScholten.swift"],
           "dispositionComplete": false
         }
       ],
@@ -3172,7 +3172,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ewd687a/DijkstraScholten.swift",
+              "file": "Sources/UpstreamPorts/ewd687a/DijkstraScholten.swift",
               "scenario": "Counters",
               "caseID": "ewd687a-counters"
             }
@@ -3193,28 +3193,28 @@
           "path": "specifications/ewd840/APEWD840.tla",
           "role": "configured root",
           "reason": "The pinned Apalache annotation wrapper instances EWD840 without changing its transitions. Its N=3 model-owned scenario selects TypeOK and TerminationDetection and disables deadlock; both complete hosted comparisons match at 77ef17da. This does not claim Apalache validation.",
-          "implementations": ["Sources/UpstreamParity/Examples/ewd840/EWD840.swift"],
+          "implementations": ["Sources/UpstreamPorts/ewd840/EWD840.swift"],
           "dispositionComplete": true
         },
         {
           "path": "specifications/ewd840/APSyncTerminationDetection.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": ["Sources/UpstreamParity/Examples/ewd840/SyncTerminationDetection.swift"],
+          "implementations": ["Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift"],
           "dispositionComplete": true
         },
         {
           "path": "specifications/ewd840/EWD840_anim.tla",
           "role": "configured root",
           "reason": "This is a behavioral variant, not just an output wrapper: AnimInit fixes tpos=N-1 and introduces history, while AnimNext updates history for each action. The generated typed model and N=9 model-owned simulation scenario select AnimInv, disable deadlock, and expect a safety failure; both hosted paths match that sampled outcome with retained witnesses at 77ef17da. This is not complete-graph parity. The output-only SVG alias is retained with SVG.tla from tlaplus/CommunityModules@4c5f27346a94a8b54b432a990fd6804080baea00.",
-          "implementations": ["Sources/UpstreamParity/Examples/ewd840/EWD840Animation.swift"],
+          "implementations": ["Sources/UpstreamPorts/ewd840/EWD840Animation.swift"],
           "dispositionComplete": true
         },
         {
           "path": "specifications/ewd840/EWD840_json.tla",
           "role": "configured root",
           "reason": "This wrapper extends EWD840 without changing Init or Next. Its pinned N=4 configuration selects JsonInv instead of Inv and disables deadlock. The typed scenario and parity case preserve that selection; both complete hosted comparisons match at 77ef17da. JsonInv uses TLC trace serialization and exit control only when Inv fails; these diagnostics are not model transitions.",
-          "implementations": ["Sources/UpstreamParity/Examples/ewd840/EWD840.swift"],
+          "implementations": ["Sources/UpstreamPorts/ewd840/EWD840.swift"],
           "dispositionComplete": true
         },
         {
@@ -3228,7 +3228,7 @@
           "path": "specifications/ewd840/EWD840.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": ["Sources/UpstreamParity/Examples/ewd840/EWD840.swift"],
+          "implementations": ["Sources/UpstreamPorts/ewd840/EWD840.swift"],
           "dispositionComplete": true
         },
         {
@@ -3242,7 +3242,7 @@
           "path": "specifications/ewd840/SyncTerminationDetection.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": ["Sources/UpstreamParity/Examples/ewd840/SyncTerminationDetection.swift"],
+          "implementations": ["Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift"],
           "dispositionComplete": true
         }
       ],
@@ -3257,7 +3257,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ewd840/EWD840.swift",
+              "file": "Sources/UpstreamPorts/ewd840/EWD840.swift",
               "scenario": "APEWD840",
               "caseID": "ewd840-ap"
             }
@@ -3289,7 +3289,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ewd840/SyncTerminationDetection.swift",
+              "file": "Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift",
               "scenario": "APSyncTerminationDetection",
               "caseID": "sync-termination-detection-ap"
             }
@@ -3321,7 +3321,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ewd840/EWD840.swift",
+              "file": "Sources/UpstreamPorts/ewd840/EWD840.swift",
               "scenario": "EWD840",
               "caseID": "ewd840-0"
             }
@@ -3357,7 +3357,7 @@
           "upstreamExpectedResult": "safety failure",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ewd840/EWD840Animation.swift",
+              "file": "Sources/UpstreamPorts/ewd840/EWD840Animation.swift",
               "scenario": "EWD840_anim",
               "caseID": "ewd840-anim-0"
             }
@@ -3405,7 +3405,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ewd840/EWD840.swift",
+              "file": "Sources/UpstreamPorts/ewd840/EWD840.swift",
               "scenario": "EWD840_json",
               "caseID": "ewd840-json-0"
             }
@@ -3437,7 +3437,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ewd840/SyncTerminationDetection.swift",
+              "file": "Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift",
               "scenario": "SyncTerminationDetection",
               "caseID": "sync-termination-detection-0"
             }
@@ -3495,7 +3495,7 @@
           "role": "configured root",
           "reason": "Published N = 4 configuration has a typed model-owned scenario and an exact focused hosted match on both comparison paths at bc35e8d2. Its complete initial states, labeled graph, selected properties, and default deadlock match. Final-revision admission and the other EWD998 modules remain separate.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/ewd998/EWD998Termination.swift"
+            "Sources/UpstreamPorts/ewd998/EWD998Termination.swift"
           ],
           "dispositionComplete": true
         },
@@ -3532,7 +3532,7 @@
           "role": "configured root",
           "reason": "EWD998Small uses the published Safra token and process actions. The other configurations of this module remain open.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/ewd998/SafraTerminationDetection.swift"
+            "Sources/UpstreamPorts/ewd998/SafraTerminationDetection.swift"
           ],
           "dispositionComplete": false
         },
@@ -3548,7 +3548,7 @@
           "role": "configured root",
           "reason": "The published N=3 configuration has a typed scenario. Local validation matched the complete labeled graph and both selected checks, including EWD998Spec. Hosted validation is pending.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/ewd998/EWD998SequenceChannel.swift"
+            "Sources/UpstreamPorts/ewd998/EWD998SequenceChannel.swift"
           ],
           "dispositionComplete": false
         },
@@ -3635,7 +3635,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ewd998/EWD998Termination.swift",
+              "file": "Sources/UpstreamPorts/ewd998/EWD998Termination.swift",
               "scenario": "AsyncTerminationDetection",
               "caseID": "ewd998-async"
             }
@@ -3677,7 +3677,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ewd998/SafraTerminationDetection.swift",
+              "file": "Sources/UpstreamPorts/ewd998/SafraTerminationDetection.swift",
               "scenario": "Small",
               "caseID": "ewd998-ewd998small"
             }
@@ -3694,7 +3694,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ewd998/EWD998SequenceChannel.swift",
+              "file": "Sources/UpstreamPorts/ewd998/EWD998SequenceChannel.swift",
               "scenario": "Upstream",
               "caseID": "ewd998-chan-0"
             }
@@ -3785,7 +3785,7 @@
       ],
       "partialCases": [
         {
-          "implementation": "Sources/UpstreamParity/Examples/ewd998/EWD998Termination.swift",
+          "implementation": "Sources/UpstreamPorts/ewd998/EWD998Termination.swift",
           "reason": "AsyncTerminationDetection matched both complete hosted parity paths at bc35e8d2. The family and final-revision admission remain open."
         }
       ]
@@ -3934,7 +3934,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/FlashProtocol/FlashWithMutex.swift"
+            "Sources/UpstreamPorts/FlashProtocol/FlashWithMutex.swift"
           ],
           "dispositionComplete": true
         },
@@ -3943,7 +3943,7 @@
           "role": "helper dependency",
           "reason": "Defines the protocol rules and safety properties instantiated by APFlashWithMutex.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/FlashProtocol/FlashWithMutex.swift"
+            "Sources/UpstreamPorts/FlashProtocol/FlashWithMutex.swift"
           ],
           "dispositionComplete": true
         },
@@ -3959,7 +3959,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/FlashProtocol/FlashWithMutex.swift"
+            "Sources/UpstreamPorts/FlashProtocol/FlashWithMutex.swift"
           ],
           "dispositionComplete": true
         },
@@ -3981,7 +3981,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/FlashProtocol/FlashWithMutex.swift",
+              "file": "Sources/UpstreamPorts/FlashProtocol/FlashWithMutex.swift",
               "scenario": "APFlashWithMutex",
               "caseID": "ap-flash-mutex"
             }
@@ -3997,7 +3997,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/FlashProtocol/FlashWithMutex.swift",
+              "file": "Sources/UpstreamPorts/FlashProtocol/FlashWithMutex.swift",
               "scenario": "MCFlashWithMutex",
               "caseID": "flash-mutex"
             }
@@ -4038,7 +4038,7 @@
           "role": "configured root",
       "reason": "The sole published TLC configuration checks N=4, TypeOK, and Spec with deadlock checking enabled. The typed model admits every total Boolean grid over the 4-by-4 position domain and defines a synchronous eight-neighbor Next relation. Both hosted comparisons match the complete graph and selected checks on b706a044.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/GameOfLife/GameOfLife.swift"
+            "Sources/UpstreamPorts/GameOfLife/GameOfLife.swift"
           ],
           "dispositionComplete": true
         }
@@ -4054,7 +4054,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/GameOfLife/GameOfLife.swift",
+              "file": "Sources/UpstreamPorts/GameOfLife/GameOfLife.swift",
               "scenario": "GameOfLife",
               "caseID": "game-of-life-0"
             }
@@ -4089,7 +4089,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/GermanProtocol/GermanCMPWithMutex.swift"
+            "Sources/UpstreamPorts/GermanProtocol/GermanCMPWithMutex.swift"
           ],
           "dispositionComplete": false
         },
@@ -4098,7 +4098,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/GermanProtocol/APGermanControl.swift"
+            "Sources/UpstreamPorts/GermanProtocol/APGermanControl.swift"
           ],
           "dispositionComplete": false
         },
@@ -4107,7 +4107,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/GermanProtocol/APGermanData.swift"
+            "Sources/UpstreamPorts/GermanProtocol/APGermanData.swift"
           ],
           "dispositionComplete": false
         },
@@ -4116,7 +4116,7 @@
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/GermanProtocol/GermanCMPWithMutex.swift"
+            "Sources/UpstreamPorts/GermanProtocol/GermanCMPWithMutex.swift"
           ],
           "dispositionComplete": false
         },
@@ -4125,7 +4125,7 @@
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/GermanProtocol/APGermanControl.swift"
+            "Sources/UpstreamPorts/GermanProtocol/APGermanControl.swift"
           ],
           "dispositionComplete": false
         },
@@ -4134,7 +4134,7 @@
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/GermanProtocol/APGermanData.swift"
+            "Sources/UpstreamPorts/GermanProtocol/APGermanData.swift"
           ],
           "dispositionComplete": false
         },
@@ -4143,7 +4143,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/GermanProtocol/GermanCMPWithMutex.swift"
+            "Sources/UpstreamPorts/GermanProtocol/GermanCMPWithMutex.swift"
           ],
           "dispositionComplete": true
         },
@@ -4152,7 +4152,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/GermanProtocol/APGermanControl.swift"
+            "Sources/UpstreamPorts/GermanProtocol/APGermanControl.swift"
           ],
           "dispositionComplete": true
         },
@@ -4161,7 +4161,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/GermanProtocol/APGermanData.swift"
+            "Sources/UpstreamPorts/GermanProtocol/APGermanData.swift"
           ],
           "dispositionComplete": true
         }
@@ -4176,7 +4176,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/GermanProtocol/GermanCMPWithMutex.swift",
+              "file": "Sources/UpstreamPorts/GermanProtocol/GermanCMPWithMutex.swift",
               "scenario": "Upstream",
               "caseID": "ap-german-mutex"
             }
@@ -4192,7 +4192,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/GermanProtocol/APGermanControl.swift",
+              "file": "Sources/UpstreamPorts/GermanProtocol/APGermanControl.swift",
               "scenario": "Upstream",
               "caseID": "ap-german-control"
             }
@@ -4208,7 +4208,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/GermanProtocol/APGermanData.swift",
+              "file": "Sources/UpstreamPorts/GermanProtocol/APGermanData.swift",
               "scenario": "Upstream",
               "caseID": "ap-german-data"
             }
@@ -4224,7 +4224,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/GermanProtocol/GermanCMPWithMutex.swift",
+              "file": "Sources/UpstreamPorts/GermanProtocol/GermanCMPWithMutex.swift",
               "scenario": "MCGermanCMPWithMutex",
               "caseID": "german-mutex"
             }
@@ -4240,7 +4240,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/GermanProtocol/APGermanControl.swift",
+              "file": "Sources/UpstreamPorts/GermanProtocol/APGermanControl.swift",
               "scenario": "MCGermanControl",
               "caseID": "german-control"
             }
@@ -4256,7 +4256,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/GermanProtocol/APGermanData.swift",
+              "file": "Sources/UpstreamPorts/GermanProtocol/APGermanData.swift",
               "scenario": "MCGermanData",
               "caseID": "german-data"
             }
@@ -4278,7 +4278,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/glowingRaccoon/GlowingClean.swift"
+            "Sources/UpstreamPorts/glowingRaccoon/GlowingClean.swift"
           ],
           "dispositionComplete": false
         },
@@ -4287,7 +4287,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/glowingRaccoon/GlowingStages.swift"
+            "Sources/UpstreamPorts/glowingRaccoon/GlowingStages.swift"
           ],
           "dispositionComplete": false
         },
@@ -4303,9 +4303,9 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/glowingRaccoon/GlowingClean.swift",
-            "Sources/UpstreamParity/Examples/glowingRaccoon/GlowingStages.swift",
-            "Sources/UpstreamParity/Examples/glowingRaccoon/GlowingProduct.swift"
+            "Sources/UpstreamPorts/glowingRaccoon/GlowingClean.swift",
+            "Sources/UpstreamPorts/glowingRaccoon/GlowingStages.swift",
+            "Sources/UpstreamPorts/glowingRaccoon/GlowingProduct.swift"
           ],
           "dispositionComplete": false
         },
@@ -4314,7 +4314,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/glowingRaccoon/GlowingProduct.swift"
+            "Sources/UpstreamPorts/glowingRaccoon/GlowingProduct.swift"
           ],
           "dispositionComplete": false
         },
@@ -4330,8 +4330,8 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/glowingRaccoon/GlowingStages.swift",
-            "Sources/UpstreamParity/Examples/glowingRaccoon/GlowingProduct.swift"
+            "Sources/UpstreamPorts/glowingRaccoon/GlowingStages.swift",
+            "Sources/UpstreamPorts/glowingRaccoon/GlowingProduct.swift"
           ],
           "dispositionComplete": false
         }
@@ -4346,7 +4346,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/glowingRaccoon/GlowingClean.swift",
+              "file": "Sources/UpstreamPorts/glowingRaccoon/GlowingClean.swift",
               "scenario": "APclean",
               "caseID": "glowing-ap-clean"
             }
@@ -4362,7 +4362,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/glowingRaccoon/GlowingStages.swift",
+              "file": "Sources/UpstreamPorts/glowingRaccoon/GlowingStages.swift",
               "scenario": "APstages",
               "caseID": "glowing-ap-stages"
             }
@@ -4378,7 +4378,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/glowingRaccoon/GlowingClean.swift",
+              "file": "Sources/UpstreamPorts/glowingRaccoon/GlowingClean.swift",
               "scenario": "Upstream",
               "caseID": "glowing-clean"
             }
@@ -4394,7 +4394,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/glowingRaccoon/GlowingProduct.swift",
+              "file": "Sources/UpstreamPorts/glowingRaccoon/GlowingProduct.swift",
               "scenario": "Upstream",
               "caseID": "glowing-product"
             }
@@ -4410,7 +4410,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/glowingRaccoon/GlowingStages.swift",
+              "file": "Sources/UpstreamPorts/glowingRaccoon/GlowingStages.swift",
               "scenario": "Upstream",
               "caseID": "glowing-stages"
             }
@@ -4461,11 +4461,11 @@
         "finding": "The original lowering flattened OneOf<Transaction, NoValue> into an anonymous finite type. The resolved oneOf representation now retains ordered declared alternatives through native construction, projection, hashing, ordering, and formal emission. KVsnap Operation owns its op/key/value fields directly; its operation log is [Operation]. Imported r/w results cross an explicit checked ModuleCall(as:) record boundary.",
         "requiredChange": "Retain ordered typed OneOf alternatives through resolved types, projections, constructors, hashing, ordering, and formal emission. Use typed native conversions, not a TLAValue round trip. Then replace the operation-log schema with an ordinary Swift record and array, preserving upstream op/key/value fields, enum/model-value identities, and all transitions. Validate generated read/write operation records and strict boundary conversion before claiming schema removal.",
         "evidence": [
-          "Sources/UpstreamParity/CanonicalCorpus/KVsnap.swift",
+          "Sources/UpstreamPorts/KeyValueStore/KVsnap.swift",
           "Sources/SwiftTLACompilerSupport/SourceTypes.swift",
           "Sources/SwiftTLA/CompiledValueType.swift",
-          "Sources/SwiftTLAPlugin/NativeTypeDeclarations.swift",
-          "Sources/SwiftTLAPlugin/NativeSwiftEmitter.swift",
+          "Sources/SwiftTLANativeCompiler/NativeTypeDeclarations.swift",
+          "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
           "Tests/SwiftTLAParityTests/KVsnapCorpusExecutionTests.swift",
           "Tests/SwiftTLATests/SwiftRecordTypeTests.swift",
           "Tests/SwiftTLATests/NativeCodeGenerationTests.swift"
@@ -4486,7 +4486,7 @@
           "role": "operator helper",
           "reason": "KVsnap instantiates this isolation library with Key and TxId plus NoVal. The Swift helper supplies isolation predicates. Full helper semantics and unused operators still need an audit.",
           "implementations": [
-            "Sources/SwiftTLA/ClientCentric.swift"
+            "Sources/UpstreamPorts/KeyValueStore/Modules/ClientCentric.swift"
           ],
           "dispositionComplete": false
         },
@@ -4509,7 +4509,7 @@
           "role": "behavior dependency",
           "reason": "This PlusCal model uses fair transactions, operation logs, and ClientCentric snapshot-isolation checks. KVsnapModel is a partial port with manual record schemas and no model-owned scenarios.",
           "implementations": [
-            "Sources/UpstreamParity/CanonicalCorpus/KVsnap.swift"
+            "Sources/UpstreamPorts/KeyValueStore/KVsnap.swift"
           ],
           "dispositionComplete": false
         },
@@ -4518,7 +4518,7 @@
           "role": "configured root",
           "reason": "All three configurations select TypeInvariant and TxLifecycle. Key/Val/TxId counts are Small 2/2/3, Medium 3/3/2, and Large 3/2/3. Only Medium and Large select TxIdSymmetric.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/KeyValueStore/TransactionalKeyValueStore.swift"
+            "Sources/UpstreamPorts/KeyValueStore/TransactionalKeyValueStore.swift"
           ],
           "dispositionComplete": false
         },
@@ -4527,7 +4527,7 @@
           "role": "configured root",
           "reason": "The configuration binds two keys, three transaction IDs, and NoVal as model values. It selects TxIdSymmetric, TypeOK, SnapshotIsolation, and Termination. Serialization and BaitInv are commented out.",
           "implementations": [
-            "Sources/UpstreamParity/CanonicalCorpus/KVsnap.swift"
+            "Sources/UpstreamPorts/KeyValueStore/KVsnap.swift"
           ],
           "dispositionComplete": false
         },
@@ -4536,7 +4536,7 @@
           "role": "operator helper",
           "reason": "This helper supplies set reduction, sequence reduction, lookup, intersection, and permutation operators. KeyValueStoreUtil is a partial port. Complete operator coverage and semantic evidence remain unresolved.",
           "implementations": [
-            "Sources/SwiftTLA/KeyValueStoreUtil.swift"
+            "Sources/UpstreamPorts/KeyValueStore/Modules/KeyValueStoreUtil.swift"
           ],
           "dispositionComplete": false
         }
@@ -4571,7 +4571,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/KeyValueStore/TransactionalKeyValueStore.swift",
+              "file": "Sources/UpstreamPorts/KeyValueStore/TransactionalKeyValueStore.swift",
               "scenario": "Small",
               "caseID": "keyvaluestore-mckvssafetysmall"
             }
@@ -4587,7 +4587,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/CanonicalCorpus/KVsnap.swift",
+              "file": "Sources/UpstreamPorts/KeyValueStore/KVsnap.swift",
               "scenario": "MCKVsnap",
               "caseID": "keyvaluestore-mckvsnap"
             }
@@ -4598,7 +4598,7 @@
       "partialCases": [
         {
           "caseID": "kvsnap",
-          "implementation": "Sources/UpstreamParity/CanonicalCorpus/KVsnap.swift",
+          "implementation": "Sources/UpstreamPorts/KeyValueStore/KVsnap.swift",
           "reason": "The registered root or configuration does not match a published module/configuration pair byte-for-byte. No completion credit.",
           "evidence": [
             {
@@ -4696,7 +4696,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/lamport_mutex/LamportDistributedMutex.swift"
+            "Sources/UpstreamPorts/lamport_mutex/LamportDistributedMutex.swift"
           ],
           "dispositionComplete": false
         }
@@ -4721,7 +4721,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/lamport_mutex/LamportDistributedMutex.swift",
+              "file": "Sources/UpstreamPorts/lamport_mutex/LamportDistributedMutex.swift",
               "scenario": "Upstream",
               "caseID": "mc-lamport-mutex"
             }
@@ -4755,7 +4755,7 @@
           "role": "unconfigured proof example",
           "reason": "AddTwo has no published TLC configuration. Its generated Next action preserves x'=x+2 without an invented bound or control state. Hosted execution and export contracts pass. TypeOK and Even remain declared. TLAPS proofs are outside this model-checking claim.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/LearnProofs/AddTwo.swift"
+            "Sources/UpstreamPorts/LearnProofs/AddTwo.swift"
           ],
           "dispositionComplete": true
         },
@@ -4764,7 +4764,7 @@
           "role": "behavior dependency",
           "reason": "FindHighest defines the Highest algorithm, terminating stutter, four invariants, Termination, and TLAPS proofs. The complete configured graph and selected properties match upstream. Spec has no fairness, and MCFindHighest does not select Termination. No termination or TLAPS-proof claim is made. The reused TLAPS dependency retains its pinned source bytes.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/LearnProofs/FindHighest.swift"
+            "Sources/UpstreamPorts/LearnProofs/FindHighest.swift"
           ],
           "dispositionComplete": true
         },
@@ -4773,7 +4773,7 @@
           "role": "configured root",
           "reason": "Selects MaxLength=3, MaxNat=4, Nat<-MCNat, Seq<-MCSeq, and MCConstraint. MCSeq uses the substituted Nat, so its domain includes sequences of length four. MCConstraint separately restricts Len(f) to three. TypeOK retains finite-domain membership for f, i, and h. The configuration does not disable TLC deadlock checks.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/LearnProofs/FindHighest.swift"
+            "Sources/UpstreamPorts/LearnProofs/FindHighest.swift"
           ],
           "dispositionComplete": true
         }
@@ -4788,7 +4788,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/LearnProofs/FindHighest.swift",
+              "file": "Sources/UpstreamPorts/LearnProofs/FindHighest.swift",
               "scenario": "MCFindHighest",
               "caseID": "find-highest"
             }
@@ -4813,8 +4813,8 @@
       "legacyCleanupAudit": {
         "sourceSHA": "8a9543c71ded59fa44a9a12a5f27381f80771d6a",
         "files": [
-          "Sources/UpstreamParity/Examples/LearnProofs/AddTwo.swift",
-          "Sources/UpstreamParity/Examples/LearnProofs/FindHighest.swift"
+          "Sources/UpstreamPorts/LearnProofs/AddTwo.swift",
+          "Sources/UpstreamPorts/LearnProofs/FindHighest.swift"
         ],
         "test": "Tests/SwiftTLAParityTests/LearnProofsCorpusCheckingTests.swift",
         "scope": "Repository-wide source inspection finds these two models and no separate application consumer. Both use #spec and scoped variables. No legacy Var, Variable, Action, checkingSafety, or public raw-state map remains in these models. Hosted ordinary contracts pass all three LearnProofs cases."
@@ -4832,7 +4832,7 @@
           "role": "behavior dependency",
           "reason": "The configured root imports this PlusCal algorithm. LeastCircularSubstringModel retains its twelve labels, typed variables, terminating stutter, TypeInvariant, and Correctness. No separate configuration exists.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/LeastCircularSubstring/LeastCircularSubstring.swift"
+            "Sources/UpstreamPorts/LeastCircularSubstring/LeastCircularSubstring.swift"
           ],
           "dispositionComplete": true
         },
@@ -4841,7 +4841,7 @@
           "role": "configured root",
           "reason": "Small binds CharSetSize/MaxStringLength to 2/6. Medium binds them to 3/8. Both replace CharacterSet and the ZSequences-scoped Nat operator. Both configurations have complete hosted initial-state, labeled-graph, and selected-property matches recorded below. LeastCircularSubstringCorpusModuleContractTests covers the separate imported module, scoped Nat replacement, typed initial values, and algorithm labels. The root adds configuration operators, not another transition system.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/LeastCircularSubstring/LeastCircularSubstring.swift"
+            "Sources/UpstreamPorts/LeastCircularSubstring/LeastCircularSubstring.swift"
           ],
           "dispositionComplete": true
         },
@@ -4884,7 +4884,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/LeastCircularSubstring/LeastCircularSubstring.swift",
+              "file": "Sources/UpstreamPorts/LeastCircularSubstring/LeastCircularSubstring.swift",
               "scenario": "Medium",
               "caseID": "least-circular-substring-medium"
             }
@@ -4911,7 +4911,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/LeastCircularSubstring/LeastCircularSubstring.swift",
+              "file": "Sources/UpstreamPorts/LeastCircularSubstring/LeastCircularSubstring.swift",
               "scenario": "Small",
               "caseID": "least-circular-substring-small"
             }
@@ -4954,7 +4954,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/locks_auxiliary_vars/Lock.swift"
+            "Sources/UpstreamPorts/locks_auxiliary_vars/Lock.swift"
           ],
           "dispositionComplete": false
         },
@@ -4963,7 +4963,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/locks_auxiliary_vars/LockHS.swift"
+            "Sources/UpstreamPorts/locks_auxiliary_vars/LockHS.swift"
           ],
           "dispositionComplete": false
         },
@@ -4972,7 +4972,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/locks_auxiliary_vars/Peterson.swift"
+            "Sources/UpstreamPorts/locks_auxiliary_vars/Peterson.swift"
           ],
           "dispositionComplete": false
         },
@@ -4994,7 +4994,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/locks_auxiliary_vars/Lock.swift",
+              "file": "Sources/UpstreamPorts/locks_auxiliary_vars/Lock.swift",
               "scenario": "twoProcess",
               "caseID": "auxiliary-lock"
             }
@@ -5010,7 +5010,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/locks_auxiliary_vars/LockHS.swift",
+              "file": "Sources/UpstreamPorts/locks_auxiliary_vars/LockHS.swift",
               "scenario": "published",
               "caseID": "auxiliary-lockhs"
             }
@@ -5026,7 +5026,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/locks_auxiliary_vars/Peterson.swift",
+              "file": "Sources/UpstreamPorts/locks_auxiliary_vars/Peterson.swift",
               "scenario": "published",
               "caseID": "peterson-published"
             }
@@ -5037,7 +5037,7 @@
       "partialCases": [
         {
           "caseID": "peterson-safety",
-          "implementation": "Sources/UpstreamParity/Examples/locks_auxiliary_vars/Peterson.swift",
+          "implementation": "Sources/UpstreamPorts/locks_auxiliary_vars/Peterson.swift",
           "reason": "PetersonSafety.cfg selects both published invariants. The published Peterson.cfg also checks the LSpec refinement."
         }
       ]
@@ -5054,7 +5054,7 @@
           "role": "behavior dependency",
           "reason": "Preserves the configured algorithm, three invariants, Termination, weak fairness, and default deadlock checks. The Seq substitution uses lengths 1..MaxSeqLen. Complete hosted comparison matches at 85792408.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/LoopInvariance/BinarySearch.swift"
+            "Sources/UpstreamPorts/LoopInvariance/BinarySearch.swift"
           ],
           "dispositionComplete": true
         },
@@ -5063,7 +5063,7 @@
           "role": "configured root",
           "reason": "Preserves the configured algorithm, three invariants, Termination, weak fairness, and default deadlock checks. The Seq substitution uses lengths 1..MaxSeqLen. Complete hosted comparison matches at 85792408.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/LoopInvariance/BinarySearch.swift"
+            "Sources/UpstreamPorts/LoopInvariance/BinarySearch.swift"
           ],
           "dispositionComplete": true
         },
@@ -5072,7 +5072,7 @@
           "role": "configured root",
           "reason": "Preserves the configured algorithm, three invariants, Termination, weak fairness, and default deadlock checks. The Seq substitution uses lengths 1..MaxSeqLen. Complete hosted comparison matches at 85792408.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/LoopInvariance/Quicksort.swift"
+            "Sources/UpstreamPorts/LoopInvariance/Quicksort.swift"
           ],
           "dispositionComplete": true
         },
@@ -5081,7 +5081,7 @@
           "role": "behavior dependency",
           "reason": "Preserves the configured algorithm, three invariants, Termination, weak fairness, and default deadlock checks. The Seq substitution uses lengths 1..MaxSeqLen. Complete hosted comparison matches at 85792408.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/LoopInvariance/Quicksort.swift"
+            "Sources/UpstreamPorts/LoopInvariance/Quicksort.swift"
           ],
           "dispositionComplete": true
         },
@@ -5090,7 +5090,7 @@
           "role": "unconfigured proof example",
           "reason": "No published configuration exists. The Swift #spec retains the unbounded Values and sequence domains, weak fairness, summing loop, and TypeOK, Inv, PCorrect, and Termination claims. The bounded legacy fixture was removed. Generated-machine and formal-export source-contract tests passed in ordinary CI on 28dec104. No TLAPS proof-verification claim is made.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/LoopInvariance/SumSequence.swift"
+            "Sources/UpstreamPorts/LoopInvariance/SumSequence.swift"
           ],
           "dispositionComplete": true
         }
@@ -5106,7 +5106,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/LoopInvariance/BinarySearch.swift",
+              "file": "Sources/UpstreamPorts/LoopInvariance/BinarySearch.swift",
               "scenario": "MCBinarySearch",
               "caseID": "binary-search"
             }
@@ -5154,7 +5154,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/LoopInvariance/Quicksort.swift",
+              "file": "Sources/UpstreamPorts/LoopInvariance/Quicksort.swift",
               "scenario": "MCQuicksort",
               "caseID": "quicksort"
             }
@@ -5240,7 +5240,7 @@
           "path": "specifications/Majority/APMajority.tla",
           "role": "annotation wrapper",
           "reason": "At ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10 this module adds Apalache type comments, repeats Majority's variables/constants, and uses INSTANCE Majority without substitution. ValueVal is an unused helper, not a binding of Value. The directory contains no APMajority.cfg; the manifest assigns this wrapper an empty models list, and the README names MCMajority as the checking module. It defines no new Init, Next, Spec, property, or configured variant. The inherited algorithm is covered through MCMajority. Requiring a fabricated bound or unbounded checker for this wrapper was an added requirement and is withdrawn. No Apalache execution or proof claim is made.",
-          "implementations": ["Sources/UpstreamParity/Examples/Majority/Majority.swift"],
+          "implementations": ["Sources/UpstreamPorts/Majority/Majority.swift"],
           "dispositionComplete": true
         },
         {
@@ -5248,7 +5248,7 @@
           "role": "behavior dependency",
           "reason": "MCMajority imports the Init, Next, Spec, TypeOK, Correct, and Inv definitions. The Swift model implements these definitions for the published bounded configuration. This mapping does not establish semantic equivalence.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Majority/Majority.swift"
+            "Sources/UpstreamPorts/Majority/Majority.swift"
           ],
           "dispositionComplete": true
         },
@@ -5264,7 +5264,7 @@
           "role": "configured root",
           "reason": "The model-owned MCMajority scenario preserves the published bound, Value set, sequence substitution, selected invariants, and disabled deadlock check. The configuration binding retains complete hosted graph and property evidence. The duplicate toy model is removed; APMajority adds annotations, not a separate configured variant.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Majority/Majority.swift"
+            "Sources/UpstreamPorts/Majority/Majority.swift"
           ],
           "dispositionComplete": true
         }
@@ -5280,7 +5280,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Majority/Majority.swift",
+              "file": "Sources/UpstreamPorts/Majority/Majority.swift",
               "scenario": "MCMajority",
               "caseID": "majority"
             }
@@ -5323,7 +5323,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/MisraReachability/APParallelReachability.swift"
+            "Sources/UpstreamPorts/MisraReachability/APParallelReachability.swift"
           ],
           "dispositionComplete": true
         },
@@ -5339,7 +5339,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/MisraReachability/ParallelReachable.swift"
+            "Sources/UpstreamPorts/MisraReachability/ParallelReachable.swift"
           ],
           "dispositionComplete": true
         },
@@ -5348,7 +5348,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/MisraReachability/ReachabilityAssumptions.swift"
+            "Sources/UpstreamPorts/MisraReachability/ReachabilityAssumptions.swift"
           ],
           "dispositionComplete": false
         },
@@ -5357,7 +5357,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/MisraReachability/Reachable.swift"
+            "Sources/UpstreamPorts/MisraReachability/Reachable.swift"
           ],
           "dispositionComplete": true
         },
@@ -5366,8 +5366,8 @@
           "role": "behavior dependency",
           "reason": "The configured root imports the state machine defined in this module.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/MisraReachability/APParallelReachability.swift",
-            "Sources/UpstreamParity/Examples/MisraReachability/ParallelReachable.swift"
+            "Sources/UpstreamPorts/MisraReachability/APParallelReachability.swift",
+            "Sources/UpstreamPorts/MisraReachability/ParallelReachable.swift"
           ],
           "dispositionComplete": true
         },
@@ -5383,7 +5383,7 @@
           "role": "algorithm dependency",
           "reason": "Supplies the path and reachability operators used by the published invariants.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/MisraReachability/Reachable.swift"
+            "Sources/UpstreamPorts/MisraReachability/Reachable.swift"
           ],
           "dispositionComplete": false
         },
@@ -5406,7 +5406,7 @@
           "role": "algorithm dependency",
           "reason": "Supplies the work-list actions, weak fairness and termination property.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/MisraReachability/Reachable.swift"
+            "Sources/UpstreamPorts/MisraReachability/Reachable.swift"
           ],
           "dispositionComplete": false
         },
@@ -5428,7 +5428,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/MisraReachability/APParallelReachability.swift",
+              "file": "Sources/UpstreamPorts/MisraReachability/APParallelReachability.swift",
               "scenario": "APParReach",
               "caseID": "ap-par-reach"
             }
@@ -5444,7 +5444,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/MisraReachability/ParallelReachable.swift",
+              "file": "Sources/UpstreamPorts/MisraReachability/ParallelReachable.swift",
               "scenario": "Upstream",
               "caseID": "mc-par-reach"
             }
@@ -5460,7 +5460,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/MisraReachability/ReachabilityAssumptions.swift",
+              "file": "Sources/UpstreamPorts/MisraReachability/ReachabilityAssumptions.swift",
               "scenario": "AllGraphs",
               "caseID": "misra-reachability-all"
             }
@@ -5486,7 +5486,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/MisraReachability/Reachable.swift",
+              "file": "Sources/UpstreamPorts/MisraReachability/Reachable.swift",
               "scenario": "Upstream",
               "caseID": "mc-reachable"
             }
@@ -5507,7 +5507,7 @@
           "path": "specifications/MissionariesAndCannibals/APMissionariesAndCannibals.tla",
           "role": "configured annotation wrapper",
           "reason": "Instantiates MissionariesAndCannibals without replacing its transitions; the Apalache type annotations are comments for TLC. Its configuration binds quoted PERSON strings and selects TypeOK and Solution.",
-          "implementations": ["Sources/UpstreamParity/Examples/MissionariesAndCannibals/MissionariesAndCannibals.swift"],
+          "implementations": ["Sources/UpstreamPorts/MissionariesAndCannibals/MissionariesAndCannibals.swift"],
           "dispositionComplete": true
         },
         {
@@ -5521,7 +5521,7 @@
           "path": "specifications/MissionariesAndCannibals/MissionariesAndCannibals.tla",
           "role": "configured root and wrapper dependency",
           "reason": "Declares the two state variables, safe subset move relation, TypeOK, and Solution. The direct configuration binds six model values and selects both invariants; the annotation wrapper imports this same module.",
-          "implementations": ["Sources/UpstreamParity/Examples/MissionariesAndCannibals/MissionariesAndCannibals.swift"],
+          "implementations": ["Sources/UpstreamPorts/MissionariesAndCannibals/MissionariesAndCannibals.swift"],
           "dispositionComplete": true
         }
       ],
@@ -5535,7 +5535,7 @@
           "upstreamMode": "symbolic",
           "upstreamExpectedResult": "success",
           "implementations": [{
-            "file": "Sources/UpstreamParity/Examples/MissionariesAndCannibals/MissionariesAndCannibals.swift",
+            "file": "Sources/UpstreamPorts/MissionariesAndCannibals/MissionariesAndCannibals.swift",
             "scenario": "APMissionariesAndCannibals",
             "caseID": "ap-missionaries-and-cannibals"
           }],
@@ -5561,7 +5561,7 @@
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "safety failure",
           "implementations": [{
-            "file": "Sources/UpstreamParity/Examples/MissionariesAndCannibals/MissionariesAndCannibals.swift",
+            "file": "Sources/UpstreamPorts/MissionariesAndCannibals/MissionariesAndCannibals.swift",
             "scenario": "MissionariesAndCannibals",
             "caseID": "missionaries-and-cannibals"
           }],
@@ -5593,7 +5593,7 @@
           "role": "configured annotation wrapper",
           "reason": "The published APCat configuration instantiates Cat with Number_Of_Boxes=4 and selects TypeOK; its Apalache type annotations are comments for TLC.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Moving_Cat_Puzzle/Cat.swift"
+            "Sources/UpstreamPorts/Moving_Cat_Puzzle/Cat.swift"
           ],
           "dispositionComplete": true
         },
@@ -5602,7 +5602,7 @@
           "role": "configured root and shared dependency",
           "reason": "The even and odd configurations select Cat directly with Number_Of_Boxes=6 and 5, TypeOK, Victory, and projected weak fairness; APCat instantiates the same module.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Moving_Cat_Puzzle/Cat.swift"
+            "Sources/UpstreamPorts/Moving_Cat_Puzzle/Cat.swift"
           ],
           "dispositionComplete": true
         }
@@ -5618,7 +5618,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Moving_Cat_Puzzle/Cat.swift",
+              "file": "Sources/UpstreamPorts/Moving_Cat_Puzzle/Cat.swift",
               "scenario": "APCat",
               "caseID": "moving-cat-ap"
             }
@@ -5646,7 +5646,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Moving_Cat_Puzzle/Cat.swift",
+              "file": "Sources/UpstreamPorts/Moving_Cat_Puzzle/Cat.swift",
               "scenario": "CatEvenBoxes",
               "caseID": "moving-cat-even"
             }
@@ -5674,7 +5674,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Moving_Cat_Puzzle/Cat.swift",
+              "file": "Sources/UpstreamPorts/Moving_Cat_Puzzle/Cat.swift",
               "scenario": "CatOddBoxes",
               "caseID": "moving-cat-odd"
             }
@@ -5714,7 +5714,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/MultiCarElevator/MultiCarElevator.swift"
+            "Sources/UpstreamPorts/MultiCarElevator/MultiCarElevator.swift"
           ],
           "dispositionComplete": true
         }
@@ -5729,7 +5729,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/MultiCarElevator/MultiCarElevator.swift",
+              "file": "Sources/UpstreamPorts/MultiCarElevator/MultiCarElevator.swift",
               "scenario": "ElevatorLivenessLarge",
               "caseID": "elevator-liveness-large"
             }
@@ -5745,7 +5745,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/MultiCarElevator/MultiCarElevator.swift",
+              "file": "Sources/UpstreamPorts/MultiCarElevator/MultiCarElevator.swift",
               "scenario": "ElevatorLivenessMedium",
               "caseID": "elevator-liveness-medium"
             }
@@ -5771,7 +5771,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/MultiCarElevator/MultiCarElevator.swift",
+              "file": "Sources/UpstreamPorts/MultiCarElevator/MultiCarElevator.swift",
               "scenario": "ElevatorSafetyMedium",
               "caseID": "elevator-safety-medium"
             }
@@ -5787,7 +5787,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/MultiCarElevator/MultiCarElevator.swift",
+              "file": "Sources/UpstreamPorts/MultiCarElevator/MultiCarElevator.swift",
               "scenario": "ElevatorSafetySmall",
               "caseID": "elevator-safety-small"
             }
@@ -5809,7 +5809,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/MultiPaxos-SMR/MultiPaxosSMR.swift"
+            "Sources/UpstreamPorts/MultiPaxos-SMR/MultiPaxosSMR.swift"
           ],
           "dispositionComplete": true
         },
@@ -5818,7 +5818,7 @@
           "role": "behavior dependency",
           "reason": "The configured root imports the state machine defined in this module.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/MultiPaxos-SMR/MultiPaxosSMR.swift"
+            "Sources/UpstreamPorts/MultiPaxos-SMR/MultiPaxosSMR.swift"
           ],
           "dispositionComplete": true
         }
@@ -5843,7 +5843,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/MultiPaxos-SMR/MultiPaxosSMR.swift",
+              "file": "Sources/UpstreamPorts/MultiPaxos-SMR/MultiPaxosSMR.swift",
               "scenario": "Small",
               "caseID": "multipaxos-smr-multipaxos-mc-small"
             }
@@ -5865,7 +5865,7 @@
           "role": "behavior dependency",
           "reason": "The direct-TLA FourQueens wrapper imports Queens through an identical Toolbox copy. QueensModel supplies the typed implementation and has complete independent hosted comparison evidence.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/N-Queens/Queens.swift"
+            "Sources/UpstreamPorts/N-Queens/Queens.swift"
           ],
           "dispositionComplete": true
         },
@@ -5874,7 +5874,7 @@
           "role": "configured root",
           "reason": "The wrapper binds N=4 and aliases Spec, TypeInvariant, and Invariant. The model-owned FourQueens scenario preserves those checks and NoSolutions. It disables deadlock checking exactly as the pinned configuration requires. The declared Termination property is not selected upstream.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/N-Queens/Queens.swift"
+            "Sources/UpstreamPorts/N-Queens/Queens.swift"
           ],
           "dispositionComplete": true
         },
@@ -5883,7 +5883,7 @@
           "role": "identical Toolbox copy",
           "reason": "Git blob 6b06b88c0f625a0f4b30c124387389da979b78f6 exactly matches the root Queens.tla. The local MC.tla wrapper imports this copy. It adds no separate model behavior.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/N-Queens/Queens.swift"
+            "Sources/UpstreamPorts/N-Queens/Queens.swift"
           ],
           "dispositionComplete": true
         },
@@ -5892,7 +5892,7 @@
           "role": "behavior dependency",
           "reason": "The PlusCal FourQueens wrapper imports QueensPluscal through an identical Toolbox copy. NQueensModel supplies the typed implementation. LiveSpec and Termination remain separate from the direct-TLA configuration.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/N-Queens/NQueens.swift"
+            "Sources/UpstreamPorts/N-Queens/NQueens.swift"
           ],
           "dispositionComplete": true
         },
@@ -5901,7 +5901,7 @@
           "role": "configured root",
           "reason": "The wrapper binds N=4 and aliases LiveSpec, TypeInvariant, Invariant, and Termination. The model-owned FourQueens scenario preserves these checks, weak fairness, and NoSolutions. Deadlock checking remains enabled. The complete native graph retains the Done state and Terminating self-loop.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/N-Queens/NQueens.swift"
+            "Sources/UpstreamPorts/N-Queens/NQueens.swift"
           ],
           "dispositionComplete": true
         },
@@ -5910,7 +5910,7 @@
           "role": "identical Toolbox copy",
           "reason": "Git blob a7429621876f35cdafa8f3cf1b0be2e282e59134 exactly matches the root QueensPluscal.tla. The local MC.tla wrapper imports this copy. It adds no separate model behavior.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/N-Queens/NQueens.swift"
+            "Sources/UpstreamPorts/N-Queens/NQueens.swift"
           ],
           "dispositionComplete": true
         }
@@ -5926,7 +5926,7 @@
           "upstreamExpectedResult": "safety failure",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/N-Queens/Queens.swift",
+              "file": "Sources/UpstreamPorts/N-Queens/Queens.swift",
               "scenario": "FourQueens",
               "caseID": "queens-four"
             }
@@ -5952,7 +5952,7 @@
           "upstreamExpectedResult": "safety failure",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/N-Queens/NQueens.swift",
+              "file": "Sources/UpstreamPorts/N-Queens/NQueens.swift",
               "scenario": "FourQueens",
               "caseID": "n-queens-four"
             }
@@ -5978,7 +5978,7 @@
       "gap": "Small, Medium and Large use one typed Swift model with the published VIEW and five block variants. Large graph parity, hosted evidence and disposition of the unselected balance operators remain open.",
       "sourceAudit": {
         "swiftSourceSHA": "bba219f340df1f4354de6d1f2ec7a6fe011cfed9",
-        "implementation": "Sources/UpstreamParity/Examples/NanoBlockchain/NanoBlockchain.swift",
+        "implementation": "Sources/UpstreamPorts/NanoBlockchain/NanoBlockchain.swift",
         "test": "Tests/SwiftTLAParityTests/UpstreamParityTests.swift:nanoBlockchainGenesisTransitions",
         "testScope": "Only the initial state and six nondeterministic genesis transitions of the reduced fixture are asserted through CompiledRuntime. The test explicitly expects the private-key genesis account and synthetic NoBlock record. It neither compares the pinned upstream model nor exercises generated native execution or a complete graph.",
         "moduleSHA256": "592643677b45b85a7889c784dc97968090813e1697487e60e4858f6b15726a48",
@@ -5995,7 +5995,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/NanoBlockchain/NanoBlockchain.swift"
+            "Sources/UpstreamPorts/NanoBlockchain/NanoBlockchain.swift"
           ],
           "dispositionComplete": false
         },
@@ -6004,7 +6004,7 @@
           "role": "algorithm dependency",
           "reason": "MCNano instantiates Nano as N. It supplies core block types, creation/processing transitions, recursive ledger helpers, and selected type/cryptographic invariants. Module-instance NoHash/NoBlock overrides are required by all three configurations.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/NanoBlockchain/NanoBlockchain.swift"
+            "Sources/UpstreamPorts/NanoBlockchain/NanoBlockchain.swift"
           ],
           "dispositionComplete": false
         }
@@ -6021,7 +6021,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/NanoBlockchain/NanoBlockchain.swift",
+              "file": "Sources/UpstreamPorts/NanoBlockchain/NanoBlockchain.swift",
               "scenario": "Large",
               "caseID": "nano-large"
             }
@@ -6039,7 +6039,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/NanoBlockchain/NanoBlockchain.swift",
+              "file": "Sources/UpstreamPorts/NanoBlockchain/NanoBlockchain.swift",
               "scenario": "Medium",
               "caseID": "nano-medium"
             }
@@ -6057,7 +6057,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/NanoBlockchain/NanoBlockchain.swift",
+              "file": "Sources/UpstreamPorts/NanoBlockchain/NanoBlockchain.swift",
               "scenario": "Small",
               "caseID": "nano-small"
             }
@@ -6079,7 +6079,7 @@
           "role": "configured root",
           "reason": "The only published root owns Init, the atomic Step(self) relation, subset-valued message receives, nondeterministic failure-detector updates, conditional commit/abort/crash behavior, a selective weak-fairness obligation, and TypeOK. No helper TLA module or second configuration is declared by the pinned manifest.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/nbacc_ray97/RaynalAtomicCommit.swift"
+            "Sources/UpstreamPorts/nbacc_ray97/RaynalAtomicCommit.swift"
           ],
           "dispositionComplete": false
         }
@@ -6094,7 +6094,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/nbacc_ray97/RaynalAtomicCommit.swift",
+              "file": "Sources/UpstreamPorts/nbacc_ray97/RaynalAtomicCommit.swift",
               "scenario": "Upstream",
               "caseID": "nbacc-ray97-nbacc-ray97"
             }
@@ -6116,7 +6116,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/nbacg_guer01/GuerraouiAtomicCommit.swift"
+            "Sources/UpstreamPorts/nbacg_guer01/GuerraouiAtomicCommit.swift"
           ],
           "dispositionComplete": false
         },
@@ -6125,7 +6125,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/nbacg_guer01/GuerraouiAtomicCommit.swift"
+            "Sources/UpstreamPorts/nbacg_guer01/GuerraouiAtomicCommit.swift"
           ],
           "dispositionComplete": false
         }
@@ -6140,7 +6140,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/nbacg_guer01/GuerraouiAtomicCommit.swift",
+              "file": "Sources/UpstreamPorts/nbacg_guer01/GuerraouiAtomicCommit.swift",
               "scenario": "AP",
               "caseID": "ap-nbacg-guer01"
             }
@@ -6156,7 +6156,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/nbacg_guer01/GuerraouiAtomicCommit.swift",
+              "file": "Sources/UpstreamPorts/nbacg_guer01/GuerraouiAtomicCommit.swift",
               "scenario": "Upstream",
               "caseID": "nbacg-guer01-nbacg-guer01"
             }
@@ -6185,7 +6185,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Paxos/PaxosInductiveConsensus.swift"
+            "Sources/UpstreamPorts/Paxos/PaxosInductiveConsensus.swift"
           ],
           "dispositionComplete": false
         },
@@ -6194,7 +6194,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Paxos/TuringPaxos.swift"
+            "Sources/UpstreamPorts/Paxos/TuringPaxos.swift"
           ],
           "dispositionComplete": false
         },
@@ -6203,7 +6203,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Paxos/TuringVoting.swift"
+            "Sources/UpstreamPorts/Paxos/TuringVoting.swift"
           ],
           "dispositionComplete": false
         },
@@ -6232,7 +6232,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Paxos/PaxosInductiveConsensus.swift",
+              "file": "Sources/UpstreamPorts/Paxos/PaxosInductiveConsensus.swift",
               "scenario": "published",
               "caseID": "paxos-mc-consensus"
             }
@@ -6248,7 +6248,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Paxos/TuringPaxos.swift",
+              "file": "Sources/UpstreamPorts/Paxos/TuringPaxos.swift",
               "scenario": "MCPaxos",
               "caseID": "paxos-mcpaxos"
             }
@@ -6264,7 +6264,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Paxos/TuringVoting.swift",
+              "file": "Sources/UpstreamPorts/Paxos/TuringVoting.swift",
               "scenario": "MCVoting",
               "caseID": "paxos-mcvoting"
             }
@@ -6286,7 +6286,7 @@
           "role": "unclassified",
           "reason": "Upstream declares proof work and no standalone model. Dependency and exclusion review remain open.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/PaxosHowToWinATuringAward/TuringConsensus.swift"
+            "Sources/UpstreamPorts/PaxosHowToWinATuringAward/TuringConsensus.swift"
           ],
           "dispositionComplete": false
         },
@@ -6295,7 +6295,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/PaxosHowToWinATuringAward/TuringConsensus.swift"
+            "Sources/UpstreamPorts/PaxosHowToWinATuringAward/TuringConsensus.swift"
           ],
           "dispositionComplete": false
         },
@@ -6304,7 +6304,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Paxos/TuringPaxos.swift"
+            "Sources/UpstreamPorts/Paxos/TuringPaxos.swift"
           ],
           "dispositionComplete": false
         },
@@ -6313,7 +6313,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Paxos/TuringVoting.swift"
+            "Sources/UpstreamPorts/Paxos/TuringVoting.swift"
           ],
           "dispositionComplete": false
         },
@@ -6322,7 +6322,7 @@
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Paxos/TuringPaxos.swift"
+            "Sources/UpstreamPorts/Paxos/TuringPaxos.swift"
           ],
           "dispositionComplete": false
         },
@@ -6338,7 +6338,7 @@
           "role": "unclassified",
           "reason": "Upstream declares proof work and no standalone model. Dependency and exclusion review remain open.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/Paxos/TuringVoting.swift"
+            "Sources/UpstreamPorts/Paxos/TuringVoting.swift"
           ],
           "dispositionComplete": false
         }
@@ -6353,7 +6353,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/PaxosHowToWinATuringAward/TuringConsensus.swift",
+              "file": "Sources/UpstreamPorts/PaxosHowToWinATuringAward/TuringConsensus.swift",
               "scenario": "published",
               "caseID": "turing-paxos-consensus"
             }
@@ -6369,7 +6369,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Paxos/TuringPaxos.swift",
+              "file": "Sources/UpstreamPorts/Paxos/TuringPaxos.swift",
               "scenario": "small",
               "caseID": "turing-paxos-small"
             }
@@ -6385,7 +6385,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Paxos/TuringPaxos.swift",
+              "file": "Sources/UpstreamPorts/Paxos/TuringPaxos.swift",
               "scenario": "tiny",
               "caseID": "turing-paxos-tiny"
             }
@@ -6401,7 +6401,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Paxos/TuringVoting.swift",
+              "file": "Sources/UpstreamPorts/Paxos/TuringVoting.swift",
               "scenario": "published",
               "caseID": "turing-paxos-voting"
             }
@@ -6445,7 +6445,7 @@
           "path": "specifications/Prisoners/Prisoners.tla",
           "role": "configured root",
           "reason": "The sole published TLC configuration selects Spec, TypeOK, CountInvariant, Safety, and Liveness, with default deadlock checking. The typed direct-TLA port preserves four initial switch settings, a separate weak-fairness obligation for CounterStep and each NonCounterStep(i), and the recursive CountInvariant. Both independent hosted comparisons matched on 3c8b1d7d.",
-          "implementations": ["Sources/UpstreamParity/Examples/Prisoners/Prisoners.swift"],
+          "implementations": ["Sources/UpstreamPorts/Prisoners/Prisoners.swift"],
           "dispositionComplete": true
         }
       ],
@@ -6460,7 +6460,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Prisoners/Prisoners.swift",
+              "file": "Sources/UpstreamPorts/Prisoners/Prisoners.swift",
               "scenario": "Prisoners",
               "caseID": "prisoners-0"
             }
@@ -6512,7 +6512,7 @@
           "path": "specifications/Prisoners_Single_Switch/Prisoner.tla",
           "role": "configured root",
           "reason": "Four published TLC configurations select Spec with Terminating, TypeOK, VictoryOK, and default deadlock checking. They vary prisoner cardinality and the initial light's known/unknown status; each WardenAction(p) has a separate weak-fairness obligation.",
-          "implementations": ["Sources/UpstreamParity/Examples/Prisoners_Single_Switch/PrisonerSingleSwitch.swift"],
+          "implementations": ["Sources/UpstreamPorts/Prisoners_Single_Switch/PrisonerSingleSwitch.swift"],
           "dispositionComplete": true
         }
       ],
@@ -6525,7 +6525,7 @@
           "verifiedSourceSHA": "6e1cd676062674e83985bab679e5e642c3b82f96",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [{"file": "Sources/UpstreamParity/Examples/Prisoners_Single_Switch/PrisonerSingleSwitch.swift", "scenario": "prisonerValidation", "caseID": "prisoners-single-switch-0"}],
+          "implementations": [{"file": "Sources/UpstreamPorts/Prisoners_Single_Switch/PrisonerSingleSwitch.swift", "scenario": "prisonerValidation", "caseID": "prisoners-single-switch-0"}],
           "evidence": [{
             "sourceSHA": "6e1cd676062674e83985bab679e5e642c3b82f96",
             "developerToolsVersion": "16.4",
@@ -6547,7 +6547,7 @@
           "verifiedSourceSHA": "6e1cd676062674e83985bab679e5e642c3b82f96",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [{"file": "Sources/UpstreamParity/Examples/Prisoners_Single_Switch/PrisonerSingleSwitch.swift", "scenario": "PrisonerLightUnknown", "caseID": "prisoners-single-switch-1"}],
+          "implementations": [{"file": "Sources/UpstreamPorts/Prisoners_Single_Switch/PrisonerSingleSwitch.swift", "scenario": "PrisonerLightUnknown", "caseID": "prisoners-single-switch-1"}],
           "evidence": [{
             "sourceSHA": "6e1cd676062674e83985bab679e5e642c3b82f96",
             "developerToolsVersion": "16.4",
@@ -6569,7 +6569,7 @@
           "verifiedSourceSHA": "6e1cd676062674e83985bab679e5e642c3b82f96",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [{"file": "Sources/UpstreamParity/Examples/Prisoners_Single_Switch/PrisonerSingleSwitch.swift", "scenario": "PrisonerSolo", "caseID": "prisoners-single-switch-2"}],
+          "implementations": [{"file": "Sources/UpstreamPorts/Prisoners_Single_Switch/PrisonerSingleSwitch.swift", "scenario": "PrisonerSolo", "caseID": "prisoners-single-switch-2"}],
           "evidence": [{
             "sourceSHA": "6e1cd676062674e83985bab679e5e642c3b82f96",
             "developerToolsVersion": "16.4",
@@ -6591,7 +6591,7 @@
           "verifiedSourceSHA": "6e1cd676062674e83985bab679e5e642c3b82f96",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [{"file": "Sources/UpstreamParity/Examples/Prisoners_Single_Switch/PrisonerSingleSwitch.swift", "scenario": "PrisonerSoloLightUnknown", "caseID": "prisoners-single-switch-3"}],
+          "implementations": [{"file": "Sources/UpstreamPorts/Prisoners_Single_Switch/PrisonerSingleSwitch.swift", "scenario": "PrisonerSoloLightUnknown", "caseID": "prisoners-single-switch-3"}],
           "evidence": [{
             "sourceSHA": "6e1cd676062674e83985bab679e5e642c3b82f96",
             "developerToolsVersion": "16.4",
@@ -6620,7 +6620,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/ReadersWriters/ReadersWriters.swift"
+            "Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift"
           ],
           "dispositionComplete": false
         },
@@ -6629,7 +6629,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/ReadersWriters/ReadersWriters.swift"
+            "Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift"
           ],
           "dispositionComplete": false
         },
@@ -6645,7 +6645,7 @@
           "role": "shared model dependency",
           "reason": "MC extends this base module and APReadersWriters instantiates it. The manifest gives it no standalone configuration; its Init, Next, fairness, invariants, and liveness are covered by the two configured roots, not an invented third model.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/ReadersWriters/ReadersWriters.swift"
+            "Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift"
           ],
           "dispositionComplete": true
         }
@@ -6660,7 +6660,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ReadersWriters/ReadersWriters.swift",
+              "file": "Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift",
               "scenario": "APReadersWriters",
               "caseID": "ap-readers-writers"
             }
@@ -6676,7 +6676,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/ReadersWriters/ReadersWriters.swift",
+              "file": "Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift",
               "scenario": "MC",
               "caseID": "readers-writers"
             }
@@ -6765,7 +6765,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SimplifiedFastPaxos/SimplifiedPaxos.swift"
+            "Sources/UpstreamPorts/SimplifiedFastPaxos/SimplifiedPaxos.swift"
           ],
           "dispositionComplete": false
         }
@@ -6790,7 +6790,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SimplifiedFastPaxos/SimplifiedPaxos.swift",
+              "file": "Sources/UpstreamPorts/SimplifiedFastPaxos/SimplifiedPaxos.swift",
               "scenario": "published",
               "caseID": "simplifiedfastpaxos-paxos"
             }
@@ -6818,14 +6818,14 @@
           "path": "specifications/SingleLaneBridge/MC.tla",
           "role": "configured root",
           "reason": "MC.tla extends SingleLaneBridge and binds CarsRight={r1,r2}, CarsLeft={l1,l2}, Bridge={4,5}, and Positions=1..8. MC.cfg selects Spec, Invariants, CarsInBridgeExitBridge, and CarsEnterBridge with default deadlock checking.",
-          "implementations": ["Sources/UpstreamParity/Examples/SingleLaneBridge/SingleLaneBridge.swift"],
+          "implementations": ["Sources/UpstreamPorts/SingleLaneBridge/SingleLaneBridge.swift"],
           "dispositionComplete": true
         },
         {
           "path": "specifications/SingleLaneBridge/SingleLaneBridge.tla",
           "role": "configured dependency and behavioral source",
           "reason": "The configured MC module extends this direct-TLA specification. It defines Location and WaitingBeforeBridge, three transition families, per-car weak fairness, the selected invariant and two leads-to properties. There is no separate published TLC configuration for this source module.",
-          "implementations": ["Sources/UpstreamParity/Examples/SingleLaneBridge/SingleLaneBridge.swift"],
+          "implementations": ["Sources/UpstreamPorts/SingleLaneBridge/SingleLaneBridge.swift"],
           "dispositionComplete": true
         }
       ],
@@ -6838,7 +6838,7 @@
           "verifiedSourceSHA": "198bcaeacf4e458551626c4362f2f6e603334a58",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [{"file": "Sources/UpstreamParity/Examples/SingleLaneBridge/SingleLaneBridge.swift", "scenario": "MC", "caseID": "single-lane-bridge-0"}],
+          "implementations": [{"file": "Sources/UpstreamPorts/SingleLaneBridge/SingleLaneBridge.swift", "scenario": "MC", "caseID": "single-lane-bridge-0"}],
           "evidence": [
             {
               "sourceSHA": "198bcaeacf4e458551626c4362f2f6e603334a58",
@@ -6876,7 +6876,7 @@
           "role": "configured root",
           "reason": "Defines the set-of-piece Klotski state and one-cell move relation; its published configuration selects TypeOK and deliberately violated KlotskiGoal.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SlidingPuzzles/SlidingPuzzles.swift"
+            "Sources/UpstreamPorts/SlidingPuzzles/SlidingPuzzles.swift"
           ],
           "dispositionComplete": true
         }
@@ -6891,7 +6891,7 @@
           "upstreamExpectedResult": "safety failure",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SlidingPuzzles/SlidingPuzzles.swift",
+              "file": "Sources/UpstreamPorts/SlidingPuzzles/SlidingPuzzles.swift",
               "scenario": "Upstream",
               "caseID": "sliding-puzzles"
             }
@@ -6923,7 +6923,7 @@
           "role": "configured root",
           "reason": "The two process families and the fixed client preserve all published atomic labels.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SlushProtocol/Slush.swift"
+            "Sources/UpstreamPorts/SlushProtocol/Slush.swift"
           ],
           "dispositionComplete": true
         }
@@ -6948,7 +6948,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SlushProtocol/Slush.swift",
+              "file": "Sources/UpstreamPorts/SlushProtocol/Slush.swift",
               "scenario": "SlushMedium",
               "caseID": "slush-medium"
             }
@@ -6964,7 +6964,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SlushProtocol/Slush.swift",
+              "file": "Sources/UpstreamPorts/SlushProtocol/Slush.swift",
               "scenario": "SlushSmall",
               "caseID": "slush-small"
             }
@@ -6986,7 +6986,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/spanning/APSpanning.swift"
+            "Sources/UpstreamPorts/spanning/APSpanning.swift"
           ],
           "dispositionComplete": false
         },
@@ -6995,7 +6995,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/spanning/Spanning.swift"
+            "Sources/UpstreamPorts/spanning/Spanning.swift"
           ],
           "dispositionComplete": false
         },
@@ -7011,8 +7011,8 @@
           "role": "behavior dependency",
           "reason": "MC_spanning extends this module for the broadcast behavior and invariants.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/spanning/Spanning.swift",
-            "Sources/UpstreamParity/Examples/spanning/APSpanning.swift"
+            "Sources/UpstreamPorts/spanning/Spanning.swift",
+            "Sources/UpstreamPorts/spanning/APSpanning.swift"
           ],
           "dispositionComplete": false
         }
@@ -7027,7 +7027,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/spanning/APSpanning.swift",
+              "file": "Sources/UpstreamPorts/spanning/APSpanning.swift",
               "scenario": "APspanning",
               "caseID": "ap-spanning"
             }
@@ -7043,7 +7043,7 @@
           "upstreamExpectedResult": "safety failure",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/spanning/Spanning.swift",
+              "file": "Sources/UpstreamPorts/spanning/Spanning.swift",
               "scenario": "broadcast",
               "caseID": "spanning"
             }
@@ -7065,7 +7065,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpanningTree/APSpanTree.swift"
+            "Sources/UpstreamPorts/SpanningTree/APSpanTree.swift"
           ],
           "dispositionComplete": false
         },
@@ -7081,8 +7081,8 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpanningTree/PublishedSpanTree.swift",
-            "Sources/UpstreamParity/Examples/SpanningTree/APSpanTree.swift"
+            "Sources/UpstreamPorts/SpanningTree/PublishedSpanTree.swift",
+            "Sources/UpstreamPorts/SpanningTree/APSpanTree.swift"
           ],
           "dispositionComplete": false
         },
@@ -7098,7 +7098,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpanningTree/AllGraphSpanTrees.swift"
+            "Sources/UpstreamPorts/SpanningTree/AllGraphSpanTrees.swift"
           ],
           "dispositionComplete": false
         }
@@ -7113,7 +7113,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpanningTree/APSpanTree.swift",
+              "file": "Sources/UpstreamPorts/SpanningTree/APSpanTree.swift",
               "scenario": "Upstream",
               "caseID": "ap-span-tree"
             }
@@ -7129,7 +7129,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpanningTree/PublishedSpanTree.swift",
+              "file": "Sources/UpstreamPorts/SpanningTree/PublishedSpanTree.swift",
               "scenario": "Upstream",
               "caseID": "span-tree"
             }
@@ -7155,7 +7155,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpanningTree/AllGraphSpanTrees.swift",
+              "file": "Sources/UpstreamPorts/SpanningTree/AllGraphSpanTrees.swift",
               "scenario": "Upstream",
               "caseID": "span-tree-four"
             }
@@ -7171,7 +7171,7 @@
           "upstreamExpectedResult": "unknown",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpanningTree/AllGraphSpanTrees.swift",
+              "file": "Sources/UpstreamPorts/SpanningTree/AllGraphSpanTrees.swift",
               "scenario": "FiveNodes",
               "caseID": "span-tree-five"
             }
@@ -7221,7 +7221,7 @@
           "role": "behavior dependency",
           "reason": "This model records operations with different record shapes, chosen read sources, and a growing partial operation order. UpdateOpOrder nondeterministically chooses a relation whose primed state is serializable; Spec adds response-group and ordering fairness. MCInnerSerial supplies InitMem and the finite Nat override. No Swift implementation covers these relation choices, primed predicates, and fairness bindings.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/AdvancedExamples/InnerSerial.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/AdvancedExamples/InnerSerial.swift"
           ],
           "dispositionComplete": false
         },
@@ -7237,7 +7237,7 @@
           "role": "configured root",
           "reason": "The configuration binds one register, one address, two values, two processes, InitWr, Done, and MaxQLen=1. It replaces InitMem and Nat. Spec, AlwaysResponds, Constraint, and DataInvariant remain required.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/AdvancedExamples/InnerSerial.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/AdvancedExamples/InnerSerial.swift"
           ],
           "dispositionComplete": false
         },
@@ -7246,7 +7246,7 @@
           "role": "interface dependency",
           "reason": "This module declares Adr, Val, Proc, Reg and the regFile variable. Read, write, and free-register values share adr/val/op fields, with distinct operation tags. RegFileTypeInvariant requires nested process/register functions. InnerSequential and InnerSerial consume the interface; no Swift implementation exists.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/AdvancedExamples/InnerSerial.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/AdvancedExamples/InnerSerial.swift"
           ],
           "dispositionComplete": false
         },
@@ -7262,7 +7262,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/AsynchronousInterface/AsynchInterface.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/AsynchronousInterface/AsynchInterface.swift"
           ],
           "dispositionComplete": false
         },
@@ -7271,7 +7271,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/Composing/Channel.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/Composing/Channel.swift"
           ],
           "dispositionComplete": false
         },
@@ -7287,7 +7287,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/AsynchronousInterface/AsynchInterface.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/AsynchronousInterface/AsynchInterface.swift"
           ],
           "dispositionComplete": false
         },
@@ -7303,7 +7303,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/Composing/Channel.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/Composing/Channel.swift"
           ],
           "dispositionComplete": false
         },
@@ -7312,7 +7312,7 @@
           "role": "configured root",
           "reason": "The empty configuration runs assumption evaluation. PrintVal prints an arithmetic result and an updated record in conjunction order. This module has no state variables or transition specification. Evaluation evidence remains missing, not excluded.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/AsynchronousInterface/PrintValues.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/AsynchronousInterface/PrintValues.swift"
           ],
           "dispositionComplete": false
         },
@@ -7328,7 +7328,7 @@
           "role": "behavior dependency",
           "reason": "ISpec starts from IInit and interleaves Req, Do, and Rsp for each process. buf holds requests, returned values, or NoVal; memory and control use finite function domains. Send and Reply remain supplied operators. No Swift implementation exists. The CachingMemory copy has a different source blob from the other three copies, so each published input identity must remain pinned separately.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/CachingMemory/InternalMemory.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/CachingMemory/InternalMemory.swift"
           ],
           "dispositionComplete": false
         },
@@ -7337,7 +7337,7 @@
           "role": "configured root",
           "reason": "The configuration selects ISpec and TypeInvariant. It binds two processes, three addresses, two values, and NoVal. Send, Reply, and InitMemInt use the published MC replacements.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/CachingMemory/InternalMemory.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/CachingMemory/InternalMemory.swift"
           ],
           "dispositionComplete": false
         },
@@ -7360,7 +7360,7 @@
           "role": "interface dependency",
           "reason": "This interface declares four-argument Send and Reply operator constants, InitMemInt, and Proc/Adr/Val domains. MReq is the union of read and write record shapes; NoVal is chosen outside Val. All four copies have Git blob 4dbed39777baa271154a04d9378fa3d25c36d336. No Swift implementation covers these operator bindings and typed request alternatives.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/CachingMemory/InternalMemory.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/CachingMemory/InternalMemory.swift"
           ],
           "dispositionComplete": false
         },
@@ -7383,7 +7383,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/Composing/Channel.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/Composing/Channel.swift"
           ],
           "dispositionComplete": false
         },
@@ -7392,7 +7392,7 @@
           "role": "configured root",
           "reason": "The configuration selects HC and invariant HCini. Its module path remains a distinct required binding, even when another HourClock configuration selects the same names.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift"
           ],
           "dispositionComplete": false
         },
@@ -7415,7 +7415,7 @@
           "role": "behavior dependency",
           "reason": "This copy matches AsynchronousInterface/Channel.tla at upstream blob e2039c9cb5535894a63c99a4e9263ca96ca7d39a. ChannelModel supplies its typed record and Send/Rcv behavior. Consuming configurations still need their own evidence.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/Composing/Channel.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/Composing/Channel.swift"
           ],
           "dispositionComplete": true
         },
@@ -7445,7 +7445,7 @@
           "role": "behavior dependency",
           "reason": "This copy matches HourClock/HourClock.tla at upstream blob f2b7b242d1db6635ed0721a4a116e465d33c84a9. HourClockModel supplies its twelve-hour transition cycle. Consuming configurations still need their own evidence.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift"
           ],
           "dispositionComplete": true
         },
@@ -7482,7 +7482,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/Composing/Channel.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/Composing/Channel.swift"
           ],
           "dispositionComplete": false
         },
@@ -7505,7 +7505,7 @@
           "role": "configured root",
           "reason": "The configuration replaces Message with MessageVal, binds qLen=3, and selects Spec and ChannelTypeInvariants. Unlike MCInnerFIFO.cfg, it does not select qConstraint. The parameter alone must not imply a checking constraint.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/FIFO/BoundedFIFO.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/FIFO/BoundedFIFO.swift"
           ],
           "dispositionComplete": false
         },
@@ -7521,7 +7521,7 @@
           "role": "behavior dependency",
           "reason": "This copy matches AsynchronousInterface/Channel.tla at upstream blob e2039c9cb5535894a63c99a4e9263ca96ca7d39a. ChannelModel supplies its typed record and Send/Rcv behavior. FIFO composition and its configurations remain separate requirements.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/Composing/Channel.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/Composing/Channel.swift"
           ],
           "dispositionComplete": true
         },
@@ -7551,7 +7551,7 @@
           "role": "behavior dependency",
           "reason": "This module manually expands both Channel instances and defines SSend, BufRcv, BufSend, and RRcv over in, out, and an unbounded queue q. APInnerFIFOInstanced depends on it. Its explanatory comment about old TLC INSTANCE support does not change the declared behavior. MCInnerFIFO supplies the queue constraint for its checked configuration. The underlying InnerFIFOInstanced module leaves the queue unbounded.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/FIFO/BoundedFIFO.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/FIFO/BoundedFIFO.swift"
           ],
           "dispositionComplete": false
         },
@@ -7560,7 +7560,7 @@
           "role": "configured root",
           "reason": "The configuration binds three Message model values and qLen=3. It selects Spec, TypeInvariant, and state constraint qConstraint. Constraint semantics must match TLC without removing the selected check.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/FIFO/BoundedFIFO.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/FIFO/BoundedFIFO.swift"
           ],
           "dispositionComplete": false
         },
@@ -7569,7 +7569,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift"
           ],
           "dispositionComplete": false
         },
@@ -7578,7 +7578,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock2.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock2.swift"
           ],
           "dispositionComplete": false
         },
@@ -7594,8 +7594,8 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock.swift",
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/PublishedHourClock2.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift",
+            "Sources/UpstreamPorts/SpecifyingSystems/HourClock/PublishedHourClock2.swift"
           ],
           "dispositionComplete": false
         },
@@ -7604,7 +7604,7 @@
           "role": "configured root",
           "reason": "HourClock2.cfg selects HC as the behavior and HC2 as the property. APHourClock2 instead selects HC2 with invariant HCini. These selections require separate evidence despite their equivalent clock transitions.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/PublishedHourClock2.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/HourClock/PublishedHourClock2.swift"
           ],
           "dispositionComplete": false
         },
@@ -7613,7 +7613,7 @@
           "role": "configured root",
           "reason": "The configuration selects HC and invariant HCini. It does not select the LiveHourClock temporal properties.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift"
           ],
           "dispositionComplete": false
         },
@@ -7622,7 +7622,7 @@
           "role": "configured root",
           "reason": "The configuration selects INIT HCini, NEXT HCnxt, and invariant HCini. It does not select LSpec or its weak fairness. Importing LiveHourClock must not silently add that fairness.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift"
           ],
           "dispositionComplete": false
         },
@@ -7638,7 +7638,7 @@
           "role": "behavior dependency",
           "reason": "This copy matches HourClock/HourClock.tla at upstream blob f2b7b242d1db6635ed0721a4a116e465d33c84a9. HourClockModel supplies the safety behavior without fairness. LiveHourClock adds distinct temporal requirements.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift"
           ],
           "dispositionComplete": true
         },
@@ -7654,7 +7654,7 @@
           "role": "behavior dependency",
           "reason": "ISpec starts from IInit and interleaves Req, Do, and Rsp for each process. buf holds requests, returned values, or NoVal; memory and control use finite function domains. Send and Reply remain supplied operators. No Swift implementation exists. The CachingMemory copy has a different source blob from the other three copies, so each published input identity must remain pinned separately.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/CachingMemory/InternalMemory.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/CachingMemory/InternalMemory.swift"
           ],
           "dispositionComplete": false
         },
@@ -7670,7 +7670,7 @@
           "role": "behavior dependency",
           "reason": "LISpec combines ISpec with per-process weak fairness for the union Do(p) or Rsp(p), not separate action fairness. The module also declares the separate-action Liveness formula and the busy-leads-to-ready LivenessProperty; MCLiveInternalMemory selects both as properties. The DSL must preserve group fairness and distinguish assumptions from checked temporal claims. No Swift implementation exists.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/CachingMemory/InternalMemory.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/CachingMemory/InternalMemory.swift"
           ],
           "dispositionComplete": false
         },
@@ -7693,7 +7693,7 @@
           "role": "configured root",
           "reason": "The configuration selects LISpec, LivenessProperty, and Liveness. It binds two processes, three addresses, two values, and NoVal. Send, Reply, and InitMemInt use MC replacements.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/CachingMemory/InternalMemory.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/CachingMemory/InternalMemory.swift"
           ],
           "dispositionComplete": false
         },
@@ -7716,7 +7716,7 @@
           "role": "interface dependency",
           "reason": "This interface declares four-argument Send and Reply operator constants, InitMemInt, and Proc/Adr/Val domains. MReq is the union of read and write record shapes; NoVal is chosen outside Val. All four copies have Git blob 4dbed39777baa271154a04d9378fa3d25c36d336. No Swift implementation covers these operator bindings and typed request alternatives.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/CachingMemory/InternalMemory.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/CachingMemory/InternalMemory.swift"
           ],
           "dispositionComplete": false
         },
@@ -7739,7 +7739,7 @@
           "role": "behavior dependency",
           "reason": "This copy matches HourClock/HourClock.tla at upstream blob f2b7b242d1db6635ed0721a4a116e465d33c84a9. HourClockModel supplies the discrete clock behavior. Real-time composition and its configuration remain separate requirements.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift"
           ],
           "dispositionComplete": true
         },
@@ -7825,7 +7825,7 @@
           "role": "configured root",
           "reason": "The configuration binds seven distinct model values, a through g. The module checks logical and set-theoretic assumptions without state variables or a transition specification. Evaluation evidence remains missing, not excluded.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/SimpleMath/SimpleMath.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/SimpleMath/SimpleMath.swift"
           ],
           "dispositionComplete": false
         },
@@ -7904,8 +7904,8 @@
           "role": "configured root",
           "reason": "The configuration binds two Data model values and selects ABCSpec with invariant TypeInv. It is distinct from the queue-bounded MCAlternatingBit configuration.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/TLC/ABCorrectness.swift",
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/TLC/AlternatingBit.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/TLC/ABCorrectness.swift",
+            "Sources/UpstreamPorts/SpecifyingSystems/TLC/AlternatingBit.swift"
           ],
           "dispositionComplete": false
         },
@@ -7921,7 +7921,7 @@
           "role": "behavior dependency",
           "reason": "ABSpec combines seven message/acknowledgment send, receive, resend, and loss action families with weak fairness for resend/ack send and strong fairness for message/ack receive. Message and acknowledgment queues are unbounded in the base module. MCAlternatingBit supplies the selected queue constraint and refinement/progress checks. The published MCAlternatingBit port matched its bounded configuration locally on its labeled graph, refinement, progress property and invariant.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/TLC/AlternatingBit.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/TLC/AlternatingBit.swift"
           ],
           "dispositionComplete": false
         },
@@ -7944,7 +7944,7 @@
           "role": "configured root",
           "reason": "The configuration binds two Data model values, msgQLen=2, and ackQLen=2. It selects ABSpec, ABTypeInv, SeqConstraint, ABCSpec, and SentLeadsToRcvd. DataPerm symmetry and the extra temporal directives are commented out.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/SpecifyingSystems/TLC/AlternatingBit.swift"
+            "Sources/UpstreamPorts/SpecifyingSystems/TLC/AlternatingBit.swift"
           ],
           "dispositionComplete": false
         }
@@ -7969,7 +7969,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/AdvancedExamples/InnerSerial.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/AdvancedExamples/InnerSerial.swift",
               "scenario": "Upstream",
               "caseID": "mc-inner-serial"
             }
@@ -7986,7 +7986,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/AsynchronousInterface/AsynchInterface.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/AsynchronousInterface/AsynchInterface.swift",
               "scenario": "APAsynchInterface",
               "caseID": "ap-asynch-interface"
             }
@@ -8014,7 +8014,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/Composing/Channel.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/Composing/Channel.swift",
               "scenario": "APChannel",
               "caseID": "ap-channel"
             }
@@ -8031,7 +8031,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/AsynchronousInterface/AsynchInterface.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/AsynchronousInterface/AsynchInterface.swift",
               "scenario": "Upstream",
               "caseID": "asynch-interface"
             }
@@ -8059,7 +8059,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/Composing/Channel.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/Composing/Channel.swift",
               "scenario": "Upstream",
               "caseID": "channel"
             }
@@ -8086,7 +8086,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/AsynchronousInterface/PrintValues.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/AsynchronousInterface/PrintValues.swift",
               "scenario": "Upstream",
               "caseID": "print-values-0"
             }
@@ -8102,7 +8102,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/CachingMemory/InternalMemory.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/CachingMemory/InternalMemory.swift",
               "scenario": "Upstream",
               "caseID": "mc-internal-memory"
             }
@@ -8118,7 +8118,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/CachingMemory/WriteThroughCache.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/CachingMemory/WriteThroughCache.swift",
               "scenario": "Upstream",
               "caseID": "mc-write-through-cache"
             }
@@ -8135,7 +8135,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/Composing/Channel.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/Composing/Channel.swift",
               "scenario": "APChannel",
               "caseID": "ap-channel-composing"
             }
@@ -8151,7 +8151,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift",
               "scenario": "Upstream",
               "caseID": "ap-hour-clock-composing"
             }
@@ -8168,7 +8168,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/Composing/Channel.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/Composing/Channel.swift",
               "scenario": "APChannel",
               "caseID": "ap-channel-fifo"
             }
@@ -8207,7 +8207,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/FIFO/BoundedFIFO.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/FIFO/BoundedFIFO.swift",
               "scenario": "APMCInnerFIFO",
               "caseID": "ap-mc-inner-fifo"
             }
@@ -8223,7 +8223,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/FIFO/BoundedFIFO.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/FIFO/BoundedFIFO.swift",
               "scenario": "Upstream",
               "caseID": "mc-inner-fifo"
             }
@@ -8240,7 +8240,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift",
               "scenario": "Upstream",
               "caseID": "ap-hour-clock"
             }
@@ -8269,7 +8269,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock2.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock2.swift",
               "scenario": "apUpstream",
               "caseID": "ap-hour-clock-2"
             }
@@ -8298,7 +8298,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift",
               "scenario": "Upstream",
               "caseID": "hour-clock"
             }
@@ -8326,7 +8326,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/PublishedHourClock2.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/HourClock/PublishedHourClock2.swift",
               "scenario": "Upstream",
               "caseID": "published-hour-clock-2"
             }
@@ -8342,7 +8342,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift",
               "scenario": "Upstream",
               "caseID": "ap-hour-clock-liveness"
             }
@@ -8358,7 +8358,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/HourClock/HourClock.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift",
               "scenario": "Upstream",
               "caseID": "ap-live-hour-clock"
             }
@@ -8384,7 +8384,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/CachingMemory/InternalMemory.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/CachingMemory/InternalMemory.swift",
               "scenario": "Live",
               "caseID": "mc-live-internal-memory"
             }
@@ -8420,7 +8420,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/SimpleMath/SimpleMath.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/SimpleMath/SimpleMath.swift",
               "scenario": "Upstream",
               "caseID": "simple-math-0"
             }
@@ -8436,7 +8436,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/TLC/ABCorrectness.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/TLC/ABCorrectness.swift",
               "scenario": "Upstream",
               "caseID": "ab-correctness"
             }
@@ -8452,7 +8452,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/SpecifyingSystems/TLC/AlternatingBit.swift",
+              "file": "Sources/UpstreamPorts/SpecifyingSystems/TLC/AlternatingBit.swift",
               "scenario": "Upstream",
               "caseID": "mc-alternating-bit"
             }
@@ -8482,7 +8482,7 @@
           "path": "specifications/Stones/Stones.tla",
           "role": "configured root",
           "reason": "Published assumption-only configuration bound to the typed Stones scenario; no separate state graph or legacy implementation remains.",
-          "implementations": ["Sources/UpstreamParity/Examples/Stones/Stones.swift"],
+          "implementations": ["Sources/UpstreamPorts/Stones/Stones.swift"],
           "dispositionComplete": true
         }
       ],
@@ -8496,7 +8496,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/Stones/Stones.swift",
+              "file": "Sources/UpstreamPorts/Stones/Stones.swift",
               "scenario": "Stones",
               "caseID": "stones-0"
             }
@@ -8542,14 +8542,14 @@
           "path": "specifications/sums_even/MC_sums_even.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": ["Sources/UpstreamParity/Examples/sums_even/SumsEven.swift"],
+          "implementations": ["Sources/UpstreamPorts/sums_even/SumsEven.swift"],
           "dispositionComplete": true
         },
         {
           "path": "specifications/sums_even/sums_even.tla",
           "role": "mathematical dependency and proof companion",
           "reason": "MC_sums_even imports the theorem T1 and evaluates it through ASSUME. The upstream module also contains TLAPS proof steps. It has no separate TLC configuration or state graph. The configured assumption check requires its theorem statement, but does not imply that SwiftTLA or TLC verifies the TLAPS proof.",
-          "implementations": ["Sources/UpstreamParity/Examples/sums_even/SumsEven.swift"],
+          "implementations": ["Sources/UpstreamPorts/sums_even/SumsEven.swift"],
           "dispositionComplete": true
         }
       ],
@@ -8563,7 +8563,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/sums_even/SumsEven.swift",
+              "file": "Sources/UpstreamPorts/sums_even/SumsEven.swift",
               "scenario": "MC_sums_even",
               "caseID": "sums-even-0"
             }
@@ -8614,7 +8614,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/tcp/TCP.swift"
+            "Sources/UpstreamPorts/tcp/TCP.swift"
           ],
           "dispositionComplete": true
         },
@@ -8630,7 +8630,7 @@
           "role": "behavior dependency",
           "reason": "MCtcp imports this connection state machine and supplies its finite initial states and constraints.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/tcp/TCP.swift"
+            "Sources/UpstreamPorts/tcp/TCP.swift"
           ],
           "dispositionComplete": true
         }
@@ -8655,7 +8655,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/tcp/TCP.swift",
+              "file": "Sources/UpstreamPorts/tcp/TCP.swift",
               "scenario": "Upstream",
               "caseID": "tcp-mctcp"
             }
@@ -8713,7 +8713,7 @@
           "path": "specifications/TeachingConcurrency/Simple.tla",
           "role": "configured root",
           "reason": "Simple.cfg selects the five-process PlusCal machine with PCorrect, TypeOK, Inv, and default deadlock checking. The Swift model preserves x, y, indexed process steps a/b, and the generated terminating self-loop; TLAPS is staged as a proof-text dependency.",
-          "implementations": ["Sources/UpstreamParity/Examples/TeachingConcurrency/TeachingConcurrency_Simple.swift"],
+          "implementations": ["Sources/UpstreamPorts/TeachingConcurrency/TeachingConcurrency_Simple.swift"],
           "dispositionComplete": true
         },
         {
@@ -8727,7 +8727,7 @@
           "path": "specifications/TeachingConcurrency/SimpleRegular.tla",
           "role": "configured root",
           "reason": "SimpleRegular.cfg selects the eight-process regular-register PlusCal machine with nondeterministic reads, PCorrect, TypeOK, Inv, and default deadlock checking. The Swift model preserves atomic a1/a2/b labels and the generated terminating self-loop; TLAPS is staged as a proof-text dependency.",
-          "implementations": ["Sources/UpstreamParity/Examples/TeachingConcurrency/TeachingConcurrency_SimpleRegular.swift"],
+          "implementations": ["Sources/UpstreamPorts/TeachingConcurrency/TeachingConcurrency_SimpleRegular.swift"],
           "dispositionComplete": true
         }
       ],
@@ -8741,7 +8741,7 @@
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
           "implementations": [
-            {"file": "Sources/UpstreamParity/Examples/TeachingConcurrency/TeachingConcurrency_Simple.swift", "scenario": "simpleValidation", "caseID": "teaching-simple-5"}
+            {"file": "Sources/UpstreamPorts/TeachingConcurrency/TeachingConcurrency_Simple.swift", "scenario": "simpleValidation", "caseID": "teaching-simple-5"}
           ],
           "evidence": [{
             "sourceSHA": "bcde58919466b453beaf60c58a9c4d340dc01502",
@@ -8765,7 +8765,7 @@
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
           "implementations": [
-            {"file": "Sources/UpstreamParity/Examples/TeachingConcurrency/TeachingConcurrency_SimpleRegular.swift", "scenario": "simpleRegularValidation", "caseID": "teaching-simple-regular-8"}
+            {"file": "Sources/UpstreamPorts/TeachingConcurrency/TeachingConcurrency_SimpleRegular.swift", "scenario": "simpleRegularValidation", "caseID": "teaching-simple-regular-8"}
           ],
           "evidence": [{
             "sourceSHA": "bcde58919466b453beaf60c58a9c4d340dc01502",
@@ -8794,7 +8794,7 @@
           "path": "specifications/TLC/MCReachability.tla",
           "role": "behavior dependency",
           "reason": "This model uses an unordered frontier, predecessor pairs, successor triples, and trace reconstruction. TestMCReachability instantiates it. OrderedGraphChecker uses AbstractGraphChecker as its refinement target.",
-          "implementations": ["Sources/UpstreamParity/Examples/TLC/AbstractGraphChecker.swift"],
+          "implementations": ["Sources/UpstreamPorts/TLC/AbstractGraphChecker.swift"],
           "dispositionComplete": false
         },
         {
@@ -8809,7 +8809,7 @@
           "role": "configured root",
           "reason": "This harness instantiates TLCMC with the selected graph, counterexamples, and a true constraint. K selects workers through IOEnv and defaults to 1. The configuration selects Termination, Live, and Refinement and binds null as a model value.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/TLC/OrderedGraphChecker.swift"
+            "Sources/UpstreamPorts/TLC/OrderedGraphChecker.swift"
           ],
           "dispositionComplete": false
         },
@@ -8818,7 +8818,7 @@
           "role": "configured root",
           "reason": "This harness instantiates MCReachability with the selected graph and violation set. The configuration selects Termination and Live. It does not select the TLCMC refinement property.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/TLC/AbstractGraphChecker.swift"
+            "Sources/UpstreamPorts/TLC/AbstractGraphChecker.swift"
           ],
           "dispositionComplete": false
         },
@@ -8827,7 +8827,7 @@
           "role": "behavior dependency",
           "reason": "This PlusCal model permits dequeue from the first K frontier entries and applies Constraint before recording successors. It defines temporal and refinement properties. The TestGraphs port exposes the worker bound and maps its state to the abstract graph checker.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/TLC/OrderedGraphChecker.swift"
+            "Sources/UpstreamPorts/TLC/OrderedGraphChecker.swift"
           ],
           "dispositionComplete": false
         }
@@ -8863,7 +8863,7 @@
             { "environment": { "GRAPH": "6", "K": "1" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "6", "K": "2" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "6", "K": "3" }, "status": "missing", "implementations": [], "evidence": [] },
-            { "environment": { "GRAPH": "7", "K": "1" }, "status": "implemented", "implementations": [{"file": "Sources/UpstreamParity/Examples/TLC/OrderedGraphChecker.swift", "scenario": "Upstream", "caseID": "tlc-test-graphs"}], "evidence": [] },
+            { "environment": { "GRAPH": "7", "K": "1" }, "status": "implemented", "implementations": [{"file": "Sources/UpstreamPorts/TLC/OrderedGraphChecker.swift", "scenario": "Upstream", "caseID": "tlc-test-graphs"}], "evidence": [] },
             { "environment": { "GRAPH": "7", "K": "2" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "7", "K": "3" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "8", "K": "1" }, "status": "missing", "implementations": [], "evidence": [] },
@@ -8910,7 +8910,7 @@
             { "environment": { "GRAPH": "4" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "5" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "6" }, "status": "missing", "implementations": [], "evidence": [] },
-            { "environment": { "GRAPH": "7" }, "status": "implemented", "implementations": [{"file": "Sources/UpstreamParity/Examples/TLC/AbstractGraphChecker.swift", "scenario": "Upstream", "caseID": "tlc-test-mc-reachability"}], "evidence": [] },
+            { "environment": { "GRAPH": "7" }, "status": "implemented", "implementations": [{"file": "Sources/UpstreamPorts/TLC/AbstractGraphChecker.swift", "scenario": "Upstream", "caseID": "tlc-test-mc-reachability"}], "evidence": [] },
             { "environment": { "GRAPH": "8" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "9" }, "status": "missing", "implementations": [], "evidence": [] },
             { "environment": { "GRAPH": "10" }, "status": "missing", "implementations": [], "evidence": [] },
@@ -8950,7 +8950,7 @@
           "role": "algorithm dependency",
           "reason": "Both configured roots use this numeric bitmask-tower state machine and its NotSolved invariant; its Toolbox copy has the same pinned Git blob.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/tower_of_hanoi/TowerOfHanoi.swift"
+            "Sources/UpstreamPorts/tower_of_hanoi/TowerOfHanoi.swift"
           ],
           "dispositionComplete": true
         },
@@ -8966,7 +8966,7 @@
           "role": "algorithm dependency copy",
           "reason": "Byte-identical pinned Git blob of the top-level Hanoi.tla, extended by the Toolbox MC root.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/tower_of_hanoi/TowerOfHanoi.swift"
+            "Sources/UpstreamPorts/tower_of_hanoi/TowerOfHanoi.swift"
           ],
           "dispositionComplete": true
         },
@@ -8975,7 +8975,7 @@
           "role": "configured root",
           "reason": "The published Toolbox model binds D=5/N=3, selects Spec, and checks the deliberately violated NotSolved invariant.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/tower_of_hanoi/TowerOfHanoi.swift"
+            "Sources/UpstreamPorts/tower_of_hanoi/TowerOfHanoi.swift"
           ],
           "dispositionComplete": true
         },
@@ -8997,7 +8997,7 @@
           "upstreamExpectedResult": "safety failure",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/tower_of_hanoi/TowerOfHanoi.swift",
+              "file": "Sources/UpstreamPorts/tower_of_hanoi/TowerOfHanoi.swift",
               "scenario": "FiveDisks",
               "caseID": "hanoi-five"
             }
@@ -9029,7 +9029,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/transaction_commit/BackupTransactionManager.swift"
+            "Sources/UpstreamPorts/transaction_commit/BackupTransactionManager.swift"
           ],
           "dispositionComplete": false
         },
@@ -9038,7 +9038,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/transaction_commit/TransactionCommit.swift"
+            "Sources/UpstreamPorts/transaction_commit/TransactionCommit.swift"
           ],
           "dispositionComplete": false
         },
@@ -9054,7 +9054,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/transaction_commit/PaxosCommit.swift"
+            "Sources/UpstreamPorts/transaction_commit/PaxosCommit.swift"
           ],
           "dispositionComplete": false
         },
@@ -9070,7 +9070,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/transaction_commit/TransactionCommit.swift"
+            "Sources/UpstreamPorts/transaction_commit/TransactionCommit.swift"
           ],
           "dispositionComplete": false
         },
@@ -9086,7 +9086,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/transaction_commit/TwoPhaseCommit.swift"
+            "Sources/UpstreamPorts/transaction_commit/TwoPhaseCommit.swift"
           ],
           "dispositionComplete": false
         }
@@ -9101,7 +9101,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/transaction_commit/BackupTransactionManager.swift",
+              "file": "Sources/UpstreamPorts/transaction_commit/BackupTransactionManager.swift",
               "scenario": "threeManagers",
               "caseID": "two-phase-btm"
             }
@@ -9117,7 +9117,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/transaction_commit/TransactionCommit.swift",
+              "file": "Sources/UpstreamPorts/transaction_commit/TransactionCommit.swift",
               "scenario": "APTCommit",
               "caseID": "ap-tcommit"
             }
@@ -9133,7 +9133,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/transaction_commit/PaxosCommit.swift",
+              "file": "Sources/UpstreamPorts/transaction_commit/PaxosCommit.swift",
               "scenario": "published",
               "caseID": "transaction-commit-paxoscommit"
             }
@@ -9149,7 +9149,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/transaction_commit/TransactionCommit.swift",
+              "file": "Sources/UpstreamPorts/transaction_commit/TransactionCommit.swift",
               "scenario": "threeManagers",
               "caseID": "tcommit"
             }
@@ -9165,7 +9165,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/transaction_commit/TwoPhaseCommit.swift",
+              "file": "Sources/UpstreamPorts/transaction_commit/TwoPhaseCommit.swift",
               "scenario": "threeManagers",
               "caseID": "transaction-two-phase"
             }
@@ -9233,7 +9233,7 @@
           "path": "specifications/TwoPhase/MCTwoPhase.tla",
           "role": "configured root",
           "reason": "The MCTwoPhase wrapper defines XInit(v) as v = 0 and XAct(i, xInit, xNext) as xNext = xInit; the sole published TLC configuration selects Spec and Inv and leaves deadlock checking enabled. The model-owned MCTwoPhase scenario preserves p, c, x and both labeled steps.",
-          "implementations": ["Sources/UpstreamParity/Examples/TwoPhase/TwoPhase.swift"],
+          "implementations": ["Sources/UpstreamPorts/TwoPhase/TwoPhase.swift"],
           "dispositionComplete": true
         },
         {
@@ -9247,7 +9247,7 @@
           "path": "specifications/TwoPhase/TwoPhase.tla",
           "role": "configured model dependency",
           "reason": "MCTwoPhase instantiates this module's Init, ProducerStep, ConsumerStep, Next, Spec, and Inv; the Swift model implements those definitions under the published XInit/XAct binding. The unconfigured Implementation theorem is proof work, not another TLC configuration.",
-          "implementations": ["Sources/UpstreamParity/Examples/TwoPhase/TwoPhase.swift"],
+          "implementations": ["Sources/UpstreamPorts/TwoPhase/TwoPhase.swift"],
           "dispositionComplete": true
         }
       ],
@@ -9262,7 +9262,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/TwoPhase/TwoPhase.swift",
+              "file": "Sources/UpstreamPorts/TwoPhase/TwoPhase.swift",
               "scenario": "MCTwoPhase",
               "caseID": "two-phase-0"
             }
@@ -9297,7 +9297,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/YoYo/YoYoNoPruning.swift"
+            "Sources/UpstreamPorts/YoYo/YoYoNoPruning.swift"
           ],
           "dispositionComplete": false
         },
@@ -9306,7 +9306,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/YoYo/YoYoPruning.swift"
+            "Sources/UpstreamPorts/YoYo/YoYoPruning.swift"
           ],
           "dispositionComplete": false
         },
@@ -9315,7 +9315,7 @@
           "role": "configured root",
           "reason": "Published configuration binding.",
           "implementations": [
-            "Sources/UpstreamParity/Examples/YoYo/YoYoAllGraphs.swift"
+            "Sources/UpstreamPorts/YoYo/YoYoAllGraphs.swift"
           ],
           "dispositionComplete": false
         },
@@ -9344,7 +9344,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/YoYo/YoYoNoPruning.swift",
+              "file": "Sources/UpstreamPorts/YoYo/YoYoNoPruning.swift",
               "scenario": "Upstream",
               "caseID": "yoyo-mcyoyonopruning"
             }
@@ -9360,7 +9360,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/YoYo/YoYoPruning.swift",
+              "file": "Sources/UpstreamPorts/YoYo/YoYoPruning.swift",
               "scenario": "Upstream",
               "caseID": "yoyo-mcyoyopruning"
             }
@@ -9376,7 +9376,7 @@
           "upstreamExpectedResult": "success",
           "implementations": [
             {
-              "file": "Sources/UpstreamParity/Examples/YoYo/YoYoAllGraphs.swift",
+              "file": "Sources/UpstreamPorts/YoYo/YoYoAllGraphs.swift",
               "scenario": "Upstream",
               "caseID": "yoyo-all-graphs"
             }

@@ -141,16 +141,12 @@ package final class ParserSession {
     enum FormalModuleProvider: Equatable {
         case folds
         case functions
-        case keyValueStoreUtil
-        case clientCentric
         case zeroBasedSequences
 
         init?(sourceType: String) {
             switch sourceType {
             case "Folds": self = .folds
             case "FunctionsModule": self = .functions
-            case "KeyValueStoreUtil": self = .keyValueStoreUtil
-            case "ClientCentric": self = .clientCentric
             case "ZSequences": self = .zeroBasedSequences
             default: return nil
             }
@@ -160,8 +156,6 @@ package final class ParserSession {
             switch self {
             case .folds: Folds.module
             case .functions: FunctionsModule.module
-            case .keyValueStoreUtil: KeyValueStoreUtil.module
-            case .clientCentric: ClientCentric.module
             case .zeroBasedSequences: ZSequences.module
             }
         }
@@ -345,14 +339,16 @@ package final class ParserSession {
         var symmetries: [String: SymmetrySetDecl] = [:]
         var modules: [String: TLASpec] = [:]
     }
+    let importedModules: [String: TLASpec]
     var specBindings = SpecBindings()
     var registeredDirectCopyLexicalSource: DirectCopyLexicalSource?
     var algorithmParseFailure: String?
     var algorithmSourceDiagnostic: SourceParseDiagnostic?
 
     package init(
-        sourceTypes: SourceTypeMetadata = .init()
+        sourceTypes: SourceTypeMetadata = .init(), importedModules: [String: TLASpec] = [:]
     ) {
+        self.importedModules = importedModules
         self.sourceTypes = sourceTypes
         sourceTypeResolver = SourceTypeResolver(metadata: sourceTypes)
     }

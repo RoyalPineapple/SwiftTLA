@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct DiningPhilosophersCorpusConfigurationTests {
     @Test("Spec and INIT/NEXT configurations share the complete Dining graph")
     func preservesBothConfigurations() throws {

@@ -36,7 +36,7 @@ def main(destination):
         "Sources/SwiftTLA/CompiledExpressions.swift",
         "Sources/SwiftTLA/ProgramResolver.swift",
         "Sources/SwiftTLA/CompiledTLARenderer.swift",
-        "Sources/SwiftTLAPlugin/NativeSwiftEmitter+Machine.swift",
+        "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Machine.swift",
     ))
     if compiler.count(b"lower(scheduled,") != 1:
         raise ValueError("expected exactly one lower call using scheduled")

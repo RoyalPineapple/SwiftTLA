@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import SwiftTLA
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct MajorityCorpusStateGraphTests {
     @Test("Majority preserves all bounded initial choices, transitions, and invariants")
     func completeBoundedGraph() throws {

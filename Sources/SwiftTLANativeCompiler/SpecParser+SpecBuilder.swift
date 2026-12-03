@@ -1678,10 +1678,10 @@ extension ParserSession {
         if let reference = expression.as(DeclReferenceExprSyntax.self) {
             return bindings[reference.baseName.sourceIdentifierName]
         }
-        if let provider = formalModuleProvider(from: expression) {
-            return provider.module
-        }
-        return nil
+        guard let member = expression.as(MemberAccessExprSyntax.self),
+              member.declName.baseName.sourceIdentifierName == "module",
+              let type = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName else { return nil }
+        return FormalModuleProvider(sourceType: type)?.module ?? importedModules[type]
     }
 
     func mergeVariableDeclaration(

@@ -1,8 +1,11 @@
+import PortTestScope
+@testable import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct UpstreamParityTests {
     @Test("two-process Lock generated machine explores its complete bounded graph")
     func lockGeneratedGraph() throws {
@@ -29,7 +32,7 @@ struct UpstreamParityTests {
 
     @Test("DieHard actions match upstream names")
     func dieHardNames() throws {
-        let tla = try compiledFixture(DieHardModel.self, in: "../../Sources/UpstreamParity/Examples/DieHard/DieHard.swift").render().tlaBundle.tla
+        let tla = try compiledFixture(DieHardModel.self, in: "../../Ports/Sources/UpstreamPorts/DieHard/DieHard.swift").render().tlaBundle.tla
         for name in ["FillSmallJug", "FillBigJug", "EmptySmallJug", "EmptyBigJug", "SmallToBig", "BigToSmall", "TypeOK", "NotSolved"] {
             #expect(tla.contains(name), "missing \(name)")
         }

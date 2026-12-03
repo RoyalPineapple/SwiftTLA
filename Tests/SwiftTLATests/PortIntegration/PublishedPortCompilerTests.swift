@@ -1,0 +1,152 @@
+import Foundation
+import PortTestScope
+import SwiftParser
+import SwiftSyntax
+import SwiftTLACompilerSupport
+import Testing
+import UpstreamFormalModules
+import UpstreamPorts
+@testable import SwiftTLA
+@testable import SwiftTLANativeCompiler
+@testable import UpstreamParity
+
+@Suite(PublishedPortsScope())
+struct PublishedPortCompilerTests {
+    @Test("Readers–Writers emits one ordered choice over active actors")
+    func readerWriterChoice() throws {
+        let source = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift")
+        let compiled = try CompiledModel(contentsOf: source, declarationNamed: "ReadersWritersModel")
+        let members = try compiled.nativeMembers()
+        let method = try #require(members.compactMap { $0.as(FunctionDeclSyntax.self) }.first {
+            $0.body?.description.contains("// releaseAnyActiveActor\n") == true
+        })
+        let tokens = method.tokens(viewMode: .sourceAccurate).map(\.text)
+        #expect(tokens.filter { $0 == "visitCandidates" }.count == 1)
+        #expect(tokens.contains("if"))
+        #expect(!tokens.contains { $0.hasPrefix("_actionPart") })
+    }
+
+    @Test("KVsnap type checking handles nested collection operators on a test worker")
+    func kvsnapTypeChecking() throws {
+        let sourceURL = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift")
+        let source = Parser.parse(source: try String(contentsOf: sourceURL, encoding: .utf8))
+        let declaration = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
+        _ = try TLASpecVerifier.parseAndVerify(declaration, modules: UpstreamFormalModules.providers)
+    }
+
+    @Test("HourClock preserves all twelve initial states and labeled transitions without control state")
+    func preservesHourClockGraph() throws {
+        let scenario = try #require(try HourClockModel.validationScenarios().first)
+        let graph = try scenario.explore(maximumStates: 12)
+        #expect(graph.initialStates.count == 12)
+        #expect(graph.transitions.count == 12)
+        #expect(graph.transitions.values.flatMap { $0 }.count == 12)
+        #expect(graph.deadlockedStates.isEmpty)
+        for (source, successors) in graph.transitions {
+            let successor = try #require(successors.first)
+            #expect(successor.target.state.hr == (source.state.hr == 12 ? 1 : source.state.hr + 1))
+            #expect(successor.action == .tick)
+        }
+        let run = try NativeScenarioRun(scenario, maximumStates: 12)
+        try run.validateExpectations()
+        let rendered = try renderCorpusValidation(scenario)
+        #expect(rendered.tlaBundle.tla.contains("VARIABLES hr\n"))
+        #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
+        #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
+    }
+
+    @Test("The source compiler regenerates both configured Dijkstra exports")
+    func compilerRendersConfiguredPopulations() throws {
+        let source = packageRoot()
+            .appendingPathComponent("Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift")
+        let compiled = try CompiledModel(source: String(contentsOf: source, encoding: .utf8), declarationNamed: "DijkstraMutexModel")
+        let scenarios = try DijkstraMutexModel.validationScenarios()
+        try #require(Set(scenarios.map(\.name)) == ["Safety4Processors", "Liveness3Processors"])
+        // Original machine-owned root TLA and CFG bytes, captured before export moved into the compiler.
+        let configurations = [
+            "Safety4Processors": "5aed9d91ee9a26af321b0dfbc0bdb9786c3c315911ae442ec545badb8791d245",
+            "Liveness3Processors": "240e531e7792b06ceb07cd0a254c470ff43dc19b13b2af51e01dbdc399d9511b",
+        ]
+        for scenario in scenarios {
+            let output = try compiled.render(validation: scenario)
+            let other = try #require(scenarios.first { $0.name != scenario.name })
+            #expect(throws: EvidenceFormatError.self) { try renderCorpusValidation(other, rendered: output) }
+            #expect(SHA256.hex(Data(output.tlaBundle.tla.utf8)) == "3acf350ca31a38e3e6238b6440ed92877263cc2535196919997baded2983866f")
+            #expect(SHA256.hex(Data(output.tlaBundle.cfg.utf8)) == configurations[scenario.name])
+            #expect(output.checkNames == Set(scenario.checking.properties.compactMap { scenario.formalPropertyNames[$0] }))
+            let machine = try #require(try scenario.initialMachines().first)
+            let native = try machine.actionCandidates().map { try machine.formalCall(for: $0).description }
+            #expect(Set(output.actions.map(\.renderedName)) == Set(native))
+        }
+    }
+
+    @Test("refinement mappings preserve nested resource sets and reject values from the wrong domain")
+    func projectsAllocatedResources() throws {
+        func project<Source: TLAValueType, Target: TLAValueType>(
+            _ source: Source, into _: KeyPath<SimpleAllocatorModel.State, Target>
+        ) throws -> Target {
+            try _NativeMachineOperations.checkedProjection(source)
+        }
+        let source: [SchedulingAllocatorModel.Client: Set<SchedulingAllocatorModel.Resource>] = [
+            .c1: [.r1, .r2], .c2: []
+        ]
+        let mapped = try project(source, into: \.alloc)
+        #expect(mapped.count == 2)
+        #expect(mapped[.c1] == [.r1, .r2])
+        #expect(mapped[.c2] == [])
+
+        let invalid: [SchedulingAllocatorModel.Client: Set<SchedulingAllocatorModel.Client>] = [.c1: [.c2]]
+        #expect(throws: TLAStateProjectionDiagnostic.self) {
+            _ = try project(invalid, into: \.alloc)
+        }
+    }
+
+    @Test("Util definitions execute without flattening their Functions dependency")
+    func executesUtilModuleDefinitions() throws {
+      let add = FormalOperator.lambda(.init(
+        parameters: ["left", "right"],
+        body: .add(.variable("left"), .variable("right"))
+      ))
+      let reduced = StateExpr.operatorApplication(
+        .reference("ReduceSet", arity: 3), [
+          .operator(add),
+          .value(.setLiteral([.int(1), .int(2), .int(3)])),
+          .value(.int(0))
+        ]
+      )
+      let index = StateExpr.operatorApplication(
+        .reference("Index", arity: 2), [
+          .value(.tupleLiteral([.value(.string("a")), .value(.string("b"))])),
+          .value(.value(.string("b")))
+        ]
+      )
+      let sequenceSet = StateExpr.operatorApplication(
+        .reference("SeqToSet", arity: 1), [
+          .value(.tupleLiteral([.int(2), .int(1), .int(2)]))
+        ]
+      )
+      let permutations = StateExpr.operatorApplication(
+        .reference("PermSeqs", arity: 1), [
+          .value(.setLiteral([.int(1), .int(2)]))
+        ]
+      )
+
+      let util = try FormalModuleClosure.resolve(root: KeyValueStoreUtil.module)
+        .linkedOperators.formalOperatorDefinitions
+      #expect(try compiledValue(reduced, formalOperators: util) == .int(6))
+      #expect(try compiledValue(index, formalOperators: util) == .int(2))
+      #expect(try compiledValue(sequenceSet, formalOperators: util) == .set([.int(1), .int(2)]))
+      #expect(try compiledValue(permutations, formalOperators: util) == .set([
+        .tuple([.int(1), .int(2)]), .tuple([.int(2), .int(1)])
+      ]))
+      #expect(try KeyValueStoreUtil.module.compile().render().tlaBundle.tla.contains(
+        "ReduceSet(op(_, _),"
+      ))
+    }
+
+    @Test("the bundled KeyValueStore Util module preserves its upstream imports")
+    func bundledUtilModulePreservesImports() throws {
+        let bundle = try KeyValueStoreUtil.module.compile().render().tlaBundle
+        #expect(bundle.imports.map(\.name) == ["Folds", "Functions"])
+    }
+}

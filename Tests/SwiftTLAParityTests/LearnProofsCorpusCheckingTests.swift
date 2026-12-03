@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct LearnProofsCorpusCheckingTests {
     @Test("MCFindHighest uses the pinned reference and the registered model-owned scenario")
     func resolvesConfiguredReference() throws {
@@ -42,7 +45,7 @@ struct LearnProofsCorpusCheckingTests {
             try machine.send(.next)
             #expect(machine.state == next.machine.state)
         }
-        let rendered = try compiledFixture(AddTwoModel.self, in: "../../Sources/UpstreamParity/Examples/LearnProofs/AddTwo.swift").render()
+        let rendered = try compiledFixture(AddTwoModel.self, in: "../../Ports/Sources/UpstreamPorts/LearnProofs/AddTwo.swift").render()
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))
         #expect(!rendered.tlaBundle.tla.contains("pc"))
         #expect(rendered.checkNames == ["TypeOK", "Even"])

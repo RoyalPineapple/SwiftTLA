@@ -81,6 +81,6 @@ products. Its artifacts are in `evaluated-source-metadata.P4zQ0aiZ`.
 The general compiler continuation still needs to bind the host type
 context, the actual paired artifacts, and the observed behavior for an
 arbitrary returned receiver.
-[Paired operation](../../../Sources/SwiftTLAPlugin/MacroCompilation.swift#L34) ·
+[Paired operation](../../../Sources/SwiftTLANativeCompiler/MacroCompilation.swift#L34) ·
 [Scalar production caller](../../../Sources/UpstreamParity/Conformance/InitialFailureEvidence.swift#L119) ·
 [Evaluated enum regression](../../../Tests/SwiftTLATests/NativeCodeGenerationTests.swift#L234)

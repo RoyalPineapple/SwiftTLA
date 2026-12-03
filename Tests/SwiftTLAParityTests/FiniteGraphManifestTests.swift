@@ -1,7 +1,9 @@
+import PortTestScope
 import Foundation
 import Testing
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct FiniteGraphManifestTests {
   @Test("every declared upstream case has a generated Swift validation path")
   func requiresNativeScenarioForEveryReferenceCase() throws {

@@ -22,7 +22,7 @@ end
 
 # These expressions are the Actions scheduling boundary, not shell commands.
 admission = "${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}"
-%w[portable-spec swift-test-suites semantic-proof-diagnostic apple-client apple-platform-examples canonical-corpus-export].each do |job|
+%w[portable-spec swift-test-suites semantic-proof-diagnostic apple-client apple-platform-examples].each do |job|
   raise "family dispatch can run admission job #{job}" unless workflow.fetch('jobs').fetch(job).fetch('if') == admission
 end
 raise 'aggregate can report family diagnostics as admission' unless workflow['jobs']['swift-tests']['if'] ==

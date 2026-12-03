@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct HourClock2CorpusStateGraphTests {
     @Test("HourClock2 modulo steps retain every initial state and replay through application dispatch")
     func replaysCompleteGraph() throws {

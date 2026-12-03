@@ -1,7 +1,9 @@
+import PortTestScope
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct MixedStepCompositionTests {
     @Test("independent and algorithm steps share generated state without sharing control")
     func composesIndependentAndAlgorithmSteps() throws {

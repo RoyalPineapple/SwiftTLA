@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct HourClockCorpusStateGraphTests {
     @Test("original and INSTANCE-wrapped HourClock references retain pinned inputs and model-owned checks")
     func retainsIndependentConfigurations() throws {

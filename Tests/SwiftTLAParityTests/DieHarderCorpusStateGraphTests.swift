@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct DieHarderCorpusStateGraphTests {
     @Test("DieHarder reference declarations pin both original configurations and their shared module")
     func pinsIndependentReferences() throws {

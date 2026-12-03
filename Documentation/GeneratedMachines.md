@@ -421,7 +421,7 @@ installation or upstream corpus.
 
 The [printed-assumption fixture](../Tests/SwiftTLATests/AssumptionOnlyValidationFixtures.swift)
 shows both a solution branch and a fallback branch. The
-[Stones model](../Sources/UpstreamParity/Examples/Stones/Stones.swift) uses the same API
+[Stones model](../Ports/Sources/UpstreamPorts/Stones/Stones.swift) uses the same API
 for a recursive puzzle. `LetRec(_:taking:_:in:)` defines a typed recursive
 operator without a domain restriction. If each call must satisfy a finite
 domain, use `LetRec(_:over:taking:_:in:)`. The recursion must terminate for

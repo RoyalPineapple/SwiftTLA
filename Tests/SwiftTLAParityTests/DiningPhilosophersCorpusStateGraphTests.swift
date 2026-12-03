@@ -1,8 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
-@Suite(.serialized)
+@Suite(.serialized, PublishedPortsScope())
 struct DiningPhilosophersCorpusStateGraphTests {
     @Test("native Dining Philosophers checks every upstream NP=5 claim with explicit fairness")
     func checksNativeClaims() throws {

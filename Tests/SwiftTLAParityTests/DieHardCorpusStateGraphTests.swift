@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct DieHardCorpusStateGraphTests {
     @Test("DieHard stops at the upstream expected violation and retains an independently checked complete graph")
     func preservesUpstreamChecks() throws {

@@ -37,7 +37,7 @@ def inputs(root):
     paths = subprocess.check_output(["git", "ls-files", "-z"], cwd=root).decode().split("\0")[:-1]
     fixed = {"Package.swift", "Package.resolved", WORKFLOW, SCRIPT}
     selected = sorted(path for path in paths if path in fixed
-                      or (path.startswith("Sources/") and path.endswith(".swift")))
+                      or (path.startswith(("Sources/", "Ports/")) and path.endswith(".swift")))
     require(fixed.issubset(selected), "native-source cache inputs are missing")
     return {path: digest(root / path) for path in selected}
 

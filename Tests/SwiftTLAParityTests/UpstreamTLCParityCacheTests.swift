@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct UpstreamTLCParityCacheTests {
     @Test("unchanged original inputs reuse the captured process and changed configuration runs TLC again")
     func reusesOnlyMatchingReferenceInputs() throws {

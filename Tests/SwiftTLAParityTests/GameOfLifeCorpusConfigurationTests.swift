@@ -1,7 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct GameOfLifeCorpusConfigurationTests {
     @Test("Game of Life's published configuration reaches independent native validation")
     func nativePipelineSelectsPublishedConfiguration() throws {
