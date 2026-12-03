@@ -13,7 +13,7 @@ struct SumsEvenSourceContractTests {
         let evaluation = try scenario.evaluateAssumptions()
         #expect(evaluation.satisfied)
         #expect(evaluation.evaluatedValues.isEmpty)
-        let rendered = try compiledFixture(SumsEvenModel.self, in: "../../Sources/UpstreamParity/Examples/sums_even/SumsEven.swift").render(validation: scenario)
+        let rendered = try compiledFixture(SumsEvenModel.self, in: "../../Sources/UpstreamParity/Examples/sums_even/SumsEven.swift").render(validation: scenario.name)
         #expect(rendered.isAssumptionsOnly)
         #expect(!rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg == "CONSTANT MaxNat = 1000000\n")
