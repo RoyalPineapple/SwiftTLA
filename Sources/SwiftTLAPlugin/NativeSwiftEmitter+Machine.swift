@@ -2184,13 +2184,13 @@ private func snapshotEqualityChecksEveryField(
         guard checks.count == fields.count + 1, checks.last == ["return", "true"] else { return false }
         return zip(fields, checks).allSatisfy { field, check in
             let name = field.name.hasPrefix("`") ? field.name : "`\(field.name)`"
-            let lhs = ["lhs", ".", name]
-            let rhs = ["rhs", ".", name]
             if !field.usesHelper {
-                return check == ["guard", "("] + lhs + ["=="] + rhs + [")"] + reject
+                let expected = ["guard", "(", "lhs", ".", name, "==", "rhs", ".", name, ")"]
+                return check == expected + reject
             }
-            guard let callee = check.dropFirst().first, callee.hasPrefix("_identityEqual"),
-                  check == ["guard", callee, "("] + lhs + [","] + rhs + [")"] + reject else { return false }
+            guard let callee = check.dropFirst().first, callee.hasPrefix("_identityEqual") else { return false }
+            let expected = ["guard", callee, "(", "lhs", ".", name, ",", "rhs", ".", name, ")"]
+            guard check == expected + reject else { return false }
             return helpers.contains {
                 $0.name.text == callee && snapshotIdentityParameterTypes($0) == [field.type, field.type]
             }
