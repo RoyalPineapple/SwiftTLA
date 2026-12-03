@@ -807,12 +807,6 @@ public struct RenderedSpecification: Sendable {
         parameters: [(PartialKeyPath<Abstract.Configuration>, String)],
         state: [(PartialKeyPath<Abstract.RefinementState>, String)]
     ) throws -> Self {
-        guard !configuration.assumptionsOnly, isTLADeclarationName(name), isTLADeclarationName(instance),
-              !checkNames.contains(name), name != instance else {
-            throw CompilationDiagnostic(code: .duplicateRefinement, stage: .rendering,
-                path: "refinements.\(name)", expected: "distinct formal refinement and instance names",
-                actual: "\(instance), \(name)", nextSafeAction: "Use distinct bound identities in #spec.")
-        }
         func substitutions<Root>(
             _ values: [(PartialKeyPath<Root>, String)],
             names: [PartialKeyPath<Root>: GeneratedModelFieldIdentity], kind: String
@@ -836,8 +830,20 @@ public struct RenderedSpecification: Sendable {
             return mapped
         }
         let stateBindings = try substitutions(state, names: Abstract.RefinementState.fieldIdentities, kind: "state")
-        var bindings = try substitutions(parameters, names: Abstract.Configuration.fieldIdentities, kind: "parameters")
-            + stateBindings
+        let parameterBindings = try substitutions(parameters, names: Abstract.Configuration.fieldIdentities, kind: "parameters")
+        return try linkingGeneratedRefinement(name, instance: instance, target: abstract.render(configuration: abstractConfiguration),
+            behavior: behavior, parameters: parameterBindings, state: stateBindings)
+    }
+
+    func linkingGeneratedRefinement(_ name: String, instance: String, target renderedTarget: Self,
+        behavior: ModelBehavior, parameters: [(String, String)], state stateBindings: [(String, String)]) throws -> Self {
+        guard !configuration.assumptionsOnly, isTLADeclarationName(name), isTLADeclarationName(instance),
+              !checkNames.contains(name), name != instance else {
+            throw CompilationDiagnostic(code: .duplicateRefinement, stage: .rendering,
+                path: "refinements.\(name)", expected: "distinct formal refinement and instance names",
+                actual: "\(instance), \(name)", nextSafeAction: "Use distinct bound identities in #spec.")
+        }
+        var bindings = parameters + stateBindings
         // INSTANCE substitutions are authored mathematical TLA expressions, including integer literals.
         func refinementOperands(in bundle: TLAModuleBundle) throws -> TLAModuleBundle {
             guard bundle.usesConfiguredInt64 else { return bundle }
@@ -846,7 +852,6 @@ public struct RenderedSpecification: Sendable {
                 tla: try ConfiguredInt64.checkingModuleView(root.tla), cfg: root.cfg),
                 imports: bundle.imports, provenance: bundle.provenance)
         }
-        let renderedTarget = try abstract.render(configuration: abstractConfiguration)
         let target = try refinementOperands(in: renderedTarget.refinementBundle)
         guard case .compiled(let targetIdentity, let targetOwnership, let targetDependencies) = target.provenance else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,

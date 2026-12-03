@@ -796,7 +796,7 @@ struct ChoiceEvaluationFailureTests {
                 }
             }
         }
-        """#)
+        """#, packageInternal: true)
         try #require(run.status == 0, Comment(rawValue: run.output))
         #expect(run.output.split(separator: "\n").map(String.init) == [
             "modulus=0 source=0 action=0 branch=0 site=2 target=3 before=0:2:4,1:2:0",

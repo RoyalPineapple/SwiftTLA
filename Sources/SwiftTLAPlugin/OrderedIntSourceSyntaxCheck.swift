@@ -4,7 +4,7 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftTLA
 
-enum OrderedIntSourceSyntaxCheck {
+package enum OrderedIntSourceSyntaxCheck {
     private typealias Component = _OrderedIntSourceComponent
 
     // Compare the same algorithm body for a binding-inferred name and an inline literal name.
@@ -177,7 +177,7 @@ enum OrderedIntSourceSyntaxCheck {
         return sum.overflow ? nil : (.value(.int(sum.partialValue)), false)
     }
 
-    static func verifyRewrite(_ source: ClosureExprSyntax, rewritten: ClosureExprSyntax) throws {
+    package static func verifyRewrite(_ source: ClosureExprSyntax, rewritten: ClosureExprSyntax) throws {
         guard source.statements.count == rewritten.statements.count else {
             throw drift("specification")
         }
@@ -240,7 +240,7 @@ enum OrderedIntSourceSyntaxCheck {
         }
     }
 
-    static func checkingBuilderOutput(_ source: ClosureExprSyntax, built: ExprSyntax) throws -> ExprSyntax {
+    package static func checkingBuilderOutput(_ source: ClosureExprSyntax, built: ExprSyntax) throws -> ExprSyntax {
         var witnessCalls: [String] = []
         for item in source.statements {
             guard let (name, call) = algorithm(in: item),

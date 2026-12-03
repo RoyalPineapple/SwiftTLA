@@ -3,6 +3,7 @@ import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct TemporalPopulationTests {
     @Test("temporal predicates use the pair type from their population")

@@ -1,14 +1,6 @@
 private static let _closedChoice0: Result<Mode, any Error> = Result { (try SwiftTLA._NativeMachineOperations.choose((try { () throws -> [Mode] in
     let _recordOrder = { (lhs: Mode, rhs: Mode) -> Bool in
-        func leftRank(_ value: Mode) -> Int { switch value {
-            case .`alpha`: return 0
-            case .`zed`: return 1
-        } }
-        func rightRank(_ value: Mode) -> Int { switch value {
-            case .`alpha`: return 0
-            case .`zed`: return 1
-        } }
-        return leftRank(lhs) < rightRank(rhs)
+        return EnumSelection._nativeValueRank0(lhs) < EnumSelection._nativeValueRank0(rhs)
     }
     let _recordMembers: [Mode] = [Mode.`alpha`, Mode.`zed`]
     var _recordUnique: [Mode] = []
@@ -21,8 +13,7 @@ private static let _closedChoice0: Result<Mode, any Error> = Result { (try Swift
     }
     return _recordUnique
 }()).sorted(by: { (lhs: Mode, rhs: Mode) -> Bool in
-func rank(_ value: Mode) -> Int { switch value { case .`alpha`: return 0
-case .`zed`: return 1 } }; return rank(lhs) < rank(rhs)
+return EnumSelection._nativeValueRank0(lhs) < EnumSelection._nativeValueRank0(rhs)
 })) { __PROOF_MEMBER__ in true }) }
 private static func _visitUpdates0(from state: Snapshot, checking context: inout CheckingContext<CheckingRegisters>?,
                                            _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
@@ -96,4 +87,11 @@ catch let stop as _StopSuccessorTraversal {
     throw stop
 }
 return failures
+}
+
+private static func _nativeValueRank0(_ value: Mode) -> Int {
+    switch value {
+    case .`alpha`: return 0
+    case .`zed`: return 1
+    }
 }

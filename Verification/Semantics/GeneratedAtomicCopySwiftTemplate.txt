@@ -98,7 +98,10 @@ private static func _visitSuccessors0(
     checking context: inout CheckingContext<CheckingRegisters>?,
     _ visit: (Snapshot) throws -> Void
 ) throws -> [NativeMachineEvaluationError] {
+    var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
+    defer { if let yields { context?._appendBranchYields(yields) } }
     return try _visitUpdates0(from: state, checking: &context) { updates in
+        yields?.append(.init(arm: nil, retained: true))
         try visit(updates.applying(to: state))
     }
 }

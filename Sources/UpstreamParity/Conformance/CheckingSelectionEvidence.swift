@@ -1,4 +1,5 @@
 import Foundation
+import SwiftTLANativeCompiler
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
@@ -56,7 +57,7 @@ package enum CheckingSelectionEvidence {
         let compiledScenario = try unique(compiled.semantics.behavior.validationScenarios.filter {
             $0.name == scenario.name
         }, "compiled scenario")
-        let rendered = try scenario.render()
+        let rendered = try CompiledModel(source: sourceText, declarationNamed: modelName).render(validation: scenario)
         guard authored.publicActions.map(\.name) == compiledScenario.publicActionNames,
               compiledScenario.publicActionNames == rendered.publicActionChecks.map(\.name)
         else { throw invalid("selected public action companions") }

@@ -188,7 +188,7 @@ struct GeneratedAtomicUpdateProofTests {
                 }
             }
         }
-        """#)
+        """#, packageInternal: true)
         try #require(client.status == 0, Comment(rawValue: client.output))
 
         let native = artifacts.swiftMembers.map(\.description).joined(separator: "\n")
@@ -346,7 +346,7 @@ struct GeneratedAtomicUpdateProofTests {
                 }
             }
         }
-        """#)
+        """#, packageInternal: true)
         try #require(run.status == 0, Comment(rawValue: run.output))
         let identities = run.output.split(separator: "\n").map { line in
             line.split { !$0.isNumber }.compactMap { Int($0) }
@@ -491,7 +491,7 @@ struct GeneratedAtomicUpdateProofTests {
                 }
             }
         }
-        """#)
+        """#, packageInternal: true)
         try #require(client.status == 0, Comment(rawValue: client.output))
         Attachment.record(Array(client.output.utf8), named: "\(modelName)NativeObservations.txt")
         #expect(client.output.split(separator: "\n").map(String.init) == [

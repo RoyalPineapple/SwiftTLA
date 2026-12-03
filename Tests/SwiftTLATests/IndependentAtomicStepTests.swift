@@ -3,6 +3,7 @@ import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct IndependentAtomicStepTests {
     private var sourceTypes: SourceTypeMetadata {

@@ -116,7 +116,7 @@ package enum InitialFailureEvidence {
         let typeInputs = try authoredSyntax.resolvedInputs(for: compilation)
         let instanceCompilation = try MacroCompilation(typeName: String(describing: CheckedAdditionPrefixInitialModel.self),
             program: CompiledProgram(inputs: typeInputs), hasPublicActionDeclarations: !source.publicActionDeclarations.isEmpty)
-        let rendered = try CheckedAdditionPrefixInitialModel.render()
+        let rendered = try CompiledModel(source: authoredText, declarationNamed: String(describing: CheckedAdditionPrefixInitialModel.self)).render()
         let scalarCopyProof = try ScalarCopyActionEvidence.proof(source: source,
             compilation: compilation, program: instanceCompilation.program, rendered: rendered,
             authoredSource: authoredSource, nativeSource: nativeSource,

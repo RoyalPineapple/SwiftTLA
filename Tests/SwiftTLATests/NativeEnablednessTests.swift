@@ -2,6 +2,7 @@ import Testing
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct NativeEnablednessTests {
     @Test("enabledness retains its Boolean type and yields to lexical record bindings")

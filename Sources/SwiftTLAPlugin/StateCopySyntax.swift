@@ -2,31 +2,36 @@ import SwiftTLACompilerSupport
 import SwiftDiagnostics
 import SwiftSyntax
 
-struct StateCopySyntax {
+package struct StateCopySyntax {
     enum Source {
         case field(TokenSyntax)
         case integer(Int)
     }
 
-    struct FieldAssignment {
+    package struct FieldAssignment {
         let target: TokenSyntax
         let adds: Bool
         let source: Source
     }
 
-    struct Problem: Error, DiagnosticMessage {
-        let node: Syntax
-        let message: String
-        let severity = DiagnosticSeverity.error
-        let diagnosticID = MessageID(domain: "SwiftTLA", id: "state-copy")
+    package struct Problem: Error, DiagnosticMessage {
+        package init(node: Syntax, message: String) {
+            self.node = node
+            self.message = message
+        }
+
+        package let node: Syntax
+        package let message: String
+        package let severity = DiagnosticSeverity.error
+        package let diagnosticID = MessageID(domain: "SwiftTLA", id: "state-copy")
     }
 
-    static func matches(_ call: FunctionCallExprSyntax) -> Bool {
+    package static func matches(_ call: FunctionCallExprSyntax) -> Bool {
         call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Do"
             && call.arguments.contains { $0.label?.text == "in" }
     }
 
-    static func fields(in call: FunctionCallExprSyntax) throws(Problem) -> [FieldAssignment] {
+    package static func fields(in call: FunctionCallExprSyntax) throws(Problem) -> [FieldAssignment] {
         let labels = call.arguments.map { $0.label?.text }
         guard labels == [nil, "in"] || labels == [nil, "when", "in"],
               let metatype = call.arguments.last?.expression.as(MemberAccessExprSyntax.self),

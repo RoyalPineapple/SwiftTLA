@@ -12,11 +12,6 @@ import SwiftTLAMacros
 /// the complete generated local function through `Range(ops)`.
 @TLAModel
 package struct KVsnapModel: Sendable {
-    package static let corpusEntry = CanonicalCorpusEntry(
-        id: "kvsnap-upstream-port",
-        rendered: { try KVsnapModel.render() }
-    )
-
     package enum Key: String, CaseIterable, FiniteTLAValueDomain {
         case k1, k2
 

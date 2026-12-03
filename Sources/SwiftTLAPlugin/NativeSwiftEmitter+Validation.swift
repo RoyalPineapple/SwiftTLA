@@ -164,7 +164,7 @@ extension NativeSwiftEmitter {
             private static func interactionProjection(_ state: Machine.State) throws -> SwiftTLA.TLAStateProjection {
                 try SwiftTLA._nativeFormalProjection([\(publicFields)])
             }
-            private func formalInteractions() throws -> [SwiftTLA.FormalPublicActionContract] {
+            public func formalInteractions() throws -> [SwiftTLA.FormalPublicActionContract] {
                 try interactions.map {
                     try $0._formalContract(state: Self.interactionProjection, call: Machine._formalCall(for:))
                 }
@@ -180,6 +180,7 @@ extension NativeSwiftEmitter {
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = \(model.typeName)
             public typealias Property = \(model.typeName).Property
+            public var compilationIdentity: \(nativeStringType) { \(String(reflecting: program.identity.value)) }
             public let name: \(nativeStringType)
             public let displayName: \(nativeStringType)
             \(hasConfiguration ? "public let configuration: Configuration" : "")

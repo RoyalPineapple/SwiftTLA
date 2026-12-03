@@ -1,0 +1,210 @@
+import Foundation
+import SwiftParser
+import SwiftSyntax
+import SwiftTLA
+import SwiftTLACompilerSupport
+
+// MARK: - Shared parsing and verification
+
+package enum TLASpecVerifier {
+    static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
+        let parents = declaration.as(StructDeclSyntax.self)?.inheritanceClause?.inheritedTypes
+        return parents?.contains { $0.type.trimmedDescription.split(separator: ".").last == "ParameterlessGeneratedModel" } == true
+    }
+
+    package static let storedInstanceMessage = "@TLAModel models cannot declare instance stored properties; model state belongs in the static specification"
+
+    package static func storedInstanceBinding(in declaration: some DeclGroupSyntax) -> PatternBindingSyntax? {
+        for member in declaration.memberBlock.members {
+            guard let variable = member.decl.as(VariableDeclSyntax.self),
+                  !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
+                  let binding = variable.bindings.first(where: isInstanceStoredBinding) else {
+                continue
+            }
+            return binding
+        }
+        return nil
+    }
+
+    private static func isInstanceStoredBinding(_ binding: PatternBindingSyntax) -> Bool {
+        guard let accessorBlock = binding.accessorBlock else { return true }
+        guard case .accessors(let accessors) = accessorBlock.accessors else { return false }
+        return accessors.contains { accessor in
+            accessor.accessorSpecifier.text == "willSet" || accessor.accessorSpecifier.text == "didSet"
+        }
+    }
+
+    package static func parseAndVerify(_ declaration: some DeclGroupSyntax, armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> MacroCompilation {
+        try verifiedModel(declaration, armLocation: armLocation) { parsed in
+            (try parsed.compile(), ())
+        }.model
+    }
+
+    package static func parseAndVerifyConditionalAssignments(_ declaration: some DeclGroupSyntax) throws
+        -> (model: MacroCompilation, evidence: (parsed: TLASpec, returned: TLASpec.AtomicBranchCompilation)) {
+        try verifiedModel(declaration, armLocation: nil) { parsed in
+            let returned = try parsed.compileRetainingAtomicBranchContinuations(checkingBodyBinderOrdinals: true)
+            return (returned.specification, (parsed: parsed, returned: returned))
+        }
+    }
+
+    private static func verifiedModel<Evidence>(_ declaration: some DeclGroupSyntax,
+        armLocation: ((FunctionCallExprSyntax) -> String?)?,
+        compile: (TLASpec) throws -> (CompiledSpecification, Evidence)) throws -> (model: MacroCompilation, evidence: Evidence) {
+        guard let declaration = declaration.as(StructDeclSyntax.self) else {
+            throw ModelMacroError.invalidHost
+        }
+        let typeName = declaration.name.text
+        let memberList = declaration.memberBlock.members
+
+        guard let source = try Self.findSpec(in: memberList, defaultName: typeName) else {
+            throw ModelMacroError.missingSpecification(typeName: typeName)
+        }
+
+        let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList)
+        let enumInfos = sourceMetadata.enums
+        let parser = ParserSession(sourceTypes: sourceMetadata)
+        parser.sourceModelTypeName = typeName
+        var branchLocations: [Int: String] = [:]
+        if let armLocation {
+            parser.locateArm = { arm in
+                guard let location = armLocation(arm) else { return nil }
+                let offset = arm.positionAfterSkippingLeadingTrivia.utf8Offset
+                branchLocations[offset] = location
+                return offset
+            }
+        }
+        parser.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
+        var parsed = parser.parseSpecClosure(named: source.name, source.closure)
+        parsed.observesTransitionEffects = source.effects != nil
+        let procedureLoopSources = SequentialControlEvidence.captureProcedureLoops(source: parsed) {
+            parser.actionDeclarationOffset(for: "actions.\($0)")
+        }
+        do {
+            let (compilation, evidence) = try compile(parsed)
+            try OrderedIntSourceSyntaxCheck.verify(source.closure, parsed: parsed, enums: enumInfos,
+                sourceTypes: sourceMetadata)
+            if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
+                throw ModelMacroError.emptyState
+            }
+            let directCopySource = parsed.sourceAlgorithms.count == 1
+                ? parsed.sourceAlgorithms.first?.model.directScalarCopyInput : nil
+            let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
+            let stackSeedSource = OrderedIntStackSeedSource.check(source.closure, program: program)
+            let model = try MacroCompilation(
+                typeName: typeName, program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
+                authoredActionNames: parser.authoredActionNames,
+                isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
+                branchLocations: branchLocations,
+                effectsType: source.effects, directCopySource: directCopySource,
+                directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
+                stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources
+            )
+            return (model, evidence)
+        } catch let diagnostic as CompilationDiagnostic {
+            var located = diagnostic
+            located.sourceOffset = located.sourceOffset
+                ?? parser.stateDeclarationOffset(for: located.path)
+                ?? parser.actionDeclarationOffset(for: located.path)
+                ?? parser.processDomainOffset(for: located.path)
+                ?? parser.propertyDeclarationOffset(for: located.path)
+                ?? parser.formalDependencyOffset(for: located.path)
+                ?? parser.symmetryDeclarationOffset(for: located.path)
+            throw located
+        }
+    }
+
+    // MARK: - Helpers
+
+    package static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws -> (name: String, closure: ClosureExprSyntax, effects: String?)? {
+        do {
+            return try ModelSpecificationSyntax.find(in: members, defaultName: defaultName)
+        } catch {
+            switch error {
+            case .multipleEffectDeclarations: throw ModelMacroError.multipleEffectDeclarations
+            case .nonLiteralSpecification: throw ModelMacroError.nonLiteralSpecification
+            case .dynamicModuleName: throw ModelMacroError.dynamicModuleName
+            }
+        }
+    }
+
+}
+
+/// Compiler entry point for tooling that holds the authored Swift declaration.
+public struct CompiledModel: Sendable {
+    private let compilation: MacroCompilation
+
+    public init(declaration: StructDeclSyntax, fileName: String = "<source>") throws {
+        if TLASpecVerifier.storedInstanceBinding(in: declaration) != nil {
+            throw CompiledValueType.diagnostic(declaration.name.text, TLASpecVerifier.storedInstanceMessage)
+        }
+        let converter = SourceLocationConverter(fileName: fileName, tree: declaration.root)
+        let base = declaration.position.utf8Offset
+        // Attached macros receive the declaration as a detached syntax root. Synthetic binders use offsets in that root.
+        self.compilation = try TLASpecVerifier.parseAndVerify(declaration.detached) { arm in
+            guard let end = arm.rightParen else { return nil }
+            let start = converter.location(for: .init(utf8Offset: base + arm.calledExpression.positionAfterSkippingLeadingTrivia.utf8Offset))
+            let finish = converter.location(for: .init(utf8Offset: base + end.endPositionBeforeTrailingTrivia.utf8Offset))
+            return ".init(file: \(String(reflecting: fileName)), line: \(start.line), column: \(start.column), endLine: \(finish.line), endColumn: \(finish.column))"
+        }
+    }
+
+    /// Selects one top-level model by its Swift declaration name.
+    public init(source: String, declarationNamed name: String, fileName: String = "<source>") throws {
+        let file = Parser.parse(source: source)
+        let matches = file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.filter { $0.name.text == name }
+        guard !file.hasError, matches.count == 1, let declaration = matches.first else {
+            throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: name,
+                expected: "one model declaration in a valid Swift source file",
+                actual: "found \(matches.count) matching declarations",
+                nextSafeAction: "Supply the model's source and Swift declaration name.")
+        }
+        try self.init(declaration: declaration, fileName: fileName)
+    }
+
+    public init(contentsOf file: URL, declarationNamed name: String) throws {
+        try self.init(source: String(contentsOf: file, encoding: .utf8), declarationNamed: name, fileName: file.path)
+    }
+
+    /// The same member declarations the attached macro emits from this resolved program.
+    public func nativeMembers() throws -> [DeclSyntax] {
+        try SwiftNativeCompiler.members(for: compilation)
+    }
+
+    public var refinementTargetNames: [String] {
+        compilation.program.generatedRefinements.map(\.targetModelType)
+    }
+
+    /// The compiled validation owns its parameter bindings and property selection.
+    public func render(validation name: String? = nil,
+        linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
+        try compilation.program.render(validation: name, refinementTargets: linkedPrograms(targets))
+    }
+
+    /// Projects the authored typed expectations from the compiled Swift scenario.
+    public func render<Scenario: ModelValidationScenario>(validation scenario: Scenario, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
+        guard scenario.compilationIdentity == compilation.program.identity.value,
+              String(describing: Scenario.Machine.self) == compilation.typeName else {
+            throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering, path: scenario.name,
+                expected: compilation.typeName, actual: String(describing: Scenario.Machine.self),
+                nextSafeAction: "Supply a scenario generated from the same model declaration.")
+        }
+        return try compilation.program.render(validation: scenario.name, publicActions: scenario.formalInteractions(),
+            refinementTargets: linkedPrograms(targets))
+    }
+
+    /// Renders the default checks with explicit parameter values keyed by their Swift declaration names.
+    public func render(configuration: TLAStateProjection, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
+        try compilation.program.render(validation: nil, configuration: configuration, refinementTargets: linkedPrograms(targets))
+    }
+
+    private func linkedPrograms(_ targets: [CompiledModel]) throws -> [String: (program: CompiledProgram, includesControl: Bool)] {
+        var result: [String: (program: CompiledProgram, includesControl: Bool)] = [:]
+        for target in targets.map(\.compilation) {
+            guard result.updateValue((target.program, target.isParameterlessRefinementTarget), forKey: target.typeName) == nil else {
+                throw CompiledValueType.diagnostic("refinements", "duplicate target " + target.typeName)
+            }
+        }
+        return result
+    }
+}

@@ -1,6 +1,7 @@
 @testable import SwiftTLA
 import Testing
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 @Suite struct ParameterDeclarationNamesTests {
     @Test("exact upstream names survive configuration, execution and formal export")

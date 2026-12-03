@@ -11,6 +11,17 @@ let crypto: Target.Dependency = .product(name: "Crypto", package: "swift-crypto"
 
 let nativeCompilerSources = [
     "MacroCompilation.swift",
+    "ModelSourceCompiler.swift",
+    "DirectCopyParserSyntax.swift",
+    "OrderedIntSourceSyntaxCheck.swift",
+    "StateCopySyntax.swift",
+    "SpecParser+Algorithm.swift",
+    "SpecParser+Checking.swift",
+    "SpecParser+FormalDeclarations.swift",
+    "SpecParser+GeneratedComposition.swift",
+    "SpecParser+SpecBuilder.swift",
+    "SpecParser+Validation.swift",
+    "SpecParser.swift",
     "NativeFunctionPlan.swift",
     "NativeRecordValueMembers.swift",
     "NativeSwiftEmitter+Actor.swift",
@@ -34,7 +45,8 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "SwiftTLA", targets: ["SwiftTLA"]),
-        .library(name: "SwiftTLAMacros", targets: ["SwiftTLAMacros"])
+        .library(name: "SwiftTLAMacros", targets: ["SwiftTLAMacros"]),
+        .library(name: "SwiftTLANativeCompiler", targets: ["SwiftTLANativeCompiler"])
     ],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-syntax", from: "602.0.0"),
@@ -49,6 +61,7 @@ let package = Package(
             .product(name: "SwiftParser", package: "swift-syntax")
         ], swiftSettings: settings),
         .target(name: "SwiftTLANativeCompiler", dependencies: [
+            .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLA",
             "SwiftTLACompilerSupport",
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
@@ -56,22 +69,12 @@ let package = Package(
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
         ], path: "Sources/SwiftTLAPlugin", exclude: [
-            "DirectCopyParserSyntax.swift",
             "EffectsMacro.swift",
             "ModelMacro+Conformance.swift",
             "ModelMacro.swift",
-            "OrderedIntSourceSyntaxCheck.swift",
             "Plugin.swift",
             "RecordValueMacro.swift",
             "SpecExpressionMacro.swift",
-            "SpecParser+Algorithm.swift",
-            "SpecParser+Checking.swift",
-            "SpecParser+FormalDeclarations.swift",
-            "SpecParser+GeneratedComposition.swift",
-            "SpecParser+SpecBuilder.swift",
-            "SpecParser+Validation.swift",
-            "SpecParser.swift",
-            "StateCopySyntax.swift",
             "TupleValueMacro.swift",
         ], sources: nativeCompilerSources, swiftSettings: settings),
         .macro(name: "SwiftTLAPlugin", dependencies: [
@@ -89,7 +92,7 @@ let package = Package(
         // Canonical compiler models used by repository validation tools.
         .target(
             name: "CanonicalUpstreamCorpus",
-            dependencies: ["SwiftTLA", "SwiftTLAMacros"],
+            dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLANativeCompiler"],
             path: "Sources/UpstreamParity/CanonicalCorpus",
             swiftSettings: settings
         ),

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftTLANativeCompiler
 import SwiftTLA
 
 private struct ArithmeticAssignmentFailureReceipt: Codable {
@@ -763,7 +764,8 @@ package enum ArithmeticAssignmentEvidence {
         guard TLCReferencePin.isRevision(sourceSHA) else { throw InitialFailureEvidenceError.invalidSourceSHA }
         guard !nativeSource.contains(0), let native = String(data: nativeSource, encoding: .utf8) else { throw invalid }
 
-        let rendered = try OrderedOverflowModel.render()
+        guard let authored = String(data: authoredSource, encoding: .utf8) else { throw invalid }
+        let rendered = try CompiledModel(source: authored, declarationNamed: String(describing: OrderedOverflowModel.self)).render()
         let translation = try Self.translation(authoredSource: authoredSource,
             modelName: String(describing: OrderedOverflowModel.self), spec: OrderedOverflowModel.spec, rendered: rendered)
         let live = try observe(translation.program)

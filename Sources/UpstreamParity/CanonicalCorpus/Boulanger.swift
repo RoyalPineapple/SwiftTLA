@@ -7,11 +7,6 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct BoulangerModel: Sendable {
-    package static let corpusEntry = CanonicalCorpusEntry(
-        id: "boulanger-upstream-port",
-        rendered: { try BoulangerModel.validationScenarios()[0].render() }
-    )
-
     private enum Label: String, CaseIterable {
         case ncs, e1, e2, e3, e4, w1, w2, cs, exit
     }

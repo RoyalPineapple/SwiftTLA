@@ -41,6 +41,10 @@ struct GeneratedSelectionProofTests {
                 let cache = try #require(members.first { $0.description.contains("let _closedChoice0") })
                 emitted = cache.description + "\n" + emitted
             }
+            if entry.model == "EnumSelection" {
+                let rank = try #require(members.first { $0.as(FunctionDeclSyntax.self)?.name.text == "_nativeValueRank0" })
+                emitted += "\n" + rank.description
+            }
             let binderPattern = try Regex(#"___binder_SpecParser_[0-9]+_0_1"#)
             let binders = Set(emitted.matches(of: binderPattern).map { String(emitted[$0.range]) })
             #expect(binders.count == 1)

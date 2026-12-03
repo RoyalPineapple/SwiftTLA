@@ -605,6 +605,7 @@ private struct RenderlessScenario<Base: ModelValidationScenario>: ModelValidatio
     typealias Machine = Base.Machine
     typealias Property = Base.Property
     let base: Base
+    var compilationIdentity: String { base.compilationIdentity }
     var name: String { base.name }
     var displayName: String { base.displayName }
     var checking: ModelChecks<Property> { base.checking }

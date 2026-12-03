@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import UpstreamParity
 
@@ -8,8 +9,9 @@ struct CanonicalCorpusEntryTests {
         #expect(CanonicalCorpus.entries.map(\.id) == [
             "bakery-upstream-port", "boulanger-upstream-port", "kvsnap-upstream-port"
         ])
+        let sourceDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources/UpstreamParity/CanonicalCorpus")
         for entry in CanonicalCorpus.entries {
-            let rendered = try entry.rendered()
+            let rendered = try entry.rendered(from: sourceDirectory)
             let source = try #require(sources.first { $0.name == rendered.tlaBundle.root.name })
             let compiled = try source.compile()
             let configuration = rendered.tlaBundle.cfg

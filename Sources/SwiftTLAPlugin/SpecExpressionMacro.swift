@@ -1,3 +1,4 @@
+import SwiftTLANativeCompiler
 import SwiftTLACompilerSupport
 import Foundation
 import SwiftDiagnostics
@@ -132,39 +133,6 @@ public struct SpecExpressionMacro: ExpressionMacro {
         ))
     }
 
-}
-
-let completePropertyConstructors: Set<String> = [
-    "Invariant", "Reachable", "Always", "Eventually", "AlwaysEventually", "EventuallyAlways", "LeadsTo", "Temporal"
-]
-
-/// Expand completed top-level declarations into result-builder components. Keep the original
-/// binding token for diagnostics and lexical receipts. An explicit registration keeps its position.
-func specBuilderItems(in closure: ClosureExprSyntax, algorithm: Bool = false) -> [(syntax: CodeBlockItemSyntax, binding: TokenSyntax?)] {
-    let explicit = Set(closure.statements.compactMap { item -> String? in
-        item.item.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName
-    })
-    let parser = ParserSession()
-    var items: [(CodeBlockItemSyntax, TokenSyntax?)] = []
-    for item in closure.statements {
-        items.append((item, nil))
-        guard let declaration = item.item.as(VariableDeclSyntax.self), declaration.bindingSpecifier.text == "let" else { continue }
-        for binding in declaration.bindings {
-            guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
-                  !explicit.contains(identifier.sourceIdentifierName),
-                  let call = binding.initializer?.value.as(FunctionCallExprSyntax.self) else { continue }
-            if algorithm, !parser.isCompletePropertyDeclaration(call) && parser.validationRoot(call) == nil { continue }
-            switch parser.compilerGrammarName(in: call.calledExpression) {
-            case "Do", "Algorithm", "Refinement", "Instance", "FairnessProfile", "Symmetry", "Expect": break
-            case _ where parser.isCompletePropertyDeclaration(call): break
-            default: guard parser.validationRoot(call) != nil else { continue }
-            }
-            let reference = DeclReferenceExprSyntax(baseName: identifier.trimmed)
-            items.append((CodeBlockItemSyntax(leadingTrivia: .newline, item: .expr(ExprSyntax(reference)),
-                trailingTrivia: .newline), identifier))
-        }
-    }
-    return items
 }
 
 private final class DSLRewriter: SyntaxRewriter {

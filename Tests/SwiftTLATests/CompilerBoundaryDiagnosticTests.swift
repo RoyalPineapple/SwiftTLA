@@ -4,6 +4,7 @@ import Testing
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 @testable import SwiftTLA
 

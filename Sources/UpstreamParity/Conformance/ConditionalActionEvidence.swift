@@ -1,4 +1,5 @@
 import Foundation
+import SwiftTLANativeCompiler
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
@@ -27,7 +28,7 @@ package enum ConditionalActionEvidence {
         }
         let program = try CompiledProgram(inputs: inputs)
         let compiledRender = try program.renderModule()
-        let rendered = try GeneratedScalarConditionalProofModel.render().tlaBundle
+        let rendered = try CompiledModel(source: authored, declarationNamed: String(describing: GeneratedScalarConditionalProofModel.self)).render().tlaBundle
         guard case .compiled(let identity, _, _) = rendered.provenance,
               identity == program.identity, rendered.imports.isEmpty,
               rendered.root.tla.utf8.elementsEqual(compiledRender.renderedModuleSource.utf8),

@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLANativeCompiler
 import Testing
 import SwiftTLA
 import UpstreamParity
@@ -194,6 +196,17 @@ struct GeneratedRefinementBehaviorTests {
         }
 
         let rendered = try StutteringRefinementSource.render(configuration: .init(flag: true))
+        let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("GeneratedRefinementBehaviorFixtures.swift")
+        let declarationSource = try String(contentsOf: fixtures, encoding: .utf8)
+        let model = try CompiledModel(source: declarationSource, declarationNamed: "StutteringRefinementSource")
+        let target = try CompiledModel(source: declarationSource, declarationNamed: "FairRefinementTarget")
+        let flag = try #require(TLAStateProjection.Token(validating: "flag"))
+        let config = try TLAStateProjection(validating: [.init(token: flag, value: .bool(true))])
+        let linked = try model.render(configuration: config, linking: [target])
+        #expect(linked.tlaBundle.root == rendered.tlaBundle.root)
+        #expect(linked.tlaBundle.imports == rendered.tlaBundle.imports)
+        #expect(linked.tlaBundle.provenance == rendered.tlaBundle.provenance)
+        #expect(throws: CompilationDiagnostic.self) { try model.render(configuration: config) }
         #expect(rendered.tlaBundle.root.tla.contains("Full == abstract!Spec"))
         #expect(rendered.tlaBundle.root.tla.contains(
             "Safety == abstract!Init /\\ [][abstract!Next]_(value)"))

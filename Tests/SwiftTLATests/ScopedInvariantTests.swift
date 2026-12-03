@@ -3,6 +3,7 @@ import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct ScopedInvariantTests {
     @Test("outer scenarios select inner predicates without changing the complete graph")

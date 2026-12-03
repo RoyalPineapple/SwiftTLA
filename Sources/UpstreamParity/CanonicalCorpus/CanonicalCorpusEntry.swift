@@ -1,16 +1,23 @@
+import Foundation
 import SwiftTLA
+import SwiftTLANativeCompiler
 
-/// Everything an immutable corpus export needs from one canonical model.
 package struct CanonicalCorpusEntry: Sendable {
     package let id: String
-    package let rendered: @Sendable () throws -> RenderedSpecification
+    let file: String
+    let declaration: String
+    let validation: String?
+
+    package func rendered(from directory: URL) throws -> RenderedSpecification {
+        try CompiledModel(contentsOf: directory.appendingPathComponent(file), declarationNamed: declaration)
+            .render(validation: validation)
+    }
 }
 
-/// The corpus registry has no case-specific export or link behavior.
 package enum CanonicalCorpus {
     package static let entries: [CanonicalCorpusEntry] = [
-        BakeryModel.corpusEntry,
-        BoulangerModel.corpusEntry,
-        KVsnapModel.corpusEntry
+        .init(id: "bakery-upstream-port", file: "Bakery.swift", declaration: "BakeryModel", validation: "MCBakery"),
+        .init(id: "boulanger-upstream-port", file: "Boulanger.swift", declaration: "BoulangerModel", validation: "MCBoulanger"),
+        .init(id: "kvsnap-upstream-port", file: "KVsnap.swift", declaration: "KVsnapModel", validation: nil)
     ]
 }

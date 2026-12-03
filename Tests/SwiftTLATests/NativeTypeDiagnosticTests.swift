@@ -3,6 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxBuilder
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 import Testing
 @testable import SwiftTLA
 

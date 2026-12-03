@@ -81,8 +81,9 @@ do {
     }
     try FileManager.default.createDirectory(at: options.output, withIntermediateDirectories: true)
 
+    let sources = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Sources/UpstreamParity/CanonicalCorpus")
     let cases = try CanonicalCorpus.entries.map { item -> Manifest.Case in
-        let rendered = try item.rendered()
+        let rendered = try item.rendered(from: sources)
         let bundle = rendered.tlaBundle
         let plusCalBundle = try rendered.plusCalBundle()
 

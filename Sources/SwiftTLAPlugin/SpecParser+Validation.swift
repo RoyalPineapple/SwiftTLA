@@ -2,7 +2,7 @@ import SwiftTLACompilerSupport
 import SwiftSyntax
 import SwiftTLA
 
-func inlineValidationName(in call: FunctionCallExprSyntax) -> String? {
+package func inlineValidationName(in call: FunctionCallExprSyntax) -> String? {
     guard let first = call.arguments.first, first.label == nil,
           let name = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !name.isEmpty,
           call.trailingClosure != nil else { return nil }

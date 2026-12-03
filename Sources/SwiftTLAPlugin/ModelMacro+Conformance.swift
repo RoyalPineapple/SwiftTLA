@@ -3,11 +3,6 @@ import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
 extension ModelMacro: ExtensionMacro {
-    static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
-        let parents = declaration.as(StructDeclSyntax.self)?.inheritanceClause?.inheritedTypes
-        return parents?.contains { $0.type.trimmedDescription.split(separator: ".").last == "ParameterlessGeneratedModel" } == true
-    }
-
     public static func expansion(
         of node: AttributeSyntax,
         attachedTo declaration: some DeclGroupSyntax,

@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLANativeCompiler
 import Testing
 @testable import GeneratedMachineDocumentation
 import SwiftTLA
@@ -148,12 +150,20 @@ struct GeneratedMachineDocumentationTests {
 
         let scenarios = try ClockModel.validationScenarios()
         let selected = try #require(scenarios.first { $0.name == "clockSafety" })
+        let clockSource = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
+        let compiledClock = try CompiledModel(source: String(contentsOf: clockSource, encoding: .utf8), declarationNamed: "ClockModel")
+        let formal = try compiledClock.render(validation: "clockSafety")
+        #expect(try formal.tlaBundle.root == selected.render().tlaBundle.root)
         let interaction = try #require(scenarios.first { $0.name == "clockCorrectness" })
         let results = try interaction.checkPublicActions()
         #expect(results.map(\.name) == ["midnightRollover"])
         #expect(results.map(\.verdict) == [.passed])
         #expect(try selected.checkPublicActions().isEmpty)
         let renderedInteraction = try interaction.render()
+        let compiledInteraction = try compiledClock.render(validation: interaction)
+        #expect(compiledInteraction.publicActionChecks.map(\.bundle.root) == renderedInteraction.publicActionChecks.map(\.bundle.root))
+        #expect(compiledInteraction.publicActionChecks.map(\.name) == ["midnightRollover"])
         #expect(renderedInteraction.publicActionChecks.map(\.name) == ["midnightRollover"])
         #expect(try renderedInteraction.tlaBundle.root == selected.render().tlaBundle.root)
         #expect(selected.checking.properties == [.validTime])

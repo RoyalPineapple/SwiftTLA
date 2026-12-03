@@ -2,6 +2,7 @@ import Testing
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct ProjectedFairnessTests {
     @Test("generated checking requires progress in the declared record field")

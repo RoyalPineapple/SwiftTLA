@@ -3,6 +3,7 @@ import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct DictionaryConfigurationTests {
     @Test("dictionary bindings preserve typed configuration, generated state, and complete graphs")

@@ -4,6 +4,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct SetConfigurationTests {
     @Test("shared variable domains accept Swift sets in specification and algorithm scopes")

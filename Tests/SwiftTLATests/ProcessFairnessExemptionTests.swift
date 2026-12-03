@@ -4,6 +4,7 @@ import Foundation
 import SwiftTLAMacros
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct ProcessFairnessExemptionTests {
     @Test("an outstanding request can stutter forever unless its grant is weakly fair")

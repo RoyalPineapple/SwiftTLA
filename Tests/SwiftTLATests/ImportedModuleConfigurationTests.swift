@@ -4,6 +4,7 @@ import SwiftSyntax
 import SwiftTLAMacros
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct ImportedModuleConfigurationTests {
     @Test("sets retain contextual empty functions without admitting nonempty tuples")

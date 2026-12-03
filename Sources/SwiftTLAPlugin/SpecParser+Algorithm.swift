@@ -279,7 +279,7 @@ extension ParserSession {
         }
     }
 
-    static func inlineAlgorithmName(_ call: FunctionCallExprSyntax) -> String? {
+    package static func inlineAlgorithmName(_ call: FunctionCallExprSyntax) -> String? {
         guard let first = call.arguments.first, first.label == nil,
               let name = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
               !name.isEmpty, call.arguments.dropFirst().allSatisfy({ $0.label != nil }) else { return nil }

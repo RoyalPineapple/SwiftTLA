@@ -25,6 +25,7 @@ struct IncompleteCounterScenario: ModelValidationScenario {
     typealias Machine = ConfiguredCounter
     typealias Property = ConfiguredCounter.Property
     let original: ConfiguredCounter.ValidationScenario
+    var compilationIdentity: String { original.compilationIdentity }
     var name: String { original.name }
     var displayName: String { original.displayName }
     var checking: ModelChecks<Property> { original.checking }

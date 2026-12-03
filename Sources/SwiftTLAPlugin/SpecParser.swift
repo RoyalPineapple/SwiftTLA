@@ -6,7 +6,7 @@ import SwiftBasicFormat
 import Foundation
 
 
-final class ParserSession {
+package final class ParserSession {
     var locateArm: ((FunctionCallExprSyntax) -> Int?)?
     var effectBinding: String?
     var sourceModelTypeName: String?
@@ -350,7 +350,7 @@ final class ParserSession {
     var algorithmParseFailure: String?
     var algorithmSourceDiagnostic: SourceParseDiagnostic?
 
-    init(
+    package init(
         sourceTypes: SourceTypeMetadata = .init()
     ) {
         self.sourceTypes = sourceTypes
@@ -2120,7 +2120,7 @@ final class ParserSession {
         return nil
     }
 
-    func compilerGrammarName(in expression: ExprSyntax?) -> String? {
+    package func compilerGrammarName(in expression: ExprSyntax?) -> String? {
         let base = expression?.as(GenericSpecializationExprSyntax.self)?.expression ?? expression
         guard let base,
               let path = Self.sourceTypePath(base),
@@ -2491,7 +2491,7 @@ final class ParserSession {
         return .init(source: Syntax(generic), name: name, arguments: arguments)
     }
 
-    static func sourceTypePath(_ expression: ExprSyntax) -> [String]? {
+    package static func sourceTypePath(_ expression: ExprSyntax) -> [String]? {
         if let reference = expression.as(DeclReferenceExprSyntax.self) {
             return [reference.baseName.sourceIdentifierName]
         }

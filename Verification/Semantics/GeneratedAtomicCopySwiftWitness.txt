@@ -29,6 +29,7 @@ SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at:
 }
 @@ formalCall
 public func formalCall(for action: Action) throws -> FormalActionCall {
+
     switch action {
         case .copy: return FormalActionCall(name: "copy", arguments: [])
     }

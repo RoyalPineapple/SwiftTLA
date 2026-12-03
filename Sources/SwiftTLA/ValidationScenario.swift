@@ -89,6 +89,8 @@ public protocol ModelValidationScenario: Sendable {
     var formalPropertyNames: [Property: String] { get }
     var usesView: Bool { get }
     var selectedFairnessProfileName: String? { get }
+    var compilationIdentity: String { get }
+    func formalInteractions() throws -> [FormalPublicActionContract]
     func checkPublicActions() throws -> [PublicActionResult]
     /// Custom implementations must forward the supplied fairness scopes to native traversal.
     func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
@@ -157,6 +159,7 @@ extension ModelValidationScenario {
     public var checkingMode: ValidationCheckingMode { .exhaustive }
     public var usesView: Bool { false }
     public var selectedFairnessProfileName: String? { nil }
+    public func formalInteractions() throws -> [FormalPublicActionContract] { [] }
     public func checkPublicActions() throws -> [PublicActionResult] { [] }
     public var postconditionName: String? { nil }
     public var postconditionExpectation: ValidationExpectation? { nil }

@@ -1,4 +1,5 @@
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 @testable import SwiftTLA
 @testable import UpstreamParity
 import SwiftTLAMacros

@@ -1,5 +1,6 @@
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 func checkingRegisterDeclarationSpec() throws -> TLASpec {
     SpecParser.parseSpecClosure(named: "InitializedCheckingRegisters", try parseSpecTestClosure("""

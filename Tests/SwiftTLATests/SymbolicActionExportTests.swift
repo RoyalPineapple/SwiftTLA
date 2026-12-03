@@ -1,3 +1,5 @@
+import Foundation
+import UpstreamParity
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
@@ -5,6 +7,23 @@ import Testing
 @testable import SwiftTLANativeCompiler
 
 struct SymbolicActionExportTests {
+    @Test("The source compiler regenerates both configured Dijkstra exports")
+    func compilerRendersConfiguredPopulations() throws {
+        let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/UpstreamParity/Examples/dijkstra-mutex/DijkstraMutex.swift")
+        let compiled = try CompiledModel(source: String(contentsOf: source, encoding: .utf8), declarationNamed: "DijkstraMutexModel")
+        let scenarios = try DijkstraMutexModel.validationScenarios()
+        try #require(Set(scenarios.map(\.name)) == ["Safety4Processors", "Liveness3Processors"])
+        for scenario in scenarios {
+            let expected = try scenario.render()
+            let output = try compiled.render(validation: scenario.name)
+            #expect(output.tlaBundle.root == expected.tlaBundle.root)
+            #expect(output.tlaBundle.imports == expected.tlaBundle.imports)
+            #expect(output.tlaBundle.provenance == expected.tlaBundle.provenance)
+            #expect(output.actions == expected.actions)
+        }
+    }
+
     @Test("configured action domains export symbolic quantifiers and concrete invocation metadata")
     func exportsConfiguredDomain() throws {
         let reference = ParameterReference(name: "limit")

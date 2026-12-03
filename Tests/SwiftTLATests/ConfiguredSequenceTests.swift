@@ -2,6 +2,7 @@ import Testing
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct ConfiguredSequenceTests {
     @Test("Algorithm lexical aliases retain configured sequence expressions")

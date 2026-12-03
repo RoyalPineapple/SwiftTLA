@@ -9,105 +9,6 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftTLANativeCompiler
 
-// MARK: - Shared parsing and verification
-
-enum TLASpecVerifier {
-    static func parseAndVerify(_ declaration: some DeclGroupSyntax, armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> MacroCompilation {
-        try verifiedModel(declaration, armLocation: armLocation) { parsed in
-            (try parsed.compile(), ())
-        }.model
-    }
-
-    static func parseAndVerifyConditionalAssignments(_ declaration: some DeclGroupSyntax) throws
-        -> (model: MacroCompilation, evidence: (parsed: TLASpec, returned: TLASpec.AtomicBranchCompilation)) {
-        try verifiedModel(declaration, armLocation: nil) { parsed in
-            let returned = try parsed.compileRetainingAtomicBranchContinuations(checkingBodyBinderOrdinals: true)
-            return (returned.specification, (parsed: parsed, returned: returned))
-        }
-    }
-
-    private static func verifiedModel<Evidence>(_ declaration: some DeclGroupSyntax,
-        armLocation: ((FunctionCallExprSyntax) -> String?)?,
-        compile: (TLASpec) throws -> (CompiledSpecification, Evidence)) throws -> (model: MacroCompilation, evidence: Evidence) {
-        guard let declaration = declaration.as(StructDeclSyntax.self) else {
-            throw ModelMacroError.invalidHost
-        }
-        let typeName = declaration.name.text
-        let memberList = declaration.memberBlock.members
-
-        guard let source = try Self.findSpec(in: memberList, defaultName: typeName) else {
-            throw ModelMacroError.missingSpecification(typeName: typeName)
-        }
-
-        let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList)
-        let enumInfos = sourceMetadata.enums
-        let parser = ParserSession(sourceTypes: sourceMetadata)
-        parser.sourceModelTypeName = typeName
-        var branchLocations: [Int: String] = [:]
-        if let armLocation {
-            parser.locateArm = { arm in
-                guard let location = armLocation(arm) else { return nil }
-                let offset = arm.positionAfterSkippingLeadingTrivia.utf8Offset
-                branchLocations[offset] = location
-                return offset
-            }
-        }
-        parser.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
-        var parsed = parser.parseSpecClosure(named: source.name, source.closure)
-        parsed.observesTransitionEffects = source.effects != nil
-        let procedureLoopSources = SequentialControlEvidence.captureProcedureLoops(source: parsed) {
-            parser.actionDeclarationOffset(for: "actions.\($0)")
-        }
-        do {
-            let (compilation, evidence) = try compile(parsed)
-            try OrderedIntSourceSyntaxCheck.verify(source.closure, parsed: parsed, enums: enumInfos,
-                sourceTypes: sourceMetadata)
-            if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
-                throw ModelMacroError.emptyState
-            }
-            let directCopySource = parsed.sourceAlgorithms.count == 1
-                ? parsed.sourceAlgorithms.first?.model.directScalarCopyInput : nil
-            let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
-            let stackSeedSource = OrderedIntStackSeedSource.check(source.closure, program: program)
-            let model = try MacroCompilation(
-                typeName: typeName, program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
-                authoredActionNames: parser.authoredActionNames,
-                isParameterlessRefinementTarget: ModelMacro.isParameterlessRefinementTarget(declaration),
-                branchLocations: branchLocations,
-                effectsType: source.effects, directCopySource: directCopySource,
-                directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
-                stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources
-            )
-            return (model, evidence)
-        } catch let diagnostic as CompilationDiagnostic {
-            var located = diagnostic
-            located.sourceOffset = located.sourceOffset
-                ?? parser.stateDeclarationOffset(for: located.path)
-                ?? parser.actionDeclarationOffset(for: located.path)
-                ?? parser.processDomainOffset(for: located.path)
-                ?? parser.propertyDeclarationOffset(for: located.path)
-                ?? parser.formalDependencyOffset(for: located.path)
-                ?? parser.symmetryDeclarationOffset(for: located.path)
-            throw located
-        }
-    }
-
-    // MARK: - Helpers
-
-    static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws -> (name: String, closure: ClosureExprSyntax, effects: String?)? {
-        do {
-            return try ModelSpecificationSyntax.find(in: members, defaultName: defaultName)
-        } catch {
-            switch error {
-            case .multipleEffectDeclarations: throw ModelMacroError.multipleEffectDeclarations
-            case .nonLiteralSpecification: throw ModelMacroError.nonLiteralSpecification
-            case .dynamicModuleName: throw ModelMacroError.dynamicModuleName
-            }
-        }
-    }
-
-}
-
 // MARK: - Macros
 
 private final class AssumedRecordTypeUse: SyntaxVisitor {
@@ -225,7 +126,9 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro {
     }
 
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
-        guard diagnoseStoredInstanceState(in: declaration, context: context) == false else {
+        if let binding = TLASpecVerifier.storedInstanceBinding(in: declaration) {
+            context.diagnose(Diagnostic(node: Syntax(binding.pattern),
+                message: ModelDiagnostic("model-instance-stored-state", message: TLASpecVerifier.storedInstanceMessage)))
             return []
         }
         do {
@@ -324,34 +227,6 @@ private struct ModelDiagnostic: DiagnosticMessage {
     init(_ id: String, message: String) {
         self.message = message
         diagnosticID = MessageID(domain: "SwiftTLA", id: id)
-    }
-}
-
-private func diagnoseStoredInstanceState(
-    in declaration: some DeclGroupSyntax,
-    context: some MacroExpansionContext
-) -> Bool {
-    for member in declaration.memberBlock.members {
-        guard let variable = member.decl.as(VariableDeclSyntax.self),
-              !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
-              let binding = variable.bindings.first(where: isInstanceStoredBinding) else {
-            continue
-        }
-        context.diagnose(Diagnostic(
-            node: Syntax(binding.pattern),
-            message: ModelDiagnostic("model-instance-stored-state", message:
-                "@TLAModel models cannot declare instance stored properties; model state belongs in the static specification")
-        ))
-        return true
-    }
-    return false
-}
-
-private func isInstanceStoredBinding(_ binding: PatternBindingSyntax) -> Bool {
-    guard let accessorBlock = binding.accessorBlock else { return true }
-    guard case .accessors(let accessors) = accessorBlock.accessors else { return false }
-    return accessors.contains { accessor in
-        accessor.accessorSpecifier.text == "willSet" || accessor.accessorSpecifier.text == "didSet"
     }
 }
 

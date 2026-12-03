@@ -3,6 +3,7 @@ import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct ParameterizedAtomicStepTests {
     @Test("literal action domains retain empty-set types and discard duplicate set members", arguments: [

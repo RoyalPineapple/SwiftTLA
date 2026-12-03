@@ -1,32 +1,32 @@
 import Foundation
 import SwiftTLA
+import SwiftTLANativeCompiler
 
 private struct AssumptionModelRegistration: Sendable {
     let id: String
+    let file: String
+    let declaration: String
     let scenarios: @Sendable () throws -> [any AssumptionValidationScenario]
 }
 
 private let assumptionModels: [AssumptionModelRegistration] = [
-    .init(id: "block-dag-test", scenarios: { try BlockDAGAssumptions.validationScenarios() }),
-    .init(id: "reachability-assumptions", scenarios: {
-        try ReachabilityAssumptions.validationScenarios().map { $0 as any AssumptionValidationScenario }
-    }),
-    .init(id: "car-talk-puzzle", scenarios: {
-        try CarTalkPuzzleModel.validationScenarios().map { $0 as any AssumptionValidationScenario }
-    }),
-    .init(id: "print-values", scenarios: {
-        try PrintValuesModel.validationScenarios().map { $0 as any AssumptionValidationScenario }
-    }),
-    .init(id: "simple-math", scenarios: {
-        try SimpleMathModel.validationScenarios().map { $0 as any AssumptionValidationScenario }
-    }),
-    .init(id: "sums-even", scenarios: {
-        try SumsEvenModel.validationScenarios().map { $0 as any AssumptionValidationScenario }
-    }),
-    .init(id: "stones", scenarios: {
-        try StonesModel.validationScenarios().map { $0 as any AssumptionValidationScenario }
-    })
+    .init(id: "block-dag-test", file: "Examples/dag-consensus/BlockDAGAssumptions.swift", declaration: "BlockDAGAssumptions", scenarios: { try BlockDAGAssumptions.validationScenarios() }),
+    .init(id: "reachability-assumptions", file: "Examples/MisraReachability/ReachabilityAssumptions.swift", declaration: "ReachabilityAssumptions", scenarios: { try ReachabilityAssumptions.validationScenarios() }),
+    .init(id: "car-talk-puzzle", file: "Examples/CarTalkPuzzle/CarTalkPuzzle.swift", declaration: "CarTalkPuzzleModel", scenarios: { try CarTalkPuzzleModel.validationScenarios() }),
+    .init(id: "print-values", file: "Examples/SpecifyingSystems/AsynchronousInterface/PrintValues.swift", declaration: "PrintValuesModel", scenarios: { try PrintValuesModel.validationScenarios() }),
+    .init(id: "simple-math", file: "Examples/SpecifyingSystems/SimpleMath/SimpleMath.swift", declaration: "SimpleMathModel", scenarios: { try SimpleMathModel.validationScenarios() }),
+    .init(id: "sums-even", file: "Examples/sums_even/SumsEven.swift", declaration: "SumsEvenModel", scenarios: { try SumsEvenModel.validationScenarios() }),
+    .init(id: "stones", file: "Examples/Stones/Stones.swift", declaration: "StonesModel", scenarios: { try StonesModel.validationScenarios() })
 ]
+
+func renderCorpusAssumptions(model id: String, validation name: String, root: URL) throws -> RenderedSpecification {
+    guard let registration = assumptionModels.first(where: { $0.id == id }) else {
+        throw EvidenceFormatError.invalidField(record: id, field: "assumption model source")
+    }
+    let directory = root.appendingPathComponent("Sources/UpstreamParity")
+    let model = try CompiledModel(contentsOf: directory.appendingPathComponent(registration.file), declarationNamed: registration.declaration)
+    return try model.render(validation: name)
+}
 
 func hasAssumptionValidationRegistration(_ id: String) -> Bool {
     assumptionModels.contains { $0.id == id }

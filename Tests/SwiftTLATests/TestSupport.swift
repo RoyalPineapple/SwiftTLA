@@ -49,7 +49,7 @@ func runExternalConsumer(_ product: String) throws -> (status: Int32, output: St
 private final class ExternalConsumerBundleAnchor: NSObject {}
 #endif
 
-func runExternalGeneratedConsumer(_ source: String) throws -> (status: Int32, output: String) {
+func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = false) throws -> (status: Int32, output: String) {
     try withSerializedExternalPackageBuild {
         let fm = FileManager.default
         #if os(macOS)
@@ -102,10 +102,15 @@ func runExternalGeneratedConsumer(_ source: String) throws -> (status: Int32, ou
         let linkInputs = swiftLinkInputs
         let linkerFlags: [String] = []
         #endif
+        // SwiftPM derives the package-access identifier from the checkout identity.
+        if packageInternal {
+            let name = packageRoot().lastPathComponent.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "_" }
+            driver += ["-package-name", String(name)]
+        }
         let build = try runExternalConsumerProcess(driver + [
             "-parse-as-library", "-swift-version", "5",
             "-warnings-as-errors", "-enable-experimental-feature", "StrictConcurrency",
-            "-package-name", "swifttla", "-module-name", "GeneratedConsumer", "-I", modules.path,
+            "-module-name", "GeneratedConsumer", "-I", modules.path,
             "-load-plugin-executable", plugin.path + "#SwiftTLAPlugin", "-o", executable.path, input.path,
         ] + linkInputs.map(\.path) + linkerFlags)
         guard build.status == 0 else { return build }
