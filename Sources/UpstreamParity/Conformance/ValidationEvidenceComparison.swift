@@ -31,10 +31,10 @@ package enum ValidationEvidenceComparison {
 
     private static func measured<Result>(_ phase: String, _ body: () throws -> Result) rethrows -> Result {
         let started = DispatchTime.now().uptimeNanoseconds
-        fputs("comparison phase \(phase): started\n", stderr)
+        FileHandle.standardError.write(Data("comparison phase \(phase): started\n".utf8))
         defer {
             let elapsed = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
-            fputs("comparison phase \(phase): \(elapsed) s\n", stderr)
+            FileHandle.standardError.write(Data("comparison phase \(phase): \(elapsed) s\n".utf8))
         }
         return try body()
     }

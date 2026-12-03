@@ -267,12 +267,12 @@ func runUpstream(arguments: [String]) -> Never {
                 }
             } catch {
                 failures += 1
-                fputs("upstream \(declaration.id): \(error)\n", stderr)
+                writeDiagnostic("upstream \(declaration.id): \(error)\n")
             }
         }
         exit(failures == 0 ? 0 : 2)
     } catch {
-        fputs("upstream: \(error)\n", stderr)
+        writeDiagnostic("upstream: \(error)\n")
         exit(2)
     }
 }

@@ -110,7 +110,7 @@ func runOracle(arguments: [String]) -> Never {
                 print("oracle \(id): \(summary)")
             } catch {
                 failures += 1
-                fputs("oracle \(id): \(error)\n", stderr)
+                writeDiagnostic("oracle \(id): \(error)\n")
             }
         }
         for (id, scenario) in selectedAssumptions {
@@ -122,12 +122,12 @@ func runOracle(arguments: [String]) -> Never {
                 print("oracle \(id): assumption \(report.verdict)")
             } catch {
                 failures += 1
-                fputs("oracle \(id): \(error)\n", stderr)
+                writeDiagnostic("oracle \(id): \(error)\n")
             }
         }
         exit(failures == 0 ? 0 : 2)
     } catch {
-        fputs("oracle: \(error)\n", stderr)
+        writeDiagnostic("oracle: \(error)\n")
         exit(2)
     }
 }

@@ -6,7 +6,7 @@ let args = Array(CommandLine.arguments.dropFirst())
 switch args.first {
 case "reference":
     do { try runReference(arguments: Array(args.dropFirst())); exit(0) }
-    catch { fputs("reference: \(error)\n", stderr); exit(2) }
+    catch { writeDiagnostic("reference: \(error)\n"); exit(2) }
 case "native": runNative(arguments: Array(args.dropFirst()))
 case "oracle": runOracle(arguments: Array(args.dropFirst()))
 case "compare": runCompare(arguments: Array(args.dropFirst()))
@@ -14,7 +14,7 @@ case "upstream": runUpstream(arguments: Array(args.dropFirst()))
 case "temporal-symmetry": runTemporalSymmetry(arguments: Array(args.dropFirst()))
 case "initial-failure": runInitialFailure(arguments: Array(args.dropFirst()))
 default:
-    fputs("""
+    writeDiagnostic("""
     Usage: tlc-validate <command>
       reference capture|compare --case <id> --module <root.tla> --config <model.cfg> --output <new-directory> [--native <directory>] [Importer=path/to/Import.tla ...]
       native list | run --case <id-or-all> --output <directory> --maximum-states <positive-integer>
@@ -29,7 +29,7 @@ default:
       initial-failure prepare --authored-source <swift-file> --native-source <swift-file> --output <directory>
       initial-failure prepare-arithmetic --authored-source <swift-file> --native-source <swift-file> --output <directory>
       initial-failure prepare-conditional --authored-source <swift-file> --native-source <swift-file> --proof <tla-file> --operations <swift-file> --checking <swift-file> --output <directory>
-    """, stderr)
+    """)
     exit(1)
 }
 
@@ -94,7 +94,7 @@ private func runTemporalSymmetry(arguments: [String]) -> Never {
 }
 
 private func failTemporalSymmetry(_ error: Error) -> Never {
-    fputs("temporal-symmetry: \(error)\n", stderr)
+    writeDiagnostic("temporal-symmetry: \(error)\n")
     exit(2)
 }
 
@@ -104,7 +104,7 @@ private func runInitialFailure(arguments: [String]) -> Never {
           arguments[1] == "--authored-source", !arguments[2].isEmpty,
           arguments[3] == "--native-source", !arguments[4].isEmpty,
           arguments[5] == "--output", !arguments[6].isEmpty else {
-        fputs("initial-failure: expected prepare --authored-source <swift-file> --native-source <swift-file> --output <directory>\n", stderr)
+        writeDiagnostic("initial-failure: expected prepare --authored-source <swift-file> --native-source <swift-file> --output <directory>\n")
         exit(2)
     }
     do {
@@ -129,7 +129,7 @@ private func runInitialFailure(arguments: [String]) -> Never {
         print("initial-failure: \(report.result), site \(report.site), no graph")
         exit(0)
     } catch {
-        fputs("initial-failure: \(error)\n", stderr)
+        writeDiagnostic("initial-failure: \(error)\n")
         exit(2)
     }
 }
@@ -138,7 +138,7 @@ private func runConditionalPreparation(arguments: [String]) -> Never {
     guard arguments.count == 13, arguments[1] == "--authored-source", arguments[3] == "--native-source",
           arguments[5] == "--proof", arguments[7] == "--operations", arguments[9] == "--checking",
           arguments[11] == "--output", [2, 4, 6, 8, 10, 12].allSatisfy({ !arguments[$0].isEmpty }) else {
-        fputs("initial-failure: expected prepare-conditional --authored-source <swift-file> --native-source <swift-file> --proof <tla-file> --operations <swift-file> --checking <swift-file> --output <directory>\n", stderr)
+        writeDiagnostic("initial-failure: expected prepare-conditional --authored-source <swift-file> --native-source <swift-file> --proof <tla-file> --operations <swift-file> --checking <swift-file> --output <directory>\n")
         exit(2)
     }
     do {
@@ -156,7 +156,7 @@ private func runConditionalPreparation(arguments: [String]) -> Never {
         print("conditional: prepared actual native routing")
         exit(0)
     } catch {
-        fputs("conditional: \(error)\n", stderr)
+        writeDiagnostic("conditional: \(error)\n")
         exit(2)
     }
 }

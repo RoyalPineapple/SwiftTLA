@@ -1,6 +1,10 @@
 import Foundation
 import UpstreamParity
 
+func writeDiagnostic(_ message: String) {
+    FileHandle.standardError.write(Data(message.utf8))
+}
+
 enum ValidationCLIError: Error, CustomStringConvertible {
     case missingEnvironment(String)
     case missingFile(String)

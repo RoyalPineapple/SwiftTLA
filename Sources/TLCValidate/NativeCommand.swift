@@ -98,7 +98,7 @@ func runNative(arguments: [String]) -> Never {
                 print("native \(id): \(summary)")
             } catch {
                 failures += 1
-                fputs("native \(id): \(error)\n", stderr)
+                writeDiagnostic("native \(id): \(error)\n")
             }
         }
         for (id, scenario) in selectedAssumptions {
@@ -108,12 +108,12 @@ func runNative(arguments: [String]) -> Never {
                 print("native \(id): assumption \(report.verdict)")
             } catch {
                 failures += 1
-                fputs("native \(id): \(error)\n", stderr)
+                writeDiagnostic("native \(id): \(error)\n")
             }
         }
         exit(failures == 0 ? 0 : 2)
     } catch {
-        fputs("native: \(error)\n", stderr)
+        writeDiagnostic("native: \(error)\n")
         exit(2)
     }
 }

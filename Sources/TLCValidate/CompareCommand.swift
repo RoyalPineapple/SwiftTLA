@@ -69,7 +69,7 @@ func runCompare(arguments: [String]) -> Never {
                 if result.result != "exact" { failures += 1 }
             } catch {
                 failures += 1
-                fputs("compare \(id): \(error)\n", stderr)
+                writeDiagnostic("compare \(id): \(error)\n")
             }
         }
         for (id, _) in selectedAssumptions {
@@ -82,12 +82,12 @@ func runCompare(arguments: [String]) -> Never {
                 if result.result != "exact" { failures += 1 }
             } catch {
                 failures += 1
-                fputs("compare \(id): \(error)\n", stderr)
+                writeDiagnostic("compare \(id): \(error)\n")
             }
         }
         exit(failures == 0 ? 0 : 2)
     } catch {
-        fputs("compare: \(error)\n", stderr)
+        writeDiagnostic("compare: \(error)\n")
         exit(2)
     }
 }
