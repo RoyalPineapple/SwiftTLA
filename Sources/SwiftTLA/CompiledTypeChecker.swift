@@ -164,6 +164,7 @@ private enum ExpressionCheckTask {
     case call(CompiledExpression, CompiledFormalOperator, [CompiledFormalCallArgument], expected: CompiledValueType)
     case enterCall(CompiledExpression, CompiledFormalOperator, [CompiledFormalCallArgument], expected: CompiledValueType)
     case finishOperator(OperatorBodyCheck)
+    case completeOperator(OperatorBodyCheck, body: CompiledExpression, result: CompiledValueType)
     case leaveCall(PendingCallCheck)
     case refineCallCaptures(CompiledFormalOperator, CheckedCallResult)
     case refineCapture(BinderID, original: CompiledValueType, refined: CompiledValueType)
@@ -1814,10 +1815,15 @@ package struct CompiledTypeChecker: Sendable {
                         pending.append(contentsOf: [.finishOperator(operation), .check(operation.body, expected: inferred)])
                         continue
                     }
-                    let domainGuard: CompiledExpression?
+                    pending.append(.completeOperator(operation, body: body, result: result))
                     if let domain = operation.domain, let parameter = operation.parameters.first {
-                        domainGuard = try checkOperand(.init(operation: .in, children: [.boundValue(parameter), domain]), expected: .bool)
-                    } else { domainGuard = nil }
+                        pending.append(contentsOf: [
+                            .discard,
+                            .check(.init(operation: .in, children: [.boundValue(parameter), domain]), expected: .bool)
+                        ])
+                    }
+                case .completeOperator(let operation, let body, let result):
+                    let domainGuard = operation.domain != nil && !operation.parameters.isEmpty ? completed : nil
                     activeOperators.remove(operation.specialization)
                     checkedCalls.append(.init(specialization: operation.specialization, parameters: operation.parameters,
                         implementation: .checked(body: body, domainGuard: domainGuard), result: result, bindings: bindings, boundOperators: boundOperators,
