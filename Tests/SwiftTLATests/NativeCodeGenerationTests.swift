@@ -1080,6 +1080,57 @@ struct NativeCodeGenerationTests {
         print("native-code-generation model=counter declarations=\(members.count) sourceBytes=\(generated.utf8.count)")
     }
 
+    @Test("Structural snapshot equality compares both public state operands")
+    func structuralSnapshotEqualityComparesBothOperands() throws {
+        let source = Parser.parse(source: """
+        struct SnapshotOperands {
+            struct Packet: Hashable, Sendable {
+                let count: Int
+            }
+
+            enum Step: String, CaseIterable { case advance }
+
+            static var spec: TLASpec {
+                #spec("SnapshotOperands") { scope in
+                    let count = scope.sharedVar(initial: 0)
+                    let algorithm = Algorithm(label: "SnapshotOperands") {
+                        Each(Set<Int>([0]), scoped: { _, process in
+                            let packet = process.localVar(initial: Packet(count: 0))
+                            Do(Step.advance) {
+                                Assign(packet, to: Packet.expression(count: 1))
+                                Assign(count, to: packet.count)
+                                Stop()
+                            }
+                        })
+                    }
+                    algorithm
+                }
+            }
+        }
+        """)
+        let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let model = try TLASpecVerifier.parseAndVerify(declaration)
+        var emitter = NativeSwiftEmitter(model: model)
+        let members = try emitter.machineMembers()
+        let snapshot = try #require(members.first { $0.as(StructDeclSyntax.self)?.name.text == "Snapshot" })
+        let hidden = try model.program.layout.variables.filter { emitter.stateMemberNames[$0.id] == nil }
+            .map { (name: emitter.variable($0.id), type: try emitter.swiftType(model.program.variableTypes[$0.id]!)) }
+        try verifyGeneratedSnapshotOutput(snapshot, hiddenFields: hidden, structuralIdentity: true)
+
+        let comparison = "lhs.state == rhs.state"
+        let original = snapshot.description
+        try #require(original.components(separatedBy: comparison).count == 2)
+        let corrupted = original.replacingOccurrences(of: comparison, with: "lhs.state == lhs.state")
+        Attachment.record(Array(original.utf8), named: "SnapshotOriginal.swift")
+        Attachment.record(Array(corrupted.utf8), named: "SnapshotSameOperand.swift")
+        let damage = Parser.parse(source: corrupted)
+        try #require(!damage.hasError)
+        let changedSnapshot = try #require(damage.statements.first?.item.as(DeclSyntax.self))
+        #expect(throws: CompilationDiagnostic.self) {
+            try verifyGeneratedSnapshotOutput(changedSnapshot, hiddenFields: hidden, structuralIdentity: true)
+        }
+    }
+
     @Test("Generated snapshots retain every hidden control field")
     func emittedSnapshotRetainsHiddenState() throws {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

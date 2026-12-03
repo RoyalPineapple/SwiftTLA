@@ -2158,8 +2158,12 @@ func verifyGeneratedSnapshotOutput(
             signature.body = nil
             return signature.tokens(viewMode: .sourceAccurate).map(\.text)
         }
+        let stateCheck = methods.first?.body?.statements
+            .first { !$0.item.is(FunctionDeclSyntax.self) }
+        let stateCheckTokens = stateCheck?.tokens(viewMode: .sourceAccurate).map(\.text)
         if methods.count == 2, expectedMethods.count == 2, methods.allSatisfy({ !$0.hasError }),
-           Array(headers.prefix(2)) == Array(headers.suffix(2)) {
+           Array(headers.prefix(2)) == Array(headers.suffix(2)),
+           stateCheckTokens == ["guard", "lhs", ".", "state", "==", "rhs", ".", "state", "else", "{", "return", "false", "}"] {
             snapshot.memberBlock.members = snapshot.memberBlock.members.filter {
                 !$0.decl.is(FunctionDeclSyntax.self)
             }
