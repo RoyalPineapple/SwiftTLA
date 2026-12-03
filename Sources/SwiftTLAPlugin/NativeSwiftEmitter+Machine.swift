@@ -1062,10 +1062,15 @@ extension NativeSwiftEmitter {
                     required = ["if SwiftTLA._nativeIntInitialMatches(_selectedInitial?.\(field), \(name)) {"]
                 } else if containsSourceNominal(type) {
                     let order = "_initialValueOrder\(initialization.variable.ordinal)"
-                    required = [
-                        "let \(order) = { (lhs: \(try swiftType(type)), rhs: \(try swiftType(type))) -> \(nativeBoolType) in",
-                        "if _selectedInitial == nil || !(\(order)(_selectedInitial!.\(field), \(name)) || \(order)(\(name), _selectedInitial!.\(field))) {",
-                    ]
+                    let selection = "if _selectedInitial == nil || !(\(order)(_selectedInitial!.\(field), \(name)) || \(order)(\(name), _selectedInitial!.\(field))) {"
+                    if let reference = sharedComparator(type, type) {
+                        required = ["let \(order) = \(reference)\n\(selection)"]
+                    } else {
+                        required = [
+                            "let \(order) = { (lhs: \(try swiftType(type)), rhs: \(try swiftType(type))) -> \(nativeBoolType) in",
+                            selection,
+                        ]
+                    }
                 } else {
                     required = ["if _selectedInitial == nil || _selectedInitial!.\(field) == \(name) {"]
                 }

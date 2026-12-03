@@ -53,6 +53,10 @@ struct NativeSwiftEmitter {
         return "\(model.typeName).\(name)"
     }
 
+    func sharedComparator(_ left: CompiledValueType, _ right: CompiledValueType) -> String? {
+        shared.comparators[ComparedTypes(left: left, right: right)].map { "\(model.typeName).\($0)" }
+    }
+
     func crossOrdering(_ left: CompiledValueType, _ right: CompiledValueType) throws -> String {
         if left.recordFields == nil, right.recordFields == nil,
            left.unionAlternatives == nil, right.unionAlternatives == nil,
@@ -60,7 +64,7 @@ struct NativeSwiftEmitter {
             return try crossOrderingBody(left, right)
         }
         let pair = ComparedTypes(left: left, right: right)
-        if let name = shared.comparators[pair] { return "\(model.typeName).\(name)" }
+        if let reference = sharedComparator(left, right) { return reference }
         let order = try crossOrderingBody(left, right)
         let name = "_nativePrecedes\(shared.comparators.count)"
         shared.comparators[pair] = name
