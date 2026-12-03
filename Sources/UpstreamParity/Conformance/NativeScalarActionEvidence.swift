@@ -464,6 +464,41 @@ package func nativePublicSendBinding(_ source: String, operations: String, check
     let singleton = try checked(outcome.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
         $0.name.text == "selected"
     })
+    let checkingDeclarations = try parse(checking)
+    let context = try checked(checkingDeclarations.compactMap { $0.as(StructDeclSyntax.self) }.filter {
+        $0.name.text == "CheckingContext"
+    })
+    let members = context.memberBlock.members.map(\.decl)
+    let properties = members.compactMap { $0.as(VariableDeclSyntax.self) }
+    for (name, spelling) in [
+        ("branchYields", "private var branchYields: [NativeBranchYield]?"),
+        ("_recordsBranchYields", """
+            @_documentation(visibility: internal)
+            public var _recordsBranchYields: Bool { branchYields != nil }
+            """),
+    ] {
+        let property = try checked(properties.filter { declaration in
+            declaration.bindings.contains { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name }
+        })
+        guard sameWords(syntaxWords(property), spelling) else {
+            throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+        }
+    }
+    try require("startRecordingBranchYields", """
+        public mutating func startRecordingBranchYields() { branchYields = [] }
+        """, in: members)
+    try require("_appendBranchYields", """
+        @_documentation(visibility: internal)
+        public mutating func _appendBranchYields(_ yields: [NativeBranchYield]) {
+            branchYields?.append(contentsOf: yields)
+        }
+        """, in: members)
+    try require("finishRecordingBranchYields", """
+        public mutating func finishRecordingBranchYields() -> [NativeBranchYield] {
+            defer { branchYields = nil }
+            return branchYields ?? []
+        }
+        """, in: members)
     try require("_recordNativeOrderedIntAssignmentFailure", """
         @_documentation(visibility: internal)
         public func _recordNativeOrderedIntAssignmentFailure<Registers>(
@@ -475,7 +510,7 @@ package func nativePublicSendBinding(_ source: String, operations: String, check
             context?.record(.addition(.init(actionOrdinal: actionOrdinal, assignmentOrdinal: assignmentOrdinal,
                                             preceding: preceding(), reason: reason)))
         }
-        """, in: parse(checking))
+        """, in: checkingDeclarations)
 
     return try nativePublicSendFlow(declarations, state: state, singleton: singleton, module: module, binding: binding)
 }

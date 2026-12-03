@@ -248,7 +248,9 @@ private struct ReachableInvariantFailure {
         var context = CheckingContext(registers: try duplicate.initialCheckingRegisters())
         context.startRecordingBranchYields()
         let checked = try duplicate.successors(checking: &context)
-        #expect(context.finishRecordingBranchYields() == [.init(arm: nil, retained: true), .init(arm: nil, retained: false)])
+        _ = try duplicate.successors(checking: &context)
+        let invocation = [NativeBranchYield(arm: nil, retained: true), .init(arm: nil, retained: false)]
+        #expect(context.finishRecordingBranchYields() == invocation + invocation)
         try #require(checked.count == 1)
         let selected = try #require(checked.first)
         try duplicate.send(.advance)
@@ -283,14 +285,20 @@ private struct ReachableInvariantFailure {
         let support = packageRoot().appendingPathComponent("Sources/SwiftTLA")
         let operations = try String(contentsOf: support.appendingPathComponent("NativeMachineOperations.swift"), encoding: .utf8)
         let checking = try String(contentsOf: support.appendingPathComponent("CheckingContext.swift"), encoding: .utf8)
-        func binding(_ declarations: [DeclSyntax]) throws -> Data {
+        func binding(_ declarations: [DeclSyntax], contextSource: String) throws -> Data {
             try nativePublicSendBinding(declarations.map(\.description).joined(separator: "\n"),
-                operations: operations, checking: checking,
+                operations: operations, checking: contextSource,
                 module: "SwiftTLADuplicateSendBinding", binding: "CatalogSendBinding")
         }
 
-        let actual = try binding(members)
+        let actual = try binding(members, contextSource: checking)
         Attachment.record(Array(actual), named: "DuplicateSendBinding.tla")
+        let append = "branchYields?.append(contentsOf: yields)"
+        try #require(checking.components(separatedBy: append).count == 2)
+        let lostPrefix = checking.replacingOccurrences(of: append, with: "if branchYields != nil { branchYields = yields }")
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            try binding(members, contextSource: lostPrefix)
+        }
         let wrapper = members[wrapperIndex].description
         let stored = "emitted.append(candidate)"
         try #require(wrapper.components(separatedBy: stored).count == 2)
@@ -298,7 +306,7 @@ private struct ReachableInvariantFailure {
         var amended = members
         amended[wrapperIndex] = try #require(Parser.parse(source: corrupted).statements.first?.item.as(DeclSyntax.self))
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try binding(amended)
+            try binding(amended, contextSource: checking)
         }
     }
 
