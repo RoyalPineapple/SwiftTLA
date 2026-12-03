@@ -67,7 +67,6 @@ private let upstreamModelRegistrations: [ModelRegistration] = [
     .init(id: "boulanger", scenarios: { try BoulangerModel.validationScenarios() }),
     .init(id: "multicar-elevator", scenarios: { try MultiCarElevator.validationScenarios() }),
     .init(id: "tlcmc-graph-1", scenarios: { try TLCMCModel.validationScenarios() }),
-    .init(id: "voteproof", scenarios: { try VoteProofModel.validationScenarios() }),
     .init(id: "kvsnap", scenarios: { try KVsnapModel.validationScenarios() }),
     .init(id: "string-literals", scenarios: { try StringLiteralModel.validationScenarios() }),
     .init(id: "action-references", scenarios: { try ActionReferencesModel.validationScenarios() }),

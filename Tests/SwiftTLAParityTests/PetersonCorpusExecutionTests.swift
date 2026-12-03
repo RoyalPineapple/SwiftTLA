@@ -25,7 +25,7 @@ struct PetersonCorpusExecutionTests {
         let safety = try #require(scenarios.first { $0.name == "safety" })
         #expect(safety.checking.properties == [.TypeOK, .Inv])
         let native = try published.explore(maximumStates: 1_000)
-        #expect(native.transitions.count == Example.petersonTwoProcess.expectedDistinct)
+        #expect(native.transitions.count == 42)
         let generated = native.initialStates.count + native.transitions.values.reduce(0) { $0 + $1.count }
         #expect(generated == 77)
         #expect(try native.transitions.keys.map { try native.trace(to: $0).count }.max() == 11)

@@ -12,7 +12,6 @@ package enum CanonicalCorpus {
         BakeryModel.corpusEntry,
         BoulangerModel.corpusEntry,
         KVsnapModel.corpusEntry,
-        TLCMCModel.corpusEntry,
-        VoteProofModel.corpusEntry
+        TLCMCModel.corpusEntry
     ]
 }

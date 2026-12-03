@@ -63,8 +63,11 @@ def main():
     with (pkg/'Package.swift').open('a') as manifest_file:
         manifest_file.write('// Production inputs ' + production_digest + '\n')
     for src, target in [(here/'Models.swift','BenchModels/Models.swift'),(here/'Client.swift','Client/main.swift'),
-                        *((repo/f'Sources/UpstreamParity/Examples/{item}.swift',f'BenchModels/{item}.swift')
-                          for item in ['BoundedFIFO','CoffeeCan','NanoBlockchain']),
+                        *((repo/path, f'BenchModels/{Path(path).name}') for path in [
+                            'Sources/UpstreamParity/Examples/SpecifyingSystems/FIFO/BoundedFIFO.swift',
+                            'Sources/UpstreamParity/Examples/CoffeeCan/CoffeeCan.swift',
+                            'Sources/UpstreamParity/Examples/NanoBlockchain/NanoBlockchain.swift',
+                        ]),
                         (repo/'Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift','BenchModels/ConfiguredCounter.swift')]:
         copy(src,pkg/'Sources'/target)
         sources[str(src.relative_to(repo)) if src.is_relative_to(repo) else str(src)] = sha(src)

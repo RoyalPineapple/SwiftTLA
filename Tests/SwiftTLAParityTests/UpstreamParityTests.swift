@@ -20,7 +20,7 @@ struct UpstreamParityTests {
 
     @Test("HourClock TLA+ module is TLC-shaped")
     func hourClockTLA() throws {
-        let tla = try Example.hourClock.spec.compile().render().tlaBundle.tla
+        let tla = try HourClockModel.spec.compile().render().tlaBundle.tla
         #expect(tla.contains("MODULE HourClock"))
         #expect(tla.contains("hr \\in"))
         #expect(tla.contains("HCnxt"))
@@ -289,7 +289,7 @@ struct UpstreamParityTests {
         #expect(published.safetyViolations.isEmpty)
         #expect(published.temporalResults[.Success]?.status == .satisfied)
         let graph = try ReachabilityGraph(initialMachines: scenario.initialMachines(), maximumStates: 100)
-        #expect(graph.transitions.count == Example.consensus.expectedDistinct)
+        #expect(graph.transitions.count == 4)
         #expect(graph.safetyViolations.count == 3)
         #expect(graph.safetyViolations.values.allSatisfy { $0 == [.deadlock] })
         #expect(graph.temporalResults[.Success]?.status == .satisfied)
@@ -299,9 +299,9 @@ struct UpstreamParityTests {
     func reachableBoundedPort() throws {
         let graph = try ReachabilityGraph(
             initialMachines: ReachableModel.initialMachines(configuration: .init(nodes: [.n1, .n2, .n3, .n4], start: .n1)),
-            maximumStates: Example.reachable.maximumStateLimit
+            maximumStates: 50_000
         )
-        #expect(graph.transitions.count == Example.reachable.expectedDistinct)
+        #expect(graph.transitions.count == 8)
         #expect(graph.safetyViolations.isEmpty)
     }
 
@@ -310,9 +310,9 @@ struct UpstreamParityTests {
         let scenario = try #require(ParallelReachableModel.validationScenarios().first)
         let graph = try ReachabilityGraph(
             initialMachines: scenario.initialMachines(),
-            maximumStates: Example.parallelReachable.maximumStateLimit
+            maximumStates: 50_000
         )
-        #expect(graph.transitions.count == Example.parallelReachable.expectedDistinct)
+        #expect(graph.transitions.count == 393)
         #expect(graph.safetyViolations.isEmpty)
     }
 

@@ -545,7 +545,7 @@ Algorithm("worker") { scope in
 The predicate describes every reached state. Its Swift scope determines which
 names it can use. A validation inside `Each` still configures the whole model.
 
-In [Dijkstra mutex](../Sources/UpstreamParity/Examples/DijkstraMutex.swift),
+In [Dijkstra mutex](../Sources/UpstreamParity/Examples/dijkstra-mutex/DijkstraMutex.swift),
 `MutualExclusion` is a complete invariant bound inside `Algorithm`.
 Inside `Each(Proc, fairness: .weak)`, `DeadlockFreedom` can use the current
 process. Both names are in scope for the following validations:
