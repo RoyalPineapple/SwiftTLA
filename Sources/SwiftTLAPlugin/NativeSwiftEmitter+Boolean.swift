@@ -6,6 +6,14 @@ extension NativeSwiftEmitter {
         _ root: CompiledExpression, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String {
+        let statements = try booleanStatements(root, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        return "(try { () throws -> \(nativeBoolType) in\n\(statements.joined(separator: "\n"))\n}())"
+    }
+
+    mutating func booleanStatements(
+        _ root: CompiledExpression, state: String, substitutions: [BinderID: String],
+        activeFunctions: Set<ResolvedFunctionID>
+    ) throws -> [String] {
         var pending = [root]
         var declarations: [String] = []
         var emitted: Set<CompiledExpression> = []
@@ -40,11 +48,7 @@ extension NativeSwiftEmitter {
             }
             """)
         }
-        return """
-        (try { () throws -> \(nativeBoolType) in
-            \(declarations.joined(separator: "\n"))
-            return try _predicate\(ordinal(for: root))()
-        }())
-        """
+        declarations.append("return try _predicate\(ordinal(for: root))()")
+        return declarations
     }
 }

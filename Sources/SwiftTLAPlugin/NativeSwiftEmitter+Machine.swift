@@ -1802,11 +1802,13 @@ extension NativeSwiftEmitter {
             let previousCheckingLevelName = checkingLevelName
             checkingLevelName = "level"
             defer { checkingLevelName = previousCheckingLevelName }
-            declarations += try nativeDeclarations("""
-            private static func _invariant\(invariant.id.ordinal)(in state: Snapshot, atLevel level: \(nativeIntType)\(configurationParameters)) throws -> \(nativeBoolType) {
-                \(try invariantExpression(invariant.predicate.expression))
+            let statements = try invariantStatements(invariant.predicate.expression).flatMap {
+                Parser.parse(source: $0).statements.map { $0.with(\.leadingTrivia, .newline) }
             }
-            """)
+            let declaration = try FunctionDeclSyntax("private static func _invariant\(raw: invariant.id.ordinal)(in state: Snapshot, atLevel level: \(raw: nativeIntType)\(raw: configurationParameters)) throws -> \(raw: nativeBoolType)") {
+                CodeBlockItemListSyntax(statements)
+            }
+            declarations.append(DeclSyntax(declaration))
             checks.append("if checking.contains(.\(propertyCases[invariant.id]!)), try !Self._invariant\(invariant.id.ordinal)(in: _execution, atLevel: level\(arguments)) { result.append(.\(propertyCases[invariant.id]!)) }")
         }
         declarations += try nativeDeclarations("""

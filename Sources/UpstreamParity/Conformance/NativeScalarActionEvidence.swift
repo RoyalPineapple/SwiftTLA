@@ -2378,11 +2378,22 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                byName[core[nextCall + 1]] != nil {
                 let first = core[1]
                 let next = core[nextCall + 1]
-                func captures(for child: String) -> [Binding] {
-                    byName[child]?.signature.parameterClause.parameters.count == 2 ? [] : scope
+                func captures(for child: String) throws -> [Binding] {
+                    guard !scope.isEmpty, let part = byName[child], part.signature.parameterClause.parameters.count == 2
+                    else { return scope }
+                    let body = part.body?.statements
+                    if let body, sameWords(syntaxWords(body), "return") { return [] }
+                    guard let statements = body?.first?.item.as(DoStmtSyntax.self)?.body.statements else {
+                        throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+                    }
+                    let leaf = syntaxWords(statements)
+                    guard sameWords(leaf, "try emit(updates)") || fields.contains(where: { field in
+                        sameWords(leaf, "if let merged = updates.merging(_Updates(\(field.slot): \(field.before))) { try emit(merged) }")
+                    }) else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+                    return []
                 }
-                let left = captures(for: first)
-                let right = captures(for: next)
+                let left = try captures(for: first)
+                let right = try captures(for: next)
                 let leftArguments = left.map { "\($0.local), " }.joined()
                 let rightArguments = right.map { "\($0.local), " }.joined()
                 if sameWords(core, "try \(first)(\(leftArguments)updates, { candidate in try \(next)(\(rightArguments)candidate, emit) })") {

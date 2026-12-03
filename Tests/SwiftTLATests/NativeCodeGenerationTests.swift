@@ -796,6 +796,7 @@ struct NativeCodeGenerationTests {
             FormalDefinition("Positive", parameters: [.value("value")],
                 body: StateExpr.tupleAccess(.tupleLiteral([.variable("value"), .value(.string("formal-only"))]), 1) > 0)
             Action("advance") { count.becomes(FormalCall("Increment", count)) }
+            Action("reset") { count.becomes(FormalCall("Increment", 0)) }
             Always("PositiveCount", FormalCall("Positive", count))
         }
         let compilation = try specification.compile()
@@ -814,7 +815,9 @@ struct NativeCodeGenerationTests {
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(emitter.functionPlans.count == 2)
         #expect(emitter.functionPlans[temporalFunction] != nil)
-        #expect(generated.components(separatedBy: "func _nativeOperatorBody\(temporalFunction.ordinal)(").count == 2)
+        for ordinal in program.functions.indices {
+            #expect(generated.components(separatedBy: "func _nativeOperatorBody\(ordinal)(").count == 2)
+        }
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
     }
 

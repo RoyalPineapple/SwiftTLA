@@ -325,11 +325,19 @@ func decodeGeneratedTraversalSeedOutput(_ declarations: [DeclSyntax]) throws -> 
            let lastTry = core.lastIndex(of: "try"), lastTry > 0, lastTry + 1 < core.count,
            parts[core[lastTry + 1]] != nil {
             let first = core[1], second = core[lastTry + 1]
-            func captures(for child: String) -> [Binding] {
-                parts[child]?.signature.parameterClause.parameters.count == 2 ? [] : scope
+            func captures(for child: String) throws -> [Binding] {
+                guard !scope.isEmpty, let part = parts[child], part.signature.parameterClause.parameters.count == 2
+                else { return scope }
+                guard let statements = part.body?.statements.first?.item.as(DoStmtSyntax.self)?.body.statements
+                else { throw fail("frame captures") }
+                let leaf = words(statements)
+                guard matches(leaf, "try emit(updates)") || frameSlots.contains(where: { slot, read in
+                    matches(leaf, "if let merged = updates.merging(_Updates(\(slot): \(read))) { try emit(merged) }")
+                }) else { throw fail("frame captures") }
+                return []
             }
-            let left = captures(for: first)
-            let right = captures(for: second)
+            let left = try captures(for: first)
+            let right = try captures(for: second)
             let leftArguments = left.map { "\($0.name), " }.joined()
             let rightArguments = right.map { "\($0.name), " }.joined()
             if matches(core, "try \(first)(\(leftArguments)updates, { candidate in try \(second)(\(rightArguments)candidate, emit) })") {

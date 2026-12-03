@@ -30,11 +30,17 @@ struct NativeSwiftEmitter {
     private var successorBindings: [BinderID: (value: CompiledExpression, substitutions: [BinderID: String])] = [:]
     private var nativeBinderTypes: [BinderID: CompiledValueType] = [:]
     private var expressionOrdinals: [CompiledExpression: Int] = [:]
-    // Emitter copies that contribute to one model share its private rank functions.
+    private struct ComparedTypes: Hashable {
+        let left: CompiledValueType
+        let right: CompiledValueType
+    }
+
+    // Emitter copies that contribute to one model share its private functions.
     private final class SharedFunctions {
         var names: [String: String] = [:]
         var declarations: [String] = []
         var operators: [ResolvedFunctionID: String] = [:]
+        var comparators: [ComparedTypes: String] = [:]
     }
     private let shared = SharedFunctions()
 
@@ -44,6 +50,25 @@ struct NativeSwiftEmitter {
         let name = "_nativeValueRank\(shared.declarations.count)"
         shared.names[signature] = name
         shared.declarations.append("private static func \(name)\(signature)")
+        return "\(model.typeName).\(name)"
+    }
+
+    func crossOrdering(_ left: CompiledValueType, _ right: CompiledValueType) throws -> String {
+        if left.recordFields == nil, right.recordFields == nil,
+           left.unionAlternatives == nil, right.unionAlternatives == nil,
+           left.components.isEmpty, right.components.isEmpty {
+            return try crossOrderingBody(left, right)
+        }
+        let pair = ComparedTypes(left: left, right: right)
+        if let name = shared.comparators[pair] { return "\(model.typeName).\(name)" }
+        let order = try crossOrderingBody(left, right)
+        let name = "_nativePrecedes\(shared.comparators.count)"
+        shared.comparators[pair] = name
+        shared.declarations.append("""
+        private static func \(name)(_ lhs: \(try swiftType(left)), _ rhs: \(try swiftType(right))) -> \(nativeBoolType) {
+            (\(order))(lhs, rhs)
+        }
+        """)
         return "\(model.typeName).\(name)"
     }
 
@@ -397,7 +422,8 @@ struct NativeSwiftEmitter {
         var prelude = ""
         switch node.operation {
         case .ifThenElse:
-            members = "(\(try emit(node.children[0])) ? \(try retained(node.children[1])) : \(try retained(node.children[2])))"
+            // Either selected branch already returns distinct members in modeled order.
+            return "(\(try emit(node.children[0])) ? \(try retained(node.children[1])) : \(try retained(node.children[2])))"
         case .setLiteral:
             members = "[\(try node.children.map { try emit($0) }.joined(separator: ", "))]"
         case .value(.set(let values)):
@@ -435,6 +461,9 @@ struct NativeSwiftEmitter {
             switch node.operation {
             case .intersection, .setDifference: order = "let _recordOrder = \(try crossOrdering(element, element))"
             default: order = ""
+            }
+            if prelude.isEmpty && order.isEmpty {
+                return "[\(try swiftType(element))](SwiftTLA._NativeSet<_SetIdentity\(identity)>(\(members)))"
             }
             return """
             (try { () throws -> [\(try swiftType(element))] in
@@ -527,7 +556,7 @@ struct NativeSwiftEmitter {
             case .boundValue(let id) where parameters.contains(id): break
             case .value, .convert, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate,
                  .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
-                 .and, .or, .not, .ifThenElse, .tupleLiteral, .tupleAccess, .recordLiteral, .recordAccess:
+                 .and, .or, .not, .ifThenElse, .tupleLiteral, .tupleAccess, .recordLiteral, .recordAccess, .assertView, .functionApply:
                 break
             default: return false
             }
@@ -1231,10 +1260,15 @@ struct NativeSwiftEmitter {
         return "(\(try emit(1)).contains(\(try emit(0))))"
     }
 
-    mutating func invariantExpression(_ predicate: CompiledExpression) throws -> String {
+    mutating func invariantStatements(_ predicate: CompiledExpression) throws -> [String] {
         invariantReadBindings = [:]
         defer { invariantReadBindings = nil }
-        return try expression(predicate)
+        switch predicate.operation {
+        case .and, .or, .not, .ifThenElse:
+            return try booleanStatements(predicate, state: "state.", substitutions: [:], activeFunctions: [])
+        default:
+            return [try expression(predicate)]
+        }
     }
 
     private struct DictionaryReadPath: Hashable {
@@ -1917,6 +1951,12 @@ struct NativeSwiftEmitter {
         case .recordLiteral(let declarations):
             let result = node.resultType
             guard let fields = result.recordFields else { throw unsupported("record literal") }
+            if fields.map(\.name) == declarations {
+                let arguments = try fields.indices.map { index in
+                    "\(fieldName(result, index: index, escaped: false)): \(try emit(index))"
+                }
+                return "\(try swiftType(result))(\(arguments.joined(separator: ", ")))"
+            }
             let evaluated = try node.children.indices.map { index in
                 "let _recordField\(index): \(try swiftType(childType(index))) = \(try emit(index))"
             }

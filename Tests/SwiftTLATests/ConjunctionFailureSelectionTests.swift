@@ -24,18 +24,7 @@ struct ConjunctionFailureSelectionTests {
             return
         }
         let output = try program.renderModule()
-        let renderer = CompiledTLARenderer(moduleName: program.moduleName,
-            reservedNames: [], layout: program.layout,
-            bindings: .init(binders: program.binderNames), operators: .init(),
-            actions: program.behavior.actions, functions: program.functions,
-            enums: program.enums, parameterDomains: program.behavior.parameterDomains)
-        func verify(_ module: String, _ declarations: [String]) throws {
-            try StraightLineRenderedActionCheck.verifyEvaluationSelection(program.behavior,
-                module: module, failureDeclarations: declarations,
-                evaluationInvariant: "__SwiftTLAEvaluationOK",
-                configuration: output.configuration, renderer: renderer)
-        }
-        try verify(output.renderedModuleSource, output.evaluationFailureDeclarations)
+        try verify(program, output, module: output.renderedModuleSource, declarations: output.evaluationFailureDeclarations)
         for (prefix, wrongValue) in [
             ("__SwiftTLAOverflowFailure0_1", "TRUE"),
             ("__SwiftTLAOverflowOperands0_1", "<<0, 0>>"),
@@ -45,9 +34,11 @@ struct ConjunctionFailureSelectionTests {
                 $0.hasPrefix("\(prefix) == ")
             })
             let changed = "\(prefix) == \(wrongValue)"
+            try #require(original != changed)
+            try #require(output.renderedModuleSource.components(separatedBy: original).count == 2)
             #expect(throws: CompilationDiagnostic.self) {
-                try verify(output.renderedModuleSource.replacingOccurrences(of: original, with: changed),
-                    output.evaluationFailureDeclarations.map { $0 == original ? changed : $0 })
+                try verify(program, output, module: output.renderedModuleSource.replacingOccurrences(of: original, with: changed),
+                    declarations: output.evaluationFailureDeclarations.map { $0 == original ? changed : $0 })
             }
         }
 
@@ -91,18 +82,7 @@ struct ConjunctionFailureSelectionTests {
             return
         }
         let output = try program.renderModule()
-        let renderer = CompiledTLARenderer(moduleName: program.moduleName,
-            reservedNames: [], layout: program.layout,
-            bindings: .init(binders: program.binderNames), operators: .init(),
-            actions: program.behavior.actions, functions: program.functions,
-            enums: program.enums, parameterDomains: program.behavior.parameterDomains)
-        func verify(_ module: String, _ declarations: [String]) throws {
-            try StraightLineRenderedActionCheck.verifyEvaluationSelection(program.behavior,
-                module: module, failureDeclarations: declarations,
-                evaluationInvariant: "__SwiftTLAEvaluationOK",
-                configuration: output.configuration, renderer: renderer)
-        }
-        try verify(output.renderedModuleSource, output.evaluationFailureDeclarations)
+        try verify(program, output, module: output.renderedModuleSource, declarations: output.evaluationFailureDeclarations)
         let bodySite = fallibleGuard ? "0_1" : "0"
         for (prefix, wrongValue) in [
             ("__SwiftTLAOverflowFailure0", "TRUE"),
@@ -113,10 +93,26 @@ struct ConjunctionFailureSelectionTests {
                 $0.hasPrefix("\(prefix) == ")
             })
             let changed = "\(prefix) == \(wrongValue)"
+            try #require(original != changed)
+            try #require(output.renderedModuleSource.components(separatedBy: original).count == 2)
             #expect(throws: CompilationDiagnostic.self) {
-                try verify(output.renderedModuleSource.replacingOccurrences(of: original, with: changed),
-                    output.evaluationFailureDeclarations.map { $0 == original ? changed : $0 })
+                try verify(program, output, module: output.renderedModuleSource.replacingOccurrences(of: original, with: changed),
+                    declarations: output.evaluationFailureDeclarations.map { $0 == original ? changed : $0 })
             }
         }
+    }
+
+    private func verify(_ program: CompiledProgram, _ output: RenderedModule,
+                        module: String, declarations: [String]) throws {
+        let renderer = CompiledTLARenderer(moduleName: program.moduleName,
+            reservedNames: [], layout: program.layout,
+            bindings: .init(binders: program.binderNames), operators: .init(),
+            actions: program.behavior.actions, functions: program.functions,
+            enums: program.enums, parameterDomains: program.behavior.parameterDomains)
+        let checked = try ConfiguredInt64.checkingModuleComponents(module)
+        let failures = try declarations.map { try checked.wire?.checkingView($0) ?? $0 }
+        try StraightLineRenderedActionCheck.verifyEvaluationSelection(program.behavior,
+            module: checked.view, failureDeclarations: failures, evaluationInvariant: "__SwiftTLAEvaluationOK",
+            configuration: output.configuration, renderer: renderer)
     }
 }

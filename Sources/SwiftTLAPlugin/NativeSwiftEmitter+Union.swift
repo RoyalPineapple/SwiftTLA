@@ -149,7 +149,7 @@ extension NativeSwiftEmitter {
         return "switch (lhs, rhs) { \(cases.joined(separator: "\n")) }"
     }
 
-    func crossOrdering(_ left: CompiledValueType, _ right: CompiledValueType) throws -> String {
+    func crossOrderingBody(_ left: CompiledValueType, _ right: CompiledValueType) throws -> String {
         switch left {
         case .int, .bool, .string, .modelValue, .controlLocation:
             if left == right { return try ordering(left) }
