@@ -127,45 +127,13 @@ jobs:
             unset DEVELOPER_DIR
             # DWARF 4 retains the macro expansion file. Line tables avoid full type debug info.
             debug_flags=(-Xswiftc -gline-tables-only -Xswiftc -dwarf-version=4)
-            (
-              delay_pid=
-              trap 'if [ -n "$delay_pid" ]; then kill "$delay_pid" 2>/dev/null || true; fi' EXIT
-              trap 'exit 0' TERM
-              cgroup=$(awk -F: '$1 == "0" {print $3}' /proc/self/cgroup 2>/dev/null || true)
-              while :; do
-                {
-                  printf 'Validator build resources at %s\n' "$(date -u +%FT%TZ)"
-                  awk '/^(MemTotal|MemAvailable|SwapFree):/' /proc/meminfo
-                  df -Pk "$PWD" "$TMPDIR"
-                  if [ -r "/sys/fs/cgroup$cgroup/memory.events" ]; then
-                    awk '$1 == "oom" || $1 == "oom_kill" {print "cgroup", $1, $2}' "/sys/fs/cgroup$cgroup/memory.events"
-                  fi
-                  ps -eo rss=,pid=,ppid=,etime=,comm=,args= --sort=-rss | awk '
-                    $5 ~ /^(swift|swiftc|swift-build|swift-driver|swift-frontend|SwiftBuildServi)/ {
-                      rss += $1
-                      if (++count <= 6) {
-                        module = ""
-                        for (i = 6; i < NF; i++) if ($i == "-module-name") module = $(i+1)
-                        printf "compiler pid=%s parent=%s elapsed=%s rss=%s KiB %s %s\n", $2, $3, $4, $1, $5, module
-                      }
-                    }
-                    END {printf "Swift processes=%d summed RSS=%d KiB\n", count, rss}
-                  '
-                } || true
-                sleep 60 &
-                delay_pid=$!
-                wait "$delay_pid"
-              done
-            ) &
-            monitor_pid=$!
-            trap 'kill "$monitor_pid" 2>/dev/null || true' EXIT
           fi
           native_source_build_started=$(python3 -c 'import time; print(time.time_ns())')
-          swift build --disable-automatic-resolution --configuration release --product tlc-validate -Xswiftc -warnings-as-errors "${debug_flags[@]}" -j "$BUILD_JOBS"
+          build=(swift build --disable-automatic-resolution --configuration release --product tlc-validate -Xswiftc -warnings-as-errors "${debug_flags[@]}" -j "$BUILD_JOBS")
           if [ "$RUNNER_OS" = Linux ]; then
-            kill "$monitor_pid" 2>/dev/null || true
-            wait "$monitor_pid" || true
-            trap - EXIT
+            bash scripts/run-with-swift-resource-monitor.sh "${build[@]}"
+          else
+            "${build[@]}"
           fi
           python3 scripts/validation-provenance.py seal .build/release/tlc-validate "$RUNNER_TEMP/validation-compiler.json"
           python3 scripts/retain-native-initial-source.py capture "$native_source_build_started"
