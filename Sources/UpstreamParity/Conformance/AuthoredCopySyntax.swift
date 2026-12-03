@@ -1216,12 +1216,8 @@ enum AuthoredCopySyntax {
         var aliases: ArithmeticLiteralAliases = [:]
         let rows = try zip(step.statements, action.statements).map { source, returned in
             guard case .set(.root(let target), let sourceValue) = source else { throw UnsupportedControlSyntax(reason: "Arithmetic source assignment kind did not match") }
-            do {
-                return try arithmeticRow(target: target, authored: sourceValue, returned: returned,
-                                         fields: authored.fields, aliases: &aliases)
-            } catch {
-                throw UnsupportedControlSyntax(reason: "Arithmetic row \(target) differs: source \(sourceValue), builder \(returned), \(error)")
-            }
+            return try arithmeticRow(target: target, authored: sourceValue, returned: returned,
+                                     fields: authored.fields, aliases: &aliases)
         }
         let suffix = labels.count == 1 ? "" : "\(renderedModule)Action\(ordinal + 1)"
         let moduleName = "SwiftTLAArithmeticAssignmentSource" + suffix + moduleSuffix
