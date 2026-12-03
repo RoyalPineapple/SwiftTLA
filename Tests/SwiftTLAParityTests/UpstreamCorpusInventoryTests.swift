@@ -119,6 +119,25 @@ struct UpstreamCorpusInventoryTests {
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Verification/UpstreamExamples")
 
+    private func publishedInputs(for declaration: FiniteGraphManifest.Case, in fixtures: URL) throws -> (module: String, cfg: String) {
+        guard declaration.id == "ewd687a-counters" else { return (declaration.module, declaration.configuration) }
+
+        // Stock TLC needs the finite connectivity operator. Only this override may extend the published inputs.
+        let module = "dijkstra-scholten/MCEWD687a.tla"
+        let cfg = "dijkstra-scholten/MCEWD687a.cfg"
+        try #require(declaration.imports.contains(module))
+        let wrapper = try String(contentsOf: fixtures.appendingPathComponent(declaration.module), encoding: .utf8)
+        let statements = wrapper.split(whereSeparator: \.isNewline).filter { !$0.hasPrefix("\\*") }.map(String.init)
+        #expect(statements == [
+            "---- MODULE MCEWD687aStock ----", "EXTENDS MCEWD687a",
+            "MCConnected(m, n, G) == ConnectionsIn(G)[m, n]", String(repeating: "=", count: 77)
+        ])
+        let original = try Data(contentsOf: fixtures.appendingPathComponent(cfg))
+        let executed = try Data(contentsOf: fixtures.appendingPathComponent(declaration.configuration))
+        #expect(executed == original + Data("\nCONSTANT AreConnectedIn <- [Graphs] MCConnected\n".utf8))
+        return (module, cfg)
+    }
+
     @Test("required families come from the pinned upstream TLC table, not the implementation registry")
     func preservesIndependentMembership() throws {
         let inventory = try JSONDecoder().decode(Inventory.self,
@@ -258,12 +277,14 @@ struct UpstreamCorpusInventoryTests {
                     let declaration = try #require(manifest.cases.first { $0.id == implementation.caseID })
                     #expect(declaration.scenario == implementation.scenario)
                     #expect(declaration.sourceInput?.path == "tlaplus/Examples@\(inventory.revision)/\(configuration.module)")
-                    for (upstream, fixture) in [(configuration.module, declaration.module), (configuration.configuration, declaration.configuration)] {
+                    let fixtures = root.appendingPathComponent("Verification/FiniteGraph/fixtures")
+                    let published = try publishedInputs(for: declaration, in: fixtures)
+                    for (upstream, fixture) in [(configuration.module, published.module), (configuration.configuration, published.cfg)] {
                         let pin = try #require(source.files.first { $0.path == upstream })
-                        let data = try Data(contentsOf: root.appendingPathComponent("Verification/FiniteGraph/fixtures/" + fixture))
+                        let data = try Data(contentsOf: fixtures.appendingPathComponent(fixture))
                         let blob = Data("blob \(data.count)\0".utf8) + data
                         let digest = Insecure.SHA1.hash(data: blob).map { String(format: "%02x", $0) }.joined()
-                        #expect(digest == pin.gitBlobSHA)
+                        #expect(digest == pin.gitBlobSHA, "\(fixture) must match pinned \(upstream)")
                     }
                 }
             }
