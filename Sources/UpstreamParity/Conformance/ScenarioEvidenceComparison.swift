@@ -4,8 +4,9 @@ import SwiftTLA
 package enum ScenarioEvidenceComparison {
     package static func compare<Scenario: ModelValidationScenario>(
         scenario: Scenario, caseID: String, native: URL, oracle: URL,
-        rendered: RenderedSpecification, to directory: URL, spoolExecutable: URL? = nil
+        rendered supplied: RenderedSpecification, to directory: URL, spoolExecutable: URL? = nil
     ) throws -> ValidationEvidenceComparisonReport {
+        let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         if case .simulation = scenario.checkingMode {
             return try compareSampled(scenario: scenario, caseID: caseID, rendered: rendered,
                 native: native, oracle: oracle, to: directory)

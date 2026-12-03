@@ -21,6 +21,8 @@ struct SymbolicActionExportTests {
         ]
         for scenario in scenarios {
             let output = try compiled.render(validation: scenario)
+            let other = try #require(scenarios.first { $0.name != scenario.name })
+            #expect(throws: EvidenceFormatError.self) { try renderCorpusValidation(other, rendered: output) }
             #expect(SHA256.hex(Data(output.tlaBundle.tla.utf8)) == "3acf350ca31a38e3e6238b6440ed92877263cc2535196919997baded2983866f")
             #expect(SHA256.hex(Data(output.tlaBundle.cfg.utf8)) == configurations[scenario.name])
             #expect(output.checkNames == Set(scenario.checking.properties.compactMap { scenario.formalPropertyNames[$0] }))

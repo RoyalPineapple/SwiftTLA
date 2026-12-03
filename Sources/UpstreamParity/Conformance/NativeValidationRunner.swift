@@ -46,7 +46,7 @@ package enum NativeValidationRunner {
         scenario: Scenario, caseID: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int, to directory: URL
     ) throws -> NativeValidationReport {
         let names = scenario.formalPropertyNames
-        let rendered = try supplied ?? renderCorpusValidation(scenario)
+        let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         guard names == Scenario.Machine.formalPropertyNames,
               Set(names.keys) == Set(Scenario.Property.allCases),
               Set(names.values).count == names.count,

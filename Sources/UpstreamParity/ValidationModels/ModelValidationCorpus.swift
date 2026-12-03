@@ -171,7 +171,16 @@ private let upstreamModelRegistrations: [ModelRegistration] = [
 private let modelRegistrations = fixtureModelRegistrations + upstreamModelRegistrations
 
 /// The native registration and the source file select the same declaration independently.
-package func renderCorpusValidation<Scenario: ModelValidationScenario>(_ scenario: Scenario, root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) throws -> RenderedSpecification {
+package func renderCorpusValidation<Scenario: ModelValidationScenario>(_ scenario: Scenario,
+    rendered: RenderedSpecification? = nil, root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) throws -> RenderedSpecification {
+    if let rendered {
+        guard rendered.compiledValidationName == scenario.name,
+              case .compiled(let identity, _, _) = rendered.tlaBundle.provenance,
+              identity.value == scenario.compilationIdentity else {
+            throw EvidenceFormatError.invalidField(record: scenario.name, field: "compiled validation identity")
+        }
+        return rendered
+    }
     let owner = String(describing: Scenario.Machine.self)
     let directory = root.appendingPathComponent("Sources/UpstreamParity")
     func load(_ name: String) throws -> CompiledModel {

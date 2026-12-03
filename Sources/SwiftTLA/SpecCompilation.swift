@@ -575,6 +575,7 @@ public struct CompiledSpecification: Sendable {
 
 /// Verification output rendered once and reusable by exporters and TLC checks.
 public struct RenderedSpecification: Sendable {
+    package internal(set) var compiledValidationName: String?
     /// Each selected one-send contract owns a separate, one-step TLC check.
     public private(set) var publicActionChecks: [RenderedPublicActionCheck] = []
     private let actionFailureOperators: [String: String]

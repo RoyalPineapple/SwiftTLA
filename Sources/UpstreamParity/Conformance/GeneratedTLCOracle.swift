@@ -30,7 +30,7 @@ package enum GeneratedTLCOracle {
     package static func cacheKey<Scenario: ModelValidationScenario>(
         scenario: Scenario, id: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int, pin: TLCReferencePin
     ) throws -> String {
-        let rendered = try supplied ?? renderCorpusValidation(scenario)
+        let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         let names = scenario.formalPropertyNames
         func reportIdentity(_ inputs: [String: Any]) throws -> String {
             var identity = inputs
@@ -140,7 +140,7 @@ package enum GeneratedTLCOracle {
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, to directory: URL,
         process: TLCProcessAdapter = TLCProcessAdapter()
     ) throws -> GeneratedTLCOracleReport {
-        let rendered = try supplied ?? renderCorpusValidation(scenario)
+        let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         let names = scenario.formalPropertyNames
         let selected = try Set(scenario.checking.properties.map { property -> String in
             guard let name = names[property] else { throw Error.checkingMismatch }

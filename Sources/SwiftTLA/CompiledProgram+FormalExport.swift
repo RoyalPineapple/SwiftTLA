@@ -147,8 +147,12 @@ extension CompiledProgram {
             try result.verifyCheckingSelection(Set(config.invariants + config.reachabilityProperties + config.properties + config.refinements),
                 checkDeadlock: true, requiringSourceDefaultDeadlock: true)
         }
-        guard let (index, scenario) = selection, !config.assumptionsOnly else { return result }
-        let selected = try result.selectingChecks(.init(properties: scenario.checks, checkDeadlock: scenario.checkDeadlock),
+        guard let (index, scenario) = selection else { return result }
+        if config.assumptionsOnly {
+            result.compiledValidationName = scenario.name
+            return result
+        }
+        var selected = try result.selectingChecks(.init(properties: scenario.checks, checkDeadlock: scenario.checkDeadlock),
             formalPropertyNames: Dictionary(uniqueKeysWithValues: layout.properties.map { ($0.id, $0.formalName) }),
             behavior: scenario.behavior, symmetry: scenario.symmetry.map { "Symm\($0.variableName)" },
             fairnessProfile: scenario.fairnessProfileIndex.map { behavior.fairnessProfiles[$0].name },
@@ -158,6 +162,7 @@ extension CompiledProgram {
             let names = Set(layout.properties.filter { scenario.checks.contains($0.id) }.map(\.formalName))
             try selected.verifyCheckingSelection(names, checkDeadlock: scenario.checkDeadlock, usesSymmetryReduction: scenario.symmetry != nil)
         }
+        selected.compiledValidationName = scenario.name
         return selected
     }
 }

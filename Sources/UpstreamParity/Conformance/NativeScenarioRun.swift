@@ -38,7 +38,7 @@ package struct NativeScenarioRun: Sendable {
     package let coverage: ScenarioCheckCoverage
 
     package init<Scenario: ModelValidationScenario>(_ scenario: Scenario, rendered supplied: RenderedSpecification? = nil, maximumStates: Int) throws {
-        let rendered = try supplied ?? renderCorpusValidation(scenario)
+        let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         let checkCoverage = try ScenarioCheckCoverage(scenario)
         let names = scenario.formalPropertyNames
         let bindings = scenario.expectations.map { (names[$0.key]!, $0.value) }

@@ -164,7 +164,7 @@ package enum ValidationEvidenceComparison {
             if compareGraph {
                 if FileManager.default.fileExists(atPath: oracle.appendingPathComponent("tlc-check").path) {
                     try TLCWitnessVerification.verifyChecked(scenario: scenario, report: tlc,
-                        caseID: caseID, oracle: oracle, rendered: supplied ?? renderCorpusValidation(scenario))
+                        caseID: caseID, oracle: oracle, rendered: renderCorpusValidation(scenario, rendered: supplied))
                 }
                 let tlcRoot = directory.appendingPathComponent("tlc")
                 try FileManager.default.createDirectory(at: tlcRoot, withIntermediateDirectories: false)
@@ -190,7 +190,7 @@ package enum ValidationEvidenceComparison {
                     throw ValidationEvidenceComparisonError.invalidEvidence("native decisive witness")
                 }
                 let tlcWitnessStates = try TLCWitnessVerification.verifyPartial(scenario: scenario, report: tlc,
-                    exitStatus: tlcExitStatus, oracle: oracle, rendered: supplied ?? renderCorpusValidation(scenario))
+                    exitStatus: tlcExitStatus, oracle: oracle, rendered: renderCorpusValidation(scenario, rendered: supplied))
                 if scenario.checkingMode == .decisiveCounterexample && witness.states != tlcWitnessStates {
                     difference = "shortest decisive witness length"
                 }
