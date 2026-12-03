@@ -6,7 +6,7 @@ import SwiftTLA
 
 struct ValidationEvidenceComparisonTests {
     private let actions = [
-        RenderedAction(sourceName: "Next", arguments: [], renderedName: "Next"),
+        RenderedAction(sourceName: "advance", arguments: [], renderedName: "advance"),
         RenderedAction(sourceName: "Other", arguments: [], renderedName: "Other")
     ]
 
@@ -178,10 +178,10 @@ struct ValidationEvidenceComparisonTests {
 
     @Test("a changed endpoint or action label fails despite matching counts")
     func differentLabeledEdgeFails() throws {
-        for (target, action) in [(UInt64(0), "Next"), (UInt64(1), "Other")] {
+        for (target, action) in [(UInt64(0), "advance"), (UInt64(1), "Other")] {
             let root = try fixture(nativeEdgeTarget: target, nativeAction: action)
             defer { try? FileManager.default.removeItem(at: root) }
-            #expect(try compare(root).difference == "complete labeled edge set")
+            #expect(try compare(root, actions: actions).difference == "complete labeled edge set")
         }
     }
 
@@ -427,7 +427,7 @@ struct ValidationEvidenceComparisonTests {
         let generated = root.appendingPathComponent("generated.bin")
         let reference = root.appendingPathComponent("reference.bin")
         try tlcGraph(edgeCount: 1).write(to: generated)
-        try tlcGraph(edgeCount: 1, actionName: "Next",
+        try tlcGraph(edgeCount: 1, actionName: "advance",
             actionLocation: "<Move(0) line 2, col 1 to line 2, col 10 of module Example>")
             .write(to: reference)
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
@@ -460,12 +460,12 @@ struct ValidationEvidenceComparisonTests {
         let reference = root.appendingPathComponent("reference.bin")
         let location = "<Move(0) line 2, col 1 to line 2, col 10 of module Example>"
         try tlcGraph(edgeCount: 1, actionName: "Move", actionLocation: location).write(to: generated)
-        try tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: location).write(to: reference)
+        try tlcGraph(edgeCount: 1, actionName: "advance", actionLocation: location).write(to: reference)
         let leaf = RenderedAction(sourceName: "Move", arguments: [.int(0)], renderedName: "Move(0)")
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
             generated: generated, reference: reference, actions: [leaf], in: root) == nil)
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
-            "ambiguous TLC action Next() or Move(0)")) {
+            "ambiguous TLC action advance() or Move(0)")) {
             _ = try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
                 generated: generated, reference: reference, actions: [actions[0], leaf], in: root)
         }
@@ -574,9 +574,15 @@ struct ValidationEvidenceComparisonTests {
         let report = try JSONDecoder().decode(NativeValidationReport.self,
             from: Data(contentsOf: root.appendingPathComponent("native/report.json")))
         let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == report.scenario })
+        let rendered = try renderCorpusValidation(scenario)
+        if let selectedActions {
+            return try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
+                native: root.appendingPathComponent("native"), oracle: root.appendingPathComponent("oracle"),
+                actions: selectedActions, rendered: rendered, to: root.appendingPathComponent("comparison"))
+        }
         return try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
             native: root.appendingPathComponent("native"),
-            oracle: root.appendingPathComponent("oracle"), actions: selectedActions ?? actions,
+            oracle: root.appendingPathComponent("oracle"), rendered: rendered,
             to: root.appendingPathComponent("comparison"))
     }
 
@@ -589,7 +595,7 @@ struct ValidationEvidenceComparisonTests {
     }
 
     private func fixture(nativeTarget: Int = 1, nativeEdgeTarget: UInt64 = 1,
-        nativeAction: String = "Next", tlcAction: String = "Next",
+        nativeAction: String = "advance", tlcAction: String = "advance",
         nativeInitial: UInt64 = 0,
         edgeCount: Int = 1, reverseEdge: Bool = false, stateCount: Int = 2,
         graphComplete: Bool = true, tlcExitStatus: Int = 0,
@@ -738,7 +744,7 @@ struct ValidationEvidenceComparisonTests {
     }
 
     private func tlcGraph(edgeCount: Int, source: UInt64 = 101, target: UInt64 = 202,
-        actionName: String = "Next", actionLocation: String = "", reverseEdge: Bool = false,
+        actionName: String = "advance", actionLocation: String = "", reverseEdge: Bool = false,
         stateCount: Int = 2, lastEdgeTarget: Int? = nil, reverseStates: Bool = false,
         viewRepresentativeOffset: Int? = nil, omitViewRepresentative: Bool = false) -> Data {
         var body = Data("STLAGRF2".utf8)
