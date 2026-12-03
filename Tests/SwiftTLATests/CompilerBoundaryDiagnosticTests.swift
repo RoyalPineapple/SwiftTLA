@@ -381,17 +381,17 @@ struct CompilerBoundaryDiagnosticTests {
             ("Eventually", false, "temporalProperties.Claim"),
             ("Eventually", true, "temporalProperties.Claim")
         ] {
-            let registration = "let Claim = " + handle + (handle == "Eventually" ? "(1)" : " { 1 }")
+            let propertySource = "let Claim = " + handle + (handle == "Eventually" ? "(1)" : " { 1 }")
             let source = Parser.parse(source: """
         struct InvalidModel {
             enum Step: String, CaseIterable, FiniteTLAValueDomain { case advance }
             static var spec: TLASpec {
                 #spec {
-                    \(insideAlgorithm ? "" : registration)
+                    \(insideAlgorithm ? "" : propertySource)
                     let algorithm = Algorithm(scoped: { scope in
                         let count = scope.sharedVar(initial: 0)
                         Do(Step.advance) { Stop() }
-                        \(insideAlgorithm ? registration : "")
+                        \(insideAlgorithm ? propertySource : "")
                     })
                     algorithm
                 }
