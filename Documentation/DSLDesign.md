@@ -1871,23 +1871,3 @@ An example outside the bounded decisions in section 11 remains candidate
 syntax until its source and generated behavior have acceptance tests. The
 architecture and explicit guard contract remain requirements throughout the
 corpus migration.
-
-## 12. Implementation and completion
-
-1. Verify the bounded section 11 decisions with compiling examples and
-   source-located rejection fixtures. Specify any new corpus-driven form first.
-2. Implement one model end to end through the typed pipeline, generated runtime,
-   native checking, and separate TLC validation.
-3. Migrate its callers and remove the old path using section 9. Preserve required
-   behavior, not compatibility spellings.
-4. Complete the other acceptance models, then expand across the independently
-   pinned corpus. Each expansion must include its variants and validation results.
-
-A slice is complete only when its acceptance criteria pass and its replacement
-is complete. Adding a new path while leaving the old application/checking path
-in use does not satisfy this specification.
-
-Keep this document as the implementation contract and update it deliberately as
-requirements change. Keep API usage guides separate from this contract; remove
-superseded design prose and migration bookkeeping rather than maintaining
-competing specifications.

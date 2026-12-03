@@ -65,7 +65,7 @@
       "module": "ap-hour-clock-composing/APHourClock.tla",
       "configuration": "ap-hour-clock-composing/APHourClock.cfg",
       "imports": [
-        "ap-hour-clock-composing/HourClock.tla"
+        "hour-clock/HourClock.tla"
       ],
       "dependencies": [
         {
@@ -92,7 +92,7 @@
       "module": "ap-hour-clock-liveness/APHourClock.tla",
       "configuration": "ap-hour-clock-liveness/APHourClock.cfg",
       "imports": [
-        "ap-hour-clock-liveness/HourClock.tla"
+        "hour-clock/HourClock.tla"
       ],
       "dependencies": [
         {
@@ -2521,7 +2521,7 @@
       "configuration": "ap-live-hour-clock/APLiveHourClock.cfg",
       "imports": [
         "ap-live-hour-clock/LiveHourClock.tla",
-        "ap-live-hour-clock/HourClock.tla"
+        "hour-clock/HourClock.tla"
       ],
       "dependencies": [
         {
@@ -2659,7 +2659,7 @@
       "module": "ap-span-tree/APSpanTree.tla",
       "configuration": "ap-span-tree/APSpanTree.cfg",
       "imports": [
-        "ap-span-tree/SpanTree.tla"
+        "span-tree/SpanTree.tla"
       ],
       "dependencies": [
         {
@@ -2687,7 +2687,7 @@
       "configuration": "mc-alternating-bit/MCAlternatingBit.cfg",
       "imports": [
         "mc-alternating-bit/AlternatingBit.tla",
-        "mc-alternating-bit/ABCorrectness.tla"
+        "ab-correctness/ABCorrectness.tla"
       ],
       "dependencies": [
         {
@@ -2784,7 +2784,7 @@
       "imports": [
         "mc-live-internal-memory/LiveInternalMemory.tla",
         "mc-live-internal-memory/InternalMemory.tla",
-        "mc-live-internal-memory/MemoryInterface.tla"
+        "mc-internal-memory/MemoryInterface.tla"
       ],
       "dependencies": [
         {
@@ -3930,7 +3930,7 @@
       "configuration": "tcp/MCtcp.cfg",
       "imports": [
         "tcp/tcp.tla",
-        "tcp/SequencesExt.tla",
+        "yoyo/SequencesExt.tla",
         "die-hardest/FiniteSetsExt.tla",
         "kvsnap/Functions.tla",
         "kvsnap/Folds.tla"
@@ -5448,7 +5448,7 @@
       "configuration": "bounded-btree/MCbtree.cfg",
       "imports": [
         "bounded-btree/btree.tla",
-        "bounded-btree/kvstore.tla",
+        "btree-kvstore/kvstore.tla",
         "bounded-btree/Relation.tla"
       ],
       "dependencies": [
@@ -5485,7 +5485,7 @@
       "configuration": "mc-write-through-cache/MCWriteThroughCache.cfg",
       "imports": [
         "mc-write-through-cache/WriteThroughCacheInstanced.tla",
-        "mc-write-through-cache/MemoryInterface.tla"
+        "mc-internal-memory/MemoryInterface.tla"
       ],
       "dependencies": [
         {
@@ -5600,7 +5600,7 @@
         "kvsnap/Functions.tla",
         "dijkstra-scholten/Graphs.tla",
         "bounded-btree/Relation.tla",
-        "tcp/SequencesExt.tla"
+        "yoyo/SequencesExt.tla"
       ],
       "dependencies": [
         {
