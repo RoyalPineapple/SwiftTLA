@@ -1090,6 +1090,7 @@ package final class ParserSession {
         if let call = expression.as(FunctionCallExprSyntax.self),
            call.arguments.isEmpty,
            let access = call.calledExpression.as(MemberAccessExprSyntax.self),
+           ["first", "second", "third", "fourth", "fifth", "head", "tail"].contains(access.declName.baseName.sourceIdentifierName),
            let baseSyntax = access.base,
            let base = decodeTypedFacadeValue(baseSyntax, scope: scope) {
             switch access.declName.baseName.sourceIdentifierName {
@@ -1153,6 +1154,11 @@ package final class ParserSession {
         if let localRecursion = decodeLocalRecursion(expression, scope: scope) {
             return localRecursion
         }
+        return decodeTypedConstructor(expression, scope: scope, expectedEnumType: expectedEnumType)
+    }
+
+    private func decodeTypedConstructor(_ expression: ExprSyntax, scope: TypedFacadeScope,
+                                        expectedEnumType: String?) -> StateExpr? {
         // `IntRange` occurs inside scoped typed expressions as well as at the
         // top level.  Decode both bounds here so closure bindings such as a
         // local-recursion argument remain available to the upper bound.
@@ -1398,6 +1404,11 @@ package final class ParserSession {
               let access = call.calledExpression.as(MemberAccessExprSyntax.self)
         else { return nil }
 
+        return decodeTypedMemberCall(call, access: access, scope: scope, expectedEnumType: expectedEnumType)
+    }
+
+    private func decodeTypedMemberCall(_ call: FunctionCallExprSyntax, access: MemberAccessExprSyntax,
+                                       scope: TypedFacadeScope, expectedEnumType: String?) -> StateExpr? {
         // `OneOf` preserves an ordinary TLA+ union and lifts each alternative
         // as its underlying formal value.
         if ["first", "second"].contains(access.declName.baseName.sourceIdentifierName),
