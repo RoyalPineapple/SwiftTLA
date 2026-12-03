@@ -1,10 +1,5 @@
-@testable import SwiftTLAPlugin
-import Foundation
-import SwiftParser
-import SwiftSyntax
 @testable import SwiftTLA
 import Testing
-import UpstreamParity
 
 func compiledActionProjections(
   _ body: ActionExpr,
@@ -26,12 +21,6 @@ func compiledActionProjections(
   return try CompiledRuntime(compilation: compilation)
     .successors(for: action.id, from: state)
     .map { try $0.state.projection(using: compilation.layout) }
-}
-
-func compiledInitialProjections(_ spec: TLASpec) throws -> [TLAStateProjection] {
-  let compilation = try spec.compile()
-  return try CompiledRuntime(compilation: compilation).initialStates()
-    .map { try $0.projection(using: compilation.layout) }
 }
 
 func renderedStateExpression(

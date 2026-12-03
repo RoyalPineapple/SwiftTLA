@@ -1,10 +1,5 @@
-@testable import SwiftTLAPlugin
-import Foundation
-import SwiftParser
-import SwiftSyntax
 @testable import SwiftTLA
 import Testing
-import UpstreamParity
 
 @Suite(.serialized) struct ActionOperatorTests {
   let s0: [(String, TLAValue)] = [("x", .int(0))]
@@ -51,8 +46,11 @@ import UpstreamParity
 
   @Test func orBranches() throws {
     let a: ActionExpr = .or(.assign(.named("x"), .value(.int(1))), .assign(.named("x"), .value(.int(2))))
-    let r = try compiledActionProjections(a, from: s0, variables: ["x"])
-    #expect(r.count == 2)
+    let successors = try compiledActionProjections(a, from: [("x", .int(0)), ("y", .int(9))], variables: ["x", "y"])
+    let first = try projection([("x", .int(1)), ("y", .int(9))])
+    let second = try projection([("x", .int(2)), ("y", .int(9))])
+    #expect(successors.count == 2)
+    #expect(Set(successors) == [first, second])
   }
 
   @Test func nestedOr() throws {
