@@ -3,11 +3,12 @@ import SwiftSyntax
 import SwiftTLA
 
 extension NativeSwiftEmitter {
-    mutating func exportDeclarations() throws -> [DeclSyntax] {
+    mutating func exportDeclarations() throws -> Emission {
         let parameters = program.layout.parameters.isEmpty ? "" : "configuration: Configuration"
         let body: String
+        let result: Result<RenderedModule, CompilationDiagnostic>
         do {
-            let module = try renderedExport ?? program.renderModule()
+            let module = try program.renderModule()
             let plusCal: String
             do {
                 plusCal = try program.renderAuthoredPlusCal(declarations: module).map {
@@ -28,7 +29,9 @@ extension NativeSwiftEmitter {
                 }
             }
             body = try exportBody(module: module, plusCal: plusCal, plusCalProfiles: plusCalProfiles)
+            result = .success(module)
         } catch let diagnostic as CompilationDiagnostic {
+            result = .failure(diagnostic)
             body = """
             throw \(exportDiagnostic(diagnostic))
             """
@@ -47,7 +50,7 @@ extension NativeSwiftEmitter {
         }
         try verifyGeneratedExportDefaultDeadlock(declarations.first,
             required: program.requiresSourceDefaultDeadlockOutput)
-        return declarations
+        return (declarations, result)
     }
 
     private mutating func exportBody(module: RenderedModule, plusCal: String, plusCalProfiles: [String]) throws -> String {

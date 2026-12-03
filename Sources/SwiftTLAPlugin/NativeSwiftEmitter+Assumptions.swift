@@ -2,7 +2,7 @@ import SwiftSyntax
 import SwiftTLA
 
 extension NativeSwiftEmitter {
-    mutating func assumptionMembers() throws -> [DeclSyntax] {
+    mutating func assumptionMembers() throws -> Emission {
         guard program.layout.variables.isEmpty, program.behavior.actions.isEmpty,
               program.behavior.invariants.isEmpty, program.behavior.reachabilityProperties.isEmpty,
               program.behavior.temporalProperties.isEmpty, program.refinements.isEmpty,
@@ -66,7 +66,8 @@ extension NativeSwiftEmitter {
             [\(scenarios.joined(separator: ",\n"))]
         }
         """)
-        declarations += try exportDeclarations()
-        return declarations
+        let export = try exportDeclarations()
+        declarations += export.members
+        return (declarations, export.module)
     }
 }

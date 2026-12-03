@@ -910,6 +910,8 @@ import SwiftTLAMacros
                 let program = try CompiledProgram(inputs: inputs)
                 let artifacts = try SwiftNativeCompiler.artifacts(
                     for: MacroCompilation(typeName: "FilteredBuilder", program: program))
+                #expect(artifacts.ir.identity == builtCompilation.identity)
+                #expect(artifacts.ir.layout.actions.filter { !$0.isTermination }.map(\.declaration.name) == expected)
                 let export = try #require(artifacts.swiftMembers.compactMap { $0.as(FunctionDeclSyntax.self) }
                     .first { $0.name.text == "render" })
                 let embeddedSources = export.body?.statements.compactMap { statement -> String? in

@@ -114,15 +114,15 @@ package enum InitialFailureEvidence {
         let authoredSyntax = try AuthoredCopySyntax.select(source: authoredText,
             modelName: String(describing: CheckedAdditionPrefixInitialModel.self))
         let typeInputs = try authoredSyntax.resolvedInputs(for: compilation)
-        let resolvedProgram = try CompiledProgram(inputs: typeInputs)
         let instanceCompilation = try MacroCompilation(typeName: String(describing: CheckedAdditionPrefixInitialModel.self),
-            program: resolvedProgram, hasPublicActionDeclarations: !source.publicActionDeclarations.isEmpty)
+            program: CompiledProgram(inputs: typeInputs), hasPublicActionDeclarations: !source.publicActionDeclarations.isEmpty)
         let rendered = try CheckedAdditionPrefixInitialModel.render()
         let scalarCopyProof = try ScalarCopyActionEvidence.proof(source: source,
-            compilation: compilation, program: resolvedProgram, rendered: rendered,
+            compilation: compilation, program: instanceCompilation.program, rendered: rendered,
             authoredSource: authoredSource, nativeSource: nativeSource,
             modelName: String(describing: CheckedAdditionPrefixInitialModel.self))
         let instanceArtifacts = try SwiftNativeCompiler.artifacts(for: instanceCompilation)
+        let resolvedProgram = instanceArtifacts.ir
         let resolvedModule = instanceArtifacts.tla
         let resolvedConfiguration = try resolvedModule.configuration.render(usesSymmetryReduction: false)
         let loweredOutput = try compilation.render().tlaBundle

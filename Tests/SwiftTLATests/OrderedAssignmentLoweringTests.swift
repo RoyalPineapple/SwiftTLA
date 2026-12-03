@@ -1902,7 +1902,7 @@ struct OrderedAssignmentLoweringTests {
         #expect(throws: CompilationDiagnostic.self) {
             try verifyGeneratedSourceDefaultDeadlock(flippedDeclaration, required: true)
         }
-        let export = try #require(try emitter.exportDeclarations().first)
+        let export = try #require(try emitter.exportDeclarations().members.first)
         try verifyGeneratedExportDefaultDeadlock(export, required: true)
         let flippedExport = export.description.replacingOccurrences(
             of: "checkDeadlock: true", with: "checkDeadlock: false")

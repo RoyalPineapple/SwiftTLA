@@ -34,7 +34,7 @@ struct SymbolicActionExportTests {
         #expect(throws: CompilationDiagnostic.self) { try compilation.render() }
 
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "Configured", program: program))
-        let generated = try emitter.exportDeclarations().map(\.description).joined(separator: "\n")
+        let generated = try emitter.exportDeclarations().members.map(\.description).joined(separator: "\n")
         #expect(generated.contains("configuration.`limit`"))
         #expect(generated.contains("_actions.append(RenderedAction"))
         #expect(generated.contains("FormalActionCall(name:"))

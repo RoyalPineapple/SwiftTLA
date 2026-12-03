@@ -17,7 +17,7 @@ let nativeStringValueType = "SwiftTLA._NativeString"
 struct NativeSwiftEmitter {
     var branchLocations: [Int: String] { model.branchLocations }
     let model: MacroCompilation
-    let renderedExport: RenderedModule?
+    typealias Emission = (members: [DeclSyntax], module: Result<RenderedModule, CompilationDiagnostic>)
     var program: CompiledProgram { model.program }
     let typeDeclarations: NativeTypeDeclarations
     private(set) var functionPlans: [ResolvedFunctionID: NativeFunctionPlan] = [:]
@@ -40,9 +40,8 @@ struct NativeSwiftEmitter {
     var printTOutputName: String?
     var sourceNominalPrefix: String?
 
-    init(model: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil, renderedExport: RenderedModule? = nil) {
+    init(model: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil) {
         self.model = model
-        self.renderedExport = renderedExport
         let program = model.program
         let properties = program.layout.properties
         let identifiers = GeneratedMachineAPI.generatedIdentifiers(

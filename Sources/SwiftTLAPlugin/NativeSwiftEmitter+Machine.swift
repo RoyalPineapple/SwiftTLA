@@ -161,6 +161,15 @@ extension NativeSwiftEmitter {
     }
 
     mutating func machineMembers(nested: Bool = false) throws -> [DeclSyntax] {
+        if nested {
+            var declarations = try machineBody(nested: true)
+            declarations += try choiceCacheDeclarations()
+            return declarations
+        }
+        return try machineEmission().members
+    }
+
+    private mutating func machineBody(nested: Bool) throws -> [DeclSyntax] {
         let api = model.api
         let configurationParameters = machineParameters
         let configurationArguments = machineArguments
@@ -188,11 +197,13 @@ extension NativeSwiftEmitter {
         try appendPublicActionMembers(to: &declarations, parameters: appendedParameters, arguments: appendedArguments)
         declarations += try propertyDeclarations(configurationParameters: appendedParameters)
         declarations += try refinementDeclarations(nested: nested)
-        if nested {
-            declarations += try choiceCacheDeclarations()
-            return declarations
-        }
-        declarations += try exportDeclarations()
+        return declarations
+    }
+
+    mutating func machineEmission() throws -> Emission {
+        var declarations = try machineBody(nested: false)
+        let export = try exportDeclarations()
+        declarations += export.members
         declarations += actorMembers()
         if !program.layout.controlLocations.isEmpty {
             declarations += try nativeDeclarations("""
@@ -204,7 +215,7 @@ extension NativeSwiftEmitter {
         }
         declarations += try valueTypeDeclarations()
         declarations += try choiceCacheDeclarations()
-        return declarations
+        return (declarations, export.module)
     }
 
     private mutating func appendPublicActionMembers(

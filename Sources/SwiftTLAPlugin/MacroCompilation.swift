@@ -36,29 +36,25 @@ package struct MacroCompilation {
 
 /// Emits Swift through the same resolved-program visitor used by the source macro.
 package enum SwiftNativeCompiler {
-    package static func artifacts(for compilation: MacroCompilation)
-        throws -> (tla: RenderedModule, swiftMembers: [DeclSyntax]) {
-        let tla = try compilation.program.renderModule()
-        var emitter = NativeSwiftEmitter(model: compilation, renderedExport: tla)
-        return (tla, try emitter.members())
-    }
-
-    package static func members(for compilation: MacroCompilation)
-        throws -> [DeclSyntax] {
+    private static func emission(for compilation: MacroCompilation) throws -> NativeSwiftEmitter.Emission {
         var emitter = NativeSwiftEmitter(model: compilation)
-        return try emitter.members()
+        if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
+            return try emitter.assumptionMembers()
+        }
+        var product = try emitter.machineEmission()
+        if compilation.isParameterlessRefinementTarget {
+            product.members += try emitter.parameterlessRefinementTarget()
+        }
+        return product
     }
-}
 
-private extension NativeSwiftEmitter {
-    mutating func members() throws -> [DeclSyntax] {
-        if program.layout.variables.isEmpty && program.behavior.actions.isEmpty {
-            return try assumptionMembers()
-        }
-        var members = try machineMembers()
-        if model.isParameterlessRefinementTarget {
-            members += try parameterlessRefinementTarget()
-        }
-        return members
+    package static func artifacts(for compilation: MacroCompilation)
+        throws -> (ir: CompiledProgram, tla: RenderedModule, swiftMembers: [DeclSyntax]) {
+        let product = try emission(for: compilation)
+        return (compilation.program, try product.module.get(), product.members)
+    }
+
+    package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
+        try emission(for: compilation).members
     }
 }
