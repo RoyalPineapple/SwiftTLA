@@ -762,8 +762,17 @@ THEOREM SingleBranchInitializationDerivesItsObservationBounds ==
                                 1, HistoryAppend(before.failureHistory, 0, event))
                     BY <2>1, <3>1, <3>2, SMT
                         DEF SingleBranchInitialObservationStep, event
-                <4>. QED BY <4>2, <4>3, SMT DEF bounded, after,
-                    InitialObservation, InitialObservationIsTyped
+                <4>4. ASSUME NEW history, InitialFailureHistory(1, history)
+                    PROVE LET stopped == InitialObservation(0, [position \in 1..0 |-> position],
+                                                             1, history)
+                          IN /\ InitialObservationIsTyped(stopped)
+                             /\ stopped.stateCount <= 1 /\ stopped.failureCount <= 1
+                             /\ stopped.stateCount + stopped.failureCount = 1
+                    <5>empty. [position \in 1..0 |-> position] \in [1..0 -> PartialBindings]
+                        BY ONLY SMT DEF PartialBindings
+                    <5>. QED BY ONLY <5>empty, InitialFailureHistory(1, history), SMT
+                        DEF InitialObservation, InitialObservationIsTyped
+                <4>. QED BY ONLY <4>2, <4>3, <4>4, SMT DEF bounded, after
             <3>3. CASE evaluate[index][before.stateHistory[1]].firstFailure = NoFailure
                 BY <2>1, <2>3, <3>1, <3>3, ExtendedBindingsKeepSourceTypes, SMT
                     DEF bounded, before, after, SingleBranchInitialObservationStep, InitialObservation,
