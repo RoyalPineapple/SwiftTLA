@@ -64,18 +64,8 @@ func runExternalGeneratedConsumer(_ source: String) throws -> (status: Int32, ou
         #else
         let names = ["SwiftTLAMacros", "SwiftTLA", "Crypto"]
         #endif
-        let archives = names.map { products.appendingPathComponent("lib\($0).a") }
-        let swiftLinkInputs: [URL]
-        if archives.allSatisfy({ fm.fileExists(atPath: $0.path) }) {
-            swiftLinkInputs = archives
-        } else {
-            swiftLinkInputs = try names.flatMap { name in
-                let map = products.appendingPathComponent("\(name).build/output-file-map.json")
-                let outputs = try JSONDecoder().decode([String: [String: String]].self, from: Data(contentsOf: map))
-                let objects = Set(outputs.values.compactMap { $0["object"] }).sorted()
-                guard !objects.isEmpty else { throw CocoaError(.fileNoSuchFile) }
-                return objects.map { URL(fileURLWithPath: $0, relativeTo: products) }
-            }
+        let swiftLinkInputs = try names.flatMap {
+            try externalConsumerObjects($0, products: products, usesSwift: true)
         }
         guard let plugin = ["SwiftTLAPlugin", "SwiftTLAPlugin-tool"].map({ products.appendingPathComponent($0) })
             .first(where: { fm.isExecutableFile(atPath: $0.path) }) else { throw CocoaError(.fileNoSuchFile) }
@@ -96,16 +86,13 @@ func runExternalGeneratedConsumer(_ source: String) throws -> (status: Int32, ou
         #endif
         #if os(Linux)
         var linkInputs = swiftLinkInputs
-        let checkout = products.deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("checkouts/swift-crypto/Sources")
-        for target in ["CCryptoBoringSSL", "CCryptoBoringSSLShims"] {
-            let directory = products.appendingPathComponent("\(target).build")
-            guard let entries = fm.enumerator(at: directory, includingPropertiesForKeys: nil) else {
-                throw CocoaError(.fileNoSuchFile)
-            }
-            let objects = entries.compactMap { $0 as? URL }.filter { $0.pathExtension == "o" }
-            guard !objects.isEmpty else { throw CocoaError(.fileNoSuchFile) }
-            linkInputs += objects.sorted { $0.path < $1.path }
+        let productContainer = products.deletingLastPathComponent()
+        let buildRoot = productContainer.lastPathComponent == "Products"
+            ? productContainer.deletingLastPathComponent().deletingLastPathComponent()
+            : productContainer.deletingLastPathComponent()
+        let checkout = buildRoot.appendingPathComponent("checkouts/swift-crypto/Sources")
+        for target in ["CCryptoBoringSSLShims", "CCryptoBoringSSL"] {
+            linkInputs += try externalConsumerObjects(target, products: products, usesSwift: false)
             let headers = checkout.appendingPathComponent("\(target)/include")
             let moduleMap = headers.appendingPathComponent("module.modulemap")
             driver += ["-Xcc", "-I\(headers.path)", "-Xcc", "-fmodule-map-file=\(moduleMap.path)"]
@@ -124,6 +111,49 @@ func runExternalGeneratedConsumer(_ source: String) throws -> (status: Int32, ou
         guard build.status == 0 else { return build }
         return try runExternalConsumerProcess([executable.path])
     }
+}
+
+private func externalConsumerObjects(_ target: String, products: URL, usesSwift: Bool) throws -> [URL] {
+    let fm = FileManager.default
+    for name in ["\(target).o", "lib\(target).a"] {
+        let linkedProduct = products.appendingPathComponent(name)
+        if fm.fileExists(atPath: linkedProduct.path) { return [linkedProduct] }
+    }
+
+    let classicBuild = products.appendingPathComponent("\(target).build")
+    let map = classicBuild.appendingPathComponent("output-file-map.json")
+    if usesSwift, fm.fileExists(atPath: map.path) {
+        let outputs = try JSONDecoder().decode([String: [String: String]].self, from: Data(contentsOf: map))
+        let objects = Set(outputs.values.compactMap { $0["object"] }).sorted()
+        if !objects.isEmpty { return objects.map { URL(fileURLWithPath: $0, relativeTo: products) } }
+    }
+
+    let productContainer = products.deletingLastPathComponent()
+    let directories: [URL]
+    if productContainer.lastPathComponent == "Products" {
+        let intermediates = productContainer.deletingLastPathComponent().appendingPathComponent("Intermediates.noindex")
+        let packageBuilds = try fm.contentsOfDirectory(at: intermediates, includingPropertiesForKeys: nil)
+        #if arch(arm64)
+        let architecture = "arm64"
+        #else
+        let architecture = "x86_64"
+        #endif
+        directories = packageBuilds.filter { $0.pathExtension == "build" }.flatMap { packageBuild in
+            ["\(target)-p.build", "\(target).build"].map { targetBuild in
+                packageBuild.appendingPathComponent("\(products.lastPathComponent)/\(targetBuild)/Objects-normal/\(architecture)")
+            }
+        }
+    } else {
+        directories = [classicBuild]
+    }
+    let objects = directories.flatMap { directory in
+        fm.enumerator(at: directory, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL }
+            .filter { $0.pathExtension == "o" } ?? []
+    }
+    guard !objects.isEmpty else {
+        throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: classicBuild.path])
+    }
+    return objects.sorted { $0.path < $1.path }
 }
 
 private var externalConsumerScratch: URL? {
