@@ -573,16 +573,33 @@ private func nativePublicSendFlow(_ declarations: [DeclSyntax], state: VariableD
         throw invalid
     }
     let receivers = try scalarDispatchRoutes(method(visitor, arity: 3), handles: scalarActionHandles(declarations))
+    var delivery: [Int: TLAValue] = [:]
     for receiver in receivers {
         let ordinal = receiver.visitor - 1
         let wrapper = try checked(methods.filter { $0.name.text == "_visitSuccessors\(ordinal)" })
+        let decoded: CapturedSuccessorDelivery
         do {
-            try verifyCapturedScalarSendVisitor(DeclSyntax(wrapper), actionID: ordinal)
+            decoded = try verifyCapturedScalarSendVisitor(DeclSyntax(wrapper), actionID: ordinal)
         } catch {
             throw invalid
         }
+        delivery[receiver.visitor] = .record([
+            "visitor": .int(receiver.visitor),
+            "mode": .string(decoded.mode.rawValue),
+            "candidate": .tuple(decoded.candidate.map(TLAValue.string)),
+            "binding": .string(decoded.binding),
+            "tested": .tuple(decoded.tested.map(TLAValue.string)),
+            "stored": .tuple(decoded.stored.map(TLAValue.string)),
+            "visited": .tuple(decoded.visited.map(TLAValue.string)),
+            "origin": .tuple(decoded.origin.map(TLAValue.string)),
+        ])
     }
-
+    let deliveryRows = binding + "DeliveryRows"
+    let deliveryKeys = Set(delivery.keys.map(TLAValue.int))
+    let deliveryFunction = TLAValue.function(Dictionary(uniqueKeysWithValues: delivery.map { (.int($0.key), $0.value) }))
+    let deliveryFacts = delivery.sorted { $0.key < $1.key }.map { visitor, decoded in
+        "/\\ \(deliveryRows)[\(visitor)] = \(decoded)"
+    }.joined(separator: "\n        ")
 
     let selectorSteps = try instructions(singleton)
     guard let step = selectorSteps.first, let selection = value(step)?.as(SwitchExprSyntax.self),
@@ -696,6 +713,13 @@ private func nativePublicSendFlow(_ declarations: [DeclSyntax], state: VariableD
     \(binding) ==
         [name \\in {\(planNames)} |->
             \(lookup)]
+
+    \(deliveryRows) == \(deliveryFunction)
+
+    THEOREM \(deliveryRows)MatchTheCapturedClosures ==
+        /\\ DOMAIN \(deliveryRows) = \(TLAValue.set(deliveryKeys))
+        \(deliveryFacts)
+        BY ONLY IsaM("simp") DEF \(deliveryRows)
 
     THEOREM \(binding)UsesNoChecking == \(binding).checking = "none"
         BY ONLY IsaM("(subst fapply, simp, simp)") DEF \(try fieldProjection("checking"))

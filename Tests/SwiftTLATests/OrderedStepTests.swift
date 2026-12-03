@@ -153,7 +153,9 @@ import SwiftSyntax
                 operations: operations, checking: checking,
                 module: "SwiftTLAOrderedAssignmentCatalogOrderedCopySendBinding", binding: "CatalogSendBinding")
         }
-        #expect(try !sendBinding(members).isEmpty)
+        let actualSendBinding = try sendBinding(members)
+        #expect(!actualSendBinding.isEmpty)
+        Attachment.record(Array(actualSendBinding), named: "OrderedCopySendBinding.tla")
         let wrapperIndex = try #require(members.firstIndex {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitSuccessors0"
         })

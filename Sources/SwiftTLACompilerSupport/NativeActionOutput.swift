@@ -127,17 +127,75 @@ package func verifyGeneratedSuccessorOutput(
     }
 }
 
-package func verifyCapturedScalarSendVisitor(_ declaration: DeclSyntax, actionID: Int) throws {
+package struct CapturedSuccessorDelivery: Sendable {
+    package enum Mode: String, Sendable {
+        case single
+        case deduplicating
+    }
+
+    package let mode: Mode
+    package let candidate: [String]
+    package let binding: String
+    package let tested: [String]
+    package let stored: [String]
+    package let visited: [String]
+    package let origin: [String]
+}
+
+package func verifyCapturedScalarSendVisitor(_ declaration: DeclSyntax, actionID: Int) throws -> CapturedSuccessorDelivery {
     for single in [true, false] {
         for recordsBranchOrigins in [true, false] {
             if matchesGeneratedSuccessorOutput(declaration, single: single, actionID: actionID,
                 parameters: "", arguments: "", configurationParameters: "", configurationArguments: "",
-                usesCollectionCommit: false, recordsBranchOrigins: recordsBranchOrigins) {
-                return
+                usesCollectionCommit: false, recordsBranchOrigins: recordsBranchOrigins),
+                let callback = capturedSuccessorDelivery(declaration, single: single) {
+                return callback
             }
         }
     }
     throw invalidGeneratedSuccessor(actionID)
+}
+
+// The exact token match has already established the branch, order and primitive calls.
+// Recover their operands from that very closure rather than returning template names.
+private func capturedSuccessorDelivery(_ declaration: DeclSyntax, single: Bool) -> CapturedSuccessorDelivery? {
+    func call(_ expression: ExprSyntax?) -> FunctionCallExprSyntax? {
+        let operand = expression?.as(TryExprSyntax.self)?.expression ?? expression
+        return operand?.as(FunctionCallExprSyntax.self)
+    }
+    func expression(_ item: CodeBlockItemSyntax?) -> ExprSyntax? {
+        item?.item.as(ExprSyntax.self) ?? item?.item.as(ExpressionStmtSyntax.self)?.expression
+    }
+    func local(_ item: CodeBlockItemSyntax?) -> PatternBindingSyntax? {
+        item?.item.as(VariableDeclSyntax.self)?.bindings.first
+    }
+    func words(_ expression: ExprSyntax) -> [String] {
+        expression.tokens(viewMode: .sourceAccurate).map(\.text)
+    }
+
+    guard let returned = declaration.as(FunctionDeclSyntax.self)?.body?.statements.last?.item.as(ReturnStmtSyntax.self),
+          let callback = call(returned.expression)?.trailingClosure else { return nil }
+    let body = Array(callback.statements)
+    guard body.count == (single ? 2 : 4),
+          let report = call(expression(body[single ? 0 : 2]))?.arguments.first?.expression,
+          let origin = call(report)?.arguments.first?.expression else { return nil }
+
+    if single {
+        guard let candidate = call(expression(body[1]))?.arguments.first?.expression else { return nil }
+        return .init(mode: .single, candidate: words(candidate), binding: "",
+            tested: [], stored: [], visited: words(candidate), origin: words(origin))
+    }
+
+    guard let declaration = local(body[0]),
+          let binding = declaration.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+          let candidate = declaration.initializer?.value,
+          let test = local(body[1])?.initializer?.value.as(PrefixOperatorExprSyntax.self)?.expression,
+          let tested = call(test)?.arguments.first?.expression,
+          let accepted = expression(body[3])?.as(IfExprSyntax.self)?.body.statements,
+          let stored = call(expression(accepted.first))?.arguments.first?.expression,
+          let visited = call(expression(accepted.last))?.arguments.first?.expression else { return nil }
+    return .init(mode: .deduplicating, candidate: words(candidate), binding: binding,
+        tested: words(tested), stored: words(stored), visited: words(visited), origin: words(origin))
 }
 
 private func matchesGeneratedSuccessorOutput(

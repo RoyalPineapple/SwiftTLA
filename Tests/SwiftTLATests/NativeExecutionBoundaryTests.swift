@@ -7,6 +7,7 @@ import SwiftSyntax
 @testable import SwiftTLANativeCompiler
 import SwiftTLACompilerSupport
 import SwiftTLAMacros
+import UpstreamParity
 
 @TLAModel
 private struct CartesianInitialSelection {
@@ -253,6 +254,7 @@ private struct ReachableInvariantFailure {
         try duplicate.send(.advance)
         #expect(duplicate.snapshot == selected.machine.snapshot)
         #expect(duplicate.state.count == 1)
+        try checkDuplicateDeliveryBinding()
 
         var machine = try HiddenControlAlternatives.makeMachine()
         let before = machine.state
@@ -268,6 +270,36 @@ private struct ReachableInvariantFailure {
         } catch GeneratedMachineError.ambiguousAction {}
         #expect(machine.state == before)
         #expect(try machine.enabledActions() == [.select])
+    }
+
+    private func checkDuplicateDeliveryBinding() throws {
+        let compilation = try DuplicateExecutionPaths.spec.compile()
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "DuplicateExecutionPaths", program: program))
+        let members = try emitter.machineMembers()
+        let wrapperIndex = try #require(members.firstIndex {
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitSuccessors0"
+        })
+        let support = packageRoot().appendingPathComponent("Sources/SwiftTLA")
+        let operations = try String(contentsOf: support.appendingPathComponent("NativeMachineOperations.swift"), encoding: .utf8)
+        let checking = try String(contentsOf: support.appendingPathComponent("CheckingContext.swift"), encoding: .utf8)
+        func binding(_ declarations: [DeclSyntax]) throws -> Data {
+            try nativePublicSendBinding(declarations.map(\.description).joined(separator: "\n"),
+                operations: operations, checking: checking,
+                module: "SwiftTLADuplicateSendBinding", binding: "CatalogSendBinding")
+        }
+
+        let actual = try binding(members)
+        Attachment.record(Array(actual), named: "DuplicateSendBinding.tla")
+        let wrapper = members[wrapperIndex].description
+        let stored = "emitted.append(candidate)"
+        try #require(wrapper.components(separatedBy: stored).count == 2)
+        let corrupted = wrapper.replacingOccurrences(of: stored, with: "emitted.append(state)")
+        var amended = members
+        amended[wrapperIndex] = try #require(Parser.parse(source: corrupted).statements.first?.item.as(DeclSyntax.self))
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            try binding(amended)
+        }
     }
 
     @Test("nested choices after an ordered write retain every generated successor")
