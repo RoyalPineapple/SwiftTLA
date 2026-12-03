@@ -20,8 +20,9 @@ struct TransitionEffectDeliveryTests {
     }
 
     @Test("native and pinned TLC identify a wrong writer request with the same destination",
-          .enabled(if: ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil))
-    func cameraRequestParity() throws {
+          .enabled(if: ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil),
+          arguments: ["protocol", "enum"])
+    func cameraRequestParity(receiver: String) throws {
         let project = packageRoot()
         let root = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
         let lock = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
@@ -33,8 +34,25 @@ struct TransitionEffectDeliveryTests {
         #endif
         let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: root)
         let tools = try ResolvedTLCToolchain(toolRoot: root, projectRoot: project, pin: pin)
-        let source = try String(contentsOf: project.appendingPathComponent(
+        var source = try String(contentsOf: project.appendingPathComponent(
             "Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
+        if receiver == "enum" {
+            let start = try #require(source.range(of: "@TLAEffects")).lowerBound
+            let end = try #require(source.range(of: "@TLAModel", range: start..<source.endIndex)).lowerBound
+            source.replaceSubrange(start..<end, with: """
+            @TLAEffects
+            public enum CameraEffects: Sendable {
+                case startCapture, capturePhoto, dismissPreview
+                case showPreview(item: Int)
+                case removeItem(item: Int)
+                case startWriter(attempt: Int)
+                case stopWriter(attempt: Int)
+                case keepClip(attempt: Int)
+                case discardClip(attempt: Int)
+            }
+
+            """ + "\n")
+        }
         let original = "phase.set(Phase.discarding)\n                    effects.discardClip(attempt: attempt)"
         try #require(source.components(separatedBy: original).count == 2)
         for corrupt in [false, true] {
@@ -107,7 +125,7 @@ struct TransitionEffectDeliveryTests {
                 #expect((action["name"] as? String)?.contains("writerFinished") == true, "\(action)")
                 print("TLC:", action, "requested", requests)
             }
-            print("Camera discard check · corrupt=\(corrupt) · TLC=\(outcome)")
+            print("Camera discard check · \(receiver) · corrupt=\(corrupt) · TLC=\(outcome)")
         }
     }
 }

@@ -4,9 +4,9 @@ import Testing
 struct CanonicalCorpusEntryTests {
     @Test("corpus exports retain every compiled check in both backends")
     func configurationIncludesAllDeclaredChecks() throws {
-        let sources = [BakeryModel.spec, BoulangerModel.spec, KVsnapModel.spec, TLCMCModel.spec]
+        let sources = [BakeryModel.spec, BoulangerModel.spec, KVsnapModel.spec]
         #expect(CanonicalCorpus.entries.map(\.id) == [
-            "bakery-upstream-port", "boulanger-upstream-port", "kvsnap-upstream-port", "tlcmc-graph-1"
+            "bakery-upstream-port", "boulanger-upstream-port", "kvsnap-upstream-port"
         ])
         for entry in CanonicalCorpus.entries {
             let rendered = try entry.rendered()

@@ -1321,26 +1321,6 @@
       "timeoutSeconds": 600
     },
     {
-      "id": "tlcmc-graph-1",
-      "sourceModel": "tlcmc-graph-1",
-      "scenario": "TLCMC",
-      "module": "tlcmc-graph-1/TLCMC.tla",
-      "configuration": "tlcmc-graph-1/TLCMC.cfg",
-      "imports": [],
-      "dependencies": [],
-      "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/TLC/TLCMC.tla",
-        "sha256": "5d553b7066376e909a093c6f5c0f881d5d37c4907a19f5d5738a465ec2ab4294"
-      },
-      "exploration": {
-        "maximumStateLimit": 100000,
-        "symmetryReduction": "disabled"
-      },
-      "moduleSHA256": "0a2644a88f4caf9521dc188d712d3776db6e6f3220c4b815e2014c4e16db0fc7",
-      "cfgSHA256": "5bf5c523864e1276b5d53c0d1158be61b2144a461b1d68d904b18fb4322bff87",
-      "timeoutSeconds": 60
-    },
-    {
       "id": "coffee-can-100",
       "sourceModel": "coffee-can",
       "scenario": "CoffeeCan100Beans",

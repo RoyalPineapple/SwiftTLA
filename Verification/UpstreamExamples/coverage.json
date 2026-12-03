@@ -11504,14 +11504,14 @@
       "path": "specifications/TLC",
       "name": "The TLC Safety Checking Algorithm",
       "audit": "reference inputs audited",
-      "gap": "Neither published configuration has an exact implementation. The ledger requires 45 TestGraphs bindings for all fifteen selectable graphs with documented workers 1...3, plus fifteen TestMCReachability graph bindings. All sixty remain missing. Further variant audit remains open. The custom Graph1 port lacks configurable workers, constraints, Live, Termination, and Refinement checks.",
+      "gap": "The registry covers Graph 7 for TestGraphs with one worker and Graph 7 for TestMCReachability. The remaining graph and worker combinations still need registered comparisons.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/TLC/MCReachability.tla",
           "role": "behavior dependency",
-          "reason": "This model uses an unordered frontier, predecessor pairs, successor triples, and trace reconstruction. TestMCReachability instantiates it. TLCMC uses its Spec as the refinement target. No Swift implementation exists.",
-          "implementations": [],
+          "reason": "This model uses an unordered frontier, predecessor pairs, successor triples, and trace reconstruction. TestMCReachability instantiates it. OrderedGraphChecker uses AbstractGraphChecker as its refinement target.",
+          "implementations": ["Sources/UpstreamParity/Examples/TLC/AbstractGraphChecker.swift"],
           "dispositionComplete": false
         },
         {
@@ -11542,9 +11542,9 @@
         {
           "path": "specifications/TLC/TLCMC.tla",
           "role": "behavior dependency",
-          "reason": "This PlusCal model permits dequeue from the first K frontier entries and applies Constraint before recording successors. It defines temporal and refinement properties. The Swift Graph1 port fixes dequeue order and replaces property checks with weaker invariants.",
+          "reason": "This PlusCal model permits dequeue from the first K frontier entries and applies Constraint before recording successors. It defines temporal and refinement properties. The TestGraphs port exposes the worker bound and maps its state to the abstract graph checker.",
           "implementations": [
-            "Sources/UpstreamParity/CanonicalCorpus/TLCMC.swift"
+            "Sources/UpstreamParity/Examples/TLC/OrderedGraphChecker.swift"
           ],
           "dispositionComplete": false
         }
@@ -11639,13 +11639,7 @@
           ]
         }
       ],
-      "partialCases": [
-        {
-          "caseID": "tlcmc-graph-1",
-          "implementation": "Sources/UpstreamParity/CanonicalCorpus/TLCMC.swift",
-          "reason": "The registered root or configuration does not match a published module/configuration pair byte-for-byte. No completion credit."
-        }
-      ]
+      "partialCases": []
     },
     {
       "path": "specifications/tower_of_hanoi",

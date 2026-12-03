@@ -145,6 +145,22 @@ jobs:
           trap 'kill "$sampler" 2>/dev/null || true' EXIT
           swift test --configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j 1 --no-parallel "${selection[@]}"
 
+      - name: Compare camera requests with pinned TLC for both effects declarations
+        if: matrix.suite == 'ordinary'
+        env:
+          FINITE_GRAPH_TOOL_ROOT: ${{ github.workspace }}/.build/finite-graph-tools
+          FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          scripts/setup-finite-graph-tools.sh --tool-root "$FINITE_GRAPH_TOOL_ROOT" --skip-inputs
+          unset FINITE_GRAPH_GITHUB_TOKEN
+          log=.build/test-diagnostics/camera-request-parity.log
+          swift test --skip-build --no-parallel --filter 'TransitionEffectDeliveryTests/cameraRequestParity' 2>&1 | tee "$log"
+          for receiver in protocol enum; do
+            grep -Fq "Camera discard check · $receiver · corrupt=false · TLC=completed" "$log"
+            grep -Fq "Camera discard check · $receiver · corrupt=true · TLC=safetyViolation" "$log"
+          done
+
       - name: Retain Swift test stack samples
         if: always()
         uses: actions/upload-artifact@v6

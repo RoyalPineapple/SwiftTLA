@@ -9,11 +9,9 @@ Verify one narrow temporal claim, not an application. Treat TLC output as
 evidence about the stated model, bounds, and assumptions; never present it as
 proof that the implementation is correct.
 
-Read the repository and affected module instructions before modeling. In this
-repository, use
-[`Where/Specifications/TrackingReconciliation`](../../../Where/Specifications/TrackingReconciliation/README.md)
-as the worked tooling and documentation reference, without copying its state
-mapping into unrelated protocols.
+Read the repository and affected module instructions before modeling. The
+[camera and Bluetooth examples](../../../Examples/ApplePlatformExamples/README.md)
+show how a framework callback becomes an input to a generated machine.
 
 ## Establish the verification boundary
 

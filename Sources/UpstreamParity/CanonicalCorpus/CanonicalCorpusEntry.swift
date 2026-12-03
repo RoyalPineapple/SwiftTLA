@@ -11,7 +11,6 @@ package enum CanonicalCorpus {
     package static let entries: [CanonicalCorpusEntry] = [
         BakeryModel.corpusEntry,
         BoulangerModel.corpusEntry,
-        KVsnapModel.corpusEntry,
-        TLCMCModel.corpusEntry
+        KVsnapModel.corpusEntry
     ]
 }
