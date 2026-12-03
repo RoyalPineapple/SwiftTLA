@@ -1,4 +1,4 @@
-import UpstreamPorts
+@testable import UpstreamPorts
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
