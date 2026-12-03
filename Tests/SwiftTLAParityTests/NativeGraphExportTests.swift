@@ -144,7 +144,7 @@ struct NativeGraphExportTests {
         let native = try ReachabilityGraph(initialMachines: CyclicExportModel.initialMachines(), maximumStates: 2)
         let other = try FailingExportModel.spec.compile()
         #expect(throws: EvidenceFormatError.self) {
-            try NativeModelRun(native, rendered: renderCorpusValidation(other))
+            try NativeModelRun(native, rendered: other.render())
         }
     }
 
