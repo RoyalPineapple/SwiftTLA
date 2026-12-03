@@ -92,9 +92,14 @@ THEOREM FiniteFramedTreesPreserveCompleteLabeledOutcomes ==
     PROOF
     <1>1. Tree!ActionChildPremises(nodes, source, count)
         BY FramesDischargeFiniteTreeChildPremises
-    <1>2. Materialize(prior) \in [PendingUpdates -> States]
-        BY MaterializationIsComplete
-    <1>. QED BY <1>1, <1>2, Tree!FiniteActionTreesPreserveCompleteLabeledOutcomes, SMT
-        DEF States, Outcomes!CompleteLabeledOutcome, Tree!CompleteLabeledOutcome
+    <1>2. source = generated
+        BY <1>1, Tree!FiniteActionTreeHistoriesAgree
+    <1>3. \A index \in 1..count : \A pending \in PendingUpdates :
+              Outcomes!CompleteLabeledOutcome(prior, label, Materialize(prior), NoFailure,
+                  source[index][pending]) =
+              Outcomes!CompleteLabeledOutcome(prior, label, Materialize(prior), NoFailure,
+                  generated[index][pending])
+        BY ONLY <1>2, SMT
+    <1>. QED BY ONLY <1>2, <1>3, PTL
 
 =============================================================================

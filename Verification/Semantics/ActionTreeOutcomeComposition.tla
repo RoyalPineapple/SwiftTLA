@@ -275,6 +275,24 @@ AlternativeNodeHistoryRefinement(nodes, source, generated, count, prior, label, 
                          ActionFailureEventSet(left) \cup ActionFailureEventSet(right)
                   /\ physical.outcome.selectedFailure = ActionHistoryFirstFailure(physical.failures)
 
+THEOREM FiniteActionTreeHistoriesAgree ==
+    ASSUME NEW count \in Nat, NEW nodes \in [1..count -> ActionNodes],
+           ValidActionPostorder(nodes, count),
+           NEW source \in [1..count -> ActionSemantics],
+           NEW generated \in [1..count -> ActionSemantics],
+           SourceActionHistory(nodes, source, count),
+           GeneratedActionHistory(nodes, generated, count),
+           ActionChildPremises(nodes, source, count)
+    PROVE source = generated
+    PROOF
+    <1>1. \A index \in 1..count :
+              ((\A child \in 1..(index - 1) : source[child] = generated[child])
+               => source[index] = generated[index])
+        BY ActionNodeRuleComposes, SMT DEF SourceActionHistory, GeneratedActionHistory
+    <1>2. source = generated
+        BY <1>1, FiniteIndexedHistoriesAgree
+    <1>. QED BY <1>2
+
 THEOREM FiniteActionTreesPreserveCompleteLabeledOutcomes ==
     ASSUME NEW count \in Nat, NEW nodes \in [1..count -> ActionNodes],
            ValidActionPostorder(nodes, count),
@@ -291,12 +309,8 @@ THEOREM FiniteActionTreesPreserveCompleteLabeledOutcomes ==
                      CompleteLabeledOutcome(prior, label, finish, NoFailure, generated[index][pending])
           /\ AlternativeNodeHistoryRefinement(nodes, source, generated, count, prior, label, finish)
     PROOF
-    <1>1. \A index \in 1..count :
-              ((\A child \in 1..(index - 1) : source[child] = generated[child])
-               => source[index] = generated[index])
-        BY ActionNodeRuleComposes, SMT DEF SourceActionHistory, GeneratedActionHistory
     <1>2. source = generated
-        BY <1>1, FiniteIndexedHistoriesAgree
+        BY FiniteActionTreeHistoriesAgree
     <1>full. AlternativeNodeHistoryRefinement(nodes, source, generated, count, prior, label, finish)
         <2>. SUFFICES \A index \in 1..count : \A pending \in UpdateValues :
                             \A left, right, nativeLeft, nativeRight \in Seq(FailureValues) :
