@@ -108,7 +108,7 @@ struct TypedFiniteConstantTests {
             ConstantDecl("Value", .set([.int(1), .int(2)])),
             ConstantDecl("WF_Probe", .set([.int(3), .int(4)]))
         ])
-        let bundle = try TypedFiniteConstantGeneratedModel.render().tlaBundle
+        let bundle = try compiledFixture(TypedFiniteConstantGeneratedModel.self, in: "TypedFiniteConstantTests.swift").render().tlaBundle
         #expect(bundle.tla.contains("ASSUME Value = {1, 2}"))
         let binding = try #require(bundle.cfg.split(separator: "\n").first { $0.hasSuffix(" = {3, 4}") })
         let formalName = String(binding.dropFirst("CONSTANT ".count).prefix { !$0.isWhitespace })

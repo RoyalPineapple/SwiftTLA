@@ -42,7 +42,7 @@ struct LearnProofsCorpusCheckingTests {
             try machine.send(.next)
             #expect(machine.state == next.machine.state)
         }
-        let rendered = try AddTwoModel.render()
+        let rendered = try compiledFixture(AddTwoModel.self, in: "../../Sources/UpstreamParity/Examples/LearnProofs/AddTwo.swift").render()
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))
         #expect(!rendered.tlaBundle.tla.contains("pc"))
         #expect(rendered.checkNames == ["TypeOK", "Even"])
@@ -59,7 +59,7 @@ struct LearnProofsCorpusCheckingTests {
         #expect(graph.transitions.count == 742)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.keys.allSatisfy { $0.state.values.count <= 3 })
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["TypeOK", "InductiveInvariant", "DoneIndexValue", "Correctness"])
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("CONSTRAINT"))

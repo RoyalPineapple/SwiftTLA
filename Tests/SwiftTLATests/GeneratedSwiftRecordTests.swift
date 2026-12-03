@@ -60,7 +60,7 @@ struct GeneratedSwiftRecordTests {
             #expect(try machine.violatedInvariants(checking: [property], atLevel: 1).isEmpty)
         }
         let caseName = try #require(GeneratedSwiftRecord.formalPropertyNames[.OrderedCaseSelection])
-        let caseDefinition = try #require(try GeneratedSwiftRecord.render().tlaBundle.tla
+        let caseDefinition = try #require(try compiledFixture(GeneratedSwiftRecord.self, in: "GeneratedSwiftRecordFixtures.swift").render().tlaBundle.tla
             .split(separator: "\n").first { $0.hasPrefix(caseName + " ==") })
         #expect(caseDefinition.contains("(IF ((packet).count >= 0) THEN 1 ELSE CASE ((packet).count >= 0) -> 2 [] OTHER -> 0)"))
         let candidates = try machine.successors(for: .advance)

@@ -560,7 +560,7 @@ private struct ReachableInvariantFailure {
             #expect(diagnostic.path == "native.action.binding.1")
         }
 
-        let rendered = try CheckedExecutionOverflow.render()
+        let rendered = try compiledFixture(CheckedExecutionOverflow.self, in: "NativeExecutionBoundaryTests.swift").render()
         let initialPredicates = ["pc = \"advance\"", "count = \(TLAValue.int(Int.max).description)",
             StraightLineRenderedActionCheck.initialIntStatePredicate(named: "count")]
         try verifyRenderedInitialConjunction(rendered.tlaBundle.root.tla, predicates: initialPredicates,
@@ -720,7 +720,7 @@ private struct ReachableInvariantFailure {
             try machine.successors(for: .advance)
         }
 
-        let rendered = try CheckedSubtractionOverflow.render()
+        let rendered = try compiledFixture(CheckedSubtractionOverflow.self, in: "NativeExecutionBoundaryTests.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let output = rendered.tlaBundle.root.tla
         #expect(output.contains("__SwiftTLAOverflowOperation0 == \"subtraction\""))
@@ -743,7 +743,7 @@ private struct ReachableInvariantFailure {
             .subtraction, operands: [Int.min + 1, 2])) {
             try underflow.successors(for: .advance)
         }
-        let underflowTLA = try CheckedSubtractionUnderflow.render().tlaBundle.root.tla
+        let underflowTLA = try compiledFixture(CheckedSubtractionUnderflow.self, in: "NativeExecutionBoundaryTests.swift").render().tlaBundle.root.tla
         #expect(underflowTLA.contains("IF 2 > 0 THEN count >= \(TLAValue.int(.min).description) + (2)"))
         #expect(underflowTLA.contains("__SwiftTLAOverflowOperation0 == \"subtraction\""))
         #expect(underflowTLA.contains("__SwiftTLAOverflowOperands0 == <<count, 2>>"))
@@ -791,7 +791,7 @@ private struct ReachableInvariantFailure {
             #expect(failing.snapshot == before)
         }
 
-        let rendered = try CheckedMultiplicationOverflow.render()
+        let rendered = try compiledFixture(CheckedMultiplicationOverflow.self, in: "CheckedMultiplicationFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let output = rendered.tlaBundle.root.tla
         let small = "(count >= -40000 /\\ count <= 40000 /\\ 2 >= -40000 /\\ 2 <= 40000)"
@@ -827,7 +827,7 @@ private struct ReachableInvariantFailure {
         }
         #expect(failing.snapshot == before)
 
-        let rendered = try CheckedNestedNegation.render()
+        let rendered = try compiledFixture(CheckedNestedNegation.self, in: "NativeExecutionBoundaryTests.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let output = rendered.tlaBundle.root.tla
         #expect(output.contains("__SwiftTLAOverflowOperation0 == \"subtraction\""))
@@ -947,7 +947,7 @@ extension NativeExecutionBoundaryTests {
         }
         #expect(machine.state == before)
 
-        let rendered = try CheckedRecordConversion.render()
+        let rendered = try compiledFixture(CheckedRecordConversion.self, in: "NativeExecutionBoundaryTests.swift").render()
         #expect(rendered.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
         let proofInput = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/CheckedRecordConversion.tla")

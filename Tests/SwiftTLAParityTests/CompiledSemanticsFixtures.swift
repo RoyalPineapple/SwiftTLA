@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLANativeCompiler
 @testable import SwiftTLA
 import Testing
 
@@ -45,4 +47,9 @@ enum PartialFunctionKey: Int, CaseIterable, FiniteTLAValueDomain {
 
   static let finiteValues: [Self] = [.one]
   static var defaultValue: Self { .one }
+}
+
+func compiledFixture<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> CompiledModel {
+    let source = URL(fileURLWithPath: testFile).deletingLastPathComponent().appendingPathComponent(path)
+    return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model))
 }

@@ -12,7 +12,7 @@ struct CheckedSummationSemanticsTests {
             try machine.successors(for: .sum)
         }
 
-        let rendered = try CheckedSummationOverflowModel.render()
+        let rendered = try compiledFixture(CheckedSummationOverflowModel.self, in: "CheckedSummationSemanticsFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
         let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
         let failure = try #require(declarations.first { $0.hasPrefix("__SwiftTLAOverflowFailure0 ==") })
@@ -31,7 +31,7 @@ struct CheckedSummationSemanticsTests {
             try machine.successors(for: .sum)
         }
 
-        let rendered = try CheckedSummationMissingFunctionValueModel.render()
+        let rendered = try compiledFixture(CheckedSummationMissingFunctionValueModel.self, in: "CheckedSummationSemanticsFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
         let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
         let failure = try #require(declarations.first {

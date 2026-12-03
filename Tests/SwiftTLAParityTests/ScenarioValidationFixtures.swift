@@ -33,7 +33,6 @@ struct IncompleteCounterScenario: ModelValidationScenario {
     var expectations: [Property: ValidationExpectation] { [:] }
     var deadlockExpectation: ValidationExpectation? { original.deadlockExpectation }
     func initialMachines() throws -> [Machine] { try original.initialMachines() }
-    func render() throws -> RenderedSpecification { try original.render() }
     var formalPropertyNames: [Property: String] { original.formalPropertyNames }
 }
 

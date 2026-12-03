@@ -44,7 +44,7 @@ package enum AssumptionValidationEvidence {
     package static func native(
         scenario: any AssumptionValidationScenario, id: String, to directory: URL
     ) throws -> NativeAssumptionReport {
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusAssumptions(caseID: id, validation: scenario.name)
         try requireAssumptionsOnly(rendered, id: id)
         let evaluation = try scenario.evaluateAssumptions()
         let report = NativeAssumptionReport(
@@ -61,7 +61,7 @@ package enum AssumptionValidationEvidence {
         scenario: any AssumptionValidationScenario, id: String, maximumStates: Int,
         pin: TLCReferencePin
     ) throws -> String {
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusAssumptions(caseID: id, validation: scenario.name)
         try requireAssumptionsOnly(rendered, id: id)
         let identity: [String: Any] = [
             "schema": "swifttla.assumption-oracle-cache-v2",
@@ -78,7 +78,7 @@ package enum AssumptionValidationEvidence {
         timeout: TimeInterval, tools: ResolvedTLCToolchain, pin: TLCReferencePin,
         to directory: URL, process: TLCProcessAdapter = TLCProcessAdapter()
     ) throws -> TLCAssumptionReport {
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusAssumptions(caseID: id, validation: scenario.name)
         try requireAssumptionsOnly(rendered, id: id)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         let work = directory.appendingPathComponent("work")
@@ -155,7 +155,7 @@ package enum AssumptionValidationEvidence {
         expectedModuleSHA256: String, expectedCFGSHA256: String,
         expectedVerdict: ValidationExpectation, maximumStates: Int, pin: TLCReferencePin
     ) throws -> String {
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusAssumptions(caseID: id, validation: scenario.name)
         try requireAssumptionsOnly(rendered, id: id)
         try requireReference(reference, id: id, moduleSHA256: expectedModuleSHA256,
             cfgSHA256: expectedCFGSHA256)
@@ -179,7 +179,7 @@ package enum AssumptionValidationEvidence {
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, to directory: URL,
         process: TLCProcessAdapter = TLCProcessAdapter()
     ) throws -> AssumptionComparisonReport {
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusAssumptions(caseID: id, validation: scenario.name)
         try requireAssumptionsOnly(rendered, id: id)
         try requireReference(reference, id: id, moduleSHA256: expectedModuleSHA256,
             cfgSHA256: expectedCFGSHA256)

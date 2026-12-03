@@ -66,7 +66,7 @@ struct GuardedStepExecutionTests {
         }
 #if compiler(>=6.2)
         if entryReady == 1 && bodyReady == 1 {
-            let rendered = try GuardedProcesses.render()
+            let rendered = try compiledFixture(GuardedProcesses.self, in: "GuardedStepExecutionFixtures.swift").render()
             let module = rendered.tlaBundle.root
             let cfg = try #require(module.cfg)
             let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -197,7 +197,7 @@ struct GuardedStepExecutionTests {
         }
         #expect(failing.snapshot == before)
 
-        let rendered = try CheckedGuardOverflow.render()
+        let rendered = try compiledFixture(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let output = rendered.tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)

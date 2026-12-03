@@ -28,7 +28,7 @@ struct HourClock2CorpusStateGraphTests {
         }
         let run = try NativeScenarioRun(scenario, maximumStates: 12)
         try run.validateExpectations()
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.tla.contains("VARIABLES hr\n"))
         #expect(rendered.invariantNames == ["HCini"])
         #expect(rendered.checksDeadlock)

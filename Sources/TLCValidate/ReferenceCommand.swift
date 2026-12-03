@@ -64,7 +64,7 @@ func runReference(arguments: [String]) throws {
         let native = URL(fileURLWithPath: arguments[10]).appendingPathComponent(arguments[2])
         let difference = try ValidationEvidenceComparison.compareNativeReferenceGraph(caseID: arguments[2],
             native: native, reference: output.appendingPathComponent("graph-events.bin.gz"),
-            actions: scenario.scenario.render().actions, in: output)
+            actions: renderCorpusValidation(scenario.scenario).actions, in: output)
         if let difference { throw ValidationCLIError.invalidManifest("graph mismatch: " + difference) }
         print("native/reference initial states and labeled graph: exact")
     }

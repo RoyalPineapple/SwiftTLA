@@ -100,12 +100,14 @@ struct PublicActionExpectationTests {
                 let output = work.appendingPathComponent("\(model)-\(correct)")
                 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
                 let client = try runExternalGeneratedConsumer(code + "\n" + #"""
+                import SwiftTLANativeCompiler
+                import Foundation
                 import Foundation
                 @main struct Client {
                     static func main() throws {
                         let scenario = try \#(model).validationScenarios().first { $0.name == "\#(scenario)" }!
                         let native = try scenario.checkPublicActions()
-                        let checks = try scenario.render().publicActionChecks
+                        let checks = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "\#(model)").render(validation: scenario).publicActionChecks
                         precondition(checks.count == 1 && native.map(\.name) == checks.map(\.name))
                         let check = checks[0]
                         let directory = URL(fileURLWithPath: \#(String(reflecting: output.path)))
@@ -116,7 +118,7 @@ struct PublicActionExpectationTests {
                         print([native[0].verdict.rawValue, check.bundle.root.name, check.invariant, check.postcondition].joined(separator: "\n"))
                     }
                 }
-                """#)
+                """#, usingCompiler: true)
                 try #require(client.status == 0, "\(client.output)")
                 let lines = client.output.split(whereSeparator: \.isNewline).map(String.init)
                 try #require(lines.count == 4, "\(client.output)")
@@ -161,7 +163,7 @@ struct PublicActionExpectationTests {
 
         let scenario = try #require(ConfiguredWideIntegerSuccessModel.validationScenarios().first { $0.name == "wideSend" })
         #expect(try scenario.checkPublicActions().map(\.verdict) == [.passed])
-        let rendered = try scenario.render()
+        let rendered = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render(validation: scenario)
         try #require(rendered.tlaBundle.usesConfiguredInt64)
         let check = try #require(rendered.publicActionChecks.first)
         for file in check.bundle.files {
@@ -260,7 +262,7 @@ struct PublicActionExpectationTests {
             let start = try Model.makeMachine(state)
             return try start.formalProjection(of: start.snapshot)
         }, call: machine.formalCall(for:))
-        let rendered = try Model.render().selectingChecks(ModelChecks<String>(properties: []),
+        let rendered = try compiledFixture(Model.self, in: "OrderedStepFixtures.swift").render().selectingChecks(ModelChecks<String>(properties: []),
             formalPropertyNames: [:], publicActions: [contract])
         let check = try #require(rendered.publicActionChecks.first)
         for file in check.bundle.files {
@@ -291,7 +293,7 @@ struct PublicActionExpectationTests {
             let start = try Model.makeMachine(state)
             return try start.formalProjection(of: start.snapshot)
         }, call: machine.formalCall(for:))
-        let rendered = try Model.render().selectingChecks(ModelChecks<String>(properties: []),
+        let rendered = try compiledFixture(Model.self, in: "GeneratedSkipFrameFixtures.swift").render().selectingChecks(ModelChecks<String>(properties: []),
             formalPropertyNames: [:], publicActions: [contract])
         let check = try #require(rendered.publicActionChecks.first)
         #expect(check.name == "impossible")
@@ -316,6 +318,8 @@ struct PublicActionExpectationTests {
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: work) }
         let client = try runExternalGeneratedConsumer(#"""
+        import SwiftTLANativeCompiler
+        import Foundation
         import Foundation
         import SwiftTLA
         import SwiftTLAMacros
@@ -342,7 +346,7 @@ struct PublicActionExpectationTests {
                 let root = URL(fileURLWithPath: \#(String(reflecting: work.path)))
                 var projected: [[String]] = []
                 for scenario in scenarios where ["one", "two"].contains(scenario.name) {
-                    let rendered = try scenario.render()
+                    let rendered = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "Accumulator").render(validation: scenario)
                     let native = try scenario.checkPublicActions()
                     precondition(native.map(\.name) == rendered.publicActionChecks.map(\.name))
                     for (check, outcome) in zip(rendered.publicActionChecks, native) {
@@ -385,7 +389,7 @@ struct PublicActionExpectationTests {
                 print(String(decoding: try JSONEncoder().encode(projected), as: UTF8.self))
             }
         }
-        """#)
+        """#, usingCompiler: true)
         try #require(client.status == 0, "\(client.output)")
         let rows = try JSONDecoder().decode([[String]].self, from: Data(client.output.utf8))
         try #require(rows.count == 4)

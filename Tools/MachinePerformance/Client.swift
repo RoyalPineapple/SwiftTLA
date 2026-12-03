@@ -142,16 +142,12 @@ func operation(_ name: String, _ size: Int) throws -> Operation {
             do { try m.send(.pick); preconditionFailure("expected ambiguous action") }
             catch GeneratedMachineError.ambiguousAction { precondition(m.state.value == size); return 1 }
         }
-    case "counter.cycle", "counter.graph", "counter.render":
+    case "counter.cycle", "counter.graph":
         let config = try ConfiguredCounter.Configuration(limit: size, stopAtLimit: true)
         if name == "counter.graph" { return {
             let g = try ReachabilityGraph(initialMachines: ConfiguredCounter.initialMachines(configuration: config), maximumStates: size + 2)
             precondition(g.safetyViolations.isEmpty && g.transitions.count == size + 1)
             return g.transitions.count
-        } }
-        if name == "counter.render" { return {
-            let bundle = try ConfiguredCounter.render(configuration: config).tlaBundle
-            return bundle.tla.utf8.count + bundle.cfg.utf8.count
         } }
         let initial = try ConfiguredCounter.makeMachine(configuration: config)
         let action = try initial.actionCandidates().first!

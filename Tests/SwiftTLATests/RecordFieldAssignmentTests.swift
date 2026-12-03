@@ -49,7 +49,7 @@ struct RecordFieldAssignmentTests {
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.values.flatMap { $0 }.contains { $0.target == machine.snapshot })
 
-        let rendered = try RecordFieldAssignmentModel.render()
+        let rendered = try compiledFixture(RecordFieldAssignmentModel.self, in: "RecordFieldAssignmentFixtures.swift").render()
         #expect(rendered.tlaBundle.tla.contains("EXCEPT"))
         #expect(try rendered.plusCalBundle().tla.contains("EXCEPT"))
     }

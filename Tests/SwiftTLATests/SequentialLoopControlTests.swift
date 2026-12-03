@@ -37,7 +37,7 @@ struct SequentialLoopControlTests {
         }
         let run = try NativeScenarioRun(scenario, maximumStates: 12)
         try run.validateExpectations()
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.tla.contains("VARIABLES hr\n"))
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
         #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
@@ -48,7 +48,7 @@ struct SequentialLoopControlTests {
         let graph = try ReachabilityGraph(initialMachines: GuardedEndlessLoop.initialMachines(), maximumStates: 4)
         #expect(graph.transitions.count == 2)
         #expect(graph.deadlockedStates.map { $0.state.value } == [1])
-        #expect(try GuardedEndlessLoop.render().tlaBundle.tla.contains("VARIABLES value\n"))
+        #expect(try compiledFixture(GuardedEndlessLoop.self, in: "SequentialLoopControlFixtures.swift").render().tlaBundle.tla.contains("VARIABLES value\n"))
     }
 
     @Test("a conditional loop retains control state and normal completion")
@@ -75,7 +75,7 @@ struct SequentialLoopControlTests {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("SequentialLoopControlFixtures.swift")
         let authored = try Data(contentsOf: fixture)
-        let rendered = try FinishingLoop.render()
+        let rendered = try compiledFixture(FinishingLoop.self, in: "SequentialLoopControlFixtures.swift").render()
         let syntax = Parser.parse(source: String(decoding: authored, as: UTF8.self))
         let modelName = String(describing: FinishingLoop.self)
         let model = try #require(syntax.statements.compactMap { $0.item.as(StructDeclSyntax.self) }

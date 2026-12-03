@@ -80,7 +80,7 @@ struct ExpressionConditionalFailureProofTests {
         #expect(tokens(normalizedChoice) == tokens(choice))
 
         let tlaBinder = try Regex(#"__binder_SpecParser_[0-9]+_0"#)
-        let rendered = try ExpressionConditionalFailureModel.render()
+        let rendered = try compiledFixture(ExpressionConditionalFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
         let normalizedTLA = rendered.tlaBundle.root.tla.replacing(tlaBinder, with: "__PROOF_MEMBER__")
         let formal = try String(contentsOf:
             proofDirectory.appendingPathComponent("ExpressionConditionalFailureModel.tla"),

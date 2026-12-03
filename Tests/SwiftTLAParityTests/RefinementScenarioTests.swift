@@ -15,7 +15,7 @@ struct RefinementScenarioTests {
             #expect(scenario.expectations[.bounded] == .satisfied)
             #expect(scenario.deadlockExpectation == .violated)
             let graph = try scenario.explore(maximumStates: 4)
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             let run = try NativeModelRun(graph, rendered: rendered)
             #expect(rendered.refinementNames == ["UnitSteps"])
             #expect(rendered.invariantNames == ["bounded"])

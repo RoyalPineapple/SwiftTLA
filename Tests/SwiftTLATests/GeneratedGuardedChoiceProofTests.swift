@@ -56,7 +56,7 @@ struct GeneratedGuardedChoiceProofTests {
 
     @Test("The checked guarded-choice TLA module is actual output, with two native successors")
     func generatedMachineChoice() throws {
-        let rendered = try GeneratedGuardedChoiceProofModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(GeneratedGuardedChoiceProofModel.self, in: "GeneratedGuardedChoiceProofFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedGuardedChoiceProofModel.tla")

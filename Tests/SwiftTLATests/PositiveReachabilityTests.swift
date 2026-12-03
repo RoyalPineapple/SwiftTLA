@@ -98,8 +98,8 @@ struct PositiveReachabilityTests {
 
     @Test("TLC export alone negates the predicate and retains positive check metadata")
     func negatesOnlyAtExport() throws {
-        let first = try ConfiguredCounter.render(configuration: .init(limit: 2, stopAtLimit: true))
-        let second = try ConfiguredCounter.render(configuration: .init(limit: 4, stopAtLimit: false))
+        let first = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 2, stopAtLimit: true))
+        let second = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 4, stopAtLimit: false))
         #expect(first.tlaBundle.tla == second.tlaBundle.tla)
         #expect(first.tlaBundle.tla.contains("AtLimit == ~("))
         #expect(first.tlaBundle.cfg.contains("INVARIANT AtLimit"))

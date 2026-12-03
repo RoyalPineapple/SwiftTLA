@@ -32,7 +32,7 @@ struct ConstantStateClaimsTests {
             }
             #expect(try graph.trace(to: witness).count == 1)
             #expect(graph.reachabilityResults[.absentWitness] == .unreachable)
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             for predicate in ["trueInvariant == (TRUE)", "falseInvariant == (FALSE)",
                               "initialWitness == (~(TRUE))", "absentWitness == (~(FALSE))",
                               "configuredWitness == (~(enabled))"] {

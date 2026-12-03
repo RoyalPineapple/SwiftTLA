@@ -10,7 +10,7 @@ struct SequenceMappingTests {
 
         let scenario = try #require(SequenceMappingFixture.validationScenarios().first)
         #expect(try scenario.evaluateAssumptions().satisfied)
-        let rendered = try scenario.render().tlaBundle.tla
+        let rendered = try compiledFixture(SequenceMappingFixture.self, in: "SequenceMappingFixtures.swift").render(validation: scenario).tlaBundle.tla
         #expect(rendered.contains("1..3"))
         #expect(rendered.contains("|->"))
     }

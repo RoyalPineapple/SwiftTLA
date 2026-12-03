@@ -20,7 +20,7 @@ struct RandomSubsetExpressionTests {
         })
         #expect(compiled == Set([.int(1), .int(2), .int(3)]))
 
-        let tla = try FiniteRandomSubsetInitialModel.render().tlaBundle.tla
+        let tla = try compiledFixture(FiniteRandomSubsetInitialModel.self, in: "RandomSubsetFixtures.swift").render().tlaBundle.tla
         #expect(tla.contains("chosen \\in {1, 2, 3}"))
         #expect(!tla.contains("chosen \\in RandomSubset("))
     }
@@ -74,7 +74,7 @@ struct RandomSubsetExpressionTests {
             try verifyGeneratedInitialConstruction(construction, configured: false, sampled: true)
         }
 
-        let tla = try FiniteRandomSubsetInitialModel.render().tlaBundle.tla
+        let tla = try compiledFixture(FiniteRandomSubsetInitialModel.self, in: "RandomSubsetFixtures.swift").render().tlaBundle.tla
         let predicates = ["pc = \"stay\"", "(2 > 0 /\\ chosen \\in {1, 2, 3})",
             StraightLineRenderedActionCheck.initialIntStatePredicate(named: "chosen")]
         try verifyRenderedInitialConjunction(tla, predicates: predicates,
@@ -171,7 +171,7 @@ struct RandomSubsetExpressionTests {
 
     @Test("rendered initial states and negative-count failures match the source rule")
     func renderedMixedInitialOutcomes() throws {
-        let tla = try MixedInitialEvaluationModel.render().tlaBundle.tla
+        let tla = try compiledFixture(MixedInitialEvaluationModel.self, in: "RandomSubsetFixtures.swift").render().tlaBundle.tla
         let predicates = ["pc = \"stay\"", "limit \\in {-1, 1}", "(limit > 0 /\\ chosen \\in {7})",
             StraightLineRenderedActionCheck.initialIntStatePredicate(named: "limit"),
             StraightLineRenderedActionCheck.initialIntStatePredicate(named: "chosen")]

@@ -31,7 +31,7 @@ struct SequenceIndexConversionTests {
                 })
                 expected = Array(expected.dropFirst()) + Array(expected.prefix(1))
             }
-            let rendered = try scenario.render()
+            let rendered = try compiledFixture(SequenceIndexConversionMachine.self, in: "SequenceIndexConversionFixtures.swift").render(validation: scenario)
             renderedModules.insert(rendered.tlaBundle.tla)
             #expect(rendered.tlaBundle.imports.map(\.name) == ["ZSequences"])
             let imported = try #require(rendered.tlaBundle.imports.first).tla

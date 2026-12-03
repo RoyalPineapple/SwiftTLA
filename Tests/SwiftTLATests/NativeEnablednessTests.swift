@@ -25,7 +25,7 @@ struct NativeEnablednessTests {
         #expect(graph.transitions.count == 4)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.temporalResults[.Finished]?.status == .satisfied)
-        let rendered = try scenario.render().tlaBundle.tla
+        let rendered = try compiledFixture(BoundStepEnabledness.self, in: "EnablednessFixtures.swift").render(validation: scenario).tlaBundle.tla
         #expect(rendered.contains("ENABLED"))
         #expect(rendered.contains("WF_count((\\E amount \\in choices: advance(amount)))"))
         #expect(rendered.contains("SF_count(finish)"))
@@ -53,7 +53,7 @@ struct NativeEnablednessTests {
         #expect(try machine.matchedReachabilityProperties(checking: [.guardedReachable]) == [.guardedReachable])
         #expect(throws: (any Error).self) { try machine.violatedInvariants(checking: [.demandedInvariant], atLevel: 1) }
         #expect(throws: (any Error).self) { try machine.matchedReachabilityProperties(checking: [.demandedReachable]) }
-        let rendered = try GuardedEnabledness.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(GuardedEnabledness.self, in: "EnablednessFixtures.swift").render().tlaBundle.root.tla
         #expect(rendered.contains("IF (count > 0) THEN ENABLED divide ELSE FALSE"))
     }
 }

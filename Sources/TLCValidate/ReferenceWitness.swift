@@ -7,7 +7,7 @@ func compareReferenceWitness<S: ModelValidationScenario>(
     _ scenario: S, id: String, directory: URL, tools: ResolvedTLCToolchain,
     pin: TLCReferencePin, timeout: TimeInterval
 ) throws {
-    let rendered = try scenario.render()
+    let rendered = try renderCorpusValidation(scenario)
     let expected = scenario.checking.properties.filter { scenario.expectations[$0] == .violated }
     guard expected.count == 1, let property = expected.first,
           let name = scenario.formalPropertyNames[property], rendered.invariantNames.contains(name) else {

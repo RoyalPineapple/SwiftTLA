@@ -50,7 +50,7 @@ struct EWD840AnimationCorpusExecutionTests {
         #expect(scenario.checkingMode == .simulation(traces: 100, maximumDepth: 100))
         #expect(scenario.checking.properties == [.AnimInv])
         #expect(!scenario.checking.checkDeadlock)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.cfg.contains("N = 9"))
         #expect(rendered.checkNames == ["AnimInv"])
         #expect(!rendered.checksDeadlock)
@@ -99,7 +99,7 @@ struct EWD840AnimationCorpusExecutionTests {
         #expect(machine.state.tpos == 1)
         #expect(machine.state.history.tlaValue == .tuple([.int(0), .int(1), .string("InitiateProbe")]))
 
-        let rendered = try EWD840AnimationModel.render(configuration: configuration)
+        let rendered = try compiledFixture(EWD840AnimationModel.self, in: "../../Sources/UpstreamParity/Examples/ewd840/EWD840Animation.swift").render(configuration: configuration)
         #expect(rendered.tlaBundle.root.tla.contains("EXTENDS Integers, Naturals, TLC"))
         #expect(rendered.tlaBundle.root.tla.contains("TLCGet(\"level\")"))
         #expect(rendered.checkNames.contains("AnimInv"))

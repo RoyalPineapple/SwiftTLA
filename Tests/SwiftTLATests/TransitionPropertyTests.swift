@@ -27,7 +27,7 @@ struct TransitionPropertyTests {
                 continue
             }
             try trace.validate(in: #require(run.native.graph).graph)
-            let bundle = try scenario.render().tlaBundle
+            let bundle = try renderCorpusValidation(scenario).tlaBundle
             #expect(bundle.tla.contains("(value)'"))
             #expect(bundle.tla.contains("increases == []["))
             #expect(bundle.tla.contains("]_(value)"))

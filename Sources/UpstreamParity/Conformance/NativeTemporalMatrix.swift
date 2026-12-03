@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLANativeCompiler
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -73,18 +75,20 @@ private struct StronglyFairTemporalMatrix {
 package func temporalConformanceRun(
   fairness: TemporalFairnessMode, maximumStates: Int
 ) throws -> NativeModelRun {
+  let source = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    .appendingPathComponent("Sources/UpstreamParity/Conformance/NativeTemporalMatrix.swift")
   switch fairness {
   case .none:
-    try exportTemporalRun(UnfairTemporalMatrix.initialMachines(),
-      rendered: UnfairTemporalMatrix.render(),
+    return try exportTemporalRun(UnfairTemporalMatrix.initialMachines(),
+      rendered: CompiledModel(contentsOf: source, declarationNamed: "UnfairTemporalMatrix").render(),
       maximumStates: maximumStates)
   case .weak:
-    try exportTemporalRun(WeaklyFairTemporalMatrix.initialMachines(),
-      rendered: WeaklyFairTemporalMatrix.render(),
+    return try exportTemporalRun(WeaklyFairTemporalMatrix.initialMachines(),
+      rendered: CompiledModel(contentsOf: source, declarationNamed: "WeaklyFairTemporalMatrix").render(),
       maximumStates: maximumStates)
   case .strong:
-    try exportTemporalRun(StronglyFairTemporalMatrix.initialMachines(),
-      rendered: StronglyFairTemporalMatrix.render(),
+    return try exportTemporalRun(StronglyFairTemporalMatrix.initialMachines(),
+      rendered: CompiledModel(contentsOf: source, declarationNamed: "StronglyFairTemporalMatrix").render(),
       maximumStates: maximumStates)
   }
 }

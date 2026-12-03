@@ -39,7 +39,7 @@ struct ChannelCorpusStateGraphTests {
             #expect(graph.edges.count == 2 * count * (count + 1))
             #expect(run.native.checks.deadlock == .satisfied)
             #expect(run.native.checks.properties == ["TypeInvariant": .satisfied])
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.checksDeadlock)
             #expect(rendered.checkNames == ["TypeInvariant"])
             if scenario.name == "Upstream" {

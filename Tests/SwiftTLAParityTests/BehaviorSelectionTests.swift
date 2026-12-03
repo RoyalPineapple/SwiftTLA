@@ -33,7 +33,7 @@ struct BehaviorSelectionTests {
         try witness.validate(in: #require(unconstrained.native.graph).graph)
         #expect(unconstrained.coverage.behavior == .initialAndNext)
         #expect(!unconstrained.coverage.coversCompleteScenario)
-        let rendered = try initialAndNext.render()
+        let rendered = try renderCorpusValidation(initialAndNext)
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         #expect(cfg.hasPrefix("INIT Init\nNEXT Next\n"))
         #expect(!cfg.contains("SPECIFICATION"))

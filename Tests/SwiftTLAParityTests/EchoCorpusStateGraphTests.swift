@@ -6,7 +6,7 @@ struct EchoCorpusStateGraphTests {
     @Test("Echo exports the connected-relation assumption with its generated machine")
     func connectedRelationExport() throws {
         let scenario = try #require(EchoModel.validationScenarios().first)
-        let exported = try EchoModel.render(configuration: scenario.configuration).plusCalBundle()
+        let exported = try compiledFixture(EchoModel.self, in: "../../Sources/UpstreamParity/Examples/echo/Echo.swift").render(configuration: scenario.configuration).plusCalBundle()
         let assumptions = try #require(exported.root.tla.components(separatedBy: "(*--algorithm").first)
         #expect(assumptions.contains("RECURSIVE"))
         #expect(assumptions.contains("\\A from \\in Node : (\\A to \\in Node"))

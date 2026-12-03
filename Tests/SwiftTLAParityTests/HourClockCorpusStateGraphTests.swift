@@ -36,7 +36,7 @@ struct HourClockCorpusStateGraphTests {
             #expect(graph.initialStateKeys.count == 12)
             #expect(graph.states.count == 12)
             #expect(graph.edges.count == 12)
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.invariantNames == ["HCini"])
             #expect(rendered.checksDeadlock)
         }

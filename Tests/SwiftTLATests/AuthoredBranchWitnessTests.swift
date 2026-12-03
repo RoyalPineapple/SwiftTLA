@@ -81,6 +81,8 @@ struct AuthoredBranchWitnessTests {
         let moved = broken.replacingOccurrences(of: "struct BrokenClock", with: "struct MovedClock")
             .replacingOccurrences(of: midnight, with: "\n\n                        " + midnight)
         let client = try runExternalGeneratedConsumer([broken, moved, clock, #"""
+        import SwiftTLANativeCompiler
+        import Foundation
         @main struct Client {
             static func main() throws {
                 let source = try String(contentsOfFile: #filePath, encoding: .utf8).components(separatedBy: "\n")
@@ -98,8 +100,8 @@ struct AuthoredBranchWitnessTests {
                 }
                 let broken = try BrokenClock.makeMachine(.init(hour: 23, minute: 59, second: 59))
                 let moved = try MovedClock.makeMachine(.init(hour: 23, minute: 59, second: 59))
-                let brokenBundle = try BrokenClock.render().tlaBundle
-                let movedBundle = try MovedClock.render().tlaBundle
+                let brokenBundle = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "BrokenClock").render().tlaBundle
+                let movedBundle = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "MovedClock").render().tlaBundle
                 precondition(brokenBundle.tla == movedBundle.tla && brokenBundle.cfg == movedBundle.cfg)
                 let oldLine = try verify(broken, property: .validTime)
                 let newLine = try verify(moved, property: .validTime)
@@ -110,7 +112,7 @@ struct AuthoredBranchWitnessTests {
                 print(report)
             }
         }
-        """#].joined(separator: "\n"))
+        """#].joined(separator: "\n"), usingCompiler: true)
         try #require(client.status == 0, "\(client.output)")
         #expect(client.output.contains("COUNTEREXAMPLE"))
         #expect(client.output.contains("INCOMPLETE"))

@@ -15,7 +15,7 @@ struct StonesSourceContractTests {
         #expect(result.evaluatedValues == [
             .tuple([.int(1), .int(3), .int(9), .int(27)])
         ])
-        let rendered = try scenario.render()
+        let rendered = try compiledFixture(StonesModel.self, in: "../../Sources/UpstreamParity/Examples/Stones/Stones.swift").render(validation: scenario)
         #expect(rendered.isAssumptionsOnly)
         #expect(!rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("W = 40"))

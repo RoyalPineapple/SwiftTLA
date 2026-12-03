@@ -669,7 +669,7 @@ private struct FoldGeneratedModel {
         let isolatedEntry = (["FoldFailureEntry =="] + entry).joined(separator: "\n")
         Attachment.record(Array(isolatedEntry.utf8), named: "FoldFailureEntry.txt")
 
-        let bundle = try FoldGeneratedModel.render().tlaBundle
+        let bundle = try compiledFixture(FoldGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render().tlaBundle
         let isolated = bundle.tla.split(separator: "\n")
         let diagnostics = isolated.filter {
             $0.hasPrefix("__SwiftTLADivisionByZeroFailure") && $0.contains(#"pc = "maskedFailure""#)
@@ -781,7 +781,7 @@ private struct FoldGeneratedModel {
             [Set([1]), Set([2]), Set([1, 2])],
             [Set([1]), Set([2]), Set([3]), Set([1, 2]), Set([1, 3]), Set([2, 3]), Set([1, 2, 3])]
         ]
-        let rendered = try scenarios.map { try $0.render() }
+        let rendered = try scenarios.map { try compiledFixture(NonEmptySubsetSelectionModel.self, in: "../../Sources/UpstreamParity/ValidationModels/NonEmptySubsetSelection.swift").render(validation: $0) }
         #expect(rendered[0].tlaBundle.tla == rendered[1].tlaBundle.tla)
         #expect(rendered[0].tlaBundle.cfg.contains("CONSTANT members = {1, 2}"))
         #expect(rendered[1].tlaBundle.cfg.contains("CONSTANT members = {1, 2, 3}"))

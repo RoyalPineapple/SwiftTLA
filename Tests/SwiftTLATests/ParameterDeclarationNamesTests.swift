@@ -23,7 +23,7 @@ import Testing
         let trace = try graph.trace(to: violation.key)
         #expect(trace.compactMap(\.action) == [.publish])
         #expect(try trace.map { try machine.formalProjection(of: $0.state).value(for: sequence) } == [.int(0), .int(1)])
-        let generated = try scenario.render().tlaBundle
+        let generated = try compiledFixture(UpstreamDeclarationNames.self, in: "ParameterDeclarationNamesFixtures.swift").render(validation: scenario).tlaBundle
         #expect(generated.tla.contains("CONSTANTS Writers"))
         #expect(generated.tla.contains("next_sequence'"))
         #expect(generated.cfg.contains("CONSTANT Writers = {1, 2}"))
@@ -62,7 +62,7 @@ import Testing
             let machine = try #require(scenario.initialMachines().first)
             #expect(machine.state.fixed == .leader)
             #expect(machine.state.selected == selected)
-            let output = try scenario.render().tlaBundle
+            let output = try compiledFixture(ParameterAndModelValueNames.self, in: "ParameterDeclarationNamesFixtures.swift").render(validation: scenario).tlaBundle
             #expect(output.cfg.split(separator: "\n").filter { $0.hasPrefix("CONSTANT Leader = ") } ==
                 ["CONSTANT Leader = \(selected.rawValue)"])
             let assignments = output.cfg.split(separator: "\n")
@@ -89,7 +89,7 @@ import Testing
         let scenario = try #require(LabeledParametersModel.validationScenarios().first)
         let machine = try #require(scenario.initialMachines().first)
         #expect(machine.configuration.limit == 1)
-        #expect(try !scenario.render().tlaBundle.tla.contains("Visit limit"))
+        #expect(try !compiledFixture(LabeledParametersModel.self, in: "ParameterDeclarationNamesFixtures.swift").render(validation: scenario).tlaBundle.tla.contains("Visit limit"))
     }
 
     @Test("changing a parameter label preserves compiled identity",

@@ -56,7 +56,7 @@ struct ConditionalStepProofTests {
             #expect(successor.state.chooseFirst == !machine.state.chooseFirst)
             #expect(try !successor.isEnabled(.choose))
         }
-        let rendered = try ConditionalStepProofModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(ConditionalStepProofModel.self, in: "ConditionalStepProofFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/ConditionalStepProofModel.tla")

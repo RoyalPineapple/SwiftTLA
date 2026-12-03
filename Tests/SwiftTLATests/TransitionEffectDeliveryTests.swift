@@ -62,6 +62,8 @@ struct TransitionEffectDeliveryTests {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             defer { try? FileManager.default.removeItem(at: directory) }
             let client = try runExternalGeneratedConsumer(code + "\n" + #"""
+            import SwiftTLANativeCompiler
+            import Foundation
             import Foundation
             @main struct Client {
                 static func main() throws {
@@ -83,7 +85,7 @@ struct TransitionEffectDeliveryTests {
                     case .exhausted: precondition(!\#(corrupt))
                     case .incomplete: throw ExplorationError.noInitialStates
                     }
-                    let bundle = try scenario.render().tlaBundle(checking: names, checkDeadlock: false)
+                    let bundle = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "CameraWorkflow").render(validation: scenario).tlaBundle(checking: names, checkDeadlock: false)
                     let directory = URL(fileURLWithPath: \#(String(reflecting: directory.path)))
                     for file in bundle.files {
                         try Data(file.tla.utf8).write(to: directory.appendingPathComponent(file.name + ".tla"))
@@ -92,7 +94,7 @@ struct TransitionEffectDeliveryTests {
                     print(name)
                 }
             }
-            """#)
+            """#, usingCompiler: true)
             try #require(client.status == 0, "\(client.output)")
             let bundle = try TLCProcessRequest.declaredBundle(root: directory.appendingPathComponent("CameraWorkflow.tla"),
                 configuration: directory.appendingPathComponent("model.cfg"), imports: [], dependencies: [])

@@ -95,10 +95,10 @@ func runCompare(arguments: [String]) -> Never {
 private func compareScenario<Scenario: ModelValidationScenario>(
     _ scenario: Scenario, id: String, native: URL, oracle: URL, output: URL
 ) throws -> ValidationEvidenceComparisonReport {
-    let rendered = try scenario.render()
+    let rendered = try renderCorpusValidation(scenario)
     return try ScenarioEvidenceComparison.compare(
         scenario: scenario, caseID: id, native: native, oracle: oracle,
-        actions: rendered.actions, to: output, spoolExecutable: validationExecutableURL())
+        rendered: rendered, to: output, spoolExecutable: validationExecutableURL())
 }
 
 private func spoolActions(caseID: String, kind: String) throws -> [RenderedAction] {
@@ -106,7 +106,7 @@ private func spoolActions(caseID: String, kind: String) throws -> [RenderedActio
         guard let scenario = try modelValidationScenarios().first(where: { $0.id == caseID }) else {
             throw CompareCommandError.unknownScenario(caseID)
         }
-        return try scenario.scenario.render().actions
+        return try renderCorpusValidation(scenario.scenario).actions
     }
     let root = try RetainedFiles.projectRoot(
         URL(fileURLWithPath: FileManager.default.currentDirectoryPath))

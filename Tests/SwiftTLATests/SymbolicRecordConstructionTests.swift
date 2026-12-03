@@ -127,7 +127,7 @@ struct SymbolicRecordConstructionTests {
         #expect(try !machine.isEnabled(.advance))
         let graph = try scenario.explore(maximumStates: 10)
         #expect(graph.transitions.count == 3)
-        let bundle = try scenario.render().tlaBundle
+        let bundle = try compiledFixture(SymbolicRecordConstructionModel.self, in: "SymbolicRecordConstructionFixtures.swift").render(validation: scenario).tlaBundle
         #expect(bundle.tla.contains("payload |->"))
         #expect(bundle.tla.contains("ready |->"))
     }

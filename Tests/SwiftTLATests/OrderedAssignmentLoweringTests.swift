@@ -1902,45 +1902,17 @@ struct OrderedAssignmentLoweringTests {
         #expect(throws: CompilationDiagnostic.self) {
             try verifyGeneratedSourceDefaultDeadlock(flippedDeclaration, required: true)
         }
-        let export = try #require(try emitter.exportDeclarations().members.first)
-        try verifyGeneratedExportDefaultDeadlock(export, required: true)
-        let flippedExport = export.description.replacingOccurrences(
-            of: "checkDeadlock: true", with: "checkDeadlock: false")
-        #expect(flippedExport != export.description)
-        let flippedExportDeclaration = try #require(Parser.parse(source: flippedExport)
-            .statements.first?.item.as(DeclSyntax.self))
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedExportDefaultDeadlock(flippedExportDeclaration, required: true)
-        }
-        let decoyExport = flippedExport.replacingOccurrences(of: "return _rendered",
-            with: "_ = decoy(checkDeadlock: true)\nreturn _rendered")
-        let decoyDeclaration = try #require(Parser.parse(source: decoyExport)
-            .statements.first?.item.as(DeclSyntax.self))
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedExportDefaultDeadlock(decoyDeclaration, required: true)
-        }
-        let changedReturn = export.description.replacingOccurrences(of: "return _rendered",
-            with: "return try _rendered.selectingChecks(ModelChecks<String>(properties: [], checkDeadlock: false), formalPropertyNames: [:])")
-        #expect(changedReturn != export.description)
-        let changedReturnDeclaration = try #require(Parser.parse(source: changedReturn)
-            .statements.first?.item.as(DeclSyntax.self))
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedExportDefaultDeadlock(changedReturnDeclaration, required: true)
-        }
-        #expect(try SequentialCopyProofModel.render().tlaBundle.cfg.contains("CHECK_DEADLOCK TRUE\n"))
-
-        var flippedSource = specification
-        flippedSource.checkDeadlock = false
-        #expect(throws: CompilationDiagnostic.self) {
-            try flippedSource.compile().render()
-        }
-        let configuration = try program.renderModule().configuration
-        let flippedCFG = cfg.replacingOccurrences(
-            of: "CHECK_DEADLOCK TRUE", with: "CHECK_DEADLOCK FALSE")
-        #expect(flippedCFG != cfg)
-        #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineRenderedActionCheck.verifyCheckingConfiguration(configuration,
-                rendered: flippedCFG, requiringSourceDefaultDeadlock: true)
+        let export = try program.render(validation: nil)
+        let expected = try program.renderModule().configuration
+        try export.verifyCheckingSelection(export.checkNames, checkDeadlock: true, requiringSourceDefaultDeadlock: true)
+        let configured = export.tlaBundle.cfg
+        try #require(configured.components(separatedBy: "CHECK_DEADLOCK TRUE\n").count == 2)
+        for replacement in ["CHECK_DEADLOCK FALSE\n", "CHECK_DEADLOCK FALSE\n\\* CHECK_DEADLOCK TRUE\n", ""] {
+            let changed = configured.replacingOccurrences(of: "CHECK_DEADLOCK TRUE\n", with: replacement)
+            #expect(throws: CompilationDiagnostic.self) {
+                try StraightLineRenderedActionCheck.verifyCheckingConfiguration(expected, rendered: changed,
+                    requiringSourceDefaultDeadlock: true)
+            }
         }
     }
 
@@ -2245,7 +2217,7 @@ struct OrderedAssignmentLoweringTests {
         let proof = try ArithmeticAssignmentEvidence.translation(authoredSource: authored,
             modelName: String(describing: SequentialDependentIntInitialProofModel.self),
             spec: SequentialDependentIntInitialProofModel.spec,
-            rendered: SequentialDependentIntInitialProofModel.render())
+            rendered: compiledFixture(SequentialDependentIntInitialProofModel.self, in: "OrderedStepFixtures.swift").render())
 
         let initial = try SequentialDependentIntInitialProofModel.makeMachine()
         let successors = try initial.successors()
@@ -2600,21 +2572,16 @@ struct OrderedAssignmentLoweringTests {
                 #expect(diagnostic.path == "native.validation.checkingSelection")
             }
         }
-        for (label, checking) in [
-            ("discarded formal property selection", "ModelChecks<Property>(properties: [], checkDeadlock: checking.checkDeadlock)"),
-            ("flipped formal deadlock", "ModelChecks<Property>(properties: checking.properties, checkDeadlock: !checking.checkDeadlock)"),
-        ] {
-            try #require(actual.description.components(separatedBy: ".selectingChecks(checking,").count == 2)
-            let changed = actual.description.replacingOccurrences(of: ".selectingChecks(checking,",
-                with: ".selectingChecks(\(checking),")
-            #expect(changed != actual.description)
-            let altered = try #require(Parser.parse(source: changed).statements.first?.item.as(DeclSyntax.self))
-            do {
-                try verifyOrderedIntValidationOutput(replacingScenario(with: altered),
-                    model: emitter.model, arguments: "")
-                Issue.record("Accepted checking corruption: \(label)")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.path == "native.validation.checkingSelection")
+        let scenario = try #require(program.behavior.validationScenarios.first)
+        let returned = try program.render(validation: scenario.name)
+        let expectedNames = Set(program.layout.properties.filter { scenario.checks.contains($0.id) }.map(\.formalName))
+        try returned.verifyCheckingSelection(expectedNames, checkDeadlock: scenario.checkDeadlock)
+        for selection in [ModelChecks<String>(properties: [], checkDeadlock: scenario.checkDeadlock),
+                          ModelChecks(properties: expectedNames, checkDeadlock: !scenario.checkDeadlock)] {
+            let changed = try returned.selectingChecks(selection, formalPropertyNames: Dictionary(uniqueKeysWithValues:
+                expectedNames.map { ($0, $0) }))
+            #expect(throws: CompilationDiagnostic.self) {
+                try changed.verifyCheckingSelection(expectedNames, checkDeadlock: scenario.checkDeadlock)
             }
         }
 
@@ -2868,7 +2835,7 @@ struct OrderedAssignmentLoweringTests {
         let roots = ["first", "second"]
         let step = try #require(GeneratedAtomicCopyProofModel.spec.sourceAtomicSteps.first)
         let expected = try sourceResult(step.model.statements, roots: roots)
-        let module = try GeneratedAtomicCopyProofModel.render().tlaBundle.root.tla
+        let module = try compiledFixture(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render().tlaBundle.root.tla
         let name = step.model.label.name
         let header = "\(name) == "
         let declarations = module.split(separator: "\n").filter { $0.hasPrefix(header) }

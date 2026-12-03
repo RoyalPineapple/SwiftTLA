@@ -9,7 +9,7 @@ struct ConfiguredWideIntegerOutcomeTests {
         #expect(machine.state.small == 2_147_483_648)
         #expect(machine.state.maximum == Int.max)
         #expect(machine.state.committed)
-        let rendered = try ConfiguredWideIntegerSuccessModel.render()
+        let rendered = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render()
         try retainConfiguredOutput(rendered)
         let direct = try ConfiguredWideIntegerSuccessModel.spec.compile().render()
         try #require(direct.tlaBundle.usesConfiguredInt64)
@@ -19,7 +19,7 @@ struct ConfiguredWideIntegerOutcomeTests {
 
     @Test("Configured output selects checking for a reached wide addition overflow")
     func wideOverflowSelectsEvaluationChecking() throws {
-        let rendered = try GeneratedMixedPrefixOverflowModel.render()
+        let rendered = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render()
         try retainConfiguredOutput(rendered)
         let direct = try GeneratedMixedPrefixOverflowModel.spec.compile().render()
         try #require(direct.tlaBundle.usesConfiguredInt64)
@@ -30,7 +30,7 @@ struct ConfiguredWideIntegerOutcomeTests {
     @Test("Configured ranges and literal domains bind the selected wide integer values")
     func wideIntegerParameterBindings() throws {
         let scenario = try #require(ConfiguredWideIntegerParameterModel.validationScenarios().first)
-        let rendered = try scenario.render()
+        let rendered = try compiledFixture(ConfiguredWideIntegerParameterModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render(validation: scenario)
         try retainConfiguredOutput(rendered)
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         for (name, value) in [("increment", 2), ("ceiling", Int.max)] {
@@ -42,9 +42,9 @@ struct ConfiguredWideIntegerOutcomeTests {
 
     @Test("Linked integer refinements interpret mathematical state substitutions")
     func integerRefinementSubstitutions() throws {
-        let source = try GeneratedMixedPrefixOverflowModel.render()
+        let source = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render()
         let linked = try source.addingGeneratedRefinement("Projected", instance: "projected",
-            of: ConfiguredWideIntegerSuccessModel.self, configuration: .init(),
+            of: ConfiguredWideIntegerSuccessModel.self, compiler: compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift"), configuration: .init(),
             parameters: [], state: [(\ConfiguredWideIntegerSuccessModel.State.small, "0"),
                                     (\ConfiguredWideIntegerSuccessModel.State.maximum, "limit"),
                                     (\ConfiguredWideIntegerSuccessModel.State.committed, "flag")])

@@ -2,12 +2,16 @@ import AVPipeline
 import Bluetooth
 import CoreBluetooth
 import Foundation
+import SwiftTLANativeCompiler
 import XCTest
 
 final class GeneratedAppleModelTests: XCTestCase {
     func testWorkflowsExportTheirUserGoals() throws {
-        XCTAssertEqual(try BluetoothModel.render().checkNames, Set(["canScan"]))
-        XCTAssertEqual(try PeripheralModel.render().checkNames, Set(["canBrowseServices"]))
+        let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources/Bluetooth")
+        for (name, goal) in [("BluetoothModel", "canScan"), ("PeripheralModel", "canBrowseServices")] {
+            let model = try CompiledModel(contentsOf: directory.appendingPathComponent(name + ".swift"), declarationNamed: name)
+            XCTAssertEqual(try model.render().checkNames, [goal])
+        }
     }
 
     func testCommandLineWalkthroughRunsWithoutOpeningBluetooth() throws {

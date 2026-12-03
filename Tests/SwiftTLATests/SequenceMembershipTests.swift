@@ -26,7 +26,7 @@ struct SequenceMembershipTests {
                 }
             }
         }
-        let rendered = try SequenceMembershipModel.render(configuration: .init(
+        let rendered = try compiledFixture(SequenceMembershipModel.self, in: "SequenceMembershipFixtures.swift").render(configuration: SequenceMembershipModel.Configuration(
             maximum: 3, length: 3, __zeroBasedSequenceIndex_1: 1))
         let parameterName = try #require(SequenceMembershipModel.Configuration.fieldIdentities[
             \SequenceMembershipModel.Configuration.__zeroBasedSequenceIndex_1]?.formalName)
@@ -44,7 +44,7 @@ struct SequenceMembershipTests {
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "SequenceMembershipModel", program: program))
         let source = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!source.contains("_NativeMachineOperations.functionSet("))
-        #expect(try SequenceMembershipModel.render(configuration: .init(maximum: 100, length: 100, __zeroBasedSequenceIndex_1: 1))
+        #expect(try compiledFixture(SequenceMembershipModel.self, in: "SequenceMembershipFixtures.swift").render(configuration: SequenceMembershipModel.Configuration(maximum: 100, length: 100, __zeroBasedSequenceIndex_1: 1))
             .tlaBundle.tla.contains("ZSeq"))
     }
 

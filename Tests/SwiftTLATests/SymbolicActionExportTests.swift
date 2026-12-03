@@ -14,13 +14,19 @@ struct SymbolicActionExportTests {
         let compiled = try CompiledModel(source: String(contentsOf: source, encoding: .utf8), declarationNamed: "DijkstraMutexModel")
         let scenarios = try DijkstraMutexModel.validationScenarios()
         try #require(Set(scenarios.map(\.name)) == ["Safety4Processors", "Liveness3Processors"])
+        // Original machine-owned root TLA and CFG bytes, captured before export moved into the compiler.
+        let configurations = [
+            "Safety4Processors": "5aed9d91ee9a26af321b0dfbc0bdb9786c3c315911ae442ec545badb8791d245",
+            "Liveness3Processors": "240e531e7792b06ceb07cd0a254c470ff43dc19b13b2af51e01dbdc399d9511b",
+        ]
         for scenario in scenarios {
-            let expected = try scenario.render()
-            let output = try compiled.render(validation: scenario.name)
-            #expect(output.tlaBundle.root == expected.tlaBundle.root)
-            #expect(output.tlaBundle.imports == expected.tlaBundle.imports)
-            #expect(output.tlaBundle.provenance == expected.tlaBundle.provenance)
-            #expect(output.actions == expected.actions)
+            let output = try compiled.render(validation: scenario)
+            #expect(SHA256.hex(Data(output.tlaBundle.tla.utf8)) == "3acf350ca31a38e3e6238b6440ed92877263cc2535196919997baded2983866f")
+            #expect(SHA256.hex(Data(output.tlaBundle.cfg.utf8)) == configurations[scenario.name])
+            #expect(output.checkNames == Set(scenario.checking.properties.compactMap { scenario.formalPropertyNames[$0] }))
+            let machine = try #require(try scenario.initialMachines().first)
+            let native = try machine.actionCandidates().map { try machine.formalCall(for: $0).description }
+            #expect(Set(output.actions.map(\.renderedName)) == Set(native))
         }
     }
 
@@ -52,14 +58,11 @@ struct SymbolicActionExportTests {
         #expect(!module.renderedModuleSource.contains("select__"))
         #expect(throws: CompilationDiagnostic.self) { try compilation.render() }
 
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "Configured", program: program))
-        let generated = try emitter.exportDeclarations().members.map(\.description).joined(separator: "\n")
-        #expect(generated.contains("configuration.`limit`"))
-        #expect(generated.contains("_actions.append(RenderedAction"))
-        #expect(generated.contains("FormalActionCall(name:"))
-        #expect(generated.contains("arguments: _arguments"))
-        #expect(!generated.contains(".compile("))
-        #expect(!generated.contains("CompiledEvaluator"))
+        let limitKey = try #require(TLAStateProjection.Token(validating: "limit"))
+        let config = try TLAStateProjection(validating: [.init(token: limitKey, value: .int(2))])
+        let actual = try program.render(validation: nil, configuration: config)
+        #expect(actual.actions.map(\.arguments) == [[.int(1), .int(1)], [.int(2), .int(1)], [.int(2), .int(2)]])
+        #expect(actual.actions.map(\.renderedName) == ["select(1, 1)", "select(2, 1)", "select(2, 2)"])
     }
 
     @Test("export metadata rejects domains that read machine state")

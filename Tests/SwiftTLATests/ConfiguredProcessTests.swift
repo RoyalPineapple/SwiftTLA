@@ -7,7 +7,7 @@ struct ConfiguredProcessTests {
     func variesPopulation() throws {
         let scenarios = try ConfiguredProcessMachine.validationScenarios()
         #expect(scenarios.count == 3)
-        let modules = try scenarios.map { try $0.render().tlaBundle.tla }
+        let modules = try scenarios.map { try compiledFixture(ConfiguredProcessMachine.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift").render(validation: $0).tlaBundle.tla }
         #expect(Set(modules).count == 1)
         for scenario in scenarios {
             let population = scenario.configuration.nodes
@@ -42,7 +42,7 @@ struct ConfiguredProcessTests {
                 #expect(lasso.cycle.first == lasso.cycle.last)
                 #expect(lasso.cycle.allSatisfy { $0.state.selected != population })
             }
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             let visits = rendered.actions.filter { $0.sourceName == "visit" }
             #expect(Set(visits.map(\.arguments)) == Set(population.map { [TLAValue.int($0)] }))
         }
@@ -53,7 +53,7 @@ struct ConfiguredProcessTests {
         for scenario in try WeaklyFairConfiguredProcessMachine.validationScenarios() {
             try checkFairness(try #require(scenario.initialMachines().first),
                 population: scenario.configuration.nodes.count, property: .AllVisited, strong: false)
-            let tla = try scenario.render().tlaBundle.tla
+            let tla = try renderCorpusValidation(scenario).tlaBundle.tla
             #expect(tla.contains("\\A"))
             #expect(tla.contains("(\\A _process \\in nodes: WF_<<selected, pc>>(visit(_process)))"))
         }
@@ -64,7 +64,7 @@ struct ConfiguredProcessTests {
         for scenario in try StronglyFairConfiguredProcessMachine.validationScenarios() {
             try checkFairness(try #require(scenario.initialMachines().first),
                 population: scenario.configuration.nodes.count, property: .AllVisited, strong: true)
-            #expect(try scenario.render().tlaBundle.tla.contains("(\\A _process \\in nodes: SF_<<selected, pc>>(visit(_process)))"))
+            #expect(try renderCorpusValidation(scenario).tlaBundle.tla.contains("(\\A _process \\in nodes: SF_<<selected, pc>>(visit(_process)))"))
         }
     }
 

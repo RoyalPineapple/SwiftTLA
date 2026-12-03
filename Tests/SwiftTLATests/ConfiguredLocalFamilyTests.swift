@@ -16,7 +16,7 @@ struct ConfiguredLocalFamilyTests {
             let graph = try scenario.explore(maximumStates: 10)
             #expect(graph.transitions.count == 1 << members.count)
             #expect(graph.safetyViolations.isEmpty == members.isEmpty)
-            let rendered = try scenario.render()
+            let rendered = try compiledFixture(ConfiguredLocalFamilyModel.self, in: "ConfiguredLocalFamilyFixtures.swift").render(validation: scenario)
             #expect(rendered.tlaBundle.tla.contains("DOMAIN value"))
             #expect(try rendered.plusCalBundle().tla.contains("DOMAIN value"))
         }

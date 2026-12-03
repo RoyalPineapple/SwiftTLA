@@ -23,7 +23,7 @@ struct DependentRecordSetTests {
             }
             let graph = try scenario.explore(maximumStates: 100)
             #expect(graph.transitions.count == expected.count)
-            let bundle = try scenario.render().tlaBundle
+            let bundle = try compiledFixture(DependentRecordSetModel.self, in: "DependentRecordSetFixtures.swift").render(validation: scenario).tlaBundle
             #expect(bundle.tla.contains("UNION"))
             #expect(bundle.tla.contains("first |->"))
             #expect(bundle.tla.contains("second |->"))

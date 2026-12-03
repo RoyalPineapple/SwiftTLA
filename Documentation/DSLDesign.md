@@ -1131,7 +1131,6 @@ For the declarations above, the generated entry points are:
 try Counter.Configuration(limit: 2, stopAtLimit: true)
 try Counter.initialMachines(configuration: configuration)
 try Counter.makeMachine(configuration: configuration)
-try Counter.render(configuration: configuration)
 ```
 
 The first expression succeeds. `Counter.Configuration(limit: 101,
@@ -1139,10 +1138,12 @@ stopAtLimit: true)` throws a domain error. A string supplied for `limit` fails
 Swift type checking. A binding to a parameter from another model fails model
 validation, even when its name and type match.
 
-`render(configuration:)` returns `RenderedSpecification`. The macro renders the
-resolved typed program once. The generated method combines that module with the
-supplied configuration at the serialization boundary. It must not compile the
-specification again or interpret expressions at runtime.
+A verification tool can pass the authored source and the same typed configuration to the compiler.
+
+```swift
+let counter = try CompiledModel(contentsOf: sourceURL, declarationNamed: "Counter")
+let specification = try counter.render(configuration: configuration)
+```
 
 Parameters remain symbolic constants in the TLA+ module. Different configurations
 change the TLC constant bindings, not the transition module. Legal domains remain
@@ -1501,7 +1502,7 @@ an immutable abstract parameter.
 check. Duplicate overrides and expectations for disabled checks are errors.
 `Model.validationScenarios()` returns generated scenario values with immutable
 `Configuration` values, typed property expectations, and a deadlock expectation.
-Each scenario provides `initialMachines()`, `check(maximumStates:)`, `explore(maximumStates:)`, and `render()`.
+Each scenario provides `initialMachines()`, `check(maximumStates:)` and `explore(maximumStates:)`. Pass it to the compiler’s `render(validation:)` method for its TLA and CFG.
 These methods use the same generated machine and symbolic transition module.
 
 Generated scenarios conform to `ModelValidationScenario`.

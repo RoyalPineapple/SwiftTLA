@@ -6,7 +6,7 @@ struct ViewIdentityTests {
     func configuredQuotient() throws {
         let scenario = try #require(ViewIdentityCounter.validationScenarios().first)
         #expect(scenario.usesView)
-        let rendered = try scenario.render().tlaBundle
+        let rendered = try compiledFixture(ViewIdentityCounter.self, in: "ViewIdentityFixtures.swift").render(validation: scenario).tlaBundle
         #expect(try #require(rendered.root.cfg).contains("VIEW __SwiftTLAView0"))
         #expect(rendered.root.tla.contains("__SwiftTLAView0 == phase"))
 
@@ -39,7 +39,7 @@ struct ViewIdentityTests {
         let scenario = try #require(ViewIdentityCounter.validationScenarios().first {
             $0.name == "levelSensitive"
         })
-        let rendered = try scenario.render().tlaBundle
+        let rendered = try compiledFixture(ViewIdentityCounter.self, in: "ViewIdentityFixtures.swift").render(validation: scenario).tlaBundle
         #expect(rendered.root.tla.contains("TLCGet(\"level\")"))
 
         var states: [(Int, Int)] = []

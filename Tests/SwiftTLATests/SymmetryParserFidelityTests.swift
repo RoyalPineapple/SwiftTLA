@@ -50,7 +50,7 @@ struct SymmetryParserFidelityTests {
         let scenarios = try GeneratedParameterSymmetryModel.validationScenarios()
         #expect(scenarios.count == 2)
         let exported = try scenarios.map {
-            try GeneratedParameterSymmetryModel.render(configuration: $0.configuration).tlaBundle
+            try compiledFixture(GeneratedParameterSymmetryModel.self, in: "SymmetryParserFidelityTests.swift").render(configuration: $0.configuration).tlaBundle
         }
         #expect(exported[0].tla == exported[1].tla)
         #expect(exported[0].tla.contains("SymmmembersSymmetry == Permutations(members)"))
@@ -58,7 +58,7 @@ struct SymmetryParserFidelityTests {
         #expect(exported[0].cfg.contains("CONSTANT members = {1, 2}"))
         #expect(exported[1].cfg.contains("CONSTANT members = {3, 4}"))
         for scenario in scenarios {
-            let selected = try scenario.render()
+            let selected = try compiledFixture(GeneratedParameterSymmetryModel.self, in: "SymmetryParserFidelityTests.swift").render(validation: scenario)
             #expect(selected.tlaBundle.cfg.contains("SYMMETRY SymmmembersSymmetry"))
             #expect(try selected.plusCalBundle().tla.contains("SymmmembersSymmetry == Permutations(members)"))
         }

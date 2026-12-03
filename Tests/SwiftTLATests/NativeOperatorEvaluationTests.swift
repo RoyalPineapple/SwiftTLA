@@ -359,7 +359,7 @@ private struct MissingFunctionKey {
         }
         #expect(machine.state == before)
 
-        let rendered = try MissingFunctionKey.render()
+        let rendered = try compiledFixture(MissingFunctionKey.self, in: "NativeOperatorEvaluationTests.swift").render()
         #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
         let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
         let failure = try #require(declarations.first {

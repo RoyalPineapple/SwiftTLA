@@ -41,7 +41,7 @@ struct UpstreamTLCParityCacheTests {
     @Test("sampled upstream evidence changes identity with simulation bounds and source")
     func sampledInputsHaveDistinctKeys() throws {
         let scenario = try #require(EWD840AnimationModel.validationScenarios().first)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         let pin = try testReferencePin()
         func key(module: String, traces: Int, depth: Int) throws -> String {
             let reference = TLAModuleBundle.external(root: .init(name: "Reference",
@@ -142,7 +142,7 @@ struct UpstreamTLCParityCacheTests {
     @Test("upstream evidence is bound to both module inputs and the exploration limit")
     func cacheKeyChangesWithReferenceOrLimit() throws {
         let scenario = try #require(modelValidationScenarios().first).scenario
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         let pin = try testReferencePin()
         func reference(_ value: Int) -> TLAModuleBundle {
             .external(root: .init(name: "Reference", tla: "---- MODULE Reference ----\nX == \(value)\n====",

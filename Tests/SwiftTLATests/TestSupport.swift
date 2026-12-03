@@ -1,3 +1,4 @@
+import SwiftTLANativeCompiler
 import Foundation
 @testable import SwiftTLA
 
@@ -49,7 +50,7 @@ func runExternalConsumer(_ product: String) throws -> (status: Int32, output: St
 private final class ExternalConsumerBundleAnchor: NSObject {}
 #endif
 
-func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = false) throws -> (status: Int32, output: String) {
+func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = false, usingCompiler: Bool = false) throws -> (status: Int32, output: String) {
     try withSerializedExternalPackageBuild {
         let fm = FileManager.default
         #if os(macOS)
@@ -60,10 +61,15 @@ func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = fals
         let classicModules = products.appendingPathComponent("Modules")
         let modules = fm.fileExists(atPath: classicModules.path) ? classicModules : products
         #if os(Linux)
-        let names = ["SwiftTLAMacros", "SwiftTLA", "Crypto", "CryptoBoringWrapper"]
+        var names = ["SwiftTLAMacros", "SwiftTLA", "Crypto", "CryptoBoringWrapper"]
         #else
-        let names = ["SwiftTLAMacros", "SwiftTLA", "Crypto"]
+        var names = ["SwiftTLAMacros", "SwiftTLA", "Crypto"]
         #endif
+        if usingCompiler {
+            names += ["SwiftTLANativeCompiler", "SwiftTLACompilerSupport", "SwiftBasicFormat", "SwiftDiagnostics",
+                      "SwiftParser", "SwiftParserDiagnostics", "SwiftSyntaxBuilder", "SwiftSyntax",
+                      "SwiftSyntax509", "SwiftSyntax510", "SwiftSyntax600", "SwiftSyntax601", "SwiftSyntax602"]
+        }
         let swiftLinkInputs = try names.flatMap {
             try externalConsumerObjects($0, products: products, usesSwift: true)
         }
@@ -99,9 +105,20 @@ func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = fals
         }
         let linkerFlags = ["-lstdc++"]
         #else
-        let linkInputs = swiftLinkInputs
+        var linkInputs = swiftLinkInputs
         let linkerFlags: [String] = []
         #endif
+        if usingCompiler {
+            var directory = products
+            let headers = "checkouts/swift-syntax/Sources/_SwiftSyntaxCShims/include"
+            while !fm.fileExists(atPath: directory.appendingPathComponent(headers + "/module.modulemap").path) {
+                let parent = directory.deletingLastPathComponent()
+                guard parent.path != directory.path else { throw CocoaError(.fileNoSuchFile) }
+                directory = parent
+            }
+            driver += ["-I", directory.appendingPathComponent(headers).path]
+            linkInputs += try externalConsumerObjects("_SwiftSyntaxCShims", products: products, usesSwift: false)
+        }
         // SwiftPM derives the package-access identifier from the checkout identity.
         if packageInternal {
             let name = packageRoot().lastPathComponent.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "_" }
@@ -192,4 +209,9 @@ private func runExternalConsumerProcess(_ command: [String]) throws -> (status: 
     let outputData = output.fileHandleForReading.readDataToEndOfFile()
     process.waitUntilExit()
     return (process.terminationStatus, String(data: outputData, encoding: .utf8) ?? "")
+}
+
+func compiledFixture<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> CompiledModel {
+    let source = URL(fileURLWithPath: testFile).deletingLastPathComponent().appendingPathComponent(path)
+    return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model))
 }

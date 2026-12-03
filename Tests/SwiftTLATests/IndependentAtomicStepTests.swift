@@ -284,7 +284,7 @@ struct IndependentAtomicStepTests {
         let choices = graph.transitions[initial, default: []].filter { $0.action == .choose }
         #expect(Set(choices.map { $0.target.state.value }) == [1, 2])
         #expect(graph.safetyViolations.isEmpty)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.tla.contains("__step_assert_advance_0"))
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
         let compilation = try IndependentAtomicSteps.spec.compile()

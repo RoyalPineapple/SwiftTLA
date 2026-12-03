@@ -271,13 +271,6 @@ extension NativeSwiftEmitter {
                 default: throw ExplorationError.configurationMismatch
                 }
             }
-            public func render() throws -> RenderedSpecification {
-                try \(model.typeName).render(\(arguments)).selectingChecks(checking,
-                    formalPropertyNames: Machine.formalPropertyNames, behavior: behavior,
-                    symmetry: selectedSymmetry, fairnessProfile: selectedFairnessProfileName,
-                    view: selectedView.map { "__SwiftTLAView\\($0)" },
-                    postcondition: postconditionName\(model.hasPublicActionDeclarations ? ", publicActions: formalInteractions()" : ""))
-            }
         }
         public static func validationScenarios() throws -> [ValidationScenario] {
             [\(scenarios.joined(separator: ",\n"))]
@@ -342,16 +335,6 @@ func verifyOrderedIntValidationOutput(_ declarations: [DeclSyntax], model: Macro
             actual: "the generated scenario changes a check selection or its formal projection",
             nextSafeAction: "Report this generated validation translation failure.")
     }
-    guard matches(actual("render"), expected: """
-        public func render() throws -> RenderedSpecification {
-            try \(modelName).render(\(arguments)).selectingChecks(checking,
-                formalPropertyNames: Machine.formalPropertyNames, behavior: behavior,
-                symmetry: selectedSymmetry, fairnessProfile: selectedFairnessProfileName,
-                view: selectedView.map { "__SwiftTLAView\\($0)" },
-                postcondition: postconditionName\(model.hasPublicActionDeclarations ? ", publicActions: formalInteractions()" : ""))
-        }
-        """) else { throw selectionMismatch() }
-
     let constructors = declarations.compactMap { $0.as(FunctionDeclSyntax.self) }
         .filter { $0.name.text == "validationScenarios" }
     guard constructors.count == 1, let body = constructors.first?.body,

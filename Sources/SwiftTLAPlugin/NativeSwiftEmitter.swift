@@ -17,7 +17,6 @@ let nativeStringValueType = "SwiftTLA._NativeString"
 struct NativeSwiftEmitter {
     var branchLocations: [Int: String] { model.branchLocations }
     let model: MacroCompilation
-    typealias Emission = (members: [DeclSyntax], module: Result<RenderedModule, CompilationDiagnostic>)
     var program: CompiledProgram { model.program }
     let typeDeclarations: NativeTypeDeclarations
     private(set) var functionPlans: [ResolvedFunctionID: NativeFunctionPlan] = [:]

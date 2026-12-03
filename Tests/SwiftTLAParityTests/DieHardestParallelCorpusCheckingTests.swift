@@ -68,7 +68,7 @@ struct DieHardestParallelCorpusCheckingTests {
         #expect(result.violations == [.invariant(.NotSolved)])
         let final = try #require(result.trace.last).state.state
         #expect(final.c1.values.contains(2) && final.c2.values.contains(2))
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["NotSolved"])
         #expect(rendered.checksDeadlock)
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))

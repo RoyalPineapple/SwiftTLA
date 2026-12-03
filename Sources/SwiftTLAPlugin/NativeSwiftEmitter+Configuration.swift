@@ -33,6 +33,11 @@ extension NativeSwiftEmitter {
             }
             return "\\Configuration.`\(parameter.reference.name)`: .init(swiftName: \(String(reflecting: parameter.reference.name)), formalName: \(String(reflecting: formalName)))"
         }.joined(separator: ",\n")
+        let formalParameters = try parameters.map { parameter in
+            let name = String(reflecting: parameter.reference.name)
+            let value = try formalValue("self.`" + parameter.reference.name + "`", type: program.bindingTypes[parameter.binder]!)
+            return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(name))!, value: \(value))"
+        }.joined(separator: ",\n")
         var body: [String] = []
         for parameter in parameters {
             guard let domain = program.behavior.parameterDomains[parameter.binder] else {
@@ -54,7 +59,11 @@ extension NativeSwiftEmitter {
             """)
         }
         var declarations = try nativeDeclarations("""
-        public struct Configuration: Hashable, GeneratedModelFields {
+        public struct Configuration: GeneratedModelConfiguration {
+            public static var modelCompilationIdentity: \(nativeStringType)? { \(String(reflecting: program.identity.value)) }
+            public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
+                try SwiftTLA._nativeFormalProjection([\(formalParameters)])
+            }
             \(fields)
             public static var displayNames: [PartialKeyPath<Configuration>: \(nativeStringType)] {
                 [\(displayNames)]

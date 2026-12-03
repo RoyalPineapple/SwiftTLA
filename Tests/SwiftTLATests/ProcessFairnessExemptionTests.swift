@@ -1,3 +1,4 @@
+import UpstreamParity
 import SwiftTLACompilerSupport
 import Testing
 import Foundation
@@ -74,8 +75,8 @@ struct ProcessFairnessExemptionTests {
         }
         #expect(strict.initialStates == relaxed.initialStates)
         #expect(edges(strict) == edges(relaxed))
-        let strictRender = try scenarios[0].render()
-        let relaxedRender = try scenarios[1].render()
+        let strictRender = try renderCorpusValidation(scenarios[0])
+        let relaxedRender = try renderCorpusValidation(scenarios[1])
         #expect(strictRender.tlaBundle.tla == relaxedRender.tlaBundle.tla)
         #expect(strictRender.tlaBundle.cfg.contains("SPECIFICATION Spec"))
         #expect(relaxedRender.tlaBundle.cfg.contains("SPECIFICATION SwiftTLAProfile0"))
@@ -119,7 +120,7 @@ struct ProcessFairnessExemptionTests {
         let second = try #require(first.machine.successors().first)
         #expect(conditions[0].matches(first.action))
         #expect(conditions[0].matches(second.action))
-        let rendered = try ProcessFairnessGroupModel.render()
+        let rendered = try compiledFixture(ProcessFairnessGroupModel.self, in: "ProcessFairnessExemptionFixtures.swift").render()
         let obligations = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.contains("WF_") }
         #expect(obligations.count == 1)
         #expect(obligations[0].contains("first"))
@@ -138,7 +139,7 @@ struct ProcessFairnessExemptionTests {
         #expect(witness.cycle == [machine.snapshot, machine.snapshot])
         #expect(witness.cycleActions == [nil])
         #expect(try machine.fairnessConditions().count == 1)
-        let rendered = try ProcessFairnessExemptionModel.render()
+        let rendered = try compiledFixture(ProcessFairnessExemptionModel.self, in: "ProcessFairnessExemptionFixtures.swift").render()
         let fairness = rendered.tlaBundle.tla.split(separator: "\n").filter { $0.contains("WF_") }.joined()
         #expect(fairness.contains("WF_<<entered, pc>>"))
         #expect(fairness.contains("cs(_process)"))

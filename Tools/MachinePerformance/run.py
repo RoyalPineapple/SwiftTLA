@@ -25,7 +25,7 @@ for n in [2,16,128,1024]:
 for n in [5,16]:
     cases += [("coffee.send",n),("coffee.graph",n)]
 for n in [4,64]:
-    cases += [(name,n) for name in ["counter.cycle","counter.graph","counter.render"]]
+    cases += [(name,n) for name in ["counter.cycle","counter.graph"]]
 
 def verify(row):
     name, n = row["name"], row["size"]
@@ -45,8 +45,6 @@ def verify(row):
         assert row["checksum"] == calls * (calls+1)//2
     if name == "fifo.cycle":
         assert abs(row["checksum"] * 2 - calls) <= 1
-    if name == "counter.render":
-        assert row["checksum"] > calls * 100
     assert min(row["batchNS"]) > 0
 
 def execute(binary, case, iterations, batches):

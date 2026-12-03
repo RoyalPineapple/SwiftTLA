@@ -1,5 +1,6 @@
 import AVPipeline
 import SwiftTLA
+import SwiftTLANativeCompiler
 import XCTest
 
 final class CameraAdoptionProofTests: XCTestCase {
@@ -35,7 +36,9 @@ final class CameraAdoptionProofTests: XCTestCase {
             .busyCameraRejectsNewWork, .recordingOffersSaveAndDiscard, .stopAcceptsWriterResult,
             .discardAcceptsWriterResult, .cancellingDiscardsTheClip, .savingRequestsTheClip, .finishingReturnsToLive, .canTakePhoto, .canRecord, .canStop, .canDiscard, .canPreview
         ])
-        XCTAssertEqual(try scenario.render().checkNames, Set(report.checking.properties.compactMap { CameraWorkflow.formalPropertyNames[$0] }))
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources/AVPipeline/CameraWorkflow.swift")
+        let compiled = try CompiledModel(contentsOf: file, declarationNamed: "CameraWorkflow")
+        XCTAssertEqual(try compiled.render(validation: scenario).checkNames, Set(report.checking.properties.compactMap { CameraWorkflow.formalPropertyNames[$0] }))
         XCTAssertEqual(graph.temporalResults[.finishingReturnsToLive]?.status, .satisfied)
         for goal: CameraWorkflow.Property in [.canTakePhoto, .canRecord, .canStop, .canDiscard, .canPreview] {
             guard case .reached(_, false) = report.goals[goal] else { return XCTFail(report.description) }

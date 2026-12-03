@@ -67,7 +67,7 @@ struct NativeSampledValidationTests {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let report = try NativeValidationRunner.run(
-            scenario: scenario, caseID: "sampled-complete", maximumStates: 10, to: output)
+            scenario: scenario, caseID: "sampled-complete", rendered: compiledFixture(TraceReplayInitialFailure.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario), maximumStates: 10, to: output)
         let lines = try Data(contentsOf: output.appendingPathComponent("sampled-traces.jsonl"))
             .split(separator: 0x0A)
         let traces = try lines.map { try JSONDecoder().decode(Trace.self, from: Data($0)) }
@@ -126,7 +126,7 @@ struct NativeSampledValidationTests {
         let retained = oracle.appendingPathComponent("tlc-graph")
         let logs = retained.appendingPathComponent("logs")
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         let bundle = try rendered.tlaBundle(checking: rendered.checkNames, checkDeadlock: false)
         let pin = try testReferencePin()
         let arguments = GeneratedTLCOracle.simulationArguments(traces: 2, maximumDepth: 3)
@@ -162,7 +162,7 @@ struct NativeSampledValidationTests {
             .write(to: trace)
         let comparison = try ScenarioEvidenceComparison.compare(
             scenario: scenario, caseID: caseID, native: native, oracle: oracle,
-            actions: rendered.actions, to: root.appendingPathComponent("comparison"))
+            rendered: rendered, to: root.appendingPathComponent("comparison"))
         #expect(comparison.result == "exact")
         #expect(!comparison.graphCompared)
 
@@ -171,7 +171,7 @@ struct NativeSampledValidationTests {
         #expect(throws: TLCTraceError.self) {
             try ScenarioEvidenceComparison.compare(
                 scenario: scenario, caseID: caseID, native: native, oracle: oracle,
-                actions: rendered.actions, to: root.appendingPathComponent("invalid-comparison"))
+                rendered: rendered, to: root.appendingPathComponent("invalid-comparison"))
         }
     }
 }

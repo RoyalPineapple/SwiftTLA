@@ -28,7 +28,7 @@ struct MathematicalIntegerDomainTests {
             #expect(throws: NativeMachineEvaluationError.nonEnumerableIntegerDomain) {
                 try MathematicalIntegerDomainModel.initialMachines(configuration: configuration)
             }
-            let bundle = try MathematicalIntegerDomainModel.render(configuration: configuration).tlaBundle
+            let bundle = try compiledFixture(MathematicalIntegerDomainModel.self, in: "MathematicalIntegerDomainFixtures.swift").render(configuration: configuration).tlaBundle
             #expect(bundle.tla.contains("ASSUME Values \\in SUBSET (Int)"))
             #expect(bundle.tla.contains("value \\in Int"))
             #expect(bundle.tla.contains("Seq(Values)"))

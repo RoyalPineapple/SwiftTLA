@@ -63,7 +63,7 @@ struct GeneratedSkipFrameTests {
             ])
         }
 
-        let tla = try GeneratedSkipFrameModel.render().tlaBundle.root.tla
+        let tla = try compiledFixture(GeneratedSkipFrameModel.self, in: "GeneratedSkipFrameFixtures.swift").render().tlaBundle.root.tla
         let module = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedSkipFrameModel.tla")

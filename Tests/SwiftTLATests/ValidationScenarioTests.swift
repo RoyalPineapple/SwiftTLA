@@ -11,13 +11,13 @@ struct ValidationScenarioTests {
         #expect(scenarios.map(\.name) == ["completesAtTwo", "deadlocksAtFour"])
         #expect(scenarios.map(\.displayName) == ["Completes at two", "Deadlocks at four"])
         #expect(scenarios.map { $0.configuration.limit } == [2, 4])
-        #expect(try scenarios[0].render().tlaBundle.tla == scenarios[1].render().tlaBundle.tla)
+        #expect(try renderCorpusValidation(scenarios[0]).tlaBundle.tla == renderCorpusValidation(scenarios[1]).tlaBundle.tla)
         for scenario in scenarios {
             let graph: ReachabilityGraph<ConfiguredCounter> = try scenario.explore(maximumStates: 10)
             #expect(Set(scenario.expectations.keys) == Set(ConfiguredCounter.Property.allCases))
             #expect(scenario.expectations.values.allSatisfy { $0 == .satisfied })
             #expect(graph.transitions.count == scenario.configuration.limit + 1)
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.checkNames == Set(scenario.expectations.keys.map { ConfiguredCounter.formalPropertyNames[$0]! }))
             #expect(rendered.checksDeadlock)
             #expect(graph.deadlockedStates.isEmpty == scenario.configuration.stopAtLimit)
@@ -37,7 +37,7 @@ struct ValidationScenarioTests {
         let graph = try scenario.explore(maximumStates: 3)
         #expect(graph.reachabilityResults[.BeyondLimit] == .unreachable)
         #expect(graph.transitions.count == 3)
-        #expect(try scenario.render().tlaBundle.tla.contains("BeyondLimit == ~("))
+        #expect(try compiledFixture(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift").render(validation: scenario).tlaBundle.tla.contains("BeyondLimit == ~("))
         let compiled = try ScenarioExpectations.spec.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let binding = try #require(program.behavior.validationScenarios.first?.bindings.values.first)
@@ -51,7 +51,7 @@ struct ValidationScenarioTests {
             $0.name == "derivedLimit"
         })
         #expect(scenario.configuration.limit == 2)
-        let bundle = try scenario.render().tlaBundle
+        let bundle = try compiledFixture(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift").render(validation: scenario).tlaBundle
         #expect(bundle.cfg.split(separator: "\n").contains("CONSTANT limit <- __SwiftTLAParameter0"))
         #expect(bundle.tla.split(separator: "\n").contains(
             #"__SwiftTLAParameter0 == <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>"#))

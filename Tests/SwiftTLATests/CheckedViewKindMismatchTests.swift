@@ -89,7 +89,7 @@ struct CheckedViewKindMismatchTests {
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try IncompatibleCheckedRecordView.render()
+        let rendered = try compiledFixture(IncompatibleCheckedRecordView.self, in: "CheckedViewKindMismatchFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
         let source = rendered.tlaBundle.root.tla
         #expect(!source.contains("DOMAIN count"))
@@ -112,7 +112,7 @@ struct CheckedViewKindMismatchTests {
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try FiniteCheckedRecordView.render()
+        let rendered = try compiledFixture(FiniteCheckedRecordView.self, in: "CheckedViewKindMismatchFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
         let source = rendered.tlaBundle.root.tla
         #expect(!source.contains("DOMAIN level"))
@@ -133,7 +133,7 @@ struct CheckedViewKindMismatchTests {
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try NestedCheckedRecordView.render()
+        let rendered = try compiledFixture(NestedCheckedRecordView.self, in: "CheckedViewKindMismatchFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
         let source = rendered.tlaBundle.root.tla
         #expect(!source.contains("DOMAIN record[\"nested\"]"))
@@ -155,7 +155,7 @@ struct CheckedViewKindMismatchTests {
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try NestedCheckedSequenceView.render()
+        let rendered = try compiledFixture(NestedCheckedSequenceView.self, in: "CheckedViewKindMismatchFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
         let source = rendered.tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -199,7 +199,7 @@ struct CheckedViewKindMismatchTests {
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try NestedCheckedSetView.render()
+        let rendered = try compiledFixture(NestedCheckedSetView.self, in: "CheckedViewKindMismatchFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
         let source = rendered.tlaBundle.root.tla
         #expect(source.contains("\\A _shapeMember0 \\in _checkedValue : FALSE"))

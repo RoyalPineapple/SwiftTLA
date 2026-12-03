@@ -10,7 +10,7 @@ struct BoulangerCorpusRenderingTests {
         let scenario = try #require(scenarios.first)
         #expect(scenario.configuration.N == 3)
         #expect(scenario.configuration.MaxNat == 3)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == ["TypeOK", "Inv", "MutualExclusion"])
         #expect(rendered.checksDeadlock)
         let module = try rendered.plusCalBundle().root.tla

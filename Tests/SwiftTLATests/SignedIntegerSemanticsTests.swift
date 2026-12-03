@@ -280,7 +280,7 @@ import Testing
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try GeneratedArithmeticFailureOrderModel.render()
+        let rendered = try compiledFixture(GeneratedArithmeticFailureOrderModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains("__SwiftTLADivisionByZeroFailure0 == ~(divisor # 0)"))
@@ -308,7 +308,7 @@ import Testing
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try GeneratedNegativeModuloFailureModel.render()
+        let rendered = try compiledFixture(GeneratedNegativeModuloFailureModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains("__SwiftTLADivisionByZeroFailure0 == ~(divisor # 0)"))
@@ -336,7 +336,7 @@ import Testing
             }
         }
 
-        let rendered = try GeneratedConditionalArithmeticFailureModel.render()
+        let rendered = try compiledFixture(GeneratedConditionalArithmeticFailureModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains { $0.hasPrefix("compute ==") && $0.contains("divisor # 0") })
@@ -361,7 +361,7 @@ import Testing
             }
         }
 
-        let rendered = try GeneratedMembershipConditionalFailureModel.render()
+        let rendered = try compiledFixture(GeneratedMembershipConditionalFailureModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains { $0.hasPrefix("compute ==") && $0.contains("member \\in {1}") })
@@ -400,7 +400,7 @@ import Testing
             }
         }
 
-        let rendered = try GeneratedFallibleConditionModel.render()
+        let rendered = try compiledFixture(GeneratedFallibleConditionModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         let compute = try #require(lines.first { $0.hasPrefix("compute ==") })
@@ -426,7 +426,7 @@ import Testing
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try GeneratedMembershipFailureOrderModel.render()
+        let rendered = try compiledFixture(GeneratedMembershipFailureOrderModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains("__SwiftTLADivisionByZeroFailure0 == ~(divisor # 0)"))
@@ -443,7 +443,7 @@ import Testing
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try GeneratedTupleFailureOrderModel.render()
+        let rendered = try compiledFixture(GeneratedTupleFailureOrderModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains("__SwiftTLADivisionByZeroFailure0 == ~(divisor # 0)"))

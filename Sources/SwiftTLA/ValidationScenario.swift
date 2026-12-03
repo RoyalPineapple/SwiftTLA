@@ -85,7 +85,6 @@ public protocol ModelValidationScenario: Sendable {
     func initialMachines() throws -> [Machine]
     func initialOutcomes() throws -> InitialEvaluationOutcomes<Machine>
     func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
-    func render() throws -> RenderedSpecification
     var formalPropertyNames: [Property: String] { get }
     var usesView: Bool { get }
     var selectedFairnessProfileName: String? { get }
@@ -148,7 +147,6 @@ public protocol AssumptionValidationScenario: Sendable {
     var name: String { get }
     var displayName: String { get }
     func evaluateAssumptions() throws -> AssumptionEvaluation
-    func render() throws -> RenderedSpecification
 }
 
 extension ModelValidationScenario {

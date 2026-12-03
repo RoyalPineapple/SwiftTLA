@@ -22,7 +22,7 @@ struct BakeryCorpusConfigurationTests {
         #expect(scenario.configuration.N == 2)
         #expect(scenario.configuration.MaxNat == 2)
 
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == ["MutualExclusion", "TypeOK", "Inv"])
         #expect(!rendered.checksDeadlock)
         let configuration = try #require(rendered.tlaBundle.root.cfg)

@@ -291,7 +291,7 @@ struct TypedActionParameterTests {
 
     @Test("Evaluation failures quantify every typed action argument and remain selected")
     func parameterizedEvaluationFailuresCoverEveryInvocation() throws {
-        let rendered = try TypedParameterSelection.render()
+        let rendered = try compiledFixture(TypedParameterSelection.self, in: "TypedActionParameterFixtures.swift").render()
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(definitions.contains("__SwiftTLAOverflowOperands0(selection) == <<selection, 1>>"))
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAAnyEvaluationFailure0(selection) == ") })
@@ -329,7 +329,7 @@ struct TypedActionParameterTests {
     @Test("Symbolic parameter failures retain the action guard and domain")
     func symbolicEvaluationFailuresUseGuardedDomain() throws {
         let scenario = try #require(BoundStepEnabledness.validationScenarios().first)
-        let rendered = try scenario.render()
+        let rendered = try compiledFixture(BoundStepEnabledness.self, in: "EnablednessFixtures.swift").render(validation: scenario)
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAOverflowFailure0(amount) == (((count < 2)) = TRUE /\\ ") })
         #expect(definitions.contains("__SwiftTLAOverflowOperands0(amount) == <<count, amount>>"))

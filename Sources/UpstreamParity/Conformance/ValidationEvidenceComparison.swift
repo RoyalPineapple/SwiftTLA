@@ -110,7 +110,7 @@ package enum ValidationEvidenceComparison {
 
     package static func compare<Scenario: ModelValidationScenario>(
         scenario: Scenario, caseID: String, native: URL, oracle: URL,
-        actions: [RenderedAction], to directory: URL, spoolExecutable: URL? = nil
+        actions: [RenderedAction], rendered supplied: RenderedSpecification? = nil, to directory: URL, spoolExecutable: URL? = nil
     ) throws -> ValidationEvidenceComparisonReport {
         let decoder = JSONDecoder()
         let swift = try decoder.decode(NativeValidationReport.self,
@@ -164,7 +164,7 @@ package enum ValidationEvidenceComparison {
             if compareGraph {
                 if FileManager.default.fileExists(atPath: oracle.appendingPathComponent("tlc-check").path) {
                     try TLCWitnessVerification.verifyChecked(scenario: scenario, report: tlc,
-                        caseID: caseID, oracle: oracle, rendered: scenario.render())
+                        caseID: caseID, oracle: oracle, rendered: supplied ?? renderCorpusValidation(scenario))
                 }
                 let tlcRoot = directory.appendingPathComponent("tlc")
                 try FileManager.default.createDirectory(at: tlcRoot, withIntermediateDirectories: false)
@@ -190,7 +190,7 @@ package enum ValidationEvidenceComparison {
                     throw ValidationEvidenceComparisonError.invalidEvidence("native decisive witness")
                 }
                 let tlcWitnessStates = try TLCWitnessVerification.verifyPartial(scenario: scenario, report: tlc,
-                    exitStatus: tlcExitStatus, oracle: oracle, rendered: scenario.render())
+                    exitStatus: tlcExitStatus, oracle: oracle, rendered: supplied ?? renderCorpusValidation(scenario))
                 if scenario.checkingMode == .decisiveCounterexample && witness.states != tlcWitnessStates {
                     difference = "shortest decisive witness length"
                 }

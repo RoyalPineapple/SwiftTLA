@@ -6,7 +6,7 @@ struct ParameterizedRefinementCheckingTests {
     @Test("configured refinement export binds the abstract module to its typed parameter")
     func exportsMappedAbstractParameters() throws {
         for (index, scenario) in try ParameterizedRefinementCounter.validationScenarios().enumerated() {
-            let bundle = try scenario.render().tlaBundle
+            let bundle = try renderCorpusValidation(scenario).tlaBundle
             let abstract = try #require(bundle.imports.first { $0.name.hasSuffix("__Refinement0") })
             #expect(bundle.cfg.contains("CONSTANT limit = \(index + 1)"))
             #expect(abstract.tla.contains("CONSTANTS limit"))
@@ -29,7 +29,7 @@ struct ParameterizedRefinementCheckingTests {
     @Test("both configured refinements keep the no-failure probe state-level and graph-free")
     func checksInitialFailureProbeForBothLimits() throws {
         for scenario in try ParameterizedRefinementCounter.validationScenarios() {
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             let probe = try #require(try rendered.initialEvaluationFailureBundle())
             let initName = probe.root.name + "__ProbeInit"
             let nextName = probe.root.name + "__ProbeNext"

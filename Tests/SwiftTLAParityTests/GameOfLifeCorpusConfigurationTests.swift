@@ -13,7 +13,7 @@ struct GameOfLifeCorpusConfigurationTests {
     @Test("Game of Life admits every configured grid and keeps upstream checks")
     func completeInitialFunctionSpace() throws {
         let scenario = try #require(GameOfLifeModel.validationScenarios().first)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["TypeOK"])
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("N = 4"))

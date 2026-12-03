@@ -43,10 +43,10 @@ package enum NativeValidationRunnerError: Error, Equatable {
 /// One generated-machine pass records either a complete graph or a decisive witness.
 package enum NativeValidationRunner {
     package static func run<Scenario: ModelValidationScenario>(
-        scenario: Scenario, caseID: String, maximumStates: Int, to directory: URL
+        scenario: Scenario, caseID: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int, to directory: URL
     ) throws -> NativeValidationReport {
         let names = scenario.formalPropertyNames
-        let rendered = try scenario.render()
+        let rendered = try supplied ?? renderCorpusValidation(scenario)
         guard names == Scenario.Machine.formalPropertyNames,
               Set(names.keys) == Set(Scenario.Property.allCases),
               Set(names.values).count == names.count,

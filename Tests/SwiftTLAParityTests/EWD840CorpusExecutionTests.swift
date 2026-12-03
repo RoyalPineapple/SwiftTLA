@@ -7,21 +7,21 @@ struct EWD840CorpusExecutionTests {
     func publishedConfigurations() throws {
         let scenarios = try EWD840Model.validationScenarios()
         let scenario = try #require(scenarios.first { $0.name == "EWD840" })
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.cfg.contains("N = 3"))
         #expect(rendered.checkNames == ["TypeOK", "TerminationDetection", "Inv", "Liveness", "TDSpec"])
         #expect(!rendered.checksDeadlock)
 
         let ap = try #require(scenarios.first { $0.name == "APEWD840" })
         #expect(ap.checking.properties == [.TypeOK, .TerminationDetection])
-        let apRendered = try ap.render()
+        let apRendered = try renderCorpusValidation(ap)
         #expect(apRendered.tlaBundle.cfg.contains("N = 3"))
         #expect(apRendered.checkNames == ["TypeOK", "TerminationDetection"])
         #expect(!apRendered.checksDeadlock)
 
         let json = try #require(scenarios.first { $0.name == "EWD840_json" })
         #expect(json.checking.properties == [.JsonInv])
-        let jsonRendered = try json.render()
+        let jsonRendered = try renderCorpusValidation(json)
         #expect(jsonRendered.tlaBundle.cfg.contains("N = 4"))
         #expect(jsonRendered.checkNames == ["JsonInv"])
         #expect(!jsonRendered.checksDeadlock)
@@ -37,7 +37,7 @@ struct EWD840CorpusExecutionTests {
         #expect(conditions[0].matches(.passToken(i: 1)))
         #expect(!conditions[0].matches(.sendMessage(i: 1)))
         #expect(!conditions[0].matches(.deactivate(i: 1)))
-        let rendered = try EWD840Model.render(configuration: configuration)
+        let rendered = try compiledFixture(EWD840Model.self, in: "../../Sources/UpstreamParity/Examples/ewd840/EWD840.swift").render(configuration: configuration)
         let obligations = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.contains("WF_") }
         #expect(obligations.count == 1)
         #expect(obligations[0].contains("InitiateProbe"))
@@ -78,7 +78,7 @@ struct EWD840CorpusExecutionTests {
         #expect(native.temporalResults[.Liveness]?.status == .satisfied)
         #expect(native.checking.properties.contains(.TDSpec))
         #expect(native.refinementFailures[.TDSpec] == nil)
-        #expect(try EWD840Model.render(configuration: configuration).checkNames.contains("Liveness"))
+        #expect(try compiledFixture(EWD840Model.self, in: "../../Sources/UpstreamParity/Examples/ewd840/EWD840.swift").render(configuration: configuration).checkNames.contains("Liveness"))
         let sender = try #require(initial.first {
             $0.state.active[0] == true && $0.state.active[1] == false && $0.state.active[2] == false
         })
@@ -148,9 +148,9 @@ struct EWD840CorpusExecutionTests {
     @Test("the model-owned refinement exports the generated abstract module and check")
     func refinementExportsGeneratedAbstractModel() throws {
         let scenario = try #require(EWD840Model.validationScenarios().first { $0.name == "EWD840" })
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         let abstractConfiguration = try SyncTerminationDetectionModel.Configuration(N: 3)
-        let abstract = try SyncTerminationDetectionModel.render(configuration: abstractConfiguration)
+        let abstract = try compiledFixture(SyncTerminationDetectionModel.self, in: "../../Sources/UpstreamParity/Examples/ewd840/SyncTerminationDetection.swift").render(configuration: abstractConfiguration)
         #expect(rendered.checkNames.contains("TDSpec"))
         #expect(rendered.tlaBundle.cfg.contains("PROPERTY TDSpec"))
         #expect(rendered.tlaBundle.imports.first { $0.name == abstract.tlaBundle.root.name }?.tla

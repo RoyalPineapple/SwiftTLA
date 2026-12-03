@@ -81,7 +81,7 @@ struct EnumDomainTests {
     #expect(graph.transitions[active]?.first?.target.state.mode.rawValue == 0)
     #expect(graph.transitions.values.flatMap { $0 }.map(\.action) == [.toggle, .toggle])
     #expect(graph.safetyViolations.isEmpty)
-    #expect(try IntEnumToggleModel.render().tlaBundle.tla.contains("mode = 0"))
+    #expect(try compiledFixture(IntEnumToggleModel.self, in: "EnumDomainFixtures.swift").render().tlaBundle.tla.contains("mode = 0"))
   }
 
   @Test("string-backed enum defaults retain typed toggles and canonical formal values")
@@ -113,6 +113,6 @@ struct EnumDomainTests {
     #expect(graph.transitions[off]?.first?.target.state.status == .on)
     #expect(graph.transitions.values.flatMap { $0 }.map(\.action) == [.toggle, .toggle])
     #expect(graph.safetyViolations.isEmpty)
-    #expect(try StringEnumToggleModel.render().tlaBundle.tla.contains("status = \(TLAValue.string("é").description)"))
+    #expect(try compiledFixture(StringEnumToggleModel.self, in: "EnumDomainFixtures.swift").render().tlaBundle.tla.contains("status = \(TLAValue.string("é").description)"))
   }
 }

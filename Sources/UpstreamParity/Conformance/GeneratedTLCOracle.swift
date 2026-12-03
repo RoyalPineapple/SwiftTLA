@@ -28,9 +28,9 @@ package enum GeneratedTLCOracle {
     /// Identifies every TLC input used by a scenario, independent of the Swift source SHA.
     /// An unchanged generated machine can reuse its previously captured TLC evidence.
     package static func cacheKey<Scenario: ModelValidationScenario>(
-        scenario: Scenario, id: String, maximumStates: Int, pin: TLCReferencePin
+        scenario: Scenario, id: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int, pin: TLCReferencePin
     ) throws -> String {
-        let rendered = try scenario.render()
+        let rendered = try supplied ?? renderCorpusValidation(scenario)
         let names = scenario.formalPropertyNames
         func reportIdentity(_ inputs: [String: Any]) throws -> String {
             var identity = inputs
@@ -136,11 +136,11 @@ package enum GeneratedTLCOracle {
     }
 
     package static func capture<Scenario: ModelValidationScenario>(
-        scenario: Scenario, id: String, maximumStates: Int, timeout: TimeInterval,
+        scenario: Scenario, id: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int, timeout: TimeInterval,
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, to directory: URL,
         process: TLCProcessAdapter = TLCProcessAdapter()
     ) throws -> GeneratedTLCOracleReport {
-        let rendered = try scenario.render()
+        let rendered = try supplied ?? renderCorpusValidation(scenario)
         let names = scenario.formalPropertyNames
         let selected = try Set(scenario.checking.properties.map { property -> String in
             guard let name = names[property] else { throw Error.checkingMismatch }

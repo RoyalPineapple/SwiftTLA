@@ -197,7 +197,7 @@ struct SimulationCheckingTests {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let report = try NativeValidationRunner.run(scenario: exhaustive,
-            caseID: "constrained-fairness", maximumStates: 4, to: output)
+            caseID: "constrained-fairness", rendered: compiledFixture(SampledFairTemporalModel.self, in: "SimulationCheckingFixtures.swift").render(validation: exhaustive), maximumStates: 4, to: output)
         #expect(report.graphComplete && report.states == 1)
         #expect(report.properties["EventuallyOne"] == .satisfied)
     }

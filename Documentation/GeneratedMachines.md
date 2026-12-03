@@ -327,7 +327,7 @@ remain separate; empty safety results do not establish liveness or equivalence.
 For a worked safety check, see [check and replay a midnight tick](../README.md#check-and-replay-a-midnight-tick).
 Declare a specific interaction with `let rollover = Expect(sending: .tick, from: start, toProduce: midnight)`. For rejection use `toFailWith: .noMatchingSuccessor`. Select the binding in `Validation(...).checking(only: [...])`. Each selected expectation initializes its own machine with the scenario configuration and calls public `send` once. An invalid start is reported separately. Rejection compares the complete execution snapshot, including control. Read `report.publicActions` beside the exploration outcome, or call `scenario.checkPublicActions()` to exercise only the interactions.
 
-For a successful send or `.noMatchingSuccessor`, `scenario.render().publicActionChecks` exposes a companion TLA+ module and CFG per selected expectation. Each checks the configured model’s initial state and named action in a one-step run. The ordinary exploration keeps its own check selections. Export reports unsupported evaluation errors, ambiguous-action expectations, and initializers with formal failure predicates. Full-width Swift overflow needs an integer representation the pinned TLC can evaluate. Use `checkPublicActions()` for the native result in those cases.
+For a successful send or `.noMatchingSuccessor`, `compiledModel.render(validation: scenario).publicActionChecks` exposes a companion TLA+ module and CFG per selected expectation. Each checks the configured model’s initial state and named action in a one-step run. The ordinary exploration keeps its own check selections. Export reports unsupported evaluation errors, ambiguous-action expectations, and initializers with formal failure predicates. Full-width Swift overflow needs an integer representation the pinned TLC can evaluate. Use `checkPublicActions()` for the native result in those cases.
 
 Print the result of `machine.checkReport(properties:checkDeadlock:maximumStates:)` for a summary of one search. A counterexample retains the typed witness for `machine.replay(_:)`. Its `branch(at:)` lookup gives the build-time source range of a recorded `Either` arm. Step zero is the starting state.
 
@@ -372,17 +372,20 @@ formal interpreter or invoke TLC.
 
 ## Export formal artifacts
 
-Use the generated export API:
+In a verification tool, pass the model’s Swift source file to the compiler.
 
 ```swift
-let bundle = try BoundedCounter.render().tlaBundle
+import SwiftTLANativeCompiler
+
+let counter = try CompiledModel(contentsOf: sourceURL, declarationNamed: "BoundedCounter")
+let bundle = try counter.render().tlaBundle
 ```
 
-At build time, the macro resolves declarations, types, bindings, and control flow.
-Native generation and formal export consume that same resolved program.
-The generated `render()` method assembles the formal bundle without runtime compilation.
-Parameterized models require a typed configuration. A model-owned scenario supplies
-its bindings and selected checks through `scenario.render()`.
+The macro and the compiler client share the declaration parser and type resolver.
+Pass a generated configuration to `counter.render(configuration:)` to bind parameters.
+Pass a validation scenario to `counter.render(validation:)` to export its selected checks
+and public-action expectations. For a generated refinement, supply the referenced
+model declarations in `linking:`.
 
 Generated machines execute native Swift initialization, guards, updates, and property checks.
 Construction and transitions do not compile the specification or interpret formal values.
@@ -408,7 +411,7 @@ outside the constraint, even though those states are absent from its transition 
 
 A module with only constants and assumptions has no machine graph. Its model-owned
 `Validation` scenarios provide typed constant bindings. Each scenario has an
-`evaluateAssumptions()` method and a `render()` method.
+`evaluateAssumptions()` method. Its formal artifact is available from the source compiler.
 
 `evaluateAssumptions()` returns an `AssumptionEvaluation`. Its `satisfied` value
 reports the assumption result. Its `evaluatedValues` array contains each value
@@ -445,4 +448,4 @@ compares the native value with its TLA+ output.
 | Generated `enabledActions()` | Lists the typed actions enabled by the current state. |
 | Generated `validationScenarios()` | Lists the model-owned configurations. |
 | Scenario `evaluateAssumptions()` | Returns the verdict and evaluated `PrintT` values for a state-free module. |
-| Scenario `render()` | Exports TLA+ and configuration from the same model. |
+| Compiler `render(validation:)` | Exports TLA+ and configuration from the same model. |

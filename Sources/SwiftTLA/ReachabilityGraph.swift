@@ -99,17 +99,24 @@ public protocol GeneratedModelFields: Sendable {
     static var fieldIdentities: [PartialKeyPath<Self>: GeneratedModelFieldIdentity] { get }
 }
 
+/// Supplies the typed configuration's values to a separate formal compiler client.
+public protocol GeneratedModelConfiguration: Hashable, GeneratedModelFields {
+    static var modelCompilationIdentity: String? { get }
+    func formalParameters() throws -> TLAStateProjection
+}
+
 public protocol ConfiguredGeneratedModel: StateMachine {
-    associatedtype Configuration: Hashable & GeneratedModelFields
+    associatedtype Configuration: GeneratedModelConfiguration
     associatedtype State: Hashable & GeneratedModelFields
     associatedtype RefinementState: GeneratedModelFields = State
     var state: State { get }
     static func initialMachines(configuration: Configuration) throws -> [Self]
     static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self
-    static func render(configuration: Configuration) throws -> RenderedSpecification
 }
 
-public struct EmptyModelConfiguration: Hashable, GeneratedModelFields {
+public struct EmptyModelConfiguration: GeneratedModelConfiguration {
+    public static let modelCompilationIdentity: String? = nil
+    public func formalParameters() throws -> TLAStateProjection { try .init(validating: []) }
     public init() {}
     public static var fieldIdentities: [PartialKeyPath<Self>: GeneratedModelFieldIdentity] { [:] }
 }
@@ -118,13 +125,11 @@ public struct EmptyModelConfiguration: Hashable, GeneratedModelFields {
 public protocol ParameterlessGeneratedModel: ConfiguredGeneratedModel where Configuration == EmptyModelConfiguration {
     static func initialMachines() throws -> [Self]
     static func makeMachine(_ initial: State) throws -> Self
-    static func render() throws -> RenderedSpecification
 }
 
 extension ParameterlessGeneratedModel {
     public static func initialMachines(configuration: Configuration) throws -> [Self] { try initialMachines() }
     public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self { try makeMachine(initial) }
-    public static func render(configuration: Configuration) throws -> RenderedSpecification { try render() }
 }
 
 extension StateMachine {

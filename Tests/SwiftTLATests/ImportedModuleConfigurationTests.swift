@@ -148,7 +148,7 @@ struct ImportedModuleConfigurationTests {
                 let successor = try #require(machine.successors().first)
                 #expect(successor.machine.state.sequence.count == machine.state.length)
             }
-            #expect(try scenario.render().tlaBundle.imports.map(\.name) == ["ZSequences"])
+            #expect(try compiledFixture(ConfiguredSequenceMachine.self, in: "ImportedModuleConfigurationFixtures.swift").render(validation: scenario).tlaBundle.imports.map(\.name) == ["ZSequences"])
         }
     }
 
@@ -287,7 +287,7 @@ struct ImportedModuleConfigurationTests {
         let scenarios = try ConfiguredModuleMachine.validationScenarios()
         #expect(scenarios.count == 2)
         for (scenario, maximum) in zip(scenarios, [0, 3]) {
-            let rendered = try scenario.render().tlaBundle
+            let rendered = try compiledFixture(ConfiguredModuleMachine.self, in: "ImportedModuleConfigurationFixtures.swift").render(validation: scenario).tlaBundle
             #expect(rendered.tla.contains("ZSequencesNat == 0..maximum"))
             #expect(rendered.cfg.contains("CONSTANT maximum = \(maximum)"))
             #expect(rendered.cfg.contains("CONSTANT Nat <- [ZSequences]ZSequencesNat"))

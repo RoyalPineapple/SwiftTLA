@@ -8,7 +8,7 @@ struct LockHSCorpusStutteringTests {
         let scenario = try #require(try LockHSModel.validationScenarios().first)
         let graph = try scenario.explore(maximumStates: 100)
         #expect(graph.refinementFailures.isEmpty)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.refinementNames == ["Spec", "PSpec"])
         #expect(rendered.checkNames == ["LockInv", "TypeOKHS", "InvHS", "Spec", "PSpec"])
         #expect(Set(rendered.tlaBundle.imports.map(\.name)).isSuperset(of: ["Lock", "Peterson"]))

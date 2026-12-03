@@ -4,10 +4,10 @@ import SwiftTLA
 package enum ScenarioEvidenceComparison {
     package static func compare<Scenario: ModelValidationScenario>(
         scenario: Scenario, caseID: String, native: URL, oracle: URL,
-        actions: [RenderedAction], to directory: URL, spoolExecutable: URL? = nil
+        rendered: RenderedSpecification, to directory: URL, spoolExecutable: URL? = nil
     ) throws -> ValidationEvidenceComparisonReport {
         if case .simulation = scenario.checkingMode {
-            return try compareSampled(scenario: scenario, caseID: caseID,
+            return try compareSampled(scenario: scenario, caseID: caseID, rendered: rendered,
                 native: native, oracle: oracle, to: directory)
         }
         let decoder = JSONDecoder()
@@ -16,7 +16,6 @@ package enum ScenarioEvidenceComparison {
         let tlc = try decoder.decode(GeneratedTLCOracleReport.self,
             from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
         let coverage = try ScenarioCheckCoverage(scenario)
-        let rendered = try scenario.render()
         let graphChecks = rendered.checkNames.intersection(
             rendered.invariantNames.union(rendered.reachabilityNames))
         let checkedBundle = try rendered.tlaBundle(checking: graphChecks,
@@ -81,7 +80,7 @@ package enum ScenarioEvidenceComparison {
         }
         let result = try ValidationEvidenceComparison.compare(
             scenario: scenario, caseID: caseID, native: native, oracle: oracle,
-            actions: actions, to: directory, spoolExecutable: spoolExecutable)
+            actions: rendered.actions, rendered: rendered, to: directory, spoolExecutable: spoolExecutable)
         try coverage.attach(to: directory.appendingPathComponent("comparison.json"))
         guard result.result == "exact" else { return result }
         for (property, expected) in scenario.expectations {
@@ -113,7 +112,7 @@ package enum ScenarioEvidenceComparison {
     }
 
     private static func compareSampled<Scenario: ModelValidationScenario>(
-        scenario: Scenario, caseID: String, native: URL, oracle: URL,
+        scenario: Scenario, caseID: String, rendered: RenderedSpecification, native: URL, oracle: URL,
         to directory: URL
     ) throws -> ValidationEvidenceComparisonReport {
         guard case .simulation(let traces, let maximumDepth) = scenario.checkingMode else {
@@ -125,7 +124,6 @@ package enum ScenarioEvidenceComparison {
         let tlc = try decoder.decode(GeneratedTLCOracleReport.self,
             from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
         let coverage = try ScenarioCheckCoverage(scenario)
-        let rendered = try scenario.render()
         guard swift.schema == "swifttla.native-validation-report",
               tlc.schema == "swifttla.generated-tlc-oracle",
               tlc.caseID == caseID, swift.scenario == scenario.name,

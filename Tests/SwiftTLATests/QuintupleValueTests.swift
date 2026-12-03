@@ -17,7 +17,7 @@ struct QuintupleValueTests {
             first: 1, second: false, third: "open", fourth: 2, fifth: true))
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: token)
             == .tuple([.int(1), .bool(false), .string("open"), .int(2), .bool(true)]))
-        #expect(try QuintupleValueModel.render().tlaBundle.root.tla
+        #expect(try compiledFixture(QuintupleValueModel.self, in: "QuintupleValueTests.swift").render().tlaBundle.root.tla
             .contains("<<0, FALSE, \"open\", 1, TRUE>>"))
     }
 }

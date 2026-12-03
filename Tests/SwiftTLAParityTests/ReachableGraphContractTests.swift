@@ -14,7 +14,7 @@ import UpstreamParity
     let scenario = try #require(ChameneosModel.validationScenarios().first)
     #expect(scenario.name == "Chameneos")
     let configuration = scenario.configuration
-    let rendered = try scenario.render()
+    let rendered = try renderCorpusValidation(scenario)
     #expect(rendered.checkNames == ["TypeOK", "SumMet"])
     #expect(!rendered.checksDeadlock)
     #expect(rendered.tlaBundle.cfg.contains("N = 4"))

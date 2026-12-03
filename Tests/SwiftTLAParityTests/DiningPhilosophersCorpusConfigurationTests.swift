@@ -22,7 +22,7 @@ struct DiningPhilosophersCorpusConfigurationTests {
         #expect(scenarios.allSatisfy { $0.checking.checkDeadlock })
         #expect(runs[0].native.checks.properties["NobodyStarves"] == .satisfied)
         #expect(runs[1].native.checks.properties["NobodyStarves"] == nil)
-        let rendered = try scenarios[1].render()
+        let rendered = try renderCorpusValidation(scenarios[1])
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         #expect(cfg.contains("INIT Init\nNEXT Next\n"))
         #expect(!cfg.contains("SPECIFICATION"))

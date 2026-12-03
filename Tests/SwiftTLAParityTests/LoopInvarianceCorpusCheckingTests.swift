@@ -15,7 +15,7 @@ struct LoopInvarianceCorpusCheckingTests {
             let scenario = try #require(try reference.resolveScenario())
             #expect(scenario.name == name)
             #expect(registered.contains { $0.id == reference.id && $0.scenario.name == name })
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.checksDeadlock)
             #expect(rendered.checkNames.count == 4)
         }
@@ -90,7 +90,7 @@ struct LoopInvarianceCorpusCheckingTests {
         ] {
             #expect(successors.contains { $0.machine.state.seq == sequence && $0.machine.state.U == intervals })
         }
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == Set(["PCorrect", "TypeOK", "Inv", "Termination"]))
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.tla.contains("WF_<<pc, seq, seq0, U>>(Next)"))
@@ -113,7 +113,7 @@ struct LoopInvarianceCorpusCheckingTests {
             return validLength && validElements && sorted && validTarget && fullSearchRange && state.result == 0
         }
         #expect(validInputs)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == Set(["resultCorrect", "TypeOK", "Inv", "Termination"]))
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.tla.contains("WF_<<pc, seq, val, low, high, result>>(Next)"))

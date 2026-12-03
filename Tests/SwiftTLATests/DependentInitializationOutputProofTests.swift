@@ -27,7 +27,7 @@ struct DependentInitializationOutputProofTests {
             }
         }
 
-        let rendered = try DependentInitializationOutputProofModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(DependentInitializationOutputProofModel.self, in: "DependentInitializationOutputProofFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/DependentInitializationOutputProofModel.tla")

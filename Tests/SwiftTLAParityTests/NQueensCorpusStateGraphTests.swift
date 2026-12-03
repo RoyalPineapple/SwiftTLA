@@ -34,7 +34,7 @@ struct NQueensCorpusStateGraphTests {
         #expect(native.temporalResults[.Termination]?.status == .satisfied)
         let exported = try CanonicalGraph(native)
         #expect(exported.states.count == 786)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["Invariant", "TypeInvariant", "NoSolutions", "Termination"])
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("CONSTANT N = 4"))
@@ -89,7 +89,7 @@ struct NQueensCorpusStateGraphTests {
     func noSolutionsProducesCounterexample() throws {
         let scenario = try #require(NQueensModel.validationScenarios().first)
         let run = try NativeScenarioRun(scenario, maximumStates: 5_000)
-        let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 5_000), rendered: scenario.render())
+        let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 5_000), rendered: renderCorpusValidation(scenario))
         try run.validateExpectations()
         guard case .violated(let trace) = run.native.checks.properties["NoSolutions"] else {
             Issue.record("Expected the NoSolutions counterexample")

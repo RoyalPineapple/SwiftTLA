@@ -85,8 +85,8 @@ struct GeneratedTLCOracleTests {
             postconditionExpectation: decisive.postconditionExpectation,
             expectations: decisive.expectations, deadlockExpectation: decisive.deadlockExpectation)
         let pin = try testReferencePin()
-        let decisiveBundle = try decisive.render().tlaBundle
-        let exhaustiveBundle = try exhaustive.render().tlaBundle
+        let decisiveBundle = try renderCorpusValidation(decisive).tlaBundle
+        let exhaustiveBundle = try renderCorpusValidation(exhaustive).tlaBundle
         #expect(decisiveBundle.tla == exhaustiveBundle.tla)
         #expect(decisiveBundle.cfg == exhaustiveBundle.cfg)
         #expect(try GeneratedTLCOracle.cacheKey(

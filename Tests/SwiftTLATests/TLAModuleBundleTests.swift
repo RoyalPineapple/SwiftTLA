@@ -103,7 +103,7 @@ struct TLAModuleBundleTests {
   func compiledSpecRetainsImportedModule(name: String, expected: String) throws {
     if name == "ImportedFormalModuleGeneratedModel" {
       #expect(try ImportedFormalModuleGeneratedModel.spec.compile().description.name == "WF_ImportedFormalModuleGeneratedModel")
-      let generated = try ImportedFormalModuleGeneratedModel.render()
+      let generated = try compiledFixture(ImportedFormalModuleGeneratedModel.self, in: "TLAModuleBundleTests.swift").render()
       #expect(generated.tlaBundle.root.name == "_WF_ImportedFormalModuleGeneratedModel")
       #expect(generated.tlaBundle.root.tla.hasPrefix("---- MODULE _WF_ImportedFormalModuleGeneratedModel ----\n"))
     }

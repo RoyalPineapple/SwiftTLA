@@ -19,7 +19,7 @@ struct MajorityCorpusStateGraphTests {
         try run.validateExpectations()
         #expect(run.native.checks.properties == ["TypeOK": .satisfied, "Correct": .satisfied, "Inv": .satisfied])
         #expect(run.native.checks.deadlock == nil)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(!rendered.checksDeadlock)
         #expect(rendered.tlaBundle.tla.contains("WF_<<seq, i, cand, cnt>>(Next)"))
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))

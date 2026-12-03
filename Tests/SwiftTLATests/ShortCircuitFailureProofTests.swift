@@ -317,7 +317,7 @@ struct ShortCircuitFailureProofTests {
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.guard."))
         }
-        let rendered = try BranchingBooleanFailureModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(BranchingBooleanFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/BranchingBooleanFailureModel.tla")
@@ -383,7 +383,7 @@ struct ShortCircuitFailureProofTests {
             #expect(diagnostic.path.hasPrefix("native.action.guard."))
         }
 
-        let rendered = try ConditionalShortCircuitFailureModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(ConditionalShortCircuitFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render().tlaBundle.root.tla
         let normalized = rendered.replacingOccurrences(
             of: "MODULE ConditionalShortCircuitFailureModel",
             with: "MODULE NestedShortCircuitFailureModel")
@@ -518,7 +518,7 @@ struct ShortCircuitFailureProofTests {
             #expect(diagnostic.path.hasPrefix("native.action.guard."))
         }
 
-        let rendered = try NestedShortCircuitFailureModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(NestedShortCircuitFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/NestedShortCircuitFailureModel.tla")
@@ -606,7 +606,7 @@ struct ShortCircuitFailureProofTests {
                 #expect(diagnostic.path.hasPrefix("native.action.guard."))
             }
         }
-        let rendered = try ShortCircuitFailureModel.render()
+        let rendered = try compiledFixture(ShortCircuitFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
         let formal = try String(contentsOf:
             proofDirectory.appendingPathComponent("ShortCircuitFailureModel.tla"),
             encoding: .utf8)

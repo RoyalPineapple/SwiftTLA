@@ -11,7 +11,7 @@ struct ProjectedFairnessTests {
         let graph = try MachineValidationGraph(initialMachines: [machine], maximumStates: 10)
         #expect(graph.transitions.count == 4)
         #expect(try graph.temporalResults(checking: [.Complete])[.Complete]?.status == .satisfied)
-        let tla = try ProjectedProgress.render().tlaBundle.tla
+        let tla = try compiledFixture(ProjectedProgress.self, in: "ProjectedFairnessFixtures.swift").render().tlaBundle.tla
         #expect(tla.contains("WF_((position).progress)(Next)"))
         #expect(tla.contains("SF_((position).progress)(Next)"))
         let preserved = "Next /\\ UNCHANGED ((position).noise)"
@@ -58,7 +58,7 @@ struct ProjectedFairnessTests {
         let witness = try #require(result.witness)
         #expect(witness.cycle == [machine.snapshot, machine.snapshot])
         #expect(witness.cycleActions == [nil])
-        let tla = try ProjectedStuttering.render().tlaBundle.tla
+        let tla = try compiledFixture(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift").render().tlaBundle.tla
         let layout = try ProjectedStuttering.spec.compile().layout
         let fairness = try #require(StraightLineRenderedActionCheck.emittedSpecFairness(
             in: tla.components(separatedBy: "\n"), frameFields: layout.variables.map(\.formalName)))

@@ -12,7 +12,7 @@ struct DiningPhilosophersCorpusStateGraphTests {
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.deadlockedStates.isEmpty)
         #expect(graph.temporalResults[.NobodyStarves]?.status == .satisfied)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.cfg.contains("NobodyStarves"))
         #expect(rendered.tlaBundle.tla.contains("WF_<<pc, forks, hungry>>"))
         #expect(try rendered.plusCalBundle().tla.contains("fair process"))

@@ -3,6 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import SwiftTLANativeCompiler
 
 package enum CompilerStackSeedEvidence {
     private struct Receipt: Encodable {
@@ -12,7 +13,8 @@ package enum CompilerStackSeedEvidence {
     }
 
     package static func prepare(authoredSource: String, nativeSource: String, operations: String, to output: URL) throws {
-        let rendered = try OrderedIntTraversalPass.render()
+        let compiler = try CompiledModel(source: authoredSource, declarationNamed: "OrderedIntTraversalPass")
+        let rendered = try compiler.render()
         let root = rendered.tlaBundle.root
         guard case .compiled(let identity, _, _) = rendered.tlaBundle.provenance,
               rendered.tlaBundle.imports.isEmpty, root.name == "OrderedIntTraversalPass",
@@ -20,7 +22,7 @@ package enum CompilerStackSeedEvidence {
             throw EvidenceFormatError.invalidField(record: "OrderedIntTraversalPass", field: "generated render")
         }
         let sequenceRuntime = try decodeTraversalSeedSequenceRuntime(operations)
-        let captured = try capturedRender(nativeSource)
+        let captured = try capturedExpansion(nativeSource, expected: compiler.nativeMembers())
         let authored = try authoredExpansion(authoredSource)
         guard captured.binding.authored == authored, captured.binding.formalAction == "expand",
               captured.binding.formalFields == ["pending", "leftChild", "rightChild"] else {
@@ -36,10 +38,6 @@ package enum CompilerStackSeedEvidence {
                       && native.position == source.position && native.expanded == source.expanded
               }) else {
             throw invalid("authored and native stack expansion operands")
-        }
-        guard captured.module == root.name, captured.identity == identity.value,
-              captured.tla.utf8.elementsEqual(root.tla.utf8) else {
-            throw EvidenceFormatError.invalidField(record: "OrderedIntTraversalPass", field: "expanded render bytes")
         }
         let files = [
             root.name + ".tla": Data(root.tla.utf8),
@@ -60,47 +58,29 @@ package enum CompilerStackSeedEvidence {
             .write(to: output.appendingPathComponent("files.json"), options: .atomic)
     }
 
-    private static func capturedRender(_ nativeSource: String)
-        throws -> (module: String, identity: String, tla: String, binding: OrderedIntStackSeedSource,
-                   expansion: NativeTraversalSeedExpansion, initialization: NativeTraversalSeedInitialization) {
+    private static func capturedExpansion(_ nativeSource: String, expected: [DeclSyntax]) throws
+        -> (binding: OrderedIntStackSeedSource, expansion: NativeTraversalSeedExpansion,
+            initialization: NativeTraversalSeedInitialization) {
         let expansion = Parser.parse(source: nativeSource)
-        let renders = expansion.statements.compactMap { $0.item.as(FunctionDeclSyntax.self) }
-            .filter { $0.name.text == "render" && $0.modifiers.contains(where: { $0.name.text == "static" }) }
-        guard !expansion.hasError, renders.count == 1, let render = renders.first else {
-            throw EvidenceFormatError.invalidField(record: "OrderedIntTraversalPass", field: "expanded render method")
-        }
+        guard !expansion.hasError else { throw invalid("invalid Swift expansion") }
         let declarations = expansion.statements.compactMap { $0.item.as(DeclSyntax.self) }
         let action = try decodeGeneratedTraversalSeedOutput(declarations)
         let initialization = try decodeGeneratedTraversalSeedInitialization(declarations)
         let marker = "// SwiftTLA.OrderedIntStackSeedSource.v1 "
-        let receipts = render.leadingTrivia.compactMap { piece -> Data? in
+        let receipts = declarations.flatMap { Array($0.leadingTrivia) }.compactMap { piece -> Data? in
             guard case .lineComment(let comment) = piece, comment.hasPrefix(marker) else { return nil }
             return Data(base64Encoded: String(comment.dropFirst(marker.count)))
         }
         guard receipts.count == 1, let receipt = receipts.first else { throw invalid("typed stack binding receipt") }
         let binding = try JSONDecoder().decode(OrderedIntStackSeedSource.self, from: receipt)
-        let initializers = render.body?.statements.compactMap { statement -> FunctionCallExprSyntax? in
-            guard let declaration = statement.item.as(VariableDeclSyntax.self), declaration.bindings.count == 1,
-                  let binding = declaration.bindings.first,
-                  binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "_rendered",
-                  let call = binding.initializer?.value.as(TryExprSyntax.self)?.expression.as(FunctionCallExprSyntax.self),
-                  call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "RenderedSpecification"
-            else { return nil }
-            return call
-        }
-        guard let initializers, initializers.count == 1, let arguments = initializers.first?.arguments else {
-            throw EvidenceFormatError.invalidField(record: "OrderedIntTraversalPass", field: "expanded render arguments")
-        }
-        func literal(_ label: String) -> String? {
-            let matches = arguments.filter { $0.label?.text == label }
-            guard matches.count == 1 else { return nil }
-            return matches.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
-        }
-        guard let module = literal("_generatedModule"), let identity = literal("compilationIdentity"),
-              let source = literal("source") else {
-            throw EvidenceFormatError.invalidField(record: "OrderedIntTraversalPass", field: "expanded render literals")
-        }
-        return (module, identity, source, binding, action, initialization)
+        // A compiler dump includes an origin footer. Bind every emitted declaration, including order.
+        guard declarations.count == expected.count,
+              zip(declarations, expected).allSatisfy({ actual, compiled in
+                  actual.tokens(viewMode: .sourceAccurate).elementsEqual(compiled.tokens(viewMode: .sourceAccurate)) {
+                      $0.text.utf8.elementsEqual($1.text.utf8)
+                  }
+              }) else { throw invalid("expanded native declarations differ from the authored compiler input") }
+        return (binding, action, initialization)
     }
 
     private static func authoredExpansion(_ source: String) throws -> OrderedIntStackSeedSource.Expansion {

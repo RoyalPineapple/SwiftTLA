@@ -32,7 +32,7 @@ struct GeneratedRefinementBehaviorTests {
         let configuration = try FairRefinementTarget.Configuration(N: 1)
         let initial = try #require(try FairRefinementTarget.initialMachines(configuration: configuration).first)
         #expect(initial.state.value == 0)
-        let target = try FairRefinementTarget.render(configuration: configuration)
+        let target = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift").render(configuration: configuration)
         let concreteField = try #require(ConfiguredCounter.State.fieldIdentities[\ConfiguredCounter.State.value]?.formalName)
         let constants = [("EnabledValue", "TRUE", "EnabledValue"), ("FiniteValues", "{1, 2}", "FiniteValues"),
                          ("TextValue", #""left = right""#, "TextValue")]
@@ -41,12 +41,12 @@ struct GeneratedRefinementBehaviorTests {
         }
         func importing(_ source: RenderedSpecification, name: String) throws -> RenderedSpecification {
             try source.addingGeneratedRefinement(name, instance: "finite", of: FairRefinementTarget.self,
-                configuration: configuration, behavior: .initialAndNext,
+                compiler: compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift"), configuration: configuration, behavior: .initialAndNext,
                 parameters: [(\FairRefinementTarget.Configuration.N, "1")],
                 state: [(\FairRefinementTarget.State.value, concreteField)])
         }
         let rendered = try importing(
-            ConfiguredCounter.render(configuration: .init(limit: 1, stopAtLimit: true)), name: "FiniteSafety")
+            compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true)), name: "FiniteSafety")
         let repeated = try importing(rendered, name: "FiniteSafetyAgain")
         let authored = try rendered.plusCalBundle()
         for (name, value, symbol) in constants {
@@ -83,18 +83,18 @@ struct GeneratedRefinementBehaviorTests {
         let initial = try #require(try ArrayValueMachine.initialMachines(configuration: configuration).first)
         #expect(initial.state.row.isEmpty)
         #expect(initial.state.choices == [.one, .two, .one])
-        let target = try ArrayValueMachine.render(configuration: configuration)
+        let target = try compiledFixture(ArrayValueMachine.self, in: "ArrayValueFixtures.swift").render(configuration: configuration)
         try #require(target.tlaBundle.cfg.contains("CONSTANT one = one\n"))
         try #require(target.tlaBundle.cfg.contains("CONSTANT two = two\n"))
 
         func importingValues(_ source: RenderedSpecification, name: String) throws -> RenderedSpecification {
             try source.addingGeneratedRefinement(name, instance: "collection", of: ArrayValueMachine.self,
-                configuration: configuration, behavior: .initialAndNext,
+                compiler: compiledFixture(ArrayValueMachine.self, in: "ArrayValueFixtures.swift"), configuration: configuration, behavior: .initialAndNext,
                 parameters: [(\ArrayValueMachine.Configuration.input, "<<>>")],
                 state: [(\ArrayValueMachine.State.row, "<<>>"),
                         (\ArrayValueMachine.State.choices, "<<>>")])
         }
-        let rendered = try importingValues(StutteringRefinementSource.render(configuration: .init(flag: true)), name: "CollectionSafety")
+        let rendered = try importingValues(compiledFixture(StutteringRefinementSource.self, in: "GeneratedRefinementBehaviorFixtures.swift").render(configuration: StutteringRefinementSource.Configuration(flag: true), linking: [compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")]), name: "CollectionSafety")
         #expect(rendered.tlaBundle.root.tla.contains("CONSTANTS one, two\n"))
         #expect(rendered.tlaBundle.root.tla.contains("one <- (one)"))
         #expect(rendered.tlaBundle.root.tla.contains("two <- (two)"))
@@ -103,7 +103,7 @@ struct GeneratedRefinementBehaviorTests {
 
         let differentlyConfigured = try rendered.addingGeneratedRefinement(
             "RepeatedInputSafety", instance: "collection", of: ArrayValueMachine.self,
-            configuration: .init(input: [2, 1, 2]), behavior: .initialAndNext,
+            compiler: compiledFixture(ArrayValueMachine.self, in: "ArrayValueFixtures.swift"), configuration: .init(input: [2, 1, 2]), behavior: .initialAndNext,
             parameters: [(\ArrayValueMachine.Configuration.input, "<<2, 1, 2>>")],
             state: [(\ArrayValueMachine.State.row, "<<>>"),
                     (\ArrayValueMachine.State.choices, "<<>>")])
@@ -123,9 +123,9 @@ struct GeneratedRefinementBehaviorTests {
             }.count == 1)
         }
 
-        let occupied = try StutteringRefinementSource.render(configuration: .init(flag: true)).addingGeneratedRefinement(
+        let occupied = try compiledFixture(StutteringRefinementSource.self, in: "GeneratedRefinementBehaviorFixtures.swift").render(configuration: StutteringRefinementSource.Configuration(flag: true), linking: [compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")]).addingGeneratedRefinement(
             "OneSafety", instance: "one", of: FairRefinementTarget.self,
-            configuration: .init(N: 1), behavior: .initialAndNext,
+            compiler: compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift"), configuration: .init(N: 1), behavior: .initialAndNext,
             parameters: [(\FairRefinementTarget.Configuration.N, "1")],
             state: [(\FairRefinementTarget.State.value, "value")])
         try #require(occupied.tlaBundle.root.tla.contains("one == INSTANCE FairRefinementTarget "))
@@ -143,7 +143,7 @@ struct GeneratedRefinementBehaviorTests {
         }.count == 1)
 
         let configured = try importingValues(
-            ConfiguredCounter.render(configuration: .init(limit: 1, stopAtLimit: true)),
+            compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true)),
             name: "ConfiguredCollectionSafety")
         let authored = try configured.plusCalBundle()
         #expect(authored.cfg == configured.tlaBundle.cfg)
@@ -159,10 +159,10 @@ struct GeneratedRefinementBehaviorTests {
 
     @Test("safety refinement frames cover the complete abstract declaration")
     func retainsCompleteAbstractFrame() throws {
-        let source = try StutteringRefinementSource.render(configuration: .init(flag: true))
+        let source = try compiledFixture(StutteringRefinementSource.self, in: "GeneratedRefinementBehaviorFixtures.swift").render(configuration: StutteringRefinementSource.Configuration(flag: true), linking: [compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")])
         let mapped = try source.addingGeneratedRefinement("SequenceSafety", instance: "sequences",
             of: ConfiguredSequenceDomainMachine.self,
-            configuration: .init(members: Set<Int>([]), lengths: Set<Int>([0])),
+            compiler: compiledFixture(ConfiguredSequenceDomainMachine.self, in: "ConfiguredSequenceFixtures.swift"), configuration: .init(members: Set<Int>([]), lengths: Set<Int>([0])),
             behavior: .initialAndNext,
             parameters: [(\ConfiguredSequenceDomainMachine.Configuration.members, "{}"),
                          (\ConfiguredSequenceDomainMachine.Configuration.lengths, "{0}")],
@@ -173,7 +173,7 @@ struct GeneratedRefinementBehaviorTests {
             "SequenceSafety == sequences!Init /\\ [][sequences!Next]_<<(<<>>), (<<>>), ([k \\in {} |-> 0])>>"))
 
         let hidden = try source.addingGeneratedRefinement("HiddenSafety", instance: "hidden",
-            of: ConfiguredAlgorithmBindingMachine.self, configuration: .init(limit: 1),
+            of: ConfiguredAlgorithmBindingMachine.self, compiler: compiledFixture(ConfiguredAlgorithmBindingMachine.self, in: "ConfiguredSequenceFixtures.swift"), configuration: .init(limit: 1),
             behavior: .initialAndNext,
             parameters: [(\ConfiguredAlgorithmBindingMachine.Configuration.limit, "1")],
             state: [(\ConfiguredAlgorithmBindingMachine.State.row, "<<>>")])
@@ -195,7 +195,7 @@ struct GeneratedRefinementBehaviorTests {
             return
         }
 
-        let rendered = try StutteringRefinementSource.render(configuration: .init(flag: true))
+        let rendered = try compiledFixture(StutteringRefinementSource.self, in: "GeneratedRefinementBehaviorFixtures.swift").render(configuration: StutteringRefinementSource.Configuration(flag: true), linking: [compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")])
         let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("GeneratedRefinementBehaviorFixtures.swift")
         let declarationSource = try String(contentsOf: fixtures, encoding: .utf8)
         let model = try CompiledModel(source: declarationSource, declarationNamed: "StutteringRefinementSource")
@@ -216,7 +216,7 @@ struct GeneratedRefinementBehaviorTests {
         #expect(instances.count == 1)
 
         let shifted = try rendered.addingGeneratedRefinement("ShiftedSafety", instance: "abstract",
-            of: FairRefinementTarget.self, configuration: .init(N: 1), behavior: .initialAndNext,
+            of: FairRefinementTarget.self, compiler: compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift"), configuration: .init(N: 1), behavior: .initialAndNext,
             parameters: [(\FairRefinementTarget.Configuration.N, "1")],
             state: [(\FairRefinementTarget.State.value, "(value + 1)")])
         let shiftedInstances = shifted.tlaBundle.root.tla.split(separator: "\n").filter {
@@ -228,7 +228,7 @@ struct GeneratedRefinementBehaviorTests {
         #expect(shifted.tlaBundle.root.tla.contains("_((value + 1))"))
 
         let repeated = try shifted.addingGeneratedRefinement("RepeatedSafety", instance: "abstract",
-            of: FairRefinementTarget.self, configuration: .init(N: 1), behavior: .initialAndNext,
+            of: FairRefinementTarget.self, compiler: compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift"), configuration: .init(N: 1), behavior: .initialAndNext,
             parameters: [(\FairRefinementTarget.Configuration.N, "1")],
             state: [(\FairRefinementTarget.State.value, "(value + 1)")])
         #expect(repeated.tlaBundle.root.tla.split(separator: "\n").filter {
@@ -243,7 +243,7 @@ struct GeneratedRefinementBehaviorTests {
             Issue.record("Generated refinement exports must retain compiled provenance")
         }
 
-        let alternate = try StutteringRefinementSource.render(configuration: .init(flag: false))
+        let alternate = try compiledFixture(StutteringRefinementSource.self, in: "GeneratedRefinementBehaviorFixtures.swift").render(configuration: StutteringRefinementSource.Configuration(flag: false), linking: [compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")])
         let alternateInitial = try #require(try StutteringRefinementSource.initialMachines(
             configuration: .init(flag: false)).first)
         #expect(alternateInitial.state.value == 0)
@@ -259,13 +259,13 @@ struct GeneratedRefinementBehaviorTests {
         #expect(alternate.tlaBundle.cfg.contains("CONSTANT flag = FALSE\n"))
         #expect(rendered.tlaBundle.root.tla == alternate.tlaBundle.root.tla)
         let concreteField = try #require(ConfiguredCounter.State.fieldIdentities[\ConfiguredCounter.State.value]?.formalName)
-        let source = try ConfiguredCounter.render(configuration: .init(limit: 1, stopAtLimit: true))
+        let source = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true))
         let nested = try source.addingGeneratedRefinement("NestedSafety", instance: "nested",
-            of: StutteringRefinementSource.self, configuration: .init(flag: true), behavior: .initialAndNext,
+            of: StutteringRefinementSource.self, compiler: compiledFixture(StutteringRefinementSource.self, in: "GeneratedRefinementBehaviorFixtures.swift"), linking: [compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")], configuration: .init(flag: true), behavior: .initialAndNext,
             parameters: [(\StutteringRefinementSource.Configuration.flag, "TRUE")],
             state: [(\StutteringRefinementSource.State.value, concreteField)])
         let nestedAgain = try nested.addingGeneratedRefinement("AlternateNestedSafety", instance: "nested",
-            of: StutteringRefinementSource.self, configuration: .init(flag: false), behavior: .initialAndNext,
+            of: StutteringRefinementSource.self, compiler: compiledFixture(StutteringRefinementSource.self, in: "GeneratedRefinementBehaviorFixtures.swift"), linking: [compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")], configuration: .init(flag: false), behavior: .initialAndNext,
             parameters: [(\StutteringRefinementSource.Configuration.flag, "FALSE")],
             state: [(\StutteringRefinementSource.State.value, concreteField)])
         #expect(nestedAgain.tlaBundle.imports.filter { $0.name == "StutteringRefinementSource" }.count == 1)
@@ -274,7 +274,7 @@ struct GeneratedRefinementBehaviorTests {
 
         let collision = try source.addingGeneratedRefinement("__SwiftTLAParameter0_",
             instance: "__SwiftTLAParameter0", of: FairRefinementTarget.self,
-            configuration: .init(N: 1), behavior: .initialAndNext,
+            compiler: compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift"), configuration: .init(N: 1), behavior: .initialAndNext,
             parameters: [(\FairRefinementTarget.Configuration.N, "1")],
             state: [(\FairRefinementTarget.State.value, concreteField)])
         for bundle in [collision.tlaBundle, try collision.plusCalBundle()] {

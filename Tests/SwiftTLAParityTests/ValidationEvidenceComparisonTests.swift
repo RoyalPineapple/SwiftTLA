@@ -367,7 +367,7 @@ struct ValidationEvidenceComparisonTests {
         let root = try fixture(graphComplete: false, tlcExitStatus: 12)
         defer { try? FileManager.default.removeItem(at: root) }
         let scenario = try #require(SelectedChecksModel.validationScenarios().first)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         let oracle = root.appendingPathComponent("oracle")
         let reportURL = oracle.appendingPathComponent("oracle.json")
         let stdout = oracle.appendingPathComponent("tlc-graph/logs/tlc.stdout.log")
@@ -603,7 +603,7 @@ struct ValidationEvidenceComparisonTests {
         try FileManager.default.createDirectory(at: tlc, withIntermediateDirectories: true)
         let name = scenarioName ?? (graphComplete ? "graphOnly" : "All")
         let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == name })
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         let graphChecks = rendered.checkNames.intersection(
             rendered.invariantNames.union(rendered.reachabilityNames))
         let graphBundle = try rendered.tlaBundle(checking: graphChecks,

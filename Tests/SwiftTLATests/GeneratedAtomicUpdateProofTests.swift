@@ -224,7 +224,7 @@ struct GeneratedAtomicUpdateProofTests {
             in: GeneratedMixedPrefixOverflowModel.spec.compile()))
         let action = try #require(program.behavior.actions.first)
         let rendered = try program.renderModule()
-        let tla = try GeneratedMixedPrefixOverflowModel.render().tlaBundle.root.tla
+        let tla = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render().tlaBundle.root.tla
         #expect(tla == rendered.renderedModuleSource)
         let physical = try #require(OrderedRHSPhysicalAction.decodeConditional(in: tla, action: action,
             program: program, retainingDefinitions: true))
@@ -1353,7 +1353,7 @@ struct GeneratedAtomicUpdateProofTests {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
         }
 
-        let rendered = try GeneratedBooleanEqualityProofModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(GeneratedBooleanEqualityProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render().tlaBundle.root.tla
         let declaration = try #require(rendered.split(separator: "\n").first {
             $0.hasPrefix("compare == ")
         })
@@ -1391,7 +1391,7 @@ struct GeneratedAtomicUpdateProofTests {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
         }
 
-        let rendered = try GeneratedCheckedEqualityProofModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(GeneratedCheckedEqualityProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedCheckedEqualityProofModel.tla")
@@ -1453,7 +1453,7 @@ struct GeneratedAtomicUpdateProofTests {
             }
         }
 
-        let rendered = try GeneratedPredicateCaptureProofModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(GeneratedPredicateCaptureProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedPredicateCaptureProofModel.tla")
@@ -1510,7 +1510,7 @@ struct GeneratedAtomicUpdateProofTests {
             #expect(diagnostic.path == "native.action.write.\(write.id)")
         }
 
-        let rendered = try GeneratedScalarGuardProofModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(GeneratedScalarGuardProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedScalarGuardProofModel.tla")
@@ -1581,7 +1581,7 @@ struct GeneratedAtomicUpdateProofTests {
             #expect(diagnostic.path.hasPrefix("native.action.guard."))
         }
 
-        let rendered = try GeneratedStringGuardProofModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(GeneratedStringGuardProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedStringGuardProofModel.tla")
@@ -2082,7 +2082,7 @@ struct GeneratedAtomicUpdateProofTests {
             #expect(diagnostic.path == "native.action.conditional.\(condition.id)")
         }
 
-        let rendered = try GeneratedScalarConditionalProofModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(GeneratedScalarConditionalProofModel.self, in: "../../Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedScalarConditionalProofModel.tla")
@@ -2277,7 +2277,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("The checked TLA module is the model's actual generated output")
     func renderedModuleMatchesProofInput() throws {
-        let rendered = try GeneratedAtomicCopyProofModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedAtomicCopyProofModel.tla")

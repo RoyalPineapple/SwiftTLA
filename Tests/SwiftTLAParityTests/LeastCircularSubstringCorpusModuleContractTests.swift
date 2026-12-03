@@ -8,7 +8,7 @@ struct LeastCircularSubstringCorpusModuleContractTests {
   func emitsModuleBundle() throws {
     let scenarios = try LeastCircularSubstringModel.validationScenarios()
     let scenario = try #require(scenarios.first)
-    let bundle = try scenario.render().tlaBundle
+    let bundle = try renderCorpusValidation(scenario).tlaBundle
     guard let config = bundle.root.cfg else {
       Issue.record("The root module needs a TLC configuration.")
       return

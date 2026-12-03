@@ -27,7 +27,7 @@ struct SumSequenceSourceContractTests {
     @Test("Source claims and unbounded parameter domain survive formal export")
     func exportsSourceClaims() throws {
         let configuration = try SumSequenceModel.Configuration(Values: [-2, 1])
-        let bundle = try SumSequenceModel.render(configuration: configuration).tlaBundle
+        let bundle = try compiledFixture(SumSequenceModel.self, in: "../../Sources/UpstreamParity/Examples/LoopInvariance/SumSequence.swift").render(configuration: configuration).tlaBundle
         #expect(bundle.tla.contains("Values \\in SUBSET (Int)"))
         #expect(bundle.tla.contains("Seq(Values)"))
         #expect(bundle.tla.contains("SubSeq("))

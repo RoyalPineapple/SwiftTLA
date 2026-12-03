@@ -18,7 +18,7 @@ struct ConstraintBoundaryCheckingTests {
         #expect(try graph.formalProjection(of: target) == machine.formalProjection(of: machine.snapshot))
         #expect(throws: EvidenceFormatError.invalidField(record: "ConstraintReachabilityCounter",
             field: "constraint-boundary counterexamples require evidence beyond the constrained graph")) {
-            try NativeModelRun(graph, rendered: ConstraintReachabilityCounter.render())
+            try NativeModelRun(graph, rendered: compiledFixture(ConstraintReachabilityCounter.self, in: "ConstraintBoundaryFixtures.swift").render())
         }
     }
 
@@ -60,7 +60,7 @@ struct ConstraintBoundaryCheckingTests {
         #expect(throws: ExplorationError.traceTargetNotReachable) { try graph.trace(to: machine.snapshot) }
         #expect(throws: EvidenceFormatError.invalidField(record: "ConstraintBoundaryCounter",
             field: "constraint-boundary counterexamples require evidence beyond the constrained graph")) {
-            try NativeModelRun(graph, rendered: ConstraintBoundaryCounter.render(configuration: configuration))
+            try NativeModelRun(graph, rendered: compiledFixture(ConstraintBoundaryCounter.self, in: "ConstraintBoundaryFixtures.swift").render(configuration: configuration))
         }
     }
 
@@ -76,7 +76,7 @@ struct ConstraintBoundaryCheckingTests {
         #expect(graph.safetyViolations[boundary] == [.invariant(.Bounded)])
         #expect(try graph.trace(to: boundary).map { $0.state.state.count } == [2])
         #expect(throws: EvidenceFormatError.self) {
-            try NativeModelRun(graph, rendered: ConstraintInitialCounter.render())
+            try NativeModelRun(graph, rendered: compiledFixture(ConstraintInitialCounter.self, in: "ConstraintBoundaryFixtures.swift").render())
         }
     }
 }

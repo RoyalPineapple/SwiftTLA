@@ -33,7 +33,7 @@ struct CollectionCheckingTests {
         #expect(occupied.count == 2)
         #expect(occupied.contains { $0.action == .add && $0.target.state.seen == Set([1]) })
         #expect(occupied.contains { $0.action == .remove && $0.target.state.seen.isEmpty })
-        let tla = try SetStepMachine.render().tlaBundle.tla
+        let tla = try compiledFixture(SetStepMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         #expect(tla.contains("(seen \\cup {1})"))
         #expect(!tla.contains("VARIABLES pc"))
     }
@@ -98,7 +98,7 @@ struct CollectionCheckingTests {
             try verifyGeneratedCommitOutput(send, helpers: [mutant], routes: routes, configurationArguments: "",
                 publicFields: fields, hiddenSlots: [])
         }
-        let tla = try ArrayStepMachine.render().tlaBundle.tla
+        let tla = try compiledFixture(ArrayStepMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/ArrayStepMachine.tla")
@@ -123,7 +123,7 @@ struct CollectionCheckingTests {
             $0.action == .combine && $0.target.state.front == [1, 2, 2]
                 && $0.target.state.back == [2, 2]
         })
-        let tla = try SequenceConcatenationMachine.render().tlaBundle.tla
+        let tla = try compiledFixture(SequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/SequenceConcatenationMachine.tla")
@@ -154,7 +154,7 @@ struct CollectionCheckingTests {
                 Issue.record("Unexpected initial sequence-length pair")
             }
         }
-        let tla = try FallibleSequenceConcatenationMachine.render().tlaBundle.tla
+        let tla = try compiledFixture(FallibleSequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/FallibleSequenceConcatenationMachine.tla")
@@ -184,7 +184,7 @@ struct CollectionCheckingTests {
                 Issue.record("Unexpected initial prefix length")
             }
         }
-        let tla = try FallibleSequenceAppendMachine.render().tlaBundle.tla
+        let tla = try compiledFixture(FallibleSequenceAppendMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/FallibleSequenceAppendMachine.tla")
@@ -215,7 +215,7 @@ struct CollectionCheckingTests {
                 Issue.record("Unexpected initial prefix length")
             }
         }
-        let tla = try FallibleSequenceLengthMachine.render().tlaBundle.tla
+        let tla = try compiledFixture(FallibleSequenceLengthMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/FallibleSequenceLengthMachine.tla")
@@ -247,7 +247,7 @@ struct CollectionCheckingTests {
                 Issue.record("Unexpected initial prefix length")
             }
         }
-        let tla = try FallibleSequenceHeadMachine.render().tlaBundle.tla
+        let tla = try compiledFixture(FallibleSequenceHeadMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/FallibleSequenceHeadMachine.tla")

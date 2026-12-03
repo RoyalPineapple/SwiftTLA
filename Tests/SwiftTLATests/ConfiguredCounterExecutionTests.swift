@@ -5,8 +5,8 @@ import UpstreamParity
 struct ConfiguredCounterExecutionTests {
     @Test("configuration changes TLC bindings without rewriting the transition module")
     func exportsConfigurations() throws {
-        let two = try ConfiguredCounter.render(configuration: .init(limit: 2, stopAtLimit: true))
-        let four = try ConfiguredCounter.render(configuration: .init(limit: 4, stopAtLimit: false))
+        let two = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 2, stopAtLimit: true))
+        let four = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 4, stopAtLimit: false))
         #expect(two.tlaBundle.tla == four.tlaBundle.tla)
         #expect(two.tlaBundle.tla.contains("CONSTANTS limit, stopAtLimit"))
         #expect(two.tlaBundle.tla.contains("ASSUME limit \\in 1..100"))

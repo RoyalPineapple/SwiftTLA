@@ -55,7 +55,7 @@ struct CoffeeCanCorpusStateGraphTests {
         #expect(cases.count == 4)
         var modules: Set<String> = []
         for scenario in scenarios {
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             modules.insert(rendered.tlaBundle.tla)
             #expect(rendered.tlaBundle.tla.contains("[black: 0..MaxBeanCount, white: 0..MaxBeanCount]"))
             #expect(!rendered.tlaBundle.tla.contains("UNION"))

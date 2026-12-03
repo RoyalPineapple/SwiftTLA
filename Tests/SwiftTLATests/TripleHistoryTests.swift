@@ -15,7 +15,7 @@ struct TripleHistoryTests {
         #expect(machine.state.history == Triple(first: 1, second: 0, third: "recorded"))
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: token)
             == .tuple([.int(1), .int(0), .string("recorded")]))
-        #expect(try TripleHistoryModel.render().tlaBundle.root.tla.contains("<<0, 0, \"init\">>"))
+        #expect(try compiledFixture(TripleHistoryModel.self, in: "TripleHistoryTests.swift").render().tlaBundle.root.tla.contains("<<0, 0, \"init\">>"))
     }
 }
 

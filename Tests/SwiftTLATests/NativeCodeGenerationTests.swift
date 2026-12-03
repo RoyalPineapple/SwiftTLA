@@ -12,6 +12,34 @@ import SwiftBasicFormat
 
 struct NativeCodeGenerationTests {
 
+    @Test("An external app executes the generated machine after its source is removed")
+    func standaloneMachine() throws {
+        let client = try runExternalGeneratedConsumer("""
+        import Foundation
+        import SwiftTLA
+        import SwiftTLAMacros
+        @TLAModel struct Counter {
+            enum Step: String, CaseIterable { case tick }
+            static var spec: TLASpec {
+                #spec { scope in
+                    let count = scope.sharedVar(initial: 0)
+                    Do(Step.tick) { count.set(count + 1) }
+                }
+            }
+        }
+        @main struct App {
+            static func main() throws {
+                try FileManager.default.removeItem(atPath: #filePath)
+                var machine = try Counter.makeMachine()
+                try machine.send(.tick)
+                print(machine.state.count)
+            }
+        }
+        """)
+        try #require(client.status == 0, "\(client.output)")
+        #expect(client.output.trimmingCharacters(in: .whitespacesAndNewlines) == "1")
+    }
+
     @Test("Paired compiler output retains the host's parameterless refinement entry")
     func pairedParameterlessRefinementEntry() throws {
         let state = ConfiguredWideIntegerSuccessModel.State(small: 3, maximum: 7, committed: false)

@@ -14,7 +14,7 @@ struct ScopedTemporalTests {
         let graph = try scenario.explore(maximumStates: 20)
         #expect(Set(graph.temporalResults.keys) == [.Bounded, .Started, .Recurs, .Settles, .Responds])
         #expect(graph.temporalResults.values.allSatisfy { $0.status == .satisfied })
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
         #expect(rendered.tlaBundle.tla.contains("Recurs == (\\A _process \\in members: []<>(value = _process))"))
         #expect(rendered.tlaBundle.tla.contains("Settles == (\\A _process \\in members: <>[]visited[_process])"))

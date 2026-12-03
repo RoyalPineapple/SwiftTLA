@@ -798,44 +798,7 @@ public struct RenderedSpecification: Sendable {
         }
     }
 
-    /// Links another generated model's compiled TLA at the final export boundary.
-    @_documentation(visibility: internal)
-    public func addingGeneratedRefinement<Abstract: ConfiguredGeneratedModel>(
-        _ name: String, instance: String, of abstract: Abstract.Type,
-        configuration abstractConfiguration: Abstract.Configuration,
-        behavior: ModelBehavior = .specification,
-        parameters: [(PartialKeyPath<Abstract.Configuration>, String)],
-        state: [(PartialKeyPath<Abstract.RefinementState>, String)]
-    ) throws -> Self {
-        func substitutions<Root>(
-            _ values: [(PartialKeyPath<Root>, String)],
-            names: [PartialKeyPath<Root>: GeneratedModelFieldIdentity], kind: String
-        ) throws -> [(String, String)] {
-            let mapped = try values.map { keyPath, expression in
-                guard let target = names[keyPath]?.formalName,
-                      !expression.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                    throw CompilationDiagnostic(code: .unknownRefinementMappingTarget, stage: .rendering,
-                        path: "refinements.\(name).\(kind)", expected: "a generated target field and resolved expression",
-                        actual: "an unknown target or empty expression",
-                        nextSafeAction: "Map a generated member of the abstract model.")
-                }
-                return (target, expression)
-            }
-            guard mapped.count == names.count, Set(mapped.map { $0.0 }).count == names.count else {
-                throw CompilationDiagnostic(code: .incompleteRefinementMapping, stage: .rendering,
-                    path: "refinements.\(name).\(kind)", expected: "one mapping for every generated target field",
-                    actual: "\(mapped.count) mappings for \(names.count) fields",
-                    nextSafeAction: "Map every abstract field exactly once.")
-            }
-            return mapped
-        }
-        let stateBindings = try substitutions(state, names: Abstract.RefinementState.fieldIdentities, kind: "state")
-        let parameterBindings = try substitutions(parameters, names: Abstract.Configuration.fieldIdentities, kind: "parameters")
-        return try linkingGeneratedRefinement(name, instance: instance, target: abstract.render(configuration: abstractConfiguration),
-            behavior: behavior, parameters: parameterBindings, state: stateBindings)
-    }
-
-    func linkingGeneratedRefinement(_ name: String, instance: String, target renderedTarget: Self,
+    package func linkingGeneratedRefinement(_ name: String, instance: String, target renderedTarget: Self,
         behavior: ModelBehavior, parameters: [(String, String)], state stateBindings: [(String, String)]) throws -> Self {
         guard !configuration.assumptionsOnly, isTLADeclarationName(name), isTLADeclarationName(instance),
               !checkNames.contains(name), name != instance else {
@@ -1011,6 +974,19 @@ public struct RenderedSpecification: Sendable {
     public var temporalNames: Set<String> { Set(configuration.properties) }
     public var refinementNames: Set<String> { Set(configuration.refinements) }
     public var checkNames: Set<String> { Set(configuration.invariants + configuration.reachabilityProperties + configuration.properties + configuration.refinements) }
+    package func verifyCheckingSelection(_ names: Set<String>, checkDeadlock: Bool,
+        requiringSourceDefaultDeadlock: Bool = false, usesSymmetryReduction: Bool = false) throws {
+        guard checkNames == names, checksDeadlock == checkDeadlock else {
+            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+                path: "tla.checking.selection", expected: "the authored property selection and deadlock setting",
+                actual: "the returned formal artifact has a different selection",
+                nextSafeAction: "Report this TLA+ configuration emission failure.")
+        }
+        try StraightLineRenderedActionCheck.verifyCheckingConfiguration(configuration, rendered: tlaBundle.cfg,
+            usesSymmetryReduction: usesSymmetryReduction,
+            requiringSourceDefaultDeadlock: requiringSourceDefaultDeadlock)
+    }
+
     public var checksDeadlock: Bool { configuration.checkDeadlock }
     public var postconditionName: String? { configuration.postcondition }
     public var isAssumptionsOnly: Bool { configuration.assumptionsOnly }

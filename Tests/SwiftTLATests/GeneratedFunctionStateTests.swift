@@ -21,7 +21,7 @@ struct GeneratedFunctionStateTests {
             initialMachines: GeneratedFunctionStateModel.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.count == 2)
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 1)
-        try GeneratedFunctionStateModel.render().tlaBundle.validateDeclaredClosure()
+        try compiledFixture(GeneratedFunctionStateModel.self, in: "GeneratedFunctionStateTests.swift").render().tlaBundle.validateDeclaredClosure()
     }
 }
 

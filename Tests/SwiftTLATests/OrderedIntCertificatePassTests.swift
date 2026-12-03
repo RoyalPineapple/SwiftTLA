@@ -12,7 +12,7 @@ struct OrderedIntCertificatePassTests {
             #expect(completed.certificate.nodes == [.literal(value)])
             #expect(completed.certificate.origins == [1])
             #expect(completed.certificate.indices == [1])
-            let bundle = try OrderedIntCertificatePass.render(configuration: completed.configuration).tlaBundle
+            let bundle = try compiledFixture(OrderedIntCertificatePass.self, in: "../../Sources/UpstreamParity/CompilerPasses/OrderedIntTraversalPass.swift").render(configuration: completed.configuration).tlaBundle
             let configuration = try #require(bundle.root.cfg)
             Attachment.record(Array(bundle.root.tla.utf8), named: "Wide-\(value)-\(bundle.root.name).tla")
             Attachment.record(Array(configuration.utf8), named: "Wide-\(value)-\(bundle.root.name).cfg")
@@ -42,7 +42,7 @@ struct OrderedIntCertificatePassTests {
             origins: origins, indices: actual.indices)
         let mutated = try InitialFailureEvidence.sourceSyntaxView(mutant)
         #expect(mutated.origins != reference.origins)
-        let bundle = try OrderedIntCertificatePass.render(configuration: actualRun.configuration).tlaBundle
+        let bundle = try compiledFixture(OrderedIntCertificatePass.self, in: "../../Sources/UpstreamParity/CompilerPasses/OrderedIntTraversalPass.swift").render(configuration: actualRun.configuration).tlaBundle
         let config = try #require(bundle.root.cfg)
         Attachment.record(Array(bundle.root.tla.utf8), named: "\(bundle.root.name).tla")
         Attachment.record(Array(config.utf8), named: "\(bundle.root.name).cfg")

@@ -73,7 +73,7 @@ struct SampledTraceReplayTests {
     @Test("sampled TLC traces replay as bounded generated-machine paths")
     func replaysBoundedPath() throws {
         let initial = try TraceReplayCounter.initialMachines()
-        let actions = try TraceReplayCounter.render().actions
+        let actions = try compiledFixture(TraceReplayCounter.self, in: "DecisiveScenarioFixtures.swift").render().actions
         let data = try decisiveTraceData()
         let replay = try TLCTraceParser().replaySampledCounterexample(
             data, initialMachines: initial, renderedActions: actions,

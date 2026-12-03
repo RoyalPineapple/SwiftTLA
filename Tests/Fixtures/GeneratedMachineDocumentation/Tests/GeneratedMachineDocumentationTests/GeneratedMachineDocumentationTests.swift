@@ -80,7 +80,7 @@ struct GeneratedMachineDocumentationTests {
         let built = try compiled.render().tlaBundle
         let expectedConfigured = try explicit.renderConfigured()
         let builtConfigured = try compiled.renderConfigured().tlaBundle
-        let emitted = try OrderedFieldCopyModel.render().tlaBundle
+        let emitted = try compiledModel("OrderedFieldCopyModel", in: "OrderedFieldCopyModel.swift").render().tlaBundle
         #expect(built.tla == expected.tla)
         #expect(built.cfg == expected.cfg)
         #expect(builtConfigured.tla == expectedConfigured.tlaBundle.tla)
@@ -113,7 +113,7 @@ struct GeneratedMachineDocumentationTests {
         let expected = try reference.render().tlaBundle
         let built = try SequentialCounter.spec.compile().render().tlaBundle
         let expectedConfigured = try reference.renderConfigured().tlaBundle
-        let actual = try SequentialCounter.render().tlaBundle
+        let actual = try compiledModel("SequentialCounter", in: "../../Sources/GeneratedMachineDocumentation/SequentialCounter.swift").render().tlaBundle
         #expect(built.tla == expected.tla)
         #expect(actual.tla == expectedConfigured.tla)
         #expect(actual.cfg == expectedConfigured.cfg)
@@ -135,7 +135,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("the documented generated export exposes its module and configuration")
     func generatedExportMatchesGuide() throws {
-        let bundle = try BoundedCounter.render().tlaBundle
+        let bundle = try compiledModel("BoundedCounter", in: "../../Sources/GeneratedMachineDocumentation/BoundedCounter.swift").render().tlaBundle
         #expect(bundle.root.name == "BoundedCounter")
         #expect(bundle.tla.contains("---- MODULE BoundedCounter ----"))
         #expect(bundle.cfg.contains("SPECIFICATION Spec"))
@@ -154,22 +154,19 @@ struct GeneratedMachineDocumentationTests {
             .appendingPathComponent("../../Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
         let compiledClock = try CompiledModel(source: String(contentsOf: clockSource, encoding: .utf8), declarationNamed: "ClockModel")
         let formal = try compiledClock.render(validation: "clockSafety")
-        #expect(try formal.tlaBundle.root == selected.render().tlaBundle.root)
+        #expect(try formal.tlaBundle.root == compiledClock.render(validation: selected).tlaBundle.root)
         let interaction = try #require(scenarios.first { $0.name == "clockCorrectness" })
         let results = try interaction.checkPublicActions()
         #expect(results.map(\.name) == ["midnightRollover"])
         #expect(results.map(\.verdict) == [.passed])
         #expect(try selected.checkPublicActions().isEmpty)
-        let renderedInteraction = try interaction.render()
-        let compiledInteraction = try compiledClock.render(validation: interaction)
-        #expect(compiledInteraction.publicActionChecks.map(\.bundle.root) == renderedInteraction.publicActionChecks.map(\.bundle.root))
-        #expect(compiledInteraction.publicActionChecks.map(\.name) == ["midnightRollover"])
+        let renderedInteraction = try compiledClock.render(validation: interaction)
         #expect(renderedInteraction.publicActionChecks.map(\.name) == ["midnightRollover"])
-        #expect(try renderedInteraction.tlaBundle.root == selected.render().tlaBundle.root)
+        #expect(try renderedInteraction.tlaBundle.root == compiledClock.render(validation: selected).tlaBundle.root)
         #expect(selected.checking.properties == [.validTime])
         let builtModule = try built.render().tlaBundle.root
-        let defaultModule = try ClockModel.render().tlaBundle.root
-        let selectedModule = try selected.render().tlaBundle.root
+        let defaultModule = try compiledClock.render().tlaBundle.root
+        let selectedModule = try compiledClock.render(validation: selected).tlaBundle.root
         let definitions = builtModule.tla.split(separator: "\n").filter { $0.hasPrefix("validTime ==") }
         #expect(definitions.count == 1)
         let predicate = try #require(definitions.first)
@@ -209,7 +206,7 @@ struct GeneratedMachineDocumentationTests {
         let expected = try reference.render().tlaBundle
         let authored = try HourRangeFixture.spec.compile().render().tlaBundle
         let expectedConfigured = try reference.renderConfigured().tlaBundle
-        let generated = try HourRangeFixture.render().tlaBundle
+        let generated = try compiledModel("HourRangeFixture", in: "HourRangeFixture.swift").render().tlaBundle
         #expect(authored.tla == expected.tla)
         #expect(authored.cfg == expected.cfg)
         #expect(generated.tla == expectedConfigured.tla)
@@ -323,4 +320,9 @@ struct GeneratedMachineDocumentationTests {
         try await actor.send(.advance)
         #expect(await actor.state.value == 1)
     }
+}
+
+private func compiledModel(_ name: String, in file: String) throws -> CompiledModel {
+    let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(file)
+    return try CompiledModel(contentsOf: source, declarationNamed: name)
 }

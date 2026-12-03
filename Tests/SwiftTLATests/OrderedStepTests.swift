@@ -348,7 +348,7 @@ import SwiftSyntax
             .deletingLastPathComponent().appendingPathComponent("OrderedStepFixtures.swift")
         let authored = try Data(contentsOf: fixture)
         let spec = OrderedCopyModel.spec
-        let rendered = try OrderedCopyModel.render()
+        let rendered = try compiledFixture(OrderedCopyModel.self, in: "OrderedStepFixtures.swift").render()
         let proofs = try OrderedCopyModel.Step.allCases.map { step in
             try ArithmeticAssignmentEvidence.translation(authoredSource: authored,
                 modelName: String(describing: OrderedCopyModel.self), spec: spec, rendered: rendered,
@@ -403,7 +403,7 @@ import SwiftSyntax
 
     @Test("The checked repeated-write module matches normalized generated TLA")
     func renderedRepeatedWriteProofInput() throws {
-        let rendered = try OrderedCopyModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(OrderedCopyModel.self, in: "OrderedStepFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/OrderedCopy.tla")
@@ -453,7 +453,7 @@ import SwiftSyntax
         #expect(observation.preceding == [Int.max])
         #expect(observation.reason == reason)
 
-        let rendered = try OrderedOverflowModel.render()
+        let rendered = try compiledFixture(OrderedOverflowModel.self, in: "../../Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift").render()
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         let laterFailure = try #require(lines.first { $0.hasPrefix("__SwiftTLAOverflowFailure0_1 ==") })
         let operands = try #require(lines.first { $0.hasPrefix("__SwiftTLAOverflowOperands0_1 ==") })
@@ -553,7 +553,7 @@ import SwiftSyntax
             try machine.successors(for: .advance)
         }
 
-        let rendered = try NestedAdditionOverflowModel.render()
+        let rendered = try compiledFixture(NestedAdditionOverflowModel.self, in: "OrderedStepFixtures.swift").render()
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(definitions.filter { $0.hasPrefix("__SwiftTLAOverflowFailure") }.count == 2)
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAOverflowOperands0_1 ==") && $0.contains("count + 1") })
@@ -664,7 +664,7 @@ import SwiftSyntax
         #expect(graph.transitions.keys.allSatisfy { $0.state.output == 0 || $0.state.output == 7 })
         let run = try NativeScenarioRun(scenario, maximumStates: 8)
         try run.validateExpectations()
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.actions.contains { $0.sourceName == "procedure.copy.enter" && $0.emittedBaseName == "enter" })
         let emitted = Set(rendered.actions.map(\.emittedInvocationName))
         for transitions in graph.transitions.values {

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftTLANativeCompiler
 import SwiftTLA
 
 package struct TemporalSymmetryCheckOutcome: Equatable, Sendable {
@@ -339,18 +340,20 @@ package func generatedSymmetryConformance(scope: Int, maximumStates: Int) throws
       members: members)
   }
 
+  let source = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    .appendingPathComponent("Sources/UpstreamParity/ValidationModels/SymmetryConformanceModels.swift")
   switch scope {
   case 2:
-    return try run(SymmetryConformanceScope2.initialMachines(), rendered: SymmetryConformanceScope2.render(),
+    return try run(SymmetryConformanceScope2.initialMachines(), rendered: CompiledModel(contentsOf: source, declarationNamed: "SymmetryConformanceScope2").render(),
       members: SymmetryConformanceScope2.Member.all.map(\.tlaValue))
   case 3:
-    return try run(SymmetryConformanceScope3.initialMachines(), rendered: SymmetryConformanceScope3.render(),
+    return try run(SymmetryConformanceScope3.initialMachines(), rendered: CompiledModel(contentsOf: source, declarationNamed: "SymmetryConformanceScope3").render(),
       members: SymmetryConformanceScope3.Member.all.map(\.tlaValue))
   case 4:
-    return try run(SymmetryConformanceScope4.initialMachines(), rendered: SymmetryConformanceScope4.render(),
+    return try run(SymmetryConformanceScope4.initialMachines(), rendered: CompiledModel(contentsOf: source, declarationNamed: "SymmetryConformanceScope4").render(),
       members: SymmetryConformanceScope4.Member.all.map(\.tlaValue))
   case 5:
-    return try run(SymmetryConformanceScope5.initialMachines(), rendered: SymmetryConformanceScope5.render(),
+    return try run(SymmetryConformanceScope5.initialMachines(), rendered: CompiledModel(contentsOf: source, declarationNamed: "SymmetryConformanceScope5").render(),
       members: SymmetryConformanceScope5.Member.all.map(\.tlaValue))
   default:
     throw EvidenceFormatError.invalidField(record: "symmetry", field: "unsupported scope \(scope)")

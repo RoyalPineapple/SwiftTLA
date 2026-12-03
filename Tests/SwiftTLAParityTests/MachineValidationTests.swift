@@ -338,7 +338,7 @@ struct MachineValidationTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         #expect(throws: NativeValidationRunnerError.evaluationFailure(
             .integerOverflow(.addition, operands: [Int.max, 1]))) {
-            try NativeValidationRunner.run(scenario: scenario, caseID: "recorded-overflow",
+            try NativeValidationRunner.run(scenario: scenario, caseID: "recorded-overflow", rendered: compiledFixture(RecordedOverflowModel.self, in: "ScenarioValidationFixtures.swift").render(validation: scenario),
                 maximumStates: 2, to: directory)
         }
         #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("machine.bin.gz").path))
@@ -350,7 +350,7 @@ struct MachineValidationTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let report = try NativeValidationRunner.run(
-            scenario: scenario, caseID: "initial-sibling", maximumStates: 2, to: directory)
+            scenario: scenario, caseID: "initial-sibling", rendered: compiledFixture(InitialFailureWithSiblingModel.self, in: "ScenarioValidationFixtures.swift").render(validation: scenario), maximumStates: 2, to: directory)
         #expect(report.graphComplete)
         #expect(report.initialStates == 1)
         #expect(report.initialEvaluationFailure == .violated)
@@ -371,7 +371,7 @@ struct MachineValidationTests {
         let oracle = root.appendingPathComponent("oracle")
         let graph = oracle.appendingPathComponent("tlc-graph")
         try FileManager.default.createDirectory(at: graph, withIntermediateDirectories: true)
-        let rendered = try scenario.render()
+        let rendered = try compiledFixture(InitialFailureWithSiblingModel.self, in: "ScenarioValidationFixtures.swift").render(validation: scenario)
         let graphBundle = try rendered.tlaBundle(checking: [], checkDeadlock: true)
         let report = GeneratedTLCOracleReport(
             schema: "swifttla.generated-tlc-oracle", caseID: caseID,
@@ -389,7 +389,7 @@ struct MachineValidationTests {
             .write(to: graph.appendingPathComponent("tlc-process.json"))
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("missing initial failure TLC check")) {
             try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: caseID,
-                native: native, oracle: oracle, actions: rendered.actions,
+                native: native, oracle: oracle, rendered: rendered,
                 to: root.appendingPathComponent("missing"))
         }
 
@@ -407,7 +407,7 @@ struct MachineValidationTests {
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
             "initial failure TLC input or outcome")) {
             try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: caseID,
-                native: native, oracle: oracle, actions: rendered.actions,
+                native: native, oracle: oracle, rendered: rendered,
                 to: root.appendingPathComponent("stale"))
         }
 
@@ -426,7 +426,7 @@ struct MachineValidationTests {
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
             "initial failure TLC input or outcome")) {
             try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: caseID,
-                native: native, oracle: oracle, actions: rendered.actions,
+                native: native, oracle: oracle, rendered: rendered,
                 to: root.appendingPathComponent("unrelated"))
         }
     }
@@ -449,7 +449,7 @@ struct MachineValidationTests {
         #expect(summary.edges == 2)
         #expect(summary.maximumLevel == 3)
         #expect(try scenario.postconditionSatisfied(after: summary) == true)
-        let rendered = try scenario.render().tlaBundle
+        let rendered = try compiledFixture(ReachabilityExportModel.self, in: "NativeGraphExportFixtures.swift").render(validation: scenario).tlaBundle
         #expect(rendered.cfg.contains("POSTCONDITION TraceAccepted"))
         #expect(rendered.tla.contains("TraceAccepted =="))
         #expect(rendered.tla.contains("TLCGet(\"stats\").diameter"))
@@ -520,7 +520,7 @@ struct MachineValidationTests {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         #expect(throws: ExplorationError.stateLimitExceeded(1)) {
-            try NativeValidationRunner.run(scenario: scenario, caseID: "limited-counter",
+            try NativeValidationRunner.run(scenario: scenario, caseID: "limited-counter", rendered: compiledFixture(TraceReplayCounter.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario),
                 maximumStates: 1, to: directory)
         }
         #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("report.json").path))
@@ -614,7 +614,4 @@ private struct RenderlessScenario<Base: ModelValidationScenario>: ModelValidatio
     var deadlockExpectation: ValidationExpectation? { base.deadlockExpectation }
     var formalPropertyNames: [Property: String] { base.formalPropertyNames }
     func initialMachines() throws -> [Machine] { try base.initialMachines() }
-    func render() throws -> RenderedSpecification { throw RenderlessError.called }
 }
-
-private enum RenderlessError: Error { case called }

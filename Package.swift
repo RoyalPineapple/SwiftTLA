@@ -29,7 +29,6 @@ let nativeCompilerSources = [
     "NativeSwiftEmitter+Boolean.swift",
     "NativeSwiftEmitter+CollectionCommit.swift",
     "NativeSwiftEmitter+Configuration.swift",
-    "NativeSwiftEmitter+Export.swift",
     "NativeSwiftEmitter+Machine.swift",
     "NativeSwiftEmitter+Projection.swift",
     "NativeSwiftEmitter+Refinement.swift",

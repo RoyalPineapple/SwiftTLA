@@ -37,7 +37,7 @@ struct SetChoiceTests {
                 #expect(throws: GeneratedMachineError.self) { try machine.send(.pick) }
                 #expect(machine.snapshot == before)
             }
-            let rendered = try scenario.render()
+            let rendered = try compiledFixture(SetChoiceMachine.self, in: "SetChoiceFixtures.swift").render(validation: scenario)
             #expect(rendered.tlaBundle.tla.contains("\\in members"))
             #expect(!rendered.tlaBundle.tla.contains("VARIABLES pc"))
         }

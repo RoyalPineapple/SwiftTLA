@@ -75,7 +75,7 @@ struct ConditionalTemporalTests {
             return
         }
         try trace.validate(in: #require(run.native.graph).graph)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.tla.contains("IF (value = 0) THEN"))
         #expect(rendered.tlaBundle.tla.contains("ELSE (IF (value = 1) THEN"))
     }

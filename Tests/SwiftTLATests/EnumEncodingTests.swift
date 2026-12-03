@@ -109,7 +109,7 @@ struct EnumEncodingTests {
         let reorderedJSON = try TLAJSONStateProjection(validatingJSON:
             ["chosen": 7, "value": "e\u{301}", "rawText": "e\u{301}", "texts": ["é", "e\u{301}"]])
         #expect(try text.selectedInitialMachine(from: reorderedJSON)?.snapshot == text.snapshot)
-        let bundle = try scenario.render().tlaBundle
+        let bundle = try compiledFixture(EncodedEnumDomain.self, in: "EnumEncodingFixtures.swift").render(validation: scenario).tlaBundle
         #expect(bundle.tla.contains("CONSTANTS d1, d2"))
         #expect(bundle.tla.contains(TLAValue.string("e\u{301}").description))
     }

@@ -124,7 +124,7 @@ struct ArrayValueTests {
             let graph = try scenario.explore(maximumStates: 20)
             #expect(graph.safetyViolations.isEmpty)
             #expect(graph.transitions.keys.contains(machine.snapshot))
-            #expect(try scenario.render().checkNames == ["Shape"])
+            #expect(try compiledFixture(ArrayValueMachine.self, in: "ArrayValueFixtures.swift").render(validation: scenario).checkNames == ["Shape"])
         }
     }
 
@@ -143,7 +143,7 @@ struct ArrayValueTests {
         #expect(graph.transitions.count == 3)
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 3)
         #expect(graph.safetyViolations.isEmpty)
-        #expect(try ArrayAppendReadMachine.render().tlaBundle.tla.contains("sequence[1]"))
+        #expect(try compiledFixture(ArrayAppendReadMachine.self, in: "ArrayValueFixtures.swift").render().tlaBundle.tla.contains("sequence[1]"))
     }
 
     @Test("an array read outside its domain fails in both generated checking paths")
@@ -172,7 +172,7 @@ struct ArrayValueTests {
         }
         #expect(machine.state == before)
 
-        let rendered = try ArrayReadOutsideDomainMachine.render()
+        let rendered = try compiledFixture(ArrayReadOutsideDomainMachine.self, in: "ArrayValueFixtures.swift").render()
         let proofInput = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/ArrayReadOutsideDomainMachine.tla")
             .standardizedFileURL
@@ -224,7 +224,7 @@ struct ArrayValueTests {
         }
         #expect(invalid.state.row == [4, 5])
 
-        let rendered = try SequenceEditBoundsMachine.render()
+        let rendered = try compiledFixture(SequenceEditBoundsMachine.self, in: "ArrayValueFixtures.swift").render()
         let proofDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics").standardizedFileURL
         let expectedTLA = try String(contentsOf: proofDirectory
@@ -309,7 +309,7 @@ struct ArrayValueTests {
         }
         #expect(machine.state == before)
 
-        let rendered = try EmptySequenceReadMachine.render()
+        let rendered = try compiledFixture(EmptySequenceReadMachine.self, in: "ArrayValueFixtures.swift").render()
         let proofInput = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/EmptySequenceReadMachine.tla")
             .standardizedFileURL

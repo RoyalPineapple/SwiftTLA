@@ -2,7 +2,7 @@ import SwiftSyntax
 import SwiftTLA
 
 extension NativeSwiftEmitter {
-    mutating func assumptionMembers() throws -> Emission {
+    mutating func assumptionMembers() throws -> [DeclSyntax] {
         guard program.layout.variables.isEmpty, program.behavior.actions.isEmpty,
               program.behavior.invariants.isEmpty, program.behavior.reachabilityProperties.isEmpty,
               program.behavior.temporalProperties.isEmpty, program.refinements.isEmpty,
@@ -58,17 +58,12 @@ extension NativeSwiftEmitter {
             public func evaluateAssumptions() throws -> AssumptionEvaluation {
                 try \(model.typeName).evaluateAssumptions(\(parameterCall))
             }
-            public func render() throws -> RenderedSpecification {
-                try \(model.typeName).render(\(parameterCall))
-            }
         }
         public static func validationScenarios() throws -> [ValidationScenario] {
             [\(scenarios.joined(separator: ",\n"))]
         }
         """)
-        let export = try exportDeclarations()
-        declarations += export.members
         declarations += try sharedHelperDeclarations()
-        return (declarations, export.module)
+        return declarations
     }
 }

@@ -171,7 +171,7 @@ private let upstreamModelRegistrations: [ModelRegistration] = [
 private let modelRegistrations = fixtureModelRegistrations + upstreamModelRegistrations
 
 /// The native registration and the source file select the same declaration independently.
-package func renderCorpusValidation<Scenario: ModelValidationScenario>(_ scenario: Scenario, root: URL) throws -> RenderedSpecification {
+package func renderCorpusValidation<Scenario: ModelValidationScenario>(_ scenario: Scenario, root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) throws -> RenderedSpecification {
     let owner = String(describing: Scenario.Machine.self)
     let directory = root.appendingPathComponent("Sources/UpstreamParity")
     func load(_ name: String) throws -> CompiledModel {

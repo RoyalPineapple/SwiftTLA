@@ -21,7 +21,7 @@ struct ScopedReachabilityTests {
         for scenario in scenarios {
             let run = try NativeScenarioRun(scenario, maximumStates: 20)
             try run.validateExpectations()
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
             #expect(rendered.tlaBundle.tla.contains("AllOwn == ~("))
             #expect(rendered.tlaBundle.tla.contains("AllOwn == ~((\\A _process \\in members : (owner = _process)))"))

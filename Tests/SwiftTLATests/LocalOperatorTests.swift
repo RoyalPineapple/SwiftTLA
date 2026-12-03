@@ -119,7 +119,7 @@ struct LocalOperatorTests {
   func generatedUnboundedLocalRecursion() throws {
     let scenario = try #require(UnboundedLocalRecursionFixture.validationScenarios().first)
     #expect(try scenario.evaluateAssumptions().satisfied)
-    let rendered = try scenario.render().tlaBundle.tla
+    let rendered = try compiledFixture(UnboundedLocalRecursionFixture.self, in: "LocalOperatorFixtures.swift").render(validation: scenario).tlaBundle.tla
     let declaration = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("RECURSIVE ") })
     let name = try #require(declaration.dropFirst("RECURSIVE ".count).split(separator: "(").first)
     #expect(rendered.contains("\(name)(number) =="))

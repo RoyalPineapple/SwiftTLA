@@ -158,12 +158,21 @@ extension NativeSwiftEmitter {
     }
 
     mutating func machineMembers(nested: Bool = false) throws -> [DeclSyntax] {
-        if nested {
-            var declarations = try machineBody(nested: true)
-            declarations += try sharedHelperDeclarations()
-            return declarations
+        var declarations = try machineBody(nested: nested)
+        if !nested {
+            declarations += actorMembers()
+            if !program.layout.controlLocations.isEmpty {
+                declarations += try nativeDeclarations("""
+                @_documentation(visibility: internal)
+                public enum _ControlLocation: \(nativeIntType), Hashable, Sendable {
+                    \(program.layout.controlLocations.map { "case location\($0.id.ordinal) = \($0.id.ordinal)" }.joined(separator: "\n"))
+                }
+                """)
+            }
+            declarations += try valueTypeDeclarations()
         }
-        return try machineEmission().members
+        declarations += try sharedHelperDeclarations()
+        return declarations
     }
 
     private mutating func machineBody(nested: Bool) throws -> [DeclSyntax] {
@@ -177,7 +186,15 @@ extension NativeSwiftEmitter {
         declarations += try formalProjectionDeclarations()
         declarations += try actionDeclarations()
         declarations += try updateDeclarations()
-        declarations += try initialDeclarations(parameters: configurationParameters, arguments: configurationArguments)
+        var initialization = try initialDeclarations(parameters: configurationParameters, arguments: configurationArguments)
+        if let source = model.stackSeedSource {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let receipt = try encoder.encode(source).base64EncodedString()
+            initialization[0].leadingTrivia = .lineComment("// SwiftTLA.OrderedIntStackSeedSource.v1 " + receipt)
+                + .newline + initialization[0].leadingTrivia
+        }
+        declarations += initialization
         let emittedActionIDs = Set(api.actions.map(\.compiledAction)).union(enabledActionIDs)
         if !emittedActionIDs.isEmpty {
             declarations += try nativeDeclarations("""
@@ -195,24 +212,6 @@ extension NativeSwiftEmitter {
         declarations += try propertyDeclarations(configurationParameters: appendedParameters)
         declarations += try refinementDeclarations(nested: nested)
         return declarations
-    }
-
-    mutating func machineEmission() throws -> Emission {
-        var declarations = try machineBody(nested: false)
-        let export = try exportDeclarations()
-        declarations += export.members
-        declarations += actorMembers()
-        if !program.layout.controlLocations.isEmpty {
-            declarations += try nativeDeclarations("""
-            @_documentation(visibility: internal)
-            public enum _ControlLocation: \(nativeIntType), Hashable, Sendable {
-                \(program.layout.controlLocations.map { "case location\($0.id.ordinal) = \($0.id.ordinal)" }.joined(separator: "\n"))
-            }
-            """)
-        }
-        declarations += try valueTypeDeclarations()
-        declarations += try sharedHelperDeclarations()
-        return (declarations, export.module)
     }
 
     private mutating func appendPublicActionMembers(

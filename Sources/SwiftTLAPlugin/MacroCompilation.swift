@@ -36,25 +36,19 @@ package final class MacroCompilation: Sendable {
 
 /// Emits Swift through the same resolved-program visitor used by the source macro.
 package enum SwiftNativeCompiler {
-    private static func emission(for compilation: MacroCompilation) throws -> NativeSwiftEmitter.Emission {
+    package static func artifacts(for compilation: MacroCompilation)
+        throws -> (ir: CompiledProgram, tla: RenderedModule, swiftMembers: [DeclSyntax]) {
+        let tla = try compilation.program.renderModule()
+        return (compilation.program, tla, try members(for: compilation))
+    }
+
+    package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         var emitter = NativeSwiftEmitter(model: compilation)
         if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
             return try emitter.assumptionMembers()
         }
-        var product = try emitter.machineEmission()
-        if compilation.isParameterlessRefinementTarget {
-            product.members += try emitter.parameterlessRefinementTarget()
-        }
-        return product
-    }
-
-    package static func artifacts(for compilation: MacroCompilation)
-        throws -> (ir: CompiledProgram, tla: RenderedModule, swiftMembers: [DeclSyntax]) {
-        let product = try emission(for: compilation)
-        return (compilation.program, try product.module.get(), product.members)
-    }
-
-    package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
-        try emission(for: compilation).members
+        var members = try emitter.machineMembers()
+        if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
+        return members
     }
 }

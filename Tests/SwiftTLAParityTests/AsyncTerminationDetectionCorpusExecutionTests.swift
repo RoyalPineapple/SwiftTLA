@@ -20,7 +20,7 @@ struct AsyncTerminationDetectionCorpusExecutionTests {
         ])
         #expect(run.native.checks.deadlock == .satisfied)
 
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["TypeOK", "Safe", "Quiescence", "Live"])
         #expect(rendered.tlaBundle.cfg.contains("N = 4"))
         #expect(rendered.tlaBundle.cfg.contains("CONSTRAINT StateConstraint"))

@@ -56,7 +56,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ApplePlatformExamplesTests",
-            dependencies: ["Bluetooth", "AVPipeline"]
+            dependencies: [.product(name: "SwiftTLANativeCompiler", package: "SwiftTLA"), "Bluetooth", "AVPipeline"]
         )
     ]
 )

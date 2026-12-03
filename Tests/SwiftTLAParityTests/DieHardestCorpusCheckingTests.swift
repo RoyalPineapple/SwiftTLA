@@ -18,7 +18,7 @@ struct DieHardestCorpusCheckingTests {
         #expect(states[2].c2.values.contains(2))
         #expect(states.dropFirst(2).allSatisfy { $0.c2 == states[2].c2 })
         #expect(try #require(states.last).c1.values.contains(2))
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.tla.contains("TLCGet(\"level\")"))
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))
     }
@@ -30,7 +30,7 @@ struct DieHardestCorpusCheckingTests {
             Issue.record("Expected global-freeze counterexample")
             return
         }
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         let initial = try DieHardestGlobalFreezeModel.initialMachines(configuration: scenario.configuration)
         func data(_ states: [DieHardestGlobalFreezeModel.State]) throws -> Data {
             let encoded: [[Any]] = states.enumerated().map { index, state in
@@ -119,7 +119,7 @@ struct DieHardestCorpusCheckingTests {
             stutteringJugs = next.machine
         }
         #expect(stutteringJugs.state.s1 == 100)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["NotSolved"])
         #expect(rendered.checksDeadlock)
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))

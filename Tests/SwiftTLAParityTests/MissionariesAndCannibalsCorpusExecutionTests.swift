@@ -58,7 +58,7 @@ struct MissionariesAndCannibalsCorpusExecutionTests {
         let scenarios = try MissionariesAndCannibalsModel.validationScenarios()
         #expect(scenarios.map(\.name) == ["MissionariesAndCannibals", "APMissionariesAndCannibals"])
         for scenario in scenarios {
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.checkNames == ["TypeOK", "Solution"])
             #expect(rendered.checksDeadlock)
             #expect(scenario.checkingMode == .exhaustive)

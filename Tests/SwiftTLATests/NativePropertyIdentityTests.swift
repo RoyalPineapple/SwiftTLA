@@ -11,7 +11,7 @@ struct NativePropertyIdentityTests {
         #expect(graph.reachabilityResults.isEmpty)
         #expect(graph.temporalResults.isEmpty)
         #expect(graph.refinementFailures.isEmpty)
-        #expect(try NativePropertylessModel.render().checkNames.isEmpty)
+        #expect(try compiledFixture(NativePropertylessModel.self, in: "NativePropertyIdentityFixtures.swift").render().checkNames.isEmpty)
     }
 
     @Test("native checks retain model-owned properties without a validation scenario")

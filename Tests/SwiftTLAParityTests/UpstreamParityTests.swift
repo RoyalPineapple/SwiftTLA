@@ -29,7 +29,7 @@ struct UpstreamParityTests {
 
     @Test("DieHard actions match upstream names")
     func dieHardNames() throws {
-        let tla = try DieHardModel.render().tlaBundle.tla
+        let tla = try compiledFixture(DieHardModel.self, in: "../../Sources/UpstreamParity/Examples/DieHard/DieHard.swift").render().tlaBundle.tla
         for name in ["FillSmallJug", "FillBigJug", "EmptySmallJug", "EmptyBigJug", "SmallToBig", "BigToSmall", "TypeOK", "NotSolved"] {
             #expect(tla.contains(name), "missing \(name)")
         }
@@ -215,7 +215,7 @@ struct UpstreamParityTests {
         #expect(Set(DijkstraMutexModel.Property.allCases) ==
             [.MutualExclusion, .DeadlockFree, .StarvationFree, .DeadlockFreedom])
 
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["MutualExclusion"])
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.root.tla.contains("DeadlockFree == (\\A _process \\in Proc:"))
@@ -248,7 +248,7 @@ struct UpstreamParityTests {
         #expect(scenario.checking.properties == [.MutualExclusion, .DeadlockFreedom])
         #expect(scenario.checking.checkDeadlock)
 
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == ["MutualExclusion", "DeadlockFreedom"])
         let configuration = try #require(rendered.tlaBundle.root.cfg)
         #expect(configuration.contains("SPECIFICATION SwiftTLAProfile0"))

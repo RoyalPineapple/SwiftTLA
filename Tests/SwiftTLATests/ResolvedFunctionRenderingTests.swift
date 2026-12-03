@@ -59,8 +59,8 @@ struct ResolvedFunctionRenderingTests {
         }
         var native = NativeSwiftEmitter(model: try MacroCompilation(typeName: "UnsupportedClosure", program: program))
         let members = try native.machineMembers().map(\.description).joined(separator: "\n")
-        #expect(members.contains("public static func render()"))
-        #expect(members.contains("Resolve the complete module closure before typed export."))
+        #expect(!members.contains("public static func render("))
+        #expect(!members.contains("Resolve the complete module closure before typed export."))
         #expect(!members.contains(".compile("))
     }
 
@@ -90,7 +90,7 @@ struct ResolvedFunctionRenderingTests {
         #expect(!module.renderedModuleSource.contains("Increment("))
         var native = NativeSwiftEmitter(model: try MacroCompilation(typeName: "ResolvedCalls", program: program))
         let members = try native.machineMembers().map(\.description).joined(separator: "\n")
-        #expect(members.contains("public static func render()"))
+        #expect(!members.contains("public static func render("))
         #expect(!members.contains(".compile("))
     }
 

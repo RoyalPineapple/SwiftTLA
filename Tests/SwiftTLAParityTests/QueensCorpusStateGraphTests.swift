@@ -71,7 +71,7 @@ struct QueensCorpusStateGraphTests {
             Issue.record("Expected the upstream NoSolutions counterexample")
             return
         }
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         let exhaustive = try NativeModelRun(graph, rendered: rendered)
         try trace.validate(in: exhaustive.graph.graph)
         #expect(exhaustive.checks.properties["TypeInvariant"] == .satisfied)

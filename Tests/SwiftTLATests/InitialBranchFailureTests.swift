@@ -113,7 +113,7 @@ struct InitialBranchFailureTests {
 
     @Test("Rendered dependent division retains its initial failure outcome")
     func renderedDependentDivisionFailure() throws {
-        let tla = try DependentDivisionInitialModel.render().tlaBundle.tla
+        let tla = try compiledFixture(DependentDivisionInitialModel.self, in: "InitialBranchFailureFixtures.swift").render().tlaBundle.tla
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/DependentDivisionInitialModel.tla")
             .standardizedFileURL
@@ -123,7 +123,7 @@ struct InitialBranchFailureTests {
 
     @Test("Rendered selected initial invariant retains its failed branch")
     func renderedSelectedInvariantFailure() throws {
-        let tla = try SelectedInitialInvariantFailureModel.render().tlaBundle.tla
+        let tla = try compiledFixture(SelectedInitialInvariantFailureModel.self, in: "InitialBranchFailureFixtures.swift").render().tlaBundle.tla
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/SelectedInitialInvariantFailureModel.tla")
             .standardizedFileURL
@@ -211,7 +211,7 @@ struct InitialBranchFailureTests {
         #expect(generated.firstFailure == .integerOverflow(.addition,
             operands: [3, Int.max]))
 
-        let rendered = try CheckedAdditionPrefixInitialModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(CheckedAdditionPrefixInitialModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift").render().tlaBundle.root.tla
         let selectedRecordName = "__SwiftTLASelectedInitialFailureRecord"
         let selectedRecord = try #require(rendered.split(separator: "\n").first {
             $0.hasPrefix("\(selectedRecordName) == ")
@@ -452,7 +452,7 @@ struct InitialBranchFailureTests {
     @Test("Initial failure has a separate checkable TLA+ output")
     func selectsInitialFailureWithoutChangingTheProofModule() throws {
         let compiled = try CheckedAdditionPrefixInitialModel.spec.compile().render()
-        let generated = try CheckedAdditionPrefixInitialModel.render()
+        let generated = try compiledFixture(CheckedAdditionPrefixInitialModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift").render()
         let check = try #require(try generated.initialEvaluationFailureBundle())
         let compiledCheck = try #require(try compiled.initialEvaluationFailureBundle())
         let recordedCheck = try #require(try generated.initialEvaluationFailureBundle(capturingRecord: true))

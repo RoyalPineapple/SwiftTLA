@@ -37,7 +37,7 @@ struct CheckedViewInvariantTests {
 
     @Test("The invariant proof uses the model the compiler exports")
     func proofInput() throws {
-        let model = try CheckedViewInvariantMachine.render().tlaBundle.root.tla
+        let model = try compiledFixture(CheckedViewInvariantMachine.self, in: "CheckedViewInvariantFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/CheckedViewInvariantMachine.tla")
         #expect(model == (try String(contentsOf: proofInput, encoding: .utf8)))

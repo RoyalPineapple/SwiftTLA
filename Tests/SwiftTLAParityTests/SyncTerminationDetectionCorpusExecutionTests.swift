@@ -34,7 +34,7 @@ struct SyncTerminationDetectionCorpusExecutionTests {
         #expect(outcomes.count == 1)
         #expect(outcomes[0].target.state.active[1] == true)
 
-        let rendered = try SyncTerminationDetectionModel.render(configuration: .init(N: 2))
+        let rendered = try compiledFixture(SyncTerminationDetectionModel.self, in: "../../Sources/UpstreamParity/Examples/ewd840/SyncTerminationDetection.swift").render(configuration: SyncTerminationDetectionModel.Configuration(N: 2))
         #expect(rendered.tlaBundle.root.tla.contains("Wakeup(node, destination) =="))
     }
 
@@ -54,7 +54,7 @@ struct SyncTerminationDetectionCorpusExecutionTests {
             "Liveness": .satisfied
         ])
         #expect(run.native.checks.deadlock == .satisfied)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["TypeOK", "TDCorrect", "Quiescence", "Liveness"])
         #expect(rendered.tlaBundle.cfg.contains("N = 7"))
     }
@@ -71,9 +71,9 @@ struct SyncTerminationDetectionCorpusExecutionTests {
         #expect(run.native.checks.properties == ["TypeOK": .satisfied, "TDCorrect": .satisfied])
         #expect(run.native.checks.deadlock == .satisfied)
 
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["TypeOK", "TDCorrect"])
-        let baseRendered = try scenarios[0].render()
+        let baseRendered = try renderCorpusValidation(scenarios[0])
         #expect(rendered.tlaBundle.tla == baseRendered.tlaBundle.tla)
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
             from: Data(contentsOf: projectURL("Verification/FiniteGraph/cases.json")))
