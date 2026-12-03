@@ -33,6 +33,17 @@ import Testing
             (-1_000_000_000_000_000_000, "(-1000000000 * 1000000000 + 0)"),
             (-1_000_000_000_000_000_001, "(-1000000000 * 1000000000 - 1)"),
         ]
+        func expectedConfiguredWord(_ value: Int) -> String {
+            var high = value
+            var low: [Int] = []
+            for _ in 0..<3 {
+                let (quotient, remainder) = high.quotientAndRemainder(dividingBy: 65_536)
+                low.append(remainder < 0 ? remainder + 65_536 : remainder)
+                high = remainder < 0 ? quotient - 1 : quotient
+            }
+            let limbs = ([high] + low.reversed()).map(String.init).joined(separator: ", ")
+            return "<<\"__SwiftTLA_UTF8_V1__INT64\", \(limbs)>>"
+        }
         for (value, expected) in radixBoundaries {
             #expect(TLAValue.int(value).description == expected)
             let specification = TLASpec("MinimumIntegerLiteral") {
@@ -44,7 +55,11 @@ import Testing
             let field = try #require(compilation.layout.testVariableID(named: "minimum"))
             #expect(try initial.value(for: field) == .integer(value))
             do {
-                #expect(try compilation.render().tlaBundle.tla.contains("minimum = \(expected)"))
+                let rendered = try compilation.render().tlaBundle.tla
+                let scalar = (-2_147_483_648...2_147_483_647).contains(value)
+                    ? expected : expectedConfiguredWord(value)
+                let assignment = "  /\\ minimum = \(scalar)"
+                #expect(rendered.split(separator: "\n").contains(Substring(assignment)))
             } catch {
                 Issue.record("A valid signed literal \(value) failed its emitted-output check: \(error)")
             }

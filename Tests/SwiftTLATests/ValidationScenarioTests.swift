@@ -51,7 +51,10 @@ struct ValidationScenarioTests {
             $0.name == "derivedLimit"
         })
         #expect(scenario.configuration.limit == 2)
-        #expect(try scenario.render().tlaBundle.cfg.contains("limit = 2"))
+        let bundle = try scenario.render().tlaBundle
+        #expect(bundle.cfg.split(separator: "\n").contains("CONSTANT limit <- __SwiftTLAParameter0"))
+        #expect(bundle.tla.split(separator: "\n").contains(
+            #"__SwiftTLAParameter0 == <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>"#))
     }
 
     @Test("scenario bindings reject missing, duplicate, foreign, incompatible, and state-dependent values", arguments: [0, 1, 2, 3, 4])

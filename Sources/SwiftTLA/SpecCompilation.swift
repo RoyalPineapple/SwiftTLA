@@ -440,13 +440,13 @@ public struct CompiledSpecification: Sendable {
     fileprivate let imports: [CompiledModule]
     fileprivate let provenance: TLAModuleBundle.Provenance
 
-    private func resolvedScalarProgramForRendering() -> CompiledProgram? {
+    private func resolvedScalarProgramForRendering(allowingProgramCounter: Bool) -> CompiledProgram? {
         let control = layout.programCounterID()
         guard imports.isEmpty, refinements.isEmpty,
               layout.parameters.isEmpty, layout.checkingRegisters.isEmpty,
               !layout.variables.isEmpty,
               layout.variables.allSatisfy({ variable in
-                  if variable.id == control { return true }
+                  if allowingProgramCounter, variable.id == control { return true }
                   return switch variable.resolvedValueType {
                   case .int?, .bool?: true
                   case nil: variable.generatedSwiftType == "Int" || variable.generatedSwiftType == "Bool"
@@ -464,14 +464,33 @@ public struct CompiledSpecification: Sendable {
                 }
             }),
             let program = try? CompiledProgram(inputs: inputs),
-            let needsInt64 = program.configuredInt64Requirement,
-            needsInt64 || authoredAlgorithm != nil
+            program.configuredInt64Requirement != nil
         else { return nil }
         return program
     }
 
     /// Render verification artifacts from the existing program without compiling it again.
     public func render() throws -> RenderedSpecification {
+        if authoredAlgorithm == nil,
+           let program = resolvedScalarProgramForRendering(allowingProgramCounter: false),
+           program.isEligibleForConfiguredInt64 {
+            return try render(using: program)
+        }
+        return try render(using: nil)
+    }
+
+    /// Render a standalone scalar specification in the runtime checking representation.
+    public func renderConfigured() throws -> RenderedSpecification {
+        guard let program = resolvedScalarProgramForRendering(allowingProgramCounter: true) else {
+            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .rendering,
+                path: "export.configured", expected: "a supported standalone scalar specification",
+                actual: "configured rendering needs types or constructs outside the standalone scalar route",
+                nextSafeAction: "Render through the generated model's typed export.")
+        }
+        return try render(using: program)
+    }
+
+    private func render(using scalarProgram: CompiledProgram?) throws -> RenderedSpecification {
         guard module.generatedRefinements.isEmpty else {
             throw CompilationDiagnostic(code: .unsupportedRefinementTarget, stage: .rendering,
                 path: "generatedRefinements", expected: "typed generated-model linking",
@@ -481,7 +500,6 @@ public struct CompiledSpecification: Sendable {
         let metadata = module.metadata
         let moduleNames = moduleImports.names(for: imports.map { $0.metadata.name },
             rootName: metadata.name, namespace: false, configured: false, reserving: [])
-        let scalarProgram = resolvedScalarProgramForRendering()
         let rootModule: RenderedModule
         if let program = scalarProgram {
             rootModule = try program.renderModule()

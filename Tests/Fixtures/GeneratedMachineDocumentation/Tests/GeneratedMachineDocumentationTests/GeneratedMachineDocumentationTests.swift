@@ -71,16 +71,23 @@ struct GeneratedMachineDocumentationTests {
             }
             copies
         }
-        let renderedReference = try reference.compile().render()
-        let expected = renderedReference.tlaBundle
-        let authoredPlusCal = try renderedReference.plusCalBundle()
-        #expect(!authoredPlusCal.tla.contains("__SwiftTLA_UTF8_V1__INT64"))
-        let built = try OrderedFieldCopyModel.spec.compile().render().tlaBundle
+        let explicit = try reference.compile()
+        let compiled = try OrderedFieldCopyModel.spec.compile()
+        let expectedMath = try explicit.render()
+        let expected = expectedMath.tlaBundle
+        let built = try compiled.render().tlaBundle
+        let expectedConfigured = try explicit.renderConfigured()
+        let builtConfigured = try compiled.renderConfigured().tlaBundle
         let emitted = try OrderedFieldCopyModel.render().tlaBundle
         #expect(built.tla == expected.tla)
-        #expect(emitted.tla == expected.tla)
         #expect(built.cfg == expected.cfg)
-        #expect(emitted.cfg == expected.cfg)
+        #expect(builtConfigured.tla == expectedConfigured.tlaBundle.tla)
+        #expect(builtConfigured.cfg == expectedConfigured.tlaBundle.cfg)
+        #expect(emitted.tla == expectedConfigured.tlaBundle.tla)
+        #expect(emitted.cfg == expectedConfigured.tlaBundle.cfg)
+        let configuredPlusCal = try expectedConfigured.plusCalBundle().root
+        let mathematicalPlusCal = try expectedMath.plusCalBundle().root
+        #expect(configuredPlusCal == mathematicalPlusCal)
     }
 
     @Test("integer += runs the same update that explicit assignment exports")
@@ -100,12 +107,14 @@ struct GeneratedMachineDocumentationTests {
             })
             counter
         }
-        let expected = try explicit.compile().render().tlaBundle
+        let reference = try explicit.compile()
+        let expected = try reference.render().tlaBundle
         let built = try SequentialCounter.spec.compile().render().tlaBundle
+        let expectedConfigured = try reference.renderConfigured().tlaBundle
         let actual = try SequentialCounter.render().tlaBundle
         #expect(built.tla == expected.tla)
-        #expect(actual.tla == expected.tla)
-        #expect(actual.cfg == expected.cfg)
+        #expect(actual.tla == expectedConfigured.tla)
+        #expect(actual.cfg == expectedConfigured.cfg)
     }
 
     @Test("integer += reads preceding writes and preserves the snapshot on overflow")
@@ -186,13 +195,15 @@ struct GeneratedMachineDocumentationTests {
             }
             clock
         }
-        let expected = try explicit.compile().render().tlaBundle
+        let reference = try explicit.compile()
+        let expected = try reference.render().tlaBundle
         let authored = try HourRangeFixture.spec.compile().render().tlaBundle
+        let expectedConfigured = try reference.renderConfigured().tlaBundle
         let generated = try HourRangeFixture.render().tlaBundle
         #expect(authored.tla == expected.tla)
-        #expect(generated.tla == expected.tla)
         #expect(authored.cfg == expected.cfg)
-        #expect(generated.cfg == expected.cfg)
+        #expect(generated.tla == expectedConfigured.tla)
+        #expect(generated.cfg == expectedConfigured.cfg)
 
         var clock = try HourRangeFixture.makeMachine()
         #expect(try clock.violatedInvariants(checking: [.ValidHour], atLevel: 1) == [.ValidHour])
