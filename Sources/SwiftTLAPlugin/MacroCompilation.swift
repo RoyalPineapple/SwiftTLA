@@ -2,7 +2,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 
-package struct MacroCompilation {
+package final class MacroCompilation: Sendable {
     let branchLocations: [Int: String]
     let hasPublicActionDeclarations: Bool
     package let isParameterlessRefinementTarget: Bool

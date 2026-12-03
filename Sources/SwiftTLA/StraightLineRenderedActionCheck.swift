@@ -565,6 +565,7 @@ package enum StraightLineRenderedActionCheck {
         emitted: [(failure: RenderedEvaluationFailure, relation: String,
                    operandsName: String?, selection: String,
                    operationDeclaration: String?, record: String?)],
+        reachedPrefixes: [(call: String, declaration: String)] = [],
         siteOrdinal: Int?,
         eventSets: [String]?,
         layout: CompiledLayout,
@@ -616,6 +617,10 @@ package enum StraightLineRenderedActionCheck {
         }
         guard emitted.count == tree.sites.count,
               eventSets == nil || eventSets?.count == emitted.count else { throw mismatch() }
+        let shared = tree.sites.count > 2
+        guard reachedPrefixes.count == (shared ? tree.sites.count - 1 : 0) else { throw mismatch() }
+        let arguments = earlier.map(\.name).joined(separator: ", ")
+        let suffix = arguments.isEmpty ? "" : "(\(arguments))"
         var preceding: [String] = []
         for (index, pair) in zip(tree.sites, emitted).enumerated() {
             let (site, output) = pair
@@ -676,7 +681,17 @@ package enum StraightLineRenderedActionCheck {
                     actual: "\(output.relation) and \(output.selection)",
                     nextSafeAction: "Regenerate the TLA+ initial failure declarations.")
             }
-            preceding.append(site.guardText)
+            if shared && index < reachedPrefixes.count {
+                let (call, definition) = reachedPrefixes[index]
+                let name = String(call.prefix { $0 != "(" })
+                let guardText = preceding.reversed().reduce(site.guardText) { value, prior in
+                    "(IF \(prior) THEN \(value) ELSE FALSE)"
+                }
+                guard call == name + suffix, definition == "\(call) == \(guardText)" else { throw mismatch() }
+                preceding = [call]
+            } else {
+                preceding.append(site.guardText)
+            }
         }
     }
 

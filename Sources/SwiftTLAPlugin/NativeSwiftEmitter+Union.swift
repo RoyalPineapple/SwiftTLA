@@ -162,7 +162,11 @@ extension NativeSwiftEmitter {
             "{ (lhs: \(try swiftType(left)), rhs: \(try swiftType(right))) -> \(nativeBoolType) in\n\(body)\n}"
         }
         func compare(_ lhs: String, _ left: CompiledValueType, _ rhs: String, _ right: CompiledValueType) throws -> String {
-            "if (\(try crossOrdering(left, right)))(\(lhs), \(rhs)) { return true }; if (\(try crossOrdering(right, left)))(\(rhs), \(lhs)) { return false }"
+            if left == right {
+                // Nested fields can reuse the same structural comparator in both directions.
+                return "do { let precedes = \(try crossOrdering(left, right)); if precedes(\(lhs), \(rhs)) { return true }; if precedes(\(rhs), \(lhs)) { return false } }"
+            }
+            return "if (\(try crossOrdering(left, right)))(\(lhs), \(rhs)) { return true }; if (\(try crossOrdering(right, left)))(\(rhs), \(lhs)) { return false }"
         }
         if let alternatives = left.unionAlternatives {
             let cases = try alternatives.enumerated().map { index, alternative in
@@ -189,11 +193,9 @@ extension NativeSwiftEmitter {
             func cases(_ values: [(name: String, value: CompiledValue)]) -> String {
                 values.map { "case .\($0.name): return \(ranks[$0.value]!)" }.joined(separator: "\n")
             }
-            return try closure("""
-            func leftRank(_ value: \(try swiftType(left))) -> \(nativeIntType) { switch value { \(cases(a)) } }
-            func rightRank(_ value: \(try swiftType(right))) -> \(nativeIntType) { switch value { \(cases(b)) } }
-            return leftRank(lhs) < rightRank(rhs)
-            """)
+            let leftRank = rankFunction(type: try swiftType(left), cases: cases(a))
+            let rightRank = rankFunction(type: try swiftType(right), cases: cases(b))
+            return try closure("return \(leftRank)(lhs) < \(rightRank)(rhs)")
         }
         if let values = members(left) ?? members(right) {
             let fromLeft = members(left) != nil

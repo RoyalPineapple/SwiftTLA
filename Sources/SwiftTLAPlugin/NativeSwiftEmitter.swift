@@ -30,6 +30,23 @@ struct NativeSwiftEmitter {
     private var successorBindings: [BinderID: (value: CompiledExpression, substitutions: [BinderID: String])] = [:]
     private var nativeBinderTypes: [BinderID: CompiledValueType] = [:]
     private var expressionOrdinals: [CompiledExpression: Int] = [:]
+    // Emitter copies that contribute to one model share its private rank functions.
+    private final class SharedFunctions {
+        var names: [String: String] = [:]
+        var declarations: [String] = []
+        var operators: [ResolvedFunctionID: String] = [:]
+    }
+    private let shared = SharedFunctions()
+
+    func rankFunction(type: String, cases: String) -> String {
+        let signature = "(_ value: \(type)) -> \(nativeIntType) { switch value { \(cases) } }"
+        if let name = shared.names[signature] { return "\(model.typeName).\(name)" }
+        let name = "_nativeValueRank\(shared.declarations.count)"
+        shared.names[signature] = name
+        shared.declarations.append("private static func \(name)\(signature)")
+        return "\(model.typeName).\(name)"
+    }
+
     private var closedChoices: [CompiledExpression: Int] = [:]
     private var closedChoiceDeclarations: [String] = []
     private var hasDepthScope = false
@@ -464,10 +481,12 @@ struct NativeSwiftEmitter {
         case .controlLocation, .modelValue: body = "return lhs.rawValue < rhs.rawValue"
         case .finite(let members):
             let cases = members.indices.map { "case .\(finiteCaseName(members, index: $0)): return \($0)" }.joined(separator: "\n")
-            body = "func rank(_ value: \(name)) -> \(nativeIntType) { switch value { \(cases) } }; return rank(lhs) < rank(rhs)"
+            let rank = rankFunction(type: name, cases: cases)
+            body = "return \(rank)(lhs) < \(rank)(rhs)"
         case .named(let name):
             let cases = try enumRankCases(name)
-            body = "func rank(_ value: \(name)) -> \(nativeIntType) { switch value { \(cases) } }; return rank(lhs) < rank(rhs)"
+            let rank = rankFunction(type: name, cases: cases)
+            body = "return \(rank)(lhs) < \(rank)(rhs)"
         case .array(let element):
             body = "return lhs.lexicographicallyPrecedes(rhs, by: \(try ordering(element)))"
         case .set(let element):
@@ -497,6 +516,24 @@ struct NativeSwiftEmitter {
         case .unknown: throw unsupported("unresolved structural order")
         }
         return "{ (lhs: \(name), rhs: \(name)) -> \(nativeBoolType) in\n\(body)\n}"
+    }
+
+    private func usesOnlyParameters(_ function: ResolvedFunction) -> Bool {
+        let parameters = Set(function.parameters.map(\.binder))
+        var pending = [function.body] + [function.domainGuard].compactMap { $0 }
+        while let value = pending.popLast() {
+            if expressionValues[value] != nil { return false }
+            switch value.operation {
+            case .boundValue(let id) where parameters.contains(id): break
+            case .value, .convert, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate,
+                 .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
+                 .and, .or, .not, .ifThenElse, .tupleLiteral, .tupleAccess, .recordLiteral, .recordAccess:
+                break
+            default: return false
+            }
+            pending.append(contentsOf: value.children)
+        }
+        return true
     }
 
     private mutating func resolvedCall(
@@ -620,6 +657,26 @@ struct NativeSwiftEmitter {
                 .flatMap { $0.split(separator: "\n", omittingEmptySubsequences: false) }
                 .joined(separator: "\n        ")
             let result = try expression(resolved.body, state: state, substitutions: nested, activeFunctions: activeFunctions.union([id]))
+            if usesOnlyParameters(resolved), invariantReadBindings == nil, successorBindings.isEmpty {
+                // Argument thunks may call another operator. They must see the caller's incremented depth.
+                let name = "_nativeOperatorBody\(id.ordinal)"
+                if shared.operators[id] == nil {
+                    shared.operators[id] = """
+                    private static func \(name)(\(declarations.joined(separator: ", "))) throws -> \(try swiftType(resolved.resultType)) {
+                        \(bindingCode)
+                        \(domainGuard)
+                        return \(result)
+                    }
+                    """
+                }
+                return """
+                (try { () throws -> \(try swiftType(resolved.resultType)) in
+                    \(depthGuard)
+                    defer { _nativeDepth -= 1 }
+                    return try \(model.typeName).\(name)(\(arguments.joined(separator: ", ")))
+                }())
+                """
+            }
             return """
             (try { () throws -> \(try swiftType(resolved.resultType)) in
                 func \(function)(\(declarations.joined(separator: ", "))) throws -> \(try swiftType(resolved.resultType)) {
@@ -745,8 +802,8 @@ struct NativeSwiftEmitter {
         return try expressionBody(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
     }
 
-    func choiceCacheDeclarations() throws -> [DeclSyntax] {
-        try closedChoiceDeclarations.flatMap(nativeDeclarations)
+    func sharedHelperDeclarations() throws -> [DeclSyntax] {
+        try (closedChoiceDeclarations + shared.declarations + shared.operators.sorted { $0.key.ordinal < $1.key.ordinal }.map(\.value)).flatMap(nativeDeclarations)
     }
 
     private func isClosedChoice(_ root: CompiledExpression) -> Bool {

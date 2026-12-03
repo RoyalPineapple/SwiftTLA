@@ -68,6 +68,7 @@ extension NativeSwiftEmitter {
         """)
         let export = try exportDeclarations()
         declarations += export.members
+        declarations += try sharedHelperDeclarations()
         return (declarations, export.module)
     }
 }

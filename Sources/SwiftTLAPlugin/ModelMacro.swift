@@ -134,6 +134,46 @@ private final class AssumedRecordTypeUse: SyntaxVisitor {
 }
 
 public struct ModelMacro: MemberMacro, MemberAttributeMacro {
+    struct DeclarationFacts {
+        let records: Set<String>
+        let enums: Set<String>
+        let hasState: Bool
+        let configured: Bool
+
+        init(_ model: MacroCompilation) {
+            let types = NativeTypeDeclarations(program: model.program)
+            records = Set(types.nominalRecords.compactMap {
+                if case .nominalRecord(let name, _) = $0 { return name }
+                return nil
+            })
+            enums = types.enumNames
+            hasState = !model.program.layout.variables.isEmpty
+            configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
+        }
+    }
+
+    // Macro roles are separate callbacks. Retain one declaration's location-independent facts per worker.
+    private struct LastDeclaration {
+        let source: [UInt8]
+        let owner: [UInt8]
+        let facts: DeclarationFacts
+    }
+
+    static func declarationFacts(_ declaration: some DeclGroupSyntax, compiled: MacroCompilation? = nil) -> DeclarationFacts? {
+        guard let host = declaration.as(StructDeclSyntax.self) else { return nil }
+        let cache = Thread.current.threadDictionary
+        let key = "SwiftTLA.ModelMacro.lastDeclaration"
+        let source = Array(host.description.utf8)
+        let owner = Array(SourceTypeResolver.qualifiedName(of: host).utf8)
+        if let prior = cache[key] as? LastDeclaration, prior.source == source, prior.owner == owner {
+            return prior.facts
+        }
+        guard let model = compiled ?? (try? TLASpecVerifier.parseAndVerify(host)) else { return nil }
+        let facts = DeclarationFacts(model)
+        cache[key] = LastDeclaration(source: source, owner: owner, facts: facts)
+        return facts
+    }
+
     public static func expansion(
         of node: AttributeSyntax,
         attachedTo declaration: some DeclGroupSyntax,
@@ -145,11 +185,8 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro {
                   !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType"),
                   let source = declaration.memberBlock.members.compactMap({ $0.decl.as(StructDeclSyntax.self) })
                     .first(where: { $0.name.sourceIdentifierName == record.name.sourceIdentifierName }),
-                  let model = try? TLASpecVerifier.parseAndVerify(declaration) else { return [] }
-            let usedAsState = NativeTypeDeclarations(program: model.program).nominalRecords.contains(where: {
-                if case .nominalRecord(let name, _) = $0 { return name == SourceTypeResolver.qualifiedName(of: source) }
-                return false
-            })
+                  let facts = declarationFacts(declaration) else { return [] }
+            let usedAsState = facts.records.contains(SourceTypeResolver.qualifiedName(of: source))
             if !usedAsState {
                 guard let specification = try? TLASpecVerifier.findSpec(in: declaration.memberBlock.members,
                     defaultName: declaration.as(StructDeclSyntax.self)?.name.sourceIdentifierName) else { return [] }
@@ -164,8 +201,7 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro {
         else { return [] }
         let inheritedNames = SourceDeclarationTypes.inheritedTypeNames(in: inheritance)
         if SourceDeclarationTypes.infersFiniteEnumConformance(inheritedNames) {
-            guard let model = try? TLASpecVerifier.parseAndVerify(declaration),
-                  NativeTypeDeclarations(program: model.program).enumNames.contains(enumDeclaration.name.sourceIdentifierName)
+            guard declarationFacts(declaration)?.enums.contains(enumDeclaration.name.sourceIdentifierName) == true
             else { return [] }
             return ["@_TLAFiniteEnum"]
         }
@@ -199,6 +235,7 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro {
                       let end = context.location(of: endToken, at: .beforeTrailingTrivia, filePathMode: .filePath) else { return nil }
                 return ".init(file: \(start.file), line: \(start.line), column: \(start.column), endLine: \(end.line), endColumn: \(end.column))"
             }
+            _ = declarationFacts(declaration, compiled: model)
             return try SwiftNativeCompiler.members(for: model)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))

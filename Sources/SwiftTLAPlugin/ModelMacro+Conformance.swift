@@ -18,9 +18,8 @@ extension ModelMacro: ExtensionMacro {
         // Swift supplies only conformances the declaration does not already have.
         // Restrict to the same struct hosts accepted by the member expansion.
         guard declaration.is(StructDeclSyntax.self), !protocols.isEmpty,
-              let model = try? TLASpecVerifier.parseAndVerify(declaration),
-              !model.program.layout.variables.isEmpty else { return [] }
-        if model.program.layout.parameters.isEmpty && !model.isParameterlessRefinementTarget {
+              let facts = declarationFacts(declaration), facts.hasState else { return [] }
+        if !facts.configured {
             return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine {}")]
         }
         return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine, SwiftTLA.ConfiguredGeneratedModel {}")]

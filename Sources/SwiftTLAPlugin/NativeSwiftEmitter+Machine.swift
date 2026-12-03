@@ -160,7 +160,7 @@ extension NativeSwiftEmitter {
     mutating func machineMembers(nested: Bool = false) throws -> [DeclSyntax] {
         if nested {
             var declarations = try machineBody(nested: true)
-            declarations += try choiceCacheDeclarations()
+            declarations += try sharedHelperDeclarations()
             return declarations
         }
         return try machineEmission().members
@@ -211,7 +211,7 @@ extension NativeSwiftEmitter {
             """)
         }
         declarations += try valueTypeDeclarations()
-        declarations += try choiceCacheDeclarations()
+        declarations += try sharedHelperDeclarations()
         return (declarations, export.module)
     }
 
@@ -266,7 +266,14 @@ extension NativeSwiftEmitter {
                   case .array(let row) = program.variableTypes[slot.id] else {
                 throw unsupported("missing transition effect observation")
             }
-            let encoded = try formalValue("item", type: row)
+            guard case .tuple(let fields) = row, fields.count == 2, fields[0] == .string,
+                  case .array(let operand) = fields[1], case .tuple(let lanes) = operand,
+                  lanes.elements == [.int, .int, .string, .bool] else {
+                throw unsupported("invalid transition effect observation layout")
+            }
+            let signature = fieldRead("item", type: row, index: 0)
+            let arguments = fieldRead("item", type: row, index: 1)
+            let values = lanes.indices.map { fieldRead("argument", type: operand, index: $0) }
             declarations += try nativeDeclarations("""
             public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [Swift.String] {
                 try Self._effectObservations(in: snapshot).map(\(effects).describe)
@@ -274,7 +281,9 @@ extension NativeSwiftEmitter {
 
             private static func _effectObservations(in snapshot: Snapshot) throws -> [SwiftTLA.TransitionEffectObservation] {
                 try snapshot.\(variable(slot.id)).map { item in
-                    try SwiftTLA.TransitionEffectObservation(formalValue: \(encoded))
+                    SwiftTLA.TransitionEffectObservation(signature: \(signature).formalString, arguments: try \(arguments).map { argument in
+                        try .init(tag: \(values[0]), integer: \(values[1]), string: \(values[2]).formalString, boolean: \(values[3]))
+                    })
                 }
             }
 
@@ -1212,7 +1221,15 @@ extension NativeSwiftEmitter {
         while let (node, id, bindings) = pending.popLast() {
             func childCall(_ child: CompiledActionExpr, binding: BinderID? = nil,
                            updates: String = "updates", emit: String = "emit") -> String {
-                let childBindings = bindings + (binding.map { [$0] } ?? [])
+                let childBindings: [BinderID]
+                switch (node, child) {
+                case (.and, .unchanged):
+                    childBindings = []
+                case (.and, .guard_(let predicate)) where predicate.booleanConstant != nil:
+                    childBindings = []
+                default:
+                    childBindings = bindings + (binding.map { [$0] } ?? [])
+                }
                 let childID = nextID
                 nextID += 1
                 pending.append((child, childID, childBindings))
@@ -3933,19 +3950,23 @@ func verifyGeneratedActionWriteOutput(
         throw invalid("native.action.failures", "assignment observations only at checked additions",
             "unexpected assignment observation")
     }
+    let captureFreeLeaves = Set(frames.keys).union(guards.compactMap { $0.predicate.booleanConstant == nil ? nil : $0.id })
     for id in conjunctions {
         guard let children = expectedChildren[id], children.count == 2,
-              let parent = parameters[id], parent.suffix(2) == ["updates", "emit"],
-              parameters[children[0]] == parent, parameters[children[1]] == parent else {
-            throw invalid("native.action.conjunction.\(id)",
-                "both children inherit the same bindings and update channels", "invalid child parameters")
+              let parent = parameters[id], parent.suffix(2) == ["updates", "emit"] else {
+            throw invalid("native.action.conjunction.\(id)", "two update continuations", "invalid parent")
         }
-        let bindings = parent.dropLast(2)
-        let prefix = bindings.isEmpty ? "" : bindings.joined(separator: ", ") + ", "
+        let prefixes = try children.map { child in
+            let expected = captureFreeLeaves.contains(child) ? ["updates", "emit"] : parent
+            guard parameters[child] == expected else {
+                throw invalid("native.action.conjunction.\(id)", "bindings used by child \(child)", "invalid child parameters")
+            }
+            return expected.dropLast(2).map { $0 + ", " }.joined()
+        }
         let expected = Parser.parse(source: """
         func proof() {
-            try _actionPart\(children[0])(\(prefix)updates, { candidate in
-                try _actionPart\(children[1])(\(prefix)candidate, emit)
+            try _actionPart\(children[0])(\(prefixes[0])updates, { candidate in
+                try _actionPart\(children[1])(\(prefixes[1])candidate, emit)
             })
         }
         """).statements.first?.item.as(FunctionDeclSyntax.self)

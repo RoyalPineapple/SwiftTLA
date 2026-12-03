@@ -206,6 +206,7 @@ private enum ExpressionCheckTask {
     case bindDomain(BinderID, retainElement: Bool)
     case refineDomain(CompiledExpression, BinderID)
     case finishSetPredicate(choosing: Bool)
+    case refineDomainKey(expected: CompiledValueType)
     case finishUnaryCollection(expected: CompiledValueType)
     case finishFunctionSet(expected: CompiledValueType)
     case finishRandomSubset(expected: CompiledValueType)
@@ -777,15 +778,6 @@ package struct CompiledTypeChecker: Sendable {
         return try Self.operandContext(source, expected)
     }
 
-    private mutating func inferDomainSource(_ expression: CompiledExpression, expected: CompiledValueType) throws -> CompiledExpression {
-        let source = try checkOperand(expression)
-        guard case .set(let element) = expected,
-              case .dictionary(let key, let value) = source.resultType else { return source }
-        let context = try projectionStorageType(key, expected: element)
-        guard context != key else { return source }
-        return try refineOperand(source, from: expression, expected: .dictionary(context, value))
-    }
-
     private mutating func inferSequence(_ expression: CompiledExpression, element expected: CompiledValueType = .unknown) throws -> CompiledExpression {
         let source = try checkOperand(expression)
         return try refineSequence(source, from: expression, element: expected)
@@ -1141,7 +1133,7 @@ package struct CompiledTypeChecker: Sendable {
             catch let diagnostic as CompilationDiagnostic { throw annotated(diagnostic, at: expression) }
             if case .checked(let result) = check { return checkedOccurrence(expression, annotation: result) }
             return try checkWorklist(startingWith: .boundValue(id, check, expected: expected))
-        case .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral, .recordLiteral, .tupleLiteral, .assertView, .except, .recordAccess, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleHead, .tupleTail, .tupleRemoving, .tuplePrefix, .setMap, .setFilter, .choose, .forAll, .exists, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .integerRange, .equal, .notEqual, .subset, .union, .intersection, .setDifference, .setLiteral, .cardinality, .powerSet, .sequenceSet, .unionAll, .sequenceFromSet, .functionSet, .tupleAppend, .tupleConcatenate, .operatorApplication, .functionApply:
+        case .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral, .recordLiteral, .tupleLiteral, .assertView, .except, .recordAccess, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleHead, .tupleTail, .tupleRemoving, .tuplePrefix, .setMap, .setFilter, .choose, .forAll, .exists, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .integerRange, .equal, .notEqual, .subset, .union, .intersection, .setDifference, .setLiteral, .cardinality, .powerSet, .sequenceSet, .unionAll, .sequenceFromSet, .functionSet, .tupleAppend, .tupleConcatenate, .operatorApplication, .functionApply, .domain, .sequenceFromFunction:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
         default: break
         }
@@ -1267,21 +1259,6 @@ package struct CompiledTypeChecker: Sendable {
         accumulator = try refineOperand(accumulator, from: initial, expected: body.resultType)
         let source = try refineSequence(initialSource, from: sequence, element: bindings[parameters[0]] ?? item)
         return try checkedType(body.resultType, expected: expected, children: [body, accumulator, source])
-    }
-
-    private mutating func inferDomain(_ function: CompiledExpression, expected: CompiledValueType) throws -> CheckedType {
-        let source = try inferDomainSource(function, expected: expected)
-        let result: CompiledValueType
-        switch source.resultType {
-        case .dictionary(let key, _): result = .set(key)
-        case .array, .tuple: result = .set(.int)
-        case .record, .nominalRecord: result = .set(.string)
-        case _ where source.resultType.hasRecordDomain:
-            result = .set(.string)
-        case .unknown: result = .set(.unknown)
-        default: throw CompiledValueType.diagnostic("domain", "unsupported domain shape")
-        }
-        return try checkedType(result, expected: expected, children: [source])
     }
 
     /// Visit operands in source order and retain ancestry for diagnostics.
@@ -1660,7 +1637,12 @@ package struct CompiledTypeChecker: Sendable {
                             .bindDomain(id, retainElement: true),
                             .retainOperand(0), .check(domain, expected: .set(hints.key)),
                         ])
-                    case .cardinality, .powerSet, .sequenceSet, .unionAll, .sequenceFromSet:
+                    case .domain:
+                        ancestors.append(expression)
+                        operandFrames.append([:])
+                        pending.append(contentsOf: [.finishUnaryCollection(expected: expected), .refineDomainKey(expected: expected),
+                            .retainOperand(0), .check(expression.children[0], expected: .unknown)])
+                    case .cardinality, .powerSet, .sequenceSet, .unionAll, .sequenceFromSet, .sequenceFromFunction:
                         let domain = expression.children[0]
 
                         ancestors.append(expression)
@@ -1673,6 +1655,8 @@ package struct CompiledTypeChecker: Sendable {
                             hint = if case .set(.array(let item)) = expected { .set(item) } else { .set(.unknown) }
                         case .unionAll:
                             hint = .set(expected == .unknown ? .set(.unknown) : expected)
+                        case .sequenceFromFunction:
+                            hint = if case .array(let item) = expected { .dictionary(.int, item) } else { .dictionary(.int, .unknown) }
                         case .sequenceFromSet:
                             hint = if case .array(let item) = expected { .set(item) } else { .set(.unknown) }
                         default: hint = .set(.unknown)
@@ -1934,12 +1918,36 @@ package struct CompiledTypeChecker: Sendable {
                     let item = try element(domain)
                     bindings[id] = item
                     if retainElement { results.append(item) }
+                case .refineDomainKey(let expected):
+                    if case .set(let element) = expected, case .dictionary(let key, let value)? = results.last,
+                       let operand = ancestors.last?.children[0] {
+                        let context = try projectionStorageType(key, expected: element)
+                        if context != key {
+                            results.removeLast()
+                            pending.append(contentsOf: [.retainOperand(0), .check(operand, expected: .dictionary(context, value))])
+                        }
+                    }
                 case .finishUnaryCollection(let expected):
                     guard let source = results.popLast(), let expression = ancestors.last else {
                         throw CompiledValueType.diagnostic("checking", "missing checked collection operand")
                     }
                     let result: CompiledValueType
                     switch expression.operation {
+                    case .domain:
+                        switch source {
+                        case .dictionary(let key, _): result = .set(key)
+                        case .array, .tuple: result = .set(.int)
+                        case .record, .nominalRecord: result = .set(.string)
+                        case _ where source.hasRecordDomain:
+                            result = .set(.string)
+                        case .unknown: result = .set(.unknown)
+                        default: throw CompiledValueType.diagnostic("domain", "unsupported domain shape")
+                        }
+                    case .sequenceFromFunction:
+                        guard case .dictionary(.int, let value) = source else {
+                            throw CompiledValueType.diagnostic("sequence", "expected integer-indexed function")
+                        }
+                        result = .array(value)
                     case .cardinality: result = .int
                     case .powerSet: result = .set(source)
                     case .sequenceSet: result = .set(.array(try element(source)))
@@ -2624,13 +2632,6 @@ package struct CompiledTypeChecker: Sendable {
             let predicate = expression.children[1]
 
             return try inferSequenceSelection(sequence, binder: id, predicate: predicate, expected: expected)
-        case .sequenceFromFunction:
-            let element: CompiledValueType = if case .array(let item) = expected { item } else { .unknown }
-            let source = try checkOperand(expression.children[0], expected: .dictionary(.int, element))
-            guard case .dictionary(.int, let value) = source.resultType else {
-                throw CompiledValueType.diagnostic("sequence", "expected integer-indexed function")
-            }
-            return try checkedType(.array(value), expected: expected, children: [source])
         case .setSum:
             let function = expression.children[0]
             let domain = expression.children[1]
@@ -2645,10 +2646,6 @@ package struct CompiledTypeChecker: Sendable {
             let sequence = expression.children[2]
 
             return try inferFold(parameters: parameters, body: body, initial: initial, sequence: sequence, expected: expected)
-        case .domain:
-            let function = expression.children[0]
-
-            return try inferDomain(function, expected: expected)
         default: throw CompiledValueType.diagnostic("expression", "expression is outside the native machine subset: \(expression.diagnosticName)")
         }
         return try checkedType(result, expected: expected)

@@ -688,16 +688,16 @@ struct CompiledTLARenderer {
 
     private func expressionChoiceFailure(_ value: CompiledExpression) throws -> String? {
         if let sites = try orderedFallibleSites(value) {
-            var preceding: [String] = []
-            var failures: [String] = []
-            for site in sites {
+            // On the first failed guard the choice verdict is known; later guards stay unevaluated.
+            var result: String?
+            for site in sites.reversed() {
                 if case .choice(let guard_) = site {
-                    failures.append(preceded("~(\(guard_))", by: preceding))
+                    result = result.map { "(IF \(guard_) THEN \($0) ELSE TRUE)" } ?? "~(\(guard_))"
+                } else if let later = result {
+                    result = "(IF \(site.guard_) THEN \(later) ELSE FALSE)"
                 }
-                preceding.append(site.guard_)
             }
-            if failures.isEmpty { return nil }
-            return failures.count == 1 ? failures[0] : "(\(failures.joined(separator: " \\/ ")))"
+            return result
         }
         guard let defined = try choiceDefined(value) else { return nil }
         return "~(\(defined))"
@@ -1205,46 +1205,49 @@ struct CompiledTLARenderer {
     }
 
     func expressionEvaluationFailures(
-        _ value: CompiledExpression, stateNames: [VariableID: String] = [:]
+        _ value: CompiledExpression, stateNames: [VariableID: String] = [:],
+        sharePrefix: ((String) -> String)? = nil
     ) throws -> [RenderedEvaluationFailure] {
+        let sites = try orderedFallibleSites(value, stateNames: stateNames)
+            ?? arithmeticSites(value, stateNames: stateNames).map { .arithmetic(operation: $0.operation, guard_: $0.guard_, operands: $0.operands) }
+        guard let lastFailure = sites.lastIndex(where: { site in
+            if case .choice = site { return false }
+            return true
+        }) else { return [] }
         var failures: [RenderedEvaluationFailure] = []
-        if let sites = try orderedFallibleSites(value, stateNames: stateNames) {
-            var preceding: [String] = []
-            for site in sites {
-                switch site {
-                case .choice: break
-                case .noMatchingCase(let guard_):
-                    failures.append(.init(predicate: preceded("~(\(guard_))", by: preceding),
-                        operands: nil, kind: .noMatchingCase))
-                case .arithmetic(let operation, let guard_, let operands):
-                    failures.append(.init(predicate: preceded("~(\(guard_))", by: preceding),
-                        operands: operands, kind: .overflow(operation)))
-                case .divisionByZero(let guard_, let divisor):
-                    failures.append(.init(predicate: preceded("~(\(guard_))", by: preceding),
-                        operands: divisor, kind: .divisionByZero))
-                case .negativeModuloDivisor(let guard_, let divisor):
-                    failures.append(.init(predicate: preceded("~(\(guard_))", by: preceding),
-                        operands: divisor, kind: .negativeModuloDivisor))
-                case .functionArgumentOutsideDomain(let guard_):
-                    failures.append(.init(predicate: preceded("~(\(guard_))", by: preceding),
-                        operands: nil, kind: .functionArgumentOutsideDomain))
-                case .sequenceIndexOutOfBounds(let guard_, let operands):
-                    failures.append(.init(predicate: preceded("~(\(guard_))", by: preceding),
-                        operands: operands, kind: .sequenceIndexOutOfBounds))
-                case .emptySequence(let guard_):
-                    failures.append(.init(predicate: preceded("~(\(guard_))", by: preceding),
-                        operands: nil, kind: .emptySequence))
-                }
-                preceding.append(site.guard_)
+        var preceding: [String] = []
+        for (index, site) in sites[...lastFailure].enumerated() {
+            func reached(_ guard_: String) -> String { preceded("~(\(guard_))", by: preceding) }
+            switch site {
+            case .choice: break
+            case .noMatchingCase(let guard_):
+                failures.append(.init(predicate: reached(guard_),
+                    operands: nil, kind: .noMatchingCase))
+            case .arithmetic(let operation, let guard_, let operands):
+                failures.append(.init(predicate: reached(guard_),
+                    operands: operands, kind: .overflow(operation)))
+            case .divisionByZero(let guard_, let divisor):
+                failures.append(.init(predicate: reached(guard_),
+                    operands: divisor, kind: .divisionByZero))
+            case .negativeModuloDivisor(let guard_, let divisor):
+                failures.append(.init(predicate: reached(guard_),
+                    operands: divisor, kind: .negativeModuloDivisor))
+            case .functionArgumentOutsideDomain(let guard_):
+                failures.append(.init(predicate: reached(guard_),
+                    operands: nil, kind: .functionArgumentOutsideDomain))
+            case .sequenceIndexOutOfBounds(let guard_, let operands):
+                failures.append(.init(predicate: reached(guard_),
+                    operands: operands, kind: .sequenceIndexOutOfBounds))
+            case .emptySequence(let guard_):
+                failures.append(.init(predicate: reached(guard_),
+                    operands: nil, kind: .emptySequence))
             }
-        } else {
-            var precedingGuards: [String] = []
-            for site in try arithmeticSites(value, stateNames: stateNames) {
-                let failure = "~(\(site.guard_))"
-                let predicate = preceded(failure, by: precedingGuards)
-                failures.append(.init(predicate: predicate, operands: site.operands,
-                    kind: .overflow(site.operation)))
-                precedingGuards.append(site.guard_)
+            if index < lastFailure {
+                if lastFailure >= 2, let sharePrefix {
+                    preceding = [sharePrefix(preceded(site.guard_, by: preceding))]
+                } else {
+                    preceding.append(site.guard_)
+                }
             }
         }
         return failures

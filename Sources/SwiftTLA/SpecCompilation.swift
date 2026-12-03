@@ -3558,7 +3558,20 @@ private extension CompiledModuleMetadata {
                 prefixNames[prior.variable] = binder
             }
             var occurrences: [String: Int] = [:]
-            let failures = try renderer.expressionEvaluationFailures(expression, stateNames: prefixNames)
+            let arguments = prefix.compactMap { prefixNames[$0.variable] }.joined(separator: ", ")
+            let parameters = arguments.isEmpty ? "" : "(\(arguments))"
+            var reachedPrefixes: [(call: String, declaration: String)] = []
+            let failures = try renderer.expressionEvaluationFailures(expression, stateNames: prefixNames) { condition in
+                var name = "__SwiftTLA\(namePrefix)Reached\(indexSuffix)_\(reachedPrefixes.count)"
+                while occupied.contains(name) { name += "_" }
+                occupied.insert(name)
+                let call = name + parameters
+                let definition = "\(call) == \(condition)"
+                reachedPrefixes.append((call, definition))
+                lines.append(definition)
+                initialFailureDeclarations.append(definition)
+                return call
+            }
             if failures.isEmpty {
                 switch site?.initialization {
                 case .none, .some(.memberOf(_)): occupied = occupiedBeforePrefix
@@ -3695,7 +3708,7 @@ private extension CompiledModuleMetadata {
                 emitted.append((failure, relation, operandsName, selection, operationDeclaration, record))
             }
             try StraightLineRenderedActionCheck.verifyInitialAdditionFailures(expression,
-                after: prefix, names: prefixNames, emitted: emitted,
+                after: prefix, names: prefixNames, emitted: emitted, reachedPrefixes: reachedPrefixes,
                 siteOrdinal: siteOrdinal,
                 eventSets: requiredInitialFailures.events ? emittedEventSets : nil, layout: layout,
                 binders: renderer.bindings.binders)

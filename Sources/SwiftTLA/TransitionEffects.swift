@@ -16,9 +16,23 @@ public enum TransitionEffectError: Error, Sendable {
 public struct TransitionEffectObservation: Hashable, Sendable {
     public enum Argument: Hashable, Sendable {
         case integer(Int), string(String), boolean(Bool)
+
+        public init(tag: Int, integer: Int, string: String, boolean: Bool) throws {
+            switch tag {
+            case 0 where string.isEmpty && !boolean: self = .integer(integer)
+            case 1 where integer == 0 && !boolean: self = .string(string)
+            case 2 where integer == 0 && string.isEmpty: self = .boolean(boolean)
+            default: throw TransitionEffectError.invalidRequest
+            }
+        }
     }
     public let signature: String
     public let arguments: [Argument]
+
+    public init(signature: String, arguments: [Argument]) {
+        self.signature = signature
+        self.arguments = arguments
+    }
 
     public init(formalValue: TLAValue) throws {
         guard case .tuple(let fields) = formalValue, fields.count == 2,
@@ -30,12 +44,7 @@ public struct TransitionEffectObservation: Hashable, Sendable {
                   case .int(let tag) = lanes[0], case .int(let integer) = lanes[1],
                   case .string(let string) = lanes[2], case .bool(let boolean) = lanes[3]
             else { throw TransitionEffectError.invalidRequest }
-            switch tag {
-            case 0 where string.isEmpty && !boolean: return .integer(integer)
-            case 1 where integer == 0 && !boolean: return .string(string)
-            case 2 where integer == 0 && string.isEmpty: return .boolean(boolean)
-            default: throw TransitionEffectError.invalidRequest
-            }
+            return try Argument(tag: tag, integer: integer, string: string, boolean: boolean)
         }
     }
 }

@@ -2378,9 +2378,16 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                byName[core[nextCall + 1]] != nil {
                 let first = core[1]
                 let next = core[nextCall + 1]
-                if sameWords(core, "try \(first)(\(argument)updates, { candidate in try \(next)(\(argument)candidate, emit) })") {
-                    pending.append((next, scope))
-                    pending.append((first, scope))
+                func captures(for child: String) -> [Binding] {
+                    byName[child]?.signature.parameterClause.parameters.count == 2 ? [] : scope
+                }
+                let left = captures(for: first)
+                let right = captures(for: next)
+                let leftArguments = left.map { "\($0.local), " }.joined()
+                let rightArguments = right.map { "\($0.local), " }.joined()
+                if sameWords(core, "try \(first)(\(leftArguments)updates, { candidate in try \(next)(\(rightArguments)candidate, emit) })") {
+                    pending.append((next, right))
+                    pending.append((first, left))
                     continue parts
                 }
             }

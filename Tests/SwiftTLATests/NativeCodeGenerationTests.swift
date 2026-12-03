@@ -49,7 +49,10 @@ struct NativeCodeGenerationTests {
         let emitter = NativeSwiftEmitter(
             model: try MacroCompilation(typeName: "FiniteOrdering", program: program), sharedTypes: declarations)
         let generated = try emitter.ordering(.oneOf(first, second))
-        #expect(generated.components(separatedBy: "case ").count - 1 <= 8 * 32)
+        let helpers = try emitter.sharedHelperDeclarations().map(\.description).joined(separator: "\n")
+        _ = try emitter.ordering(.oneOf(first, second))
+        #expect(try emitter.sharedHelperDeclarations().map(\.description).joined(separator: "\n") == helpers)
+        #expect((helpers + generated).components(separatedBy: "case ").count - 1 <= 8 * 32)
         for (extra, expectedNative) in [
             ("", true),
             ("\nlet unexpectedFormalValue: SwiftTLA.TLAValue = .int(0)", false),
@@ -60,7 +63,7 @@ struct NativeCodeGenerationTests {
                 #expect(candidate != generated)
                 #expect(candidate.components(separatedBy: "unexpectedFormalValue").count == 2)
             }
-            let syntax = Parser.parse(source: "let order = \(candidate)")
+            let syntax = Parser.parse(source: "struct Expansion {\n\(helpers)\nstatic let order = \(candidate)\n}")
             #expect(!syntax.hasError)
             let tokens = Array(syntax.tokens(viewMode: .sourceAccurate))
             let nativeOnly = tokens.enumerated().allSatisfy { index, token in
@@ -811,7 +814,7 @@ struct NativeCodeGenerationTests {
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(emitter.functionPlans.count == 2)
         #expect(emitter.functionPlans[temporalFunction] != nil)
-        #expect(generated.contains("func _operator\(temporalFunction.ordinal)("))
+        #expect(generated.components(separatedBy: "func _nativeOperatorBody\(temporalFunction.ordinal)(").count == 2)
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
     }
 
@@ -877,7 +880,8 @@ struct NativeCodeGenerationTests {
         #expect(program.enums.cases["Priority"]?.map(\.name) == ["low", "high"])
         #expect(program.enums.domains["Priority"] == [.integer(1), .integer(10)])
         #expect(try emitter.literal(.integer(10), as: .named("Priority")) == "Priority.`high`")
-        let ordering = try emitter.ordering(.named("Priority"))
+        _ = try emitter.ordering(.named("Priority"))
+        let ordering = try emitter.sharedHelperDeclarations().map(\.description).joined(separator: "\n")
         #expect(ordering.contains("case .`low`: return 0"))
         #expect(ordering.contains("case .`high`: return 1"))
     }

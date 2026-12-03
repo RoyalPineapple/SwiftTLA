@@ -1301,7 +1301,8 @@ package enum InitialFailureEvidence {
               (selected + aggregate + events + failures).allSatisfy(isIdentifier) else {
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput
         }
-        let failureDefs = failures.joined(separator: ", ")
+        let reached = definitions.filter { $0.hasPrefix("__SwiftTLAInitialReached") }
+        let failureDefs = (failures + reached).joined(separator: ", ")
         let certificateRows = sourceCertificateProofs
         let certificateSteps = (1...sourceInitializerCount).map { "<1>\($0)" }.joined(separator: ", ")
         let bindings = try before.map { binding in

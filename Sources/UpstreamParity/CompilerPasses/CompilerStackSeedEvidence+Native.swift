@@ -325,9 +325,16 @@ func decodeGeneratedTraversalSeedOutput(_ declarations: [DeclSyntax]) throws -> 
            let lastTry = core.lastIndex(of: "try"), lastTry > 0, lastTry + 1 < core.count,
            parts[core[lastTry + 1]] != nil {
             let first = core[1], second = core[lastTry + 1]
-            if matches(core, "try \(first)(\(arguments)updates, { candidate in try \(second)(\(arguments)candidate, emit) })") {
-                pending.append((second, scope))
-                pending.append((first, scope))
+            func captures(for child: String) -> [Binding] {
+                parts[child]?.signature.parameterClause.parameters.count == 2 ? [] : scope
+            }
+            let left = captures(for: first)
+            let right = captures(for: second)
+            let leftArguments = left.map { "\($0.name), " }.joined()
+            let rightArguments = right.map { "\($0.name), " }.joined()
+            if matches(core, "try \(first)(\(leftArguments)updates, { candidate in try \(second)(\(rightArguments)candidate, emit) })") {
+                pending.append((second, right))
+                pending.append((first, left))
                 continue
             }
         }
