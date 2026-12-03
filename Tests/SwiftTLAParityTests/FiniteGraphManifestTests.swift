@@ -13,11 +13,29 @@ struct FiniteGraphManifestTests {
     #expect(missing.isEmpty, "Missing native cases: \(missing.sorted())")
   }
 
+  @Test("registered scenario IDs are unique and retain their authored bindings")
+  func registeredScenarioIdentities() throws {
+    let scenarios = try modelValidationScenarios()
+    let ids = Set(scenarios.map(\.id))
+    #expect(ids.count == scenarios.count)
+    for (id, name) in [
+      ("ewd840-0", "EWD840"),
+      ("ewd840-ap", "APEWD840"),
+      ("ewd840-json-0", "EWD840_json"),
+      ("sync-termination-detection-ap", "APSyncTerminationDetection")
+    ] {
+      #expect(scenarios.first { $0.id == id }?.scenario.name == name)
+    }
+    #expect(ids.isDisjoint(with: ["ewd840-1", "ewd840-2", "sync-termination-detection-1"]))
+    #expect(ids.isSuperset(of: [
+      "diagnostic-nonempty-subset-selection-twomembers",
+      "diagnostic-nonempty-subset-selection-threemembers"
+    ]))
+  }
+
   @Test("reference cases reject unknown comparison modes")
   func rejectsUnknownComparisonMode() throws {
-    let source = try Data(contentsOf: URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-      .appendingPathComponent("Verification/FiniteGraph/cases.json"))
+    let source = try Data(contentsOf: projectURL("Verification/FiniteGraph/cases.json"))
     let text = String(decoding: source, as: UTF8.self)
       .replacingOccurrences(of: "\"decisive-counterexample\"", with: "\"partial-graph\"")
     #expect(throws: DecodingError.self) {
@@ -36,12 +54,7 @@ struct FiniteGraphManifestTests {
   @Test("reference cases reject unregistered and fixture-only models",
     arguments: ["not-registered", "counter", "selected-checks", "queens-four", "n-queens-four"])
   func rejectsNonUpstreamSourceModel(sourceModel: String) throws {
-    let path = URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-      .appendingPathComponent("Verification/FiniteGraph/cases.json")
-    let source = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: path)) as? [String: Any])
-    let cases = try #require(source["cases"] as? [[String: Any]])
-    var declaration = try #require(cases.first { $0["sourceModel"] as? String == "hour-clock" })
+    var declaration = try caseDictionary(id: "hour-clock")
     declaration["sourceModel"] = sourceModel
     #expect(throws: DecodingError.self) {
       try JSONDecoder().decode(FiniteGraphManifest.Case.self,
@@ -94,21 +107,14 @@ struct FiniteGraphManifestTests {
   }
 
   private func caseDictionary(id: String) throws -> [String: Any] {
-    let path = URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-      .appendingPathComponent("Verification/FiniteGraph/cases.json")
+    let path = projectURL("Verification/FiniteGraph/cases.json")
     let source = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: path)) as? [String: Any])
     let cases = try #require(source["cases"] as? [[String: Any]])
     return try #require(cases.first { $0["id"] as? String == id })
   }
 
   private func decodeCases(ids: [String?]) throws -> FiniteGraphManifest {
-    let path = URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-      .appendingPathComponent("Verification/FiniteGraph/cases.json")
-    let source = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: path)) as? [String: Any])
-    let cases = try #require(source["cases"] as? [[String: Any]])
-    let original = try #require(cases.first { $0["sourceModel"] as? String == "hour-clock" })
+    let original = try caseDictionary(id: "hour-clock")
     let variants = ids.enumerated().map { index, id in
       var variant = original
       variant["id"] = id

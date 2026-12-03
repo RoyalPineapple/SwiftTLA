@@ -2,24 +2,19 @@
 import Testing
 
 func compiledActionProjections(
-  _ body: ActionExpr,
-  from values: [(String, TLAValue)],
-  variables: [String]
+  _ body: ActionExpr, from values: [(String, TLAValue)]
 ) throws -> [TLAStateProjection] {
   let spec = TLASpec(
     name: "ActionFixture",
-    variables: variables.map { NamedVar(name: $0, initial: .int(0)) },
+    variables: values.map { NamedVar(name: $0.0, initial: $0.1) },
     actions: [NamedAction(name: "step", body: body)],
     invariants: []
   )
   let compilation = try spec.compile()
-  let compiledValues = try variables.map { variable in
-    CompiledValue(formal: try #require(values.first { $0.0 == variable }?.1))
-  }
-  let state = try CompiledState(values: compiledValues, layout: compilation.layout, identity: compilation.identity)
-  let action = try #require(compilation.semantics.behavior.actions.first)
-  return try CompiledRuntime(compilation: compilation)
-    .successors(for: action.id, from: state)
+  let runtime = CompiledRuntime(compilation: compilation)
+  let state = try #require(try runtime.initialStates().first)
+  let action = try #require(compilation.layout.testActionID(named: "step"))
+  return try runtime.successors(for: action, from: state)
     .map { try $0.state.projection(using: compilation.layout) }
 }
 

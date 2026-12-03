@@ -53,14 +53,12 @@ import UpstreamParity
     let action = ActionExpr.existsAction("first", .setLiteral([.int(1), .int(2)]),
       .existsAction("second", .setLiteral([.int(10), .int(20)]),
         .and(.assign(.named("x"), .variable("first")), .assign(.named("y"), .variable("second")))))
-    let (compilation, states) = try compiledSuccessors(
-      for: action,
-      from: [("x", .int(0)), ("y", .int(0))]
-    )
+    let states = try compiledActionProjections(action, from: [("x", .int(0)), ("y", .int(0))])
+    let expected = try [
+      projection([("x", .int(1)), ("y", .int(10))]), projection([("x", .int(1)), ("y", .int(20))]),
+      projection([("x", .int(2)), ("y", .int(10))]), projection([("x", .int(2)), ("y", .int(20))])
+    ]
     #expect(states.count == 4)
-    let pairs = try Set(states.map {
-      "\(try compiledStateValue(named: "x", in: $0, compilation: compilation))-\(try compiledStateValue(named: "y", in: $0, compilation: compilation))"
-    })
-    #expect(pairs == Set(["1-10", "1-20", "2-10", "2-20"]))
+    #expect(Set(states) == Set(expected))
   }
 }

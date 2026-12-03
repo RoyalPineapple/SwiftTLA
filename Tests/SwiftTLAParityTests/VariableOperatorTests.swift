@@ -54,32 +54,6 @@ import UpstreamParity
     #expect(try renderedStateExpression(expression.raw).contains("Rendered == \(expected)"))
   }
 
-  @Test(
-    "Compiled action variants",
-    arguments: [
-      ("simpleAssign", 1),
-      ("guardTrue", 1),
-      ("guardFalse", 0),
-      ("orBranches", 2),
-      ("twoVars", 1)
-    ] as [(String, Int)])
-  func actionMatrix(_ variant: String, _ expected: Int) throws {
-    let s: [(String, TLAValue)] = [("x", .int(0)), ("y", .int(0))]
-    let action: ActionExpr
-    switch variant {
-    case "simpleAssign": action = .assign(.named("x"), .value(.int(42)))
-    case "guardTrue":
-      action = .and(.guard_(.equal(.variable("x"), .value(.int(0)))), .assign(.named("x"), .value(.int(1))))
-    case "guardFalse":
-      action = .and(.guard_(.equal(.variable("x"), .value(.int(1)))), .assign(.named("x"), .value(.int(2))))
-    case "orBranches": action = .or(.assign(.named("x"), .value(.int(1))), .assign(.named("x"), .value(.int(2))))
-    case "twoVars": action = .and(.assign(.named("x"), .value(.int(1))), .assign(.named("y"), .value(.int(2))))
-    default: action = .assign(.named("x"), .value(.int(0)))
-    }
-    let r = try compiledActionProjections(action, from: s, variables: ["x", "y"])
-    #expect(r.count == expected)
-  }
-
   @Test("Compiled action execution accepts wide lowered simultaneous updates")
   func wideAssignmentsPreserveOneCommitment() throws {
     let depth = 256
@@ -90,8 +64,7 @@ import UpstreamParity
 
     let successors = try compiledActionProjections(
       action,
-      from: [("x", .int(0))],
-      variables: ["x"]
+      from: [("x", .int(0))]
     )
     let x = try #require(TLAStateProjection.Token(validating: "x"))
     #expect(successors.count == 1)

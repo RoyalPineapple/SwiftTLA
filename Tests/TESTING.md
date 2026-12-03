@@ -27,6 +27,10 @@ For independent proof selections on the same retained packet, list each addition
 range after `--also` in one `proof-step` command. Two workers take ranges in order
 as they become free. Run a parent after its required child proofs pass.
 
+Keep a small model used by one suite private in that suite’s file. Put shared
+fixtures in a separate file. Keep a standalone source fixture when a parser,
+compiler, or proof check reads that file as an input.
+
 During the corpus migration, build the validation CLI once per batch:
 
 ```sh
