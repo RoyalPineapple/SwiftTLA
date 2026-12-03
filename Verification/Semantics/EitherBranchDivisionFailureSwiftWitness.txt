@@ -31,19 +31,19 @@ do {
 }
   func _actionPart3(_ ___atomic_0_0: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
-    try _actionPart5(___atomic_0_0, updates, { candidate in try _actionPart4(___atomic_0_0, candidate, emit) })
+    try _actionPart5(___atomic_0_0, updates, { candidate in try _actionPart4(candidate, emit) })
   } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
     failures.append(failure)
 }
 }
   func _actionPart5(_ ___atomic_0_0: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
-    try _actionPart7(___atomic_0_0, updates, { candidate in try _actionPart6(___atomic_0_0, candidate, emit) })
+    try _actionPart7(updates, { candidate in try _actionPart6(___atomic_0_0, candidate, emit) })
   } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
     failures.append(failure)
 }
 }
-  func _actionPart7(_ ___atomic_0_0: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
+  func _actionPart7(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
     try emit(updates)
   } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
@@ -57,7 +57,7 @@ do {
     failures.append(failure)
 }
 }
-  func _actionPart4(_ ___atomic_0_0: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
+  func _actionPart4(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
     if let merged = updates.merging(_Updates(_value_divisor_0: state.state.divisor)) { try emit(merged) }
   } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
@@ -74,19 +74,19 @@ do {
 }
   func _actionPart8(_ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
-    try _actionPart10(___atomic_1_1, updates, { candidate in try _actionPart9(___atomic_1_1, candidate, emit) })
+    try _actionPart10(___atomic_1_1, updates, { candidate in try _actionPart9(candidate, emit) })
   } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
     failures.append(failure)
 }
 }
   func _actionPart10(_ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
-    try _actionPart12(___atomic_1_1, updates, { candidate in try _actionPart11(___atomic_1_1, candidate, emit) })
+    try _actionPart12(updates, { candidate in try _actionPart11(___atomic_1_1, candidate, emit) })
   } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
     failures.append(failure)
 }
 }
-  func _actionPart12(_ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
+  func _actionPart12(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
     try emit(updates)
   } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
@@ -100,7 +100,7 @@ do {
     failures.append(failure)
 }
 }
-  func _actionPart9(_ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
+  func _actionPart9(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
     if let merged = updates.merging(_Updates(_value_divisor_0: state.state.divisor)) { try emit(merged) }
   } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {

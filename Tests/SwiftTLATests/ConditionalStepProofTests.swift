@@ -34,9 +34,11 @@ struct ConditionalStepProofTests {
             .map(\.text).filter { !$0.isEmpty }
         #expect(actual == expected)
 
+        let selector = "visitConditional({ ___atomic_0_0 },"
+        try #require(update.description.components(separatedBy: selector).count == 2)
         let invertedGuard = update.description.replacingOccurrences(
-            of: "guard ___atomic_0_0 else", with: "guard (!___atomic_0_0) else")
-        #expect(invertedGuard != update.description)
+            of: selector, with: "visitConditional({ !___atomic_0_0 },")
+        try #require(invertedGuard != update.description)
         let mutant = Array(Parser.parse(source: invertedGuard).tokens(viewMode: .sourceAccurate))
             .map(\.text).filter { !$0.isEmpty }
         #expect(mutant != expected)

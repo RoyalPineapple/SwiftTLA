@@ -5,7 +5,7 @@ VARIABLES pc, chooseFirst, value
 
 vars == <<pc, chooseFirst, value>>
 
-choose == (((pc = "choose")) = TRUE /\ ((LET __atomic_0 == (~chooseFirst) IN ((__atomic_0) = TRUE /\ (LET __atomic_1 == 1 IN ((TRUE /\ chooseFirst' = __atomic_0) /\ (value' = __atomic_1 /\ pc' = "Done"))))) \/ (LET __atomic_0 == (~chooseFirst) IN (((~__atomic_0)) = TRUE /\ (LET __atomic_2 == 2 IN ((TRUE /\ chooseFirst' = __atomic_0) /\ (value' = __atomic_2 /\ pc' = "Done")))))))
+choose == (((pc = "choose")) = TRUE /\ (LET __atomic_0 == (~chooseFirst) IN (IF __atomic_0 THEN ((LET __atomic_1 == 1 IN ((TRUE /\ chooseFirst' = __atomic_0) /\ (value' = __atomic_1 /\ pc' = "Done")))) ELSE ((LET __atomic_2 == 2 IN ((TRUE /\ chooseFirst' = __atomic_0) /\ (value' = __atomic_2 /\ pc' = "Done")))))))
 Terminating == (((((pc = "Done")) = TRUE /\ UNCHANGED pc) /\ (UNCHANGED chooseFirst /\ UNCHANGED value)) /\ UNCHANGED pc)
 
 Init ==
