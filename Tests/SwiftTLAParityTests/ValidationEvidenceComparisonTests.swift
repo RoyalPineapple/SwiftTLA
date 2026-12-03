@@ -1,4 +1,4 @@
-import CryptoKit
+import Crypto
 import Foundation
 import Testing
 import SwiftTLA
@@ -247,7 +247,7 @@ struct ValidationEvidenceComparisonTests {
         bytes[key.lowerBound + 17] = 0xff
         let footer = bytes.count - (1 + 8 * 8 + 1 + 32)
         bytes.replaceSubrange((bytes.count - 32)..<bytes.count,
-            with: Data(CryptoKit.SHA256.hash(data: bytes[..<footer])))
+            with: Data(Crypto.SHA256.hash(data: bytes[..<footer])))
         try writeGzip(bytes, to: url)
         #expect(throws: ValidationEvidenceComparisonError.self) { _ = try compare(root) }
     }
@@ -801,7 +801,7 @@ struct ValidationEvidenceComparisonTests {
             append(UInt32(0), to: &body)
             append(target, to: &body)
         }
-        let digest = Data(CryptoKit.SHA256.hash(data: body))
+        let digest = Data(Crypto.SHA256.hash(data: body))
         body.append(255)
         for count in [stateCount, 1, edgeCount + (reverseEdge ? 1 : 0) + (stateCount > 2 ? 1 : 0), 0, 0, 0, 0, 0] {
             append(UInt64(count), to: &body)

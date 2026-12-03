@@ -1,4 +1,4 @@
-import CryptoKit
+import Crypto
 import Foundation
 import SwiftTLA
 
@@ -83,7 +83,7 @@ struct BinaryGraphEvidenceWriter {
     private let compressor: Process?
     private let compressedOutput: FileHandle?
     private var buffer = Data()
-    private var digest = CryptoKit.SHA256()
+    private var digest = Crypto.SHA256()
     private(set) var states = 0
     private(set) var initials = 0
     private(set) var edges = 0
@@ -328,7 +328,7 @@ struct BinaryGraphEvidenceReader {
     private let fileSize: UInt64?
     private let digestPrefixLength: UInt64?
     private let checksumFooterLength: UInt64?
-    private var digest = CryptoKit.SHA256()
+    private var digest = Crypto.SHA256()
     private var digestedBytes: UInt64 = 0
     private var digestTail = Data()
     private var buffer = Data()

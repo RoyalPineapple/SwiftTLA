@@ -2,6 +2,12 @@
 
 import PackageDescription
 
+#if os(Linux)
+let excludedViews = ["CounterView.swift", "READMEClockView.swift"]
+#else
+let excludedViews: [String] = []
+#endif
+
 let package = Package(
     name: "GeneratedMachineDocumentation",
     platforms: [.macOS(.v14)],
@@ -12,7 +18,8 @@ let package = Package(
             dependencies: [
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
-            ]
+            ],
+            exclude: excludedViews
         ),
         .testTarget(
             name: "GeneratedMachineDocumentationTests",

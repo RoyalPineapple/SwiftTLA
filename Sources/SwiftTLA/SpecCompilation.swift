@@ -1,5 +1,5 @@
 import Foundation
-import CryptoKit
+import Crypto
 
 func isFormalIdentifier(_ name: String) -> Bool {
     func isLetter(_ scalar: Unicode.Scalar) -> Bool {

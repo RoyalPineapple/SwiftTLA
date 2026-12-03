@@ -1,4 +1,4 @@
-import CryptoKit
+import Crypto
 import Foundation
 import SwiftTLA
 
@@ -443,6 +443,6 @@ package struct TLCJavaRuntimeIdentity: Equatable, Sendable {
 
 package enum SHA256 {
     package static func hex(_ data: Data) -> String {
-        CryptoKit.SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        Crypto.SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }

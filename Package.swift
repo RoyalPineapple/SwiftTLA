@@ -7,6 +7,8 @@ let settings: [SwiftSetting] = [
     .enableExperimentalFeature("StrictConcurrency")
 ]
 
+let crypto: Target.Dependency = .product(name: "Crypto", package: "swift-crypto")
+
 let nativeCompilerSources = [
     "MacroCompilation.swift",
     "NativeFunctionPlan.swift",
@@ -35,10 +37,11 @@ let package = Package(
         .library(name: "SwiftTLAMacros", targets: ["SwiftTLAMacros"])
     ],
     dependencies: [
-        .package(url: "https://github.com/swiftlang/swift-syntax", from: "602.0.0")
+        .package(url: "https://github.com/swiftlang/swift-syntax", from: "602.0.0"),
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "3.12.3")
     ],
     targets: [
-        .target(name: "SwiftTLA", swiftSettings: settings),
+        .target(name: "SwiftTLA", dependencies: [crypto], swiftSettings: settings),
         .target(name: "SwiftTLAMacros", dependencies: ["SwiftTLA", "SwiftTLAPlugin"], swiftSettings: settings),
         .target(name: "SwiftTLACompilerSupport", dependencies: [
             "SwiftTLA",
@@ -98,6 +101,7 @@ let package = Package(
                 "CanonicalUpstreamCorpus",
                 "SwiftTLACompilerSupport",
                 "SwiftTLANativeCompiler",
+                crypto,
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax")
             ],
@@ -113,7 +117,7 @@ let package = Package(
         // translator and TLC evidence.
         .executableTarget(
             name: "canonical-corpus-export",
-            dependencies: ["SwiftTLA", "CanonicalUpstreamCorpus"],
+            dependencies: ["SwiftTLA", "CanonicalUpstreamCorpus", crypto],
             path: "Tools/CanonicalCorpusExport"
         ),
         // Compiler semantic tests.
@@ -135,7 +139,8 @@ let package = Package(
             "UpstreamParity",
             "SwiftTLAPlugin",
             "SwiftTLANativeCompiler",
-            "SwiftTLACompilerSupport"
+            "SwiftTLACompilerSupport",
+            crypto
         ], path: "Tests/SwiftTLAParityTests", swiftSettings: settings)
     ]
 )

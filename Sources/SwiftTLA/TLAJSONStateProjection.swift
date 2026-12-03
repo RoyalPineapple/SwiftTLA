@@ -36,7 +36,13 @@ public indirect enum TLAJSONValue: Equatable, Sendable {
         }
         if let number = raw as? NSNumber {
             if CFGetTypeID(number) == CFBooleanGetTypeID() { return .boolean(number.boolValue) }
-            guard !CFNumberIsFloatType(number), let value = Int(number.stringValue) else {
+            #if canImport(Darwin)
+            let isFloatingPoint = CFNumberIsFloatType(number)
+            #else
+            let type = String(cString: number.objCType)
+            let isFloatingPoint = type == "f" || type == "d"
+            #endif
+            guard !isFloatingPoint, let value = Int(number.stringValue) else {
                 throw TLAStateProjectionDiagnostic.invalidValue(path: path)
             }
             return .integer(value)

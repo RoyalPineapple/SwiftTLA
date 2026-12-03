@@ -26,6 +26,23 @@ env:
   SWIFT_TLA_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
 
 jobs:
+  portable-spec:
+    name: Compile and run authored Swift on Ubuntu
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.proof_family || inputs.proof_family == 'none' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+      - name: Run the external assignment and overflow contract
+        working-directory: Tests/Fixtures/GeneratedMachineDocumentation
+        run: |
+          set -euo pipefail
+          swift --version
+          swift test -j 3 --filter copiesUseTheWorkingState 2>&1 | tee "$RUNNER_TEMP/portable-spec.log"
+          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/portable-spec.log"
+
   proof-family:
     name: Family diagnostic / ${{ inputs.proof_family }} / ${{ matrix.check }}
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.proof_family != '' && inputs.proof_family != 'none' }}

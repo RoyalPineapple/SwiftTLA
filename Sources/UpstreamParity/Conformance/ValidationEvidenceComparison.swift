@@ -1,4 +1,4 @@
-import CryptoKit
+import Crypto
 import Dispatch
 import Foundation
 import SwiftTLA
@@ -504,7 +504,7 @@ package enum ValidationEvidenceComparison {
                 do { try CanonicalBinaryState.validate(key) }
                 catch { throw ValidationEvidenceComparisonError.invalidEvidence("binary state key") }
                 pendingRepresentative = CanonicalBinaryState.isView(key) ? identity : nil
-                let digest = CryptoKit.SHA256.hash(data: key)
+                let digest = Crypto.SHA256.hash(data: key)
                 let bucket = digest.withUnsafeBytes { Int($0[0]) & (stateBucketCount - 1) }
                 let sortKey = digest.prefix(8).reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
                 try stateOut[bucket].append(key: key, id: localID, sortKey: sortKey)

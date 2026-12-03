@@ -1,5 +1,5 @@
 import CoreFoundation
-import CryptoKit
+import Crypto
 import Foundation
 import SwiftTLA
 
@@ -81,7 +81,7 @@ package struct TLCGraphReader: Sendable {
         var representatives: [String: TLCGraphState] = [:]
         var counts: [String: Int] = [:]
         var footer: [String: Any]?
-        var bodyHash = CryptoKit.SHA256()
+        var bodyHash = Crypto.SHA256()
         let newline = Data([10])
         var offset = data.startIndex
         var recordCount = 0
