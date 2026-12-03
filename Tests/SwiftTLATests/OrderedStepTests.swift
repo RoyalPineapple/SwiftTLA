@@ -454,7 +454,7 @@ import SwiftSyntax
         #expect(observation.reason == reason)
 
         let rendered = try OrderedOverflowModel.render()
-        let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
+        let lines = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla).split(separator: "\n")
         let laterFailure = try #require(lines.first { $0.hasPrefix("__SwiftTLAOverflowFailure0_1 ==") })
         let operands = try #require(lines.first { $0.hasPrefix("__SwiftTLAOverflowOperands0_1 ==") })
         #expect(laterFailure.contains("LET __atomic_0 == (count + 1)"))
@@ -465,41 +465,45 @@ import SwiftSyntax
             in: OrderedOverflowModel.spec.compile()))
         let action = try #require(program.behavior.actions.first)
         let output = try program.renderModule()
+        let checked = try ConfiguredInt64.checkingModuleComponents(output.renderedModuleSource)
+        let declarations = try output.evaluationFailureDeclarations.map {
+            try checked.wire?.checkingView($0) ?? $0
+        }
         let name = try #require(program.layout.actions.first?.renderedName)
         let header = "\(name) == "
-        let body = try #require(output.renderedModuleSource.split(separator: "\n")
+        let body = try #require(checked.view.split(separator: "\n")
             .first { $0.hasPrefix(header) }?.dropFirst(header.count))
         try StraightLineRenderedActionCheck.verifyDeclaration(action, named: name,
-            body: String(body), module: output.renderedModuleSource,
+            body: String(body), module: checked.view,
             layout: program.layout, binders: program.binderNames,
-            failureDeclarations: output.evaluationFailureDeclarations)
+            failureDeclarations: declarations)
         for prefix in ["__SwiftTLAOverflowFailure0 == ",
                        "__SwiftTLAOverflowFailure0_1 == ",
                        "__SwiftTLAOverflowOperands0_1 == ",
                        "__SwiftTLAAnyEvaluationFailure0 == "] {
-            let original = try #require(output.evaluationFailureDeclarations.first {
+            let original = try #require(declarations.first {
                 $0.hasPrefix(prefix)
             })
             let changed = "\(prefix)FALSE"
             #expect(throws: CompilationDiagnostic.self) {
                 try StraightLineRenderedActionCheck.verifyDeclaration(action, named: name,
                     body: String(body),
-                    module: output.renderedModuleSource.replacingOccurrences(of: original, with: changed),
+                    module: checked.view.replacingOccurrences(of: original, with: changed),
                     layout: program.layout, binders: program.binderNames,
-                    failureDeclarations: output.evaluationFailureDeclarations.map {
+                    failureDeclarations: declarations.map {
                         $0 == original ? changed : $0
                     })
             }
         }
-        let omitted = try #require(output.evaluationFailureDeclarations.first {
+        let omitted = try #require(declarations.first {
             $0.hasPrefix("__SwiftTLAOverflowFailure0_1 == ")
         })
         #expect(throws: CompilationDiagnostic.self) {
             try StraightLineRenderedActionCheck.verifyDeclaration(action, named: name,
                 body: String(body),
-                module: output.renderedModuleSource.replacingOccurrences(of: "\(omitted)\n", with: ""),
+                module: checked.view.replacingOccurrences(of: "\(omitted)\n", with: ""),
                 layout: program.layout, binders: program.binderNames,
-                failureDeclarations: output.evaluationFailureDeclarations.filter { $0 != omitted })
+                failureDeclarations: declarations.filter { $0 != omitted })
         }
     }
 
@@ -554,7 +558,7 @@ import SwiftSyntax
         }
 
         let rendered = try NestedAdditionOverflowModel.render()
-        let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
+        let definitions = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla).split(separator: "\n")
         #expect(definitions.filter { $0.hasPrefix("__SwiftTLAOverflowFailure") }.count == 2)
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAOverflowOperands0_1 ==") && $0.contains("count + 1") })
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
@@ -563,6 +567,10 @@ import SwiftSyntax
             in: NestedAdditionOverflowModel.spec.compile()))
         let action = try #require(program.behavior.actions.first)
         let output = try program.renderModule()
+        let checked = try ConfiguredInt64.checkingModuleComponents(output.renderedModuleSource)
+        let declarations = try output.evaluationFailureDeclarations.map {
+            try checked.wire?.checkingView($0) ?? $0
+        }
         let renderer = CompiledTLARenderer(moduleName: program.moduleName,
             reservedNames: [], layout: program.layout,
             bindings: .init(binders: program.binderNames), operators: .init(),
@@ -570,22 +578,22 @@ import SwiftSyntax
             enums: program.enums, parameterDomains: program.behavior.parameterDomains)
         let name = try #require(program.layout.actions.first?.renderedName)
         let header = "\(name) == "
-        let body = try #require(output.renderedModuleSource.split(separator: "\n")
+        let body = try #require(checked.view.split(separator: "\n")
             .first { $0.hasPrefix(header) }?.dropFirst(header.count))
         try StraightLineRenderedActionCheck.verifyDeclaration(action, named: name,
-            body: String(body), module: output.renderedModuleSource,
+            body: String(body), module: checked.view,
             layout: program.layout, binders: program.binderNames,
-            failureDeclarations: output.evaluationFailureDeclarations)
+            failureDeclarations: declarations)
         for prefix in ["__SwiftTLAOverflowFailure0_1 == ",
                        "__SwiftTLAAnyEvaluationFailure0 == "] {
-            let original = try #require(output.evaluationFailureDeclarations.first {
+            let original = try #require(declarations.first {
                 $0.hasPrefix(prefix)
             })
             let changed = "\(prefix)FALSE"
-            let wrongModule = output.renderedModuleSource.replacingOccurrences(of: original, with: changed)
-            let wrongDeclarations = output.evaluationFailureDeclarations.map { $0 == original ? changed : $0 }
-            #expect(wrongModule != output.renderedModuleSource)
-            #expect(wrongDeclarations != output.evaluationFailureDeclarations)
+            let wrongModule = checked.view.replacingOccurrences(of: original, with: changed)
+            let wrongDeclarations = declarations.map { $0 == original ? changed : $0 }
+            #expect(wrongModule != checked.view)
+            #expect(wrongDeclarations != declarations)
             #expect(throws: CompilationDiagnostic.self) {
                 try StraightLineRenderedActionCheck.verifyDeclaration(action, named: name,
                     body: String(body), module: wrongModule, layout: program.layout,
@@ -593,18 +601,18 @@ import SwiftSyntax
             }
         }
         try StraightLineRenderedActionCheck.verifyEvaluationSelection(program.behavior,
-            module: output.renderedModuleSource,
-            failureDeclarations: output.evaluationFailureDeclarations,
+            module: checked.view,
+            failureDeclarations: declarations,
             evaluationInvariant: "__SwiftTLAEvaluationOK",
             configuration: output.configuration, renderer: renderer)
-        let selection = try #require(output.evaluationFailureDeclarations.first {
+        let selection = try #require(declarations.first {
             $0.hasPrefix("__SwiftTLAEvaluationOK == ")
         })
         let omittedFailure = "__SwiftTLAEvaluationOK == TRUE"
         #expect(throws: CompilationDiagnostic.self) {
             try StraightLineRenderedActionCheck.verifyEvaluationSelection(program.behavior,
-                module: output.renderedModuleSource.replacingOccurrences(of: selection, with: omittedFailure),
-                failureDeclarations: output.evaluationFailureDeclarations.map {
+                module: checked.view.replacingOccurrences(of: selection, with: omittedFailure),
+                failureDeclarations: declarations.map {
                     $0 == selection ? omittedFailure : $0
                 },
                 evaluationInvariant: "__SwiftTLAEvaluationOK",
