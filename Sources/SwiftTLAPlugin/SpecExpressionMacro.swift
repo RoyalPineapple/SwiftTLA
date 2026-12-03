@@ -26,7 +26,9 @@ public struct SpecExpressionMacro: ExpressionMacro {
         }
 
         let name: StringLiteralExprSyntax
-        let effects = node.arguments.first(where: { $0.label?.text == "effects" })
+        let effectArguments = node.arguments.filter { $0.label?.text == "effects" }
+        guard effectArguments.count <= 1 else { throw ModelMacroError.multipleEffectDeclarations }
+        let effects = effectArguments.first
         if effects == nil, let argument = node.arguments.first {
             guard node.arguments.count == 1, argument.label == nil,
                   let literal = argument.expression.as(StringLiteralExprSyntax.self) else {

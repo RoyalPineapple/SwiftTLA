@@ -2,13 +2,6 @@ import Combine
 import CoreBluetooth
 import SwiftTLA
 
-@MainActor
-private struct ScanDriver: ScanEffects {
-    let central: CBCentralManager
-    func startScanning() { central.scanForPeripherals(withServices: nil) }
-    func stopScanning() { central.stopScan() }
-}
-
 extension BluetoothModel.Action {
     public init?(managerState: CBManagerState) {
         switch managerState {
@@ -25,7 +18,7 @@ extension BluetoothModel.Action {
 
 @MainActor
 public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCentralManagerDelegate {
-    private let session: TransitionEffectSession<BluetoothModel, BluetoothModel.Action, ScanEffectsRequests>
+    private let session: TransitionEffectSession<BluetoothModel, BluetoothModel.Action, ScanEffectRequests>
     private let radioUpdates = CurrentValueSubject<Void, Never>(())
     @Published public private(set) var devices: [Device] = []
     @Published public private(set) var diagnostic: String?
@@ -34,7 +27,14 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
     private init(machine: BluetoothModel) {
         let manager = CBCentralManager(delegate: nil, queue: .main)
         central = manager
-        session = machine.live { _ in ScanDriver(central: manager) }
+        session = machine.connect { _ in
+            { effect in
+                switch effect {
+                case .startScanning: manager.scanForPeripherals(withServices: nil)
+                case .stopScanning: manager.stopScan()
+                }
+            }
+        }
         super.init()
         manager.delegate = self
     }

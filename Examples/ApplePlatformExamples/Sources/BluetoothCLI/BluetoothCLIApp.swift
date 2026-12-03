@@ -10,13 +10,13 @@ struct BluetoothCLI {
             var central = try BluetoothModel.makeMachine()
             for action: BluetoothModel.Action in [.poweredOn, .startScan, .stopScan] {
                 try central.send(action)
-                let requests = try central.requestedEffects().map { String(describing: $0) }
+                let requests = try central.describeEffects(arrivingAt: central.snapshot)
                 print("\(action) → \(central.state.phase.rawValue)" + (requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")))
             }
             var device = try PeripheralModel.makeMachine()
             for action: PeripheralModel.Action in [.connect, .connected, .beginDiscovery, .finishDiscovery, .disconnect] {
                 try device.send(action)
-                let requests = try device.requestedEffects().map { String(describing: $0) }
+                let requests = try device.describeEffects(arrivingAt: device.snapshot)
                 print("\(action) → \(device.state.phase.rawValue)" + (requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")))
             }
             return

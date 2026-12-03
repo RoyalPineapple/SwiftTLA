@@ -1,12 +1,11 @@
 import Observation
 
-/// The typed namespace generated for a protocol marked with @TLAEffects.
+/// The builder namespace for one protocol or enum declared with @TLAEffects.
 public protocol TransitionEffects: Sendable {
     init()
-    associatedtype Delegate: Sendable
-    associatedtype Request: Hashable, Sendable
-    static func decode(_ request: TransitionEffectObservation) throws -> Request
-    @MainActor static func deliver(_ request: Request, to delegate: Delegate)
+    associatedtype Receiver: Sendable
+    static func describe(_ row: TransitionEffectObservation) throws -> String
+    static func prepare(_ row: TransitionEffectObservation) throws -> @MainActor @Sendable (Receiver) -> Void
 }
 
 public enum TransitionEffectError: Error, Sendable {
@@ -89,20 +88,20 @@ public struct TransitionEffectCall: Sendable {
 @MainActor
 public final class TransitionEffectSession<Machine: Sendable, Action: Sendable, Effects: TransitionEffects> {
     public private(set) var machine: Machine
-    private let perform: (inout Machine, Action) throws -> [Effects.Request]
-    private var delegate: Effects.Delegate?
+    private let perform: (inout Machine, Action) throws -> [@MainActor @Sendable (Effects.Receiver) -> Void]
+    private var receiver: Effects.Receiver?
 
-    private init(machine: Machine, performing: @escaping (inout Machine, Action) throws -> [Effects.Request]) {
+    private init(machine: Machine, performing: @escaping (inout Machine, Action) throws -> [@MainActor @Sendable (Effects.Receiver) -> Void]) {
         self.machine = machine
         perform = performing
     }
 
     public static func connect(machine: Machine,
-        performing: @escaping (inout Machine, Action) throws -> [Effects.Request],
-        delegate makeDelegate: (@escaping @Sendable (Action) async throws -> Void) -> Effects.Delegate
+        performing: @escaping (inout Machine, Action) throws -> [@MainActor @Sendable (Effects.Receiver) -> Void],
+        receiving makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> Effects.Receiver
     ) -> TransitionEffectSession {
         let session = TransitionEffectSession(machine: machine, performing: performing)
-        session.delegate = makeDelegate { [weak session] action in
+        session.receiver = makeReceiver { [weak session] action in
             guard let session else { throw CancellationError() }
             try await session.send(action)
         }
@@ -110,10 +109,10 @@ public final class TransitionEffectSession<Machine: Sendable, Action: Sendable, 
     }
 
     public func send(_ action: Action) throws {
-        guard let delegate else { throw CancellationError() }
+        guard let receiver else { throw CancellationError() }
         var candidate = machine
         let requests = try perform(&candidate, action)
         machine = candidate
-        for request in requests { Effects.deliver(request, to: delegate) }
+        for request in requests { request(receiver) }
     }
 }

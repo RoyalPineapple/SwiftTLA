@@ -3,7 +3,7 @@ import SwiftSyntax
 
 package enum ModelSpecificationSyntax {
     package enum Failure: Error {
-        case nonLiteralSpecification, dynamicModuleName
+        case nonLiteralSpecification, dynamicModuleName, multipleEffectDeclarations
     }
 
     package static func algorithmBody(_ call: FunctionCallExprSyntax) -> ClosureExprSyntax? {
@@ -67,6 +67,7 @@ package enum ModelSpecificationSyntax {
             throw Failure.nonLiteralSpecification
         }
         let arguments = macro.arguments
+        if arguments.filter({ $0.label?.text == "effects" }).count > 1 { throw Failure.multipleEffectDeclarations }
         let trailingClosure = macro.trailingClosure
         if arguments.count == 1, arguments.first?.label?.text == "effects", let defaultName, let trailingClosure,
            let metatype = arguments.first?.expression.as(MemberAccessExprSyntax.self),

@@ -4,10 +4,19 @@ import UpstreamParity
 import Testing
 
 struct TransitionEffectDeliveryTests {
-    @Test("an external effect delegate receives the committed branch and returns an event")
+    @Test("external protocol and enum receivers handle committed requests and return events")
     func deliversSelectedRequests() throws {
         let run = try runExternalConsumer("EffectDelegateConsumer")
         #expect(run.status == 0, "\(run.output)")
+    }
+
+    @Test("a spec cannot register two effect declarations or expose a protocol request enum")
+    func rejectsInvalidEffectSurfaces() throws {
+        let build = try buildExternalConsumer("InvalidEffectRegistration")
+        #expect(build.status != 0)
+        #expect(build.output.contains("'Request' is inaccessible"), "\(build.output)")
+        #expect(build.output.contains("#spec accepts at most one effects declaration"), "\(build.output)")
+        #expect(build.output.contains("has no member 'connect'"), "\(build.output)")
     }
 
     @Test("native and pinned TLC identify a wrong writer request with the same destination",

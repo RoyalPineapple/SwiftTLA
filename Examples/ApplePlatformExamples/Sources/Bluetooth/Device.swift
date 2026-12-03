@@ -23,7 +23,7 @@ public final class Device: NSObject, ObservableObject, Identifiable, @preconcurr
     init(peripheral: CBPeripheral, central: CBCentralManager) throws {
         id = peripheral.identifier
         self.peripheral = peripheral
-        session = try PeripheralModel.makeMachine().live { _ in
+        session = try PeripheralModel.makeMachine().connect { _ in
             PeripheralDriver(central: central, peripheral: peripheral)
         }
         super.init()

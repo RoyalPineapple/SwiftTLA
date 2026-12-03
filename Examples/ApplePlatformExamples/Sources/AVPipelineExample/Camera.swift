@@ -12,7 +12,7 @@ final class Camera {
         let media = try CameraMedia()
         self.media = media
         workflow = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: .max, mediaLimit: .max))
-            .live { send in CameraDriver(media: media, send: send) }
+            .connect { send in CameraDriver(media: media, send: send) }
     }
 
     var phase: CameraWorkflow.Phase { workflow.machine.state.phase }

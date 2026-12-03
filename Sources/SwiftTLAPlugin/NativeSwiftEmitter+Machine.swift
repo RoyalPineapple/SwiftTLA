@@ -268,27 +268,23 @@ extension NativeSwiftEmitter {
             }
             let encoded = try formalValue("item", type: row)
             declarations += try nativeDeclarations("""
-            public func requestedEffects() throws -> [\(effects).Request] {
-                try Self._requestedEffects(in: _execution)
-            }
-
             public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [Swift.String] {
-                try Self._requestedEffects(in: snapshot).map { Swift.String(describing: $0) }
+                try Self._effectObservations(in: snapshot).map(\(effects).describe)
             }
 
-            private static func _requestedEffects(in snapshot: Snapshot) throws -> [\(effects).Request] {
+            private static func _effectObservations(in snapshot: Snapshot) throws -> [SwiftTLA.TransitionEffectObservation] {
                 try snapshot.\(variable(slot.id)).map { item in
-                    try \(effects).decode(SwiftTLA.TransitionEffectObservation(formalValue: \(encoded)))
+                    try SwiftTLA.TransitionEffectObservation(formalValue: \(encoded))
                 }
             }
 
-            @MainActor public func live(
-                delegate makeDelegate: (@escaping @Sendable (Action) async throws -> Void) -> \(effects).Delegate
+            @MainActor public func connect(
+                _ makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> \(effects).Receiver
             ) -> SwiftTLA.TransitionEffectSession<Self, Action, \(effects)> {
                 .connect(machine: self, performing: { machine, action in
                     try machine.send(action)
-                    return try machine.requestedEffects()
-                }, delegate: makeDelegate)
+                    return try Self._effectObservations(in: machine._execution).map(\(effects).prepare)
+                }, receiving: makeReceiver)
             }
             """)
         }

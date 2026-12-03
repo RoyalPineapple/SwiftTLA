@@ -10,35 +10,71 @@ public struct EffectsMacro: PeerMacro {
 
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
-        guard let proto = declaration.as(ProtocolDeclSyntax.self), proto.primaryAssociatedTypeClause == nil,
-              proto.genericWhereClause == nil,
-              let inherited = proto.inheritanceClause?.inheritedTypes, inherited.count == 1,
-              ["Sendable", "Swift.Sendable"].contains(inherited.first?.type.trimmedDescription ?? "") else {
-            throw InvalidRequirement("declare a protocol inheriting Sendable")
+        let name: String
+        let modifiers: DeclModifierListSyntax
+        let isProtocol: Bool
+        var operations: [(name: String, parameters: [(label: String, type: String)])] = []
+        if let proto = declaration.as(ProtocolDeclSyntax.self) {
+            guard proto.primaryAssociatedTypeClause == nil, proto.genericWhereClause == nil,
+                  let inherited = proto.inheritanceClause?.inheritedTypes, inherited.count == 1,
+                  ["Sendable", "Swift.Sendable"].contains(inherited.first?.type.trimmedDescription ?? "") else {
+                throw InvalidRequirement("declare a protocol inheriting Sendable")
+            }
+            name = proto.name.sourceIdentifierName
+            modifiers = proto.modifiers
+            isProtocol = true
+            for member in proto.memberBlock.members {
+                guard let method = member.decl.as(FunctionDeclSyntax.self),
+                      method.signature.effectSpecifiers == nil, method.modifiers.isEmpty,
+                      method.genericParameterClause == nil, method.genericWhereClause == nil,
+                      method.attributes.isEmpty,
+                      ["Void", "Swift.Void", "()"].contains(method.signature.returnClause?.type.trimmedDescription ?? "Void")
+                else { throw InvalidRequirement("expected a synchronous instance method returning Void") }
+                let parameters = try method.signature.parameterClause.parameters.map { parameter in
+                    guard parameter.ellipsis == nil, parameter.attributes.isEmpty,
+                          parameter.modifiers.isEmpty, parameter.defaultValue == nil
+                    else { throw InvalidRequirement("expected a required labeled effect argument") }
+                    return (parameter.firstName.sourceIdentifierName, parameter.type.trimmedDescription)
+                }
+                operations.append((method.name.sourceIdentifierName, parameters))
+            }
+        } else if let enumeration = declaration.as(EnumDeclSyntax.self), enumeration.genericParameterClause == nil {
+            name = enumeration.name.sourceIdentifierName
+            modifiers = enumeration.modifiers
+            isProtocol = false
+            for member in enumeration.memberBlock.members {
+                guard let group = member.decl.as(EnumCaseDeclSyntax.self) else {
+                    if member.decl.is(IfConfigDeclSyntax.self) {
+                        throw InvalidRequirement("conditional effect cases are unsupported")
+                    }
+                    continue
+                }
+                guard group.attributes.isEmpty else { throw InvalidRequirement("expected unconditional effect cases") }
+                for element in group.elements {
+                    guard element.rawValue == nil else { throw InvalidRequirement("expected an effect case without a raw value") }
+                    let parameters: [(String, String)] = try element.parameterClause?.parameters.map { parameter in
+                        guard let label = parameter.firstName, parameter.defaultValue == nil,
+                              parameter.modifiers.isEmpty else { throw InvalidRequirement("expected a required labeled effect argument") }
+                        return (label.sourceIdentifierName, parameter.type.trimmedDescription)
+                    } ?? []
+                    operations.append((element.name.sourceIdentifierName, parameters))
+                }
+            }
+        } else {
+            throw InvalidRequirement("expected a Sendable protocol or a nongeneric enum")
         }
-        let access = proto.modifiers.contains { $0.name.text == "public" } ? "public " :
-            proto.modifiers.contains { $0.name.text == "package" } ? "package " :
-            proto.modifiers.contains { ["private", "fileprivate"].contains($0.name.text) } ? "fileprivate " : ""
-        let name = proto.name.sourceIdentifierName
+        let access = modifiers.contains { $0.name.text == "public" } ? "public " :
+            modifiers.contains { $0.name.text == "package" } ? "package " :
+            modifiers.contains { ["private", "fileprivate"].contains($0.name.text) } ? "fileprivate " : ""
         var builders: [String] = [], cases: [String] = [], decoders: [String] = [], deliveries: [String] = []
         var signatures: Set<String> = []
-        for member in proto.memberBlock.members {
-            guard let method = member.decl.as(FunctionDeclSyntax.self),
-                  method.signature.effectSpecifiers == nil, method.modifiers.isEmpty,
-                  method.genericParameterClause == nil, method.genericWhereClause == nil,
-                  method.attributes.isEmpty,
-                  ["Void", "Swift.Void", "()"].contains(method.signature.returnClause?.type.trimmedDescription ?? "Void")
-            else { throw InvalidRequirement("expected a synchronous instance method returning Void") }
-            let methodName = method.name.sourceIdentifierName
+        for (methodName, parameters) in operations {
             var inputs: [String] = [], payload: [String] = [], operands: [String] = []
             var tests: [String] = [], calls: [String] = [], bindings: [String] = [], labels: [String] = []
-            for (i, parameter) in method.signature.parameterClause.parameters.enumerated() {
-                let label = parameter.firstName.sourceIdentifierName
-                let spelling = parameter.type.trimmedDescription
+            for (i, parameter) in parameters.enumerated() {
+                let (label, spelling) = parameter
                 let type = spelling.hasPrefix("Swift.") ? String(spelling.dropFirst(6)) : spelling
-                guard label != "_", parameter.ellipsis == nil, parameter.attributes.isEmpty,
-                      parameter.modifiers.isEmpty, parameter.defaultValue == nil,
-                      let tag = ["Int": "integer", "Bool": "boolean", "String": "string"][type] else {
+                guard label != "_", let tag = ["Int": "integer", "Bool": "boolean", "String": "string"][type] else {
                     throw InvalidRequirement("\(methodName) requires labeled Int, String, or Bool arguments")
                 }
                 labels.append(label)
@@ -69,24 +105,29 @@ public struct EffectsMacro: PeerMacro {
             }
             """)
         }
+        let receiver = isProtocol ? "any \(name)" : "@MainActor @Sendable (\(name)) -> Void"
+        let receiverParameter = isProtocol ? "Receiver" : "@escaping Receiver"
+        let requestType = isProtocol ? "Request" : name
+        let requestDeclaration = isProtocol ? "private enum Request: Sendable { \(cases.joined(separator: "\n")) }" : ""
+        let dispatch = isProtocol ? "switch request { \(deliveries.joined(separator: "\n")) }" : "delegate(request)"
         return [DeclSyntax(stringLiteral: """
         \(access)struct \(name)Requests: SwiftTLA.TransitionEffects {
             \(access)init() {}
-            \(access)typealias Delegate = any \(name)
-            \(access)enum Request: Hashable, Sendable {
-                \(cases.joined(separator: "\n"))
-            }
+            \(access)typealias Receiver = \(receiver)
+            \(requestDeclaration)
             \(builders.joined(separator: "\n"))
-            \(access)static func decode(_ row: SwiftTLA.TransitionEffectObservation) throws -> Request {
+            private static func decode(_ row: SwiftTLA.TransitionEffectObservation) throws -> \(requestType) {
                 switch row.signature {
                 \(decoders.joined(separator: "\n"))
                 default: throw SwiftTLA.TransitionEffectError.invalidRequest
                 }
             }
-            @MainActor \(access)static func deliver(_ request: Request, to delegate: Delegate) {
-                switch request {
-                \(deliveries.joined(separator: "\n"))
-                }
+            \(access)static func describe(_ row: SwiftTLA.TransitionEffectObservation) throws -> Swift.String {
+                Swift.String(describing: try decode(row))
+            }
+            \(access)static func prepare(_ row: SwiftTLA.TransitionEffectObservation) throws -> @MainActor @Sendable (\(receiverParameter)) -> Void {
+                let request = try decode(row)
+                return { delegate in \(dispatch) }
             }
         }
         """)]

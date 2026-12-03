@@ -30,23 +30,27 @@ final class GeneratedAppleModelTests: XCTestCase {
         ])
     }
 
+    @MainActor
     func testBluetoothGeneratedLifecycleExposesScanActions() async throws {
-        var machine = try BluetoothModel.makeMachine()
-        try machine.send(.unauthorized)
-        try machine.send(.poweredOn)
-        XCTAssertTrue(try machine.isEnabled(.startScan))
-        XCTAssertFalse(try machine.isEnabled(.stopScan))
+        var requests: [ScanEffect] = []
+        let session = try BluetoothModel.makeMachine().connect { _ in
+            { requests.append($0) }
+        }
+        try session.send(.unauthorized)
+        try session.send(.poweredOn)
+        XCTAssertTrue(try session.machine.isEnabled(.startScan))
+        XCTAssertFalse(try session.machine.isEnabled(.stopScan))
 
-        try machine.send(.startScan)
-        XCTAssertEqual(try machine.requestedEffects(), [.startScanning])
-        let scanning = machine.state
+        try session.send(.startScan)
+        XCTAssertEqual(requests, [.startScanning])
+        let scanning = session.machine.state
         XCTAssertEqual(scanning.phase, .scanning)
-        XCTAssertFalse(try machine.isEnabled(.startScan))
-        XCTAssertTrue(try machine.isEnabled(.stopScan))
+        XCTAssertFalse(try session.machine.isEnabled(.startScan))
+        XCTAssertTrue(try session.machine.isEnabled(.stopScan))
 
-        try machine.send(.stopScan)
-        XCTAssertEqual(try machine.requestedEffects(), [.stopScanning])
-        let poweredOn = machine.state
+        try session.send(.stopScan)
+        XCTAssertEqual(requests, [.startScanning, .stopScanning])
+        let poweredOn = session.machine.state
         XCTAssertEqual(poweredOn.phase, .poweredOn)
     }
 
@@ -59,14 +63,14 @@ final class GeneratedAppleModelTests: XCTestCase {
     @MainActor
     func testUnsolicitedDisconnectEntersThroughTheLiveEventSender() async throws {
         final class Radio: PeripheralEffects {
-            var commands: [PeripheralEffectsRequests.Request] = []
-            func openConnection() { commands.append(.openConnection) }
-            func closeConnection() { commands.append(.closeConnection) }
-            func discoverServices() { commands.append(.discoverServices) }
+            var commands: [String] = []
+            func openConnection() { commands.append("openConnection") }
+            func closeConnection() { commands.append("closeConnection") }
+            func discoverServices() { commands.append("discoverServices") }
         }
         let radio = Radio()
         var event: (@Sendable (PeripheralModel.Action) async throws -> Void)?
-        let session = try PeripheralModel.makeMachine().live { send in
+        let session = try PeripheralModel.makeMachine().connect { send in
             event = send
             return radio
         }
@@ -75,8 +79,8 @@ final class GeneratedAppleModelTests: XCTestCase {
         try await receive(.connected)
         try await receive(.disconnect)
         XCTAssertEqual(session.machine.state.phase, .disconnected)
-        XCTAssertEqual(try session.machine.requestedEffects(), [])
-        XCTAssertEqual(radio.commands, [.openConnection])
+        XCTAssertEqual(try session.machine.describeEffects(arrivingAt: session.machine.snapshot), [])
+        XCTAssertEqual(radio.commands, ["openConnection"])
     }
 
     func testPeripheralGeneratedLifecycle() async throws {

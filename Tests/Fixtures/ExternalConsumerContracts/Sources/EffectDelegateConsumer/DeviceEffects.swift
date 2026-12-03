@@ -8,3 +8,10 @@ public protocol DeviceEffects: Sendable {
     func mark(name: String, enabled: Bool)
     func flush()
 }
+
+@TLAEffects
+public enum DeviceCommand: Hashable, Sendable {
+    case stopWriter(attempt: Int)
+    case mark(name: String, enabled: Bool)
+    case flush
+}

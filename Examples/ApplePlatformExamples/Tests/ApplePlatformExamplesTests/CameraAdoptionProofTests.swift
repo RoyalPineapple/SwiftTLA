@@ -63,13 +63,13 @@ final class CameraAdoptionProofTests: XCTestCase {
     func testPendingPhotoKeepsTheCameraBusyUntilItsCallback() throws {
         var camera = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
         try camera.send(.start)
-        XCTAssertEqual(try camera.requestedEffects(), [.startCapture])
+        XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["startCapture"])
         try camera.send(.startFailed)
         XCTAssertTrue(try camera.isEnabled(.start))
         try camera.send(.start)
         try camera.send(.ready)
         try camera.send(.takePhoto)
-        XCTAssertEqual(try camera.requestedEffects(), [.capturePhoto])
+        XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["capturePhoto"])
         XCTAssertFalse(try camera.isEnabled(.takePhoto))
         XCTAssertThrowsError(try camera.send(.record))
         try camera.send(.photoFinished)
@@ -82,13 +82,13 @@ final class CameraAdoptionProofTests: XCTestCase {
         try camera.send(.start)
         try camera.send(.ready)
         try camera.send(.preview(item: 2))
-        XCTAssertEqual(try camera.requestedEffects(), [.showPreview(item: 2)])
+        XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["showPreview(item: 2)"])
         try camera.send(.deleteItem(item: 1))
         XCTAssertEqual(camera.state.previewedItem, 2)
-        XCTAssertEqual(try camera.requestedEffects(), [.removeItem(item: 1)])
+        XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["removeItem(item: 1)"])
         try camera.send(.deleteItem(item: 2))
         XCTAssertEqual(camera.state.phase, .live)
-        XCTAssertEqual(try camera.requestedEffects(), [.dismissPreview, .removeItem(item: 2)])
+        XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["dismissPreview", "removeItem(item: 2)"])
     }
 
     func testTypedRecordingOutcomesReturnToLiveState() throws {
@@ -99,7 +99,7 @@ final class CameraAdoptionProofTests: XCTestCase {
             try machine.send(.record)
             try machine.send(cancel ? .cancelRecording : .stopRecording)
             try machine.send(.writerFinished(attempt: 1))
-            XCTAssertEqual(try machine.requestedEffects(), cancel ? [.discardClip(attempt: 1)] : [.keepClip(attempt: 1)])
+            XCTAssertEqual(try machine.describeEffects(arrivingAt: machine.snapshot), cancel ? ["discardClip(attempt: 1)"] : ["keepClip(attempt: 1)"])
             XCTAssertEqual(machine.state.lastSavedAttempt, 0)
             try machine.send(cancel ? .discardFinished(attempt: 1) : .clipSaved(attempt: 1))
             XCTAssertEqual(machine.state.phase, .live)
@@ -126,7 +126,7 @@ final class CameraAdoptionProofTests: XCTestCase {
         }
         let writer = Writer()
         var callback: (@Sendable (CameraWorkflow.Action) async throws -> Void)?
-        let session = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2)).live { send in
+        let session = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2)).connect { send in
             callback = send
             return writer
         }

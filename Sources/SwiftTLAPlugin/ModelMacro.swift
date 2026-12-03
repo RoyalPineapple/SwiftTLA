@@ -99,6 +99,7 @@ enum TLASpecVerifier {
             return try ModelSpecificationSyntax.find(in: members, defaultName: defaultName)
         } catch {
             switch error {
+            case .multipleEffectDeclarations: throw ModelMacroError.multipleEffectDeclarations
             case .nonLiteralSpecification: throw ModelMacroError.nonLiteralSpecification
             case .dynamicModuleName: throw ModelMacroError.dynamicModuleName
             }
