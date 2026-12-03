@@ -440,12 +440,14 @@ public struct CompiledSpecification: Sendable {
     fileprivate let imports: [CompiledModule]
     fileprivate let provenance: TLAModuleBundle.Provenance
 
-    private func configuredScalarProgram() -> CompiledProgram? {
-        guard imports.isEmpty, refinements.isEmpty, authoredAlgorithm == nil,
+    private func resolvedScalarProgramForRendering() -> CompiledProgram? {
+        let control = layout.programCounterID()
+        guard imports.isEmpty, refinements.isEmpty,
               layout.parameters.isEmpty, layout.checkingRegisters.isEmpty,
               !layout.variables.isEmpty,
               layout.variables.allSatisfy({ variable in
-                  switch variable.resolvedValueType {
+                  if variable.id == control { return true }
+                  return switch variable.resolvedValueType {
                   case .int?, .bool?: true
                   case nil: variable.generatedSwiftType == "Int" || variable.generatedSwiftType == "Bool"
                   default: false
@@ -461,7 +463,9 @@ public struct CompiledSpecification: Sendable {
                 default: throw CompiledValueType.diagnostic("rendering.int64", "expected a scalar type")
                 }
             }),
-            let program = try? CompiledProgram(inputs: inputs), program.isEligibleForConfiguredInt64
+            let program = try? CompiledProgram(inputs: inputs),
+            let needsInt64 = program.configuredInt64Requirement,
+            needsInt64 || authoredAlgorithm != nil
         else { return nil }
         return program
     }
@@ -477,8 +481,9 @@ public struct CompiledSpecification: Sendable {
         let metadata = module.metadata
         let moduleNames = moduleImports.names(for: imports.map { $0.metadata.name },
             rootName: metadata.name, namespace: false, configured: false, reserving: [])
+        let scalarProgram = resolvedScalarProgramForRendering()
         let rootModule: RenderedModule
-        if let program = configuredScalarProgram() {
+        if let program = scalarProgram {
             rootModule = try program.renderModule()
         } else {
             rootModule = try metadata.renderModule(module, moduleNames: moduleNames)
@@ -515,18 +520,18 @@ public struct CompiledSpecification: Sendable {
             layout: module.layout, bindings: module.bindings,
             operators: module.semantics.operators, actions: module.semantics.behavior.actions, functions: [], moduleNames: moduleNames,
             parameterDomains: module.semantics.behavior.parameterDomains, modelValueSymbols: metadata.modelValueSymbols)
-        let algorithm = try module.authoredAlgorithm.map { authored in
-            try metadata.authoredPlusCalModule(
+        let plusCalBundle = try module.authoredAlgorithm.map { authored in
+            // The authored PlusCal translator still uses mathematical integers.
+            let declarations = try scalarProgram == nil ? rootModule : metadata.renderModule(module, moduleNames: moduleNames)
+            let algorithm = try metadata.authoredPlusCalModule(
                 algorithm: authored.plan, declarationOrder: authored.declarations,
-                layout: module.layout, declarations: rootModule,
+                layout: module.layout, declarations: declarations,
                 parameterNames: try module.layout.parameters.map { try renderer.binderName($0.binder) }
             )
-        }
-        let plusCalBundle = try algorithm.map { algorithm in
             let bundle = TLAModuleBundle(
                 root: .init(name: rootModule.moduleName,
                     tla: try AlgorithmPlusCalRenderer(module: algorithm, formalRenderer: renderer).render(),
-                    cfg: renderedBundle.root.cfg),
+                    cfg: try declarations.configuration.render(usesSymmetryReduction: false)),
                 imports: renderedBundle.imports, provenance: renderedProvenance
             )
             try bundle.validateDeclaredClosure()

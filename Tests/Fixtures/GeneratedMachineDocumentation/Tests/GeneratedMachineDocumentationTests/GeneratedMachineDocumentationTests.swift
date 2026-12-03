@@ -71,7 +71,10 @@ struct GeneratedMachineDocumentationTests {
             }
             copies
         }
-        let expected = try reference.compile().render().tlaBundle
+        let renderedReference = try reference.compile().render()
+        let expected = renderedReference.tlaBundle
+        let authoredPlusCal = try renderedReference.plusCalBundle()
+        #expect(!authoredPlusCal.tla.contains("__SwiftTLA_UTF8_V1__INT64"))
         let built = try OrderedFieldCopyModel.spec.compile().render().tlaBundle
         let emitted = try OrderedFieldCopyModel.render().tlaBundle
         #expect(built.tla == expected.tla)
@@ -187,12 +190,7 @@ struct GeneratedMachineDocumentationTests {
         let authored = try HourRangeFixture.spec.compile().render().tlaBundle
         let generated = try HourRangeFixture.render().tlaBundle
         #expect(authored.tla == expected.tla)
-        // The generated machine also exports the bindings preceding overflow. This tick has none.
-        let insertion = try #require(expected.tla.range(of: "__SwiftTLAAnyEvaluationFailure0 =="))
-        var expectedGenerated = expected.tla
-        expectedGenerated.insert(contentsOf: "__SwiftTLAOverflowBefore0 == (IF __SwiftTLAOverflowFailure0 THEN <<>> ELSE <<>>)\n",
-                                 at: insertion.lowerBound)
-        #expect(generated.tla == expectedGenerated)
+        #expect(generated.tla == expected.tla)
         #expect(authored.cfg == expected.cfg)
         #expect(generated.cfg == expected.cfg)
 

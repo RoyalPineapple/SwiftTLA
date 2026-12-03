@@ -1,7 +1,8 @@
 extension CompiledProgram {
-    /// Coverage of the configured representation is assessed on the resolved root.
-    /// All of its rendered consumers must be in the same representation region.
-    var isEligibleForConfiguredInt64: Bool {
+    var isEligibleForConfiguredInt64: Bool { configuredInt64Requirement == true }
+
+    /// Whether a supported scalar root needs Int64 encoding, or nil if it is unsupported.
+    var configuredInt64Requirement: Bool? {
         let ids = Set(layout.variables.map(\.id))
         guard !ids.isEmpty,
               Set(variableTypes.keys) == ids,
@@ -29,14 +30,14 @@ extension CompiledProgram {
               behavior.temporalProperties.isEmpty, behavior.fairness.isEmpty, behavior.fairnessProfiles.isEmpty,
               behavior.constraint == nil,
               behavior.actionConstraint == nil, behavior.assume == nil else {
-            return false
+            return nil
         }
 
         let parameterIDs = Set(layout.parameters.map(\.binder))
         guard Set(behavior.parameterDomains.keys) == parameterIDs,
               behavior.parameterDomains.allSatisfy({ binder, domain in
                   bindingTypes[binder] == .int && isConfiguredIntegerParameterDomain(domain)
-              }) else { return false }
+              }) else { return nil }
 
         var needsWide = behavior.parameterDomains.values.contains { domain in
             if case .value(.set(let members)) = domain.operation {
@@ -48,31 +49,31 @@ extension CompiledProgram {
             return domain.children.contains(where: Self.isWideLiteral)
         }
         for (variable, initialization) in behavior.initializations {
-            guard let type = variableTypes[variable] else { return false }
+            guard let type = variableTypes[variable] else { return nil }
             switch initialization {
             case .value(let value):
-                guard hasConfiguredLiteral(value, type: type) else { return false }
+                guard hasConfiguredLiteral(value, type: type) else { return nil }
                 if Self.isWideLiteral(value) { needsWide = true }
             case .memberOf(let set):
-                guard isConfiguredLiteralSet(set, element: type) else { return false }
+                guard isConfiguredLiteralSet(set, element: type) else { return nil }
                 if set.children.contains(where: Self.isWideLiteral) { needsWide = true }
             }
         }
         let predicates = behavior.invariants + behavior.reachabilityProperties
         guard predicates.allSatisfy({ $0.predicate.enabledActions.isEmpty
             && $0.predicate.expression.resultType == .bool
-            && supportsConfiguredExpression($0.predicate.expression, allowsAdd: false, needsWide: &needsWide) }) else { return false }
+            && supportsConfiguredExpression($0.predicate.expression, allowsAdd: false, needsWide: &needsWide) }) else { return nil }
 
         let predicateIDs = Set(predicates.map(\.id))
         guard behavior.validationScenarios.allSatisfy({ scenario in
             scenario.bindings.keys.allSatisfy { parameterIDs.contains($0) } && scenario.view == nil && scenario.postcondition == nil
                 && scenario.symmetry == nil && scenario.fairnessProfileIndex == nil
                 && scenario.checks.isSubset(of: predicateIDs)
-        }) else { return false }
+        }) else { return nil }
 
         guard behavior.actions.allSatisfy({ action in
             action.bindings.isEmpty && supportsConfiguredAction(action.body, needsWide: &needsWide)
-        }) else { return false }
+        }) else { return nil }
         return needsWide
     }
 
