@@ -24,16 +24,19 @@ on:
       focused_case:
         required: true
         type: string
-      preview_xcode:
-        type: boolean
-        default: false
+      validation_runner:
+        type: string
+        default: ubuntu-24.04
+      validator_toolchain_key:
+        type: string
+        required: true
 
 permissions:
   contents: read
   actions: read
 
 env:
-  DEVELOPER_DIR: ${{ inputs.preview_xcode && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
+  VALIDATOR_TOOLCHAIN_KEY: ${{ inputs.validator_toolchain_key }}
   SWIFT_TLA_SHA: ${{ inputs.swift_tla_sha }}
   ADMISSION_MODE: ${{ inputs.admission_mode }}
 
@@ -41,7 +44,7 @@ jobs:
   generated-tlc-oracle:
     name: Generated TLC oracle ${{ inputs.case_id }}
     if: ${{ inputs.native_enabled }}
-    runs-on: ${{ inputs.preview_xcode && 'xcode-27' || 'macos-15' }}
+    runs-on: ${{ inputs.validation_runner }}
     timeout-minutes: 270
     env:
       CASE_ID: ${{ inputs.case_id }}
@@ -63,12 +66,15 @@ jobs:
             .build/finite-graph-tools/downloads
             .build/finite-graph-tools/java-arm64
             .build/finite-graph-tools/java-x86_64
+            .build/finite-graph-tools/java-linux-arm64
+            .build/finite-graph-tools/java-linux-x86_64
           key: tlc-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Verification/FiniteGraph/toolchain.json') }}
       - name: Prepare pinned TLC without upstream examples
         env:
           FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
         run: |
           chmod +x .build/validation-bin/tlc-validate
+          python3 scripts/validation-provenance.py verify .build/validation-bin/tlc-validate
           ./scripts/setup-finite-graph-tools.sh --tool-root "$FINITE_GRAPH_TOOL_ROOT" --skip-inputs
       - name: Resolve validation exploration limit
         id: exploration-limit
@@ -101,7 +107,7 @@ jobs:
         id: oracle-cache
         with:
           path: .build/validation-evidence/oracle/${{ inputs.case_id }}
-          key: generated-tlc-${{ runner.os }}-${{ runner.arch }}-${{ steps.oracle-key.outputs.key }}-${{ hashFiles('Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Sources/UpstreamParity/Conformance/AssumptionValidationEvidence.swift', 'Sources/UpstreamParity/Conformance/TLCProcess.swift') }}
+          key: generated-tlc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ steps.oracle-key.outputs.key }}-${{ hashFiles('Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Sources/UpstreamParity/Conformance/AssumptionValidationEvidence.swift', 'Sources/UpstreamParity/Conformance/TLCProcess.swift') }}
       - name: Validate generated TLA with TLC
         if: steps.oracle-cache.outputs.cache-hit != 'true'
         timeout-minutes: ${{ fromJSON(steps.exploration-limit.outputs.timeout_minutes) }}
@@ -112,19 +118,20 @@ jobs:
           .build/validation-bin/tlc-validate oracle run --case "$CASE_ID" \
             --output .build/validation-evidence/oracle --maximum-states "$MAXIMUM_STATES"
           jq -n --arg key '${{ steps.oracle-key.outputs.key }}' --arg sha "$SWIFT_TLA_SHA" \
-            --arg run "$GITHUB_RUN_ID" '{cacheKey:$key,sourceSHA:$sha,originRunID:$run}' \
+            --arg run "$GITHUB_RUN_ID" --slurpfile validator .build/validation-bin/validator-origin.json \
+            '{cacheKey:$key,sourceSHA:$sha,originRunID:$run,validator:$validator[0]}' \
             > ".build/validation-evidence/oracle/$CASE_ID/evidence-origin.json"
       - name: Require generated TLC evidence
         env:
           ORACLE_INPUT_KEY: ${{ steps.oracle-key.outputs.key }}
         run: |
           jq -e '(.schema == "swifttla.generated-tlc-oracle" or .schema == "swifttla.tlc-assumption") and .caseID == env.CASE_ID' ".build/validation-evidence/oracle/$CASE_ID/oracle.json"
-          jq -e --arg key "$ORACLE_INPUT_KEY" '.cacheKey == $key and .sourceSHA != "" and .originRunID != ""' ".build/validation-evidence/oracle/$CASE_ID/evidence-origin.json"
+          jq -e --arg key "$ORACLE_INPUT_KEY" --arg toolchain "$VALIDATOR_TOOLCHAIN_KEY" '.cacheKey == $key and .sourceSHA != "" and .originRunID != "" and .validator.toolchainKey == $toolchain' ".build/validation-evidence/oracle/$CASE_ID/evidence-origin.json"
       - uses: actions/cache/save@v4
         if: steps.oracle-cache.outputs.cache-hit != 'true'
         with:
           path: .build/validation-evidence/oracle/${{ inputs.case_id }}
-          key: generated-tlc-${{ runner.os }}-${{ runner.arch }}-${{ steps.oracle-key.outputs.key }}-${{ hashFiles('Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Sources/UpstreamParity/Conformance/AssumptionValidationEvidence.swift', 'Sources/UpstreamParity/Conformance/TLCProcess.swift') }}
+          key: generated-tlc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ steps.oracle-key.outputs.key }}-${{ hashFiles('Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Sources/UpstreamParity/Conformance/AssumptionValidationEvidence.swift', 'Sources/UpstreamParity/Conformance/TLCProcess.swift') }}
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -141,11 +148,12 @@ jobs:
     name: DSL/native parity ${{ inputs.case_id }}
     needs: generated-tlc-oracle
     if: ${{ inputs.native_enabled }}
-    runs-on: ${{ inputs.preview_xcode && 'xcode-27' || 'macos-15' }}
+    runs-on: ${{ inputs.validation_runner }}
     timeout-minutes: 270
     env:
       CASE_ID: ${{ inputs.case_id }}
       FINITE_GRAPH_TOOL_ROOT: ${{ github.workspace }}/.build/finite-graph-tools
+      TIME_FLAG: ${{ inputs.validation_runner == 'ubuntu-24.04' && '-v' || '-l' }}
       PROFILE_NATIVE: ${{ inputs.profile_native && 'true' || 'false' }}
       FOCUSED_CASE: ${{ inputs.focused_case }}
     steps:
@@ -165,12 +173,15 @@ jobs:
             .build/finite-graph-tools/downloads
             .build/finite-graph-tools/java-arm64
             .build/finite-graph-tools/java-x86_64
+            .build/finite-graph-tools/java-linux-arm64
+            .build/finite-graph-tools/java-linux-x86_64
           key: tlc-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Verification/FiniteGraph/toolchain.json') }}
       - name: Prepare pinned TLC without upstream examples
         env:
           FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
         run: |
           chmod +x .build/validation-bin/tlc-validate
+          python3 scripts/validation-provenance.py verify .build/validation-bin/tlc-validate
           ./scripts/setup-finite-graph-tools.sh --tool-root "$FINITE_GRAPH_TOOL_ROOT" --skip-inputs
       - name: Resolve validation exploration limit
         id: exploration-limit
@@ -211,10 +222,12 @@ jobs:
           set -o pipefail
           mkdir -p .build/validation-evidence
           git rev-parse HEAD > .build/validation-evidence/source-sha.txt
+          cp .build/validation-bin/validator-origin.json .build/validation-evidence/
           if [ "$PROFILE_NATIVE" = true ]; then
+            test "$RUNNER_OS" = macOS
             test "$ADMISSION_MODE" = candidate
             test "$FOCUSED_CASE" = "$CASE_ID"
-            /usr/bin/time -l .build/validation-bin/tlc-validate native run --case "$CASE_ID" \
+            /usr/bin/time "$TIME_FLAG" .build/validation-bin/tlc-validate native run --case "$CASE_ID" \
               --output .build/validation-evidence/native --maximum-states "$MAXIMUM_STATES" &
             timed_pid=$!
             sleep 90
@@ -233,7 +246,7 @@ jobs:
             test "$sample_status" -eq 0
             test "$native_status" -eq 0
           else
-            /usr/bin/time -l .build/validation-bin/tlc-validate native run --case "$CASE_ID" \
+            /usr/bin/time "$TIME_FLAG" .build/validation-bin/tlc-validate native run --case "$CASE_ID" \
               --output .build/validation-evidence/native --maximum-states "$MAXIMUM_STATES"
           fi
           if [ -f ".build/validation-evidence/native/$CASE_ID/machine.bin.profile.json" ]; then
@@ -246,12 +259,12 @@ jobs:
           ORACLE_INPUT_KEY: ${{ steps.oracle-key.outputs.key }}
         run: |
           jq -e '(.schema == "swifttla.generated-tlc-oracle" or .schema == "swifttla.tlc-assumption") and .caseID == env.CASE_ID' ".build/validation-evidence/oracle/$CASE_ID/oracle.json"
-          jq -e --arg key "$ORACLE_INPUT_KEY" '.cacheKey == $key and .sourceSHA != "" and .originRunID != ""' ".build/validation-evidence/oracle/$CASE_ID/evidence-origin.json"
+          jq -e --arg key "$ORACLE_INPUT_KEY" --arg toolchain "$VALIDATOR_TOOLCHAIN_KEY" '.cacheKey == $key and .sourceSHA != "" and .originRunID != "" and .validator.toolchainKey == $toolchain' ".build/validation-evidence/oracle/$CASE_ID/evidence-origin.json"
       - name: Require exact native and TLC evidence
         timeout-minutes: 60
         run: |
           set -o pipefail
-          /usr/bin/time -l .build/validation-bin/tlc-validate compare run --case "$CASE_ID" \
+          /usr/bin/time "$TIME_FLAG" .build/validation-bin/tlc-validate compare run --case "$CASE_ID" \
             --native .build/validation-evidence/native \
             --oracle .build/validation-evidence/oracle \
             --output .build/validation-evidence/comparison
@@ -273,7 +286,7 @@ jobs:
     name: Upstream TLC parity ${{ inputs.case_id }}
     needs: generated-tlc-oracle
     if: ${{ always() && inputs.upstream_enabled && (!inputs.native_enabled || needs.generated-tlc-oracle.result == 'success') }}
-    runs-on: ${{ inputs.preview_xcode && 'xcode-27' || 'macos-15' }}
+    runs-on: ${{ inputs.validation_runner }}
     timeout-minutes: 150
     env:
       CASE_ID: ${{ inputs.case_id }}
@@ -297,12 +310,15 @@ jobs:
             .build/finite-graph-tools/downloads
             .build/finite-graph-tools/java-arm64
             .build/finite-graph-tools/java-x86_64
+            .build/finite-graph-tools/java-linux-arm64
+            .build/finite-graph-tools/java-linux-x86_64
           key: tlc-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Verification/FiniteGraph/toolchain.json') }}
       - name: Prepare pinned TLC and reference inputs
         env:
           FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
         run: |
           chmod +x .build/validation-bin/tlc-validate
+          python3 scripts/validation-provenance.py verify .build/validation-bin/tlc-validate
           setup_args=(--tool-root "$FINITE_GRAPH_TOOL_ROOT")
           community_modules=$(jq -r --arg id "$CASE_ID" \
             'any(.cases[]; .id == $id and .referenceCommunityModules == true)' Verification/FiniteGraph/cases.json)
@@ -314,6 +330,7 @@ jobs:
         run: |
           mkdir -p .build/validation-evidence
           git rev-parse HEAD > .build/validation-evidence/source-sha.txt
+          cp .build/validation-bin/validator-origin.json .build/validation-evidence/
       - name: Identify upstream comparison inputs
         id: upstream-key
         run: |
@@ -324,8 +341,8 @@ jobs:
         with:
           path: .build/validation-evidence/upstream/${{ inputs.case_id }}
           # The input key already hashes rendered TLA/CFG, action names, and pinned TLC/bridge inputs.
-          key: upstream-tlc-${{ runner.os }}-${{ runner.arch }}-${{ steps.upstream-key.outputs.key }}-${{ hashFiles('Sources/UpstreamParity/Conformance/UpstreamTLCParity.swift', 'Sources/UpstreamParity/Conformance/AssumptionValidationEvidence.swift', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Sources/UpstreamParity/Conformance/BinaryGraphEvidence.swift', 'Sources/UpstreamParity/Conformance/CanonicalBinaryState.swift', 'Sources/UpstreamParity/Conformance/CompactTLCGraphEvent.swift', 'Sources/UpstreamParity/Conformance/TLCGraphReader.swift', 'Sources/UpstreamParity/Conformance/TLCProcess.swift', 'Sources/UpstreamParity/Conformance/TLCTraceParser.swift', 'Tools/TLCGraphBridge/**/*.java') }}
-          restore-keys: upstream-tlc-${{ runner.os }}-${{ runner.arch }}-${{ steps.upstream-key.outputs.key }}-
+          key: upstream-tlc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ steps.upstream-key.outputs.key }}-${{ hashFiles('Sources/UpstreamParity/Conformance/UpstreamTLCParity.swift', 'Sources/UpstreamParity/Conformance/AssumptionValidationEvidence.swift', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Sources/UpstreamParity/Conformance/BinaryGraphEvidence.swift', 'Sources/UpstreamParity/Conformance/CanonicalBinaryState.swift', 'Sources/UpstreamParity/Conformance/CompactTLCGraphEvent.swift', 'Sources/UpstreamParity/Conformance/TLCGraphReader.swift', 'Sources/UpstreamParity/Conformance/TLCProcess.swift', 'Sources/UpstreamParity/Conformance/TLCTraceParser.swift', 'Tools/TLCGraphBridge/**/*.java') }}
+          restore-keys: upstream-tlc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ steps.upstream-key.outputs.key }}-
       - name: Verify reusable upstream TLC evidence
         id: upstream-reuse
         env:
@@ -339,7 +356,7 @@ jobs:
           if [ "$CACHE_HIT" = true ]; then
             reuse=true
           elif [ "$CACHE_HIT" = false ] && [ -f "$cached/evidence-origin.json" ]; then
-            origin=$(jq -er --arg key "$UPSTREAM_INPUT_KEY" 'select(.cacheKey == $key) | .sourceSHA | select(test("^[0-9a-f]{40}$"))' "$cached/evidence-origin.json") || origin=""
+            origin=$(jq -er --arg key "$UPSTREAM_INPUT_KEY" --arg toolchain "$VALIDATOR_TOOLCHAIN_KEY" 'select(.cacheKey == $key and .validator.toolchainKey == $toolchain) | .sourceSHA | select(test("^[0-9a-f]{40}$"))' "$cached/evidence-origin.json") || origin=""
             # A prefix hit is reusable only when the retained TLC and comparator code is unchanged.
             if [ -n "$origin" ] &&
                 { git cat-file -e "$origin^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$origin"; } &&
@@ -359,8 +376,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .build/upstream-reference-cache
-          key: upstream-reference-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.case_id }}-${{ hashFiles('Sources/UpstreamParity/Conformance/TLCProcess.swift', 'Sources/UpstreamParity/Conformance/UpstreamReferenceCache.swift', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Verification/FiniteGraph/toolchain.json') }}-${{ steps.upstream-key.outputs.key }}
-          restore-keys: upstream-reference-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.case_id }}-${{ hashFiles('Sources/UpstreamParity/Conformance/TLCProcess.swift', 'Sources/UpstreamParity/Conformance/UpstreamReferenceCache.swift', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Verification/FiniteGraph/toolchain.json') }}-
+          key: upstream-reference-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ inputs.case_id }}-${{ hashFiles('Sources/UpstreamParity/Conformance/TLCProcess.swift', 'Sources/UpstreamParity/Conformance/UpstreamReferenceCache.swift', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Verification/FiniteGraph/toolchain.json') }}-${{ steps.upstream-key.outputs.key }}
+          restore-keys: upstream-reference-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ inputs.case_id }}-${{ hashFiles('Sources/UpstreamParity/Conformance/TLCProcess.swift', 'Sources/UpstreamParity/Conformance/UpstreamReferenceCache.swift', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Verification/FiniteGraph/toolchain.json') }}-
       - name: Count restored reference captures
         if: steps.upstream-reuse.outputs.reuse != 'true'
         id: reference-count
@@ -402,7 +419,8 @@ jobs:
             test -f "$oracle/tlc-graph/graph-events.bin.gz"
             test ! -L "$oracle/tlc-graph/graph-events.bin.gz"
             cmp -s "$generated/oracle.json" "$oracle/oracle.json"
-            jq -e --arg key "$ORACLE_INPUT_KEY" '.cacheKey == $key' "$oracle/evidence-origin.json"
+            jq -e --arg key "$ORACLE_INPUT_KEY" --arg toolchain "$VALIDATOR_TOOLCHAIN_KEY" '
+              .cacheKey == $key and .validator.toolchainKey == $toolchain' "$oracle/evidence-origin.json"
             ln "$oracle/tlc-graph/graph-events.bin.gz" "$generated/graph-events.bin.gz" ||
               cp "$oracle/tlc-graph/graph-events.bin.gz" "$generated/graph-events.bin.gz"
           fi
@@ -415,7 +433,8 @@ jobs:
           if [ "${{ steps.oracle-download.outcome }}" = success ]; then
             oracle_candidate=".build/validation-evidence/oracle/$CASE_ID"
             jq -e --arg key '${{ steps.oracle-key.outputs.key }}' \
-              '.cacheKey == $key and (.sourceSHA | test("^[0-9a-f]{40}$")) and .originRunID != ""' \
+              --arg toolchain "$VALIDATOR_TOOLCHAIN_KEY" \
+              '.cacheKey == $key and (.sourceSHA | test("^[0-9a-f]{40}$")) and .originRunID != "" and .validator.toolchainKey == $toolchain' \
               "$oracle_candidate/evidence-origin.json"
             if jq -e '.schema == "swifttla.generated-tlc-oracle" and .graphComplete == true' \
                 "$oracle_candidate/oracle.json" >/dev/null; then
@@ -429,7 +448,7 @@ jobs:
               minutes=$((minutes + 1))
               df -Pk . | tail -1
               du -sk ".build/validation-evidence/upstream/$CASE_ID" 2>/dev/null || true
-              if [ "$minutes" -eq 30 ]; then
+              if [ "$RUNNER_OS" = macOS ] && [ "$minutes" -eq 30 ]; then
                 tlc_pid=$(pgrep -f 'tlc2.TLC' | head -n 1 || true)
                 if [ -n "$tlc_pid" ]; then
                   mkdir -p .build/validation-evidence/upstream-profiles
@@ -449,7 +468,8 @@ jobs:
               --output .build/validation-evidence/upstream
           fi
           jq -n --arg key '${{ steps.upstream-key.outputs.key }}' --arg sha "$SWIFT_TLA_SHA" \
-            --arg run "$GITHUB_RUN_ID" '{cacheKey:$key,sourceSHA:$sha,originRunID:$run}' \
+            --arg run "$GITHUB_RUN_ID" --slurpfile validator .build/validation-bin/validator-origin.json \
+            '{cacheKey:$key,sourceSHA:$sha,originRunID:$run,validator:$validator[0]}' \
             > ".build/validation-evidence/upstream/$CASE_ID/evidence-origin.json"
       - name: Detect newly captured original executions
         if: always() && steps.reference-count.outcome == 'success' && steps.reference-cache.outputs.cache-hit != 'true'
@@ -474,7 +494,7 @@ jobs:
         run: |
           jq -e '(.schema == "swifttla.upstream-tlc-parity" or .schema == "swifttla.assumption-upstream-comparison") and .caseID == env.CASE_ID and .result == "exact"' ".build/validation-evidence/upstream/$CASE_ID/comparison.json"
           jq -e 'if .schema == "swifttla.upstream-tlc-parity" then (.coverage.selectedProperties | type == "array") and (.coverage.omittedProperties | type == "array") and .coverage.checksDeadlock == .deadlockSelected else true end' ".build/validation-evidence/upstream/$CASE_ID/comparison.json"
-          jq -e --arg key "$UPSTREAM_INPUT_KEY" '.cacheKey == $key and .sourceSHA != "" and .originRunID != ""' ".build/validation-evidence/upstream/$CASE_ID/evidence-origin.json"
+          jq -e --arg key "$UPSTREAM_INPUT_KEY" --arg toolchain "$VALIDATOR_TOOLCHAIN_KEY" '.cacheKey == $key and .sourceSHA != "" and .originRunID != "" and .validator.toolchainKey == $toolchain' ".build/validation-evidence/upstream/$CASE_ID/evidence-origin.json"
       - name: Retain one copy of a reused complete oracle graph
         run: |
           oracle=".build/validation-evidence/oracle/$CASE_ID"

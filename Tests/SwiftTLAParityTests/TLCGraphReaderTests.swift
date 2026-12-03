@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 import Testing
 import SwiftTLA
@@ -639,6 +638,15 @@ extension TLCGraphReaderTests {
     }
     #expect(throws: TLCGraphEventError.invalidRecord(line: 2, reason: "sequence gap")) {
       try reader.parse(sequenceGap)
+    }
+
+    for replacement in ["1.0", "true", "9223372036854775808"] {
+      let invalidSequence = try mutatedCompleteGraphStream(finiteGraphCase) {
+        $0.replacingOccurrences(of: "\"seq\":1", with: "\"seq\":\(replacement)")
+      }
+      #expect(throws: TLCGraphEventError.invalidRecord(line: 2, reason: "seq")) {
+        try reader.parse(invalidSequence)
+      }
     }
 
     let openFooter = Data(

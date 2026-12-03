@@ -18,16 +18,19 @@ on:
       focused_case:
         required: true
         type: string
-      preview_xcode:
-        type: boolean
-        default: false
+      validation_runner:
+        type: string
+        default: ubuntu-24.04
+      validator_toolchain_key:
+        type: string
+        required: true
 
 jobs:
   validate:
     name: Validate ${{ matrix.case.id }}
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 8
       matrix:
         case: ${{ fromJSON(inputs.cases) }}
     uses: ./.github/workflows/validation-case.yml
@@ -39,4 +42,5 @@ jobs:
       admission_mode: ${{ inputs.admission_mode }}
       profile_native: ${{ inputs.profile_native }}
       focused_case: ${{ inputs.focused_case }}
-      preview_xcode: ${{ inputs.preview_xcode }}
+      validation_runner: ${{ inputs.validation_runner }}
+      validator_toolchain_key: ${{ inputs.validator_toolchain_key }}

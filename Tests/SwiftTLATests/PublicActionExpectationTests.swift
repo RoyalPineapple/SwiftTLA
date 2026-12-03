@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(os)
 import os
+#else
+import Synchronization
+#endif
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,13 +12,25 @@ import UpstreamParity
 struct PublicActionExpectationTests {
     @Test("a returned builder keeps the registered identity of its selected interaction")
     func returnedBuilderOwnsTheSelectedReference() throws {
-        struct CapturedCheck: PublicActionDeclaration {
+        final class CapturedCheck: PublicActionDeclaration {
+            #if canImport(os)
             let storage: OSAllocatedUnfairLock<PropertyReference>
+            #else
+            let storage: Mutex<PropertyReference>
+            #endif
             var reference: PropertyReference { storage.withLock { $0 } }
+
+            init(_ reference: PropertyReference) {
+                #if canImport(os)
+                storage = OSAllocatedUnfairLock(initialState: reference)
+                #else
+                storage = Mutex(reference)
+                #endif
+            }
         }
         let original = PublicActionExpectation<Int, Int>("first", sending: 1, from: 0, toProduce: 1)
         let replacement = PublicActionExpectation<Int, Int>("second", sending: 2, from: 0, toProduce: 2)
-        let captured = CapturedCheck(storage: .init(initialState: original.reference))
+        let captured = CapturedCheck(original.reference)
         let spec = #spec("CapturedCheck") { scope in
             let count = scope.sharedVar(initial: 0)
             SwiftTLA.Action("stay") { count.becomes(0) }

@@ -103,8 +103,13 @@ a new capture. Cached captures retain their original process records and logs.
 
 ## Hosted admission
 
-The `Independent Validation Pipeline` workflow runs on pull requests. For a
-focused diagnostic on an immutable candidate SHA:
+The `Independent Validation Pipeline` workflow builds the validator with the
+Swift installed on `ubuntu-24.04`. All case workers use the executable from
+that build. For a macOS comparison pass `-f validation_runner=macos-15` to
+the same workflow. Each platform uses its own executable and tool caches.
+The Apple SDK examples and Xcode documentation client run on macOS.
+
+For a focused diagnostic on an immutable candidate SHA:
 
 ```sh
 gh workflow run validation-pipeline.yml \

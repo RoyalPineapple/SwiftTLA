@@ -7,6 +7,11 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      validation_runner:
+        description: Runner for portable Swift jobs
+        type: choice
+        default: ubuntu-24.04
+        options: [ubuntu-24.04, macos-15]
       contracts_only:
         description: Run ordinary, upstream, consumer, and export diagnostics only (not admission)
         type: boolean
@@ -19,16 +24,15 @@ on:
 
 concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && inputs.proof_family != '' && inputs.proof_family != 'none' && format('{0}-family-{1}-{2}-{3}', github.workflow, inputs.proof_family, github.sha, github.run_id) || format('{0}-{1}', github.workflow, github.ref) }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || !inputs.proof_family || inputs.proof_family == 'none' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
 
 env:
-  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
   SWIFT_TLA_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   portable-spec:
     name: Compile and run authored Swift on Ubuntu
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.proof_family || inputs.proof_family == 'none' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -39,7 +43,6 @@ jobs:
         working-directory: Tests/Fixtures/GeneratedMachineDocumentation
         run: |
           set -euo pipefail
-          unset DEVELOPER_DIR
           swift --version
           swift test -j 3 --filter 'copiesUseTheWorkingState|hourRangePreservesBounds' 2>&1 | tee "$RUNNER_TEMP/portable-spec.log"
           grep -Eq 'Test run with 2 tests .*passed' "$RUNNER_TEMP/portable-spec.log"
@@ -54,7 +57,7 @@ jobs:
           - check: proofs
             runner: ubuntu-24.04
           - check: implementation-and-mutations
-            runner: macos-15
+            runner: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
@@ -103,8 +106,11 @@ jobs:
         run: |
           set -euo pipefail
           swift --version > .build/proof-family-evidence/swift-version.txt
-          xcodebuild -version > .build/proof-family-evidence/xcode-version.txt
-          xcrun --sdk macosx --show-sdk-build-version > .build/proof-family-evidence/sdk-build-version.txt
+          swift -print-target-info > .build/proof-family-evidence/swift-target.json
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            xcodebuild -version > .build/proof-family-evidence/xcode-version.txt
+            xcrun --sdk macosx --show-sdk-build-version > .build/proof-family-evidence/sdk-build-version.txt
+          fi
           swift test -Xswiftc -warnings-as-errors -j 1 --no-parallel --filter "$TEST_FILTER" \
             2>&1 | tee .build/proof-family-evidence/implementation-and-mutations.log
           grep -Eq 'Test run with [1-9][0-9]* tests? passed' .build/proof-family-evidence/implementation-and-mutations.log
@@ -119,20 +125,17 @@ jobs:
           retention-days: 14
 
   swift-test-suites:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.proof_family || inputs.proof_family == 'none' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
     strategy:
       fail-fast: false
       matrix:
         suite: ${{ fromJSON('["ordinary","upstream"]') }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
-
-      - name: Validate local validation lock contract
-        run: bash Tests/Fixtures/LocalValidation/assert_lock.sh
 
       - name: Run complete Swift test suite
         timeout-minutes: 115
@@ -147,13 +150,17 @@ jobs:
           git rev-parse HEAD > .build/test-diagnostics/source-sha.txt
           test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
           swift --version | tee .build/test-diagnostics/swift-version.txt
-          xcodebuild -version | tee .build/test-diagnostics/xcode-version.txt
-          xcrun --sdk macosx --show-sdk-build-version | tee .build/test-diagnostics/sdk-build-version.txt
+          swift -print-target-info > .build/test-diagnostics/swift-target.json
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            xcodebuild -version > .build/test-diagnostics/xcode-version.txt
+            xcrun --sdk macosx --show-sdk-build-version > .build/test-diagnostics/sdk-build-version.txt
+          fi
           echo "$configuration" > .build/test-diagnostics/build-configuration.txt
           echo Debug > .build/test-diagnostics/assertion-configuration.txt
           (
             while sleep 300; do
               ps -axo pid,ppid,etime,%cpu,rss,command > ".build/test-diagnostics/$(date +%s)-processes.txt"
+              [[ "$RUNNER_OS" == macOS ]] || continue
               for pid in $(pgrep -f '[/]swiftpm-testing-helper([[:space:]]|$)' || true); do
                 sample "$pid" 1 -file ".build/test-diagnostics/$(date +%s)-$pid.txt" || true
               done
@@ -161,7 +168,7 @@ jobs:
           ) &
           sampler=$!
           trap 'kill "$sampler" 2>/dev/null || true' EXIT
-          swift test --configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j 1 --no-parallel "${selection[@]}"
+          swift test --configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 3 || 1 }}" --no-parallel "${selection[@]}"
 
       - name: Compare camera requests with pinned TLC for both effects declarations
         if: matrix.suite == 'ordinary'
@@ -190,18 +197,18 @@ jobs:
 
   swift-tests:
     name: ${{ github.event_name == 'workflow_dispatch' && inputs.contracts_only && 'Selected Swift contracts (diagnostic)' || 'swift-tests' }}
-    needs: swift-test-suites
-    if: ${{ always() && (github.event_name != 'workflow_dispatch' || !inputs.proof_family || inputs.proof_family == 'none') }}
+    needs: [swift-test-suites, portable-spec, apple-client]
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    env:
-      SWIFT_TEST_RESULT: ${{ needs.swift-test-suites.result }}
     steps:
       - name: Require every Swift test suite to pass
-        run: test "$SWIFT_TEST_RESULT" = success
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'length == 3 and all(. == "success")' <<< "$RESULTS"
 
   semantic-proof-diagnostic:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.proof_family || inputs.proof_family == 'none' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -328,8 +335,25 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  apple-client:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+      - name: Validate the macOS host lock
+        run: bash Tests/Fixtures/LocalValidation/assert_lock.sh
+      - name: Run the documented Xcode client including SwiftUI
+        working-directory: Tests/Fixtures/GeneratedMachineDocumentation
+        run: xcodebuild -quiet -scheme GeneratedMachineDocumentation-Package -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 test CODE_SIGNING_ALLOWED=NO
+
   apple-platform-examples:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.proof_family || inputs.proof_family == 'none' }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -388,8 +412,8 @@ jobs:
           retention-days: 14
 
   canonical-corpus-export:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.proof_family || inputs.proof_family == 'none' }}
-    runs-on: macos-15
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
+    runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -400,7 +424,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Build canonical corpus exporter
-        run: swift build -Xswiftc -warnings-as-errors --product canonical-corpus-export -j 1
+        run: swift build -Xswiftc -warnings-as-errors --product canonical-corpus-export -j "${{ runner.os == 'Linux' && 3 || 1 }}"
 
       - name: Export canonical upstream corpus
         run: |

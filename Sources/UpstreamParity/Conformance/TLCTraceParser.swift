@@ -217,8 +217,7 @@ package struct TLCTraceParser: Sendable {
 
     private func parseBindings(_ raw: Any, variables: [String], index: Int) throws -> [String: Any] {
         guard let pair = raw as? [Any], pair.count == 2,
-              let number = pair[0] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-              number.doubleValue == Double(index + 1),
+              Self.jsonInteger(pair[0]) == index + 1,
               let bindings = pair[1] as? [String: Any], Set(bindings.keys) == Set(variables)
         else { throw TLCTraceError.invalidState(index) }
         return bindings
@@ -235,12 +234,10 @@ package struct TLCTraceParser: Sendable {
             source[name].map { matchesJSON($0, value: value) } ?? false
         }) else { throw TLCTraceError.invalidAction(index) }
         guard let targetPair = triple[2] as? [Any], targetPair.count == 2,
-              let number = targetPair[0] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-              number.doubleValue >= 1, number.doubleValue <= Double(states.count),
-              number.doubleValue == Double(number.intValue) else {
+              let number = Self.jsonInteger(targetPair[0]), (1...states.count).contains(number) else {
             throw TLCTraceError.invalidAction(index)
         }
-        let targetIndex = number.intValue - 1
+        let targetIndex = number - 1
         let target = try parseBindings(targetPair, variables: variables, index: targetIndex)
         guard states[targetIndex].bindings.allSatisfy({ name, value in
             target[name].map { matchesJSON($0, value: value) } ?? false
@@ -251,8 +248,7 @@ package struct TLCTraceParser: Sendable {
             guard name == "UnnamedAction", Set(location.keys) == Set(coordinates + ["module"]),
                   coordinates.allSatisfy({ key in
                       guard let number = location[key] as? NSNumber else { return false }
-                      return CFGetTypeID(number) != CFBooleanGetTypeID()
-                          && !CFNumberIsFloatType(number) && number.stringValue == "0"
+                      return TLAJSONValue.isIntegerNumber(number) && number.stringValue == "0"
                   }), states[index].key == states[targetIndex].key else {
                 throw TLCTraceError.invalidAction(index)
             }
@@ -298,8 +294,7 @@ package struct TLCTraceParser: Sendable {
                 let limbs = parts.dropFirst().compactMap(Self.jsonInteger)
                 return ConfiguredInt64.decodeLimbs(limbs) == expected
             }
-            guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-                  !CFNumberIsFloatType(number), let actual = Int(number.stringValue) else { return false }
+            guard let number = raw as? NSNumber, TLAJSONValue.isIntegerNumber(number), let actual = Int(number.stringValue) else { return false }
             return actual == expected
         case .boolean(let expected):
             guard let number = raw as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return false }
@@ -344,8 +339,7 @@ package struct TLCTraceParser: Sendable {
     }
 
     private static func jsonInteger(_ raw: Any) -> Int? {
-        guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-              !CFNumberIsFloatType(number) else { return nil }
+        guard let number = raw as? NSNumber, TLAJSONValue.isIntegerNumber(number) else { return nil }
         return Int(number.stringValue)
     }
 

@@ -1,4 +1,8 @@
+#if canImport(Darwin)
 import Darwin
+#else
+import Glibc
+#endif
 import Foundation
 import SwiftTLA
 
@@ -729,7 +733,7 @@ func executeProcess(
   if termination.wait(timeout: .now() + timeout) == .timedOut {
     process.terminate()
     if termination.wait(timeout: .now() + 0.5) == .timedOut {
-      _ = Darwin.kill(process.processIdentifier, SIGKILL)
+      _ = kill(process.processIdentifier, SIGKILL)
       _ = termination.wait(timeout: .now() + 0.5)
     }
     throw TLCProcessError.timedOut(

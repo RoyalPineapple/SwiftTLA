@@ -75,6 +75,7 @@ python3 - "$TMP/option-url-toolchain.json" "$(uname -m)" \
     "$(shasum -a 256 "$TMP/empty-download" | awk '{print $1}')" "$TMP/build.zip" <<'PY'
 import hashlib
 import json
+import platform
 import sys
 import zipfile
 
@@ -86,8 +87,11 @@ with zipfile.ZipFile(sys.argv[4], "w") as archive:
     archive.writestr("source-revision.txt", toolchain["tlc"]["commit"] + "\n")
 with open(sys.argv[4], "rb") as archive:
     toolchain["tlc"]["jar"]["archiveSHA256"] = hashlib.sha256(archive.read()).hexdigest()
-toolchain["java"]["archives"][sys.argv[2]]["url"] = "-K"
-toolchain["java"]["archives"][sys.argv[2]]["sha256"] = sys.argv[3]
+archive_key = "linuxArchives" if platform.system() == "Linux" else "archives"
+architecture = {"aarch64": "arm64", "amd64": "x86_64"}.get(sys.argv[2], sys.argv[2])
+java = toolchain["java"][archive_key][architecture]
+java["url"] = "-K"
+java["sha256"] = sys.argv[3]
 with open(sys.argv[1], "w", encoding="utf-8") as destination:
     json.dump(toolchain, destination)
 PY

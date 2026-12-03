@@ -38,5 +38,5 @@ unset FINITE_GRAPH_GITHUB_TOKEN
         exec "$VALIDATOR" temporal-symmetry run --output "$OUTPUT"
     fi
     cd "$PROJECT_ROOT"
-    swift run --configuration release -Xswiftc -warnings-as-errors -j 1 tlc-validate temporal-symmetry run --output "$OUTPUT"
+    swift run --disable-automatic-resolution --configuration release -Xswiftc -warnings-as-errors -j "${SWIFT_BUILD_JOBS:-1}" tlc-validate temporal-symmetry run --output "$OUTPUT"
 )

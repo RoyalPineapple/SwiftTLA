@@ -7,12 +7,22 @@ package struct ResolvedTLCToolchain: Sendable {
   package let artifacts: TLCReferenceArtifacts
 
   package init(toolRoot: URL, projectRoot: URL, pin: TLCReferencePin) throws {
-    let armJava = toolRoot.appendingPathComponent("java-arm64/Contents/Home/bin/java")
-    let architecture = FileManager.default.fileExists(atPath: armJava.path) ? "arm64" : "x86_64"
-    java = toolRoot.appendingPathComponent("java-\(architecture)/Contents/Home/bin/java")
+    #if arch(arm64)
+    let architecture = "arm64"
+    #else
+    let architecture = "x86_64"
+    #endif
+    #if os(Linux)
+    let platformArchitecture = "linux-" + architecture
+    let javaExecutable = "bin/java"
+    #else
+    let platformArchitecture = architecture
+    let javaExecutable = "Contents/Home/bin/java"
+    #endif
+    java = toolRoot.appendingPathComponent("java-\(platformArchitecture)/\(javaExecutable)")
     jar = toolRoot.appendingPathComponent("downloads/stock-tlc/tla2tools.jar")
     bridgeJar = toolRoot.appendingPathComponent("bridge.jar")
-    let archive = toolRoot.appendingPathComponent("downloads/temurin-\(architecture).tar.gz")
+    let archive = toolRoot.appendingPathComponent("downloads/temurin-\(platformArchitecture).tar.gz")
     let sources = Dictionary(uniqueKeysWithValues: pin.bridgeSourceHashes.keys.map { ($0, projectRoot.appendingPathComponent($0)) })
     artifacts = try TLCReferenceInspector.inspect(
       artifacts: TLCReferenceArtifacts(
@@ -36,7 +46,21 @@ package struct PinnedTLCToolchain: Decodable {
     package struct Java: Decodable {
         let distribution: String
         let version: String
-        package let archives: [String: Download]
+        private let macOSArchives: [String: Download]
+        private let linuxArchives: [String: Download]
+
+        private enum CodingKeys: String, CodingKey {
+            case distribution, version, linuxArchives
+            case macOSArchives = "archives"
+        }
+
+        package var archives: [String: Download] {
+            #if os(Linux)
+            linuxArchives
+            #else
+            macOSArchives
+            #endif
+        }
     }
     struct Bridge: Decodable {
         let `class`: String

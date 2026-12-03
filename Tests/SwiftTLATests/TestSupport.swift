@@ -59,13 +59,17 @@ func runExternalGeneratedConsumer(_ source: String) throws -> (status: Int32, ou
         #endif
         let classicModules = products.appendingPathComponent("Modules")
         let modules = fm.fileExists(atPath: classicModules.path) ? classicModules : products
-        let names = ["SwiftTLAMacros", "SwiftTLA"]
+        #if os(Linux)
+        let names = ["SwiftTLAMacros", "SwiftTLA", "Crypto", "CryptoBoringWrapper"]
+        #else
+        let names = ["SwiftTLAMacros", "SwiftTLA", "Crypto"]
+        #endif
         let archives = names.map { products.appendingPathComponent("lib\($0).a") }
-        let linkInputs: [URL]
+        let swiftLinkInputs: [URL]
         if archives.allSatisfy({ fm.fileExists(atPath: $0.path) }) {
-            linkInputs = archives
+            swiftLinkInputs = archives
         } else {
-            linkInputs = try names.flatMap { name in
+            swiftLinkInputs = try names.flatMap { name in
                 let map = products.appendingPathComponent("\(name).build/output-file-map.json")
                 let outputs = try JSONDecoder().decode([String: [String: String]].self, from: Data(contentsOf: map))
                 let objects = Set(outputs.values.compactMap { $0["object"] }).sorted()
@@ -90,12 +94,33 @@ func runExternalGeneratedConsumer(_ source: String) throws -> (status: Int32, ou
         driver += ["-target", "x86_64-apple-macos14.0"]
         #endif
         #endif
+        #if os(Linux)
+        var linkInputs = swiftLinkInputs
+        let checkout = products.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("checkouts/swift-crypto/Sources")
+        for target in ["CCryptoBoringSSL", "CCryptoBoringSSLShims"] {
+            let directory = products.appendingPathComponent("\(target).build")
+            guard let entries = fm.enumerator(at: directory, includingPropertiesForKeys: nil) else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            let objects = entries.compactMap { $0 as? URL }.filter { $0.pathExtension == "o" }
+            guard !objects.isEmpty else { throw CocoaError(.fileNoSuchFile) }
+            linkInputs += objects.sorted { $0.path < $1.path }
+            let headers = checkout.appendingPathComponent("\(target)/include")
+            let moduleMap = headers.appendingPathComponent("module.modulemap")
+            driver += ["-Xcc", "-I\(headers.path)", "-Xcc", "-fmodule-map-file=\(moduleMap.path)"]
+        }
+        let linkerFlags = ["-lstdc++"]
+        #else
+        let linkInputs = swiftLinkInputs
+        let linkerFlags: [String] = []
+        #endif
         let build = try runExternalConsumerProcess(driver + [
             "-parse-as-library", "-swift-version", "5",
             "-warnings-as-errors", "-enable-experimental-feature", "StrictConcurrency",
             "-package-name", "swifttla", "-module-name", "GeneratedConsumer", "-I", modules.path,
             "-load-plugin-executable", plugin.path + "#SwiftTLAPlugin", "-o", executable.path, input.path,
-        ] + linkInputs.map(\.path))
+        ] + linkInputs.map(\.path) + linkerFlags)
         guard build.status == 0 else { return build }
         return try runExternalConsumerProcess([executable.path])
     }

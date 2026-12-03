@@ -66,16 +66,6 @@ struct GeneratedMachineDocumentationTests {
         }
     }
 
-    @Test("Generated machine documentation fixture compiles and exercises its stated macOS behavior")
-    func fixtureCompilesAndExercisesDocumentedBehavior() throws {
-        let fixture = packageRoot().appendingPathComponent("Tests/Fixtures/GeneratedMachineDocumentation")
-        let build = try runXcodebuild(in: fixture)
-        #expect(
-            build.status == 0,
-            "Generated-machine fixture failed its macOS behavior tests:\n\(outputTail(build.output))"
-        )
-    }
-
     private var completeExampleSources: [String: String] {
         [
             "generated-machine-bounded-model":
@@ -133,43 +123,5 @@ struct GeneratedMachineDocumentationTests {
             return title.lowercased().filter { $0.isLetter || $0.isNumber || $0 == " " || $0 == "-" }
                 .replacingOccurrences(of: " ", with: "-")
         })
-    }
-
-    private func runXcodebuild(in fixture: URL) throws -> (status: Int32, output: String) {
-        try withSerializedExternalPackageBuild {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/xcodebuild")
-            process.currentDirectoryURL = fixture
-            process.arguments = [
-                "-quiet",
-                "-scheme", "GeneratedMachineDocumentation-Package",
-                "-destination", "platform=macOS",
-                "-parallel-testing-enabled", "NO",
-                "-parallel-testing-worker-count", "1",
-                "-jobs", "1",
-                "test",
-                "CODE_SIGNING_ALLOWED=NO"
-            ]
-            let outputURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("SwiftTLA-generated-machine-docs-\(UUID().uuidString).log")
-            _ = FileManager.default.createFile(atPath: outputURL.path, contents: nil)
-            let output = try FileHandle(forWritingTo: outputURL)
-            defer { try? FileManager.default.removeItem(at: outputURL) }
-
-            process.standardOutput = output
-            process.standardError = output
-            try process.run()
-            process.waitUntilExit()
-            try output.close()
-
-            return (
-                process.terminationStatus,
-                String(data: try Data(contentsOf: outputURL), encoding: .utf8) ?? ""
-            )
-        }
-    }
-
-    private func outputTail(_ output: String) -> String {
-        String(output.suffix(4_000))
     }
 }

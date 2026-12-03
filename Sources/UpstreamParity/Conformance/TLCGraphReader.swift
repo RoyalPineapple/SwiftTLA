@@ -87,7 +87,7 @@ package struct TLCGraphReader: Sendable {
         var recordCount = 0
 
         while let separator = data.range(of: newline, in: offset..<data.endIndex) {
-            try autoreleasepool {
+            try withEvidenceAutoreleasePool {
                 let index = recordCount
                 let line = index + 1
                 let lineData = data.subdata(in: offset..<separator.lowerBound)
@@ -542,8 +542,7 @@ private func string(_ object: [String: Any], _ key: String, _ line: Int) throws 
 
 private func int(_ object: [String: Any], _ key: String, _ line: Int) throws -> Int {
     guard let value = object[key] as? NSNumber,
-          CFGetTypeID(value) != CFBooleanGetTypeID(),
-          !CFNumberIsFloatType(value),
+          TLAJSONValue.isIntegerNumber(value),
           let integer = Int(value.stringValue)
     else { throw TLCGraphEventError.invalidRecord(line: line, reason: key) }
     return integer

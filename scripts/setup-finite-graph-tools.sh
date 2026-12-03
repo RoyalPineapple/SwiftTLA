@@ -121,6 +121,8 @@ required = [
     "java.distribution", "java.version",
     "java.archives.arm64.url", "java.archives.arm64.sha256",
     "java.archives.x86_64.url", "java.archives.x86_64.sha256",
+    "java.linuxArchives.arm64.url", "java.linuxArchives.arm64.sha256",
+    "java.linuxArchives.x86_64.url", "java.linuxArchives.x86_64.sha256",
     "bridge.class",
 ]
 if lock.get("schema") != "TLCReferencePin":
@@ -173,15 +175,29 @@ print(jar["sha256"])
 PY
 }
 
-if ! LOCK_VALUES="$(read_lock tlc.jar.repository tlc.jar.artifactID tlc.jar.sha256 java.archives."$(uname -m)".url java.archives."$(uname -m)".sha256 tlc.jar.archiveSHA256 tlc.commit)"; then
+case "$(uname -m)" in
+    arm64|aarch64) ARCHITECTURE=arm64 ;;
+    x86_64|amd64) ARCHITECTURE=x86_64 ;;
+    *) fail "unsupported architecture: $(uname -m)" ;;
+esac
+case "$(uname -s)" in
+    Darwin)
+        JAVA_PIN=java.archives
+        JAVA_PLATFORM=""
+        JAVA_SUFFIX=/Contents/Home
+        ;;
+    Linux)
+        JAVA_PIN=java.linuxArchives
+        JAVA_PLATFORM=linux-
+        JAVA_SUFFIX=""
+        ;;
+    *) fail "unsupported platform: $(uname -s)" ;;
+esac
+JAVA_PLATFORM_ARCH="$JAVA_PLATFORM$ARCHITECTURE"
+if ! LOCK_VALUES="$(read_lock tlc.jar.repository tlc.jar.artifactID tlc.jar.sha256 \
+    "$JAVA_PIN.$ARCHITECTURE.url" "$JAVA_PIN.$ARCHITECTURE.sha256" tlc.jar.archiveSHA256 tlc.commit)"; then
     fail "${LOCK_VALUES:-toolchain lock does not match the accepted TLC reference pin}"
 fi
-
-ARCHITECTURE="$(uname -m)"
-case "$ARCHITECTURE" in
-    arm64|x86_64) ;;
-    *) fail "unsupported architecture: $ARCHITECTURE" ;;
-esac
 
 TLC_REPOSITORY="$(printf '%s\n' "$LOCK_VALUES" | sed -n '1p')"
 TLC_ARTIFACT_ID="$(printf '%s\n' "$LOCK_VALUES" | sed -n '2p')"
@@ -255,7 +271,7 @@ seed_from_cache() {
 mkdir -p "$TOOL_ROOT/downloads/stock-tlc" "$TOOL_ROOT/bridge-classes"
 # TLC's manifest loads Community Modules JARs next to tla2tools.jar.
 TLC_JAR="$TOOL_ROOT/downloads/stock-tlc/tla2tools.jar"
-JAVA_ARCHIVE="$TOOL_ROOT/downloads/temurin-${ARCHITECTURE}.tar.gz"
+JAVA_ARCHIVE="$TOOL_ROOT/downloads/temurin-${JAVA_PLATFORM_ARCH}.tar.gz"
 if [ "$WITH_COMMUNITY_MODULES" = true ]; then
     COMMUNITY_VALUES="$(read_community_lock)" || fail "invalid community module pin"
     COMMUNITY_URL="$(printf '%s\n' "$COMMUNITY_VALUES" | sed -n '1p')"
@@ -289,7 +305,10 @@ for name, source in sources.items():
 PY
 fi
 CACHE_ROOT="$PROJECT_ROOT/Tools/TLCGraphBridge/.tool-cache"
-seed_from_cache "$CACHE_ROOT/OpenJDK17U-jdk_${ARCHITECTURE}_mac_hotspot_17.0.19_10.tar.gz" "$JAVA_SHA256" "$JAVA_ARCHIVE"
+seed_from_cache "$CACHE_ROOT/${JAVA_URL##*/}" "$JAVA_SHA256" "$JAVA_ARCHIVE"
+if [ -z "$JAVA_PLATFORM" ]; then
+    seed_from_cache "$CACHE_ROOT/OpenJDK17U-jdk_${ARCHITECTURE}_mac_hotspot_17.0.19_10.tar.gz" "$JAVA_SHA256" "$JAVA_ARCHIVE"
+fi
 TLC_HEADERS=(
     --header 'Accept: application/vnd.github+json'
     --header 'X-GitHub-Api-Version: 2022-11-28'
@@ -347,13 +366,16 @@ if modules != actual:
     raise SystemExit("TLC JAR standard-module inventory differs from the toolchain lock")
 PY
 
-JAVA_HOME="$TOOL_ROOT/java-${ARCHITECTURE}/Contents/Home"
-if [ ! -x "$JAVA_HOME/bin/javac" ]; then
-    rm -rf "$TOOL_ROOT/java-${ARCHITECTURE}"
-    mkdir -p "$TOOL_ROOT/java-${ARCHITECTURE}"
-    tar -xzf "$JAVA_ARCHIVE" -C "$TOOL_ROOT/java-${ARCHITECTURE}" --strip-components=1
+JAVA_ROOT="$TOOL_ROOT/java-$JAVA_PLATFORM_ARCH"
+JAVA_HOME="$JAVA_ROOT$JAVA_SUFFIX"
+if [ ! -x "$JAVA_HOME/bin/javac" ] ||
+    [ "$(cat "$JAVA_ROOT/archive.sha256" 2>/dev/null || true)" != "$JAVA_SHA256" ]; then
+    rm -rf "$JAVA_ROOT"
+    mkdir -p "$JAVA_ROOT"
+    tar -xzf "$JAVA_ARCHIVE" -C "$JAVA_ROOT" --strip-components=1
+    [ -x "$JAVA_HOME/bin/javac" ] || fail "locked Temurin archive does not contain javac"
+    printf '%s\n' "$JAVA_SHA256" > "$JAVA_ROOT/archive.sha256"
 fi
-[ -x "$JAVA_HOME/bin/javac" ] || fail "locked Temurin archive does not contain javac"
 
 BRIDGE_CLASS="$TOOL_ROOT/bridge-classes/org/swifttla/conformance/LosslessStateWriter.class"
 # The bridge is built from pinned inputs; record its output digest in each run.

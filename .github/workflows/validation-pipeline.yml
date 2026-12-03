@@ -22,6 +22,11 @@ on:
         description: Comma-separated case IDs for a candidate family diagnostic; each must have both comparison paths
         type: string
         default: ''
+      validation_runner:
+        description: Runner for validation and comparison replay
+        type: choice
+        options: [ubuntu-24.04, macos-15]
+        default: ubuntu-24.04
       preview_xcode:
         description: Use the hosted Xcode 27 image for a focused candidate run
         type: boolean
@@ -48,19 +53,21 @@ permissions:
   actions: read
 
 env:
-  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
   SWIFT_TLA_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || inputs.swift_tla_sha || github.sha }}
   ADMISSION_MODE: ${{ inputs.admission_mode || 'candidate' }}
 
 jobs:
   prepare:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.replay_run_id == '' }}
-    runs-on: ${{ inputs.preview_xcode && 'xcode-27' || 'macos-15' }}
+    runs-on: ${{ inputs.preview_xcode && 'xcode-27' || (inputs.profile_native && 'macos-15' || inputs.validation_runner || 'ubuntu-24.04') }}
     env:
-      DEVELOPER_DIR: ${{ inputs.preview_xcode && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
+      VALIDATION_RUNNER: ${{ inputs.preview_xcode && 'xcode-27' || (inputs.profile_native && 'macos-15' || inputs.validation_runner || 'ubuntu-24.04') }}
+      DEVELOPER_DIR: ${{ inputs.preview_xcode && '/Applications/Xcode.app/Contents/Developer' || (inputs.profile_native || inputs.validation_runner == 'macos-15') && '/Applications/Xcode_26.3.app/Contents/Developer' || '' }}
     timeout-minutes: 120
     outputs:
       batches: ${{ steps.cases.outputs.batches }}
+      runner: ${{ steps.compiler.outputs.runner }}
+      toolchain_key: ${{ steps.compiler.outputs.key }}
     steps:
       - name: Validate immutable candidate
         run: '[[ "$SWIFT_TLA_SHA" =~ ^[0-9a-f]{40}$ ]]'
@@ -81,18 +88,17 @@ jobs:
           PREVIEW_XCODE: ${{ inputs.preview_xcode && 'true' || 'false' }}
           FOCUSED_CASE: ${{ inputs.case_id }}
           BATCH_CASES: ${{ inputs.case_ids }}
+          VALIDATOR_INPUTS_KEY: ${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/retain-native-initial-source.py', 'scripts/validation-provenance.py') }}
         run: |
           set -euo pipefail
-          version="$(xcodebuild -version)"
-          swift_version="$(xcrun swift --version)"
-          printf '%s\n' "$version" "$swift_version"
+          key=$(python3 scripts/validation-provenance.py compiler "$RUNNER_TEMP/validation-compiler.json")
+          cat "$RUNNER_TEMP/validation-compiler.json"
           if [ "$PREVIEW_XCODE" = true ]; then
             test "$ADMISSION_MODE" = candidate
             test -n "$FOCUSED_CASE$BATCH_CASES"
-            [[ "$version" == "Xcode 27."* ]]
+            jq -e '.xcode | startswith("Xcode 27.")' "$RUNNER_TEMP/validation-compiler.json"
           fi
-          key=$(printf '%s\n' "$version" "$swift_version" | shasum -a 256 | cut -d' ' -f1)
-          echo "key=$key" >> "$GITHUB_OUTPUT"
+          printf 'key=%s\ninputs=%s\nrunner=%s\n' "$key" "$VALIDATOR_INPUTS_KEY" "$VALIDATION_RUNNER" >> "$GITHUB_OUTPUT"
       - name: Verify pinned bridge sources before the matrix
         run: ./scripts/setup-finite-graph-tools.sh --verify-bridge-sources
       - name: Verify pinned reference inputs before the matrix
@@ -102,21 +108,37 @@ jobs:
         with:
           path: |
             .build/release/tlc-validate
+            .build/release/validator-origin.json
             .build/release/native-initial-source.swift
             .build/release/native-initial-source.json
-          key: validation-binary-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.key }}-${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/retain-native-initial-source.py') }}
+          key: validation-binary-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.key }}-${{ steps.compiler.outputs.inputs }}
       - name: Build validator for this revision
         if: steps.binary-cache.outputs.cache-hit != 'true'
         env:
-          BUILD_JOBS: ${{ inputs.preview_xcode && 3 || 1 }}
+          BUILD_JOBS: ${{ (runner.os == 'Linux' || inputs.preview_xcode) && 3 || 1 }}
+          VALIDATOR_INPUTS_KEY: ${{ steps.compiler.outputs.inputs }}
+          VALIDATOR_TOOLCHAIN_KEY: ${{ steps.compiler.outputs.key }}
         run: |
           set -euo pipefail
+          export TMPDIR
+          TMPDIR=$(mktemp -d "$RUNNER_TEMP/native-source.XXXXXX")
+          debug_flags=(-Xswiftc -g)
+          if [ "$RUNNER_OS" = Linux ]; then
+            unset DEVELOPER_DIR
+            # DWARF 4 retains the raw macro expansion file instead of embedding it.
+            debug_flags+=(-Xswiftc -dwarf-version=4)
+          fi
           native_source_build_started=$(python3 -c 'import time; print(time.time_ns())')
-          swift build --configuration release --product tlc-validate -Xswiftc -warnings-as-errors -Xswiftc -g -j "$BUILD_JOBS"
+          swift build --disable-automatic-resolution --configuration release --product tlc-validate -Xswiftc -warnings-as-errors "${debug_flags[@]}" -j "$BUILD_JOBS"
+          python3 scripts/validation-provenance.py seal .build/release/tlc-validate "$RUNNER_TEMP/validation-compiler.json"
           python3 scripts/retain-native-initial-source.py capture "$native_source_build_started"
       - name: Verify cached or built executable and compiler input
+        env:
+          VALIDATOR_INPUTS_KEY: ${{ steps.compiler.outputs.inputs }}
+          VALIDATOR_TOOLCHAIN_KEY: ${{ steps.compiler.outputs.key }}
         run: |
           test -x .build/release/tlc-validate
+          python3 scripts/validation-provenance.py verify .build/release/tlc-validate
           python3 scripts/retain-native-initial-source.py verify
       - name: Enumerate complete case coverage
         id: cases
@@ -174,6 +196,7 @@ jobs:
           name: validation-binary-${{ env.SWIFT_TLA_SHA }}-${{ github.run_id }}
           path: |
             .build/release/tlc-validate
+            .build/release/validator-origin.json
             .build/release/native-initial-source.swift
             .build/release/native-initial-source.json
           if-no-files-found: error
@@ -195,15 +218,17 @@ jobs:
       admission_mode: ${{ inputs.admission_mode || 'candidate' }}
       profile_native: ${{ inputs.profile_native || false }}
       focused_case: ${{ inputs.case_id || '' }}
-      preview_xcode: ${{ inputs.preview_xcode || false }}
+      validation_runner: ${{ needs.prepare.outputs.runner }}
+      validator_toolchain_key: ${{ needs.prepare.outputs.toolchain_key }}
 
   temporal-symmetry-parity:
     name: Temporal and symmetry parity
     needs: prepare
     if: ${{ github.event_name != 'workflow_dispatch' || (inputs.case_id == '' && inputs.case_ids == '' && inputs.replay_run_id == '') }}
-    runs-on: macos-15
+    runs-on: ${{ needs.prepare.outputs.runner }}
     timeout-minutes: 45
     env:
+      VALIDATOR_TOOLCHAIN_KEY: ${{ needs.prepare.outputs.toolchain_key }}
       FINITE_GRAPH_TOOL_ROOT: ${{ github.workspace }}/.build/finite-graph-tools
     steps:
       - uses: actions/checkout@v5
@@ -220,7 +245,7 @@ jobs:
       - name: Verify the prepared validator
         run: |
           chmod +x .build/release/tlc-validate
-          python3 scripts/retain-native-initial-source.py verify
+          python3 scripts/validation-provenance.py verify .build/release/tlc-validate
       - name: Compare native temporal and symmetry results with TLC
         env:
           FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
@@ -230,6 +255,9 @@ jobs:
         run: |
           mkdir -p .build/temporal-symmetry-conformance
           printf '%s\n' "$SWIFT_TLA_SHA" > .build/temporal-symmetry-conformance/source-sha.txt
+          if [ -f .build/release/validator-origin.json ]; then
+            cp .build/release/validator-origin.json .build/temporal-symmetry-conformance/
+          fi
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -241,8 +269,10 @@ jobs:
     name: Ordered Int initial failure output proof
     needs: prepare
     if: ${{ needs.prepare.result == 'success' && (github.event_name != 'workflow_dispatch' || (inputs.case_id == '' && inputs.case_ids == '' && inputs.replay_run_id == '')) }}
-    runs-on: macos-15
+    runs-on: ${{ needs.prepare.outputs.runner }}
     timeout-minutes: 90
+    env:
+      VALIDATOR_TOOLCHAIN_KEY: ${{ needs.prepare.outputs.toolchain_key }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -260,6 +290,7 @@ jobs:
           set -euo pipefail
           chmod +x .build/release/tlc-validate
           test -x .build/release/tlc-validate
+          python3 scripts/validation-provenance.py verify .build/release/tlc-validate
           python3 scripts/retain-native-initial-source.py verify
           mkdir -p .build/initial-failure-artifacts
           .build/release/tlc-validate initial-failure prepare \
@@ -267,6 +298,7 @@ jobs:
             --native-source .build/release/native-initial-source.swift \
             --output .build/initial-failure-artifacts/case
           cp .build/release/native-initial-source.json .build/initial-failure-artifacts/case/
+          cp .build/release/validator-origin.json .build/initial-failure-artifacts/
           PYTHONPATH=scripts python3 - <<'PY'
           import hashlib
           import json
@@ -589,9 +621,11 @@ jobs:
   comparison-replay:
     name: Comparison replay diagnostic
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.replay_run_id != '' }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: 90
     env:
+      DEVELOPER_DIR: ${{ inputs.validation_runner == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '' }}
+      TIME_FLAG: ${{ inputs.validation_runner == 'macos-15' && '-l' || '-v' }}
       CASE_ID: ${{ inputs.case_id }}
       BATCH_CASES: ${{ inputs.case_ids }}
       REPLAY_RUN_ID: ${{ inputs.replay_run_id }}
@@ -684,25 +718,51 @@ jobs:
               done
               ;;
           esac
+      - name: Identify comparator compiler
+        id: compiler
+        run: |
+          key=$(python3 scripts/validation-provenance.py compiler "$RUNNER_TEMP/validation-compiler.json")
+          echo "key=$key" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         id: binary-cache
         with:
-          path: .build/release/tlc-validate
-          key: validation-binary-${{ runner.os }}-${{ runner.arch }}-xcode-26.3-${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift') }}
+          path: |
+            .build/release/tlc-validate
+            .build/release/validator-origin.json
+          key: validation-replay-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.key }}-${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/retain-native-initial-source.py', 'scripts/validation-provenance.py') }}
       - name: Build comparator for this revision
         if: steps.binary-cache.outputs.cache-hit != 'true'
-        run: swift build --configuration release --product tlc-validate -Xswiftc -warnings-as-errors -j 1
+        env:
+          BUILD_JOBS: ${{ runner.os == 'Linux' && 3 || 1 }}
+          VALIDATOR_INPUTS_KEY: ${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/retain-native-initial-source.py', 'scripts/validation-provenance.py') }}
+          VALIDATOR_TOOLCHAIN_KEY: ${{ steps.compiler.outputs.key }}
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = Linux ]; then unset DEVELOPER_DIR; fi
+          swift build --disable-automatic-resolution --configuration release --product tlc-validate -Xswiftc -warnings-as-errors -j "$BUILD_JOBS"
+          python3 scripts/validation-provenance.py seal .build/release/tlc-validate "$RUNNER_TEMP/validation-compiler.json"
       - name: Compare retained complete evidence
+        env:
+          VALIDATOR_INPUTS_KEY: ${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/retain-native-initial-source.py', 'scripts/validation-provenance.py') }}
+          VALIDATOR_TOOLCHAIN_KEY: ${{ steps.compiler.outputs.key }}
         run: |
           set -o pipefail
           test -x .build/release/tlc-validate
+          python3 scripts/validation-provenance.py verify .build/release/tlc-validate
           mkdir -p .build/replay-result
           mkdir -p ".build/replay-result/comparison/$CASE_ID" .build/replay-work
           jq -n --arg source "$SWIFT_TLA_SHA" --arg evidence "$REPLAY_SHA" --arg run "$REPLAY_RUN_ID" \
             '{sourceSHA:$source,evidenceSHA:$evidence,evidenceRunID:$run,admission:false}' \
             > .build/replay-result/origin.json
+          cp .build/release/validator-origin.json .build/replay-result/comparator-origin.json
+          if [ -f .build/replay-evidence/validator-origin.json ]; then
+            cp .build/replay-evidence/validator-origin.json .build/replay-result/evidence-validator-origin.json
+          fi
+          if [ -f ".build/replay-evidence/oracle/$CASE_ID/evidence-origin.json" ]; then
+            cp ".build/replay-evidence/oracle/$CASE_ID/evidence-origin.json" .build/replay-result/evidence-oracle-origin.json
+          fi
           if [[ "$REPLAY_ARTIFACT_NAME" == upstream-parity-* ]]; then
-            /usr/bin/time -l .build/release/tlc-validate upstream compare-retained-graphs \
+            /usr/bin/time "$TIME_FLAG" .build/release/tlc-validate upstream compare-retained-graphs \
               --case "$CASE_ID" --evidence .build/replay-evidence/upstream \
               --output .build/replay-work 2>&1 | tee .build/replay-result/comparator.log
             cp .build/replay-work/comparison.json \
@@ -712,7 +772,7 @@ jobs:
             jq -e '.result == "exact" and .graphCompared == true' \
               ".build/replay-result/comparison/$CASE_ID/comparison.json"
           else
-            /usr/bin/time -l .build/release/tlc-validate compare run --case "$CASE_ID" \
+            /usr/bin/time "$TIME_FLAG" .build/release/tlc-validate compare run --case "$CASE_ID" \
               --native .build/replay-evidence/native --oracle .build/replay-evidence/oracle \
               --output .build/replay-work 2>&1 | tee .build/replay-result/comparator.log
             cp ".build/replay-work/$CASE_ID/comparison.json" \

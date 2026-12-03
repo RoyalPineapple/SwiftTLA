@@ -702,13 +702,19 @@ package enum ValidationEvidenceComparison {
             throw ValidationEvidenceComparisonError.invalidEvidence("spool executable")
         }
         let process = Process()
+        let time = URL(fileURLWithPath: "/usr/bin/time")
         #if canImport(Darwin)
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/time")
-        process.arguments = ["-l", executable.path] + arguments
+        let timingArguments = ["-l"]
         #else
-        process.executableURL = executable
-        process.arguments = arguments
+        let timingArguments = ["-v"]
         #endif
+        if FileManager.default.isExecutableFile(atPath: time.path) {
+            process.executableURL = time
+            process.arguments = timingArguments + [executable.path] + arguments
+        } else {
+            process.executableURL = executable
+            process.arguments = arguments
+        }
         process.standardOutput = FileHandle.standardOutput
         process.standardError = FileHandle.standardError
         try process.run()
@@ -1046,7 +1052,7 @@ private struct RankedEdgeBucketWriter {
     }
 }
 
-private func withValidationAutoreleasePool<Result>(_ body: () throws -> Result) rethrows -> Result {
+func withEvidenceAutoreleasePool<Result>(_ body: () throws -> Result) rethrows -> Result {
     #if canImport(Darwin)
     return try autoreleasepool(invoking: body)
     #else
@@ -1058,7 +1064,7 @@ private func consumeValidationLines(_ reader: inout ValidationLineReader,
     _ consume: (Data) throws -> Void) throws {
     var finished = false
     while !finished {
-        try withValidationAutoreleasePool {
+        try withEvidenceAutoreleasePool {
             for _ in 0..<1_024 {
                 guard let line = try reader.next() else {
                     finished = true

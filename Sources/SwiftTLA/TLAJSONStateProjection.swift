@@ -27,6 +27,16 @@ public indirect enum TLAJSONValue: Equatable, Sendable {
         }
     }
 
+    package static func isIntegerNumber(_ number: NSNumber) -> Bool {
+        guard CFGetTypeID(number) != CFBooleanGetTypeID() else { return false }
+        #if canImport(Darwin)
+        return !CFNumberIsFloatType(number)
+        #else
+        let type = UnicodeScalar(UInt8(bitPattern: number.objCType.pointee))
+        return "csilqCSILQ".unicodeScalars.contains(type)
+        #endif
+    }
+
     package static func decode(_ raw: Any, at path: String) throws -> Self {
         if let object = raw as? [String: Any] {
             return .object(try object.mapValues { try decode($0, at: path) })
@@ -36,13 +46,7 @@ public indirect enum TLAJSONValue: Equatable, Sendable {
         }
         if let number = raw as? NSNumber {
             if CFGetTypeID(number) == CFBooleanGetTypeID() { return .boolean(number.boolValue) }
-            #if canImport(Darwin)
-            let isFloatingPoint = CFNumberIsFloatType(number)
-            #else
-            let type = String(cString: number.objCType)
-            let isFloatingPoint = type == "f" || type == "d"
-            #endif
-            guard !isFloatingPoint, let value = Int(number.stringValue) else {
+            guard isIntegerNumber(number), let value = Int(number.stringValue) else {
                 throw TLAStateProjectionDiagnostic.invalidValue(path: path)
             }
             return .integer(value)
