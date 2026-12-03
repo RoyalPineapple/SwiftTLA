@@ -121,7 +121,14 @@ jobs:
         run: |
           set -euo pipefail
           export TMPDIR
-          TMPDIR=$(mktemp -d "$RUNNER_TEMP/native-source.XXXXXX")
+          if [ "$RUNNER_OS" = Linux ]; then
+            # Swift build workers can start without the calling shell's TMPDIR.
+            # Use LLVM's Linux default for both the compiler and receipt collector.
+            TMPDIR=/tmp
+          else
+            TMPDIR=$(mktemp -d "$RUNNER_TEMP/native-source.XXXXXX")
+          fi
+          python3 scripts/retain-native-initial-source.py check-empty
           debug_flags=(-Xswiftc -g)
           if [ "$RUNNER_OS" = Linux ]; then
             unset DEVELOPER_DIR

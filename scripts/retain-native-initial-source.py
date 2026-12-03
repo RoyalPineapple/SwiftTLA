@@ -146,17 +146,22 @@ def main():
     if sys.argv[1:] == ["--self-check"]:
         self_check(root)
         return
+    folder = Path(tempfile.gettempdir()) / "swift-generated-sources"
+    if sys.argv[1:] == ["check-empty"]:
+        require(not list(folder.glob(EXPANSION)), f"pilot expansion already present before build in {folder}")
+        return
     require(sys.argv[1:] == ["verify"] or len(sys.argv) == 3 and sys.argv[1] == "capture",
-            "usage: retain-native-initial-source.py capture <build-start-epoch-ns> | verify | --self-check")
+            "usage: retain-native-initial-source.py check-empty | capture <build-start-epoch-ns> | verify | --self-check")
     tracked = subprocess.check_output(
         ["git", "status", "--porcelain", "--untracked-files=all", "--",
-         "Package.swift", "Package.resolved", "Sources", WORKFLOW, SCRIPT], cwd=root)
+         "Package.swift", "Package.resolved", "Sources", "Ports", WORKFLOW, SCRIPT], cwd=root)
     require(not tracked, "native-source inputs are not the checked-out revision")
     output = root / ".build/release"
     binary = output / "tlc-validate"
     if sys.argv[1] == "capture":
-        expansions = list((Path(tempfile.gettempdir()) / "swift-generated-sources").glob(EXPANSION))
-        require(len(expansions) == 1, "expected one compiler expansion for the existing pilot")
+        expansions = sorted(folder.glob(EXPANSION))
+        require(len(expansions) == 1,
+                f"expected one pilot compiler expansion in {folder}, found {len(expansions)}: {expansions}")
         origin = {"repository": os.environ["GITHUB_REPOSITORY"], "runID": os.environ["GITHUB_RUN_ID"],
                   "attempt": os.environ["GITHUB_RUN_ATTEMPT"], "job": os.environ["GITHUB_JOB"]}
         capture(root, binary, expansions[0], output, int(sys.argv[2]), origin)
