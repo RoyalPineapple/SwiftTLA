@@ -46,8 +46,12 @@ struct NativeSwiftEmitter {
 
     func rankFunction(type: String, cases: String) -> String {
         let signature = "(_ value: \(type)) -> \(nativeIntType) { switch value { \(cases) } }"
+        return sharedFunction("_nativeValueRank", signature: signature)
+    }
+
+    private func sharedFunction(_ prefix: String, signature: String) -> String {
         if let name = shared.names[signature] { return "\(model.typeName).\(name)" }
-        let name = "_nativeValueRank\(shared.declarations.count)"
+        let name = "\(prefix)\(shared.declarations.count)"
         shared.names[signature] = name
         shared.declarations.append("private static func \(name)\(signature)")
         return "\(model.typeName).\(name)"
@@ -555,9 +559,9 @@ struct NativeSwiftEmitter {
         let parameters = Set(function.parameters.map(\.binder))
         var pending = [function.body] + [function.domainGuard].compactMap { $0 }
         while let value = pending.popLast() {
-            if expressionValues[value] != nil { return false }
+            if expressionValues[value] != nil || invariantReadBindings?[value] != nil { return false }
             switch value.operation {
-            case .boundValue(let id) where parameters.contains(id): break
+            case .boundValue(let id) where parameters.contains(id) && successorBindings[id] == nil && nativeBinderTypes[id] == nil: break
             case .value, .convert, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate,
                  .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
                  .and, .or, .not, .ifThenElse, .tupleLiteral, .tupleAccess, .recordLiteral, .recordAccess, .assertView, .functionApply:
@@ -690,7 +694,7 @@ struct NativeSwiftEmitter {
                 .flatMap { $0.split(separator: "\n", omittingEmptySubsequences: false) }
                 .joined(separator: "\n        ")
             let result = try expression(resolved.body, state: state, substitutions: nested, activeFunctions: activeFunctions.union([id]))
-            if usesOnlyParameters(resolved), invariantReadBindings == nil, successorBindings.isEmpty {
+            if usesOnlyParameters(resolved) {
                 // Argument thunks may call another operator. They must see the caller's incremented depth.
                 let name = "_nativeOperatorBody\(id.ordinal)"
                 if shared.operators[id] == nil {
@@ -1828,7 +1832,9 @@ struct NativeSwiftEmitter {
                     let keys = try fields.map { try literal(.string($0.name), as: .string) }
                     return "\(resultType)([\(keys.joined(separator: ", "))])"
                 }
-                return "(try { () throws -> \(resultType) in switch \(try emit(0)) { \(cases.joined(separator: "\n")) } }())"
+                let signature = "(_ value: \(try swiftType(childType(0)))) -> \(resultType) { switch value {\n\(cases.joined(separator: "\n"))\n} }"
+                let domain = sharedFunction("_nativeRecordKeys", signature: signature)
+                return "\(domain)(\(try emit(0)))"
             default: throw unsupported("DOMAIN")
             }
         case .functionLiteral(let binding):
