@@ -85,7 +85,7 @@ let package = Package(
     ),
     .executableTarget(
       name: "ConfiguredPopulationConsumer",
-      dependencies: generatedMachineDependencies
+      dependencies: generatedMachineDependencies + [.product(name: "SwiftTLANativeCompiler", package: "SwiftTLA")]
     ),
     .executableTarget(
       name: "SpecExpressionMacro",

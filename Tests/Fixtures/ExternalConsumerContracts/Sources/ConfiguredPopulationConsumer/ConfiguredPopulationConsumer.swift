@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLANativeCompiler
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -79,9 +81,10 @@ do {
     }
 }
 let scenarios = try DeviceContract.validationScenarios()
+let compiled = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "DeviceContract")
 guard scenarios.count == 1,
       scenarios[0].checking.properties == [.NonnegativePhase],
-      try scenarios[0].render().tlaBundle.cfg.contains("CONSTANT devices") else {
+      try compiled.render(validation: scenarios[0]).tlaBundle.cfg.contains("CONSTANT devices") else {
     throw FixtureError.invalidScenario
 }
 

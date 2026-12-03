@@ -30,7 +30,7 @@ struct NativePropertyIdentityTests {
         #expect(graph.temporalResults[.NeverOne]?.status == .violated)
         #expect(graph.transitions.count == 2)
         #expect(try graph.trace(to: state).map(\.action) == [nil, .advance])
-        #expect(Set(Model.Property.allCases.map { Model.formalPropertyNames[$0]! }) == (try Model.render()).checkNames)
+        #expect(Set(Model.Property.allCases.map { Model.formalPropertyNames[$0]! }) == (try compiledFixture(Model.self, in: "NativePropertyIdentityFixtures.swift").render()).checkNames)
     }
 
     @Test("native property keys reject strings, missing cases, and foreign model identities")

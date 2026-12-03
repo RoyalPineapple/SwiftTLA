@@ -64,7 +64,6 @@ struct TransitionEffectDeliveryTests {
             let client = try runExternalGeneratedConsumer(code + "\n" + #"""
             import SwiftTLANativeCompiler
             import Foundation
-            import Foundation
             @main struct Client {
                 static func main() throws {
                     let scenario = try CameraWorkflow.validationScenarios().first!
