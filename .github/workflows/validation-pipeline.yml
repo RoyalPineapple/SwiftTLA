@@ -125,11 +125,16 @@ jobs:
           debug_flags=(-Xswiftc -g)
           if [ "$RUNNER_OS" = Linux ]; then
             unset DEVELOPER_DIR
-            # DWARF 4 retains the raw macro expansion file instead of embedding it.
-            debug_flags+=(-Xswiftc -dwarf-version=4)
+            # DWARF 4 retains the macro expansion file. Line tables avoid full type debug info.
+            debug_flags=(-Xswiftc -gline-tables-only -Xswiftc -dwarf-version=4)
           fi
           native_source_build_started=$(python3 -c 'import time; print(time.time_ns())')
-          swift build --disable-automatic-resolution --configuration release --product tlc-validate -Xswiftc -warnings-as-errors "${debug_flags[@]}" -j "$BUILD_JOBS"
+          build=(swift build --disable-automatic-resolution --configuration release --product tlc-validate -Xswiftc -warnings-as-errors "${debug_flags[@]}" -j "$BUILD_JOBS")
+          if [ "$RUNNER_OS" = Linux ]; then
+            bash scripts/run-with-swift-resource-monitor.sh "${build[@]}"
+          else
+            "${build[@]}"
+          fi
           python3 scripts/validation-provenance.py seal .build/release/tlc-validate "$RUNNER_TEMP/validation-compiler.json"
           python3 scripts/retain-native-initial-source.py capture "$native_source_build_started"
       - name: Verify cached or built executable and compiler input

@@ -561,15 +561,16 @@ private struct ReachableInvariantFailure {
         }
 
         let rendered = try compiledFixture(CheckedExecutionOverflow.self, in: "NativeExecutionBoundaryTests.swift").render()
+        let mathematicalModule = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla)
         let initialPredicates = ["pc = \"advance\"", "count = \(TLAValue.int(Int.max).description)",
             StraightLineRenderedActionCheck.initialIntStatePredicate(named: "count")]
-        try verifyRenderedInitialConjunction(rendered.tlaBundle.root.tla, predicates: initialPredicates,
+        try verifyRenderedInitialConjunction(mathematicalModule, predicates: initialPredicates,
             expectedIntLiterals: ["count": Int.max], expectedControlLocations: ["pc": "advance"],
             expectedIntStateNames: ["count"], expectedPredicateCount: 3, requireCompleteSimpleInitials: true)
         let initialPredicate = "  /\\ count = \(TLAValue.int(Int.max).description)"
-        let wrongInitialModule = rendered.tlaBundle.root.tla.replacingOccurrences(
+        let wrongInitialModule = mathematicalModule.replacingOccurrences(
             of: initialPredicate, with: "  /\\ count = 0")
-        #expect(wrongInitialModule != rendered.tlaBundle.root.tla)
+        #expect(wrongInitialModule != mathematicalModule)
         #expect(throws: CompilationDiagnostic.self) {
             try verifyRenderedInitialConjunction(wrongInitialModule,
                 predicates: initialPredicates.map { $0.hasPrefix("count = ") ? "count = 0" : $0 },
@@ -593,7 +594,7 @@ private struct ReachableInvariantFailure {
             .replacingOccurrences(of: TLAValue.int(.min).description, with: "SwiftIntMin")
             .replacingOccurrences(of: TLAValue.int(.max).description, with: "SwiftIntMax")
         #expect(symbolicOutput == (try String(contentsOf: symbolicProofInput, encoding: .utf8)))
-        let direct = rendered.tlaBundle.root.tla.split(separator: "\n")
+        let direct = mathematicalModule.split(separator: "\n")
         let action = try #require(direct.first { $0.hasPrefix("advance ==") })
         let machine = try CheckedExecutionOverflow.makeMachine()
         #expect(try machine.formalCall(for: .advance) == FormalActionCall(name: "advance", arguments: []))
@@ -609,16 +610,20 @@ private struct ReachableInvariantFailure {
         let operation = try #require(direct.first { $0.hasPrefix("__SwiftTLAOverflowOperation0 ==") })
         let evaluation = try #require(direct.first { $0.hasPrefix("__SwiftTLAEvaluationOK ==") })
         let output = try program.renderModule()
+        let checked = try ConfiguredInt64.checkingModuleComponents(output.renderedModuleSource)
+        let failureDeclarations = try output.evaluationFailureDeclarations.map {
+            try checked.wire?.checkingView($0) ?? $0
+        }
         let renderedAction = try #require(direct.first { $0.hasPrefix("advance == ") })
             .dropFirst("advance == ".count)
-        let missingFailure = output.renderedModuleSource.replacingOccurrences(
+        let missingFailure = checked.view.replacingOccurrences(
             of: "\(failure)\n", with: "")
-        #expect(missingFailure != output.renderedModuleSource)
+        #expect(missingFailure != checked.view)
         #expect(throws: CompilationDiagnostic.self) {
             try StraightLineRenderedActionCheck.verifyDeclaration(generatedAction, named: "advance",
                 body: String(renderedAction), module: missingFailure,
                 layout: program.layout, binders: program.binderNames,
-                failureDeclarations: output.evaluationFailureDeclarations)
+                failureDeclarations: failureDeclarations)
         }
         #expect(operands == "__SwiftTLAOverflowOperands0 == <<count, 1>>")
         #expect(operation == "__SwiftTLAOverflowOperation0 == \"addition\"")

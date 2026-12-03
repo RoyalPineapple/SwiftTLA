@@ -35,7 +35,8 @@ struct IndependentAtomicStepTests {
             return
         }
         let name = try #require(program.binderNames[binder])
-        #expect(before == "__SwiftTLAOverflowBefore0 == (IF __SwiftTLAOverflowFailure0 THEN (LET \(name) == 7 IN <<\(name)>>) ELSE <<>>)")
+        let seven = #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 7>>"#
+        #expect(before == "__SwiftTLAOverflowBefore0 == (IF __SwiftTLAOverflowFailure0 THEN (LET \(name) == \(seven) IN <<\(name)>>) ELSE <<>>)")
     }
 
     @Test("per-instance fairness on a typed independent step retains each action binding")

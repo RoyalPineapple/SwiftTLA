@@ -75,7 +75,8 @@ struct StateDeclarationNamesTests {
             #expect(native.contains(".init(swiftName: \"\(name)\", formalName: \"\(formalName)\")"))
             let output = try compiled.render().tlaBundle.tla
             #expect(output.contains("VARIABLES \(formalName), \(sibling)\n"))
-            #expect(output.contains("\(formalName) = 0"))
+            let initialAssignment = "  /\\ \(formalName) = " + #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>"#
+            #expect(output.split(separator: "\n").contains(Substring(initialAssignment)))
             #expect(output.contains("\(formalName)' ="))
         }
     }

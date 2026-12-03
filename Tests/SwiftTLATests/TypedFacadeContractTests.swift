@@ -188,8 +188,7 @@ struct TypedFacadeContractTests {
     let rawAssignmentErrors = errors.filter { $0.contains("InvalidTypedFacade.swift:24:") }
     #expect(rawAssignmentErrors.contains {
       $0.contains("requires that 'TLAValue' conform to '_GeneratedRecordValue'")
-        || $0.contains("has no member 'becomes'")
-        || ($0.contains("'StateExpr'") && $0.contains("'TypedExpression'"))
+        || $0.contains("has no dynamic member 'becomes' using key path from root type 'TLAValue'")
     }, "Unexpected raw assignment diagnostic: \(rawAssignmentErrors)")
     let rejectedLines = [18, 135, 136, 138, 139, 140, 143, 144, 146, 147]
       + Array(123...133) + Array(23...26) + Array(28...41) + Array(43...58) + Array(60...71)

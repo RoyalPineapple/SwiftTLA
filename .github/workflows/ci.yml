@@ -174,7 +174,11 @@ jobs:
           ) &
           sampler=$!
           trap 'kill "$sampler" 2>/dev/null || true' EXIT
-          swift test --configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 3 || 1 }}" --no-parallel "${selection[@]}"
+          launch=(swift test)
+          if [[ "$RUNNER_OS" == Linux && "$configuration" == release ]]; then
+            launch=(bash scripts/run-with-swift-resource-monitor.sh swift test -Xswiftc -gline-tables-only)
+          fi
+          "${launch[@]}" --configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 3 || 1 }}" --no-parallel "${selection[@]}"
 
       - name: Compare camera requests with pinned TLC for both effects declarations
         if: matrix.suite == 'ordinary'

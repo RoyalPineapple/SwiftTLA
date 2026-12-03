@@ -1533,7 +1533,11 @@ struct OrderedAssignmentLoweringTests {
         }
 
         let output = try program.renderModule()
-        let module = output.renderedModuleSource
+        let checked = try ConfiguredInt64.checkingModuleComponents(output.renderedModuleSource)
+        let module = checked.view
+        let failureDeclarations = try output.evaluationFailureDeclarations.map {
+            try checked.wire?.checkingView($0) ?? $0
+        }
         let header = "advance == "
         let declarations = module.split(separator: "\n").filter { $0.hasPrefix(header) }
         let rendered = String(try #require(declarations.count == 1
@@ -1542,7 +1546,7 @@ struct OrderedAssignmentLoweringTests {
             layout: program.layout, binders: program.binderNames)
         try StraightLineRenderedActionCheck.verifyDeclaration(action, named: "advance",
             body: rendered, module: module, layout: program.layout, binders: program.binderNames,
-            failureDeclarations: output.evaluationFailureDeclarations)
+            failureDeclarations: failureDeclarations)
         for prefix in ["__SwiftTLAOverflowFailure0_1 == ",
                        "__SwiftTLAOverflowOperands0_1 == ",
                        "__SwiftTLAOverflowOperation0_1 == ",
@@ -1550,11 +1554,11 @@ struct OrderedAssignmentLoweringTests {
             let line = try #require(module.split(separator: "\n").first { $0.hasPrefix(prefix) })
             let replacement = "\(prefix)FALSE"
             let corrupted = module.replacingOccurrences(of: String(line), with: replacement)
-            let wrongDeclarations = output.evaluationFailureDeclarations.map {
+            let wrongDeclarations = failureDeclarations.map {
                 $0 == String(line) ? replacement : $0
             }
             #expect(corrupted != module)
-            #expect(wrongDeclarations != output.evaluationFailureDeclarations)
+            #expect(wrongDeclarations != failureDeclarations)
             #expect(throws: CompilationDiagnostic.self) {
                 try StraightLineRenderedActionCheck.verifyDeclaration(action, named: "advance",
                     body: rendered, module: corrupted, layout: program.layout,

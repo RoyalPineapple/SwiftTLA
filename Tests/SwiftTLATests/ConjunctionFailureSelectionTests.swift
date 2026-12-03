@@ -82,6 +82,7 @@ struct ConjunctionFailureSelectionTests {
             return
         }
         let output = try program.renderModule()
+        #expect(ConfiguredInt64.isDeclared(in: output.renderedModuleSource) == !fallibleGuard)
         try verify(program, output, module: output.renderedModuleSource, declarations: output.evaluationFailureDeclarations)
         let bodySite = fallibleGuard ? "0_1" : "0"
         for (prefix, wrongValue) in [
