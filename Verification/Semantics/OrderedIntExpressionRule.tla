@@ -4853,7 +4853,11 @@ THEOREM InterpretedExpansionBindsThePoppedSourceChildren ==
     <1>2. SwiftSourceArray(view, count).items[pending[height].node - 1] =
               [kind |-> "add", payload |-> 0, left |-> view.left[pending[height].node],
                right |-> view.right[pending[height].node]]
-        BY SMT DEF SwiftSourceArray
+        PROOF
+        <2>offset. /\ pending[height].node - 1 \in 0..(count - 1)
+                   /\ (pending[height].node - 1) + 1 = pending[height].node
+            BY ONLY pending[height].node \in 1..count, SMT
+        <2>. QED BY ONLY <2>offset, view.kinds[pending[height].node] = "add" DEF SwiftSourceArray
     <1>. QED BY <1>syntax, <1>1, <1>2, SMT
         DEF SwiftExpansionIteration, SwiftPendingArray, SwiftSourceArray
 
@@ -5217,7 +5221,14 @@ THEOREM CompilerEmissionDerivesEveryRejectingGuard ==
            /\ view.left[origin] \in DOMAIN view.kinds /\ view.right[origin] \in DOMAIN view.kinds
            /\ state.current.inverse[view.left[origin]] \in 1..state.current.emitted.count
            /\ state.current.inverse[view.right[origin]] \in 1..state.current.emitted.count
-        BY PendingCompilerAddHasItsOrderedCompletedChildren, SMT DEF CompilerTraversalInvariant
+        PROOF
+        <2>visits. PendingVisitContract(state.height, state.pending, state.completed,
+                        PushVisitPrefix(EmptyVisitPrefix, view.root), view.left, view.right)
+            BY ONLY CompilerTraversalInvariant(view, state) DEF CompilerTraversalInvariant
+        <2>roots. CompletedCertificateRoots(view, state.current, state.completed)
+            BY ONLY CompilerTraversalInvariant(view, state) DEF CompilerTraversalInvariant
+        <2>. QED BY ONLY <2>visits, <2>roots, state.height > 0,
+            PendingCompilerAddHasItsOrderedCompletedChildren
     <1>. QED BY <1>fresh, <1>branch, <1>children, SMT
         DEF CompilerTraversalInvariant, CompilerOccurrenceTree, PendingVisitContract,
             WellFormedVisitFrame, WellFormedVisitPrefix, CertificateConstructionInvariant, NodeEmissionArrays
@@ -5402,12 +5413,55 @@ THEOREM ReviewedEmissionDerivesTraversalStep ==
             BY ONLY <2>mode, SMT
         <2>. QED BY ONLY <2>mode, <2>projection, <2>offsets, SMT
             DEF SwiftArrayRemovingLast, SwiftPendingArray, HistoryPrefix
+    <1>indexedAppend. ASSUME NEW n \in Nat, NEW values, NEW value
+               PROVE SwiftArrayAppending(SwiftIndexedArray(n, values), value) =
+                     SwiftIndexedArray(n + 1, HistoryAppend(values, n, value))
+        PROOF
+        <2>offsets. /\ (n + 1) - 1 = n
+                    /\ \A offset \in 0..n :
+                        /\ offset + 1 \in 1..(n + 1)
+                        /\ ((offset = n) \equiv (offset + 1 = n + 1))
+                        /\ (offset # n => offset \in 0..(n - 1))
+            BY ONLY n \in Nat, SMT
+        <2>. QED BY ONLY n \in Nat, <2>offsets, SMT
+            DEF SwiftArrayAppending, SwiftIndexedArray, HistoryAppend
     <1>completed. SwiftArrayAppending(retained, origin) =
                      SwiftIndexedArray(after.completed.height, after.completed.terms)
-        BY <1>guards, SMT DEF retained, before, after, origin, frame, kind,
-            CompilerTraversalNext, SwiftCompilerStorage, SwiftIndexedArray,
-            SwiftArrayRemovingLast, SwiftArrayAppending, VisitFrameExit, FoldVisitPrefix,
-            PushVisitPrefix, VisitPrefix, HistoryAppend
+        PROOF
+        <2>. DEFINE h == state.completed.height
+                    terms == state.completed.terms
+                    kept == IF frame.expanded THEN h - 2 ELSE h
+        <2>shape. /\ h \in Nat /\ frame.expanded \in BOOLEAN
+                  /\ (frame.expanded => h >= 2) /\ state.completed = frame.prefix
+                  /\ ~(view.kinds[origin] = "add" /\ ~frame.expanded)
+            BY ONLY <1>guards, SMT DEF origin, kind, frame, h
+        <2>fit. kept \in Nat
+            BY ONLY <2>shape, SMT DEF kept
+        <2>out. after.completed = VisitFrameExit(frame)
+            BY ONLY <2>shape DEF after, CompilerTraversalNext, origin, frame
+        <2>base. before.completed = SwiftIndexedArray(h, terms)
+            BY ONLY DEF before, SwiftCompilerStorage, h, terms
+        <2>prefix. /\ retained.count = kept
+                   /\ \A k \in 0..(kept - 1) : retained.items[k] = terms[k + 1]
+            PROOF
+            <3>leaf. CASE ~frame.expanded
+                BY ONLY <3>leaf, <2>base DEF retained, kept, SwiftIndexedArray
+            <3>add. CASE frame.expanded
+                <4>index. /\ (h - 1) - 1 = h - 2
+                          /\ (h - 1) - 2 = (h - 2) - 1
+                          /\ \A k \in 0..((h - 2) - 1) : k \in 0..(h - 2) /\ k \in 0..(h - 1)
+                    BY ONLY <2>shape, SMT
+                <4>. QED BY ONLY <3>add, <2>base, <4>index, SMT
+                    DEF retained, kept, SwiftArrayRemovingLast, SwiftIndexedArray
+            <3>. QED BY ONLY <2>shape, <3>leaf, <3>add, SMT
+        <2>physical. SwiftArrayAppending(retained, origin) =
+                     SwiftArrayAppending(SwiftIndexedArray(kept, terms), origin)
+            BY ONLY <2>prefix, <2>fit, SMT DEF SwiftArrayAppending, SwiftIndexedArray
+        <2>logical. /\ after.completed.height = kept + 1
+                    /\ after.completed.terms = HistoryAppend(terms, kept, origin)
+            BY ONLY <2>shape, <2>out, SMT DEF VisitFrameExit, FoldVisitPrefix,
+                PushVisitPrefix, VisitPrefix, frame, origin, terms, h, kept
+        <2>. QED BY ONLY <1>indexedAppend, <2>fit, <2>physical, <2>logical
     <1>nodes. SwiftArrayAppending(before.nodes, node) =
                  SwiftIndexedArray(after.current.emitted.count, after.current.emitted.nodes)
         PROOF
@@ -5420,21 +5474,20 @@ THEOREM ReviewedEmissionDerivesTraversalStep ==
                               state.current.emitted.count, node)
             BY ONLY <2>mode DEF before, after, CompilerTraversalNext, AppendCertificateConstructor,
                 SwiftCompilerStorage, origin, frame, kind, node
-        <2>offsets. /\ (state.current.emitted.count + 1) - 1 = state.current.emitted.count
-                    /\ \A offset \in 0..state.current.emitted.count :
-                        /\ offset + 1 \in 1..(state.current.emitted.count + 1)
-                        /\ ((offset = state.current.emitted.count) \equiv
-                              (offset + 1 = state.current.emitted.count + 1))
-                        /\ (offset # state.current.emitted.count =>
-                              offset \in 0..(state.current.emitted.count - 1))
-            BY ONLY <2>mode, SMT
-        <2>. QED BY ONLY <2>mode, <2>projection, <2>offsets, SMT
-            DEF SwiftArrayAppending, SwiftIndexedArray, HistoryAppend
+        <2>. QED BY ONLY <1>indexedAppend, <2>mode, <2>projection
     <1>origins. SwiftArrayAppending(before.origins, origin) =
                    SwiftIndexedArray(after.current.emitted.count, after.current.emitted.origins)
-        BY <1>guards, SMT DEF before, after, origin, frame, kind,
-            CompilerTraversalNext, AppendCertificateConstructor, SwiftCompilerStorage,
-            SwiftIndexedArray, SwiftArrayAppending, HistoryAppend
+        PROOF
+        <2>mode. /\ state.current.emitted.count \in Nat
+                 /\ ~(view.kinds[origin] = "add" /\ ~frame.expanded)
+            BY <1>guards, SMT DEF origin, frame, kind
+        <2>projection. /\ before.origins = SwiftIndexedArray(state.current.emitted.count, state.current.emitted.origins)
+                       /\ after.current.emitted.count = state.current.emitted.count + 1
+                       /\ after.current.emitted.origins = HistoryAppend(state.current.emitted.origins,
+                              state.current.emitted.count, origin)
+            BY ONLY <2>mode DEF before, after, CompilerTraversalNext, AppendCertificateConstructor,
+                SwiftCompilerStorage, origin, frame
+        <2>. QED BY ONLY <1>indexedAppend, <2>mode, <2>projection
     <1>indices. SwiftArrayReplacing(before.indices, origin - 1, before.nodes.count + 1) =
                    SwiftIndexedArray(count, after.current.inverse)
         PROOF
@@ -5842,8 +5895,22 @@ THEOREM CompilerTraversalArraysFitTheirOccurrenceTree ==
     <1>3. \A index \in 1..state.height :
           /\ state.pending[index].node \in 1..count
           /\ (state.pending[index].expanded \equiv state.pending[index].node \in state.opened)
-        BY <1>1, SMT DEF CompilerTraversalInvariant, CompilerOccurrenceStages,
-            CompilerPendingTasks, CompilerExpectedTasks, CompilerScheduledOccurrences, CompilerOccurrenceTree
+        PROOF
+        <2>. SUFFICES ASSUME NEW index \in 1..state.height
+                      PROVE /\ state.pending[index].node \in 1..count
+                            /\ (state.pending[index].expanded \equiv state.pending[index].node \in state.opened)
+            OBVIOUS
+        <2>stage. CompilerOccurrenceStages(view, state.height, state.pending, state.opened, state.done)
+            BY ONLY CompilerTraversalInvariant(view, state) DEF CompilerTraversalInvariant
+        <2>scheduled. CompilerScheduledOccurrences(view, state.opened) \subseteq DOMAIN view.kinds
+            BY ONLY CompilerOccurrenceTree(view, count), <2>stage, SMT
+                DEF CompilerOccurrenceTree, CompilerOccurrenceStages, CompilerScheduledOccurrences
+        <2>task. <<state.pending[index].node, state.pending[index].expanded>>
+                    \in CompilerExpectedTasks(view, state.opened, state.done)
+            BY ONLY index \in 1..state.height, <2>stage, SMT DEF CompilerOccurrenceStages, CompilerPendingTasks
+        <2>opened. state.opened \subseteq CompilerScheduledOccurrences(view, state.opened)
+            BY ONLY <2>stage DEF CompilerOccurrenceStages
+        <2>. QED BY ONLY <1>1, <2>scheduled, <2>task, <2>opened, SMT DEF CompilerExpectedTasks
     <1>4. \A first, second \in 1..state.height :
               pendingOrigins[first] = pendingOrigins[second] => first = second
         PROOF
