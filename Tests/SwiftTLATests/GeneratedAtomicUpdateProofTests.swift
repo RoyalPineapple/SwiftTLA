@@ -815,6 +815,22 @@ struct GeneratedAtomicUpdateProofTests {
         let initialization = try decodeGeneratedTraversalSeedInitialization(members)
         #expect(initialization.leftChild == 0)
         #expect(initialization.rightChild == 0)
+        let frameRead = "SwiftTLA._nativeFormalInt(value.first)"
+        let projector = try #require(members.indices.first {
+            members[$0].as(FunctionDeclSyntax.self)?.name.text.hasPrefix("_nativeFormalValue") == true
+                && members[$0].description.contains(frameRead)
+        })
+        let correctFrame = members[projector].description
+        try #require(correctFrame.components(separatedBy: frameRead).count == 2)
+        var wrongProjection = members
+        let wrongFrame = correctFrame.replacingOccurrences(of: frameRead, with: "SwiftTLA._nativeFormalInt(0)")
+        wrongProjection[projector] = try #require(Parser.parse(source: wrongFrame).statements.first?.item.as(DeclSyntax.self))
+        do {
+            _ = try decodeGeneratedTraversalSeedInitialization(wrongProjection)
+            Issue.record("The stack proof accepted a conversion that dropped the first field")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.path == "native.traversal.initial.projection")
+        }
         let initialIndex = try #require(members.firstIndex { $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates" })
         let initial = members[initialIndex].description
         let constructor = "= [Pair<SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.BooleanLiteralType>]()"

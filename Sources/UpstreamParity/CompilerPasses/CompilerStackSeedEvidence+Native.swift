@@ -454,7 +454,24 @@ func decodeGeneratedTraversalSeedInitialization(_ declarations: [DeclSyntax]) th
     try verifyGeneratedInitialConstruction(Array(declarations[initialIndex...]), configured: false)
 
     let intType = nativeIntTypeTokens.joined()
-    let stackType = "[Pair<\(intType), \(nativeBoolType)>]"
+    let frameType = "Pair<\(intType), \(nativeBoolType)>"
+    let stackType = "[\(frameType)]"
+    let functions = declarations.compactMap { $0.as(FunctionDeclSyntax.self) }
+    func projection(_ type: String, returning value: String) throws -> String {
+        let matchesBody = functions.filter { function in
+            let name = function.name.text
+            return name.hasPrefix("_nativeFormalValue") && matches(function, """
+                private static func \(name)(_ value: \(type)) throws -> SwiftTLA.TLAValue { return \(value) }
+                """)
+        }
+        guard matchesBody.count == 1, let name = matchesBody.first?.name.text,
+              functions.filter({ $0.name.text == name }).count == 1 else { throw invalid("projection") }
+        return "OrderedIntTraversalPass." + name
+    }
+    let projectFrame = try projection(frameType, returning:
+        "SwiftTLA.TLAValue.tuple([SwiftTLA._nativeFormalInt(value.first), SwiftTLA.TLAValue.bool(value.second)])")
+    let projectStack = try projection(stackType, returning:
+        "SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in try \(projectFrame)(element) })")
     let fields = ["pending", "leftChild", "rightChild"]
     let slots = fields.enumerated().map { "_value_\($0.element)_\($0.offset)" }
     let types = [stackType, intType, intType]
@@ -491,7 +508,7 @@ func decodeGeneratedTraversalSeedInitialization(_ declarations: [DeclSyntax]) th
         let entries = slots.indices.prefix(index).map { ordinal in
             let slot = slots[ordinal]
             let value = ordinal == 0
-                ? "SwiftTLA.TLAValue.tuple(try \(slot).map { (element) throws -> SwiftTLA.TLAValue in SwiftTLA.TLAValue.tuple([SwiftTLA._nativeFormalInt(element.first), SwiftTLA.TLAValue.bool(element.second)]) })"
+                ? "try \(projectStack)(\(slot))"
                 : "SwiftTLA._nativeFormalInt(\(slot))"
             return "SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: \(ordinal), value: \(value))"
         }.joined(separator: ", ")

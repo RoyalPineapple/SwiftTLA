@@ -37,7 +37,7 @@ extension NativeSwiftEmitter {
         return declarations
     }
 
-    func formalValue(_ value: String, type: CompiledValueType) throws -> String {
+    func formalValueExpression(_ value: String, type: CompiledValueType) throws -> String {
         func switching(_ cases: [String]) -> String {
             "try { () throws -> SwiftTLA.TLAValue in\nswitch \(value) {\n\(cases.joined(separator: "\n"))\n} }()"
         }

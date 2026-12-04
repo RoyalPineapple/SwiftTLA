@@ -82,8 +82,16 @@ struct SwiftRecordTypeTests {
         let z = try #require(helper.description.range(of: "lhs.`z`"))
         #expect(a.lowerBound < z.lowerBound)
         let projection = try emitter.formalValue("packet", type: record)
-        #expect(projection.contains(".init(\"z\", SwiftTLA._nativeFormalInt(packet.`z`))"))
-        #expect(projection.contains(".init(\"a\", SwiftTLA._nativeFormalInt(packet.`a`))"))
+        let priorProjection = try emitter.formalValue("prior", type: record)
+        let projectors = try emitter.sharedHelperDeclarations().compactMap { $0.as(FunctionDeclSyntax.self) }
+            .filter { $0.name.text.hasPrefix("_nativeFormalValue") }
+        let projector = try #require(projectors.count == 1 ? projectors.first : nil)
+        #expect(projection == "try RecordBoundary.\(projector.name.text)(packet)")
+        #expect(priorProjection == "try RecordBoundary.\(projector.name.text)(prior)")
+        let fields = try #require(projector.body?.description)
+        let first = try #require(fields.range(of: ".init(\"z\", SwiftTLA._nativeFormalInt(value.`z`))"))
+        let second = try #require(fields.range(of: ".init(\"a\", SwiftTLA._nativeFormalInt(value.`a`))"))
+        #expect(first.lowerBound < second.lowerBound)
     }
 
     @Test("native record literals reject lossy and malformed field projections")

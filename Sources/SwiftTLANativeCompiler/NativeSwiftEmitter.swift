@@ -40,6 +40,7 @@ struct NativeSwiftEmitter {
         var declarations: [String] = []
         var operators: [ResolvedFunctionID: String] = [:]
         var inputs: [ResolvedFunctionID: OperatorInputs] = [:]
+        var projections: [CompiledValueType: String] = [:]
         var usesDepth = false
         var comparators: [ComparedTypes: String] = [:]
     }
@@ -65,6 +66,20 @@ struct NativeSwiftEmitter {
         shared.names[signature] = name
         shared.declarations.append("private static func \(name)\(signature)")
         return name
+    }
+
+    func formalValue(_ value: String, type: CompiledValueType) throws -> String {
+        guard !type.components.isEmpty else { return try formalValueExpression(value, type: type) }
+        let project: String
+        if let prior = shared.projections[type] {
+            project = prior
+        } else {
+            let body = try formalValueExpression("value", type: type)
+            project = try sharedFunction("_nativeFormalValue", signature:
+                "(_ value: \(swiftType(type))) throws -> SwiftTLA.TLAValue { return \(body) }")
+            shared.projections[type] = project
+        }
+        return "try \(project)(\(value))"
     }
 
     func sharedComparator(_ left: CompiledValueType, _ right: CompiledValueType) -> String? {
@@ -193,7 +208,7 @@ struct NativeSwiftEmitter {
             }
             return name
         case .set(let element):
-            if containsSourceNominal(element), let index = typeDeclarations.identityElements.firstIndex(of: element) {
+            if let index = nativeSetIdentity(for: type) {
                 return "SwiftTLA._NativeSet<_SetIdentity\(index)>"
             }
             return "Set<\(try swiftType(element))>"
@@ -205,6 +220,11 @@ struct NativeSwiftEmitter {
             return "[\(try swiftType(key)): \(try swiftType(value))]"
         case .unknown: throw unsupported("unresolved value type")
         }
+    }
+
+    func nativeSetIdentity(for type: CompiledValueType) -> Int? {
+        guard case .set(let element) = type, containsSourceNominal(element) else { return nil }
+        return typeDeclarations.identityElements.firstIndex(of: element)
     }
 
     func nativeDictionaryIdentities(for type: CompiledValueType) -> (key: Int, value: Int)? {

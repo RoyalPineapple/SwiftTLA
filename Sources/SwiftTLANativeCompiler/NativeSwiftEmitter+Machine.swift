@@ -338,8 +338,8 @@ extension NativeSwiftEmitter {
         fields: [(name: String, type: CompiledValueType)],
         cases: [(name: String, types: [CompiledValueType])], includingPublicState: Bool
     ) throws -> [DeclSyntax] {
-        guard fields.contains(where: { containsSourceNominal($0.type) })
-                || cases.contains(where: { $0.types.contains(where: containsSourceNominal) }) else { return [] }
+        guard fields.contains(where: { needsIdentityHelper($0.type) })
+                || cases.contains(where: { $0.types.contains(where: needsIdentityHelper) }) else { return [] }
         let bodies = try structuralIdentityBodies(fields: fields, cases: cases,
             includingPublicState: includingPublicState)
         return try nativeDeclarations("""
@@ -358,8 +358,8 @@ extension NativeSwiftEmitter {
     }
 
     private func needsIdentityHelper(_ type: CompiledValueType) -> Bool {
-        // Native dictionary storage already uses the modeled identity for both keys and values.
-        containsSourceNominal(type) && nativeDictionaryIdentities(for: type) == nil
+        // These native collections already compare and hash through the generated identity policy.
+        containsSourceNominal(type) && nativeSetIdentity(for: type) == nil && nativeDictionaryIdentities(for: type) == nil
     }
 
     func snapshotEqualityLayout() throws -> SnapshotEqualityLayout {
@@ -379,7 +379,7 @@ extension NativeSwiftEmitter {
             }
         }
         return try .init(hidden: hidden.map { try field($0.name, $0.type) }, records: records,
-                         structuralIdentity: hidden.contains { containsSourceNominal($0.type) })
+                         structuralIdentity: hidden.contains { needsIdentityHelper($0.type) })
     }
 
     private func structuralIdentityBodies(
@@ -693,7 +693,7 @@ extension NativeSwiftEmitter {
         let merges = try program.layout.variables.map { slot in
             let name = variable(slot.id)
             let type = program.variableTypes[slot.id]!
-            if containsSourceNominal(type) {
+            if needsIdentityHelper(type) {
                 return """
                 guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result.\(name), other.\(name), equivalent: { lhs, rhs in
                     let _mergeEqual_\(name) = \(try structuralEquivalence(type))
@@ -733,7 +733,7 @@ extension NativeSwiftEmitter {
             updates, slots: program.layout.variables.map { variable($0.id) },
             recordTypes: Dictionary(uniqueKeysWithValues: try program.layout.variables.compactMap { slot -> (String, String)? in
                 let type = program.variableTypes[slot.id]!
-                return containsSourceNominal(type) ? (variable(slot.id), try swiftType(type)) : nil
+                return needsIdentityHelper(type) ? (variable(slot.id), try swiftType(type)) : nil
             }))
         try verifyGeneratedUpdateApplyOutput(
             updates,
