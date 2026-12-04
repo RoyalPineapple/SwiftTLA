@@ -103,7 +103,7 @@ struct OrderedAssignmentLoweringTests {
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
             typeName: "OrderedAssignment", program: program))
         do {
-            _ = try emitter.updateFunction(uncheckable, configurationParameters: "")
+            _ = try emitter.actionImplementation(uncheckable, configurationParameters: "")
             Issue.record("A standalone #spec action bypassed its strict Swift output check")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1752,7 +1752,7 @@ struct OrderedAssignmentLoweringTests {
         }
         #expect(changedCapture)
         do {
-            _ = try emitter.updateFunction(uncheckable, configurationParameters: "")
+            _ = try emitter.actionImplementation(uncheckable, configurationParameters: "")
             Issue.record("An uncheckable ordered Int capture passed native output verification")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))

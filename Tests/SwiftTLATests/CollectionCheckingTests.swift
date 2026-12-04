@@ -14,8 +14,17 @@ struct CollectionCheckingTests {
             let prior = machine.snapshot
             let reason: NativeMachineEvaluationError = divisor == 0
                 ? .divisionByZero : .integerOverflow(.addition, operands: [Int.max, 1])
-            #expect(throws: reason) { try machine.send(.advance) }
-            #expect(machine.snapshot == prior)
+            for action in [OrderedCollectionCommitFailure.Action.advance, .replace] {
+                var checking = CheckingContext(registers: try machine.initialCheckingRegisters())
+                #expect(throws: reason) {
+                    try machine.visitSuccessors(for: action, checking: &checking) { _ in
+                        Issue.record("A failed write delivered a successor")
+                        return true
+                    }
+                }
+                #expect(throws: reason) { try machine.send(action) }
+                #expect(machine.snapshot == prior)
+            }
         }
     }
 
@@ -57,20 +66,24 @@ struct CollectionCheckingTests {
         var committed = try ArrayStepMachine.makeMachine()
         var checking = CheckingContext(registers: try committed.initialCheckingRegisters())
         for expected in [[1], [1, 1]] {
+            checking.startRecordingBranchYields()
             var reached: [ArrayStepMachine.Snapshot] = []
             #expect(try committed.visitSuccessors(for: .append, checking: &checking) {
                 reached.append($0.snapshot)
                 return true
             })
+            #expect(checking.finishRecordingBranchYields() == [.init(arm: nil, retained: true)])
             try committed.send(.append)
             #expect(reached == [committed.snapshot])
             #expect(committed.snapshot.state.values == expected)
         }
         let full = committed.snapshot
+        checking.startRecordingBranchYields()
         #expect(try !committed.visitSuccessors(for: .append, checking: &checking) { _ in
             Issue.record("A full collection should leave no successor")
             return true
         })
+        #expect(checking.finishRecordingBranchYields().isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try committed.send(.append) }
         #expect(committed.snapshot == full)
         let compilation = try ArrayStepMachine.spec.compile()
@@ -86,16 +99,16 @@ struct CollectionCheckingTests {
         let send = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "send"
         })
-        let routes: [(name: String, action: CompiledAction, target: VariableID, operation: CompiledOperation)] =
-            [("append", action, field.id, .tupleAppend)]
+        var route: NativeCollectionCommitRoute = ("append", action, field.id, .tupleAppend, helper)
         let fields = [(field.id, field.argumentLabel, field.swiftIdentifier)]
-        try verifyGeneratedCommitOutput(send, helpers: [helper], routes: routes, configurationArguments: "",
+        try verifyGeneratedCommitOutput(send, routes: [route], configurationArguments: "",
             publicFields: fields, hiddenSlots: [])
         let dropped = helper.description.replacingOccurrences(of: "_buffer.append(_element)", with: "")
         try #require(dropped != helper.description)
         let mutant = try #require(Parser.parse(source: dropped).statements.first?.item.as(DeclSyntax.self))
+        route.helper = mutant
         #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedCommitOutput(send, helpers: [mutant], routes: routes, configurationArguments: "",
+            try verifyGeneratedCommitOutput(send, routes: [route], configurationArguments: "",
                 publicFields: fields, hiddenSlots: [])
         }
         let tla = try compiledFixture(ArrayStepMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla

@@ -133,7 +133,7 @@ import Testing
         let formalAction = try #require(program.behavior.actions.first { $0.id == formalID })
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
             typeName: "SignedDivisionOutputModel", program: program))
-        let native = try emitter.updateFunction(formalAction, configurationParameters: "")
+        let native = try emitter.actionImplementation(formalAction, configurationParameters: "").declaration
         try #require(!native.hasError)
         let writes = try emitter.actionFunctions(formalAction).writes
         try verifyGeneratedActionWriteOutput(native, action: formalAction.body, emitter: emitter, parts: writes)

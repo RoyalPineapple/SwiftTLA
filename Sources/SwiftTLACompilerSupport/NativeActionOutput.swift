@@ -198,26 +198,30 @@ private func matchesGeneratedSuccessorOutput(
         try visit(candidate)
     }
     """
-    let direct = usesCollectionCommit ? """
-    if context == nil {
-        var candidate = state
-        let enabled: \(nativeBoolType)
-        do { enabled = try Self._commit\(actionID)(&candidate\(configurationArguments)) }
-        catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure { return [failure] }
-        if enabled { try visit(candidate) }
-        return []
+    let body = usesCollectionCommit ? """
+    var candidate = state
+    do {
+        guard try Self._commit\(actionID)(&candidate\(configurationArguments)) else { return [] }
+    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+        return [failure]
     }
-    """ : ""
+    defer {
+        if context?._recordsBranchYields == true { context?._appendBranchYields([.init(arm: nil, retained: true)]) }
+    }
+    try visit(candidate)
+    return []
+    """ : """
+    \(single ? "" : "var emitted: [Snapshot] = []")
+    var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
+    defer { if let yields { context?._appendBranchYields(yields) } }
+    return try _visitUpdates\(actionID)(from: state\(arguments.isEmpty ? "" : ", " + arguments)\(configurationArguments), checking: &context) { updates in
+        \(callback)
+    }
+    """
     let expected = Parser.parse(source: """
     private static func _visitSuccessors\(actionID)(from state: Snapshot\(parameters.isEmpty ? "" : ", " + parameters)\(configurationParameters), checking context: inout CheckingContext<CheckingRegisters>?,
                                                   _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-        \(direct)
-        \(single ? "" : "var emitted: [Snapshot] = []")
-        var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
-        defer { if let yields { context?._appendBranchYields(yields) } }
-        return try _visitUpdates\(actionID)(from: state\(arguments.isEmpty ? "" : ", " + arguments)\(configurationArguments), checking: &context) { updates in
-            \(callback)
-        }
+        \(body)
     }
     """).statements.first?.item.as(FunctionDeclSyntax.self)
     guard let actual = declaration?.as(FunctionDeclSyntax.self), let expected else { return false }
@@ -287,8 +291,9 @@ package func nativeActionFailureRecordingSource(value: CompiledExpression, site:
 }
 
 /// Check the two call boundaries of the prepare/install rule independently of the RHS renderer.
-package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, helpers: [DeclSyntax],
-    routes: [(name: String, action: CompiledAction, target: VariableID, operation: CompiledOperation)],
+package typealias NativeCollectionCommitRoute = (name: String, action: CompiledAction, target: VariableID, operation: CompiledOperation, helper: DeclSyntax)
+
+package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, routes: [NativeCollectionCommitRoute],
     configurationArguments: String,
     publicFields: [(id: VariableID, label: String, field: String)],
     hiddenSlots: [(id: VariableID, slot: String)]) throws {
@@ -315,12 +320,11 @@ package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, helpers: [DeclSynt
     }
     guard tokens(entry) == words("public mutating func send(_ action: Action) throws { " +
             arms.joined(separator: "\n") + "\ntry _applySelected(action) }"),
-          routes.count == helpers.count,
           routes.allSatisfy({ $0.action.bindings.isEmpty && $0.action.body.emitsAtMostOneCandidate }) else {
         throw mismatch()
     }
-    for (route, helper) in zip(routes, helpers) {
-        guard let method = helper.as(FunctionDeclSyntax.self), method.name.text == "_commit\(route.action.id.ordinal)",
+    for route in routes {
+        guard let method = route.helper.as(FunctionDeclSyntax.self), method.name.text == "_commit\(route.action.id.ordinal)",
               let items = method.body?.statements.map({ $0 }), items.count == 5,
               let prepare = items[0].item.as(FunctionDeclSyntax.self), prepare.name.text == "prepare",
               tokens(prepare.signature.parameterClause) == words("(_ state: Snapshot)"),
@@ -349,15 +353,13 @@ package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, helpers: [DeclSynt
         let fields = publicFields.map { ($0.id, "state.state.\($0.field)") }
             + hiddenSlots.map { ($0.id, "state.\($0.slot)") }
         guard let original = fields.first(where: { $0.0 == route.target })?.1 else { throw mismatch() }
-        var assigned: Set<VariableID> = []
+        var writes: [VariableID: CompiledExpression] = [:]
         var definitions: [BinderID: CompiledExpression] = [:]
-        var targetValue: CompiledExpression?
         var pending = [route.action.body]
         while let part = pending.popLast() {
             switch part {
             case .assign(let id, let value):
-                guard assigned.insert(id).inserted else { throw mismatch() }
-                if id == route.target { targetValue = value }
+                guard writes.updateValue(value, forKey: id) == nil else { throw mismatch() }
             case .and(let first, let second): pending.append(contentsOf: [first, second])
             case .define(let id, let value, let body):
                 definitions[id] = value
@@ -366,7 +368,7 @@ package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, helpers: [DeclSynt
             default: throw mismatch()
             }
         }
-        guard var targetValue else { throw mismatch() }
+        guard var targetValue = writes[route.target] else { throw mismatch() }
         if case .boundValue(let binder) = targetValue.operation {
             guard let definition = definitions[binder] else { throw mismatch() }
             targetValue = definition
@@ -377,7 +379,7 @@ package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, helpers: [DeclSynt
         func snapshotExpression(installing: Bool) -> String {
             func expression(_ id: VariableID, original: String) -> String {
                 if id == route.target { return installing ? "_buffer" : empty }
-                if installing && assigned.contains(id) { return "_staged\(id.ordinal)" }
+                if installing, let rhs = writes[id], rhs.operation != .stateVariable(id) { return "_staged\(id.ordinal)" }
                 return original
             }
             let state = publicFields.map { field in

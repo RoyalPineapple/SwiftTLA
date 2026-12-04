@@ -199,31 +199,33 @@ extension NativeSwiftEmitter {
             }
             """)
         }
-        declarations += try program.behavior.actions.filter { emittedActionIDs.contains($0.id) }.map {
-            try updateFunction($0, configurationParameters: appendedParameters)
+        var collections: [ActionID: (helper: DeclSyntax, target: VariableID, operation: CompiledOperation)] = [:]
+        for action in program.behavior.actions where emittedActionIDs.contains(action.id) {
+            let implementation = try actionImplementation(action, configurationParameters: appendedParameters)
+            declarations.append(implementation.declaration)
+            if let mutation = implementation.mutation {
+                collections[action.id] = (implementation.declaration, mutation.target, mutation.operation)
+            }
         }
-        declarations += try enabledDeclarations(configurationParameters: appendedParameters, configurationArguments: appendedArguments)
-        try appendPublicActionMembers(to: &declarations, parameters: appendedParameters, arguments: appendedArguments)
+        declarations += try enabledDeclarations(configurationParameters: appendedParameters, configurationArguments: appendedArguments,
+            collectionActions: Set(collections.keys))
+        try appendPublicActionMembers(to: &declarations, parameters: appendedParameters, arguments: appendedArguments, collections: collections)
         declarations += try propertyDeclarations(configurationParameters: appendedParameters)
         declarations += try refinementDeclarations(nested: nested)
         return declarations
     }
 
     private mutating func appendPublicActionMembers(
-        to declarations: inout [DeclSyntax], parameters appendedParameters: String, arguments appendedArguments: String
+        to declarations: inout [DeclSyntax], parameters appendedParameters: String, arguments appendedArguments: String,
+        collections: [ActionID: (helper: DeclSyntax, target: VariableID, operation: CompiledOperation)]
     ) throws {
         let api = model.api
-        var commitHelpers: [DeclSyntax] = []
-        var collectionActions: [(name: String, action: CompiledAction, target: VariableID, operation: CompiledOperation)] = []
+        var collectionActions: [NativeCollectionCommitRoute] = []
         for apiAction in api.actions {
             let action = program[apiAction.compiledAction]
-            var candidate = self
-            let mutation = try? candidate.collectionCommit(action, configurationParameters: appendedParameters)
+            let mutation = collections[action.id]
             if let mutation {
-                self = candidate
-                commitHelpers.append(mutation.helper)
-                declarations.append(mutation.helper)
-                collectionActions.append((apiAction.swiftIdentifier, action, mutation.target, mutation.operation))
+                collectionActions.append((apiAction.swiftIdentifier, action, mutation.target, mutation.operation, mutation.helper))
             }
             declarations.append(try successorFunction(action, api: apiAction, configurationParameters: appendedParameters,
                 configurationArguments: appendedArguments, usesCollectionCommit: mutation != nil))
@@ -246,7 +248,7 @@ extension NativeSwiftEmitter {
                 try _applySelected(action)
             }
             """)
-            try verifyGeneratedCommitOutput(entry, helpers: commitHelpers, routes: collectionActions,
+            try verifyGeneratedCommitOutput(entry, routes: collectionActions,
                 configurationArguments: appendedArguments,
                 publicFields: model.api.variables.map { ($0.id, $0.argumentLabel, $0.swiftIdentifier) },
                 hiddenSlots: program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map {
@@ -1376,7 +1378,8 @@ extension NativeSwiftEmitter {
         """
     }
 
-    mutating func updateFunction(_ action: CompiledAction, configurationParameters: String) throws -> DeclSyntax {
+    mutating func actionImplementation(_ action: CompiledAction, configurationParameters: String) throws
+        -> (declaration: DeclSyntax, mutation: (target: VariableID, operation: CompiledOperation)?) {
         let previous = checkingContextName
         checkingContextName = "context"
         defer { checkingContextName = previous }
@@ -1384,10 +1387,16 @@ extension NativeSwiftEmitter {
         let guards = program.layout.checkingRegisters.isEmpty ? nil : NativeCheckingGuards()
         // The ordered-output verifier also reads assignment sites and their preceding bindings.
         if !program.requiresOrderedIntOutput(action.id), let steps = compactSteps(for: action, body: action.body) {
-            let name = model.api.actions.first { $0.compiledAction == action.id }?.swiftIdentifier
+            let api = model.api.actions.first { $0.compiledAction == action.id }
+            if api != nil, action.bindings.isEmpty, let site = CollectionWrite(steps) {
+                let helper = try collectionCommit(site, steps: steps, action: action,
+                    configurationParameters: configurationParameters)
+                return (helper, (site.target, site.value.operation))
+            }
+            let name = api?.swiftIdentifier
                 ?? program.layout.actions[action.id.ordinal].declaration.name
             let declaration = try compactTransition(steps, action: action, signature: signature, name: name, guards: guards)
-            return guards?.outlining(declaration) ?? declaration
+            return (guards?.outlining(declaration) ?? declaration, nil)
         }
         let parts = try actionFunctions(action, guards: guards)
         let source = "\(signature) {\n    \(parts.source)\n}"
@@ -1406,7 +1415,7 @@ extension NativeSwiftEmitter {
             requireScalarLeaves: isTotalScalarAssignment(action.body)
                 || program.requiresOrderedIntOutput(action.id), externalBindings: action.bindings,
             integerRepresentation: nativeIntegerRepresentation)
-        return guards?.outlining(declaration) ?? declaration
+        return (guards?.outlining(declaration) ?? declaration, nil)
     }
 
     mutating func actionDomain(_ binding: CompiledActionBinding, state: String) throws -> String {
@@ -1417,7 +1426,7 @@ extension NativeSwiftEmitter {
         return try expression(binding.domain, state: state)
     }
 
-    mutating func enabledDeclarations(configurationParameters: String, configurationArguments: String) throws -> [DeclSyntax] {
+    mutating func enabledDeclarations(configurationParameters: String, configurationArguments: String, collectionActions: Set<ActionID>) throws -> [DeclSyntax] {
         guard !enabledActionIDs.isEmpty else { return [] }
         var declarations: [DeclSyntax] = []
         for index in program.behavior.enabledActionIndices {
@@ -1443,12 +1452,10 @@ extension NativeSwiftEmitter {
                 closing += "}\n"
                 arguments.append("\(name): \(name)")
             }
-            declarations += try nativeDeclarations("""
-            private static func _isEnabled\(action.id.ordinal)(in state: Snapshot\(selectionParameter)\(configurationParameters)) throws -> \(nativeBoolType) {
-                var context: CheckingContext<CheckingRegisters>?
-                return try _isEnabled\(action.id.ordinal)(in: state\(selectionArgument)\(configurationArguments), checking: &context)
-            }
-            private static func _isEnabled\(action.id.ordinal)(in state: Snapshot\(selectionParameter)\(configurationParameters), checking context: inout CheckingContext<CheckingRegisters>?) throws -> \(nativeBoolType) {
+            let evaluation = collectionActions.contains(action.id) ? """
+                var candidate = state
+                return try _commit\(action.id.ordinal)(&candidate\(configurationArguments))
+                """ : """
                 \(loops)
                 var enabled = false
                 let failures = try _visitUpdates\(action.id.ordinal)(from: state\(arguments.isEmpty ? "" : ", " + arguments.joined(separator: ", "))\(configurationArguments), checking: &context) { _ in enabled = true }
@@ -1456,6 +1463,14 @@ extension NativeSwiftEmitter {
                 if enabled { return true }
                 \(closing)
                 return false
+                """
+            declarations += try nativeDeclarations("""
+            private static func _isEnabled\(action.id.ordinal)(in state: Snapshot\(selectionParameter)\(configurationParameters)) throws -> \(nativeBoolType) {
+                var context: CheckingContext<CheckingRegisters>?
+                return try _isEnabled\(action.id.ordinal)(in: state\(selectionArgument)\(configurationArguments), checking: &context)
+            }
+            private static func _isEnabled\(action.id.ordinal)(in state: Snapshot\(selectionParameter)\(configurationParameters), checking context: inout CheckingContext<CheckingRegisters>?) throws -> \(nativeBoolType) {
+                \(evaluation)
             }
             """)
         }
@@ -1479,27 +1494,30 @@ extension NativeSwiftEmitter {
             try visit(candidate)
         }
         """
-        // Checking contexts can additionally record intermediate failure evidence.
-        let direct = usesCollectionCommit ? """
-        if context == nil {
-            var candidate = state
-            let enabled: \(nativeBoolType)
-            do { enabled = try Self._commit\(action.id.ordinal)(&candidate\(configurationArguments)) }
-            catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure { return [failure] }
-            if enabled { try visit(candidate) }
-            return []
+        let body = usesCollectionCommit ? """
+        var candidate = state
+        do {
+            guard try Self._commit\(action.id.ordinal)(&candidate\(configurationArguments)) else { return [] }
+        } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            return [failure]
         }
-        """ : ""
+        defer {
+            if context?._recordsBranchYields == true { context?._appendBranchYields([.init(arm: nil, retained: true)]) }
+        }
+        try visit(candidate)
+        return []
+        """ : """
+        \(single ? "" : "var emitted: [Snapshot] = []")
+        var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
+        defer { if let yields { context?._appendBranchYields(yields) } }
+        return try _visitUpdates\(action.id.ordinal)(from: state\(arguments.isEmpty ? "" : ", " + arguments)\(configurationArguments), checking: &context) { updates in
+            \(emit)
+        }
+        """
         let declaration = DeclSyntax(stringLiteral: """
         private static func _visitSuccessors\(action.id.ordinal)(from state: Snapshot\(parameters.isEmpty ? "" : ", " + parameters)\(configurationParameters), checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            \(direct)
-            \(single ? "" : "var emitted: [Snapshot] = []")
-            var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
-            defer { if let yields { context?._appendBranchYields(yields) } }
-            return try _visitUpdates\(action.id.ordinal)(from: state\(arguments.isEmpty ? "" : ", " + arguments)\(configurationArguments), checking: &context) { updates in
-                \(emit)
-            }
+            \(body)
         }
         """)
         try verifyGeneratedSuccessorOutput(declaration, body: action.body, actionID: action.id.ordinal,
@@ -2817,13 +2835,23 @@ private func capturedWriteGroup(_ root: CompiledActionExpr, in program: Compiled
     return writes.count > 1 ? writes : nil
 }
 
-fileprivate enum CompactStep {
+private func compactTokens(_ expression: String) -> [String] {
+    var parser = Parser(expression, maximumNestingLevel: 256)
+    return ExprSyntax.parse(from: &parser).tokens(viewMode: .sourceAccurate).map(\.text)
+}
+
+enum CompactStep {
     case binding(BinderID, CompiledExpression, [BinderID])
     case write(VariableID, CompiledExpression, [BinderID])
     case predicate(CompiledExpression, [BinderID])
     case condition(CompiledExpression, [BinderID])
     case otherwise, end
     case choice(BinderID, CompiledExpression)
+
+    var writeTarget: VariableID? {
+        if case .write(let id, _, _) = self { return id }
+        return nil
+    }
 
     var operandPath: String {
         switch self {
@@ -2918,6 +2946,51 @@ extension NativeSwiftEmitter {
         return steps
     }
 
+    mutating func checkedCompactValue(_ value: CompiledExpression, target: VariableID? = nil, scope: [BinderID],
+        check: ActionOperandCheck, requireScalar: Bool = false) throws -> (source: String, tokens: [String]) {
+        let source = try expression(value)
+        let actual = compactTokens(source)
+        let parameters = scope.map(binder)
+        let path = "native.action.straightLine"
+        if try target != nil || !check.verifyProjectedInitializer(value, parameters: parameters, actual: actual, at: path) {
+            if let checked = check.checkedValueTokens(value, parameters: parameters, actual: actual) {
+                guard check.canonicalPredicateNames(checked.expected) == check.canonicalPredicateNames(checked.actual) else {
+                    throw check.invalid(path, "the compiled operand", source)
+                }
+            } else if requireScalar || check.booleanPredicateNodes(value) != nil
+                        || (target != nil && check.requiresLiteralCheck(value)) {
+                throw check.invalid(path, "a checked scalar expression", source)
+            }
+        }
+        if let id = target {
+            guard check.slotName(id) == variable(id) else { throw check.invalid(path, "the compiled target", variable(id)) }
+            if value.operation == .except, value.resultType == .dictionary(.string, .controlLocation) {
+                try check.verifyControlUpdate(source, path: path)
+            }
+        }
+        return (source, actual)
+    }
+
+    mutating func checkedCompactPredicate(_ predicate: CompiledExpression, scope: [BinderID], check: ActionOperandCheck) throws -> (source: String, tokens: [String]) {
+        let source = try expression(predicate)
+        let actual = compactTokens(source)
+        let parameters = scope.map(binder)
+        let checked: (expected: [String], actual: [String])?
+        if let scalar = check.scalarPredicateTokens(predicate, parameters: parameters) {
+            checked = (scalar, actual)
+        } else if let tree = check.checkedBooleanTree(predicate, parameters: parameters, actual: actual) {
+            checked = (compactTokens(tree.source), tree.actual)
+        } else if check.booleanPredicateNodes(predicate) != nil {
+            throw check.invalid("native.action.straightLine", "a complete Boolean predicate", source)
+        } else {
+            checked = nil
+        }
+        if let checked, check.canonicalPredicateNames(checked.expected) != check.canonicalPredicateNames(checked.actual) {
+            throw check.invalid("native.action.straightLine", "the compiled predicate", source)
+        }
+        return (source, actual)
+    }
+
     fileprivate mutating func compactTransition(_ steps: [CompactStep], action: CompiledAction,
         signature: String, name actionName: String, guards: NativeCheckingGuards?,
         observed: FunctionDeclSyntax? = nil, requireScalarLeaves: Bool = false) throws -> DeclSyntax {
@@ -2929,10 +3002,6 @@ extension NativeSwiftEmitter {
         let requireScalar = requireScalarLeaves || isTotalScalarAssignment(action.body) || program.requiresOrderedIntOutput(action.id)
         func words(_ syntax: some SyntaxProtocol) -> [String] {
             syntax.tokens(viewMode: .sourceAccurate).map(\.text)
-        }
-        func tokens(_ expression: String) -> [String] {
-            var parser = Parser(expression, maximumNestingLevel: 256)
-            return words(ExprSyntax.parse(from: &parser))
         }
         struct Choice {
             let domain: String
@@ -2953,22 +3022,7 @@ extension NativeSwiftEmitter {
         for (index, step) in steps.enumerated() {
             switch step {
             case .binding(_, let value, let scope), .write(_, let value, let scope):
-                let source = try expression(value)
-                let actual = tokens(source)
-                let parameters = scope.map(binder)
-                let path = "native.action.straightLine"
-                let isWrite: Bool
-                if case .write = step { isWrite = true } else { isWrite = false }
-                if try isWrite || !check.verifyProjectedInitializer(value, parameters: parameters, actual: actual, at: path) {
-                    if let checked = check.checkedValueTokens(value, parameters: parameters, actual: actual) {
-                        guard check.canonicalPredicateNames(checked.expected) == check.canonicalPredicateNames(checked.actual) else {
-                            throw check.invalid(path, "the compiled operand", source)
-                        }
-                    } else if requireScalar || check.booleanPredicateNodes(value) != nil
-                                || (isWrite && check.requiresLiteralCheck(value)) {
-                        throw check.invalid(path, "a checked scalar expression", source)
-                    }
-                }
+                let (source, actual) = try checkedCompactValue(value, target: step.writeTarget, scope: scope, check: check, requireScalar: requireScalar)
                 canThrow = canThrow || actual.contains("try")
                 if case .binding(let id, _, _) = step {
                     let name = binder(id)
@@ -2977,10 +3031,6 @@ extension NativeSwiftEmitter {
                     lines.append("let \(name) = \(source)")
                 } else if case .write(let id, _, _) = step {
                     let slot = variable(id)
-                    guard check.slotName(id) == slot else { throw check.invalid(path, "the compiled target", slot) }
-                    if value.operation == .except, value.resultType == .dictionary(.string, .controlLocation) {
-                        try check.verifyControlUpdate(source, path: path)
-                    }
                     mutable = true
                     instructions += ["updates", ".", slot, "="] + actual
                     lines.append("updates.\(slot) = \(source)")
@@ -2989,23 +3039,8 @@ extension NativeSwiftEmitter {
                 let guardStep: Bool
                 if case .predicate = step { guardStep = true } else { guardStep = false }
                 if !guardStep || predicate.booleanConstant != true {
-                    let source = try expression(predicate)
+                    let (source, actual) = try checkedCompactPredicate(predicate, scope: scope, check: check)
                     if guardStep { try guards?.record(predicate, source: source, scope: scope, emitter: self) }
-                    let actual = tokens(source)
-                    let parameters = scope.map(binder)
-                    let checked: (expected: [String], actual: [String])?
-                    if let scalar = check.scalarPredicateTokens(predicate, parameters: parameters) {
-                        checked = (scalar, actual)
-                    } else if let tree = check.checkedBooleanTree(predicate, parameters: parameters, actual: actual) {
-                        checked = (tokens(tree.source), tree.actual)
-                    } else if check.booleanPredicateNodes(predicate) != nil {
-                        throw check.invalid("native.action.straightLine", "a complete Boolean predicate", source)
-                    } else {
-                        checked = nil
-                    }
-                    if let checked, check.canonicalPredicateNames(checked.expected) != check.canonicalPredicateNames(checked.actual) {
-                        throw check.invalid("native.action.straightLine", "the compiled predicate", source)
-                    }
                     canThrow = canThrow || actual.contains("try")
                     if guardStep {
                         instructions += ["guard"] + actual + ["else", "{", "return"] + (choice == nil ? ["[", "]"] : ["nil"]) + ["}"]
@@ -3030,7 +3065,7 @@ extension NativeSwiftEmitter {
                 guard let type = program.bindingTypes[id] else { throw unsupported("missing choice element type") }
                 let domain = "\(try expression(domainExpression)).sorted(by: \(try ordering(type)))"
                 choice = Choice(domain: domain, element: try swiftType(type), binder: binder(id),
-                    preparation: lines.joined(separator: "\n"), guards: instructions, paths: paths, canThrow: canThrow || tokens(domain).contains("try"))
+                    preparation: lines.joined(separator: "\n"), guards: instructions, paths: paths, canThrow: canThrow || compactTokens(domain).contains("try"))
                 lines = []
                 instructions = []
                 paths = []
@@ -3099,7 +3134,7 @@ extension NativeSwiftEmitter {
             var typeParser = Parser(choice.element)
             expected += ["let", "choices", ":", "["] + words(TypeSyntax.parse(from: &typeParser)) + ["]"]
             operandRegions.append((expected.count + (choice.canThrow ? 2 : 0), choice.paths))
-            expected += checkedWords(choice.guards + ["choices", "="] + tokens(choice.domain), choice.canThrow)
+            expected += checkedWords(choice.guards + ["choices", "="] + compactTokens(choice.domain), choice.canThrow)
             expected += ["return", "try", "SwiftTLA", ".", "_NativeMachineOperations", ".", "visitCandidates",
                          "(", "choices", ",", "emit", ":", "_emit", ")", "{", choice.binder, "in"]
             operandRegions.append((expected.count + initialWords.count, paths))
@@ -3162,18 +3197,23 @@ extension NativeSwiftEmitter {
     }
 }
 
-private struct ActionOperandCheck {
+struct ActionOperandCheck {
     let program: CompiledProgram
     let stateFields: [VariableID: String]
     let integerRepresentation: ((CompiledValueType) -> NativeIntegerRepresentation?)?
     private var externalScalarNames: Set<String> = []
 
-    init(visitor: FunctionDeclSyntax, program: CompiledProgram, stateFields: [VariableID: String],
-         externalBindings: [CompiledActionBinding],
-         integerRepresentation: ((CompiledValueType) -> NativeIntegerRepresentation?)?) throws {
+    init(program: CompiledProgram, stateFields: [VariableID: String],
+         integerRepresentation: ((CompiledValueType) -> NativeIntegerRepresentation?)?) {
         self.program = program
         self.stateFields = stateFields
         self.integerRepresentation = integerRepresentation
+    }
+
+    init(visitor: FunctionDeclSyntax, program: CompiledProgram, stateFields: [VariableID: String],
+         externalBindings: [CompiledActionBinding],
+         integerRepresentation: ((CompiledValueType) -> NativeIntegerRepresentation?)?) throws {
+        self.init(program: program, stateFields: stateFields, integerRepresentation: integerRepresentation)
         for binding in externalBindings {
             let type = program.bindingTypes[binding.binder]
             // shortcut: only scalar outer binders have an independent leaf rule; extend this when other value encodings are checked.

@@ -134,15 +134,21 @@ struct FiniteInitialStepMachine {
 
 @TLAModel
 struct OrderedCollectionCommitFailure {
-    enum Step: String, CaseIterable { case advance }
+    enum Step: String, CaseIterable { case advance, replace }
     static var spec: TLASpec {
         #spec("OrderedCollectionCommitFailure") { scope in
             let start = scope.parameter(as: Int.self, in: 0...1)
-            let queue = scope.sharedVar(initial: [Int]())
+            let queue = scope.sharedVar(initial: [Int]([3, 5]))
+            let entries = scope.sharedVar(initial: [0: 11, 1: 13])
             let divisor = scope.sharedVar(initial: start)
             let number = scope.sharedVar(initial: Int.max)
             Do(Step.advance) {
                 queue.set(queue.appending(1))
+                divisor.set(1 / divisor)
+                number.set(number + 1)
+            }
+            Do(Step.replace) {
+                entries[0].set(99)
                 divisor.set(1 / divisor)
                 number.set(number + 1)
             }
