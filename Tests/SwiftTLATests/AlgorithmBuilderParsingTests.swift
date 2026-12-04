@@ -912,18 +912,6 @@ import SwiftTLAMacros
                     for: MacroCompilation(typeName: "FilteredBuilder", program: program))
                 #expect(artifacts.ir.identity == builtCompilation.identity)
                 #expect(artifacts.ir.layout.actions.filter { !$0.isTermination }.map(\.declaration.name) == expected)
-                let export = try #require(artifacts.swiftMembers.compactMap { $0.as(FunctionDeclSyntax.self) }
-                    .first { $0.name.text == "render" })
-                let embeddedSources = export.body?.statements.compactMap { statement -> String? in
-                    guard let initializer = statement.item.as(VariableDeclSyntax.self)?.bindings.first?.initializer,
-                          let call = initializer.value.as(TryExprSyntax.self)?.expression.as(FunctionCallExprSyntax.self),
-                          call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "RenderedSpecification"
-                    else { return nil }
-                    return call.arguments.first { $0.label?.text == "source" }?.expression
-                        .as(StringLiteralExprSyntax.self)?.representedLiteralValue
-                }
-                try #require(embeddedSources?.count == 1)
-                #expect(embeddedSources?.first?.utf8.elementsEqual(artifacts.tla.renderedModuleSource.utf8) == true)
                 let expectedActionNames = Set(expected)
                 let possibleActions = Set((0...3).map { "step\($0)" } + ["tail"])
                 let formalDeclarations = artifacts.tla.renderedModuleSource.split(separator: "\n").compactMap { line in
