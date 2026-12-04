@@ -1378,12 +1378,8 @@ extension NativeSwiftEmitter {
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError]
         """
         let guards = program.layout.checkingRegisters.isEmpty ? nil : NativeCheckingGuards()
-        let hasActors = program.behavior.actions.contains { !$0.bindings.isEmpty }
-        let hasArrayState = program.layout.variables.contains { slot in
-            if case .array = program.variableTypes[slot.id] { return true }
-            return false
-        }
-        if model.effectsType != nil || (hasActors && hasArrayState && !program.requiresOrderedIntOutput(action.id)),
+        // The ordered-output verifier also reads assignment sites and their preceding bindings.
+        if model.effectsType != nil || !program.requiresOrderedIntOutput(action.id),
            let name = model.api.actions.first(where: { $0.compiledAction == action.id })?.swiftIdentifier,
            let steps = compactSteps(for: action) {
             let declaration = try compactTransition(steps, action: action, signature: signature, name: name, guards: guards)
@@ -2842,6 +2838,20 @@ extension NativeSwiftEmitter {
         var targets: Set<VariableID> = []
         var thenTargets: [Set<VariableID>] = []
         var declared: Set<BinderID> = []
+        // Keep a control boundary for a condition Swift could fold from a local literal.
+        // Otherwise a valid disabled action can generate an unreachable-statement error.
+        var literalBindings: Set<BinderID> = []
+        func readsLiteralBinding(_ root: CompiledExpression) -> Bool {
+            guard !literalBindings.isEmpty else { return false }
+            var pending = [root]
+            var seen: Set<CompiledExpression> = []
+            while let node = pending.popLast() {
+                guard seen.insert(node).inserted else { continue }
+                if case .boundValue(let id) = node.operation, literalBindings.contains(id) { return true }
+                pending.append(contentsOf: node.children)
+            }
+            return false
+        }
         var canStartChoice = true
         while let segment = pending.popLast() {
             switch segment {
@@ -2863,7 +2873,7 @@ extension NativeSwiftEmitter {
                 case .unchanged(let target):
                     guard targets.insert(target).inserted else { return nil }
                 case .guard_(let predicate):
-                    guard predicate.booleanConstant != false else { return nil }
+                    guard predicate.booleanConstant != false, !readsLiteralBinding(predicate) else { return nil }
                     steps.append(.predicate(predicate, scope))
                     if predicate.authoredArmOffset != nil { canStartChoice = false }
                 case .define(let id, let rhs, let child):
@@ -2872,12 +2882,15 @@ extension NativeSwiftEmitter {
                             lexical: scope.map(binder), regions: regions, program: program,
                             projectedPreceding: projected ? [] : nil) == nil else { return nil }
                     canStartChoice = false
+                    if case .value = rhs.operation { literalBindings.insert(id) }
+                    else if readsLiteralBinding(rhs) { literalBindings.insert(id) }
                     steps.append(.binding(id, rhs, scope))
                     pending.append(.visit(child, scope + [id]))
                 case .and(let left, let right):
                     pending.append(.visit(right, scope))
                     pending.append(.visit(left, scope))
                 case .ifElse(let predicate, let yes, let no):
+                    guard !readsLiteralBinding(predicate) else { return nil }
                     steps.append(.condition(predicate, scope))
                     pending += [.end, .visit(no, scope), .otherwise(targets), .visit(yes, scope)]
                 case .existsAction(let id, let domain, let child):
