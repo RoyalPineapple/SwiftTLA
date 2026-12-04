@@ -36,8 +36,8 @@ struct FiniteGraphCompilationTests {
     let second = try #require(scenarios.last)
     let initial = try batch.render(first)
     let other = try batch.render(second)
-    #expect(initial.compiledValidationName == first.name)
-    #expect(other.compiledValidationName == second.name)
+    #expect(initial.compiledValidation?.name == first.name)
+    #expect(other.compiledValidation?.name == second.name)
     #expect(initial.tlaBundle.cfg != other.tlaBundle.cfg)
     try Data("struct Unrelated {}".utf8).write(to: file)
     do {

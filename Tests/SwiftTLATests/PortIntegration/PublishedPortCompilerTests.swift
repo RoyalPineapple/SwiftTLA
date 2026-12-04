@@ -50,9 +50,26 @@ struct PublishedPortCompilerTests {
         let run = try NativeScenarioRun(scenario, maximumStates: 12)
         try run.validateExpectations()
         let rendered = try renderCorpusValidation(scenario)
+        let channel = try #require(try ChannelModel.validationScenarios().first { $0.name == scenario.name })
+        #expect(throws: EvidenceFormatError.invalidField(record: channel.name, field: "compiled validation identity")) {
+            try renderCorpusValidation(channel, rendered: rendered)
+        }
         #expect(rendered.tlaBundle.tla.contains("VARIABLES hr\n"))
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
         #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
+    }
+
+    @Test("A linked Paxos export can be reused by its concrete validation")
+    func reusesLinkedValidation() throws {
+        let scenario = try #require(try TuringPaxosModel.validationScenarios().first { $0.name == "MCPaxos" })
+        let rendered = try renderCorpusValidation(scenario)
+        guard case .compiled(let linked, _, _) = rendered.tlaBundle.provenance else {
+            Issue.record("Expected a compiled Paxos bundle")
+            return
+        }
+        #expect(linked.value != scenario.compilationIdentity)
+        let reused = try renderCorpusValidation(scenario, rendered: rendered)
+        #expect(reused.tlaBundle.provenance == rendered.tlaBundle.provenance)
     }
 
     @Test("The source compiler regenerates both configured Dijkstra exports")

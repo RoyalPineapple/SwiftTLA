@@ -110,9 +110,9 @@ package struct CorpusRenderBatch {
 package func renderCorpusValidation<Scenario: ModelValidationScenario>(_ scenario: Scenario,
     rendered: RenderedSpecification? = nil, root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) throws -> RenderedSpecification {
     if let rendered {
-        guard rendered.compiledValidationName == scenario.name,
-              case .compiled(let identity, _, _) = rendered.tlaBundle.provenance,
-              identity.value == scenario.compilationIdentity else {
+        guard let selection = rendered.compiledValidation, selection.name == scenario.name,
+              selection.model.value == scenario.compilationIdentity,
+              case .compiled = rendered.tlaBundle.provenance else {
             throw EvidenceFormatError.invalidField(record: scenario.name, field: "compiled validation identity")
         }
         return rendered

@@ -149,7 +149,7 @@ extension CompiledProgram {
         }
         guard let (index, scenario) = selection else { return result }
         if config.assumptionsOnly {
-            result.compiledValidationName = scenario.name
+            result.compiledValidation = (scenario.name, identity)
             return result
         }
         var selected = try result.selectingChecks(.init(properties: scenario.checks, checkDeadlock: scenario.checkDeadlock),
@@ -162,7 +162,7 @@ extension CompiledProgram {
             let names = Set(layout.properties.filter { scenario.checks.contains($0.id) }.map(\.formalName))
             try selected.verifyCheckingSelection(names, checkDeadlock: scenario.checkDeadlock, usesSymmetryReduction: scenario.symmetry != nil)
         }
-        selected.compiledValidationName = scenario.name
+        selected.compiledValidation = (scenario.name, identity)
         return selected
     }
 }
