@@ -97,7 +97,8 @@ struct NativeCodeGenerationTests {
             model: try MacroCompilation(typeName: "FiniteOrdering", program: program), sharedTypes: declarations)
         let generated = try emitter.ordering(.oneOf(first, second))
         let helpers = try emitter.sharedHelperDeclarations().map(\.description).joined(separator: "\n")
-        _ = try emitter.ordering(.oneOf(first, second))
+        #expect(generated.hasPrefix("FiniteOrdering._nativeOrder"))
+        #expect(try emitter.ordering(.oneOf(first, second)) == generated)
         #expect(try emitter.sharedHelperDeclarations().map(\.description).joined(separator: "\n") == helpers)
         #expect((helpers + generated).components(separatedBy: "case ").count - 1 <= 8 * 32)
         for (extra, expectedNative) in [

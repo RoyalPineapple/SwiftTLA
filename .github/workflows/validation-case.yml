@@ -68,7 +68,7 @@ jobs:
             .build/finite-graph-tools/java-x86_64
             .build/finite-graph-tools/java-linux-arm64
             .build/finite-graph-tools/java-linux-x86_64
-          key: tlc-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Verification/FiniteGraph/toolchain.json') }}
+          key: tlc-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Ports/Verification/FiniteGraph/toolchain.json') }}
       - name: Prepare pinned TLC without upstream examples
         env:
           FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
@@ -175,7 +175,7 @@ jobs:
             .build/finite-graph-tools/java-x86_64
             .build/finite-graph-tools/java-linux-arm64
             .build/finite-graph-tools/java-linux-x86_64
-          key: tlc-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Verification/FiniteGraph/toolchain.json') }}
+          key: tlc-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Ports/Verification/FiniteGraph/toolchain.json') }}
       - name: Prepare pinned TLC without upstream examples
         env:
           FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
@@ -312,7 +312,7 @@ jobs:
             .build/finite-graph-tools/java-x86_64
             .build/finite-graph-tools/java-linux-arm64
             .build/finite-graph-tools/java-linux-x86_64
-          key: tlc-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Verification/FiniteGraph/toolchain.json') }}
+          key: tlc-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Ports/Verification/FiniteGraph/toolchain.json') }}
       - name: Prepare pinned TLC and reference inputs
         env:
           FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
@@ -341,7 +341,7 @@ jobs:
         with:
           path: .build/validation-evidence/upstream/${{ inputs.case_id }}
           # The input key already hashes rendered TLA/CFG, action names, and pinned TLC/bridge inputs.
-          key: upstream-tlc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ steps.upstream-key.outputs.key }}-${{ hashFiles('Sources/UpstreamParity/Conformance/UpstreamTLCParity.swift', 'Sources/UpstreamParity/Conformance/AssumptionValidationEvidence.swift', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Sources/UpstreamParity/Conformance/BinaryGraphEvidence.swift', 'Sources/UpstreamParity/Conformance/CanonicalBinaryState.swift', 'Sources/UpstreamParity/Conformance/CompactTLCGraphEvent.swift', 'Sources/UpstreamParity/Conformance/TLCGraphReader.swift', 'Sources/UpstreamParity/Conformance/TLCProcess.swift', 'Sources/UpstreamParity/Conformance/TLCTraceParser.swift', 'Tools/TLCGraphBridge/**/*.java') }}
+          key: upstream-tlc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ steps.upstream-key.outputs.key }}-${{ hashFiles('Sources/UpstreamParity/Conformance/UpstreamTLCParity.swift', 'Sources/UpstreamParity/Conformance/AssumptionValidationEvidence.swift', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Sources/UpstreamParity/Conformance/BinaryGraphEvidence.swift', 'Sources/UpstreamParity/Conformance/CanonicalBinaryState.swift', 'Sources/UpstreamParity/Conformance/CompactTLCGraphEvent.swift', 'Sources/UpstreamParity/Conformance/TLCGraphReader.swift', 'Sources/UpstreamParity/Conformance/TLCProcess.swift', 'Sources/UpstreamParity/Conformance/TLCTraceParser.swift', 'Ports/Tools/TLCGraphBridge/**/*.java') }}
           restore-keys: upstream-tlc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ steps.upstream-key.outputs.key }}-
       - name: Verify reusable upstream TLC evidence
         id: upstream-reuse
@@ -360,7 +360,7 @@ jobs:
             # A prefix hit is reusable only when the retained TLC and comparator code is unchanged.
             if [ -n "$origin" ] &&
                 { git cat-file -e "$origin^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$origin"; } &&
-                git diff --quiet "$origin" HEAD -- Sources/UpstreamParity/Conformance Sources/TLCValidate Tools/TLCGraphBridge; then
+                git diff --quiet "$origin" HEAD -- Sources/UpstreamParity/Conformance Sources/TLCValidate Ports/Tools/TLCGraphBridge; then
               reuse=true
             fi
           fi
@@ -376,8 +376,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .build/upstream-reference-cache
-          key: upstream-reference-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ inputs.case_id }}-${{ hashFiles('Sources/UpstreamParity/Conformance/TLCProcess.swift', 'Sources/UpstreamParity/Conformance/UpstreamReferenceCache.swift', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Verification/FiniteGraph/toolchain.json') }}-${{ steps.upstream-key.outputs.key }}
-          restore-keys: upstream-reference-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ inputs.case_id }}-${{ hashFiles('Sources/UpstreamParity/Conformance/TLCProcess.swift', 'Sources/UpstreamParity/Conformance/UpstreamReferenceCache.swift', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Verification/FiniteGraph/toolchain.json') }}-
+          key: upstream-reference-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ inputs.case_id }}-${{ hashFiles('Sources/UpstreamParity/Conformance/TLCProcess.swift', 'Sources/UpstreamParity/Conformance/UpstreamReferenceCache.swift', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Ports/Verification/FiniteGraph/toolchain.json') }}-${{ steps.upstream-key.outputs.key }}
+          restore-keys: upstream-reference-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ inputs.case_id }}-${{ hashFiles('Sources/UpstreamParity/Conformance/TLCProcess.swift', 'Sources/UpstreamParity/Conformance/UpstreamReferenceCache.swift', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Ports/Verification/FiniteGraph/toolchain.json') }}-
       - name: Count restored reference captures
         if: steps.upstream-reuse.outputs.reuse != 'true'
         id: reference-count

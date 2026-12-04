@@ -1,8 +1,10 @@
+import PortTestScope
 import UpstreamPorts
 import Foundation
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct CigaretteSmokersCorpusGraphTests {
     @Test("both ingredient representations exhaust the same six-state smoking cycle")
     func checksBothConfigurations() throws {

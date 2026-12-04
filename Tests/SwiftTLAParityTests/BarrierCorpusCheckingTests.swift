@@ -1,8 +1,10 @@
+import PortTestScope
 import UpstreamPorts
 import SwiftTLA
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct BarrierCorpusCheckingTests {
     @Test("Six processes enter independently and leave the barrier together")
     func publishedScenarios() throws {

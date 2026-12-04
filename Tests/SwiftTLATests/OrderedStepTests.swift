@@ -410,8 +410,10 @@ import SwiftSyntax
             .standardizedFileURL
         let checkedModule = try String(contentsOf: proofInput, encoding: .utf8)
         #expect(Int.min <= -2_000_000_000 && 2_000_000_000 <= Int.max)
-        let normalized = rendered
-            .replacingOccurrences(of: "EXTENDS Integers, FiniteSets, Sequences\n\nVARIABLES",
+        let physicalModule = try ConfiguredInt64.checkingModuleComponents(rendered)
+        _ = try #require(physicalModule.wire)
+        let normalized = physicalModule.view
+            .replacingOccurrences(of: "EXTENDS Integers, FiniteSets, Sequences\n\n\nVARIABLES",
                 with: "EXTENDS Integers, FiniteSets, Sequences\n\nCONSTANTS OrderedIntMin, OrderedIntMax\n\nVARIABLES")
             .replacingOccurrences(of: TLAValue.int(.min).description, with: "OrderedIntMin")
             .replacingOccurrences(of: TLAValue.int(.max).description, with: "OrderedIntMax")

@@ -312,6 +312,18 @@ private enum EvaluatorMembershipTest {
     case combine(CompiledOperation)
 }
 
+private extension CompiledExpression {
+    /// Membership in Seq and SUBSET over Int needs only the candidate's shape.
+    var mathematicalIntegerMemberShape: FormalValueShape? {
+        switch operation {
+        case .integerSet: return .integer
+        case .powerSet: return children[0].mathematicalIntegerMemberShape.map(FormalValueShape.set)
+        case .sequenceSet: return children[0].mathematicalIntegerMemberShape.map(FormalValueShape.sequence)
+        default: return nil
+        }
+    }
+}
+
 private enum EvaluatorTask {
     case expression(CompiledExpression, EvaluatorScope)
     case finish(CompiledOperation, operandCount: Int)
@@ -319,7 +331,7 @@ private enum EvaluatorTask {
     case functionSpaceMember(domain: Set<CompiledValue>, range: Set<CompiledValue>)
     case randomFunctionSubset
     case sequenceMember
-    case integerDomainMember(CompiledOperation)
+    case integerDomainMember(FormalValueShape)
     case membershipDomain(CompiledExpression, EvaluatorScope)
     case membershipRange
     case membershipSet
@@ -542,20 +554,9 @@ struct CompiledEvaluator: Sendable {
                 }
                 values.append(.set(Set(functions.map(CompiledValue.function))))
 
-            case .integerDomainMember(let domain):
+            case .integerDomainMember(let shape):
                 let candidate = try popValue(from: &values)
-                func isInteger(_ value: CompiledValue) -> Bool {
-                    if case .integer = value { return true }
-                    return false
-                }
-                switch (domain, candidate) {
-                case (.powerSet, .set(let members)):
-                    values.append(.boolean(members.allSatisfy(isInteger)))
-                case (.sequenceSet, .tuple(let members)):
-                    values.append(.boolean(members.allSatisfy(isInteger)))
-                case (.integerSet, .integer): values.append(.boolean(true))
-                default: values.append(.boolean(false))
-                }
+                values.append(.boolean(shape.accepts(candidate)))
 
             case .sequenceMember:
                 let candidate = try popValue(from: &values)
@@ -777,20 +778,13 @@ struct CompiledEvaluator: Sendable {
                     tasks.append(.membershipDomain(expression.children[1], scope))
                     continue
                 }
-                if case .in = expression.operation, case .integerSet = expression.children[1].operation {
-                    tasks.append(.integerDomainMember(.integerSet))
+                if case .in = expression.operation, let shape = expression.children[1].mathematicalIntegerMemberShape {
+                    tasks.append(.integerDomainMember(shape))
                     tasks.append(.expression(expression.children[0], scope))
                     continue
                 }
                 if case .subset = expression.operation, case .integerSet = expression.children[1].operation {
-                    tasks.append(.integerDomainMember(.powerSet))
-                    tasks.append(.expression(expression.children[0], scope))
-                    continue
-                }
-                if case .in = expression.operation,
-                   [.powerSet, .sequenceSet].contains(expression.children[1].operation),
-                   case .integerSet = expression.children[1].children[0].operation {
-                    tasks.append(.integerDomainMember(expression.children[1].operation))
+                    tasks.append(.integerDomainMember(.set(.integer)))
                     tasks.append(.expression(expression.children[0], scope))
                     continue
                 }

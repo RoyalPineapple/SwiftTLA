@@ -5,6 +5,16 @@ import Testing
 @testable import SwiftTLAPlugin
 
 struct MathematicalIntegerDomainTests {
+    @Test("a finite graph configuration checks every vertex in each set without enumerating Int")
+    func sequenceOfIntegerSetsMembership() throws {
+        let domain = StateExpr.sequenceSet(.powerSet(.integerSet))
+        let empty: TLAValue = .set([])
+        let vertices: TLAValue = .set([.int(.min), .int(.max)])
+        #expect(try compiledValue(.in(.value(.tuple([vertices, empty])), domain)) == .bool(true))
+        #expect(try compiledValue(.in(.value(.tuple([vertices, .set([.bool(false)])])), domain)) == .bool(false))
+        #expect(try compiledValue(.in(.value(.set([vertices])), domain)) == .bool(false))
+    }
+
     @Test("Integer domains retain mathematical Int without machine-bound substitutions")
     func configurationExecutionAndExport() throws {
         for values: Set<Int> in [[], [-7, 42], [Int.min, Int.max]] {

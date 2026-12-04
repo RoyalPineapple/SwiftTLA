@@ -1,8 +1,10 @@
+import PortTestScope
 @testable import UpstreamPorts
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct EchoCorpusStateGraphTests {
     @Test("Echo exports the connected-relation assumption with its generated machine")
     func connectedRelationExport() throws {

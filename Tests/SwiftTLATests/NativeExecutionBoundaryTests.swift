@@ -561,7 +561,9 @@ private struct ReachableInvariantFailure {
         }
 
         let rendered = try compiledFixture(CheckedExecutionOverflow.self, in: "NativeExecutionBoundaryTests.swift").render()
-        let mathematicalModule = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla)
+        let physicalModule = try ConfiguredInt64.checkingModuleComponents(rendered.tlaBundle.root.tla)
+        _ = try #require(physicalModule.wire)
+        let mathematicalModule = physicalModule.view
         let initialPredicates = ["pc = \"advance\"", "count = \(TLAValue.int(Int.max).description)",
             StraightLineRenderedActionCheck.initialIntStatePredicate(named: "count")]
         try verifyRenderedInitialConjunction(mathematicalModule, predicates: initialPredicates,
@@ -581,15 +583,15 @@ private struct ReachableInvariantFailure {
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/CheckedExecutionOverflow.tla")
             .standardizedFileURL
-        #expect(rendered.tlaBundle.root.tla == (try String(contentsOf: proofInput, encoding: .utf8)))
+        #expect(mathematicalModule == (try String(contentsOf: proofInput, encoding: .utf8)))
         let symbolicProofInput = proofInput.deletingLastPathComponent()
             .appendingPathComponent("CheckedExecutionOverflowSymbolic.tla")
         #expect(Int.min == -Int.max - 1)
         #expect(Int.min <= -2_000_000_000 && 2_000_000_000 <= Int.max)
-        let symbolicOutput = rendered.tlaBundle.root.tla
+        let symbolicOutput = mathematicalModule
             .replacingOccurrences(of: "MODULE CheckedExecutionOverflow ----",
                 with: "MODULE CheckedExecutionOverflowSymbolic ----")
-            .replacingOccurrences(of: "EXTENDS Integers, FiniteSets, Sequences\n\nVARIABLES",
+            .replacingOccurrences(of: "EXTENDS Integers, FiniteSets, Sequences\n\n\nVARIABLES",
                 with: "EXTENDS Integers, FiniteSets, Sequences\n\nCONSTANTS SwiftIntMin, SwiftIntMax\n\nVARIABLES")
             .replacingOccurrences(of: TLAValue.int(.min).description, with: "SwiftIntMin")
             .replacingOccurrences(of: TLAValue.int(.max).description, with: "SwiftIntMax")
@@ -968,19 +970,24 @@ extension NativeExecutionBoundaryTests {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "CheckedRecordConversion" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
-        let visitor = try #require(emitter.machineMembers().first {
+        let members = try emitter.machineMembers()
+        let visitor = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates2"
         })
+        let rank = try #require(members.first {
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_nativeValueRank1"
+        })
+        let emittedSwift = visitor.description + "\n" + rank.description
         let swiftInput = proofInput.deletingLastPathComponent()
             .appendingPathComponent("CheckedRecordConversionSwiftVisitor.txt")
         let expectedSwift = nativeWitnessSource(try String(contentsOf: swiftInput, encoding: .utf8))
         func tokens(_ source: String) -> [String] {
             Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text)
         }
-        #expect(tokens(visitor.description) == tokens(expectedSwift))
-        let wrongCase = visitor.description.replacingOccurrences(
+        #expect(tokens(emittedSwift) == tokens(expectedSwift))
+        let wrongCase = emittedSwift.replacingOccurrences(
             of: "case 0: return Level.`zero`", with: "case 1: return Level.`zero`")
-        #expect(wrongCase != visitor.description)
+        #expect(wrongCase != emittedSwift)
         #expect(tokens(wrongCase) != tokens(expectedSwift))
     }
 }

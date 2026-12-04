@@ -551,7 +551,13 @@ struct NativeSwiftEmitter {
         case .union, .oneOf: body = try unionOrdering(type)
         case .unknown: throw unsupported("unresolved structural order")
         }
-        return "{ (lhs: \(name), rhs: \(name)) -> \(nativeBoolType) in\n\(body)\n}"
+        switch type {
+        case .array, .set, .dictionary, .record, .nominalRecord, .tuple, .union, .oneOf:
+            return sharedFunction("_nativeOrder",
+                signature: "(_ lhs: \(name), _ rhs: \(name)) -> \(nativeBoolType) {\n\(body)\n}")
+        default:
+            return "{ (lhs: \(name), rhs: \(name)) -> \(nativeBoolType) in\n\(body)\n}"
+        }
     }
 
     private func usesOnlyParameters(_ function: ResolvedFunction) -> Bool {
@@ -1122,7 +1128,7 @@ struct NativeSwiftEmitter {
             }
             let value = try self.expression(receiver, state: state, substitutions: substitutions,
                 activeFunctions: activeFunctions)
-            return "(try { () throws -> \(nativeBoolType) in switch \(value) { \(cases.joined(separator: "\n")) } }())"
+            return "(try { () throws -> \(nativeBoolType) in\nswitch \(value) { \(cases.joined(separator: "\n")) } }())"
         }
         func dictionaryDomainEquality(_ domainIndex: Int) throws -> String? {
             let domain = node.children[domainIndex]

@@ -1,8 +1,10 @@
+import PortTestScope
 import UpstreamPorts
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct TwoPhaseCorpusStateGraphTests {
     @Test("TwoPhase's configured machine alternates both steps and retains its invariant")
     func configuredHandshake() throws {

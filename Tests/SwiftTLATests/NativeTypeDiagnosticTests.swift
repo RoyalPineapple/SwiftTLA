@@ -725,6 +725,24 @@ import Testing
         }
     }
 
+    @Test("a nested union constructor needs exactly one matching alternative")
+    func resolvesNestedUnionConstructor() throws {
+        let specification = TLASpec(name: "UnionConstructor", variables: [], actions: [], invariants: [])
+        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let inner = CompiledValueType.oneOf(.set(.int), .set(.bool))
+        let outer = CompiledValueType.oneOf(.set(inner), .string)
+        let integers = CompiledExpression.setLiteral([.value(.integer(1))])
+        let checked = try checker.resolutionScope(.setLiteral([integers]), expected: outer)
+        #expect(checked.resultType == outer)
+        #expect(checked.computationType == .set(inner))
+        #expect(checked.computation.children.first?.computationType == .set(.int))
+        for value in [CompiledExpression.setLiteral([]), .setLiteral([.value(.string("wrong"))])] {
+            #expect(throws: CompilationDiagnostic.self) {
+                try checker.resolutionScope(.setLiteral([value]), expected: outer)
+            }
+        }
+    }
+
     @Test("deep set operations reuse reconciled operand types", arguments: [false, true])
     func nestedSetOperations(hasExpectedType: Bool) throws {
         let specification = TLASpec(name: "SetOperations", variables: [], actions: [], invariants: [])

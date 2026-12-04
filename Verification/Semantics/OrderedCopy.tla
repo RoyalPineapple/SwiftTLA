@@ -1,4 +1,5 @@
 ---- MODULE OrderedCopy ----
+\* SwiftTLA formal strings: utf8-v1
 EXTENDS Integers, FiniteSets, Sequences
 
 CONSTANTS OrderedIntMin, OrderedIntMax

@@ -160,6 +160,8 @@ private enum BoundValueCheck {
 
 private enum ExpressionCheckTask {
     case check(CompiledExpression, expected: CompiledValueType)
+    case nextUnionAlternative
+    case acceptUnionAlternative
     case boundValue(BinderID, BoundValueCheck, expected: CompiledValueType)
     case call(CompiledExpression, CompiledFormalOperator, [CompiledFormalCallArgument], expected: CompiledValueType)
     case enterCall(CompiledExpression, CompiledFormalOperator, [CompiledFormalCallArgument], expected: CompiledValueType)
@@ -171,7 +173,7 @@ private enum ExpressionCheckTask {
     case forwardCallbacks(CheckedCallResult)
     case completeCall(CompiledExpression, CheckedOperatorCall, expected: CompiledValueType)
     case reconcile(CompiledExpression, CompiledExpression, expected: CompiledValueType)
-    case finishTemporalOperand(expected: CompiledValueType)
+    case finishCheckedOperands(expected: CompiledValueType)
     case finish(expected: CompiledValueType)
     case completeOccurrence(CheckedType)
     case caseOperands(index: Int, type: CompiledValueType, expected: CompiledValueType)
@@ -193,6 +195,11 @@ private enum ExpressionCheckTask {
     case finishRecordAccess(expected: CompiledValueType)
     case finishSequenceOperation(expected: CompiledValueType)
     case sequenceContext(element: CompiledValueType, source: CompiledExpression)
+    case sequenceBodyContext(binder: BinderID, source: Int, expected: CompiledValueType)
+    case bindSequenceBody(binder: BinderID, source: Int, item: CompiledValueType, expected: CompiledValueType)
+    case sequenceBodyResult(binder: BinderID, source: Int, item: CompiledValueType, expected: CompiledValueType)
+    case refineBodySequence(binder: BinderID, source: Int, item: CompiledValueType, result: CompiledValueType, expected: CompiledValueType)
+    case domainArgument(isFunction: Bool, expected: CompiledValueType)
     case sequenceValue(CompiledExpression, expected: CompiledValueType)
     case finishSequenceConstruction(expected: CompiledValueType)
     case membership(expected: CompiledValueType)
@@ -220,6 +227,16 @@ private enum ExpressionCheckTask {
     case result(CompiledValueType)
     case discard
     case retainOperand(Int)
+}
+
+private enum CheckedNodePlan<Node> {
+    case leaf(Node)
+    case children([Node], binder: BinderID? = nil, build: (inout CompiledTypeChecker, [Node]) throws -> Node)
+}
+
+private enum NodeCheckTask<Node> {
+    case visit(Node)
+    case finish(CheckedNodePlan<Node>, input: CompiledValueType?)
 }
 
 /// Checks declaration-local types and resolves dependent expressions before generation.
@@ -606,7 +623,7 @@ package struct CompiledTypeChecker: Sendable {
 
     private mutating func checkAuthoredStep(_ step: CompiledAuthoredPlusCalStep,
                                           procedures: [CompiledAuthoredPlusCalProcedure]) throws -> CompiledAuthoredPlusCalStep {
-        try .init(label: step.label, statements: step.statements.map { try checkAuthoredStatement($0, procedures: procedures) },
+        try .init(label: step.label, statements: checkNodes(step.statements) { try $0.authoredStatementPlan($1, procedures: procedures) },
             loopCondition: step.loopCondition.map { try checkOperand($0, expected: .bool) })
     }
 
@@ -616,78 +633,83 @@ package struct CompiledTypeChecker: Sendable {
         return .init(target: target.resolvingRead(read), value: try checkOperand(value, expected: read.resultType))
     }
 
-    private mutating func checkAuthoredStatement(_ statement: CompiledAuthoredPlusCalStatement,
-                                               procedures: [CompiledAuthoredPlusCalProcedure]) throws -> CompiledAuthoredPlusCalStatement {
+    private mutating func authoredStatementPlan(_ statement: CompiledAuthoredPlusCalStatement,
+                                               procedures: [CompiledAuthoredPlusCalProcedure]) throws -> CheckedNodePlan<CompiledAuthoredPlusCalStatement> {
         switch statement {
-        case .when(let condition): return .when(try checkOperand(condition, expected: .bool))
-        case .assert(let condition): return .assert(try checkOperand(condition, expected: .bool))
+        case .when(let condition): return .leaf(.when(try checkOperand(condition, expected: .bool)))
+        case .assert(let condition): return .leaf(.assert(try checkOperand(condition, expected: .bool)))
         case .set(let target, let value):
             let assignment = try checkAuthoredAssignment(target, value: value)
-            return .set(target: assignment.target, value: assignment.value)
+            return .leaf(.set(target: assignment.target, value: assignment.value))
         case .parallel(let assignments):
-            return .parallel(try assignments.map { try checkAuthoredAssignment($0.target, value: $0.value) })
+            return .leaf(.parallel(try assignments.map { try checkAuthoredAssignment($0.target, value: $0.value) }))
         case .letBinding(let binder, let value, let body):
-            actionBinders.insert(binder)
-            bindingSources[binder] = .setLiteral([value])
-            bindingDomains[binder] = literalValues(value)
-            let checked = try checkOperand(value, expected: bindings[binder] ?? .unknown)
-            bindings[binder] = checked.resultType
-            let statements = try checkAuthoredBody(body, binding: binder, procedures: procedures)
-            return .letBinding(variable: binder, value: try refineOperand(checked, from: value, expected: bindings[binder]!), statements)
-        case .with(let binder, let source, let body):
-            actionBinders.insert(binder)
-            bindingSources[binder] = source
-            bindingDomains[binder] = literalDomain(source)
-            let checked = try checkOperand(source, expected: .set(bindings[binder] ?? .unknown))
-            bindings[binder] = try element(checked.resultType)
-            let statements = try checkAuthoredBody(body, binding: binder, procedures: procedures)
-            return .with(variable: binder, source: try refineOperand(checked, from: source, expected: .set(bindings[binder]!)), statements)
+            return try boundNode(binder, source: value, isDomain: false, children: body) { .letBinding(variable: binder, value: $0, $1) }
+        case .with(let binder, let domain, let body):
+            return try boundNode(binder, source: domain, isDomain: true, children: body) { .with(variable: binder, source: $0, $1) }
         case .ifElse(let condition, let yes, let no):
-            return .ifElse(try checkOperand(condition, expected: .bool),
-                try yes.map { try checkAuthoredStatement($0, procedures: procedures) },
-                try no.map { try checkAuthoredStatement($0, procedures: procedures) })
+            let checked = try checkOperand(condition, expected: .bool)
+            let split = yes.count
+            return .children(yes + no) { _, children in .ifElse(checked, Array(children.prefix(split)), Array(children.dropFirst(split))) }
         case .either(let left, let right):
-            return .either(try left.map { try checkAuthoredStatement($0, procedures: procedures) },
-                try right.map { try checkAuthoredStatement($0, procedures: procedures) })
+            let split = left.count
+            return .children(left + right) { _, children in .either(Array(children.prefix(split)), Array(children.dropFirst(split))) }
         case .call(let target, let arguments):
             guard let procedure = procedures.first(where: { $0.id == target }), procedure.parameters.count == arguments.count else {
                 throw CompiledValueType.diagnostic("authoredPlusCal.call", "unresolved procedure signature")
             }
-            return .call(target: target, arguments: try zip(arguments, procedure.parameters).map {
+            return .leaf(.call(target: target, arguments: try zip(arguments, procedure.parameters).map {
                 try checkOperand($0.0, expected: bindings[$0.1] ?? .unknown)
-            })
-        case .goto, .return, .skip: return statement
+            }))
+        case .goto, .return, .skip: return .leaf(statement)
         }
     }
 
-    private mutating func checkAuthoredBody(_ body: [CompiledAuthoredPlusCalStatement], binding: BinderID,
-                                          procedures: [CompiledAuthoredPlusCalProcedure]) throws -> [CompiledAuthoredPlusCalStatement] {
-        while true {
-            let input = bindings[binding]
-            let checked = try body.map { try checkAuthoredStatement($0, procedures: procedures) }
-            if bindings[binding] == input { return checked }
+    private mutating func boundNode<Node>(_ binder: BinderID, source: CompiledExpression, isDomain: Bool,
+                                          children: [Node], build: @escaping (CompiledExpression, [Node]) -> Node) throws -> CheckedNodePlan<Node> {
+        actionBinders.insert(binder)
+        bindingSources[binder] = isDomain ? source : .setLiteral([source])
+        bindingDomains[binder] = isDomain ? literalDomain(source) : literalValues(source)
+        let input = bindings[binder] ?? .unknown
+        let checked = try checkOperand(source, expected: isDomain ? .set(input) : input)
+        bindings[binder] = isDomain ? try element(checked.resultType) : checked.resultType
+        return .children(children, binder: binder) { checker, body in
+            let type = checker.bindings[binder]!
+            return try build(checker.refineOperand(checked, from: source, expected: isDomain ? .set(type) : type), body)
         }
     }
 
-    private mutating func checkUnionConstructor(_ expression: CompiledExpression, expected: CompiledValueType) throws -> CheckedType? {
-        guard let alternatives = expected.unionAlternatives else { return nil }
-        switch expression.operation {
-        case .value, .setLiteral, .tupleLiteral, .recordLiteral, .functionLiteral, .union, .intersection, .setDifference: break
-        default: return nil
-        }
-        var matches: [(scope: CompiledTypeChecker, checked: CompiledExpression)] = []
-        for alternative in alternatives {
-            var candidate = self
-            if let checked = try? candidate.checkOperand(expression, expected: alternative) {
-                matches.append((candidate, checked))
+    private mutating func checkNodes<Node>(_ roots: [Node],
+        plan: (inout CompiledTypeChecker, Node) throws -> CheckedNodePlan<Node>) throws -> [Node] {
+        var pending = roots.reversed().map(NodeCheckTask.visit)
+        var results: [Node] = []
+        while let task = pending.popLast() {
+            let branch: CheckedNodePlan<Node>
+            switch task {
+            case .visit(let node):
+                branch = try plan(&self, node)
+            case .finish(let saved, let input):
+                guard case .children(let children, let binder, let build) = saved else {
+                    throw CompiledValueType.diagnostic("checking", "expected an unfinished statement")
+                }
+                let body = Array(results.suffix(children.count))
+                results.removeLast(children.count)
+                // A later read can refine a binder. Recheck its earlier occurrences at that type.
+                if binder.flatMap({ bindings[$0] }) == input {
+                    results.append(try build(&self, body))
+                    continue
+                }
+                branch = saved
+            }
+            switch branch {
+            case .leaf(let checked):
+                results.append(checked)
+            case .children(let children, let binder, _):
+                pending.append(.finish(branch, input: binder.flatMap { bindings[$0] }))
+                pending.append(contentsOf: children.reversed().map(NodeCheckTask.visit))
             }
         }
-        guard matches.count == 1, let match = matches.first else {
-            throw CompiledValueType.diagnostic("union", "expression must belong to exactly one declared union alternative")
-        }
-        self = match.scope
-        return .init(type: expected, computationType: match.checked.computationType,
-            children: match.checked.computation.children)
+        return results
     }
 
     package func resolutionScope(_ expression: CompiledExpression, expected: CompiledValueType?) throws -> CompiledExpression {
@@ -778,15 +800,6 @@ package struct CompiledTypeChecker: Sendable {
     private func projectionStorageType(_ source: CompiledValueType, expected: CompiledValueType) throws -> CompiledValueType {
         if inputs.types.canProjectRead(source, to: expected) { return source }
         return try Self.operandContext(source, expected)
-    }
-
-    private mutating func inferSequence(_ expression: CompiledExpression, element expected: CompiledValueType = .unknown) throws -> CompiledExpression {
-        let source = try checkOperand(expression)
-        return try refineSequence(source, from: expression, element: expected)
-    }
-
-    private mutating func refineSequence(_ source: CompiledExpression, from expression: CompiledExpression, element expected: CompiledValueType = .unknown) throws -> CompiledExpression {
-        try refineOperand(source, from: expression, expected: sequenceContext(source.resultType, element: expected))
     }
 
     private func sequenceContext(_ source: CompiledValueType, element expected: CompiledValueType) throws -> CompiledValueType {
@@ -969,50 +982,28 @@ package struct CompiledTypeChecker: Sendable {
         }
     }
 
-    private mutating func checkAction(
-        _ action: CompiledActionExpr
-    ) throws -> CompiledActionExpr {
+    private mutating func checkAction(_ action: CompiledActionExpr) throws -> CompiledActionExpr {
+        try checkNodes([action]) { try $0.actionPlan($1) }[0]
+    }
+
+    private mutating func actionPlan(_ action: CompiledActionExpr) throws -> CheckedNodePlan<CompiledActionExpr> {
         switch action {
         case .assign(let id, let expression):
             let checked = try checkOperand(expression, expected: variables[id] ?? .unknown)
             variables[id] = try CompiledValueType.merge(variables[id] ?? .unknown, checked.resultType)
-            return .assign(id, checked)
-        case .unchanged(let id): return .unchanged(id)
-        case .guard_(let expression): return .guard_(try checkOperand(expression, expected: .bool).recordingArm(expression.authoredArmOffset))
-        case .and(let lhs, let rhs): return .and(try checkAction(lhs), try checkAction(rhs))
-        case .or(let lhs, let rhs): return .or(try checkAction(lhs), try checkAction(rhs))
+            return .leaf(.assign(id, checked))
+        case .unchanged: return .leaf(action)
+        case .guard_(let expression):
+            return .leaf(.guard_(try checkOperand(expression, expected: .bool).recordingArm(expression.authoredArmOffset)))
+        case .and(let lhs, let rhs): return .children([lhs, rhs]) { _, children in .and(children[0], children[1]) }
+        case .or(let lhs, let rhs): return .children([lhs, rhs]) { _, children in .or(children[0], children[1]) }
         case .ifElse(let condition, let lhs, let rhs):
-            return .ifElse(try checkOperand(condition, expected: .bool), try checkAction(lhs), try checkAction(rhs))
+            let checked = try checkOperand(condition, expected: .bool)
+            return .children([lhs, rhs]) { _, children in .ifElse(checked, children[0], children[1]) }
         case .define(let id, let value, let body):
-            actionBinders.insert(id)
-            bindingSources[id] = .setLiteral([value])
-            bindingDomains[id] = literalValues(value)
-            let checked = try checkOperand(value, expected: bindings[id] ?? .unknown)
-            bindings[id] = checked.resultType
-            let checkedBody = try checkActionBody(body, binding: id)
-            let definition = try refineOperand(checked, from: value, expected: bindings[id]!)
-            return .define(id, definition, checkedBody)
+            return try boundNode(id, source: value, isDomain: false, children: [body]) { .define(id, $0, $1[0]) }
         case .existsAction(let id, let domain, let body):
-            actionBinders.insert(id)
-            bindingSources[id] = domain
-            bindingDomains[id] = literalDomain(domain)
-            let checked = try checkOperand(domain, expected: .set(bindings[id] ?? .unknown))
-            bindings[id] = try element(checked.resultType)
-            let checkedBody = try checkActionBody(body, binding: id)
-            let checkedDomain = try refineOperand(checked, from: domain, expected: .set(bindings[id]!))
-            return .existsAction(id, checkedDomain, checkedBody)
-        }
-    }
-
-    private mutating func checkActionBody(
-        _ body: CompiledActionExpr, binding: BinderID
-    ) throws -> CompiledActionExpr {
-        while true {
-            let input = bindings[binding]
-            let checked = try checkAction(body)
-            // Context in a later statement can resolve this local binder. Earlier
-            // occurrences must then use that same representation.
-            if bindings[binding] == input { return checked }
+            return try boundNode(id, source: domain, isDomain: true, children: [body]) { .existsAction(id, $0, $1[0]) }
         }
     }
 
@@ -1129,13 +1120,15 @@ package struct CompiledTypeChecker: Sendable {
 
     private mutating func checkOperand(_ expression: CompiledExpression, expected: CompiledValueType = .unknown) throws -> CompiledExpression {
         switch expression.operation {
+        case .value where expected.unionAlternatives != nil:
+            return try checkWorklist(startingWith: .check(expression, expected: expected))
         case .boundValue(let id):
             let check: BoundValueCheck
             do { check = try checkBoundValue(id, expected: expected) }
             catch let diagnostic as CompilationDiagnostic { throw annotated(diagnostic, at: expression) }
             if case .checked(let result) = check { return checkedOccurrence(expression, annotation: result) }
             return try checkWorklist(startingWith: .boundValue(id, check, expected: expected))
-        case .nextState, .stutteringStep, .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral, .recordLiteral, .tupleLiteral, .assertView, .except, .recordAccess, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleHead, .tupleTail, .tupleRemoving, .tuplePrefix, .setMap, .setFilter, .choose, .forAll, .exists, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .integerRange, .equal, .notEqual, .subset, .union, .intersection, .setDifference, .setLiteral, .cardinality, .powerSet, .sequenceSet, .unionAll, .sequenceFromSet, .functionSet, .tupleAppend, .tupleConcatenate, .operatorApplication, .functionApply, .domain, .sequenceFromFunction:
+        case .sequenceSelect, .foldFunction, .setSum, .enabledAction, .randomSubset, .randomElement, .nextState, .stutteringStep, .setCheckingRegister, .printT, .printReturning, .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral, .recordLiteral, .tupleLiteral, .assertView, .except, .recordAccess, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleHead, .tupleTail, .tupleRemoving, .tuplePrefix, .setMap, .setFilter, .choose, .forAll, .exists, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .integerRange, .equal, .notEqual, .subset, .union, .intersection, .setDifference, .setLiteral, .cardinality, .powerSet, .sequenceSet, .unionAll, .sequenceFromSet, .functionSet, .tupleAppend, .tupleConcatenate, .operatorApplication, .functionApply, .domain, .sequenceFromFunction:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
         default: break
         }
@@ -1229,18 +1222,6 @@ package struct CompiledTypeChecker: Sendable {
         return .init(type: checked.type, computationType: checked.computationType, operandContexts: operands)
     }
 
-    private mutating func inferSequenceSelection(_ sequence: CompiledExpression, binder id: BinderID, predicate: CompiledExpression, expected: CompiledValueType) throws -> CheckedType {
-        let hint: CompiledValueType = if case .array(let item) = expected { item } else { .unknown }
-        let initial = try inferSequence(sequence)
-        let item = try projectionStorageType(sequenceElementType(initial.resultType), expected: hint)
-        let contextual = try refineSequence(initial, from: sequence, element: item)
-        bindSequenceElement(id, type: item, source: sequence)
-        let body = try checkOperand(predicate, expected: .bool)
-        let selected = bindings[id] ?? item
-        let source = try refineSequence(contextual, from: sequence, element: selected)
-        return try checkedType(.array(selected), expected: expected, children: [source, body])
-    }
-
     private mutating func bindSequenceElement(_ id: BinderID, type: CompiledValueType, source: CompiledExpression) {
         bindings[id] = type
         switch source.operation {
@@ -1248,19 +1229,6 @@ package struct CompiledTypeChecker: Sendable {
         case .tupleLiteral: bindingDomains[id] = literalDomain(.setLiteral(source.children))
         default: bindingDomains.removeValue(forKey: id)
         }
-    }
-
-    private mutating func inferFold(parameters: [BinderID], body expression: CompiledExpression, initial: CompiledExpression, sequence: CompiledExpression, expected: CompiledValueType) throws -> CheckedType {
-        guard parameters.count == 2 else { throw CompiledValueType.diagnostic("fold", "expected two lambda parameters") }
-        var accumulator = try checkOperand(initial, expected: expected)
-        bindings[parameters[1]] = accumulator.resultType
-        let initialSource = try inferSequence(sequence)
-        let item = try sequenceElementType(initialSource.resultType)
-        bindSequenceElement(parameters[0], type: item, source: sequence)
-        let body = try checkOperand(expression, expected: accumulator.resultType)
-        accumulator = try refineOperand(accumulator, from: initial, expected: body.resultType)
-        let source = try refineSequence(initialSource, from: sequence, element: bindings[parameters[0]] ?? item)
-        return try checkedType(body.resultType, expected: expected, children: [body, accumulator, source])
     }
 
     /// Visit operands in source order and retain ancestry for diagnostics.
@@ -1273,6 +1241,31 @@ package struct CompiledTypeChecker: Sendable {
         var operandFrames: [[Int: CompiledExpression]] = []
         var suspendedScopes: [CompiledTypeChecker] = []
         var checkedCalls: [CheckedCallResult] = []
+        // A union tries each interpretation in its own checker scope. Resume the
+        // outer worklist after each trial so nested unions use no Swift call frames.
+        struct UnionTrial {
+            let expression: CompiledExpression
+            let expected: CompiledValueType
+            var alternatives: ArraySlice<CompiledValueType>
+            let scope: CompiledTypeChecker
+            let pending: [ExpressionCheckTask]
+            let results: [CompiledValueType]
+            let ancestors: [CompiledExpression]
+            let frames: [[Int: CompiledExpression]]
+            let scopes: [CompiledTypeChecker]
+            let calls: [CheckedCallResult]
+            var matches: [(CompiledTypeChecker, CompiledExpression)] = []
+        }
+        var trials: [UnionTrial] = []
+        func restore(_ trial: UnionTrial) {
+            pending = trial.pending
+            results = trial.results
+            ancestors = trial.ancestors
+            operandFrames = trial.frames
+            suspendedScopes = trial.scopes
+            checkedCalls = trial.calls
+            completed = nil
+        }
         func finish(_ annotation: CheckedType, in scope: inout CompiledTypeChecker, refineOperands: Bool = true) throws {
             guard let expression = ancestors.last, let operands = operandFrames.last else {
                 throw CompiledValueType.diagnostic("checking", "missing checked occurrence")
@@ -1305,22 +1298,20 @@ package struct CompiledTypeChecker: Sendable {
         }
         let initialArgumentRefinements = activeArgumentRefinements
         let initialBindingRefinements = activeBindingRefinements
-        do {
-            while let task = pending.popLast() {
+        while let task = pending.popLast() {
+            do {
                 switch task {
                 case .check(let expression, let expected):
-                    if expected.unionAlternatives != nil {
+                    if let alternatives = expected.unionAlternatives {
                         switch expression.operation {
-                        case .functionLiteral, .setLiteral, .recordLiteral, .union, .intersection, .setDifference:
+                        case .value, .functionLiteral, .setLiteral, .recordLiteral, .union, .intersection, .setDifference:
                             ancestors.append(expression)
                             operandFrames.append([:])
-                            if let checked = try checkUnionConstructor(expression, expected: expected) {
-                                results.append(checked.type)
-                                try finish(checked, in: &self)
-                                continue
-                            }
-                            _ = operandFrames.popLast()
-                            ancestors.removeLast()
+                            trials.append(UnionTrial(expression: expression, expected: expected,
+                                alternatives: alternatives[...], scope: self, pending: pending, results: results,
+                                ancestors: ancestors, frames: operandFrames, scopes: suspendedScopes, calls: checkedCalls))
+                            pending.append(.nextUnionAlternative)
+                            continue
                         default: break
                         }
                     }
@@ -1583,15 +1574,29 @@ package struct CompiledTypeChecker: Sendable {
                             .discard,
                             .retainOperand(0), .check(lhs, expected: .bool),
                         ])
-                    case .nextState, .stutteringStep:
+                    case .nextState, .stutteringStep, .setCheckingRegister, .printReturning, .printT:
+                        let contexts: [CompiledValueType]
+                        let returnsBool: Bool
+                        switch expression.operation {
+                        case .setCheckingRegister(let id):
+                            guard let type = inputs.checkingRegisterTypes[id] else {
+                                throw CompiledValueType.diagnostic("setCheckingRegister", "register has no declared type")
+                            }
+                            contexts = [type]
+                            returnsBool = true
+                        case .stutteringStep: contexts = [.unknown, .bool]; returnsBool = true
+                        case .printT: contexts = [.unknown]; returnsBool = true
+                        case .printReturning: contexts = [.unknown, expected]; returnsBool = false
+                        default: contexts = [expected]; returnsBool = false
+                        }
                         ancestors.append(expression)
                         operandFrames.append([:])
-                        pending.append(.finishTemporalOperand(expected: expected))
-                        if case .stutteringStep = expression.operation {
-                            pending.append(contentsOf: [.discard, .retainOperand(1), .check(expression.children[1], expected: .bool)])
-                            pending.append(contentsOf: [.discard, .retainOperand(0), .check(expression.children[0], expected: .unknown)])
-                        } else {
-                            pending.append(contentsOf: [.discard, .retainOperand(0), .check(expression.children[0], expected: expected)])
+                        pending.append(.finishCheckedOperands(expected: expected))
+                        if returnsBool { pending.append(.result(.bool)) }
+                        for index in contexts.indices.reversed() {
+                            if returnsBool || index != contexts.count - 1 { pending.append(.discard) }
+                            pending.append(.retainOperand(index))
+                            pending.append(.check(expression.children[index], expected: contexts[index]))
                         }
                     case .not:
                         let operand = expression.children[0]
@@ -1690,6 +1695,42 @@ package struct CompiledTypeChecker: Sendable {
                             .retainOperand(1), .check(range, expected: .set(value)),
                             .retainOperand(0), .check(domain, expected: .set(key)),
                         ])
+                    case .sequenceSelect(let binder):
+                        let source = expression.children[0]
+                        ancestors.append(expression)
+                        operandFrames.append([:])
+                        pending.append(contentsOf: [
+                            .sequenceBodyContext(binder: binder, source: 0, expected: expected),
+                            .sequenceContext(element: .unknown, source: source), .check(source, expected: .unknown),
+                        ])
+                    case .foldFunction(let parameters):
+                        guard parameters.count == 2 else { throw CompiledValueType.diagnostic("fold", "expected two lambda parameters") }
+                        let source = expression.children[2]
+                        ancestors.append(expression)
+                        operandFrames.append([:])
+                        pending.append(contentsOf: [
+                            .sequenceBodyContext(binder: parameters[0], source: 2, expected: expected),
+                            .sequenceContext(element: .unknown, source: source), .check(source, expected: .unknown),
+                            .bind(parameters[1]), .retainOperand(1), .check(expression.children[1], expected: expected),
+                        ])
+                    case .setSum:
+                        ancestors.append(expression)
+                        operandFrames.append([:])
+                        pending.append(contentsOf: [.domainArgument(isFunction: true, expected: expected),
+                            .retainOperand(1), .check(expression.children[1], expected: .set(.unknown))])
+                    case .enabledAction(let id):
+                        ancestors.append(expression)
+                        operandFrames.append([:])
+                        if expression.children.isEmpty {
+                            pending.append(contentsOf: [.finishCheckedOperands(expected: expected), .result(.bool)])
+                        } else {
+                            let parameters = inputs.semantics.behavior.actions[id.ordinal].bindings
+                            guard parameters.count == 1, let parameter = parameters.first else {
+                                throw CompiledValueType.diagnostic("isEnabled(for:)", "expected a step with one action parameter")
+                            }
+                            pending.append(contentsOf: [.domainArgument(isFunction: false, expected: expected),
+                                .check(parameter.domain, expected: .set(bindings[parameter.binder] ?? .unknown))])
+                        }
                     case .randomSubset:
                         ancestors.append(expression)
                         operandFrames.append([:])
@@ -1759,6 +1800,27 @@ package struct CompiledTypeChecker: Sendable {
                         results.append(checked.resultType)
                         completed = checked
                     }
+                case .nextUnionAlternative:
+                    var trial = trials.removeLast()
+                    if let alternative = trial.alternatives.popFirst() {
+                        self = trial.scope
+                        trials.append(trial)
+                        pending.append(contentsOf: [.acceptUnionAlternative, .check(trial.expression, expected: alternative)])
+                    } else {
+                        guard trial.matches.count == 1, let (scope, match) = trial.matches.first else {
+                            throw CompiledValueType.diagnostic("union", "expression must belong to exactly one declared union alternative")
+                        }
+                        self = scope
+                        results.append(trial.expected)
+                        try finish(.init(type: trial.expected, computationType: match.computationType,
+                                         children: match.computation.children), in: &self)
+                    }
+                case .acceptUnionAlternative:
+                    guard let completed else { throw CompiledValueType.diagnostic("checking", "missing checked union alternative") }
+                    trials[trials.count - 1].matches.append((self, completed))
+                    restore(trials[trials.count - 1])
+                    self = trials[trials.count - 1].scope
+                    pending.append(.nextUnionAlternative)
                 case .call(let expression, let operation, let arguments, let expected):
                     let target = boundOperators[operation.declarationID]?.operation ?? operation
                     guard let definition = inputs.semantics.operators[target.declarationID],
@@ -2172,12 +2234,11 @@ package struct CompiledTypeChecker: Sendable {
                         throw CompiledValueType.diagnostic("case", "missing checked case value")
                     }
                     pending.append(.caseOperands(index: index, type: type, expected: expected))
-                case .finishTemporalOperand(let expected):
-                    guard let value = operandFrames.last?[0] else {
-                        throw CompiledValueType.diagnostic("checking", "missing temporal operand")
+                case .finishCheckedOperands(let expected):
+                    guard let result = results.popLast() else {
+                        throw CompiledValueType.diagnostic("checking", "missing checked result type")
                     }
-                    let predicate = operandFrames.last?[1]
-                    let checked = try checkedType(predicate == nil ? value.resultType : .bool, expected: expected)
+                    let checked = try checkedType(result, expected: expected)
                     results.append(checked.type)
                     try finish(checked, in: &self, refineOperands: false)
                 case .finish(let expected):
@@ -2499,6 +2560,48 @@ package struct CompiledTypeChecker: Sendable {
                     let context = try sequenceContext(type, element: element)
                     if type == context { results.append(type) }
                     else { pending.append(.check(expression, expected: context)) }
+                case .domainArgument(let isFunction, let expected):
+                    guard let domain = results.popLast(), let expression = ancestors.last else {
+                        throw CompiledValueType.diagnostic("checking", "missing argument domain")
+                    }
+                    let key = try element(domain)
+                    pending.append(contentsOf: [.finishCheckedOperands(expected: expected), .result(isFunction ? .int : .bool),
+                        .discard, .retainOperand(0), .check(expression.children[0], expected: isFunction ? .dictionary(key, .int) : key)])
+                case .sequenceBodyContext(let binder, let index, let expected):
+                    guard let type = results.last, let source = ancestors.last?.children[index] else {
+                        throw CompiledValueType.diagnostic("sequence", "missing source for bound expression")
+                    }
+                    // Selection stores [sequence, predicate]. Fold stores [body, initial, sequence].
+                    let hint: CompiledValueType = if index == 0, case .array(let item) = expected { item } else { .unknown }
+                    let item = try projectionStorageType(sequenceElementType(type), expected: hint)
+                    pending.append(contentsOf: [.bindSequenceBody(binder: binder, source: index, item: item, expected: expected),
+                        .retainOperand(index), .sequenceContext(element: item, source: source)])
+                case .bindSequenceBody(let binder, let index, let item, let expected):
+                    guard let expression = ancestors.last else { throw CompiledValueType.diagnostic("sequence", "missing binder body") }
+                    _ = results.popLast()
+                    bindSequenceElement(binder, type: item, source: expression.children[index])
+                    let body = index == 0 ? 1 : 0
+                    let bodyType = index == 0 ? .bool : operandFrames.last?[1]?.resultType ?? .unknown
+                    pending.append(contentsOf: [.sequenceBodyResult(binder: binder, source: index, item: item, expected: expected),
+                        .retainOperand(body), .check(expression.children[body], expected: bodyType)])
+                case .sequenceBodyResult(let binder, let index, let item, let expected):
+                    guard let body = results.popLast(), let expression = ancestors.last else {
+                        throw CompiledValueType.diagnostic("sequence", "missing checked body")
+                    }
+                    pending.append(.refineBodySequence(binder: binder, source: index, item: item, result: body, expected: expected))
+                    if index == 2, operandFrames.last?[1]?.resultType != body {
+                        pending.append(contentsOf: [.discard, .retainOperand(1), .check(expression.children[1], expected: body)])
+                    }
+                case .refineBodySequence(let binder, let index, let item, let result, let expected):
+                    guard let source = operandFrames.last?[index], let expression = ancestors.last else {
+                        throw CompiledValueType.diagnostic("sequence", "missing checked source")
+                    }
+                    let selected = bindings[binder] ?? item
+                    pending.append(contentsOf: [.finishCheckedOperands(expected: expected), .result(index == 0 ? .array(selected) : result)])
+                    let type = try sequenceContext(source.resultType, element: selected)
+                    if source.resultType != type {
+                        pending.append(contentsOf: [.discard, .retainOperand(index), .check(expression.children[index], expected: type)])
+                    }
                 case .sequenceValue(let value, let expected):
                     guard let source = results.last, let expression = ancestors.last else {
                         throw CompiledValueType.diagnostic("sequence", "missing checked construction source")
@@ -2537,15 +2640,21 @@ package struct CompiledTypeChecker: Sendable {
                 case .discard:
                     _ = results.popLast()
                 }
+            } catch {
+                if let trial = trials.last {
+                    restore(trial)
+                    self = trial.scope
+                    pending.append(.nextUnionAlternative)
+                    continue
+                }
+                while let caller = suspendedScopes.popLast() { self = caller }
+                activeArgumentRefinements = initialArgumentRefinements
+                activeBindingRefinements = initialBindingRefinements
+                if let diagnostic = error as? CompilationDiagnostic {
+                    throw ancestors.reversed().reduce(diagnostic) { annotated($0, at: $1) }
+                }
+                throw error
             }
-        } catch {
-            while let caller = suspendedScopes.popLast() { self = caller }
-            activeArgumentRefinements = initialArgumentRefinements
-            activeBindingRefinements = initialBindingRefinements
-            if let diagnostic = error as? CompilationDiagnostic {
-                throw ancestors.reversed().reduce(diagnostic) { annotated($0, at: $1) }
-            }
-            throw error
         }
         guard let completed else {
             throw CompiledValueType.diagnostic("checking", "missing checked expression")
@@ -2589,9 +2698,6 @@ package struct CompiledTypeChecker: Sendable {
     }
 
     private mutating func inferResolved(_ expression: CompiledExpression, expected: CompiledValueType = .unknown) throws -> CheckedType {
-        if expected.unionAlternatives != nil, let checked = try checkUnionConstructor(expression, expected: expected) {
-            return checked
-        }
         let result: CompiledValueType
         switch expression.operation {
         case .checkingRegister(let id):
@@ -2599,22 +2705,9 @@ package struct CompiledTypeChecker: Sendable {
                 throw CompiledValueType.diagnostic("checkingRegister", "register has no declared type")
             }
             return try checkedType(type, expected: expected)
-        case .setCheckingRegister(let id):
-            guard let type = inputs.checkingRegisterTypes[id] else {
-                throw CompiledValueType.diagnostic("setCheckingRegister", "register has no declared type")
-            }
-            let value = try checkOperand(expression.children[0], expected: type)
-            return try checkedType(.bool, expected: expected, children: [value])
         case .checkingLevel: return try checkedType(.int, expected: expected)
         case .checkingDiameter: return try checkedType(.int, expected: expected)
         case .integerSet: return try checkedType(.set(.int), expected: expected)
-        case .printReturning:
-            let value = try checkOperand(expression.children[0])
-            let result = try checkOperand(expression.children[1], expected: expected)
-            return try checkedType(result.resultType, expected: expected, children: [value, result])
-        case .printT:
-            let value = try checkOperand(expression.children[0])
-            return try checkedType(.bool, expected: expected, children: [value])
         case .value(let value):
             let type = try literal(value, expected: expected)
             return .init(type: type, computationType: type)
@@ -2623,47 +2716,6 @@ package struct CompiledTypeChecker: Sendable {
             if inputs.types.canProjectRead(existing, to: expected) { return .init(type: expected, computationType: existing) }
             else { result = try CompiledValueType.merge(existing, expected); variables[id] = result }
         case .controlLocation: result = .controlLocation
-        case .enabledAction(let id):
-            guard let argument = expression.children.first else { result = .bool; break }
-            let parameters = inputs.semantics.behavior.actions[id.ordinal].bindings
-            guard parameters.count == 1, let parameter = parameters.first else {
-                throw CompiledValueType.diagnostic("isEnabled(for:)", "expected a step with one action parameter")
-            }
-            let domain = try checkOperand(parameter.domain, expected: .set(bindings[parameter.binder] ?? .unknown))
-            let value = try checkOperand(argument, expected: element(domain.resultType))
-            return try checkedType(.bool, expected: expected, children: [value])
-        case .randomSubset:
-            let count = try checkOperand(expression.children[0], expected: .int)
-            let domain = try checkOperand(expression.children[1], expected: expected == .unknown ? .set(.unknown) : expected)
-            guard case .set = domain.resultType else {
-                throw CompiledValueType.diagnostic("RandomSubset", "expected a set domain")
-            }
-            return try checkedType(domain.resultType, expected: expected, children: [count, domain])
-        case .randomElement:
-            let domain = try checkOperand(expression.children[0], expected: .set(expected))
-            guard case .set(let element) = domain.resultType else {
-                throw CompiledValueType.diagnostic("RandomElement", "expected a set domain")
-            }
-            return try checkedType(element, expected: expected, children: [domain])
-        case .sequenceSelect(let id):
-            let sequence = expression.children[0]
-            let predicate = expression.children[1]
-
-            return try inferSequenceSelection(sequence, binder: id, predicate: predicate, expected: expected)
-        case .setSum:
-            let function = expression.children[0]
-            let domain = expression.children[1]
-
-            let source = try checkOperand(domain, expected: .set(.unknown))
-            let key = try element(source.resultType)
-            let operation = try checkOperand(function, expected: .dictionary(key, .int))
-            return try checkedType(.int, expected: expected, children: [operation, source])
-        case .foldFunction(let parameters):
-            let body = expression.children[0]
-            let initial = expression.children[1]
-            let sequence = expression.children[2]
-
-            return try inferFold(parameters: parameters, body: body, initial: initial, sequence: sequence, expected: expected)
         default: throw CompiledValueType.diagnostic("expression", "expression is outside the native machine subset: \(expression.diagnosticName)")
         }
         return try checkedType(result, expected: expected)

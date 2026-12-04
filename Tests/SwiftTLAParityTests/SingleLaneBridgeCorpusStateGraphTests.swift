@@ -1,8 +1,10 @@
+import PortTestScope
 import UpstreamPorts
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct SingleLaneBridgeCorpusStateGraphTests {
     @Test("published bridge configuration checks the complete native graph and selected properties")
     func publishedConfiguration() throws {

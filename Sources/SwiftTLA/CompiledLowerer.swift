@@ -946,74 +946,99 @@ struct CompiledLowerer {
         at path: String,
         scope: BindingScope
     ) throws -> [CompiledAuthoredPlusCalStatement] {
-        try statements.enumerated().map { index, statement in
-            let statementPath = "\(path)[\(index)]"
+        enum Task {
+            case visit(AlgorithmStatementModel, String, BindingScope)
+            case assemble(Int, ([CompiledAuthoredPlusCalStatement]) -> CompiledAuthoredPlusCalStatement)
+        }
+        var tasks: [Task] = []
+        var result: [CompiledAuthoredPlusCalStatement] = []
+        func enqueue(_ block: [AlgorithmStatementModel], _ path: String, _ scope: BindingScope) {
+            for index in block.indices.reversed() {
+                tasks.append(.visit(block[index], "\(path)[\(index)]", scope))
+            }
+        }
+        enqueue(statements, path, scope)
+        while let task = tasks.popLast() {
+            let statement: AlgorithmStatementModel
+            let statementPath: String
+            let scope: BindingScope
+            switch task {
+            case let .visit(node, path, bindings):
+                (statement, statementPath, scope) = (node, path, bindings)
+            case let .assemble(count, build):
+                let body = Array(result.suffix(count))
+                result.removeLast(count)
+                result.append(build(body))
+                continue
+            }
             switch statement {
             case .rejected(let diagnostic):
                 throw invalidAuthoredPlusCalStatement(diagnostic.rawValue, at: statementPath)
             case .when(let expression, _):
-                return .when(try lower(expression, at: "\(statementPath).condition", scope: scope))
+                result.append(.when(try lower(expression, at: "\(statementPath).condition", scope: scope)))
             case .assert(let expression):
-                return .assert(try lower(expression, at: "\(statementPath).condition", scope: scope))
+                result.append(.assert(try lower(expression, at: "\(statementPath).condition", scope: scope)))
             case .set(let target, let value):
-                return .set(
+                result.append(.set(
                     target: try authoredPlusCalLValue(target, at: "\(statementPath).target", scope: scope),
                     value: try lower(value, at: "\(statementPath).value", scope: scope)
-                )
+                ))
             case .parallel(let assignments):
-                return .parallel(try assignments.enumerated().map { assignmentIndex, assignment in
+                result.append(.parallel(try assignments.enumerated().map { assignmentIndex, assignment in
                     let assignmentPath = "\(statementPath)[\(assignmentIndex)]"
                     return .init(
                         target: try authoredPlusCalLValue(assignment.target, at: "\(assignmentPath).target", scope: scope),
                         value: try lower(assignment.value, at: "\(assignmentPath).value", scope: scope)
                     )
-                })
-            case .letBinding(let variable, let value, let body):
+                }))
+            case .letBinding(let variable, let value, let body), .with(let variable, let value, let body):
                 let nested = try bind([variable], at: "\(statementPath).binder", scope: scope)
-                return .letBinding(
-                    variable: try bound(variable, in: nested, at: "\(statementPath).binder"),
-                    value: try lower(value, at: "\(statementPath).value", scope: scope),
-                    try authoredPlusCalStatements(body, owner: owner, at: "\(statementPath).body", scope: nested)
-                )
-            case .with(let variable, let source, let body):
-                let nested = try bind([variable], at: "\(statementPath).binder", scope: scope)
-                return .with(
-                    variable: try bound(variable, in: nested, at: "\(statementPath).binder"),
-                    source: try lower(source, at: "\(statementPath).source", scope: scope),
-                    try authoredPlusCalStatements(body, owner: owner, at: "\(statementPath).body", scope: nested)
-                )
+                let binder = try bound(variable, in: nested, at: "\(statementPath).binder")
+                if case .letBinding = statement {
+                    let expression = try lower(value, at: "\(statementPath).value", scope: scope)
+                    tasks.append(.assemble(body.count) { .letBinding(variable: binder, value: expression, $0) })
+                } else {
+                    let source = try lower(value, at: "\(statementPath).source", scope: scope)
+                    tasks.append(.assemble(body.count) { .with(variable: binder, source: source, $0) })
+                }
+                enqueue(body, "\(statementPath).body", nested)
             case .ifElse(let condition, let then, let otherwise):
-                return .ifElse(
-                    try lower(condition, at: "\(statementPath).condition", scope: scope),
-                    try authoredPlusCalStatements(then, owner: owner, at: "\(statementPath).then", scope: scope),
-                    try authoredPlusCalStatements(otherwise, owner: owner, at: "\(statementPath).else", scope: scope)
-                )
+                let predicate = try lower(condition, at: "\(statementPath).condition", scope: scope)
+                let split = then.count
+                tasks.append(.assemble(split + otherwise.count) {
+                    .ifElse(predicate, Array($0.prefix(split)), Array($0.dropFirst(split)))
+                })
+                enqueue(otherwise, "\(statementPath).else", scope)
+                enqueue(then, "\(statementPath).then", scope)
             case .either(let first, let second):
-                return .either(
-                    try authoredPlusCalStatements(first, owner: owner, at: "\(statementPath).first", scope: scope),
-                    try authoredPlusCalStatements(second, owner: owner, at: "\(statementPath).second", scope: scope)
-                )
+                let split = first.count
+                tasks.append(.assemble(split + second.count) {
+                    .either(Array($0.prefix(split)), Array($0.dropFirst(split)))
+                })
+                enqueue(second, "\(statementPath).second", scope)
+                enqueue(first, "\(statementPath).first", scope)
             case .choose:
                 throw invalidAuthoredPlusCalStatement("choose", at: statementPath)
             case .goto(let label):
-                return .goto(try controlLocation(.init(label.name), owner: owner, at: "\(statementPath).label"))
+                result.append(.goto(try controlLocation(.init(label.name), owner: owner, at: "\(statementPath).label")))
             case .call(let target, let arguments):
                 guard let procedure = layout.procedures.first(where: { $0.name == target })?.id else {
                     throw diagnostic(path: "\(statementPath).procedure")
                 }
-                return .call(
+                result.append(.call(
                     target: procedure,
                     arguments: try arguments.enumerated().map {
                         try lower($0.element, at: "\(statementPath).arguments[\($0.offset)]", scope: scope)
                     }
-                )
-            case .return: return .return
+                ))
+            case .return: result.append(.return)
             case .stop:
-                return .goto(try controlLocation(.init(CompilerControlSymbol.done.rawValue),
-                    owner: owner, at: "\(statementPath).label"))
-            case .skip: return .skip
+                result.append(.goto(try controlLocation(.init(CompilerControlSymbol.done.rawValue),
+                    owner: owner, at: "\(statementPath).label")))
+            case .skip: result.append(.skip)
             }
         }
+        return result
     }
 
     private mutating func authoredPlusCalLValue(

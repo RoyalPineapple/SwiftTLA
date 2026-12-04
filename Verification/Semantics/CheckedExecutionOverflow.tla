@@ -1,5 +1,7 @@
 ---- MODULE CheckedExecutionOverflow ----
+\* SwiftTLA formal strings: utf8-v1
 EXTENDS Integers, FiniteSets, Sequences
+
 
 VARIABLES pc, count
 

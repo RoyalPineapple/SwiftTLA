@@ -1,8 +1,10 @@
+import PortTestScope
 import UpstreamPorts
 import SwiftTLA
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct ReadersWritersCorpusCheckingTests {
     @Test("a generated queue element retains its Swift request type and positional trace value")
     func typedRequest() throws {
