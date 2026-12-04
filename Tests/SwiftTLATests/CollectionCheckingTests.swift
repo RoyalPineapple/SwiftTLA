@@ -99,17 +99,28 @@ struct CollectionCheckingTests {
         let send = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "send"
         })
-        var route: NativeCollectionCommitRoute = ("append", action, field.id, .tupleAppend, helper)
+        let mutation = try #require(try emitter.actionImplementation(action, configurationParameters: "").mutation)
+        var route: NativeCollectionCommitRoute = ("append", action, mutation, helper)
         let fields = [(field.id, field.argumentLabel, field.swiftIdentifier)]
         try verifyGeneratedCommitOutput(send, routes: [route], configurationArguments: "",
             publicFields: fields, hiddenSlots: [])
-        let dropped = helper.description.replacingOccurrences(of: "_buffer.append(_element)", with: "")
-        try #require(dropped != helper.description)
-        let mutant = try #require(Parser.parse(source: dropped).statements.first?.item.as(DeclSyntax.self))
-        route.helper = mutant
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedCommitOutput(send, routes: [route], configurationArguments: "",
-                publicFields: fields, hiddenSlots: [])
+        let mutations = [
+            (#"guard [^\n]+ else\s*\{\s*return nil\s*\}"#, "", "native.action.guard."),
+            ("< 2", "< 3", "native.action.guard."),
+            ("IntegerLiteralType = 1", "IntegerLiteralType = 2", "native.action.binding."),
+            (#"_buffer\.append\(_element\)"#, "", "native.action.commit")
+        ]
+        for (pattern, replacement, path) in mutations {
+            let changed = helper.description.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
+            try #require(changed != helper.description)
+            route.helper = try #require(Parser.parse(source: changed).statements.first?.item.as(DeclSyntax.self))
+            do {
+                try verifyGeneratedCommitOutput(send, routes: [route], configurationArguments: "",
+                    publicFields: fields, hiddenSlots: [])
+                Issue.record("Accepted a corrupted collection commit at \(path)")
+            } catch let diagnostic as CompilationDiagnostic {
+                #expect(diagnostic.path.hasPrefix(path))
+            }
         }
         let tla = try compiledFixture(ArrayStepMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)

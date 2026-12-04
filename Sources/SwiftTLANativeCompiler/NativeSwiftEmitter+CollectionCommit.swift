@@ -1,4 +1,6 @@
+import SwiftParser
 import SwiftSyntax
+import SwiftTLACompilerSupport
 import SwiftTLA
 
 /// A collection value can stay in its original buffer if only its destination consumes it.
@@ -70,19 +72,24 @@ struct CollectionWrite {
 
 extension NativeSwiftEmitter {
     mutating func collectionCommit(_ site: CollectionWrite, steps: [CompactStep], action: CompiledAction,
-        configurationParameters: String) throws -> DeclSyntax {
+        configurationParameters: String) throws -> (DeclSyntax, NativeCollectionPreparation) {
         let check = ActionOperandCheck(program: program, stateFields: stateMemberNames, integerRepresentation: nativeIntegerRepresentation)
         let collection = site.target
         let append = site.value.operation == .tupleAppend
         let empty = append ? "[]" : "[:]"
         let mutation = append ? "_buffer.append(_element)" : "if _buffer[_key] != nil { _buffer[_key] = _element }"
+        var expected: NativeCollectionPreparation = []
         var prefix: [String] = []
         var operands: [(name: String, type: String)] = []
         var values: [VariableID: String] = [:]
-        func stage(_ name: String, _ node: CompiledExpression, _ source: String) throws {
+        func stage(_ name: String, _ node: CompiledExpression, _ operand: (source: String, tokens: [String]),
+            path: String, keep: Bool = true) throws {
             let type = try swiftType(node.resultType)
-            operands.append((name, type))
-            prefix.append("let \(name): \(type) = \(source)")
+            if keep { operands.append((name, type)) }
+            var parser = Parser(type)
+            let typeTokens = TypeSyntax.parse(from: &parser).tokens(viewMode: .sourceAccurate).map(\.text)
+            expected.append((path, ["let", name, ":"] + typeTokens + ["="] + operand.tokens))
+            prefix.append("let \(name): \(type) = \(operand.source)")
         }
         for (index, step) in steps.enumerated() {
             if index == site.evaluation {
@@ -93,27 +100,29 @@ extension NativeSwiftEmitter {
                 default: throw unsupported("collection operand outside an assignment")
                 }
                 let element = site.value.children[append ? 1 : 2]
-                try stage("_element", element, checkedCompactValue(element, scope: scope, check: check).source)
+                try stage("_element", element, checkedCompactValue(element, scope: scope, check: check), path: step.operandPath)
                 if !append {
                     let key = site.value.children[1]
-                    try stage("_key", key, checkedCompactValue(key, scope: scope, check: check).source)
+                    try stage("_key", key, checkedCompactValue(key, scope: scope, check: check), path: step.operandPath)
                 }
             } else if index != site.assignment {
                 switch step {
                 case .predicate(let predicate, let scope):
                     if predicate.booleanConstant != true {
-                        let source = try checkedCompactPredicate(predicate, scope: scope, check: check).source
+                        let (source, tokens) = try checkedCompactPredicate(predicate, scope: scope, check: check)
+                        expected.append(("\(step.operandPath).\(index)", ["guard"] + tokens + ["else", "{", "return", "nil", "}"]))
                         prefix.append("guard \(source) else { return nil }")
                     }
                 case .binding(let id, let rhs, let scope):
                     let name = binder(id)
-                    let source = try checkedCompactValue(rhs, scope: scope, check: check).source
-                    prefix.append("let \(name): \(try swiftType(rhs.resultType)) = \(source)")
-                    if site.unusedBindings.contains(id) { prefix.append("_ = \(name)") }
+                    try stage(name, rhs, checkedCompactValue(rhs, scope: scope, check: check), path: step.operandPath, keep: false)
+                    if site.unusedBindings.contains(id) {
+                        expected.append((step.operandPath, ["_", "=", name]))
+                        prefix.append("_ = \(name)")
+                    }
                 case .write(let id, let rhs, let scope):
                     let name = "_staged\(id.ordinal)"
-                    let source = try checkedCompactValue(rhs, target: id, scope: scope, check: check).source
-                    try stage(name, rhs, source)
+                    try stage(name, rhs, checkedCompactValue(rhs, target: id, scope: scope, check: check), path: step.operandPath)
                     values[id] = name
                 default: throw unsupported("nonlinear collection commit")
                 }
@@ -126,7 +135,7 @@ extension NativeSwiftEmitter {
         }
         let names = tuple(operands.map(\.name))
         let types = tuple(operands.map(\.type))
-        return DeclSyntax(stringLiteral: """
+        let helper = DeclSyntax(stringLiteral: """
         private static func _commit\(action.id.ordinal)(_ state: inout Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
             func prepare(_ state: Snapshot) throws -> \(types)? {
                 \(prefix.joined(separator: "\n"))
@@ -144,5 +153,6 @@ extension NativeSwiftEmitter {
             return true
         }
         """)
+        return (helper, expected)
     }
 }

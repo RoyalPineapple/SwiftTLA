@@ -199,12 +199,12 @@ extension NativeSwiftEmitter {
             }
             """)
         }
-        var collections: [ActionID: (helper: DeclSyntax, target: VariableID, operation: CompiledOperation)] = [:]
+        var collections: [ActionID: (helper: DeclSyntax, mutation: NativeCollectionCommit)] = [:]
         for action in program.behavior.actions where emittedActionIDs.contains(action.id) {
             let implementation = try actionImplementation(action, configurationParameters: appendedParameters)
             declarations.append(implementation.declaration)
             if let mutation = implementation.mutation {
-                collections[action.id] = (implementation.declaration, mutation.target, mutation.operation)
+                collections[action.id] = (implementation.declaration, mutation)
             }
         }
         declarations += try enabledDeclarations(configurationParameters: appendedParameters, configurationArguments: appendedArguments,
@@ -217,18 +217,18 @@ extension NativeSwiftEmitter {
 
     private mutating func appendPublicActionMembers(
         to declarations: inout [DeclSyntax], parameters appendedParameters: String, arguments appendedArguments: String,
-        collections: [ActionID: (helper: DeclSyntax, target: VariableID, operation: CompiledOperation)]
+        collections: [ActionID: (helper: DeclSyntax, mutation: NativeCollectionCommit)]
     ) throws {
         let api = model.api
         var collectionActions: [NativeCollectionCommitRoute] = []
         for apiAction in api.actions {
             let action = program[apiAction.compiledAction]
-            let mutation = collections[action.id]
-            if let mutation {
-                collectionActions.append((apiAction.swiftIdentifier, action, mutation.target, mutation.operation, mutation.helper))
+            let commit = collections[action.id]
+            if let commit {
+                collectionActions.append((apiAction.swiftIdentifier, action, commit.mutation, commit.helper))
             }
             declarations.append(try successorFunction(action, api: apiAction, configurationParameters: appendedParameters,
-                configurationArguments: appendedArguments, usesCollectionCommit: mutation != nil))
+                configurationArguments: appendedArguments, usesCollectionCommit: commit != nil))
         }
         declarations += try dispatchDeclarations(configurationArguments: appendedArguments)
         if !api.actions.isEmpty {
@@ -1379,7 +1379,7 @@ extension NativeSwiftEmitter {
     }
 
     mutating func actionImplementation(_ action: CompiledAction, configurationParameters: String) throws
-        -> (declaration: DeclSyntax, mutation: (target: VariableID, operation: CompiledOperation)?) {
+        -> (declaration: DeclSyntax, mutation: NativeCollectionCommit?) {
         let previous = checkingContextName
         checkingContextName = "context"
         defer { checkingContextName = previous }
@@ -1389,9 +1389,9 @@ extension NativeSwiftEmitter {
         if !program.requiresOrderedIntOutput(action.id), let steps = compactSteps(for: action, body: action.body) {
             let api = model.api.actions.first { $0.compiledAction == action.id }
             if api != nil, action.bindings.isEmpty, let site = CollectionWrite(steps) {
-                let helper = try collectionCommit(site, steps: steps, action: action,
+                let (helper, preparation) = try collectionCommit(site, steps: steps, action: action,
                     configurationParameters: configurationParameters)
-                return (helper, (site.target, site.value.operation))
+                return (helper, (site.target, site.value.operation, preparation))
             }
             let name = api?.swiftIdentifier
                 ?? program.layout.actions[action.id.ordinal].declaration.name

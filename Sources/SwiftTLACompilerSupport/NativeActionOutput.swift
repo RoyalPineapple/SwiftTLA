@@ -291,7 +291,9 @@ package func nativeActionFailureRecordingSource(value: CompiledExpression, site:
 }
 
 /// Check the two call boundaries of the prepare/install rule independently of the RHS renderer.
-package typealias NativeCollectionCommitRoute = (name: String, action: CompiledAction, target: VariableID, operation: CompiledOperation, helper: DeclSyntax)
+package typealias NativeCollectionPreparation = [(path: String, tokens: [String])]
+package typealias NativeCollectionCommit = (target: VariableID, operation: CompiledOperation, preparation: NativeCollectionPreparation)
+package typealias NativeCollectionCommitRoute = (name: String, action: CompiledAction, mutation: NativeCollectionCommit, helper: DeclSyntax)
 
 package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, routes: [NativeCollectionCommitRoute],
     configurationArguments: String,
@@ -334,14 +336,26 @@ package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, routes: [NativeCol
               tokens(items[2]) == words("guard let prepared = try prepare(state) else { return false }"),
               tokens(items[3]) == words("install(prepared, into: &state)"),
               tokens(items[4]) == words("return true"),
-              let prepared = prepare.body?.statements.last?.item.as(ReturnStmtSyntax.self)?.expression,
+              let preparationBody = prepare.body,
+              let prepared = preparationBody.statements.last?.item.as(ReturnStmtSyntax.self)?.expression,
               let installation = install.body?.statements.map({ $0 }), installation.count == 5,
               tokens(installation[0]) == words("let \(prepared.trimmedDescription) = prepared")
         else { throw mismatch() }
 
+        let actual = Array(preparationBody.statements.dropLast())
+        for (index, expected) in route.mutation.preparation.enumerated() {
+            guard actual.indices.contains(index), tokens(actual[index]) == expected.tokens else {
+                throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+                    path: expected.path, expected: expected.tokens.joined(separator: " "),
+                    actual: actual.indices.contains(index) ? actual[index].trimmedDescription : "missing statement",
+                    nextSafeAction: "Report this native commit generation failure.")
+            }
+        }
+        guard actual.count == route.mutation.preparation.count else { throw mismatch() }
+
         let empty: String
         let update: String
-        switch route.operation {
+        switch route.mutation.operation {
         case .tupleAppend:
             empty = "[]"
             update = "_buffer.append(_element)"
@@ -352,7 +366,7 @@ package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, routes: [NativeCol
         }
         let fields = publicFields.map { ($0.id, "state.state.\($0.field)") }
             + hiddenSlots.map { ($0.id, "state.\($0.slot)") }
-        guard let original = fields.first(where: { $0.0 == route.target })?.1 else { throw mismatch() }
+        guard let original = fields.first(where: { $0.0 == route.mutation.target })?.1 else { throw mismatch() }
         var writes: [VariableID: CompiledExpression] = [:]
         var definitions: [BinderID: CompiledExpression] = [:]
         var pending = [route.action.body]
@@ -368,17 +382,17 @@ package func verifyGeneratedCommitOutput(_ entry: DeclSyntax, routes: [NativeCol
             default: throw mismatch()
             }
         }
-        guard var targetValue = writes[route.target] else { throw mismatch() }
+        guard var targetValue = writes[route.mutation.target] else { throw mismatch() }
         if case .boundValue(let binder) = targetValue.operation {
             guard let definition = definitions[binder] else { throw mismatch() }
             targetValue = definition
         }
-        guard targetValue.operation == route.operation,
-              targetValue.children.first?.operation == .stateVariable(route.target)
+        guard targetValue.operation == route.mutation.operation,
+              targetValue.children.first?.operation == .stateVariable(route.mutation.target)
         else { throw mismatch() }
         func snapshotExpression(installing: Bool) -> String {
             func expression(_ id: VariableID, original: String) -> String {
-                if id == route.target { return installing ? "_buffer" : empty }
+                if id == route.mutation.target { return installing ? "_buffer" : empty }
                 if installing, let rhs = writes[id], rhs.operation != .stateVariable(id) { return "_staged\(id.ordinal)" }
                 return original
             }

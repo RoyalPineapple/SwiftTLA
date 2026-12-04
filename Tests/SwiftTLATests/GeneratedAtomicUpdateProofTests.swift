@@ -1551,53 +1551,6 @@ struct GeneratedAtomicUpdateProofTests {
         }
     }
 
-    @Test("A generated array step retains its compiled guard and appended value")
-    func arrayStepRetainsGuardAndValue() throws {
-        let compiled = try ArrayStepMachine.spec.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        let action = try #require(program.behavior.actions.first)
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(
-            typeName: "ArrayStepMachine", program: program))
-        let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
-        let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
-        let omitted = visitor.description.replacingOccurrences(
-            of: #"guard [^\n]+ else\s*\{\s*return \[\]\s*\}"#,
-            with: "", options: .regularExpression)
-        #expect(omitted != visitor.description)
-        let mutant = try #require(Parser.parse(source: omitted)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyGeneratedActionWriteOutput(mutant, action: action.body, emitter: emitter, parts: writes)
-            Issue.record("A generated array step accepted an omitted guard")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path.hasPrefix("native.action.guard."))
-        }
-        let changedBound = visitor.description.replacingOccurrences(of: "< 2", with: "< 3")
-        #expect(changedBound != visitor.description)
-        let changedBoundMutant = try #require(Parser.parse(source: changedBound)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyGeneratedActionWriteOutput(changedBoundMutant, action: action.body, emitter: emitter, parts: writes)
-            Issue.record("A generated array step accepted a changed length bound")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path.hasPrefix("native.action.guard."))
-        }
-        let originalAppend = "_NativeMachineOperations.sequenceAppend(_sequenceValue, _appendedValue)"
-        let changedAppend = "_sequenceValue"
-        let wrongVisitorSource = visitor.description.replacingOccurrences(
-            of: originalAppend, with: changedAppend)
-        #expect(wrongVisitorSource != visitor.description)
-        let wrongVisitor = try #require(Parser.parse(source: wrongVisitorSource)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body, emitter: emitter, parts: writes)
-            Issue.record("A generated array step accepted an omitted appended element")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path.hasPrefix("native.action.binding."))
-        }
-    }
-
     @Test("Pure sequence append and concatenation retain their actual Swift and TLA operands")
     func sequenceConcatenationRetainsOrder() throws {
         let specification = #spec("SequenceExpressionOutput") { scope in
