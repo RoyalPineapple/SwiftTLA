@@ -23,11 +23,7 @@ try emit(updates)
 }
 func _actionPart1(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
-    let ___atomic_0_0 = (try SwiftTLA._NativeMachineOperations.choose(state.state.candidates.sorted(by: { (lhs: [Bool], rhs: [Bool]) -> Bool in
-return lhs.lexicographicallyPrecedes(rhs, by: { (lhs: Bool, rhs: Bool) -> Bool in
-return !lhs && rhs
-})
-})) { __PROOF_MEMBER__ in true })
+    let ___atomic_0_0 = (try SwiftTLA._NativeMachineOperations.choose(state.state.candidates.sorted(by: DynamicBooleanSequenceSelection._nativeOrder2)) { __PROOF_MEMBER__ in true })
 try _actionPart3(___atomic_0_0, updates, emit)
 } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
     failures.append(failure)
@@ -88,4 +84,9 @@ catch let stop as _StopSuccessorTraversal {
     throw stop
 }
 return failures
+}
+private static func _nativeOrder2(_ lhs: [Bool], _ rhs: [Bool]) -> Bool {
+return lhs.lexicographicallyPrecedes(rhs, by: { (lhs: Bool, rhs: Bool) -> Bool in
+return !lhs && rhs
+})
 }

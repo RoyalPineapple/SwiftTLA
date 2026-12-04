@@ -3,6 +3,13 @@ import Testing
 @testable import UpstreamParity
 
 struct RecordUnionOrderingTests {
+    @Test("structural duplicates keep their first representative in encounter order")
+    func firstEquivalentMemberWins() {
+        let members = ["b1", "a1", "b2", "a2", "c1"]
+        #expect(_NativeMachineOperations.distinctMembers(members, orderedBy: { $0.prefix(1) < $1.prefix(1) })
+            == ["b1", "a1", "c1"])
+    }
+
     @Test("guarded record union views support symbolic updates and sentinel transitions")
     func updatesSentinelUnion() throws {
         typealias Model = RecordUnionSentinelModel

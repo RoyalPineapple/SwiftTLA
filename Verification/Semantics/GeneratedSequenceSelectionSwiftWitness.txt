@@ -1,8 +1,4 @@
-private static let _closedChoice0: Result<[Int], any Error> = Result { (try SwiftTLA._NativeMachineOperations.choose(Set<[Int]>([[2], [1, 0], [1]]).sorted(by: { (lhs: [Int], rhs: [Int]) -> Bool in
-return lhs.lexicographicallyPrecedes(rhs, by: { (lhs: Int, rhs: Int) -> Bool in
-return lhs < rhs
-})
-})) { __PROOF_MEMBER__ in true }) }
+private static let _closedChoice0: Result<[Int], any Error> = Result { (try SwiftTLA._NativeMachineOperations.choose(Set<[Int]>([[2], [1, 0], [1]]).sorted(by: SequenceSelection._nativeOrder1)) { __PROOF_MEMBER__ in true }) }
 private static func _visitUpdates0(from state: Snapshot, checking context: inout CheckingContext<CheckingRegisters>?,
                                            _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
 var failures: [NativeMachineEvaluationError] = []
@@ -75,4 +71,9 @@ catch let stop as _StopSuccessorTraversal {
     throw stop
 }
 return failures
+}
+private static func _nativeOrder1(_ lhs: [Int], _ rhs: [Int]) -> Bool {
+return lhs.lexicographicallyPrecedes(rhs, by: { (lhs: Int, rhs: Int) -> Bool in
+return lhs < rhs
+})
 }

@@ -64,13 +64,13 @@ func operation(_ name: String, _ size: Int) throws -> Operation {
         }
         if name == "hand.checkedTouch" { return {
             let before = m
-            let x = try _NativeMachineOperations.functionValue(m.counts, at: 1)
+            let x = try _NativeMachineOperations.functionValue(at: 1, in: m.counts)
             m.counts = updatingExistingKey(m.counts, 1, x + 1)
             return before.counts[1]! ^ m.counts[1]!
         } }
         return {
             let before = m
-            let x = try _NativeMachineOperations.functionValue(m.counts, at: 1)
+            let x = try _NativeMachineOperations.functionValue(at: 1, in: m.counts)
             m.counts = _NativeMachineOperations.functionUpdated(m.counts, at: 1, to: x + 1)
             return before.counts[1]! ^ m.counts[1]!
         }

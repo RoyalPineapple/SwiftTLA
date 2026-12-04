@@ -292,6 +292,17 @@ public enum _NativeMachineOperations: Sendable {
         return true
     }
 
+    /// Keep the first representative of each equivalence class in input order.
+    public static func distinctMembers<Element: Sendable>(
+        _ members: [Element], orderedBy precedes: (Element, Element) -> Bool
+    ) -> [Element] {
+        var result: [Element] = []
+        for member in members where !result.contains(where: { !precedes($0, member) && !precedes(member, $0) }) {
+            result.append(member)
+        }
+        return result
+    }
+
     public static func initialCandidates<Value: Sendable>(
         selecting selected: Value?, enumerate: () throws -> [Value], contains: (Value) throws -> Bool
     ) throws -> [Value] {
@@ -693,7 +704,7 @@ public enum _NativeMachineOperations: Sendable {
         return Array(sequence.prefix(Swift.max(0, length)))
     }
 
-    public static func sequenceFunctionValue<Element: Sendable>(_ sequence: [Element], at index: Int) throws -> Element {
+    public static func sequenceFunctionValue<Element: Sendable>(at index: Int, in sequence: [Element]) throws -> Element {
         do { return try sequenceElement(sequence, at: index) }
         catch NativeMachineEvaluationError.indexOutOfBounds {
             throw NativeMachineEvaluationError.tupleIndexOutsideDomain(index)
@@ -721,13 +732,13 @@ public enum _NativeMachineOperations: Sendable {
         return updated
     }
 
-    public static func functionValue<Key: Hashable & Sendable, Value: Sendable>(_ function: [Key: Value], at key: Key) throws -> Value {
+    public static func functionValue<Key: Hashable & Sendable, Value: Sendable>(at key: Key, in function: [Key: Value]) throws -> Value {
         guard let value = function[key] else { throw NativeMachineEvaluationError.functionArgumentOutsideDomain }
         return value
     }
 
     public static func functionValue<KeyIdentity: _NativeSetIdentity, ValueIdentity: _NativeSetIdentity>(
-        _ function: _NativeDictionary<KeyIdentity, ValueIdentity>, at key: KeyIdentity.Element
+        at key: KeyIdentity.Element, in function: _NativeDictionary<KeyIdentity, ValueIdentity>
     ) throws -> ValueIdentity.Element {
         guard let value = function[key] else { throw NativeMachineEvaluationError.functionArgumentOutsideDomain }
         return value

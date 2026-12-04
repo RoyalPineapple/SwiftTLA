@@ -1224,7 +1224,7 @@ extension CompiledOperation {
                     throw EvalError.tupleIndexOutsideDomain(key)
                 }
                 values.append(try nativeOperation {
-                    try _NativeMachineOperations.sequenceFunctionValue(tuple, at: index)
+                    try _NativeMachineOperations.sequenceFunctionValue(at: index, in: tuple)
                 })
             case .record(let record):
                 guard case .string = key, let value = record.value(for: key) else {

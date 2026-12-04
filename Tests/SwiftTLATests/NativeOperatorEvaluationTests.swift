@@ -392,12 +392,12 @@ private struct MissingFunctionKey {
         }
         #expect(tokens(visitor.description) == tokens(expectedVisitor))
         let uncheckedLookup = visitor.description.replacingOccurrences(
-            of: "_NativeMachineOperations.functionValue(_functionValue, at: _functionArgument)",
-            with: "_functionValue[_functionArgument]!")
+            of: "SwiftTLA._NativeMachineOperations.functionValue(at: state.state.key, in: state.state.table)",
+            with: "state.state.table[state.state.key]!")
         #expect(tokens(uncheckedLookup) != tokens(expectedVisitor))
         let reversedOperands = visitor.description.replacingOccurrences(
-            of: "let _functionArgument = state.state.key\nlet _functionValue = state.state.table",
-            with: "let _functionValue = state.state.table\nlet _functionArgument = state.state.key")
+            of: "SwiftTLA._NativeMachineOperations.functionValue(at: state.state.key, in: state.state.table)",
+            with: "{ let table = state.state.table; return try SwiftTLA._NativeMachineOperations.functionValue(at: state.state.key, in: table) }()")
         #expect(tokens(reversedOperands) != tokens(expectedVisitor))
     }
 

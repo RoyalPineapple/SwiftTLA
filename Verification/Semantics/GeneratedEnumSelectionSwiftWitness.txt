@@ -1,18 +1,6 @@
-private static let _closedChoice0: Result<Mode, any Error> = Result { (try SwiftTLA._NativeMachineOperations.choose((try { () throws -> [Mode] in
-    let _recordOrder = { (lhs: Mode, rhs: Mode) -> Bool in
+private static let _closedChoice0: Result<Mode, any Error> = Result { (try SwiftTLA._NativeMachineOperations.choose(SwiftTLA._NativeMachineOperations.distinctMembers([Mode.`alpha`, Mode.`zed`], orderedBy: { (lhs: Mode, rhs: Mode) -> Bool in
         return EnumSelection._nativeValueRank0(lhs) < EnumSelection._nativeValueRank0(rhs)
-    }
-    let _recordMembers: [Mode] = [Mode.`alpha`, Mode.`zed`]
-    var _recordUnique: [Mode] = []
-    for _recordMember in _recordMembers {
-        if !_recordUnique.contains(where: { _recordPrior in
-            !(_recordOrder(_recordPrior, _recordMember) || _recordOrder(_recordMember, _recordPrior))
-        }) {
-            _recordUnique.append(_recordMember)
-        }
-    }
-    return _recordUnique
-}()).sorted(by: { (lhs: Mode, rhs: Mode) -> Bool in
+    }).sorted(by: { (lhs: Mode, rhs: Mode) -> Bool in
 return EnumSelection._nativeValueRank0(lhs) < EnumSelection._nativeValueRank0(rhs)
 })) { __PROOF_MEMBER__ in true }) }
 private static func _visitUpdates0(from state: Snapshot, checking context: inout CheckingContext<CheckingRegisters>?,

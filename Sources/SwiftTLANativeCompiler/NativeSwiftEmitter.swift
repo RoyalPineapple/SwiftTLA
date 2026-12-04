@@ -493,40 +493,27 @@ struct NativeSwiftEmitter {
             members = "(try \(try retained(mapped.children[1])).sorted(by: \(try ordering(input))).flatMap { (\(binder(binding)): \(try swiftType(input))) throws -> [\(try swiftType(element))] in \(try retained(mapped.children[0])) })"
         default: return nil
         }
+        let order: String?
+        switch node.operation {
+        case .intersection, .setDifference:
+            prelude = "let _recordOrder = \(try crossOrdering(element, element))\n" + prelude
+            order = "_recordOrder"
+        default: order = nil
+        }
+        let result: String
         // These fields have the same equivalence under structural ordering and modeled hashing.
         if let fields = element.recordFields, fields.allSatisfy({ [.int, .bool, .string].contains($0.type) }),
            let identity = typeDeclarations.identityElements.firstIndex(of: element) {
-            let order: String
-            switch node.operation {
-            case .intersection, .setDifference: order = "let _recordOrder = \(try crossOrdering(element, element))"
-            default: order = ""
-            }
-            if prelude.isEmpty && order.isEmpty {
-                return "[\(try swiftType(element))](SwiftTLA._NativeSet<_SetIdentity\(identity)>(\(members)))"
-            }
-            return """
-            (try { () throws -> [\(try swiftType(element))] in
-                \(order)
-                \(prelude)
-                let _recordMembers: [\(try swiftType(element))] = \(members)
-                return [\(try swiftType(element))](SwiftTLA._NativeSet<_SetIdentity\(identity)>(_recordMembers))
-            }())
-            """
+            result = "[\(try swiftType(element))](SwiftTLA._NativeSet<_SetIdentity\(identity)>(\(members)))"
+        } else {
+            let comparator = try order ?? crossOrdering(element, element)
+            result = "SwiftTLA._NativeMachineOperations.distinctMembers(\(members), orderedBy: \(comparator))"
         }
+        guard !prelude.isEmpty else { return result }
         return """
         (try { () throws -> [\(try swiftType(element))] in
-            let _recordOrder = \(try crossOrdering(element, element))
             \(prelude)
-            let _recordMembers: [\(try swiftType(element))] = \(members)
-            var _recordUnique: [\(try swiftType(element))] = []
-            for _recordMember in _recordMembers {
-                if !_recordUnique.contains(where: { _recordPrior in
-                    !(_recordOrder(_recordPrior, _recordMember) || _recordOrder(_recordMember, _recordPrior))
-                }) {
-                    _recordUnique.append(_recordMember)
-                }
-            }
-            return _recordUnique
+            return \(result)
         }())
         """
     }
@@ -1554,7 +1541,7 @@ struct NativeSwiftEmitter {
         case .setSum:
             let functionCode = try emit(0)
             let domainCode = try emit(1)
-            return "(try { () throws -> \(nativeIntType) in let mapping = \(functionCode); let members = \(domainCode); return try SwiftTLA._NativeMachineOperations.sum(try members.map { try SwiftTLA._NativeMachineOperations.functionValue(mapping, at: $0) }) }())"
+            return "(try { () throws -> \(nativeIntType) in let mapping = \(functionCode); let members = \(domainCode); return try SwiftTLA._NativeMachineOperations.sum(try members.map { try SwiftTLA._NativeMachineOperations.functionValue(at: $0, in: mapping) }) }())"
         default: throw unsupported("collectionExpression operation")
         }
     }
@@ -1929,10 +1916,10 @@ struct NativeSwiftEmitter {
             let source = childType(0)
             let access: String
             switch source {
-            case .dictionary:
-                access = "return try SwiftTLA._NativeMachineOperations.functionValue(_functionValue, at: _functionArgument)"
-            case .array:
-                access = "return try SwiftTLA._NativeMachineOperations.sequenceFunctionValue(_functionValue, at: _functionArgument)"
+            case .dictionary, .array:
+                let lookup = if case .dictionary = source { "functionValue" } else { "sequenceFunctionValue" }
+                let function = try emit(0)
+                return "(try SwiftTLA._NativeMachineOperations.\(lookup)(at: \(try emit(1)), in: \(function)))"
             case .tuple(let elements):
                 if case .value(.integer(let index)) = argument {
                     if index >= 1, index <= elements.count {
