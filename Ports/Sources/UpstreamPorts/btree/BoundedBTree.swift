@@ -127,101 +127,87 @@ package struct BoundedBTree: Sendable {
             }
             // Pin source values before mutating the tree. SplitRootInner keeps focus and valOf.
             Do(Step.leaf,when:state == Atom.splitLeaf) {
-                Let(toSplit.head()) { left in
-                    Let(Select(from:free) { _ in true }) { right in
-                        Let(FormalCall(as:Int.self,"ParentOf",left)) { parent in
-                            Let(keysOf[left]) { oldKeys in
-                                Let(FormalCall(as:Int.self,"PivotOf",oldKeys)) { pivot in
-                                    Let(childOf) { oldChildren in
-                                        Let(valOf) { oldValues in
-                                            Let(lastOf[parent] == Node.first(left)) { wasLast in
-                                                Let(If(wasLast,then:pivot,else:Select(from:keysOf[parent]) { k in oldChildren[Pair.literal(parent,k)] == Node.first(left) })) { parentKey in
-                                                    If(wasLast) { lastOf[parent].set(Node.first(right)) }
-                                                    else: { childOf[Pair.literal(parent,parentKey)].set(Node.first(right)) }
-                                                    isLeaf[right].set(true)
-                                                    keysOf[parent].insert(pivot)
-                                                    keysOf[left].set(oldKeys.filter { k in k < pivot })
-                                                    keysOf[right].set(oldKeys.filter { k in k >= pivot })
-                                                    childOf[Pair.literal(parent,pivot)].set(Node.first(left))
-                                                    valOf.set(Dictionary<Index,Atom>.mapping(over:indices) { i in
-                                                        let n = i.first()
-                                                        let k = i.second()
-                                                        return If(oldKeys.contains(k) && k >= pivot && n == left,then:Atom.absent,else:
-                                                            If(oldKeys.contains(k) && k >= pivot && n == right,then:oldValues[Pair.literal(left,k)],else:oldValues[i]))
-                                                    })
-                                                    focus.set(Node.first(If(args.assuming(Arguments.self)[1].assuming(Int.self) < pivot,then:left,else:right)))
-                                                    state.set(Atom.add)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                let left = toSplit.head()
+                let right = Select(from:free) { _ in true }
+                let parent = FormalCall(as:Int.self,"ParentOf",left)
+                Let(keysOf[left]) { oldKeys in
+                    let pivot = FormalCall(as:Int.self,"PivotOf",oldKeys)
+                    Let(childOf) { oldChildren in
+                        Let(valOf) { oldValues in
+                            let wasLast = lastOf[parent] == Node.first(left)
+                            let parentKey = If(wasLast,then:pivot,else:Select(from:keysOf[parent]) { k in oldChildren[Pair.literal(parent,k)] == Node.first(left) })
+                            If(wasLast) { lastOf[parent].set(Node.first(right)) }
+                            else: { childOf[Pair.literal(parent,parentKey)].set(Node.first(right)) }
+                            isLeaf[right].set(true)
+                            keysOf[parent].insert(pivot)
+                            keysOf[left].set(oldKeys.filter { k in k < pivot })
+                            keysOf[right].set(oldKeys.filter { k in k >= pivot })
+                            childOf[Pair.literal(parent,pivot)].set(Node.first(left))
+                            valOf.set(Dictionary<Index,Atom>.mapping(over:indices) { i in
+                                let n = i.first()
+                                let k = i.second()
+                                return If(oldKeys.contains(k) && k >= pivot && n == left,then:Atom.absent,else:
+                                    If(oldKeys.contains(k) && k >= pivot && n == right,then:oldValues[Pair.literal(left,k)],else:oldValues[i]))
+                            })
+                            focus.set(Node.first(If(args.assuming(Arguments.self)[1].assuming(Int.self) < pivot,then:left,else:right)))
+                            state.set(Atom.add)
                         }
                     }
                 }
             }
             Do(Step.rootLeaf,when:state == Atom.rootLeaf) {
-                Let(toSplit.head()) { left in
-                    Let(Select(from:free) { _ in true }) { right in
-                        Let(Select(from:free.removing(right)) { _ in true }) { parent in
-                            Let(keysOf[left]) { oldKeys in
-                                Let(FormalCall(as:Int.self,"PivotOf",oldKeys)) { pivot in
-                                    Let(childOf) { oldChildren in
-                                        Let(valOf) { oldValues in
-                                            root.set(parent)
-                                            isLeaf[parent].set(false)
-                                            lastOf[parent].set(Node.first(right))
-                                            isLeaf[right].set(true)
-                                            keysOf[parent].insert(pivot)
-                                            keysOf[left].set(oldKeys.filter { k in k < pivot })
-                                            keysOf[right].set(oldKeys.filter { k in k >= pivot })
-                                            childOf[Pair.literal(parent,pivot)].set(Node.first(left))
-                                            valOf.set(Dictionary<Index,Atom>.mapping(over:indices) { i in
-                                                let n = i.first()
-                                                let k = i.second()
-                                                return If(oldKeys.contains(k) && k >= pivot && n == left,then:Atom.absent,else:
-                                                    If(oldKeys.contains(k) && k >= pivot && n == right,then:oldValues[Pair.literal(left,k)],else:oldValues[i]))
-                                            })
-                                            focus.set(Node.first(If(args.assuming(Arguments.self)[1].assuming(Int.self) < pivot,then:left,else:right)))
-                                            state.set(Atom.add)
-                                        }
-                                    }
-                                }
-                            }
+                let left = toSplit.head()
+                let right = Select(from:free) { _ in true }
+                let parent = Select(from:free.removing(right)) { _ in true }
+                Let(keysOf[left]) { oldKeys in
+                    let pivot = FormalCall(as:Int.self,"PivotOf",oldKeys)
+                    Let(childOf) { oldChildren in
+                        Let(valOf) { oldValues in
+                            root.set(parent)
+                            isLeaf[parent].set(false)
+                            lastOf[parent].set(Node.first(right))
+                            isLeaf[right].set(true)
+                            keysOf[parent].insert(pivot)
+                            keysOf[left].set(oldKeys.filter { k in k < pivot })
+                            keysOf[right].set(oldKeys.filter { k in k >= pivot })
+                            childOf[Pair.literal(parent,pivot)].set(Node.first(left))
+                            valOf.set(Dictionary<Index,Atom>.mapping(over:indices) { i in
+                                let n = i.first()
+                                let k = i.second()
+                                return If(oldKeys.contains(k) && k >= pivot && n == left,then:Atom.absent,else:
+                                    If(oldKeys.contains(k) && k >= pivot && n == right,then:oldValues[Pair.literal(left,k)],else:oldValues[i]))
+                            })
+                            focus.set(Node.first(If(args.assuming(Arguments.self)[1].assuming(Int.self) < pivot,then:left,else:right)))
+                            state.set(Atom.add)
                         }
                     }
                 }
             }
             Do(Step.rootInner,when:state == Atom.rootInner) {
-                Let(toSplit.head()) { left in
-                    Let(Select(from:free) { _ in true }) { right in
-                        Let(Select(from:free.removing(right)) { _ in true }) { parent in
-                            Let(keysOf[left]) { oldKeys in
-                                Let(FormalCall(as:Int.self,"PivotOf",oldKeys)) { pivot in
-                                    Let(childOf) { oldChildren in
-                                        Let(lastOf[left]) { oldLast in
-                                            root.set(parent)
-                                            isLeaf[parent].set(false)
-                                            lastOf[parent].set(Node.first(right))
-                                            isLeaf[right].set(false)
-                                            keysOf[parent].insert(pivot)
-                                            keysOf[left].set(oldKeys.filter { k in k < pivot })
-                                            keysOf[right].set(oldKeys.filter { k in k > pivot })
-                                            childOf.set(Dictionary<Index,Node>.mapping(over:indices) { i in
-                                                let n = i.first()
-                                                let k = i.second()
-                                                return If(n == parent && k == pivot,then:Node.first(left),else:
-                                                    If(oldKeys.contains(k) && k > pivot && n == left,then:noNode,else:
-                                                        If(oldKeys.contains(k) && k > pivot && n == right,then:oldChildren[Pair.literal(left,k)],else:oldChildren[i])))
-                                            })
-                                            lastOf[left].set(oldChildren[Pair.literal(left,pivot)]); lastOf[right].set(oldLast)
-                                            toSplit.set([Int]())
-                                            state.set(Atom.add)
-                                        }
-                                    }
-                                }
-                            }
+                let left = toSplit.head()
+                let right = Select(from:free) { _ in true }
+                let parent = Select(from:free.removing(right)) { _ in true }
+                Let(keysOf[left]) { oldKeys in
+                    let pivot = FormalCall(as:Int.self,"PivotOf",oldKeys)
+                    Let(childOf) { oldChildren in
+                        Let(lastOf[left]) { oldLast in
+                            root.set(parent)
+                            isLeaf[parent].set(false)
+                            lastOf[parent].set(Node.first(right))
+                            isLeaf[right].set(false)
+                            keysOf[parent].insert(pivot)
+                            keysOf[left].set(oldKeys.filter { k in k < pivot })
+                            keysOf[right].set(oldKeys.filter { k in k > pivot })
+                            childOf.set(Dictionary<Index,Node>.mapping(over:indices) { i in
+                                let n = i.first()
+                                let k = i.second()
+                                return If(n == parent && k == pivot,then:Node.first(left),else:
+                                    If(oldKeys.contains(k) && k > pivot && n == left,then:noNode,else:
+                                        If(oldKeys.contains(k) && k > pivot && n == right,then:oldChildren[Pair.literal(left,k)],else:oldChildren[i])))
+                            })
+                            lastOf[left].set(oldChildren[Pair.literal(left,pivot)]); lastOf[right].set(oldLast)
+                            toSplit.set([Int]())
+                            state.set(Atom.add)
                         }
                     }
                 }

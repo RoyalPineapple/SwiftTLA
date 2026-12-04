@@ -2218,10 +2218,10 @@ enum AuthoredCopySyntax {
               let member = call.calledExpression.as(MemberAccessExprSyntax.self),
               reference(member.base) == scope, name(member.declName.baseName) == "sharedVar",
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-              call.arguments.filter({ $0.label?.text == "_name" }).count <= 1,
+              call.arguments.lazy.filter({ $0.label?.text == "_name" }).count <= 1,
               call.arguments.allSatisfy({ ["_name", "label", "initial", "initiallyIn"].contains($0.label?.text ?? "") })
         else { return nil }
-        let initializers = call.arguments.filter { $0.label?.text == "initial" || $0.label?.text == "initiallyIn" }
+        let initializers: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "initial" || $0.label?.text == "initiallyIn" }
         guard initializers.count == 1, let initializer = initializers.first else { return nil }
         return (binding, try literal(call.arguments.first(where: { $0.label?.text == "_name" })?.expression), initializer)
     }

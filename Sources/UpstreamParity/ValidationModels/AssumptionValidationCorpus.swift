@@ -5,22 +5,25 @@ import SwiftTLANativeCompiler
 private var assumptionModels: [PortAssumptions] { PortCatalog.current.assumptions }
 
 func renderCorpusAssumptions(model id: String, validation name: String, root: URL) throws -> RenderedSpecification {
-    guard let registration = assumptionModels.first(where: { $0.id == id }) else {
-        throw EvidenceFormatError.invalidField(record: id, field: "assumption model source")
-    }
-    let directory = root.appendingPathComponent(PortCatalog.current.modelDirectory)
-    let model = try CompiledModel(contentsOf: directory.appendingPathComponent(registration.file), declarationNamed: registration.declaration)
-    return try model.render(validation: name)
+    var batch = CorpusRenderBatch(root: root)
+    return try batch.renderAssumptions(model: id, validation: name)
 }
 
 func renderCorpusAssumptions(caseID: String, validation: String) throws -> RenderedSpecification {
     let root = try RetainedFiles.projectRoot(URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
-    let url = root.appendingPathComponent("Verification/FiniteGraph/cases.json")
-    let cases = try JSONDecoder().decode(FiniteGraphManifest.self, from: Data(contentsOf: url)).cases
-    guard let entry = cases.first(where: { $0.id == caseID && $0.scenario == validation && hasAssumptionValidationRegistration($0.sourceModel.rawValue) }) else {
-        throw EvidenceFormatError.invalidField(record: caseID, field: "authored assumption validation")
+    var batch = CorpusRenderBatch(root: root)
+    return try batch.renderAssumptions(caseID: caseID, validation: validation)
+}
+
+extension CorpusRenderBatch {
+    mutating func renderAssumptions(caseID: String, validation: String) throws -> RenderedSpecification {
+        let url = root.appendingPathComponent("Verification/FiniteGraph/cases.json")
+        let cases = try JSONDecoder().decode(FiniteGraphManifest.self, from: Data(contentsOf: url)).cases
+        guard let entry = cases.first(where: { $0.id == caseID && $0.scenario == validation && hasAssumptionValidationRegistration($0.sourceModel.rawValue) }) else {
+            throw EvidenceFormatError.invalidField(record: caseID, field: "authored assumption validation")
+        }
+        return try renderAssumptions(model: entry.sourceModel.rawValue, validation: validation)
     }
-    return try renderCorpusAssumptions(model: entry.sourceModel.rawValue, validation: validation, root: root)
 }
 
 func hasAssumptionValidationRegistration(_ id: String) -> Bool {

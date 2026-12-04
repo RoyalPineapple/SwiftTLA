@@ -78,13 +78,13 @@ package func verifyGeneratedFormalProjectionVisits(_ walk: DeclSyntax, routes: [
             throw nativeProjectionMismatch("the typed traversal changes the projected Int value")
         }
     }
-    let statements = body.statements.filter { !$0.item.is(FunctionDeclSyntax.self) }
+    let statements: [CodeBlockItemSyntax] = body.statements.filter { !$0.item.is(FunctionDeclSyntax.self) }
     let expected = routes.enumerated().map { index, route in
         "try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index)), \(route), \(readers[index]))"
     } + ["return true"]
     guard statements.count == expected.count,
           zip(statements, expected).allSatisfy({ nativeProjectionTokens($0.0) == nativeProjectionTokens(Parser.parse(source: $0.1).statements) }),
-          body.statements.filter({ $0.item.is(FunctionDeclSyntax.self) })
+          body.statements.lazy.filter({ $0.item.is(FunctionDeclSyntax.self) })
             .allSatisfy({ !nativeProjectionTokens($0).contains(Array("snapshot".utf8)) }) else {
         throw nativeProjectionMismatch("the typed traversal differs from the compiled snapshot field order or route")
     }

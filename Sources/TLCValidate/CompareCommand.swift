@@ -58,13 +58,15 @@ func runCompare(arguments: [String]) -> Never {
             throw CompareCommandError.outputExists(output.path)
         }
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var batch = CorpusRenderBatch()
         var failures = 0
         for (id, scenario) in selected {
             do {
-                let result = try compareScenario(scenario, id: id,
+                let result = try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: id,
                     native: native.appendingPathComponent(id),
                     oracle: oracle.appendingPathComponent(id),
-                    output: output.appendingPathComponent(id))
+                    rendered: batch.render(scenario), to: output.appendingPathComponent(id),
+                    spoolExecutable: validationExecutableURL())
                 print("compare \(id): \(result.result)")
                 if result.result != "exact" { failures += 1 }
             } catch {
@@ -90,15 +92,6 @@ func runCompare(arguments: [String]) -> Never {
         writeDiagnostic("compare: \(error)\n")
         exit(2)
     }
-}
-
-private func compareScenario<Scenario: ModelValidationScenario>(
-    _ scenario: Scenario, id: String, native: URL, oracle: URL, output: URL
-) throws -> ValidationEvidenceComparisonReport {
-    let rendered = try renderCorpusValidation(scenario)
-    return try ScenarioEvidenceComparison.compare(
-        scenario: scenario, caseID: id, native: native, oracle: oracle,
-        rendered: rendered, to: output, spoolExecutable: validationExecutableURL())
 }
 
 private func spoolActions(caseID: String, kind: String) throws -> [RenderedAction] {

@@ -38,20 +38,72 @@ private let comparisonFixtures: [PortModel] = [
 private var upstreamModelRegistrations: [PortModel] { comparisonFixtures + PortCatalog.current.models }
 private var modelRegistrations: [PortModel] { fixtureModelRegistrations + upstreamModelRegistrations }
 
-private func loadRegisteredModel(_ name: String, root: URL) throws -> CompiledModel {
-    let file = modelRegistrations.first { $0.declaration == name }?.file
-        ?? PortCatalog.current.refinements[name]
-    guard let file else { throw EvidenceFormatError.invalidField(record: name, field: "authored model source") }
-    let directory: URL
-    if file.hasPrefix("ValidationModels/") {
-        let local = root.appendingPathComponent("Sources/UpstreamParity")
-        directory = FileManager.default.fileExists(atPath: local.appendingPathComponent(file).path)
-            ? local : URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    } else {
-        directory = root.appendingPathComponent(PortCatalog.current.modelDirectory)
+package struct CorpusRenderBatch {
+    let root: URL
+    private let catalog: PortCatalog
+    private let registrations: [PortModel]
+    private struct Input: Hashable {
+        let file: URL
+        let declaration: String
+        let withImports: Bool
     }
-    return try CompiledModel(contentsOf: directory.appendingPathComponent(file),
-        declarationNamed: name, modules: PortCatalog.current.formalModules)
+    private var models: [Input: (bytes: Data, model: CompiledModel)] = [:]
+
+    package init(root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) {
+        self.root = root
+        catalog = PortCatalog.current
+        registrations = fixtureModelRegistrations + comparisonFixtures + catalog.models
+    }
+
+    private mutating func compile(_ file: URL, declaration: String, withImports: Bool) throws -> CompiledModel {
+        let key = Input(file: file, declaration: declaration, withImports: withImports)
+        let bytes = try Data(contentsOf: file)
+        if let prior = models[key], prior.bytes == bytes { return prior.model }
+        guard let source = String(data: bytes, encoding: .utf8) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
+        let model = try CompiledModel(source: source, declarationNamed: declaration, fileName: file.path,
+            modules: withImports ? catalog.formalModules : [:])
+        models[key] = (bytes, model)
+        return model
+    }
+
+    private mutating func loadRegisteredModel(_ name: String) throws -> CompiledModel {
+        let file = registrations.first { $0.declaration == name }?.file
+            ?? catalog.refinements[name]
+        guard let file else { throw EvidenceFormatError.invalidField(record: name, field: "authored model source") }
+        let directory: URL
+        if file.hasPrefix("ValidationModels/") {
+            let local = root.appendingPathComponent("Sources/UpstreamParity")
+            directory = FileManager.default.fileExists(atPath: local.appendingPathComponent(file).path)
+                ? local : URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        } else {
+            directory = root.appendingPathComponent(catalog.modelDirectory)
+        }
+        return try compile(directory.appendingPathComponent(file), declaration: name, withImports: true)
+    }
+
+    mutating func renderAssumptions(model id: String, validation: String) throws -> RenderedSpecification {
+        guard let entry = catalog.assumptions.first(where: { $0.id == id }) else {
+            throw EvidenceFormatError.invalidField(record: id, field: "assumption model source")
+        }
+        let file = root.appendingPathComponent(catalog.modelDirectory).appendingPathComponent(entry.file)
+        return try compile(file, declaration: entry.declaration, withImports: false).render(validation: validation)
+    }
+
+    package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> RenderedSpecification {
+        let owner = String(describing: Scenario.Machine.self)
+        let compiled = try loadRegisteredModel(owner)
+        var pending = compiled.refinementTargetNames
+        var targets: [String: CompiledModel] = [:]
+        while let name = pending.popLast() {
+            guard targets[name] == nil else { continue }
+            let target = try loadRegisteredModel(name)
+            targets[name] = target
+            pending.append(contentsOf: target.refinementTargetNames)
+        }
+        return try compiled.render(validation: scenario, linking: Array(targets.values))
+    }
 }
 
 /// The native registration and the source file select the same declaration independently.
@@ -65,17 +117,8 @@ package func renderCorpusValidation<Scenario: ModelValidationScenario>(_ scenari
         }
         return rendered
     }
-    let owner = String(describing: Scenario.Machine.self)
-    let compiled = try loadRegisteredModel(owner, root: root)
-    var pending = compiled.refinementTargetNames
-    var targets: [String: CompiledModel] = [:]
-    while let name = pending.popLast() {
-        guard targets[name] == nil else { continue }
-        let target = try loadRegisteredModel(name, root: root)
-        targets[name] = target
-        pending.append(contentsOf: target.refinementTargetNames)
-    }
-    return try compiled.render(validation: scenario, linking: Array(targets.values))
+    var batch = CorpusRenderBatch(root: root)
+    return try batch.render(scenario)
 }
 
 func hasUpstreamModelValidationRegistration(_ id: String) -> Bool {

@@ -206,11 +206,11 @@ func runUpstream(arguments: [String]) -> Never {
         let pin = try referencePin(from: lock, javaArchive: archive, toolRoot: toolRoot)
         let tools = try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: root, pin: pin)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var batch = CorpusRenderBatch(root: root)
         var failures = 0
         for declaration in selected {
             do {
                 let supplementalJar = try referenceSupplement(for: declaration, projectRoot: root, toolsRoot: toolRoot)
-                let rendered = try declaration.renderModel()
                 let reference = try TLCProcessRequest.declaredBundle(
                     root: inputPath(declaration.module, within: inputRoot),
                     configuration: inputPath(declaration.configuration, within: inputRoot),
@@ -232,7 +232,7 @@ func runUpstream(arguments: [String]) -> Never {
                         expectedVerdict: expected,
                         maximumStates: declaration.exploration.maximumStateLimit,
                         timeout: declaration.timeoutSeconds, tools: tools, pin: pin,
-                        to: output.appendingPathComponent(declaration.id))
+                        to: output.appendingPathComponent(declaration.id), batch: &batch)
                     print("upstream \(declaration.id): \(report.result)")
                     if report.result != "exact" { failures += 1 }
                 } else if declaration.comparisonMode == .simulation {
@@ -242,7 +242,7 @@ func runUpstream(arguments: [String]) -> Never {
                         throw UpstreamTLCParityError.configurationMismatch(declaration.id)
                     }
                     let report = try UpstreamTLCParity.runSampled(
-                        id: declaration.id, rendered: rendered, reference: reference,
+                        id: declaration.id, rendered: declaration.renderModel(in: &batch), reference: reference,
                         expectedModuleSHA256: declaration.moduleSHA256,
                         expectedCFGSHA256: declaration.cfgSHA256,
                         maximumStates: declaration.exploration.maximumStateLimit,
@@ -253,7 +253,7 @@ func runUpstream(arguments: [String]) -> Never {
                     if report.result != "exact" { failures += 1 }
                 } else {
                     let report = try UpstreamTLCParity.run(
-                        id: declaration.id, rendered: rendered, reference: reference,
+                        id: declaration.id, rendered: declaration.renderModel(in: &batch), reference: reference,
                         expectedModuleSHA256: declaration.moduleSHA256,
                         expectedCFGSHA256: declaration.cfgSHA256,
                         maximumStates: declaration.exploration.maximumStateLimit,

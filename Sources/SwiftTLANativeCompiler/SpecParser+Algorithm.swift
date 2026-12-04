@@ -1499,11 +1499,12 @@ extension ParserSession {
         processParameter: String,
         macros: [String: AlgorithmMacroDefinition],
         scope: TypedFacadeScope,
-        startingAt: Int = 0,
         observeCopy: DirectCopyParserSyntax.CopyObserver? = nil
     ) -> [AlgorithmStatementModel]? {
         var parsedStatements: [AlgorithmStatementModel] = []
-        for (index, statement) in statements.enumerated().dropFirst(startingAt) {
+        var scope = scope
+        var bindings: [(prefix: [AlgorithmStatementModel], name: String, value: StateExpr)] = []
+        for (index, statement) in statements.enumerated() {
             if case .decl(let declaration) = statement.item,
                let variable = declaration.as(VariableDeclSyntax.self) {
                 guard let binding = parseFormalLet(variable, scope: scope) else {
@@ -1514,15 +1515,10 @@ extension ParserSession {
                     return nil
                 }
                 let saved = generatedBinderName(line: UInt(variable.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0)
-                let bodyScope = scope.extending(binding: binding.name, to: .variable(saved), shape: binding.shape)
-                guard let body = parseAlgorithmStatements(
-                    statements,
-                    processParameter: processParameter,
-                    macros: macros,
-                    scope: bodyScope,
-                    startingAt: index + 1
-                ) else { return nil }
-                return parsedStatements + [.letBinding(variable: saved, value: binding.value, body)]
+                bindings.append((parsedStatements, saved, binding.value))
+                parsedStatements = []
+                scope = scope.extending(binding: binding.name, to: .variable(saved), shape: binding.shape)
+                continue
             }
             guard case .expr(let expression) = statement.item
             else {
@@ -1578,7 +1574,7 @@ extension ParserSession {
                 processParameter: processParameter,
                 macros: macros,
                 scope: scope,
-                observeCopy: observeCopy
+                observeCopy: bindings.isEmpty ? observeCopy : nil
             ) else {
                 if algorithmParseFailure == nil {
                     algorithmParseFailure = "Statement \(index + 1) could not be decoded: "
@@ -1587,6 +1583,10 @@ extension ParserSession {
                 return nil
             }
             parsedStatements.append(parsed)
+        }
+        while var binding = bindings.popLast() {
+            binding.prefix.append(.letBinding(variable: binding.name, value: binding.value, parsedStatements))
+            parsedStatements = binding.prefix
         }
         return parsedStatements
     }
@@ -1717,7 +1717,7 @@ extension ParserSession {
                       scope: scope
                   )
             else { return nil }
-            let elseArguments = call.arguments.filter { $0.label?.text == "else" }
+            let elseArguments: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "else" }
             guard call.additionalTrailingClosures.count + elseArguments.count <= 1,
                   call.additionalTrailingClosures.allSatisfy({ $0.label.text == "else" })
             else { return nil }

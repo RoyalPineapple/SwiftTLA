@@ -101,7 +101,7 @@ package enum OrderedIntSourceSyntaxCheck {
                   member.declName.baseName.sourceIdentifierName == "sharedVar",
                   call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
                   call.arguments.allSatisfy({ ["_name", "label", "initial"].contains($0.label?.text ?? "") }),
-                  call.arguments.filter({ $0.label?.text == "initial" }).count == 1,
+                  call.arguments.lazy.filter({ $0.label?.text == "initial" }).count == 1,
                   let initial = call.arguments.first(where: { $0.label?.text == "initial" }),
                   let value = initializerValue(initial.expression, roots: roots)?.value else { return nil }
             let root: String

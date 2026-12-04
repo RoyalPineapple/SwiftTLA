@@ -1025,9 +1025,9 @@ struct GeneratedAtomicUpdateProofTests {
             program: model.program, stateFields: emitter.stateMemberNames,
             parts: expectedWrites)
         let wrongContinuationSource = emittedUpdate.description.replacingOccurrences(
-            of: "_actionPart3(___atomic_0_0, ___atomic_1_1, candidate, emit)",
-            with: "_actionPart3(___atomic_0_0, ___atomic_1_1, updates, emit)")
-        #expect(wrongContinuationSource != emittedUpdate.description)
+            of: "_actionPart3(___atomic_1_1, candidate, emit)",
+            with: "_actionPart3(___atomic_1_1, updates, emit)")
+        try #require(wrongContinuationSource != emittedUpdate.description)
         let wrongContinuation = try #require(Parser.parse(source: wrongContinuationSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {

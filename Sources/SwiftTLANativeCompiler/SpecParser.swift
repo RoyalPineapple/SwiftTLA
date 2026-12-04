@@ -842,7 +842,7 @@ package final class ParserSession {
         guard let call = expression.as(FunctionCallExprSyntax.self),
               call.additionalTrailingClosures.isEmpty else { return nil }
 
-        let arguments = call.arguments.filter { !["file", "line", "column"].contains($0.label?.text ?? "") }
+        let arguments: [LabeledExprSyntax] = call.arguments.filter { !["file", "line", "column"].contains($0.label?.text ?? "") }
         let name: String
         let domains: [ExprSyntax]
         var sequencePredicate: CollectionPredicateKind?
@@ -986,29 +986,94 @@ package final class ParserSession {
             default: return nil
             }
         }
-        return decodeTypedFacadeOperation(expression, scope: scope, expectedEnumType: expectedEnumType)
+        if let subscriptCall = expression.as(SubscriptCallExprSyntax.self) {
+            guard subscriptCall.arguments.count == 1,
+                  let base = decodeTypedFacadeValue(subscriptCall.calledExpression, scope: scope),
+                  let selector = subscriptCall.arguments.first?.expression else { return nil }
+            return typedSelection(
+                of: base, type: typedFacadeValueType(subscriptCall.calledExpression, scope: scope),
+                at: selector, scope: scope)?.value
+        }
+        if let member = expression.as(MemberAccessExprSyntax.self) {
+            return decodeTypedMember(member, scope: scope)
+        }
+        if let reference = expression.as(DeclReferenceExprSyntax.self),
+           let value = scope.value(for: reference) {
+            return value
+        }
+        guard let call = expression.as(FunctionCallExprSyntax.self) else { return nil }
+        return decodeTypedFacadeOperation(call, scope: scope, expectedEnumType: expectedEnumType)
+    }
+
+    private func decodeTypedMember(_ member: MemberAccessExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
+        if let baseSyntax = member.base,
+           let base = decodeTypedFacadeValue(baseSyntax, scope: scope) {
+            let baseType = typedFacadeValueType(baseSyntax, scope: scope)
+            if let declaration = baseType?.tupleDeclaration,
+               let index = declaration.labels.firstIndex(of: member.declName.baseName.sourceIdentifierName) {
+                return .tupleAccess(base, index + 1)
+            }
+            if let fields = baseType?.recordFields,
+               let field = fields.first(where: { $0.name == member.declName.baseName.sourceIdentifierName }) {
+                return .recordAccess(base, field.name)
+            }
+            switch member.declName.baseName.sourceIdentifierName {
+            case "raw", "stateExpr", "expr": return base
+            case "rawValue":
+                guard let name = baseType?.enumerationType,
+                      let cases = enumDefinition(named: name)?.stringRawValues else { return nil }
+                return base.stringRawValue(cases: cases)
+            case "keys":
+                guard case .dictionary = baseType else { return nil }
+                return .domain(base)
+            case "recordFields": return .domain(base)
+            case "count":
+                switch baseType {
+                case .set: return .cardinality(base)
+                case .array: return .tupleLength(base)
+                case .dictionary: return .cardinality(.domain(base))
+                default: return nil
+                }
+            case "cardinality": return .cardinality(base)
+            case "flattened": return .unionAll(base)
+            case "domain": return .domain(base)
+            case "head": return .tupleHead(base)
+            case "tail": return .tupleTail(base)
+            case "range":
+                return .operatorApplication(.reference("Range", arity: 1), [.value(base)])
+            case "isEmpty": return emptyCollection(base, type: baseType)
+            case "subsets": return .powerSet(base)
+            default: break
+            }
+            if baseType == nil {
+                return .recordAccess(base, member.declName.baseName.sourceIdentifierName)
+            }
+        }
+        if member.declName.baseName.sourceIdentifierName == "empty",
+           typedFacadeType(member.base)?.name == "PartialFunction" {
+            return .value(.function([:]))
+        }
+        return nil
     }
 
     private func decodeTypedFacadeOperation(
-        _ expression: ExprSyntax,
+        _ call: FunctionCallExprSyntax,
         scope: TypedFacadeScope,
         expectedEnumType: String?
     ) -> StateExpr? {
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let value = decodeZSequencesCall(call, decode: { decodeTypedFacadeValue($0, scope: scope) }) {
+        let expression = ExprSyntax(call)
+        if let value = decodeZSequencesCall(call, decode: { decodeTypedFacadeValue($0, scope: scope) }) {
             return value
         }
         if let sequences = decodeSequenceDomain(expression, scope: scope) {
             return sequences
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let family = decodeProcessLocalFamily(call) {
+        if let family = decodeProcessLocalFamily(call) {
             return family
         }
         if let choice = decodeFormalChoice(expression, scope: scope) { return choice }
         if let filtered = decodeBoundedFilteredDomain(expression, scope: scope) { return filtered }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let predicate = decodeCollectionPredicate(call, scope: scope) { return predicate }
+        if let predicate = decodeCollectionPredicate(call, scope: scope) { return predicate }
         if let quantifier = decodeQuantifier(expression, scope: scope) {
             return quantifier
         }
@@ -1027,8 +1092,7 @@ package final class ParserSession {
         if let functions = decodeBoundedFunctionDomain(expression, scope: scope) {
             return functions
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           compilerGrammarName(in: call.calledExpression) == "RandomSubset",
+        if compilerGrammarName(in: call.calledExpression) == "RandomSubset",
            call.arguments.map({ $0.label?.text }) == ["upTo", "from"],
            call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
            let countArgument = call.arguments.first,
@@ -1037,8 +1101,7 @@ package final class ParserSession {
            let domain = decodeTypedFacadeValue(domainArgument.expression, scope: scope) {
             return .randomSubset(count, domain)
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           compilerGrammarName(in: call.calledExpression) == "RandomElement",
+        if compilerGrammarName(in: call.calledExpression) == "RandomElement",
            call.arguments.count == 1,
            call.arguments.first?.label?.text == "from",
            call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
@@ -1046,8 +1109,7 @@ package final class ParserSession {
            let domain = decodeTypedFacadeValue(argument.expression, scope: scope) {
             return .randomElement(domain)
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
+        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
            let operation = scope.recursiveOperator(for: reference) {
             let arguments = call.arguments.compactMap {
                 decodeTypedFacadeValue($0.expression, scope: scope)
@@ -1055,8 +1117,7 @@ package final class ParserSession {
             guard arguments.count == call.arguments.count else { return nil }
             return .recursiveCall(operation, arguments)
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
+        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
            let function = scope.value(for: reference),
            call.arguments.count == 1,
            let argument = call.arguments.first.flatMap({
@@ -1064,8 +1125,7 @@ package final class ParserSession {
            }) {
             return .functionApply(function, argument)
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           compilerGrammarName(in: call.calledExpression) == "Print",
+        if compilerGrammarName(in: call.calledExpression) == "Print",
            call.arguments.count == 2, call.arguments.first?.label == nil,
            call.arguments.last?.label?.text == "returning",
            call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
@@ -1074,8 +1134,7 @@ package final class ParserSession {
            let result = decodeTypedFacadeValue(last.expression, scope: scope) {
             return .printReturning(value, result)
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           compilerGrammarName(in: call.calledExpression) == "PrintT",
+        if compilerGrammarName(in: call.calledExpression) == "PrintT",
            call.arguments.count == 1, call.arguments.first?.label == nil,
            call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
            let value = call.arguments.first.flatMap({
@@ -1083,8 +1142,7 @@ package final class ParserSession {
            }) {
             return .printT(value)
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           call.arguments.isEmpty,
+        if call.arguments.isEmpty,
            let access = call.calledExpression.as(MemberAccessExprSyntax.self),
            ["first", "second", "third", "fourth", "fifth", "head", "tail"].contains(access.declName.baseName.sourceIdentifierName),
            let baseSyntax = access.base,
@@ -1100,12 +1158,7 @@ package final class ParserSession {
             default: break
             }
         }
-        if let reference = expression.as(DeclReferenceExprSyntax.self),
-           let value = scope.value(for: reference) {
-            return value
-        }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
            terminalTypeName(in: member.base) == "StateExpr",
            member.declName.baseName.sourceIdentifierName == "operatorApplication",
            call.arguments.count == 2, call.arguments.allSatisfy({ $0.label == nil }),
@@ -1125,8 +1178,7 @@ package final class ParserSession {
         // `Expr` is a phantom wrapper with an inferred or explicit type. Its value follows
         // the formal-expression parser path, including canonical formal
         // operator application spelling.
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           compilerGrammarName(in: call.calledExpression) == "Expr",
+        if compilerGrammarName(in: call.calledExpression) == "Expr",
            call.arguments.count == 1,
            let value = call.arguments.first?.expression {
             let enumType = typedFacadeType(call.calledExpression)?.terminalArgumentName(at: 0)
@@ -1140,8 +1192,7 @@ package final class ParserSession {
                     return .value(formalValue)
                 }
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
            member.base == nil,
            member.declName.baseName.sourceIdentifierName == "variable",
            let name = extractStringArg(call, index: 0) {
@@ -1150,24 +1201,22 @@ package final class ParserSession {
         if let localRecursion = decodeLocalRecursion(expression, scope: scope) {
             return localRecursion
         }
-        return decodeTypedConstructor(expression, scope: scope, expectedEnumType: expectedEnumType)
+        return decodeTypedConstructor(call, scope: scope, expectedEnumType: expectedEnumType)
     }
 
-    private func decodeTypedConstructor(_ expression: ExprSyntax, scope: TypedFacadeScope,
+    private func decodeTypedConstructor(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope,
                                         expectedEnumType: String?) -> StateExpr? {
         // `IntRange` occurs inside scoped typed expressions as well as at the
         // top level.  Decode both bounds here so closure bindings such as a
         // local-recursion argument remain available to the upper bound.
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "IntRange",
+        if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "IntRange",
            let lowerSyntax = call.arguments.first?.expression,
            let upperSyntax = call.arguments.first(where: { $0.label?.text == "through" })?.expression,
            let lower = decodeTypedFacadeValue(lowerSyntax, scope: scope),
            let upper = decodeTypedFacadeValue(upperSyntax, scope: scope) {
             return .integerRange(lower, upper)
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "SequenceMapping",
+        if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "SequenceMapping",
            let lengthSyntax = call.arguments.first(where: { $0.label?.text == "length" })?.expression,
            let length = decodeTypedFacadeValue(lengthSyntax, scope: scope),
            let closure = call.trailingClosure,
@@ -1183,16 +1232,14 @@ package final class ParserSession {
                 .functionLiteral(.integerRange(.int(1), length), binder, body))
         }
         // `OneOf` alternatives retain their underlying TLA+ value.
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let access = call.calledExpression.as(MemberAccessExprSyntax.self),
+        if let access = call.calledExpression.as(MemberAccessExprSyntax.self),
            access.base?.as(DeclReferenceExprSyntax.self) != nil,
            ["first", "second"].contains(access.declName.baseName.sourceIdentifierName),
            call.arguments.count == 1,
            let value = call.arguments.first?.expression {
             return decodeTypedFacadeValue(value, scope: scope)
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           (typedFacadeType(call.calledExpression)?.name == "FormalCall"
+        if (typedFacadeType(call.calledExpression)?.name == "FormalCall"
              || call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "FormalCall") {
             let argumentsSyntax = Array(call.arguments).filter { $0.label?.text != "as" }
             guard let name = argumentsSyntax.first?.expression.as(StringLiteralExprSyntax.self)?
@@ -1206,14 +1253,12 @@ package final class ParserSession {
                 .reference(name, arity: arguments.count), arguments.map(FormalCallArgument.value)
             ), call: call)
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Range",
+        if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Range",
            call.arguments.count == 1,
            let value = decodeTypedFacadeValue(call.arguments[call.arguments.startIndex].expression, scope: scope) {
             return .operatorApplication(.reference("Range", arity: 1), [.value(value)])
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "InjectiveSequence",
+        if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "InjectiveSequence",
            let valuesSyntax = call.arguments.first(where: { $0.label?.text == "from" })?.expression,
            let values = decodeTypedFacadeValue(valuesSyntax, scope: scope) {
             return .choose(
@@ -1222,8 +1267,7 @@ package final class ParserSession {
                 .operatorApplication(.reference("IsInjective", arity: 1), [.value(.variable("f"))])
             )
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           (typedFacadeType(call.calledExpression)?.name == "ModuleCall"
+        if (typedFacadeType(call.calledExpression)?.name == "ModuleCall"
              || call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "ModuleCall"),
            call.arguments.count >= 2 {
             let argumentsSyntax = Array(call.arguments).filter { $0.label?.text != "as" }
@@ -1244,8 +1288,7 @@ package final class ParserSession {
         }
         // Heterogeneous tuple constructors are normally inferred from an enclosing set, so SwiftSyntax
         // sees neither spelling with its generic arguments.
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let tupleCall = tupleCallKind(call),
+        if let tupleCall = tupleCallKind(call),
            call.arguments.count == tupleCall.labels.count {
             let expressions = tupleCall.initializer
                 ? tupleCall.labels.compactMap { label in
@@ -1264,8 +1307,7 @@ package final class ParserSession {
         // `If` is a freestanding Swift-shaped formal value constructor. Parse
         // it here, before falling back to the untyped decoder, so a value
         // bound by `Function.mapping` or `With` remains in scope.
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "If",
+        if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "If",
            let conditionSyntax = call.arguments.first?.expression,
            let thenSyntax = call.arguments.first(where: { $0.label?.text == "then" })?.expression,
            let elseSyntax = call.arguments.first(where: { $0.label?.text == "else" })?.expression {
@@ -1285,8 +1327,7 @@ package final class ParserSession {
             }
             return .ifThenElse(condition, thenValue, elseValue)
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Fold",
+        if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Fold",
            let sequenceSyntax = call.arguments.first?.expression,
            let initialSyntax = call.arguments.first(where: { $0.label?.text == "startingWith" })?.expression,
            let sequence = decodeTypedFacadeValue(sequenceSyntax, scope: scope),
@@ -1310,8 +1351,7 @@ package final class ParserSession {
                 sequence: sequence
             )
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
            ["selecting", "count"].contains(member.declName.baseName.sourceIdentifierName),
            let sequenceSyntax = member.base,
            let sequence = decodeTypedFacadeValue(sequenceSyntax, scope: scope),
@@ -1322,72 +1362,13 @@ package final class ParserSession {
             let selected = StateExpr.sequenceSelect(sequence, closure.binder, predicate)
             return member.declName.baseName.sourceIdentifierName == "count" ? .tupleLength(selected) : selected
         }
-        if let subscriptCall = expression.as(SubscriptCallExprSyntax.self),
-           subscriptCall.arguments.count == 1,
-           let base = decodeTypedFacadeValue(subscriptCall.calledExpression, scope: scope),
-           let selector = subscriptCall.arguments.first?.expression {
-            return typedSelection(
-                of: base, type: typedFacadeValueType(subscriptCall.calledExpression, scope: scope),
-                at: selector, scope: scope)?.value
-        }
-        if let member = expression.as(MemberAccessExprSyntax.self),
-           let baseSyntax = member.base,
-           let base = decodeTypedFacadeValue(baseSyntax, scope: scope) {
-            let baseType = typedFacadeValueType(baseSyntax, scope: scope)
-            if let declaration = baseType?.tupleDeclaration,
-               let index = declaration.labels.firstIndex(of: member.declName.baseName.sourceIdentifierName) {
-                return .tupleAccess(base, index + 1)
-            }
-            if let fields = baseType?.recordFields,
-               let field = fields.first(where: { $0.name == member.declName.baseName.sourceIdentifierName }) {
-                return .recordAccess(base, field.name)
-            }
-            switch member.declName.baseName.sourceIdentifierName {
-            case "raw", "stateExpr", "expr": return base
-            case "rawValue":
-                guard let name = typedFacadeValueType(baseSyntax, scope: scope)?.enumerationType,
-                      let cases = enumDefinition(named: name)?.stringRawValues else { return nil }
-                return base.stringRawValue(cases: cases)
-            case "keys":
-                guard case .dictionary = typedFacadeValueType(baseSyntax, scope: scope) else { return nil }
-                return .domain(base)
-            case "recordFields": return .domain(base)
-            case "count":
-                switch typedFacadeValueType(baseSyntax, scope: scope) {
-                case .set: return .cardinality(base)
-                case .array: return .tupleLength(base)
-                case .dictionary: return .cardinality(.domain(base))
-                default: return nil
-                }
-            case "cardinality": return .cardinality(base)
-            case "flattened": return .unionAll(base)
-            case "domain": return .domain(base)
-            case "head": return .tupleHead(base)
-            case "tail": return .tupleTail(base)
-            case "range":
-                return .operatorApplication(.reference("Range", arity: 1), [.value(base)])
-            case "isEmpty": return emptyCollection(base, type: typedFacadeValueType(baseSyntax, scope: scope))
-            case "subsets": return .powerSet(base)
-            default: break
-            }
-            if typedFacadeValueType(baseSyntax, scope: scope) == nil {
-                return .recordAccess(base, member.declName.baseName.sourceIdentifierName)
-            }
-        }
-        if let member = expression.as(MemberAccessExprSyntax.self),
-           member.declName.baseName.sourceIdentifierName == "empty",
-           typedFacadeType(member.base)?.name == "PartialFunction" {
-            return .value(.function([:]))
-        }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let type = typedFacadeType(call.calledExpression),
+        if let type = typedFacadeType(call.calledExpression),
            type.name == "TupleExpr",
            call.arguments.isEmpty,
            call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty {
             return .value(.tuple([]))
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let type = typedFacadeType(call.calledExpression),
+        if let type = typedFacadeType(call.calledExpression),
            type.name == "SetExpr" {
             return decodeTypedSetValue(
                 call,
@@ -1396,8 +1377,7 @@ package final class ParserSession {
             )
         }
 
-        guard let call = expression.as(FunctionCallExprSyntax.self),
-              let access = call.calledExpression.as(MemberAccessExprSyntax.self)
+        guard let access = call.calledExpression.as(MemberAccessExprSyntax.self)
         else { return nil }
 
         return decodeTypedMemberCall(call, access: access, scope: scope, expectedEnumType: expectedEnumType)
@@ -2173,6 +2153,9 @@ package final class ParserSession {
         if SourceIntegerLiteral.value(expression) != nil || decodeSwiftIntegerBound(expression, scope: scope) != nil {
             return .int
         }
+        if let call = expression.as(FunctionCallExprSyntax.self) {
+            return typedCallValueType(call, scope: scope)
+        }
         if let array = expression.as(ArrayExprSyntax.self), let first = array.elements.first,
            let element = typedFacadeValueType(first.expression, scope: scope),
            array.elements.allSatisfy({ typedFacadeValueType($0.expression, scope: scope) == element }) {
@@ -2219,34 +2202,8 @@ package final class ParserSession {
         if let reference = expression.as(DeclReferenceExprSyntax.self) {
             return scope.shape(for: reference)
         }
-        if let member = expression.as(MemberAccessExprSyntax.self), let base = member.base,
-           let baseType = typedFacadeValueType(base, scope: scope) {
-            let name = member.declName.baseName.sourceIdentifierName
-            if case .tuple(let layout) = baseType, let slot = layout.declaration?.labels.firstIndex(of: name) {
-                return layout[slot]
-            }
-            if let field = baseType.recordFields?.first(where: { $0.name == name }) { return field.type }
-        }
-        if let member = expression.as(MemberAccessExprSyntax.self), let base = member.base,
-           member.declName.baseName.sourceIdentifierName == "rawValue",
-           let name = typedFacadeValueType(base, scope: scope)?.enumerationType,
-           enumDefinition(named: name)?.stringRawValues != nil { return .string }
-        if let member = expression.as(MemberAccessExprSyntax.self), let base = member.base,
-           member.declName.baseName.sourceIdentifierName == "keys",
-           case .dictionary(let key, _) = typedFacadeValueType(base, scope: scope) {
-            return .set(key)
-        }
-        if let member = expression.as(MemberAccessExprSyntax.self),
-           ["expr", "raw", "stateExpr"].contains(member.declName.baseName.sourceIdentifierName),
-           let base = member.base {
-            return typedFacadeValueType(base, scope: scope)
-        }
-        if let member = expression.as(MemberAccessExprSyntax.self),
-           let type = terminalTypeName(in: member.base),
-           enumDefinition(named: type) != nil {
-            return member.declName.baseName.sourceIdentifierName == "all"
-                ? .set(.named(type))
-                : .named(type)
+        if let member = expression.as(MemberAccessExprSyntax.self) {
+            return typedMemberValueType(member, scope: scope)
         }
         if let subscriptCall = expression.as(SubscriptCallExprSyntax.self) {
             switch typedFacadeValueType(subscriptCall.calledExpression, scope: scope) {
@@ -2255,7 +2212,41 @@ package final class ParserSession {
             default: return nil
             }
         }
-        guard let call = expression.as(FunctionCallExprSyntax.self) else { return nil }
+        return nil
+    }
+
+    private func typedMemberValueType(_ member: MemberAccessExprSyntax, scope: TypedFacadeScope) -> CompiledValueType? {
+        if let base = member.base,
+           let baseType = typedFacadeValueType(base, scope: scope) {
+            let name = member.declName.baseName.sourceIdentifierName
+            if case .tuple(let layout) = baseType, let slot = layout.declaration?.labels.firstIndex(of: name) {
+                return layout[slot]
+            }
+            if let field = baseType.recordFields?.first(where: { $0.name == name }) { return field.type }
+        }
+        if let base = member.base,
+           member.declName.baseName.sourceIdentifierName == "rawValue",
+           let name = typedFacadeValueType(base, scope: scope)?.enumerationType,
+           enumDefinition(named: name)?.stringRawValues != nil { return .string }
+        if let base = member.base,
+           member.declName.baseName.sourceIdentifierName == "keys",
+           case .dictionary(let key, _) = typedFacadeValueType(base, scope: scope) {
+            return .set(key)
+        }
+        if ["expr", "raw", "stateExpr"].contains(member.declName.baseName.sourceIdentifierName),
+           let base = member.base {
+            return typedFacadeValueType(base, scope: scope)
+        }
+        if let type = terminalTypeName(in: member.base),
+           enumDefinition(named: type) != nil {
+            return member.declName.baseName.sourceIdentifierName == "all"
+                ? .set(.named(type))
+                : .named(type)
+        }
+        return nil
+    }
+
+    private func typedCallValueType(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> CompiledValueType? {
         if compilerGrammarName(in: call.calledExpression) == "Expr",
            call.arguments.count == 1, let value = call.arguments.first?.expression {
             if let type = typedFacadeType(call.calledExpression)?.argument(at: 0) {
@@ -2324,7 +2315,7 @@ package final class ParserSession {
         }
         if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
            ["integerDivided", "count"].contains(member.declName.baseName.sourceIdentifierName),
-           decodeTypedFacadeValue(expression, scope: scope) != nil {
+           decodeTypedFacadeValue(ExprSyntax(call), scope: scope) != nil {
             return .int
         }
         if decodeProcessLocalFamily(call) != nil,
@@ -2443,7 +2434,7 @@ package final class ParserSession {
     private func collectionClosure(in call: FunctionCallExprSyntax, argumentLabel: String? = nil)
         -> (body: ExprSyntax, sourceName: String, binder: String)? {
         guard call.additionalTrailingClosures.isEmpty else { return nil }
-        let arguments = call.arguments.filter { !["file", "line", "column"].contains($0.label?.text ?? "") }
+        let arguments: [LabeledExprSyntax] = call.arguments.filter { !["file", "line", "column"].contains($0.label?.text ?? "") }
         let closure: ClosureExprSyntax
         if arguments.isEmpty, let trailing = call.trailingClosure {
             closure = trailing

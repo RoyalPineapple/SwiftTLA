@@ -39,6 +39,8 @@ struct NativeSwiftEmitter {
         var names: [String: String] = [:]
         var declarations: [String] = []
         var operators: [ResolvedFunctionID: String] = [:]
+        var inputs: [ResolvedFunctionID: OperatorInputs] = [:]
+        var usesDepth = false
         var comparators: [ComparedTypes: String] = [:]
     }
     private let shared = SharedFunctions()
@@ -48,12 +50,21 @@ struct NativeSwiftEmitter {
         return sharedFunction("_nativeValueRank", signature: signature)
     }
 
+    func enumRankName(_ name: String) throws -> String {
+        let cases = try enumRankCases(name)
+        return sharedFunctionName("_nativeValueRank", signature: "(_ value: \(name)) -> \(nativeIntType) { switch value { \(cases) } }")
+    }
+
     private func sharedFunction(_ prefix: String, signature: String) -> String {
-        if let name = shared.names[signature] { return "\(model.typeName).\(name)" }
+        "\(model.typeName).\(sharedFunctionName(prefix, signature: signature))"
+    }
+
+    private func sharedFunctionName(_ prefix: String, signature: String) -> String {
+        if let name = shared.names[signature] { return name }
         let name = "\(prefix)\(shared.declarations.count)"
         shared.names[signature] = name
         shared.declarations.append("private static func \(name)\(signature)")
-        return "\(model.typeName).\(name)"
+        return name
     }
 
     func sharedComparator(_ left: CompiledValueType, _ right: CompiledValueType) -> String? {
@@ -82,6 +93,7 @@ struct NativeSwiftEmitter {
     private var closedChoices: [CompiledExpression: Int] = [:]
     private var closedChoiceDeclarations: [String] = []
     private var hasDepthScope = false
+    private var activeSharedOperators: Set<ResolvedFunctionID> = []
     private var nextMembershipPredicate = 0
     var checkingContextName: String?
     var checkingLevelName: String?
@@ -520,8 +532,7 @@ struct NativeSwiftEmitter {
             let rank = rankFunction(type: name, cases: cases)
             body = "return \(rank)(lhs) < \(rank)(rhs)"
         case .named(let name):
-            let cases = try enumRankCases(name)
-            let rank = rankFunction(type: name, cases: cases)
+            let rank = "\(model.typeName).\(try enumRankName(name))"
             body = "return \(rank)(lhs) < \(rank)(rhs)"
         case .array(let element):
             body = "return lhs.lexicographicallyPrecedes(rhs, by: \(try ordering(element)))"
@@ -560,28 +571,55 @@ struct NativeSwiftEmitter {
         }
     }
 
-    private func usesOnlyParameters(_ function: ResolvedFunction) -> Bool {
-        let parameters = Set(function.parameters.map(\.binder))
-        var pending = [function.body] + [function.domainGuard].compactMap { $0 }
-        while let value = pending.popLast() {
-            if expressionValues[value] != nil || invariantReadBindings?[value] != nil { return false }
-            switch value.operation {
-            case .boundValue(let id) where parameters.contains(id) && successorBindings[id] == nil && nativeBinderTypes[id] == nil: break
-            case .value, .convert, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate,
-                 .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
-                 .and, .or, .not, .ifThenElse, .tupleLiteral, .tupleAccess, .recordLiteral, .recordAccess, .assertView, .functionApply:
-                break
-            default: return false
+    private struct OperatorInputs {
+        var variables: Set<VariableID> = []
+        var configuration = false
+        var contextDependent = false
+        var expressions: Set<CompiledExpression> = []
+    }
+
+    private mutating func operatorInputs(_ id: ResolvedFunctionID) -> OperatorInputs {
+        if let prior = shared.inputs[id] { return prior }
+        let parameters = Set(program.layout.parameters.map(\.binder))
+        var inputs = OperatorInputs()
+        var functions: Set<ResolvedFunctionID> = []
+        var pending = [id]
+        while let function = pending.popLast() {
+            guard functions.insert(function).inserted else { continue }
+            let resolved = program[function]
+            var bound = Set(resolved.parameters.map(\.binder))
+            var reads: Set<BinderID> = []
+            var nodes = [resolved.body] + [resolved.domainGuard].compactMap { $0 }
+            while let node = nodes.popLast() {
+                inputs.expressions.insert(node)
+                switch node.operation {
+                case .call(let target): pending.append(target)
+                case .stateVariable(let variable): inputs.variables.insert(variable)
+                case .boundValue(let binding): reads.insert(binding)
+                case .setFilter(let binding), .setMap(let binding), .forAll(let binding),
+                     .exists(let binding), .choose(let binding), .sequenceSelect(let binding),
+                     .functionLiteral(let binding), .letValue(let binding): bound.insert(binding)
+                case .foldFunction(let bindings): bound.formUnion(bindings)
+                case .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
+                     .enabledAction, .nextState, .stutteringStep, .printT, .printReturning:
+                    inputs.contextDependent = true
+                default: break
+                }
+                nodes.append(contentsOf: node.children)
             }
-            pending.append(contentsOf: value.children)
+            reads.subtract(bound)
+            if !reads.isSubset(of: parameters) { inputs.contextDependent = true }
+            if !reads.isDisjoint(with: parameters) { inputs.configuration = true }
         }
-        return true
+        shared.inputs[id] = inputs
+        return inputs
     }
 
     private mutating func resolvedCall(
         _ id: ResolvedFunctionID, argumentRoots: [CompiledExpression], state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String {
+        shared.usesDepth = true
         let ownsDepth = !hasDepthScope
         hasDepthScope = true
         defer { if ownsDepth { hasDepthScope = false } }
@@ -590,12 +628,12 @@ struct NativeSwiftEmitter {
         }
         let code = try emitFunction(id, arguments: arguments,
             state: state, activeFunctions: activeFunctions)
-        return ownsDepth ? "(try { () throws -> \(try swiftType(program[id].resultType)) in var _nativeDepth = 0; return \(code) }())" : code
+        return ownsDepth ? "(try { () throws -> \(try swiftType(program[id].resultType)) in let _nativeDepth = _OperatorDepth(); return \(code) }())" : code
     }
 
     private mutating func emitFunction(
         _ id: ResolvedFunctionID, arguments: [String],
-        state: String, activeFunctions: Set<ResolvedFunctionID>
+        state callerState: String, activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String {
         let resolved = program[id]
         let function = "_operator\(id.ordinal)"
@@ -605,16 +643,44 @@ struct NativeSwiftEmitter {
             declarations.append("_ _input\(parameter.ordinal): @escaping () throws -> \(try swiftType(type))")
             nested[parameter] = "(try \(binder(parameter))())"
         }
-        let call = "try \(function)(\(arguments.joined(separator: ", ")))"
-        if activeFunctions.contains(id) { return "(\(call))" }
+        let inputs = operatorInputs(id)
+        // Resumed operands, successor bindings and checking observations belong to their lexical site.
+        let specialized = inputs.contextDependent
+            || !inputs.expressions.isDisjoint(with: expressionValues.keys)
+            || (invariantReadBindings.map { !inputs.expressions.isDisjoint(with: $0.keys) } ?? false)
+            || (callerState == "nextState." && !successorBindings.isEmpty)
+        let share = activeFunctions.contains(id) ? activeSharedOperators.contains(id) : !specialized
+        var callArguments = arguments
+        let functionName: String
+        if share {
+            functionName = "_nativeOperatorBody\(id.ordinal)"
+            declarations.append("_ _nativeDepth: _OperatorDepth")
+            callArguments.append("_nativeDepth")
+            for variableID in inputs.variables.sorted(by: { $0.ordinal < $1.ordinal }) {
+                declarations.append("_ \(variable(variableID)): \(try swiftType(program.variableTypes[variableID]!))")
+                callArguments.append(stateValue(variableID, prefix: callerState))
+            }
+            if inputs.configuration {
+                declarations.append("_ configuration: Configuration")
+                callArguments.append("configuration")
+            }
+        } else {
+            functionName = function
+        }
+        let target = share ? "\(model.typeName).\(functionName)" : functionName
+        let call = "try \(target)(\(callArguments.joined(separator: ", ")))"
+        if activeFunctions.contains(id) || (share && shared.operators[id] != nil) { return "(\(call))" }
+        if share { activeSharedOperators.insert(id) }
+        defer { if share { activeSharedOperators.remove(id) } }
+        let state = share ? "" : callerState
         let domainGuard = try resolved.domainGuard.map {
             "guard \(try expression($0, state: state, substitutions: nested, activeFunctions: activeFunctions.union([id]))) else { throw NativeMachineEvaluationError.functionArgumentOutsideDomain }"
         } ?? ""
         let depthGuard = """
-        guard _nativeDepth < SwiftTLA._NativeMachineOperations.maximumRecursiveDepth else {
+        guard _nativeDepth.value < SwiftTLA._NativeMachineOperations.maximumRecursiveDepth else {
             throw NativeMachineEvaluationError.recursionDepthExceeded(SwiftTLA._NativeMachineOperations.maximumRecursiveDepth)
         }
-        _nativeDepth += 1
+        _nativeDepth.value += 1
         """
         let body: String
         let functionPlan = functionPlan(for: id)
@@ -666,15 +732,15 @@ struct NativeSwiftEmitter {
                 \(statements)
             })() else { continue }
             while let frame = _pendingReturns.popLast() {
-                _nativeDepth = frame.depth
+                _nativeDepth.value = frame.depth
                 guard let value = try frame.apply(returnedValue) else { continue _recursiveEvaluation }
                 returnedValue = value
             }
             return returnedValue
             """ : statements
             body = """
-            let entryDepth = _nativeDepth
-            defer { _nativeDepth = entryDepth }
+            let entryDepth = _nativeDepth.value
+            defer { _nativeDepth.value = entryDepth }
             \(inputs)
             \(deferredInputs)
             \(pendingReturns)
@@ -699,47 +765,22 @@ struct NativeSwiftEmitter {
                 .flatMap { $0.split(separator: "\n", omittingEmptySubsequences: false) }
                 .joined(separator: "\n        ")
             let result = try expression(resolved.body, state: state, substitutions: nested, activeFunctions: activeFunctions.union([id]))
-            if usesOnlyParameters(resolved) {
-                // Argument thunks may call another operator. They must see the caller's incremented depth.
-                let name = "_nativeOperatorBody\(id.ordinal)"
-                if shared.operators[id] == nil {
-                    shared.operators[id] = """
-                    private static func \(name)(\(declarations.joined(separator: ", "))) throws -> \(try swiftType(resolved.resultType)) {
-                        \(bindingCode)
-                        \(domainGuard)
-                        return \(result)
-                    }
-                    """
-                }
-                return """
-                (try { () throws -> \(try swiftType(resolved.resultType)) in
-                    \(depthGuard)
-                    defer { _nativeDepth -= 1 }
-                    return try \(model.typeName).\(name)(\(arguments.joined(separator: ", ")))
-                }())
-                """
-            }
-            return """
-            (try { () throws -> \(try swiftType(resolved.resultType)) in
-                func \(function)(\(declarations.joined(separator: ", "))) throws -> \(try swiftType(resolved.resultType)) {
-                    guard _nativeDepth < SwiftTLA._NativeMachineOperations.maximumRecursiveDepth else {
-                        throw NativeMachineEvaluationError.recursionDepthExceeded(SwiftTLA._NativeMachineOperations.maximumRecursiveDepth)
-                    }
-                    _nativeDepth += 1
-                    defer { _nativeDepth -= 1 }
-                    \(bindingCode)
-                    \(domainGuard)
-                    return \(result)
-                }
-                return \(call)
-            }())
+            body = """
+            \(depthGuard)
+            defer { _nativeDepth.value -= 1 }
+            \(bindingCode)
+            \(domainGuard)
+            return \(result)
             """
+        }
+        let declaration = "func \(functionName)(\(declarations.joined(separator: ", "))) throws -> \(try swiftType(resolved.resultType)) {\n\(body)\n}"
+        if share {
+            shared.operators[id] = "private static " + declaration
+            return "(\(call))"
         }
         let code = """
         (try { () throws -> \(try swiftType(resolved.resultType)) in
-            func \(function)(\(declarations.joined(separator: ", "))) throws -> \(try swiftType(resolved.resultType)) {
-                \(body)
-            }
+            \(declaration)
             return \(call)
         }())
         """
@@ -776,7 +817,7 @@ struct NativeSwiftEmitter {
                 state: state, substitutions: substitutions, activeFunctions: activeFunctions, hasPendingReturns: hasPendingReturns)
             return """
             \(captures.joined(separator: "\n"))
-            _pendingReturns.append((depth: _nativeDepth, apply: { \(returnedOperand) in \(resumed) }))
+            _pendingReturns.append((depth: _nativeDepth.value, apply: { \(returnedOperand) in \(resumed) }))
             \(next)
             """
         case .repeatCall(let arguments):
@@ -845,7 +886,8 @@ struct NativeSwiftEmitter {
     }
 
     func sharedHelperDeclarations() throws -> [DeclSyntax] {
-        try (closedChoiceDeclarations + shared.declarations + shared.operators.sorted { $0.key.ordinal < $1.key.ordinal }.map(\.value)).flatMap(nativeDeclarations)
+        let depth = shared.usesDepth ? ["private final class _OperatorDepth { var value = 0 }"] : []
+        return try (depth + closedChoiceDeclarations + shared.declarations + shared.operators.sorted { $0.key.ordinal < $1.key.ordinal }.map(\.value)).flatMap(nativeDeclarations)
     }
 
     private func isClosedChoice(_ root: CompiledExpression) -> Bool {
@@ -1258,11 +1300,12 @@ struct NativeSwiftEmitter {
                 if case .call = expression.operation { needsDepth = true; break }
                 pending += expression.children
             }
+            if needsDepth { shared.usesDepth = true }
             let predicate = try membershipPredicate(node.children[1], state: state,
                 substitutions: substitutions, activeFunctions: activeFunctions, membershipFunctions: [])
             return """
             (try { () throws -> \(nativeBoolType) in
-                \(needsDepth ? "var _nativeDepth = 0" : "")
+                \(needsDepth ? "let _nativeDepth = _OperatorDepth()" : "")
                 \(predicate.declaration)
                 let contains = \(predicate.call)
                 let candidate = \(try emit(0))
@@ -1612,11 +1655,11 @@ struct NativeSwiftEmitter {
             let result = try membershipPredicate(function.body, state: state, substitutions: nested,
                 activeFunctions: activeFunctions, membershipFunctions: membershipFunctions.union([id]))
             body = """
-            guard _nativeDepth < SwiftTLA._NativeMachineOperations.maximumRecursiveDepth else {
+            guard _nativeDepth.value < SwiftTLA._NativeMachineOperations.maximumRecursiveDepth else {
                 throw NativeMachineEvaluationError.recursionDepthExceeded(SwiftTLA._NativeMachineOperations.maximumRecursiveDepth)
             }
-            _nativeDepth += 1
-            defer { _nativeDepth -= 1 }
+            _nativeDepth.value += 1
+            defer { _nativeDepth.value -= 1 }
             \(arguments.joined(separator: "\n"))
             \(domainGuard)
             \(result.declaration)

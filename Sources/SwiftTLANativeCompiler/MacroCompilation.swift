@@ -42,8 +42,8 @@ package enum SwiftNativeCompiler {
         return (compilation.program, tla, try members(for: compilation))
     }
 
-    package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
-        var emitter = NativeSwiftEmitter(model: compilation)
+    package static func members(for compilation: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil) throws -> [DeclSyntax] {
+        var emitter = NativeSwiftEmitter(model: compilation, sharedTypes: sharedTypes)
         if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
             return try emitter.assumptionMembers()
         }

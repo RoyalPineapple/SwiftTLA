@@ -10,7 +10,9 @@ private struct NativeNamedInteger {
     let name: String
     let members: [(key: String, value: Int)]
 
-    init?(_ name: String, declared: CompiledEnums) {
+    let rank: String
+
+    init?(_ name: String, declared: CompiledEnums, functions: [FunctionDeclSyntax]) {
         guard (try? nativeSourceIdentifier(name)) == name, let cases = declared.cases[name], !cases.isEmpty else {
             return nil
         }
@@ -19,6 +21,16 @@ private struct NativeNamedInteger {
             return ("`\(member.name)`", value)
         }
         guard members.count == cases.count, Set(members.map(\.key)).count == members.count else { return nil }
+        let ranks = Dictionary(uniqueKeysWithValues: Set(members.map(\.value)).sorted().enumerated().map { ($0.element, $0.offset) })
+        let branches = members.map { "case .\($0.key): return \(ranks[$0.value]!)" }.joined(separator: "\n")
+        let matches = functions.filter { declaration in
+            let rank = declaration.name.text
+            return rank.hasPrefix("_nativeValueRank") && Int(rank.dropFirst("_nativeValueRank".count)) != nil
+                && sameWords(syntaxWords(declaration), "private static func \(rank)(_ value: \(name)) -> \(nativeIntTypeTokens.joined()) { switch value { \(branches) } }")
+        }
+        guard matches.count == 1, let rank = matches.first?.name.text,
+              functions.filter({ $0.name.text == rank }).count == 1 else { return nil }
+        self.rank = rank
         self.name = name
         self.members = members
     }
@@ -33,17 +45,10 @@ private struct NativeNamedInteger {
         return "try { () throws -> SwiftTLA.TLAValue in switch \(route) {\n\(branches)\n} }()"
     }
 
-    private var rankSource: String {
-        let ranks = Dictionary(uniqueKeysWithValues: Set(members.map(\.value)).sorted().enumerated().map { ($0.element, $0.offset) })
-        let branches = members.map { "case .\($0.key): return \(ranks[$0.value]!)" }.joined(separator: "\n")
-        return "func rank(_ value: \(name)) -> \(nativeIntTypeTokens.joined()) { switch value { \(branches) } }"
-    }
-
     func equality(_ index: Int) -> String {
         """
         func _identityEqual\(index)(_ lhs: \(name), _ rhs: \(name)) -> \(boolType) {
-            \(rankSource)
-            return rank(lhs) == rank(rhs)
+            return \(rank)(lhs) == \(rank)(rhs)
         }
         """
     }
@@ -51,8 +56,7 @@ private struct NativeNamedInteger {
     func hashing(_ index: Int, hasher: String) -> String {
         """
         func _identityHash\(index)(_ value: \(name), into hasher: inout \(hasher)) {
-            \(rankSource)
-            hasher.combine(rank(value))
+            hasher.combine(\(rank)(value))
         }
         """
     }
@@ -1727,7 +1731,7 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
     let slots = nativeVariableSlots(program.layout)
     // Keep the conditional and controlled-fork owners on their existing roles.
     let namedIntegers = (predicate == nil && !controlledFork) ? Dictionary(uniqueKeysWithValues:
-        program.enums.cases.keys.compactMap { name in NativeNamedInteger(name, declared: program.enums).map { (name, $0) } }) : [:]
+        program.enums.cases.keys.compactMap { name in NativeNamedInteger(name, declared: program.enums, functions: functions).map { (name, $0) } }) : [:]
     let fields = try program.layout.variables.map { variable -> ActionField in
         guard let slot = slots[variable.id] else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
         switch (variable.declaration.origin, program.variableTypes[variable.id]) {
@@ -2379,9 +2383,15 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                 let first = core[1]
                 let next = core[nextCall + 1]
                 func captures(for child: String) throws -> [Binding] {
-                    guard !scope.isEmpty, let part = byName[child], part.signature.parameterClause.parameters.count == 2
-                    else { return scope }
+                    guard !scope.isEmpty, let part = byName[child] else { return scope }
                     let body = part.body?.statements
+                    if let statements = body?.first?.item.as(DoStmtSyntax.self)?.body.statements {
+                        let leaf = syntaxWords(statements)
+                        for binding in scope where fields.contains(where: {
+                            sameWords(leaf, "if let merged = updates.merging(_Updates(\($0.slot): \(binding.local))) { try emit(merged) }")
+                        }) { return [binding] }
+                    }
+                    guard part.signature.parameterClause.parameters.count == 2 else { return scope }
                     if let body, sameWords(syntaxWords(body), "return") { return [] }
                     guard let statements = body?.first?.item.as(DoStmtSyntax.self)?.body.statements else {
                         throw InitialFailureEvidenceError.unsupportedGeneratedOutput

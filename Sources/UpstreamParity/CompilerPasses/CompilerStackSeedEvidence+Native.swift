@@ -326,8 +326,13 @@ func decodeGeneratedTraversalSeedOutput(_ declarations: [DeclSyntax]) throws -> 
            parts[core[lastTry + 1]] != nil {
             let first = core[1], second = core[lastTry + 1]
             func captures(for child: String) throws -> [Binding] {
-                guard !scope.isEmpty, let part = parts[child], part.signature.parameterClause.parameters.count == 2
-                else { return scope }
+                guard !scope.isEmpty, let part = parts[child] else { return scope }
+                if scope.count == 2, let replacement = scope.last,
+                   let body = part.body?.statements.first?.item.as(DoStmtSyntax.self)?.body.statements,
+                   matches(words(body), "if let merged = updates.merging(_Updates(_value_pending_0: \(replacement.name))) { try emit(merged) }") {
+                    return [replacement]
+                }
+                guard part.signature.parameterClause.parameters.count == 2 else { return scope }
                 guard let statements = part.body?.statements.first?.item.as(DoStmtSyntax.self)?.body.statements
                 else { throw fail("frame captures") }
                 let leaf = words(statements)
@@ -390,7 +395,7 @@ func decodeGeneratedTraversalSeedOutput(_ declarations: [DeclSyntax]) throws -> 
             pending.append((child, scope + [(local, type)]))
             continue
         }
-        if scope.count == 2, let replacement = scope.last?.name,
+        if scope.count == 1, scope[0].type == stackType, let replacement = scope.last?.name,
            matches(core, "if let merged = updates.merging(_Updates(_value_pending_0: \(replacement))) { try emit(merged) }") {
             events.append("write")
             continue

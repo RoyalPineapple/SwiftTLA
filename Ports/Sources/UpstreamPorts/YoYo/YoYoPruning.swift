@@ -91,23 +91,20 @@ package struct YoYoPruningModel: Sendable {
                     values.allSatisfy { v in downMsgs.contains(Message.first(Down.expression(phase: "down", sndr: keep[v], val: v))) }
                 }
                 With(choices) { keep in
-                    Let(lone) { wasLone in
-                        Let(incoming[n]) { previous in
-                            Let(If(rejected.isEmpty, then: If(wasLone, then: Set<Int>(), else: Set<Int>().inserting(keep[minimum])), else: rejected.subtracting(pruned))) { nextIncoming in
-                                Let(If(rejected.isEmpty, then: outgoing[n].subtracting(pruned).union(values.removing(minimum).mapping { v in keep[v] }), else: outgoing[n].subtracting(rejected.union(pruned)).union(values.mapping { v in keep[v] }))) { nextOutgoing in
-                                    mailbox.set(Dictionary<Int, Set<Message>>.mapping(over: nodes) { m in
-                                        let reply = If(rejected.isEmpty && best.contains(m), then: "yes", else: "no")
-                                        return If(previous.contains(m),
-                                            then: mailbox[m].inserting(Message.second(Up.expression(phase: "up", sndr: n, reply: reply, prune: (rejected.isEmpty && wasLone) || m != keep[Select(from: downMsgs) { msg in msg.assuming(Down.self).sndr == m }.assuming(Down.self).val]))),
-                                            else: If(m == n, then: mailbox[m].subtracting(upMsgs.union(downMsgs)), else: mailbox[m]))
-                                    })
-                                    incoming[n].set(nextIncoming)
-                                    outgoing[n].set(nextOutgoing)
-                                }
-                            }
-                        }
-                        active[n].set(!wasLone)
+                    let wasLone = lone
+                    Let(incoming[n]) { previous in
+                        let nextIncoming = If(rejected.isEmpty, then: If(wasLone, then: Set<Int>(), else: Set<Int>().inserting(keep[minimum])), else: rejected.subtracting(pruned))
+                        let nextOutgoing = If(rejected.isEmpty, then: outgoing[n].subtracting(pruned).union(values.removing(minimum).mapping { v in keep[v] }), else: outgoing[n].subtracting(rejected.union(pruned)).union(values.mapping { v in keep[v] }))
+                        mailbox.set(Dictionary<Int, Set<Message>>.mapping(over: nodes) { m in
+                            let reply = If(rejected.isEmpty && best.contains(m), then: "yes", else: "no")
+                            return If(previous.contains(m),
+                                then: mailbox[m].inserting(Message.second(Up.expression(phase: "up", sndr: n, reply: reply, prune: (rejected.isEmpty && wasLone) || m != keep[Select(from: downMsgs) { msg in msg.assuming(Down.self).sndr == m }.assuming(Down.self).val]))),
+                                else: If(m == n, then: mailbox[m].subtracting(upMsgs.union(downMsgs)), else: mailbox[m]))
+                        })
+                        incoming[n].set(nextIncoming)
+                        outgoing[n].set(nextOutgoing)
                     }
+                    active[n].set(!wasLone)
                 }
                 phase[n].set("down")
             }

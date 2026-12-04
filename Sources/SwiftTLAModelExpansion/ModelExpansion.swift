@@ -44,8 +44,7 @@ private struct DeclarationFacts {
     let hasState: Bool
     let configured: Bool
 
-    init(_ model: MacroCompilation) {
-        let types = NativeTypeDeclarations(program: model.program)
+    init(_ model: MacroCompilation, types: NativeTypeDeclarations) {
         records = Set(types.nominalRecords.compactMap {
             if case .nominalRecord(let name, _) = $0 { return name }
             return nil
@@ -64,7 +63,7 @@ private struct LastDeclaration {
 }
 
 extension ModelExpansion {
-    fileprivate static func declarationFacts(_ declaration: some DeclGroupSyntax, compiled: MacroCompilation? = nil) -> DeclarationFacts? {
+    fileprivate static func declarationFacts(_ declaration: some DeclGroupSyntax, compiled: MacroCompilation? = nil, sharedTypes: NativeTypeDeclarations? = nil) -> DeclarationFacts? {
         guard let host = declaration.as(StructDeclSyntax.self) else { return nil }
         let cache = Thread.current.threadDictionary
         let key = "SwiftTLA.ModelMacro.lastDeclaration.\(String(reflecting: Self.self))"
@@ -74,7 +73,7 @@ extension ModelExpansion {
             return prior.facts
         }
         guard let model = compiled ?? (try? TLASpecVerifier.parseAndVerify(host, modules: formalModules)) else { return nil }
-        let facts = DeclarationFacts(model)
+        let facts = DeclarationFacts(model, types: sharedTypes ?? NativeTypeDeclarations(program: model.program))
         cache[key] = LastDeclaration(source: source, owner: owner, facts: facts)
         return facts
     }
@@ -142,8 +141,9 @@ extension ModelExpansion {
                       let end = context.location(of: endToken, at: .beforeTrailingTrivia, filePathMode: .filePath) else { return nil }
                 return ".init(file: \(start.file), line: \(start.line), column: \(start.column), endLine: \(end.line), endColumn: \(end.column))"
             }
-            _ = declarationFacts(declaration, compiled: model)
-            return try SwiftNativeCompiler.members(for: model)
+            let types = NativeTypeDeclarations(program: model.program)
+            _ = declarationFacts(declaration, compiled: model, sharedTypes: types)
+            return try SwiftNativeCompiler.members(for: model, sharedTypes: types)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
             return []

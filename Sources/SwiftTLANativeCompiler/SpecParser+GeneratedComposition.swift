@@ -45,9 +45,9 @@ extension ParserSession {
     func parseGeneratedModelRefinement(
         _ call: FunctionCallExprSyntax, named name: String, into components: inout TLASpec
     ) -> ParsedGeneratedModelRefinement? {
-        let labels = call.arguments.filter { $0.label?.text == "label" }
+        let labels: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "label" }
         let label = labels.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
-        let behaviors = call.arguments.filter { $0.label?.text == "behavior" }
+        let behaviors: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "behavior" }
         let behavior = behaviors.first?.expression.as(MemberAccessExprSyntax.self)
             .flatMap { ModelBehavior(rawValue: $0.declName.baseName.sourceIdentifierName) }
         guard call.arguments.count == 1 + labels.count + behaviors.count,

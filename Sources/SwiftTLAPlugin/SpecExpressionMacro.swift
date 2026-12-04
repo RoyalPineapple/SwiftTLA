@@ -27,7 +27,7 @@ public struct SpecExpressionMacro: ExpressionMacro {
         }
 
         let name: StringLiteralExprSyntax
-        let effectArguments = node.arguments.filter { $0.label?.text == "effects" }
+        let effectArguments: [LabeledExprSyntax] = node.arguments.filter { $0.label?.text == "effects" }
         guard effectArguments.count <= 1 else { throw ModelMacroError.multipleEffectDeclarations }
         let effects = effectArguments.first
         if effects == nil, let argument = node.arguments.first {
@@ -165,7 +165,7 @@ private final class DSLRewriter: SyntaxRewriter {
                 }
             }
             if let member, ["sharedVar", "localVar"].contains(member.declName.baseName.sourceIdentifierName) {
-                let labels = call.arguments.filter { $0.label?.text == "label" }
+                let labels: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "label" }
                 guard labels.isEmpty || (labels.count == 1
                     && labels.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue?.isEmpty == false) else {
                     context.diagnose(Diagnostic(node: Syntax(source), message: StateLabelDiagnostic()))
@@ -245,7 +245,7 @@ private final class DSLRewriter: SyntaxRewriter {
                     context.diagnose(Diagnostic(node: Syntax(source), message: PropertyBindingDiagnostic()))
                     return binding
                 }
-                let labels = call.arguments.filter { $0.label?.text == "label" }
+                let labels: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "label" }
                 let label = labels.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
                 guard labels.isEmpty || (labels.count == 1 && label?.isEmpty == false) else {
                     context.diagnose(Diagnostic(node: Syntax(source), message: PropertyLabelDiagnostic()))
@@ -261,7 +261,7 @@ private final class DSLRewriter: SyntaxRewriter {
                   ["parameter", "checkingRegister"].contains(member.declName.baseName.sourceIdentifierName),
                   member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == parameterScope else { return binding }
             if member.declName.baseName.sourceIdentifierName == "parameter" {
-                let labels = call.arguments.filter { $0.label?.text == "label" }
+                let labels: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "label" }
                 guard labels.isEmpty || (labels.count == 1
                     && labels.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue?.isEmpty == false) else {
                     context.diagnose(Diagnostic(node: Syntax(source), message: ParameterLabelDiagnostic()))
@@ -308,7 +308,7 @@ private final class DSLRewriter: SyntaxRewriter {
         }
         if let kind = parser.compilerGrammarName(in: node.calledExpression),
            completePropertyConstructors.contains(kind) {
-            let labels = node.arguments.filter { $0.label?.text == "label" }
+            let labels: [LabeledExprSyntax] = node.arguments.filter { $0.label?.text == "label" }
             if !labels.isEmpty && (labels.count != 1 || labels.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue?.isEmpty != false) {
                 context.diagnose(Diagnostic(node: Syntax(node), message: PropertyLabelDiagnostic()))
             }
@@ -456,7 +456,7 @@ private final class DSLRewriter: SyntaxRewriter {
                 }
                 return nil
             }
-            let labels = call.arguments.filter { $0.label?.text == "label" }
+            let labels: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "label" }
             if labels.count > 1 || (labels.first != nil
                 && labels.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue?.isEmpty != false) {
                 context.diagnose(Diagnostic(node: Syntax(call), message: BuilderLabelDiagnostic()))

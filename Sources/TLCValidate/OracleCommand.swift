@@ -97,10 +97,11 @@ func runOracle(arguments: [String]) -> Never {
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let timeout = TimeInterval(ProcessInfo.processInfo.environment["SWIFTTLA_ORACLE_TIMEOUT_SECONDS"] ?? "1800") ?? 0
         guard timeout.isFinite, timeout > 0 else { throw OracleCommandError.usage }
+        var batch = CorpusRenderBatch(root: root)
         var failures = 0
         for (id, scenario) in selected {
             do {
-                let outcome = try captureOracle(scenario: scenario, id: id, maximumStates: maximumStates,
+                let outcome = try GeneratedTLCOracle.capture(scenario: scenario, id: id, rendered: batch.render(scenario), maximumStates: maximumStates,
                                                 timeout: timeout, tools: tools, pin: pin,
                                                 to: output.appendingPathComponent(id))
                 let summary: String
@@ -122,7 +123,7 @@ func runOracle(arguments: [String]) -> Never {
                 let report = try AssumptionValidationEvidence.oracle(
                     scenario: scenario, id: id, maximumStates: maximumStates,
                     timeout: timeout, tools: tools, pin: pin,
-                    to: output.appendingPathComponent(id))
+                    to: output.appendingPathComponent(id), batch: &batch)
                 print("oracle \(id): assumption \(report.verdict)")
             } catch {
                 failures += 1
@@ -134,12 +135,4 @@ func runOracle(arguments: [String]) -> Never {
         writeDiagnostic("oracle: \(error)\n")
         exit(2)
     }
-}
-
-private func captureOracle<Scenario: ModelValidationScenario>(
-    scenario: Scenario, id: String, maximumStates: Int, timeout: TimeInterval,
-    tools: ResolvedTLCToolchain, pin: TLCReferencePin, to output: URL
-) throws -> GeneratedTLCOracleReport {
-    try GeneratedTLCOracle.capture(scenario: scenario, id: id, maximumStates: maximumStates,
-                                   timeout: timeout, tools: tools, pin: pin, to: output)
 }

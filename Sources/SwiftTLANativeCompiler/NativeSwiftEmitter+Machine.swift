@@ -451,9 +451,9 @@ extension NativeSwiftEmitter {
             } else {
                 switch type {
                 case .named(let name):
-                    let rank = "func rank(_ value: \(try swiftType(type))) -> \(nativeIntType) { switch value { \(try enumRankCases(name)) } }"
-                    equalityBody = rank + "\nreturn rank(lhs) == rank(rhs)"
-                    hashBody = rank + "\nhasher.combine(rank(value))"
+                    let rank = try enumRankName(name)
+                    equalityBody = "return \(rank)(lhs) == \(rank)(rhs)"
+                    hashBody = "hasher.combine(\(rank)(value))"
                 case .tuple(let elements):
                     equalityBody = elements.enumerated().map {
                         "guard \(equal($0.element, fieldRead("lhs", type: type, index: $0.offset), fieldRead("rhs", type: type, index: $0.offset))) else { return false }"
@@ -1227,6 +1227,12 @@ extension NativeSwiftEmitter {
                            updates: String = "updates", emit: String = "emit") -> String {
                 let childBindings: [BinderID]
                 switch (node, child) {
+                case (.and, .assign(_, let value)) where value.children.isEmpty:
+                    if case .boundValue(let read) = value.operation {
+                        childBindings = bindings.filter { $0 == read }
+                    } else {
+                        childBindings = bindings
+                    }
                 case (.and, .unchanged):
                     childBindings = []
                 case (.and, .guard_(let predicate)) where predicate.booleanConstant != nil:
@@ -1358,13 +1364,22 @@ extension NativeSwiftEmitter {
         let parameters = try action.bindings.map {
             "\(binder($0.binder)): \(try swiftType(program.bindingTypes[$0.binder]!))"
         }.joined(separator: ", ")
-        let parts = try actionFunctions(action)
-        let source = """
+        let signature = """
         private static func _visitUpdates\(action.id.ordinal)(from state: Snapshot\(parameters.isEmpty ? "" : ", " + parameters)\(configurationParameters), checking context: inout CheckingContext<CheckingRegisters>?,
-                                                   _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            \(parts.source)
-        }
+                                                   _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError]
         """
+        let hasActors = program.behavior.actions.contains { !$0.bindings.isEmpty }
+        let hasArrayState = program.layout.variables.contains { slot in
+            if case .array = program.variableTypes[slot.id] { return true }
+            return false
+        }
+        if model.effectsType != nil || (hasActors && hasArrayState && !program.requiresOrderedIntOutput(action.id)),
+           let name = model.api.actions.first(where: { $0.compiledAction == action.id })?.swiftIdentifier,
+           let steps = compactSteps(for: action) {
+            return try compactTransition(steps, action: action, signature: signature, name: name)
+        }
+        let parts = try actionFunctions(action)
+        let source = "\(signature) {\n    \(parts.source)\n}"
         // SwiftParser defaults to 20 levels in Debug and 256 in Release. Generated visitors use the Release limit in both.
         var parser = Parser(source, maximumNestingLevel: 256)
         let file = SourceFileSyntax.parse(from: &parser)
@@ -1380,18 +1395,6 @@ extension NativeSwiftEmitter {
             requireScalarLeaves: isTotalScalarAssignment(action.body)
                 || program.requiresOrderedIntOutput(action.id), externalBindings: action.bindings,
             integerRepresentation: nativeIntegerRepresentation)
-        let hasArrayState = program.layout.variables.contains { slot in
-            if case .array = program.variableTypes[slot.id] { return true }
-            return false
-        }
-        let hasActorChoices = hasArrayState && program.behavior.actions.contains { !$0.bindings.isEmpty }
-        if model.effectsType != nil || (hasActorChoices && !program.requiresOrderedIntOutput(action.id)),
-           let api = model.api.actions.first(where: { $0.compiledAction == action.id }) {
-            let frame = Dictionary(uniqueKeysWithValues: program.layout.variables.map { (variable($0.id), stateValue($0.id)) })
-            if let compact = try compactTransition(declaration, entryValues: frame, actionName: api.swiftIdentifier) {
-                return compact
-            }
-        }
         return declaration
     }
 
@@ -2801,257 +2804,314 @@ extension NativeSwiftEmitter {
     }
 }
 
-// Keep guards and operands from the checked visitor. Unsupported continuations retain that visitor.
-private func compactTransition(_ declaration: DeclSyntax, entryValues: [String: String], actionName: String) throws -> DeclSyntax? {
-    guard var method = declaration.as(FunctionDeclSyntax.self), let original = method.body else { return nil }
-    var parts: [String: CodeBlockItemListSyntax] = [:]
-    var functions: [String: FunctionDeclSyntax] = [:]
-    for item in original.statements {
-        guard let part = item.item.as(FunctionDeclSyntax.self), part.name.text.hasPrefix("_actionPart"),
-              let statements = part.body?.statements else { continue }
-        guard statements.count == 1, let operation = statements.first?.item.as(DoStmtSyntax.self),
-              let handler = operation.catchClauses.first, handler.body.statements.count == 1 else {
-            // A site-specific failure handler must retain the lexical bindings visible at that site.
-            return nil
-        }
-        parts[part.name.text] = operation.body.statements
-        functions[part.name.text] = part
-    }
-    func call(_ expression: ExprSyntax?) -> FunctionCallExprSyntax? {
-        (expression?.as(TryExprSyntax.self)?.expression ?? expression)?.as(FunctionCallExprSyntax.self)
-    }
-    func expression(_ item: CodeBlockItemSyntax?) -> ExprSyntax? {
-        item?.item.as(ExprSyntax.self) ?? item?.item.as(ExpressionStmtSyntax.self)?.expression
-    }
-    func words(_ syntax: some SyntaxProtocol) -> [String] {
-        syntax.tokens(viewMode: .sourceAccurate).map(\.text)
-    }
-    struct Choice {
-        let domain: ExprSyntax
-        let element: TypeSyntax
-        let binder: String
-        let preparation: String
-        let guards: [String]
-        let canThrow: Bool
-    }
-    var choice: Choice?
-    var lines: [String] = []
-    var instructions: [String] = []
-    var mutable = false
-    var canThrow = false
-    enum Segment {
-        case part(String)
-        case otherwise(incoming: Set<String>)
-        case join
-    }
-    var pending = [Segment.part("_actionPart0")]
-    var thenWrites: [Set<String>] = []
-    var visited = Set<String>()
-    var targets = Set<String>()
-    var bindings: [String: (line: Int, token: Int, initializer: ExprSyntax)] = [:]
-    while let segment = pending.popLast() {
-        let name: String
-        switch segment {
-        case .part(let part): name = part
-        case .otherwise(let incoming):
-            thenWrites.append(targets)
-            targets = incoming
-            lines.append("} else {")
-            instructions += ["}", "else", "{"]
-            continue
-        case .join:
-            guard let written = thenWrites.popLast() else { return nil }
-            targets.formUnion(written)
-            lines.append("}")
-            instructions.append("}")
-            continue
-        }
-        guard visited.insert(name).inserted, let body = parts[name], let first = body.first else { return nil }
-        if let local = first.item.as(VariableDeclSyntax.self) {
-            guard body.count == 2, local.bindingSpecifier.text == "let", local.bindings.count == 1,
-                  let binding = local.bindings.first, let identifier = binding.pattern.as(IdentifierPatternSyntax.self),
-                  let initializer = binding.initializer?.value, bindings[identifier.identifier.text] == nil,
-                  words(local) == ["let", identifier.identifier.text, "="] + words(initializer),
-                  let child = call(expression(body.last)) else { return nil }
-            bindings[identifier.identifier.text] = (lines.count, instructions.count + 1, initializer)
-            canThrow = canThrow || local.tokens(viewMode: .sourceAccurate).contains { $0.text == "try" }
-            instructions += words(local)
-            lines.append(local.trimmedDescription)
-            pending.append(.part(child.calledExpression.trimmedDescription))
-            continue
-        }
-        if let condition = first.item.as(GuardStmtSyntax.self) {
-            guard body.count == 2 else { return nil }
-            canThrow = canThrow || condition.conditions.tokens(viewMode: .sourceAccurate).contains { $0.text == "try" }
-            instructions += ["guard"] + words(condition.conditions) + ["else", "{", "return"] + (choice == nil ? ["[", "]"] : ["nil"]) + ["}"]
-            lines.append("guard \(condition.conditions.trimmedDescription) else { return \(choice == nil ? "[]" : "nil") }")
-        } else if body.count != 1 { return nil }
-        if let branch = expression(first)?.as(IfExprSyntax.self) {
-            guard body.count == 1,
-                  let test = branch.conditions.first?.condition.as(OptionalBindingConditionSyntax.self),
-                  let merge = call(test.initializer?.value),
-                  let update = call(merge.arguments.first?.expression),
-                  update.arguments.count == 1, let field = update.arguments.first,
-                  let slot = field.label?.text, targets.insert(slot).inserted else { return nil }
-            guard entryValues[slot] != field.expression.trimmedDescription else { continue }
-            canThrow = canThrow || field.expression.tokens(viewMode: .sourceAccurate).contains { $0.text == "try" }
-            mutable = true
-            instructions += ["updates", ".", slot, "="] + words(field.expression)
-            lines.append("updates.\(slot) = \(field.expression.trimmedDescription)")
-            continue
-        }
-        guard let transfer = call(expression(body.last)) else { return nil }
-        if transfer.calledExpression.trimmedDescription == "emit" {
-            guard let argument = transfer.arguments.first?.expression else { return nil }
-            if argument.trimmedDescription != "updates" {
-                mutable = true
-                instructions += ["updates", "="] + words(argument)
-                lines.append("updates = \(argument.trimmedDescription)")
-            }
-            continue
-        }
-        if transfer.calledExpression.trimmedDescription == "SwiftTLA._NativeMachineOperations.visitAlternatives" {
-            // A guarded tail choice can deliver one candidate per element without buffering. A
-            // continuation after the choice or a prefix-local binding stays on the general route.
-            guard choice == nil, pending.isEmpty, bindings.isEmpty, !mutable,
-                  let domain = transfer.arguments.first?.expression,
-                  let closure = transfer.trailingClosure,
-                  let parameters = closure.signature?.parameterClause?.as(ClosureShorthandParameterListSyntax.self),
-                  parameters.count == 2, let binder = parameters.first?.name.text,
-                  closure.statements.count == 1, let invocation = call(expression(closure.statements.first)),
-                  let child = functions[invocation.calledExpression.trimmedDescription],
-                  let element = child.signature.parameterClause.parameters.first(where: { $0.secondName?.text == binder })?.type
-            else { return nil }
-            choice = Choice(domain: domain, element: element, binder: binder,
-                            preparation: lines.joined(separator: "\n"), guards: instructions,
-                            canThrow: canThrow || words(domain).contains("try"))
-            lines = []
-            instructions = []
-            canThrow = false
-            pending.append(.part(child.name.text))
-            continue
-        }
-        if transfer.calledExpression.trimmedDescription == "SwiftTLA._NativeMachineOperations.visitConditional" {
-            let args = Array(transfer.arguments)
-            guard args.count == 3, let condition = args[0].expression.as(ClosureExprSyntax.self),
-                  condition.statements.count == 1, let predicate = expression(condition.statements.first),
-                  let yes = args[1].expression.as(ClosureExprSyntax.self),
-                  let no = args[2].expression.as(ClosureExprSyntax.self),
-                  yes.statements.count == 1, no.statements.count == 1,
-                  let whenTrue = call(expression(yes.statements.first)),
-                  let whenFalse = call(expression(no.statements.first)) else { return nil }
-            canThrow = canThrow || words(predicate).contains("try")
-            lines.append("if \(predicate.trimmedDescription) {")
-            instructions += ["if"] + words(predicate) + ["{"]
-            pending.append(.join)
-            pending.append(.part(whenFalse.calledExpression.trimmedDescription))
-            pending.append(.otherwise(incoming: targets))
-            pending.append(.part(whenTrue.calledExpression.trimmedDescription))
-            continue
-        }
-        // A conjunction calls the left operation with a continuation for the right.
-        guard let continuation = transfer.arguments.last?.expression.as(ClosureExprSyntax.self),
-              continuation.statements.count == 1, let right = call(expression(continuation.statements.first)) else { return nil }
-        pending.append(.part(right.calledExpression.trimmedDescription))
-        pending.append(.part(transfer.calledExpression.trimmedDescription))
-    }
-    guard visited.count == parts.count else { return nil }
-    // A superseded assignment can still fail. Discard its value at the original evaluation site.
-    var readBindings = Set<String>()
-    for (offset, token) in instructions.enumerated() {
-        if let binding = bindings[token], binding.token != offset { readBindings.insert(token) }
-    }
-    for (name, binding) in bindings where !readBindings.contains(name) {
-        instructions[binding.token] = "_"
-        lines[binding.line] = "let _ = \(binding.initializer.trimmedDescription)"
-    }
-    let evaluation = lines.joined(separator: "\n")
-    func catching(_ evaluation: String, _ canThrow: Bool) -> String {
-        canThrow ? """
-        do {
-            \(evaluation)
-        } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-            return [failure]
-        }
-        """ : evaluation
-    }
-    func checkedWords(_ operands: [String], _ canThrow: Bool) -> [String] {
-        guard canThrow else { return operands }
-        return ["do", "{"] + operands + ["}", "catch", "let", "failure", "as", "NativeMachineEvaluationError",
-            "where", "failure", ".", "isModelEvaluationFailure", "{", "return", "[", "failure", "]", "}"]
-    }
-    let initialise = "\(mutable ? "var" : "let") updates = _Updates()"
-    let initialWords = [mutable ? "var" : "let", "updates", "=", "_Updates", "(", ")"]
-    let code: String
-    var expected = ["{"]
-    if let choice {
-        let prepare = choice.preparation + "\nchoices = " + choice.domain.trimmedDescription
-        code = """
-        let choices: [\(choice.element.trimmedDescription)]
-        \(catching(prepare, choice.canThrow))
-        return try SwiftTLA._NativeMachineOperations.visitCandidates(choices, emit: _emit) { \(choice.binder) in
-            \(initialise)
-            \(evaluation)
-            return updates
-        }
-        """
-        expected += ["let", "choices", ":", "["] + words(choice.element) + ["]"]
-        expected += checkedWords(choice.guards + ["choices", "="] + words(choice.domain), choice.canThrow)
-        expected += ["return", "try", "SwiftTLA", ".", "_NativeMachineOperations", ".", "visitCandidates",
-                     "(", "choices", ",", "emit", ":", "_emit", ")", "{", choice.binder, "in"]
-        expected += initialWords + instructions + ["return", "updates", "}"]
-    } else {
-        code = """
-        \(initialise)
-        \(catching(evaluation, canThrow))
-        try _emit(updates)
-        return []
-        """
-        expected += initialWords + checkedWords(instructions, canThrow)
-        expected += ["try", "_emit", "(", "updates", ")", "return", "[", "]"]
-    }
-    let source = """
-    func transition() {
-        // \(actionName)
-        \(code)
-    }
-    """
-    expected.append("}")
-    var parser = Parser(source, maximumNestingLevel: 256)
-    let file = SourceFileSyntax.parse(from: &parser)
-    guard !file.hasError, let body = file.statements.first?.item.as(FunctionDeclSyntax.self)?.body else {
-        throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
-            path: "native.action.straightLine", expected: "a valid straight-line transition",
-            actual: "invalid generated Swift", nextSafeAction: "Report this native code generation failure.")
-    }
-    // Match the final Swift operands against the original guarded visitor in execution order.
-    // In particular, delivery must remain outside the model-failure handler.
-    guard words(body) == expected else {
-        throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
-            path: "native.action.straightLine", expected: "the checked guards, bindings and writes followed by one yield",
-            actual: "the emitted transition changed an operand or its order",
-            nextSafeAction: "Report this native code generation failure.")
-    }
-    method.body = body
-    return DeclSyntax(method)
+private enum CompactStep {
+    case binding(BinderID, CompiledExpression, [BinderID])
+    case write(VariableID, CompiledExpression, [BinderID])
+    case predicate(CompiledExpression, [BinderID])
+    case condition(CompiledExpression, [BinderID])
+    case otherwise, end
+    case choice(BinderID, CompiledExpression)
 }
 
-func verifyGeneratedActionWriteOutput(
-    _ declaration: DeclSyntax?, action: CompiledActionExpr, program: CompiledProgram,
-    stateFields: [VariableID: String],
-    parts: [(id: Int, slot: String, value: String)],
-    conditions: [(id: Int, value: String)] = [], requireScalarLeaves: Bool = false,
-    externalBindings: [CompiledActionBinding] = [],
-    integerRepresentation: ((CompiledValueType) -> NativeIntegerRepresentation?)? = nil
-) throws {
-    guard let visitor = declaration?.as(FunctionDeclSyntax.self),
-          visitor.body != nil else {
-        throw CompilationDiagnostic(
-            code: .unsupportedGeneratedValueShape, stage: .validation,
-            path: "native.action.write", expected: "a generated update visitor",
-            actual: "missing update visitor", nextSafeAction: "Report this native code generation failure."
-        )
+extension NativeSwiftEmitter {
+    private func compactSteps(for action: CompiledAction) -> [CompactStep]? {
+        enum Segment {
+            case visit(CompiledActionExpr, [BinderID])
+            case otherwise(Set<VariableID>)
+            case end
+        }
+        let counter = program.layout.variables.first { $0.declaration.origin == .programCounter }?.id
+        let regions = action.bindings.isEmpty ? action.body.orderedAlternativeFailureRegions(afterControlGuardOf: counter) : []
+        let projected = action.bindings.isEmpty && program.enums.projectedAssignmentBinders(in: action.body) != nil
+        var pending: [Segment] = [.visit(action.body, [])]
+        var steps: [CompactStep] = []
+        var targets: Set<VariableID> = []
+        var thenTargets: [Set<VariableID>] = []
+        var declared: Set<BinderID> = []
+        var canStartChoice = true
+        while let segment = pending.popLast() {
+            switch segment {
+            case .otherwise(let incoming):
+                thenTargets.append(targets)
+                targets = incoming
+                steps.append(.otherwise)
+            case .end:
+                targets.formUnion(thenTargets.removeLast())
+                steps.append(.end)
+            case .visit(let node, let scope):
+                switch node {
+                case .assign(let target, let value):
+                    guard targets.insert(target).inserted else { return nil }
+                    if value.operation != .stateVariable(target) {
+                        steps.append(.write(target, value, scope))
+                        canStartChoice = false
+                    }
+                case .unchanged(let target):
+                    guard targets.insert(target).inserted else { return nil }
+                case .guard_(let predicate):
+                    guard predicate.booleanConstant != false else { return nil }
+                    steps.append(.predicate(predicate, scope))
+                    if predicate.authoredArmOffset != nil { canStartChoice = false }
+                case .define(let id, let rhs, let child):
+                    guard declared.insert(id).inserted,
+                          nativeActionFailureRecordingSource(value: rhs, site: id, action: action.id,
+                            lexical: scope.map(binder), regions: regions, program: program,
+                            projectedPreceding: projected ? [] : nil) == nil else { return nil }
+                    canStartChoice = false
+                    steps.append(.binding(id, rhs, scope))
+                    pending.append(.visit(child, scope + [id]))
+                case .and(let left, let right):
+                    pending.append(.visit(right, scope))
+                    pending.append(.visit(left, scope))
+                case .ifElse(let predicate, let yes, let no):
+                    steps.append(.condition(predicate, scope))
+                    pending += [.end, .visit(no, scope), .otherwise(targets), .visit(yes, scope)]
+                case .existsAction(let id, let domain, let child):
+                    guard pending.isEmpty, canStartChoice else { return nil }
+                    canStartChoice = false
+                    steps.append(.choice(id, domain))
+                    pending.append(.visit(child, scope + [id]))
+                case .or: return nil
+                }
+            }
+        }
+        return steps
     }
+
+    private mutating func compactTransition(_ steps: [CompactStep], action: CompiledAction,
+        signature: String, name actionName: String) throws -> DeclSyntax {
+        guard var method = try nativeDeclarations(signature + " {}").first?.as(FunctionDeclSyntax.self) else {
+            throw unsupported("transition signature")
+        }
+        let check = try ActionOperandCheck(visitor: method, program: program, stateFields: stateMemberNames,
+            externalBindings: action.bindings, integerRepresentation: nativeIntegerRepresentation)
+        let requireScalar = isTotalScalarAssignment(action.body) || program.requiresOrderedIntOutput(action.id)
+        func words(_ syntax: some SyntaxProtocol) -> [String] {
+            syntax.tokens(viewMode: .sourceAccurate).map(\.text)
+        }
+        func tokens(_ expression: String) -> [String] {
+            var parser = Parser(expression, maximumNestingLevel: 256)
+            return words(ExprSyntax.parse(from: &parser))
+        }
+        struct Choice {
+            let domain: String
+            let element: String
+            let binder: String
+            let preparation: String
+            let guards: [String]
+            let canThrow: Bool
+        }
+        var choice: Choice?
+        var lines: [String] = []
+        var instructions: [String] = []
+        var mutable = false
+        var canThrow = false
+        var bindings: [String: (line: Int, token: Int, initializer: String)] = [:]
+        for step in steps {
+            switch step {
+            case .binding(_, let value, let scope), .write(_, let value, let scope):
+                let source = try expression(value)
+                let actual = tokens(source)
+                let parameters = scope.map(binder)
+                let path = "native.action.straightLine"
+                let isWrite: Bool
+                if case .write = step { isWrite = true } else { isWrite = false }
+                if try isWrite || !check.verifyProjectedInitializer(value, parameters: parameters, actual: actual, at: path) {
+                    if let checked = check.checkedValueTokens(value, parameters: parameters, actual: actual) {
+                        guard check.canonicalPredicateNames(checked.expected) == check.canonicalPredicateNames(checked.actual) else {
+                            throw check.invalid(path, "the compiled operand", source)
+                        }
+                    } else if requireScalar || check.booleanPredicateNodes(value) != nil
+                                || (isWrite && check.requiresLiteralCheck(value)) {
+                        throw check.invalid(path, "a checked scalar expression", source)
+                    }
+                }
+                canThrow = canThrow || actual.contains("try")
+                if case .binding(let id, _, _) = step {
+                    let name = binder(id)
+                    bindings[name] = (lines.count, instructions.count + 1, source)
+                    instructions += ["let", name, "="] + actual
+                    lines.append("let \(name) = \(source)")
+                } else if case .write(let id, _, _) = step {
+                    let slot = variable(id)
+                    guard check.slotName(id) == slot else { throw check.invalid(path, "the compiled target", slot) }
+                    if value.operation == .except, value.resultType == .dictionary(.string, .controlLocation) {
+                        try check.verifyControlUpdate(source, path: path)
+                    }
+                    mutable = true
+                    instructions += ["updates", ".", slot, "="] + actual
+                    lines.append("updates.\(slot) = \(source)")
+                }
+            case .predicate(let predicate, let scope), .condition(let predicate, let scope):
+                let guardStep: Bool
+                if case .predicate = step { guardStep = true } else { guardStep = false }
+                if !guardStep || predicate.booleanConstant != true {
+                    let source = try expression(predicate)
+                    let actual = tokens(source)
+                    let parameters = scope.map(binder)
+                    let expected: [String]
+                    let compared: [String]
+                    if let scalar = check.scalarPredicateTokens(predicate, parameters: parameters) {
+                        expected = scalar
+                        compared = actual
+                    } else if let tree = check.checkedBooleanTree(predicate, parameters: parameters, actual: actual) {
+                        expected = tokens(tree.source)
+                        compared = tree.actual
+                    } else if check.booleanPredicateNodes(predicate) != nil {
+                        throw check.invalid("native.action.straightLine", "a complete Boolean predicate", source)
+                    } else {
+                        expected = actual
+                        compared = actual
+                    }
+                    guard check.canonicalPredicateNames(expected) == check.canonicalPredicateNames(compared) else {
+                        throw check.invalid("native.action.straightLine", "the compiled predicate", source)
+                    }
+                    canThrow = canThrow || actual.contains("try")
+                    if guardStep {
+                        instructions += ["guard"] + actual + ["else", "{", "return"] + (choice == nil ? ["[", "]"] : ["nil"]) + ["}"]
+                        lines.append("guard \(source) else { return \(choice == nil ? "[]" : "nil") }")
+                    } else {
+                        instructions += ["if"] + actual + ["{"]
+                        lines.append("if \(source) {")
+                    }
+                }
+                if guardStep, let offset = predicate.authoredArmOffset {
+                    mutable = true
+                    instructions += ["updates", "=", "updates", ".", "entering", "(", String(offset), ")"]
+                    lines.append("updates = updates.entering(\(offset))")
+                }
+            case .otherwise:
+                lines.append("} else {")
+                instructions += ["}", "else", "{"]
+            case .end:
+                lines.append("}")
+                instructions.append("}")
+            case .choice(let id, let domainExpression):
+                guard let type = program.bindingTypes[id] else { throw unsupported("missing choice element type") }
+                let domain = "\(try expression(domainExpression)).sorted(by: \(try ordering(type)))"
+                choice = Choice(domain: domain, element: try swiftType(type), binder: binder(id),
+                    preparation: lines.joined(separator: "\n"), guards: instructions, canThrow: canThrow || tokens(domain).contains("try"))
+                lines = []
+                instructions = []
+                canThrow = false
+            }
+        }
+        // Superseded assignments still evaluate at their original sites and can fail.
+        let reads = Set(instructions.enumerated().compactMap { offset, token in
+            bindings[token].flatMap { $0.token == offset ? nil : token }
+        })
+        for (name, binding) in bindings where !reads.contains(name) {
+            instructions[binding.token] = "_"
+            lines[binding.line] = "let _ = \(binding.initializer)"
+        }
+        let evaluation = lines.joined(separator: "\n")
+        func catching(_ evaluation: String, _ canThrow: Bool) -> String {
+            canThrow ? """
+            do {
+                \(evaluation)
+            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+                return [failure]
+            }
+            """ : evaluation
+        }
+        func checkedWords(_ operands: [String], _ canThrow: Bool) -> [String] {
+            guard canThrow else { return operands }
+            return ["do", "{"] + operands + ["}", "catch", "let", "failure", "as", "NativeMachineEvaluationError",
+                "where", "failure", ".", "isModelEvaluationFailure", "{", "return", "[", "failure", "]", "}"]
+        }
+        let initialise = "\(mutable ? "var" : "let") updates = _Updates()"
+        let initialWords = [mutable ? "var" : "let", "updates", "=", "_Updates", "(", ")"]
+        let code: String
+        var expected = ["{"]
+        if let choice {
+            let prepare = choice.preparation + "\nchoices = " + choice.domain
+            code = """
+            let choices: [\(choice.element)]
+            \(catching(prepare, choice.canThrow))
+            return try SwiftTLA._NativeMachineOperations.visitCandidates(choices, emit: _emit) { \(choice.binder) in
+                \(initialise)
+                \(evaluation)
+                return updates
+            }
+            """
+            var typeParser = Parser(choice.element)
+            expected += ["let", "choices", ":", "["] + words(TypeSyntax.parse(from: &typeParser)) + ["]"]
+            expected += checkedWords(choice.guards + ["choices", "="] + tokens(choice.domain), choice.canThrow)
+            expected += ["return", "try", "SwiftTLA", ".", "_NativeMachineOperations", ".", "visitCandidates",
+                         "(", "choices", ",", "emit", ":", "_emit", ")", "{", choice.binder, "in"]
+            expected += initialWords + instructions + ["return", "updates", "}"]
+        } else {
+            code = """
+            \(initialise)
+            \(catching(evaluation, canThrow))
+            try _emit(updates)
+            return []
+            """
+            expected += initialWords + checkedWords(instructions, canThrow)
+            expected += ["try", "_emit", "(", "updates", ")", "return", "[", "]"]
+        }
+        let source = """
+        func transition() {
+            // \(actionName)
+            \(code)
+        }
+        """
+        expected.append("}")
+        var parser = Parser(source, maximumNestingLevel: 256)
+        let file = SourceFileSyntax.parse(from: &parser)
+        guard !file.hasError, let body = file.statements.first?.item.as(FunctionDeclSyntax.self)?.body else {
+            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+                path: "native.action.straightLine", expected: "a valid straight-line transition",
+                actual: "invalid generated Swift", nextSafeAction: "Report this native code generation failure.")
+        }
+        // Match the final Swift operands against the compiled operands in execution order.
+        // In particular, delivery must remain outside the model-failure handler.
+        let emitted = words(body)
+        guard emitted == expected else {
+            let index = zip(emitted, expected).prefix { $0 == $1 }.count
+            let expectedOperand = expected.dropFirst(index).prefix(4).joined(separator: " ")
+            let emittedOperand = emitted.dropFirst(index).prefix(4).joined(separator: " ")
+            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+                path: "native.action.straightLine", expected: "the checked guards, bindings and writes followed by one yield",
+                actual: "\(actionName) at token \(index) expected \(expectedOperand), found \(emittedOperand)",
+                nextSafeAction: "Report this native code generation failure.")
+        }
+        method.body = body
+        return DeclSyntax(method)
+    }
+}
+
+private struct ActionOperandCheck {
+    let program: CompiledProgram
+    let stateFields: [VariableID: String]
+    let integerRepresentation: ((CompiledValueType) -> NativeIntegerRepresentation?)?
+    private var externalScalarNames: Set<String> = []
+
+    init(visitor: FunctionDeclSyntax, program: CompiledProgram, stateFields: [VariableID: String],
+         externalBindings: [CompiledActionBinding],
+         integerRepresentation: ((CompiledValueType) -> NativeIntegerRepresentation?)?) throws {
+        self.program = program
+        self.stateFields = stateFields
+        self.integerRepresentation = integerRepresentation
+        for binding in externalBindings {
+            let type = program.bindingTypes[binding.binder]
+            // shortcut: only scalar outer binders have an independent leaf rule; extend this when other value encodings are checked.
+            guard type == .int || type == .bool else { continue }
+            guard let sourceName = program.binderNames[binding.binder] else {
+                throw invalid("native.action.parameter", "a compiled scalar binder name", "missing binder")
+            }
+            let name = "_\(sourceName)_\(binding.binder.ordinal)"
+            let matches: [FunctionParameterSyntax] = visitor.signature.parameterClause.parameters.filter {
+                $0.firstName.text == name &&
+                    Array($0.type.tokens(viewMode: .sourceAccurate)).map(\.text) == (type == .int ? nativeIntTypeTokens : nativeBoolTypeTokens)
+            }
+            guard matches.count == 1 else {
+                throw invalid("native.action.parameter", "one typed outer parameter for \(name)", "missing or wrong type")
+            }
+            externalScalarNames.insert(name)
+        }
+    }
+
     func invalid(_ path: String, _ expected: String, _ actual: String) -> CompilationDiagnostic {
         CompilationDiagnostic(
             code: .unsupportedGeneratedValueShape, stage: .validation, path: path,
@@ -3059,226 +3119,28 @@ func verifyGeneratedActionWriteOutput(
             nextSafeAction: "Report this native code generation failure."
         )
     }
-    var externalScalarNames: Set<String> = []
-    for binding in externalBindings {
-        let type = program.bindingTypes[binding.binder]
-        // shortcut: only scalar outer binders have an independent leaf rule; extend this when other value encodings are checked.
-        guard type == .int || type == .bool else { continue }
-        guard let sourceName = program.binderNames[binding.binder] else {
-            throw invalid("native.action.parameter", "a compiled scalar binder name", "missing binder")
+    func requiresLiteralCheck(_ value: CompiledExpression) -> Bool {
+        if case .controlLocation = value.operation { return true }
+        if case .value(.set) = value.operation, case .set(let element) = value.resultType {
+            return element == .int || element == .bool
         }
-        let name = "_\(sourceName)_\(binding.binder.ordinal)"
-        let matches = visitor.signature.parameterClause.parameters.filter {
-            $0.firstName.text == name &&
-                Array($0.type.tokens(viewMode: .sourceAccurate)).map(\.text) == (type == .int ? nativeIntTypeTokens : nativeBoolTypeTokens)
-        }
-        guard matches.count == 1 else {
-            throw invalid("native.action.parameter", "one typed outer parameter for \(name)", "missing or wrong type")
-        }
-        externalScalarNames.insert(name)
-    }
-    let syntaxTokens = Array(visitor.tokens(viewMode: .sourceAccurate))
-    let visitorTokens = syntaxTokens.map(\.text)
-    var tokenDepths: [Int] = []
-    tokenDepths.reserveCapacity(visitorTokens.count)
-    var depth = 0
-    for token in visitorTokens {
-        tokenDepths.append(depth)
-        if token == "{" { depth += 1 }
-        if token == "}" { depth -= 1 }
-    }
-    let observedAction = program.layout.actions.first {
-        visitor.name.text == "_visitUpdates\($0.id.ordinal)"
-    }
-    let observesAlternatives = observedAction.map { program[$0.id].bindings.isEmpty } == true
-    let projectedSpine = observesAlternatives ? program.enums.projectedAssignmentBinders(in: action) : nil
-    let counter = program.layout.variables.first { $0.declaration.origin == .programCounter }?.id
-    let alternativeRegions = observesAlternatives
-        ? action.orderedAlternativeFailureRegions(afterControlGuardOf: counter) : []
-    var bodies: [Int: [String]] = [:]
-    var failureRecordings: [Int: [String]] = [:]
-    var firstStatements: [Int: Syntax] = [:]
-    var infallibleParts: Set<Int> = []
-    var parameters: [Int: [String]] = [:]
-    var coveredPartTokens = 0
-    for index in visitorTokens.indices where visitorTokens[index] == "func" && tokenDepths[index] == 1 {
-        let nameIndex = index + 1
-        guard nameIndex < visitorTokens.count else { continue }
-        let name = visitorTokens[nameIndex]
-        guard name.hasPrefix("_actionPart") else { continue }
-        guard nameIndex + 1 < visitorTokens.count,
-              let id = Int(name.dropFirst("_actionPart".count)), bodies[id] == nil,
-              let open = visitorTokens[(nameIndex + 1)...].firstIndex(of: "{") else {
-            throw invalid("native.action.parts", "one unique local function per action node", name)
-        }
-        var depth = 1
-        var close = open + 1
-        while close < visitorTokens.count && depth > 0 {
-            if visitorTokens[close] == "{" { depth += 1 }
-            if visitorTokens[close] == "}" { depth -= 1 }
-            close += 1
-        }
-        guard depth == 0 else {
-            throw invalid("native.action.parts", "a closed body for \(name)", "missing closing brace")
-        }
-        guard visitorTokens[nameIndex + 1] == "(" else {
-            throw invalid("native.action.parts", "parameters for \(name)", "missing parameter list")
-        }
-        var parameterDepth = 0
-        var names: [String] = []
-        for position in (nameIndex + 1)..<open {
-            let token = visitorTokens[position]
-            if token == "(" { parameterDepth += 1 }
-            if token == ")" { parameterDepth -= 1 }
-            if parameterDepth == 1 && token == "_" && position + 2 < open &&
-                visitorTokens[position + 2] == ":" {
-                names.append(visitorTokens[position + 1])
-            }
-        }
-        guard parameterDepth == 0 else {
-            throw invalid("native.action.parts", "closed parameters for \(name)", "malformed parameter list")
-        }
-        parameters[id] = names
-        let wrapped = Array(visitorTokens[(open + 1)..<(close - 1)])
-        let catchHeader = ["}", "catch", "let", "failure", "as", "NativeMachineEvaluationError",
-                           "where", "failure", ".", "isModelEvaluationFailure", "{"]
-        let catchEnd = ["failures", ".", "append", "(", "failure", ")", "}"]
-        if wrapped == ["return"] {
-            infallibleParts.insert(id)
-            bodies[id] = wrapped
-            firstStatements[id] = syntaxTokens[open + 1].parent
-        } else {
-            guard wrapped.starts(with: ["do", "{"]), wrapped.suffix(catchEnd.count) == catchEnd,
-                  let catchIndex = wrapped.indices.last(where: { wrapped[$0...].starts(with: catchHeader) }),
-                  catchIndex > 2, catchIndex + catchHeader.count <= wrapped.count - catchEnd.count else {
-                throw invalid("native.action.failures.\(id)",
-                    "retain every reached model failure after its action part", "missing or changed failure collection")
-            }
-            bodies[id] = Array(wrapped[2..<catchIndex])
-            let recording = wrapped[(catchIndex + catchHeader.count)..<(wrapped.count - catchEnd.count)]
-            if !recording.isEmpty { failureRecordings[id] = Array(recording) }
-            firstStatements[id] = syntaxTokens[open + 3].parent
-        }
-        coveredPartTokens += close - index
-    }
-    func envelopeTokens(_ source: String) -> [String] {
-        let proof = Parser.parse(source: "func proof() {\n\(source)\n}")
-            .statements.first?.item.as(FunctionDeclSyntax.self)
-        return proof?.body?.statements.tokens(viewMode: .sourceAccurate).map(\.text) ?? []
-    }
-    let failureBinding: String
-    if case .guard_(let predicate) = action, predicate.booleanConstant == false {
-        failureBinding = "let"
-    } else {
-        failureBinding = "var"
-    }
-    let expectedPrefix = envelopeTokens("""
-    \(failureBinding) failures: [NativeMachineEvaluationError] = []
-    func emit(_ update: _Updates) throws {
-        do { try _emit(update) }
-        catch { throw _StopSuccessorTraversal(cause: error) }
-    }
-    """)
-    let expectedEntry = envelopeTokens("""
-    do { try _actionPart0(_Updates(), emit) }
-    catch let stop as _StopSuccessorTraversal {
-        if let cause = stop.cause { throw cause }
-        throw stop
-    }
-    return failures
-    """)
-    guard let bodyOpen = visitorTokens.firstIndex(of: "{"),
-          visitorTokens.last == "}",
-          let callback = visitor.signature.parameterClause.parameters.last,
-          callback.firstName.text == "_", callback.secondName?.text == "_emit",
-          callback.type.tokens(viewMode: .sourceAccurate).map(\.text)
-            == ["(", "_Updates", ")", "throws", "->", "Void"],
-          visitor.signature.returnClause?.type.tokens(viewMode: .sourceAccurate).map(\.text)
-            == ["[", "NativeMachineEvaluationError", "]"],
-          !expectedPrefix.isEmpty, !expectedEntry.isEmpty,
-          visitorTokens.dropFirst(bodyOpen + 1).starts(with: expectedPrefix),
-          visitorTokens.dropLast().suffix(expectedEntry.count) == expectedEntry,
-          coveredPartTokens + expectedPrefix.count + expectedEntry.count == visitorTokens.count - bodyOpen - 2 else {
-        throw invalid("native.action.entry", "checked failure collection, action parts and one root call",
-            "unrecognized tokens in the generated visitor")
+        return false
     }
 
-    var pending: [(id: Int, node: CompiledActionExpr)] = [(0, action)]
-    var expectedChildren: [Int: [Int]] = [:]
-    var alternatives: [Int] = []
-    var conjunctions: [Int] = []
-    var conditionals: [Int] = []
-    var conditionalPredicates: [Int: CompiledExpression] = [:]
-    var guards: [(id: Int, predicate: CompiledExpression)] = []
-    var definitions: [(id: Int, child: Int, binder: BinderID, value: CompiledExpression)] = []
-    var assignments: [Int: (variable: VariableID, value: CompiledExpression)] = [:]
-    var frames: [Int: VariableID] = [:]
-    var nextID = 1
-    var expectedWriteCount = 0
-    while let (id, node) = pending.popLast() {
-        switch node {
-        case .assign(let variable, let value):
-            expectedWriteCount += 1
-            expectedChildren[id] = []
-            assignments[id] = (variable, value)
-        case .unchanged(let variable):
-            expectedWriteCount += 1
-            expectedChildren[id] = []
-            frames[id] = variable
-        case .guard_(let predicate):
-            expectedChildren[id] = []
-            guards.append((id, predicate))
-        case .existsAction(_, _, let body):
-            expectedChildren[id] = [nextID]
-            pending.append((nextID, body))
-            nextID += 1
-        case .define(let binder, let value, let body):
-            expectedChildren[id] = [nextID]
-            definitions.append((id, nextID, binder, value))
-            pending.append((nextID, body))
-            nextID += 1
-        case .ifElse(let predicate, let yes, let no):
-            expectedChildren[id] = [nextID, nextID + 1]
-            conditionals.append(id)
-            conditionalPredicates[id] = predicate
-            pending.append((nextID, yes))
-            pending.append((nextID + 1, no))
-            nextID += 2
-        case .and(let lhs, let rhs):
-            expectedChildren[id] = [nextID + 1, nextID]
-            conjunctions.append(id)
-            pending.append((nextID, rhs))
-            pending.append((nextID + 1, lhs))
-            nextID += 2
-        case .or(let lhs, let rhs):
-            expectedChildren[id] = [nextID, nextID + 1]
-            alternatives.append(id)
-            pending.append((nextID, rhs))
-            pending.append((nextID + 1, lhs))
-            nextID += 2
+    func verifyControlUpdate(_ source: String, path: String) throws {
+        let expression = Parser.parse(source: source).statements.first?.item.as(TupleExprSyntax.self)
+        let call = expression?.elements.first?.expression.as(TryExprSyntax.self)?.expression.as(FunctionCallExprSyntax.self)
+        let statements = call?.calledExpression.as(ClosureExprSyntax.self)?.statements.map {
+            $0.tokens(viewMode: .sourceAccurate).map(\.text)
+        } ?? []
+        let operands = ["_replacementValue", "_originalValue", "_updatedKey"]
+        guard statements.count == 4,
+              zip(statements, operands).allSatisfy({ $0.starts(with: ["let", $1, "="]) }),
+              statements.last == ["return", "SwiftTLA", ".", "_NativeMachineOperations", ".", "functionUpdatedIfChanged", "(", "_originalValue", ",", "at", ":", "_updatedKey", ",", "to", ":", "_replacementValue", ")"] else {
+            throw invalid(path, "ordered operands and a control-location update", source)
         }
     }
-    guard bodies.count == expectedChildren.count else {
-        throw invalid("native.action.parts", "one generated function per compiled action node",
-            "found \(bodies.count) functions for \(expectedChildren.count) nodes")
-    }
-    guard infallibleParts == Set(guards.filter { $0.predicate.booleanConstant == false }.map(\.id)) else {
-        throw invalid("native.action.failures", "only constant-false guards omit failure collection",
-            "the unwrapped parts differ from the infallible compiled guards")
-    }
-    for (id, children) in expectedChildren {
-        guard let tokens = bodies[id] else {
-            throw invalid("native.action.part.\(id)", "a generated function for the compiled node", "missing")
-        }
-        let calls = tokens.enumerated().compactMap { index, token -> Int? in
-            guard index + 1 < tokens.count, tokens[index + 1] == "(",
-                  token.hasPrefix("_actionPart") else { return nil }
-            return Int(token.dropFirst("_actionPart".count))
-        }
-        guard calls == children else {
-            throw invalid("native.action.part.\(id)", "ordered child calls \(children)", "child calls \(calls)")
-        }
-    }
+
     func stringComparisonSource(_ expression: CompiledExpression, parameters: [String]) -> String? {
         guard expression.resultType == .bool, expression.children.count == 2,
               expression.children.allSatisfy({ $0.resultType == .string }) else { return nil }
@@ -4055,23 +3917,245 @@ func verifyGeneratedActionWriteOutput(
         return "token \(index): expected \(expectedToken), actual \(actualToken) " +
             "(expected \(expected.count) tokens, actual \(actual.count))"
     }
+}
+
+func verifyGeneratedActionWriteOutput(
+    _ declaration: DeclSyntax?, action: CompiledActionExpr, program: CompiledProgram,
+    stateFields: [VariableID: String],
+    parts: [(id: Int, slot: String, value: String)],
+    conditions: [(id: Int, value: String)] = [], requireScalarLeaves: Bool = false,
+    externalBindings: [CompiledActionBinding] = [],
+    integerRepresentation: ((CompiledValueType) -> NativeIntegerRepresentation?)? = nil
+) throws {
+    guard let visitor = declaration?.as(FunctionDeclSyntax.self),
+          visitor.body != nil else {
+        throw CompilationDiagnostic(
+            code: .unsupportedGeneratedValueShape, stage: .validation,
+            path: "native.action.write", expected: "a generated update visitor",
+            actual: "missing update visitor", nextSafeAction: "Report this native code generation failure."
+        )
+    }
+    let operands = try ActionOperandCheck(visitor: visitor, program: program, stateFields: stateFields,
+        externalBindings: externalBindings, integerRepresentation: integerRepresentation)
+    let syntaxTokens = Array(visitor.tokens(viewMode: .sourceAccurate))
+    let visitorTokens = syntaxTokens.map(\.text)
+    var tokenDepths: [Int] = []
+    tokenDepths.reserveCapacity(visitorTokens.count)
+    var depth = 0
+    for token in visitorTokens {
+        tokenDepths.append(depth)
+        if token == "{" { depth += 1 }
+        if token == "}" { depth -= 1 }
+    }
+    let observedAction = program.layout.actions.first {
+        visitor.name.text == "_visitUpdates\($0.id.ordinal)"
+    }
+    let observesAlternatives = observedAction.map { program[$0.id].bindings.isEmpty } == true
+    let projectedSpine = observesAlternatives ? program.enums.projectedAssignmentBinders(in: action) : nil
+    let counter = program.layout.variables.first { $0.declaration.origin == .programCounter }?.id
+    let alternativeRegions = observesAlternatives
+        ? action.orderedAlternativeFailureRegions(afterControlGuardOf: counter) : []
+    var bodies: [Int: [String]] = [:]
+    var failureRecordings: [Int: [String]] = [:]
+    var firstStatements: [Int: Syntax] = [:]
+    var infallibleParts: Set<Int> = []
+    var parameters: [Int: [String]] = [:]
+    var coveredPartTokens = 0
+    for index in visitorTokens.indices where visitorTokens[index] == "func" && tokenDepths[index] == 1 {
+        let nameIndex = index + 1
+        guard nameIndex < visitorTokens.count else { continue }
+        let name = visitorTokens[nameIndex]
+        guard name.hasPrefix("_actionPart") else { continue }
+        guard nameIndex + 1 < visitorTokens.count,
+              let id = Int(name.dropFirst("_actionPart".count)), bodies[id] == nil,
+              let open = visitorTokens[(nameIndex + 1)...].firstIndex(of: "{") else {
+            throw operands.invalid("native.action.parts", "one unique local function per action node", name)
+        }
+        var depth = 1
+        var close = open + 1
+        while close < visitorTokens.count && depth > 0 {
+            if visitorTokens[close] == "{" { depth += 1 }
+            if visitorTokens[close] == "}" { depth -= 1 }
+            close += 1
+        }
+        guard depth == 0 else {
+            throw operands.invalid("native.action.parts", "a closed body for \(name)", "missing closing brace")
+        }
+        guard visitorTokens[nameIndex + 1] == "(" else {
+            throw operands.invalid("native.action.parts", "parameters for \(name)", "missing parameter list")
+        }
+        var parameterDepth = 0
+        var names: [String] = []
+        for position in (nameIndex + 1)..<open {
+            let token = visitorTokens[position]
+            if token == "(" { parameterDepth += 1 }
+            if token == ")" { parameterDepth -= 1 }
+            if parameterDepth == 1 && token == "_" && position + 2 < open &&
+                visitorTokens[position + 2] == ":" {
+                names.append(visitorTokens[position + 1])
+            }
+        }
+        guard parameterDepth == 0 else {
+            throw operands.invalid("native.action.parts", "closed parameters for \(name)", "malformed parameter list")
+        }
+        parameters[id] = names
+        let wrapped = Array(visitorTokens[(open + 1)..<(close - 1)])
+        let catchHeader = ["}", "catch", "let", "failure", "as", "NativeMachineEvaluationError",
+                           "where", "failure", ".", "isModelEvaluationFailure", "{"]
+        let catchEnd = ["failures", ".", "append", "(", "failure", ")", "}"]
+        if wrapped == ["return"] {
+            infallibleParts.insert(id)
+            bodies[id] = wrapped
+            firstStatements[id] = syntaxTokens[open + 1].parent
+        } else {
+            guard wrapped.starts(with: ["do", "{"]), wrapped.suffix(catchEnd.count) == catchEnd,
+                  let catchIndex = wrapped.indices.last(where: { wrapped[$0...].starts(with: catchHeader) }),
+                  catchIndex > 2, catchIndex + catchHeader.count <= wrapped.count - catchEnd.count else {
+                throw operands.invalid("native.action.failures.\(id)",
+                    "retain every reached model failure after its action part", "missing or changed failure collection")
+            }
+            bodies[id] = Array(wrapped[2..<catchIndex])
+            let recording = wrapped[(catchIndex + catchHeader.count)..<(wrapped.count - catchEnd.count)]
+            if !recording.isEmpty { failureRecordings[id] = Array(recording) }
+            firstStatements[id] = syntaxTokens[open + 3].parent
+        }
+        coveredPartTokens += close - index
+    }
+    func envelopeTokens(_ source: String) -> [String] {
+        let proof = Parser.parse(source: "func proof() {\n\(source)\n}")
+            .statements.first?.item.as(FunctionDeclSyntax.self)
+        return proof?.body?.statements.tokens(viewMode: .sourceAccurate).map(\.text) ?? []
+    }
+    let failureBinding: String
+    if case .guard_(let predicate) = action, predicate.booleanConstant == false {
+        failureBinding = "let"
+    } else {
+        failureBinding = "var"
+    }
+    let expectedPrefix = envelopeTokens("""
+    \(failureBinding) failures: [NativeMachineEvaluationError] = []
+    func emit(_ update: _Updates) throws {
+        do { try _emit(update) }
+        catch { throw _StopSuccessorTraversal(cause: error) }
+    }
+    """)
+    let expectedEntry = envelopeTokens("""
+    do { try _actionPart0(_Updates(), emit) }
+    catch let stop as _StopSuccessorTraversal {
+        if let cause = stop.cause { throw cause }
+        throw stop
+    }
+    return failures
+    """)
+    guard let bodyOpen = visitorTokens.firstIndex(of: "{"),
+          visitorTokens.last == "}",
+          let callback = visitor.signature.parameterClause.parameters.last,
+          callback.firstName.text == "_", callback.secondName?.text == "_emit",
+          callback.type.tokens(viewMode: .sourceAccurate).map(\.text)
+            == ["(", "_Updates", ")", "throws", "->", "Void"],
+          visitor.signature.returnClause?.type.tokens(viewMode: .sourceAccurate).map(\.text)
+            == ["[", "NativeMachineEvaluationError", "]"],
+          !expectedPrefix.isEmpty, !expectedEntry.isEmpty,
+          visitorTokens.dropFirst(bodyOpen + 1).starts(with: expectedPrefix),
+          visitorTokens.dropLast().suffix(expectedEntry.count) == expectedEntry,
+          coveredPartTokens + expectedPrefix.count + expectedEntry.count == visitorTokens.count - bodyOpen - 2 else {
+        throw operands.invalid("native.action.entry", "checked failure collection, action parts and one root call",
+            "unrecognized tokens in the generated visitor")
+    }
+
+    var pending: [(id: Int, node: CompiledActionExpr)] = [(0, action)]
+    var expectedChildren: [Int: [Int]] = [:]
+    var alternatives: [Int] = []
+    var conjunctions: [Int] = []
+    var conditionals: [Int] = []
+    var conditionalPredicates: [Int: CompiledExpression] = [:]
+    var guards: [(id: Int, predicate: CompiledExpression)] = []
+    var definitions: [(id: Int, child: Int, binder: BinderID, value: CompiledExpression)] = []
+    var assignments: [Int: (variable: VariableID, value: CompiledExpression)] = [:]
+    var frames: [Int: VariableID] = [:]
+    var nextID = 1
+    var expectedWriteCount = 0
+    while let (id, node) = pending.popLast() {
+        switch node {
+        case .assign(let variable, let value):
+            expectedWriteCount += 1
+            expectedChildren[id] = []
+            assignments[id] = (variable, value)
+        case .unchanged(let variable):
+            expectedWriteCount += 1
+            expectedChildren[id] = []
+            frames[id] = variable
+        case .guard_(let predicate):
+            expectedChildren[id] = []
+            guards.append((id, predicate))
+        case .existsAction(_, _, let body):
+            expectedChildren[id] = [nextID]
+            pending.append((nextID, body))
+            nextID += 1
+        case .define(let binder, let value, let body):
+            expectedChildren[id] = [nextID]
+            definitions.append((id, nextID, binder, value))
+            pending.append((nextID, body))
+            nextID += 1
+        case .ifElse(let predicate, let yes, let no):
+            expectedChildren[id] = [nextID, nextID + 1]
+            conditionals.append(id)
+            conditionalPredicates[id] = predicate
+            pending.append((nextID, yes))
+            pending.append((nextID + 1, no))
+            nextID += 2
+        case .and(let lhs, let rhs):
+            expectedChildren[id] = [nextID + 1, nextID]
+            conjunctions.append(id)
+            pending.append((nextID, rhs))
+            pending.append((nextID + 1, lhs))
+            nextID += 2
+        case .or(let lhs, let rhs):
+            expectedChildren[id] = [nextID, nextID + 1]
+            alternatives.append(id)
+            pending.append((nextID, rhs))
+            pending.append((nextID + 1, lhs))
+            nextID += 2
+        }
+    }
+    guard bodies.count == expectedChildren.count else {
+        throw operands.invalid("native.action.parts", "one generated function per compiled action node",
+            "found \(bodies.count) functions for \(expectedChildren.count) nodes")
+    }
+    guard infallibleParts == Set(guards.filter { $0.predicate.booleanConstant == false }.map(\.id)) else {
+        throw operands.invalid("native.action.failures", "only constant-false guards omit failure collection",
+            "the unwrapped parts differ from the infallible compiled guards")
+    }
+    for (id, children) in expectedChildren {
+        guard let tokens = bodies[id] else {
+            throw operands.invalid("native.action.part.\(id)", "a generated function for the compiled node", "missing")
+        }
+        let calls = tokens.enumerated().compactMap { index, token -> Int? in
+            guard index + 1 < tokens.count, tokens[index + 1] == "(",
+                  token.hasPrefix("_actionPart") else { return nil }
+            return Int(token.dropFirst("_actionPart".count))
+        }
+        guard calls == children else {
+            throw operands.invalid("native.action.part.\(id)", "ordered child calls \(children)", "child calls \(calls)")
+        }
+    }
     func requireParsedIntegerScalar(
         _ value: CompiledExpression, id: Int, parameters: [String], at path: String
     ) throws {
         guard value.resultType == .int,
-              directScalarTokens(value, parameters: parameters) != nil ||
-                arithmeticIntTokens(value, parameters: parameters) != nil else { return }
+              operands.directScalarTokens(value, parameters: parameters) != nil ||
+                operands.arithmeticIntTokens(value, parameters: parameters) != nil else { return }
         guard let statement = firstStatements[id],
               statement.is(VariableDeclSyntax.self) || statement.is(IfExprSyntax.self),
               !statement.hasError else {
-            throw invalid(path, "a parsed scalar statement without syntax recovery",
+            throw operands.invalid(path, "a parsed scalar statement without syntax recovery",
                 firstStatements[id].map { "statement \($0.kind), parser errors \($0.hasError)" }
                     ?? "missing scalar statement")
         }
     }
     for guardNode in guards {
         guard var tokens = bodies[guardNode.id], let bindings = parameters[guardNode.id] else {
-            throw invalid("native.action.guard.\(guardNode.id)",
+            throw operands.invalid("native.action.guard.\(guardNode.id)",
                 "a generated guard with its compiled bindings", "missing guard body or bindings")
         }
         let expected: [String]?
@@ -4079,17 +4163,17 @@ func verifyGeneratedActionWriteOutput(
         if let offset = guardNode.predicate.authoredArmOffset, guardNode.predicate.booleanConstant != false {
             let suffix = ["try", "emit", "(", "updates", ".", "entering", "(", String(offset), ")", ")"]
             guard tokens.suffix(suffix.count).elementsEqual(suffix) else {
-                throw invalid("native.action.guard.origin", "the producing guard's authored arm", "missing or changed arm")
+                throw operands.invalid("native.action.guard.origin", "the producing guard's authored arm", "missing or changed arm")
             }
             tokens.replaceSubrange((tokens.count - suffix.count)..., with: ["try", "emit", "(", "updates", ")"])
         }
         var actualGuard = tokens
         if let constant = guardNode.predicate.booleanConstant {
             expected = constant ? ["try", "emit", "(", "updates", ")"] : ["return"]
-        } else if let predicate = scalarPredicateTokens(guardNode.predicate, parameters: bindings) {
+        } else if let predicate = operands.scalarPredicateTokens(guardNode.predicate, parameters: bindings) {
             expected = ["guard"] + predicate + ["else", "{", "return", "}",
                 "try", "emit", "(", "updates", ")"]
-        } else if let tree = checkedBooleanTree(guardNode.predicate,
+        } else if let tree = operands.checkedBooleanTree(guardNode.predicate,
             parameters: bindings, actual: tokens) {
             let declaration = Parser.parse(source: """
             func proof() {
@@ -4099,54 +4183,54 @@ func verifyGeneratedActionWriteOutput(
             """).statements.first?.item.as(FunctionDeclSyntax.self)
             expected = declaration?.body?.statements.tokens(viewMode: .sourceAccurate).map(\.text)
             actualGuard = tree.actual
-        } else if booleanPredicateNodes(guardNode.predicate) != nil {
-            throw invalid("native.action.guard.\(guardNode.id)",
+        } else if operands.booleanPredicateNodes(guardNode.predicate) != nil {
+            throw operands.invalid("native.action.guard.\(guardNode.id)",
                 "a complete generated Boolean branch tree", "unreadable predicate functions")
         } else {
             // shortcut: opaque predicate values need an independent output link; retain the guard gate meanwhile.
             let suffix = ["else", "{", "return", "}", "try", "emit", "(", "updates", ")"]
             guard tokens.first == "guard", tokens.count > suffix.count + 1,
                   Array(tokens.suffix(suffix.count)) == suffix else {
-                throw invalid("native.action.guard.\(guardNode.id)",
+                throw operands.invalid("native.action.guard.\(guardNode.id)",
                     "one predicate gating exactly one unchanged update emission", "guard body \(tokens)")
             }
             expected = nil
         }
-        if let expected, canonicalPredicateNames(actualGuard) != canonicalPredicateNames(expected) {
-            throw invalid("native.action.guard.\(guardNode.id)",
+        if let expected, operands.canonicalPredicateNames(actualGuard) != operands.canonicalPredicateNames(expected) {
+            throw operands.invalid("native.action.guard.\(guardNode.id)",
                 "the compiled predicate gates exactly one unchanged update emission", "guard body \(tokens)")
         }
     }
     for (id, child, binding, value) in definitions {
         guard let tokens = bodies[id], tokens.count >= 3,
               tokens[0] == "let", tokens[2] == "=", tokens[1].hasPrefix("_") else {
-            throw invalid("native.action.binding.\(id)",
+            throw operands.invalid("native.action.binding.\(id)",
                 "a captured value before its child call", "missing or malformed binding")
         }
         let name = tokens[1]
         guard let sourceName = program.binderNames[binding], name == "_\(sourceName)_\(binding.ordinal)" else {
-            throw invalid("native.action.binding.\(id)",
+            throw operands.invalid("native.action.binding.\(id)",
                 "the declaration for compiled binder \(binding.ordinal)", name)
         }
         guard let parent = parameters[id], let childParameters = parameters[child],
               parent.suffix(2) == ["updates", "emit"] else {
-            throw invalid("native.action.binding.\(id)",
+            throw operands.invalid("native.action.binding.\(id)",
                 "current bindings, updates, and emitter parameters", "unexpected parameter list")
         }
         let preceding = Array(parent.dropLast(2))
         var projectedPreceding: [String]?
         if value.operation == .add, let projectedSpine {
             guard projectedSpine.indices.contains(preceding.count), projectedSpine[preceding.count] == binding else {
-                throw invalid("native.action.failures.\(id)", "the complete prior assignment prefix", "unexpected site")
+                throw operands.invalid("native.action.failures.\(id)", "the complete prior assignment prefix", "unexpected site")
             }
             projectedPreceding = try zip(projectedSpine, preceding).map { prior, local in
                 guard let name = program.binderNames[prior], local == "_\(name)_\(prior.ordinal)",
                       let type = program.bindingTypes[prior] else {
-                    throw invalid("native.action.failures.\(id)", "the preceding declaration in order", local)
+                    throw operands.invalid("native.action.failures.\(id)", "the preceding declaration in order", local)
                 }
                 if type == .int { return local }
                 guard let representation = integerRepresentation?(type) else {
-                    throw invalid("native.action.failures.\(id)", "a declared integer representation", local)
+                    throw operands.invalid("native.action.failures.\(id)", "a declared integer representation", local)
                 }
                 return representation.projectedValue(local)
             }
@@ -4159,14 +4243,14 @@ func verifyGeneratedActionWriteOutput(
             let expected = Parser.parse(source: recording).tokens(viewMode: .sourceAccurate)
                 .filter { $0.tokenKind != .endOfFile }.map(\.text)
             guard failureRecordings.removeValue(forKey: id) == expected else {
-                throw invalid("native.action.failures.\(id)",
+                throw operands.invalid("native.action.failures.\(id)",
                     "record this checked operation and its preceding lexical captures",
                     "missing or changed assignment failure observation")
             }
         }
         let arguments = preceding + [name, "updates", "emit"]
         guard childParameters == arguments else {
-            throw invalid("native.action.binding.\(id)",
+            throw operands.invalid("native.action.binding.\(id)",
                 "the child receives every inherited binding and the captured value", "incorrect child parameters")
         }
         var expectedCall = ["try", "_actionPart\(child)", "("]
@@ -4176,43 +4260,49 @@ func verifyGeneratedActionWriteOutput(
         }
         expectedCall.append(")")
         guard tokens.suffix(expectedCall.count) == expectedCall else {
-            throw invalid("native.action.binding.\(id)",
+            throw operands.invalid("native.action.binding.\(id)",
                 "the child receives inherited and captured values unchanged", "generated child arguments differ")
         }
         let initializer = Array(tokens[3..<(tokens.count - expectedCall.count)])
         try requireParsedIntegerScalar(value, id: id, parameters: parent,
             at: "native.action.binding.\(id)")
-        if try !verifyProjectedInitializer(value, parameters: parent,
+        if try !operands.verifyProjectedInitializer(value, parameters: parent,
             actual: initializer, at: "native.action.binding.\(id)") {
-            let checkedInitializer = checkedValueTokens(value, parameters: parent, actual: initializer)
-            if checkedInitializer == nil, requireScalarLeaves || booleanPredicateNodes(value) != nil {
-                throw invalid("native.action.binding.\(id)",
+            let checkedInitializer = operands.checkedValueTokens(value, parameters: parent, actual: initializer)
+            if checkedInitializer == nil, requireScalarLeaves || operands.booleanPredicateNodes(value) != nil {
+                throw operands.invalid("native.action.binding.\(id)",
                     "a complete generated scalar value or Boolean branch tree", "unreadable value expression")
             }
             if let checkedInitializer,
-               canonicalPredicateNames(checkedInitializer.actual) !=
-                    canonicalPredicateNames(checkedInitializer.expected) {
-                throw invalid("native.action.binding.\(id)",
+               operands.canonicalPredicateNames(checkedInitializer.actual) !=
+                    operands.canonicalPredicateNames(checkedInitializer.expected) {
+                throw operands.invalid("native.action.binding.\(id)",
                     "the captured value reads its compiled source",
-                    firstTokenDifference(canonicalPredicateNames(checkedInitializer.actual),
-                        canonicalPredicateNames(checkedInitializer.expected)))
+                    operands.firstTokenDifference(operands.canonicalPredicateNames(checkedInitializer.actual),
+                        operands.canonicalPredicateNames(checkedInitializer.expected)))
             }
         }
     }
     guard failureRecordings.isEmpty else {
-        throw invalid("native.action.failures", "assignment observations only at checked additions",
+        throw operands.invalid("native.action.failures", "assignment observations only at checked additions",
             "unexpected assignment observation")
     }
     let captureFreeLeaves = Set(frames.keys).union(guards.compactMap { $0.predicate.booleanConstant == nil ? nil : $0.id })
     for id in conjunctions {
         guard let children = expectedChildren[id], children.count == 2,
               let parent = parameters[id], parent.suffix(2) == ["updates", "emit"] else {
-            throw invalid("native.action.conjunction.\(id)", "two update continuations", "invalid parent")
+            throw operands.invalid("native.action.conjunction.\(id)", "two update continuations", "invalid parent")
         }
         let prefixes = try children.map { child in
-            let expected = captureFreeLeaves.contains(child) ? ["updates", "emit"] : parent
+            let expected: [String]
+            if let value = assignments[child]?.value, value.children.isEmpty,
+               case .boundValue(let read) = value.operation, let name = program.binderNames[read] {
+                expected = parent.dropLast(2).filter { $0 == "_\(name)_\(read.ordinal)" } + ["updates", "emit"]
+            } else {
+                expected = captureFreeLeaves.contains(child) ? ["updates", "emit"] : parent
+            }
             guard parameters[child] == expected else {
-                throw invalid("native.action.conjunction.\(id)", "bindings used by child \(child)", "invalid child parameters")
+                throw operands.invalid("native.action.conjunction.\(id)", "bindings used by child \(child)", "invalid child parameters")
             }
             return expected.dropLast(2).map { $0 + ", " }.joined()
         }
@@ -4225,7 +4315,7 @@ func verifyGeneratedActionWriteOutput(
         """).statements.first?.item.as(FunctionDeclSyntax.self)
         let expectedBody = expected?.body?.statements.tokens(viewMode: .sourceAccurate).map(\.text) ?? []
         guard expected != nil, bodies[id] == expectedBody else {
-            throw invalid("native.action.conjunction.\(id)",
+            throw operands.invalid("native.action.conjunction.\(id)",
                 "pass every first-child update to the second child before emitting it",
                 "generated conjunction differs from the checked rule")
         }
@@ -4252,7 +4342,7 @@ func verifyGeneratedActionWriteOutput(
               let right = call(at: positions[0]), let left = call(at: positions[1]),
               Array(right.dropFirst(2)) == Array(left.dropFirst(2)),
               Array(right.suffix(4)) == ["updates", ",", "branchEmit", ")"] else {
-            throw invalid("native.action.alternative.\(id)",
+            throw operands.invalid("native.action.alternative.\(id)",
                 "both branches receive the same bindings, updates, and branch emitter", "invalid child calls")
         }
         let expected = ["try", "SwiftTLA", ".", "_NativeMachineOperations", ".", "visitAlternatives", "(",
@@ -4260,7 +4350,7 @@ func verifyGeneratedActionWriteOutput(
                         "second", ",", "branchEmit", "in", "if", "second", "{"] + right +
             ["}", "else", "{"] + left + ["}", "}"]
         guard tokens == expected else {
-            throw invalid("native.action.alternative.\(id)",
+            throw operands.invalid("native.action.alternative.\(id)",
                 "the shared ordered alternative visitor with both compiled branches",
                 "generated alternative body differs from the checked rule")
         }
@@ -4268,7 +4358,7 @@ func verifyGeneratedActionWriteOutput(
     guard conditions.count == conditionals.count,
           Set(conditions.map(\.id)).count == conditions.count,
           Set(conditions.map(\.id)) == Set(conditionals) else {
-        throw invalid("native.action.condition", "one condition per compiled conditional",
+        throw operands.invalid("native.action.condition", "one condition per compiled conditional",
             "found \(conditions.count) conditions for \(conditionals.count) conditional nodes")
     }
     for condition in conditions {
@@ -4291,7 +4381,7 @@ func verifyGeneratedActionWriteOutput(
               yes[1] == "_actionPart\(children[0])", no[1] == "_actionPart\(children[1])",
               Array(yes.dropFirst(2)) == Array(no.dropFirst(2)),
               Array(yes.suffix(4)) == ["updates", ",", "emit", ")"] else {
-            throw invalid("native.action.conditional.\(id)",
+            throw operands.invalid("native.action.conditional.\(id)",
                 "both selected branches receive the same bindings, updates, and emitter",
                 "invalid conditional child calls")
         }
@@ -4299,13 +4389,13 @@ func verifyGeneratedActionWriteOutput(
         let bindings = parameters[id]!
         let checkedPredicate: String
         var actualConditional = tokens
-        if let scalar = scalarPredicateTokens(predicate, parameters: bindings) {
+        if let scalar = operands.scalarPredicateTokens(predicate, parameters: bindings) {
             checkedPredicate = scalar.joined(separator: " ")
-        } else if let tree = checkedBooleanTree(predicate, parameters: bindings, actual: tokens) {
+        } else if let tree = operands.checkedBooleanTree(predicate, parameters: bindings, actual: tokens) {
             checkedPredicate = tree.source
             actualConditional = tree.actual
-        } else if booleanPredicateNodes(predicate) != nil {
-            throw invalid("native.action.conditional.\(id)",
+        } else if operands.booleanPredicateNodes(predicate) != nil {
+            throw operands.invalid("native.action.conditional.\(id)",
                 "a complete generated Boolean branch tree", "unreadable predicate functions")
         } else {
             checkedPredicate = condition.value
@@ -4318,8 +4408,8 @@ func verifyGeneratedActionWriteOutput(
         }
         """).statements.first?.item.as(FunctionDeclSyntax.self)
         let expectedBody = expected?.body?.statements.tokens(viewMode: .sourceAccurate).map(\.text) ?? []
-        guard canonicalPredicateNames(actualConditional) == canonicalPredicateNames(expectedBody) else {
-            throw invalid("native.action.conditional.\(id)",
+        guard operands.canonicalPredicateNames(actualConditional) == operands.canonicalPredicateNames(expectedBody) else {
+            throw operands.invalid("native.action.conditional.\(id)",
                 "the compiled condition selects exactly its corresponding child",
                 "generated conditional body differs from the checked rule")
         }
@@ -4335,9 +4425,9 @@ func verifyGeneratedActionWriteOutput(
     }
     for part in parts {
         if let variable = frames[part.id] {
-            guard let slot = slotName(variable), part.slot == slot,
+            guard let slot = operands.slotName(variable), part.slot == slot,
                   part.value == (stateFields[variable].map { "state.state.\($0)" } ?? "state.\(slot)") else {
-                throw invalid("native.action.write.\(part.id)",
+                throw operands.invalid("native.action.write.\(part.id)",
                     "the compiled frame variable and its prior-state value",
                     "a different generated frame write")
             }
@@ -4362,35 +4452,20 @@ func verifyGeneratedActionWriteOutput(
             )
         }
         if let assignment = assignments[part.id], let bindings = parameters[part.id] {
-            guard part.slot == slotName(assignment.variable) else {
-                throw invalid("native.action.write.\(part.id)",
+            guard part.slot == operands.slotName(assignment.variable) else {
+                throw operands.invalid("native.action.write.\(part.id)",
                     "the compiled assignment target", "a different generated state slot")
             }
             if assignment.value.operation == .except,
                assignment.value.resultType == .dictionary(.string, .controlLocation) {
-                let expression = Parser.parse(source: part.value).statements.first?.item.as(TupleExprSyntax.self)
-                let call = expression?.elements.first?.expression.as(TryExprSyntax.self)?.expression.as(FunctionCallExprSyntax.self)
-                let statements = call?.calledExpression.as(ClosureExprSyntax.self)?.statements.map {
-                    $0.tokens(viewMode: .sourceAccurate).map(\.text)
-                } ?? []
-                let operands = ["_replacementValue", "_originalValue", "_updatedKey"]
-                guard statements.count == 4,
-                      zip(statements, operands).allSatisfy({ $0.starts(with: ["let", $1, "="]) }),
-                      statements.last == envelopeTokens("return SwiftTLA._NativeMachineOperations.functionUpdatedIfChanged(_originalValue, at: _updatedKey, to: _replacementValue)") else {
-                    throw invalid("native.action.write.\(part.id)", "ordered operands and a control-location update", name)
-                }
+                try operands.verifyControlUpdate(part.value, path: "native.action.write.\(part.id)")
             }
             try requireParsedIntegerScalar(assignment.value, id: part.id, parameters: bindings,
                 at: "native.action.write.\(part.id)")
-            let checkedValue = checkedValueTokens(assignment.value, parameters: bindings, actual: actualBody)
-            let controlLiteral: Bool = if case .controlLocation = assignment.value.operation { true } else { false }
-            let scalarSetLiteral: Bool = if case .value(.set) = assignment.value.operation,
-                case .set(let element) = assignment.value.resultType {
-                element == .int || element == .bool
-            } else { false }
-            if checkedValue == nil, requireScalarLeaves || controlLiteral ||
-                scalarSetLiteral || booleanPredicateNodes(assignment.value) != nil {
-                throw invalid("native.action.write.\(part.id)",
+            let checkedValue = operands.checkedValueTokens(assignment.value, parameters: bindings, actual: actualBody)
+            if checkedValue == nil, requireScalarLeaves || operands.requiresLiteralCheck(assignment.value)
+                || operands.booleanPredicateNodes(assignment.value) != nil {
+                throw operands.invalid("native.action.write.\(part.id)",
                     "a complete generated scalar value or Boolean branch tree", "unreadable value expression")
             }
             guard let checkedValue else { continue }
@@ -4401,8 +4476,8 @@ func verifyGeneratedActionWriteOutput(
             """).statements.first?.item.as(FunctionDeclSyntax.self)
             let compiledBody = compiled?.body?.statements.tokens(viewMode: .sourceAccurate).map(\.text) ?? []
             guard compiled != nil,
-                  canonicalPredicateNames(checkedValue.actual) == canonicalPredicateNames(compiledBody) else {
-                throw invalid("native.action.write.\(part.id)",
+                  operands.canonicalPredicateNames(checkedValue.actual) == operands.canonicalPredicateNames(compiledBody) else {
+                throw operands.invalid("native.action.write.\(part.id)",
                     "the assigned value evaluates its compiled scalar expression",
                     "\(name): \(actualBody.prefix(40))")
             }

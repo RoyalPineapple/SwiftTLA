@@ -5,7 +5,7 @@ import SwiftParser
 import SwiftBasicFormat
 
 package func requestedTLAName(_ call: FunctionCallExprSyntax, declaration: String) throws(SourceParseDiagnostic) -> String? {
-    let arguments = call.arguments.filter { $0.label?.text == "tlaName" }
+    let arguments: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "tlaName" }
     guard let argument = arguments.first else { return nil }
     guard arguments.count == 1, let name = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
         throw .init(message: "Declaration '\(declaration)' requires one literal tlaName; received \(argument.expression.trimmedDescription).", source: argument)
@@ -501,7 +501,7 @@ extension ParserSession {
     }
 
     func declarationDisplayLabel(_ call: FunctionCallExprSyntax, kind: String) throws(SourceParseDiagnostic) -> String? {
-        let labels = call.arguments.filter { $0.label?.text == "label" }
+        let labels: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "label" }
         guard labels.count <= 1 else {
             throw .init(message: "A \(kind) label requires one nonempty string literal without interpolation.", source: call)
         }
@@ -1290,7 +1290,7 @@ extension ParserSession {
             return reference
         }
         if let first = call.arguments.first(where: { $0.label?.text == "independently" }) {
-            let arguments = call.arguments.filter { $0.label?.text != "_name" }
+            let arguments: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text != "_name" }
             guard arguments.count == 2, let last = arguments.last, last.label == nil,
                   let a = setParameter(first.expression), let b = setParameter(last.expression) else {
                 components.diagnostics.append(.init(message: "Independent symmetry requires two typed set parameters.", source: call))
@@ -1298,7 +1298,7 @@ extension ParserSession {
             }
             return .init(bindingName, domain: .independentParameters(a, b))
         }
-        guard call.arguments.filter({ $0.label == nil }).count == 1,
+        guard call.arguments.lazy.filter({ $0.label == nil }).count == 1,
               let valuesSyntax = call.arguments.first(where: { $0.label == nil })?.expression
         else {
             components.diagnostics.append(.init(
@@ -1327,7 +1327,7 @@ extension ParserSession {
         named bindingName: String? = nil,
         into components: inout TLASpec
     ) {
-        let labels = call.arguments.filter { $0.label?.text == "label" }
+        let labels: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "label" }
         let label = labels.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
         guard labels.isEmpty || (labels.count == 1 && label?.isEmpty == false) else {
             components.diagnostics.append(.init(message: "A property label requires one nonempty string literal without interpolation.", source: call))

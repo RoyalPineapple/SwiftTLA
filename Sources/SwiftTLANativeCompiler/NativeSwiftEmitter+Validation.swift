@@ -354,7 +354,7 @@ func verifyOrderedIntValidationOutput(_ declarations: [DeclSyntax], model: Macro
         guard let constructor = element.expression.as(FunctionCallExprSyntax.self),
               constructor.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "ValidationScenario"
         else { throw selectionMismatch() }
-        let interactionSelections = constructor.arguments.filter { $0.label?.text == "interactions" }
+        let interactionSelections: [LabeledExprSyntax] = constructor.arguments.filter { $0.label?.text == "interactions" }
         if model.hasPublicActionDeclarations {
             let names = scenario.publicActionNames.map(String.init(reflecting:)).joined(separator: ", ")
             let expected = scenario.publicActionNames.isEmpty ? "[]" :
@@ -363,7 +363,7 @@ func verifyOrderedIntValidationOutput(_ declarations: [DeclSyntax], model: Macro
             guard interactionSelections.count == 1, let value = interactionSelections.first?.expression,
                   value.tokens(viewMode: .sourceAccurate).map(\.text) == expectedTokens else { throw selectionMismatch() }
         } else if !interactionSelections.isEmpty { throw selectionMismatch() }
-        let selections = constructor.arguments.filter { $0.label?.text == "checking" }
+        let selections: [LabeledExprSyntax] = constructor.arguments.filter { $0.label?.text == "checking" }
         guard selections.count == 1,
               let call = selections.first?.expression.as(FunctionCallExprSyntax.self),
               call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "ModelChecks",

@@ -727,6 +727,12 @@ struct NativeCodeGenerationTests {
         let second = try #require(proof.split(separator: "\n").first { $0.hasPrefix("NativeVisitor2ProjectedReads ==") })
         #expect(first.contains("operand |-> <<\"capture\", 1>>"))
         #expect(second.contains("operand |-> <<\"state\", \"number\">>"))
+        let rank = try #require(native.range(of: "private static func _nativeValueRank"))
+        let entry = try #require(native.range(of: "case .`one`: return 0", range: rank.upperBound..<native.endIndex))
+        let wrongRank = native.replacingCharacters(in: entry, with: "case .`one`: return 1")
+        #expect(throws: InitialFailureEvidenceError.self) {
+            try nativeScalarActionDefinitions(wrongRank, program: program, comparisons: comparisons, retainingFailureSites: true)
+        }
         let projected = "case .`one`: return 1"
         let changedCase = try #require(native.range(of: projected))
         let changed = native.replacingCharacters(in: changedCase, with: "case .`one`: return 9")

@@ -322,11 +322,16 @@ package struct FiniteGraphManifest: Decodable, Sendable {
         }
 
         package func renderModel(root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) throws -> RenderedSpecification {
-            if let scenario = try resolveScenario() { return try renderCorpusValidation(scenario, root: root) }
+            var batch = CorpusRenderBatch(root: root)
+            return try renderModel(in: &batch)
+        }
+
+        package func renderModel(in batch: inout CorpusRenderBatch) throws -> RenderedSpecification {
+            if let scenario = try resolveScenario() { return try batch.render(scenario) }
             guard let assumption = try resolveAssumptionScenario() else {
                 throw EvidenceFormatError.invalidField(record: id, field: "model-owned assumption scenario")
             }
-            return try renderCorpusAssumptions(model: sourceModel.rawValue, validation: assumption.name, root: root)
+            return try batch.renderAssumptions(model: sourceModel.rawValue, validation: assumption.name)
         }
 
         private func validate() throws {

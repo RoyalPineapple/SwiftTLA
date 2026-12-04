@@ -82,11 +82,12 @@ func runNative(arguments: [String]) -> Never {
             throw NativeCommandError.outputExists(output.path)
         }
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var batch = CorpusRenderBatch()
         var failures = 0
         for (id, scenario) in selected {
             do {
-                let result = try writeNativeEvidence(scenario: scenario, caseID: id, maximumStates: maximumStates,
-                                                     to: output.appendingPathComponent(id))
+                let result = try NativeValidationRunner.run(scenario: scenario, caseID: id,
+                    rendered: batch.render(scenario), maximumStates: maximumStates, to: output.appendingPathComponent(id))
                 let summary: String
                 switch scenario.checkingMode {
                 case .exhaustive: summary = "complete graph"
@@ -104,7 +105,7 @@ func runNative(arguments: [String]) -> Never {
         for (id, scenario) in selectedAssumptions {
             do {
                 let report = try AssumptionValidationEvidence.native(
-                    scenario: scenario, id: id, to: output.appendingPathComponent(id))
+                    scenario: scenario, id: id, to: output.appendingPathComponent(id), batch: &batch)
                 print("native \(id): assumption \(report.verdict)")
             } catch {
                 failures += 1
@@ -116,11 +117,4 @@ func runNative(arguments: [String]) -> Never {
         writeDiagnostic("native: \(error)\n")
         exit(2)
     }
-}
-
-private func writeNativeEvidence<Scenario: ModelValidationScenario>(
-    scenario: Scenario, caseID: String, maximumStates: Int, to output: URL
-) throws -> NativeValidationReport {
-    try NativeValidationRunner.run(scenario: scenario, caseID: caseID,
-        maximumStates: maximumStates, to: output)
 }

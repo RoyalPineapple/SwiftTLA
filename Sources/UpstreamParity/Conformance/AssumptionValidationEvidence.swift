@@ -42,9 +42,9 @@ package enum AssumptionValidationError: Error, Equatable {
 /// A state-free check compares the assumption verdict and complete evaluated values.
 package enum AssumptionValidationEvidence {
     package static func native(
-        scenario: any AssumptionValidationScenario, id: String, to directory: URL
+        scenario: any AssumptionValidationScenario, id: String, to directory: URL, batch: inout CorpusRenderBatch
     ) throws -> NativeAssumptionReport {
-        let rendered = try renderCorpusAssumptions(caseID: id, validation: scenario.name)
+        let rendered = try batch.renderAssumptions(caseID: id, validation: scenario.name)
         try requireAssumptionsOnly(rendered, id: id)
         let evaluation = try scenario.evaluateAssumptions()
         let report = NativeAssumptionReport(
@@ -76,9 +76,9 @@ package enum AssumptionValidationEvidence {
     package static func oracle(
         scenario: any AssumptionValidationScenario, id: String, maximumStates: Int,
         timeout: TimeInterval, tools: ResolvedTLCToolchain, pin: TLCReferencePin,
-        to directory: URL, process: TLCProcessAdapter = TLCProcessAdapter()
+        to directory: URL, batch: inout CorpusRenderBatch, process: TLCProcessAdapter = TLCProcessAdapter()
     ) throws -> TLCAssumptionReport {
-        let rendered = try renderCorpusAssumptions(caseID: id, validation: scenario.name)
+        let rendered = try batch.renderAssumptions(caseID: id, validation: scenario.name)
         try requireAssumptionsOnly(rendered, id: id)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         let work = directory.appendingPathComponent("work")
@@ -177,9 +177,9 @@ package enum AssumptionValidationEvidence {
         expectedModuleSHA256: String, expectedCFGSHA256: String,
         expectedVerdict: ValidationExpectation, maximumStates: Int, timeout: TimeInterval,
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, to directory: URL,
-        process: TLCProcessAdapter = TLCProcessAdapter()
+        batch: inout CorpusRenderBatch, process: TLCProcessAdapter = TLCProcessAdapter()
     ) throws -> AssumptionComparisonReport {
-        let rendered = try renderCorpusAssumptions(caseID: id, validation: scenario.name)
+        let rendered = try batch.renderAssumptions(caseID: id, validation: scenario.name)
         try requireAssumptionsOnly(rendered, id: id)
         try requireReference(reference, id: id, moduleSHA256: expectedModuleSHA256,
             cfgSHA256: expectedCFGSHA256)
