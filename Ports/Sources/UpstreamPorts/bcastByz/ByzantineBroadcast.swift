@@ -31,27 +31,23 @@ package struct ByzantineBroadcastModel: Sendable {
                 Either {
                     When(true) { Skip() }
                     When(true) {
-                        Let(N - 2 * T) { relay in
-                            Let(N - T) { accept in
-                                With(Corr) { p in
-                                    Let(pc[p]) { current in
-                                        Let(rcvd[p]) { previouslyReceived in
-                                            With(Subsets(of: sent.union(byzantineMessages))) { incoming in
-                                                let received = previouslyReceived.union(incoming)
-                                                Either {
-                                                    When(current == "V1" || (current == "V0" && received.count >= relay && received.count < accept)) {
-                                                        rcvd[p].set(received)
-                                                        pc[p].set("SE")
-                                                        sent.insert(Pair<Int, String>.literal(p, "ECHO"))
-                                                    }
-                                                    When(current != "AC" && received.count >= accept) {
-                                                        rcvd[p].set(received)
-                                                        pc[p].set("AC")
-                                                        sent.set(If(current == "SE", then: sent, else: sent.inserting(Pair<Int, String>.literal(p, "ECHO"))))
-                                                    }
-                                                }
-                                            }
-                                        }
+                        let relay = N - 2 * T
+                        let accept = N - T
+                        With(Corr) { p in
+                            let current = pc[p]
+                            let previouslyReceived = rcvd[p]
+                            With(Subsets(of: sent.union(byzantineMessages))) { incoming in
+                                let received = previouslyReceived.union(incoming)
+                                Either {
+                                    When(current == "V1" || (current == "V0" && received.count >= relay && received.count < accept)) {
+                                        rcvd[p].set(received)
+                                        pc[p].set("SE")
+                                        sent.insert(Pair<Int, String>.literal(p, "ECHO"))
+                                    }
+                                    When(current != "AC" && received.count >= accept) {
+                                        rcvd[p].set(received)
+                                        pc[p].set("AC")
+                                        sent.set(If(current == "SE", then: sent, else: sent.inserting(Pair<Int, String>.literal(p, "ECHO"))))
                                     }
                                 }
                             }
