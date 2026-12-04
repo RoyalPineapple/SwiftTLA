@@ -896,10 +896,13 @@ for both compatible and conflicting writes. `ConjunctionEnablednessAgree`
 derives matching enabledness from those complete successor relations.
 `ConjunctionLabeledEdgesAgree` lifts the rule to complete labeled graphs when
 both partial update maps are total functions of the complete source state. The
-generated-Swift verifier now requires every compiled `and` node to pass each
-first-child candidate update to its second child, with the same captured
-bindings; passing the original update instead was accepted before this check
-and is rejected now. It does not prove the children or emitted TLA+ expressions
+generated-Swift verifier checks that a conjunction passes each first-child
+candidate to its second child. A conjunction of distinct writes from already
+evaluated bindings can instead construct one partial update. The checker
+matches each slot and binding in order and requires the visitor to merge that
+update with the incoming one before yielding. An untagged constant-true guard
+can be omitted in such a group. Guards that identify an authored branch still
+execute so the witness retains its origin. It does not prove the children or emitted TLA+ expressions
 denote those maps. Those output links remain to be proved. Removing the
 merge-compatibility guard in a local negative control made the successor
 theorem fail; restoring it restored all obligations.
@@ -2229,10 +2232,10 @@ definedness predicate is correct and a domain value exists when it is true.
 It does not prove arbitrary domain evaluation, TLA+ `IF` execution, or branch
 semantics.
 
-The generated Swift action checker now walks every compiled action node and
-checks the actual emitted visitor tokens for exactly one corresponding local
-function, the root invocation, and the ordered child calls. It also counts
-`assign` and `unchanged` nodes independently, and checks each complete write
+The generated Swift action checker walks the compiled action and checks
+the root invocation, each local function, and its ordered child calls.
+For grouped captured writes it derives every expected operand from the
+compiled assignments. It checks each remaining `assign` and `unchanged`
 body for its target slot, compatible-update merge, and emission. For
 `unchanged`, the expected state read comes from the compiled field mapping
 rather than the emitter's read helper. Wrong-target, missing-write, and

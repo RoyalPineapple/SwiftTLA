@@ -1285,8 +1285,15 @@ extension NativeSwiftEmitter {
                 """
                 conditions.append((id: id, value: value))
             case .and(let lhs, let rhs):
-                let right = childCall(rhs, updates: "candidate")
-                body = childCall(lhs, emit: "{ candidate in \(right) }")
+                if let group = capturedWriteGroup(node, in: program) {
+                    let fields = group.map { "group.\(variable($0.target)) = \(binder($0.binding))" }
+                    body = (["var group = _Updates()"] + fields + [
+                        "if let merged = updates.merging(group) { try emit(merged) }"
+                    ]).joined(separator: "\n")
+                } else {
+                    let right = childCall(rhs, updates: "candidate")
+                    body = childCall(lhs, emit: "{ candidate in \(right) }")
+                }
             case .or(let lhs, let rhs):
                 body = """
                 try SwiftTLA._NativeMachineOperations.visitAlternatives([false, true], emit: emit) { second, branchEmit in
@@ -2804,6 +2811,32 @@ extension NativeSwiftEmitter {
     }
 }
 
+// These reads have already evaluated. Distinct slots can share one compatibility check.
+private func capturedWriteGroup(_ root: CompiledActionExpr, in program: CompiledProgram)
+    -> [(target: VariableID, binding: BinderID)]? {
+    guard case .and = root else { return nil }
+    var pending = [root]
+    var writes: [(target: VariableID, binding: BinderID)] = []
+    var targets: Set<VariableID> = []
+    while let node = pending.popLast() {
+        switch node {
+        case .and(let left, let right):
+            pending.append(right)
+            pending.append(left)
+        case .guard_(let guardValue) where guardValue.booleanConstant == true && guardValue.authoredArmOffset == nil:
+            continue
+        case .assign(let target, let value):
+            guard case .boundValue(let binding) = value.operation, value.children.isEmpty,
+                  program.bindingTypes[binding] == value.resultType, program.variableTypes[target] == value.resultType,
+                  !program.layout.parameters.contains(where: { $0.binder == binding }),
+                  targets.insert(target).inserted else { return nil }
+            writes.append((target, binding))
+        default: return nil
+        }
+    }
+    return writes.count > 1 ? writes : nil
+}
+
 private enum CompactStep {
     case binding(BinderID, CompiledExpression, [BinderID])
     case write(VariableID, CompiledExpression, [BinderID])
@@ -4105,6 +4138,26 @@ func verifyGeneratedActionWriteOutput(
             pending.append((nextID + 1, no))
             nextID += 2
         case .and(let lhs, let rhs):
+            if let group = capturedWriteGroup(node, in: program) {
+                var expected = ["var", "group", "=", "_Updates", "(", ")"]
+                for (target, binding) in group {
+                    guard let slot = operands.slotName(target), let name = program.binderNames[binding] else {
+                        throw operands.invalid("native.action.writeGroup.\(id)", "a known target and binding", "missing identity")
+                    }
+                    let local = "_\(name)_\(binding.ordinal)"
+                    guard parameters[id]?.contains(local) == true || externalBindings.contains(where: { $0.binder == binding }) else {
+                        throw operands.invalid("native.action.writeGroup.\(id)", "an in-scope captured value", local)
+                    }
+                    expected += ["group", ".", slot, "=", local]
+                }
+                expected += envelopeTokens("if let merged = updates.merging(group) { try emit(merged) }")
+                guard bodies[id] == expected else {
+                    throw operands.invalid("native.action.writeGroup.\(id)",
+                        "merge the distinct captured writes once, then emit on compatibility", "changed write sequence")
+                }
+                expectedChildren[id] = []
+                continue
+            }
             expectedChildren[id] = [nextID + 1, nextID]
             conjunctions.append(id)
             pending.append((nextID, rhs))

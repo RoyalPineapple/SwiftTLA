@@ -43,48 +43,15 @@ do {
 }
 }
     func _actionPart2(_ ___atomic_0_0: Int, _ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-        try _actionPart4(___atomic_0_0, ___atomic_1_1, updates, { candidate in
-            try _actionPart3(___atomic_1_1, candidate, emit)
-        })
-    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
-}
-    func _actionPart4(_ ___atomic_0_0: Int, _ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-        try _actionPart6(updates, { candidate in
-            try _actionPart5(___atomic_0_0, candidate, emit)
-        })
-    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
-}
-    func _actionPart6(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-        try emit(updates)
-    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
-}
-    func _actionPart5(_ ___atomic_0_0: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-        if let merged = updates.merging(_Updates(__PROOF_FIRST_SLOT__: ___atomic_0_0)) {
-            try emit(merged)
+        do {
+            var group = _Updates()
+            group.__PROOF_FIRST_SLOT__ = ___atomic_0_0
+            group.__PROOF_SECOND_SLOT__ = ___atomic_1_1
+            if let merged = updates.merging(group) { try emit(merged) }
+        } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            failures.append(failure)
         }
-    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
-}
-    func _actionPart3(_ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-        if let merged = updates.merging(_Updates(__PROOF_SECOND_SLOT__: ___atomic_1_1)) {
-            try emit(merged)
-        }
-    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
-}
+    }
     do { try _actionPart0(_Updates(), emit) }
 catch let stop as _StopSuccessorTraversal {
     if let cause = stop.cause { throw cause }

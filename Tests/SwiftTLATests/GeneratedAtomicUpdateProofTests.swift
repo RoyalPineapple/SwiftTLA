@@ -1026,55 +1026,34 @@ struct GeneratedAtomicUpdateProofTests {
         let emittedUpdates = try #require(member(named: "_Updates", in: members))
         let firstSlot = try #require(bindings["__PROOF_FIRST_SLOT__"])
         let secondSlot = try #require(bindings["__PROOF_SECOND_SLOT__"])
-        let wrongWriteSource = emittedUpdate.description.replacingOccurrences(
-            of: "_Updates(\(firstSlot): ___atomic_0_0)",
-            with: "_Updates(\(secondSlot): ___atomic_0_0)")
-        #expect(wrongWriteSource != emittedUpdate.description)
-        let wrongWrite = try #require(Parser.parse(source: wrongWriteSource)
-            .statements.first?.item.as(DeclSyntax.self))
         let compiledAction = try #require(model.program.behavior.actions.first)
-        let expectedWrites: [(id: Int, slot: String, value: String)] = [
-            (id: 5, slot: firstSlot, value: "___atomic_0_0"),
-            (id: 3, slot: secondSlot, value: "___atomic_1_1")
-        ]
-        try verifyGeneratedActionWriteOutput(emittedUpdate, action: compiledAction.body,
-            program: model.program, stateFields: emitter.stateMemberNames,
-            parts: expectedWrites)
-        let wrongContinuationSource = emittedUpdate.description.replacingOccurrences(
-            of: "_actionPart3(___atomic_1_1, candidate, emit)",
-            with: "_actionPart3(___atomic_1_1, updates, emit)")
-        try #require(wrongContinuationSource != emittedUpdate.description)
-        let wrongContinuation = try #require(Parser.parse(source: wrongContinuationSource)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyGeneratedActionWriteOutput(wrongContinuation, action: compiledAction.body,
-                program: model.program, stateFields: emitter.stateMemberNames,
-                parts: expectedWrites)
-            Issue.record("A generated conjunction discarded the first child's update")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.conjunction.2")
+        func verifyWrites(_ member: DeclSyntax) throws {
+            try verifyGeneratedActionWriteOutput(member, action: compiledAction.body, program: model.program,
+                stateFields: emitter.stateMemberNames, parts: [])
         }
-        let wrongAssignedSource = emittedUpdate.description.replacingOccurrences(
-            of: "_Updates(\(firstSlot): ___atomic_0_0)",
-            with: "_Updates(\(firstSlot): ___atomic_1_1)")
-        #expect(wrongAssignedSource != emittedUpdate.description)
-        let wrongAssigned = try #require(Parser.parse(source: wrongAssignedSource)
-            .statements.first?.item.as(DeclSyntax.self))
-        let selfConsistentWrongWrites = expectedWrites.map {
-            (id: $0.id, slot: $0.slot, value: $0.id == 5 ? "___atomic_1_1" : $0.value)
+        try verifyWrites(emittedUpdate)
+        let first = "group.\(firstSlot) = ___atomic_0_0"
+        let second = "group.\(secondSlot) = ___atomic_1_1"
+        for (original, changed) in [
+            (first, "group.\(secondSlot) = ___atomic_0_0"),
+            (first, "group.\(firstSlot) = ___atomic_1_1"),
+            (second, ""),
+            ("updates.merging(group)", "_Updates().merging(group)"),
+            ("try emit(merged)", "try emit(updates)"),
+        ] {
+            try #require(emittedUpdate.description.components(separatedBy: original).count == 2)
+            let source = emittedUpdate.description.replacingOccurrences(of: original, with: changed)
+            try #require(source != emittedUpdate.description)
+            let mutant = try #require(Parser.parse(source: source).statements.first?.item.as(DeclSyntax.self))
+            do {
+                try verifyWrites(mutant)
+                Issue.record("Accepted a corrupted grouped update: \(original) → \(changed)")
+            } catch let diagnostic as CompilationDiagnostic {
+                #expect(diagnostic.path == "native.action.writeGroup.2")
+            }
         }
         do {
-            try verifyGeneratedActionWriteOutput(wrongAssigned, action: compiledAction.body,
-                program: model.program, stateFields: emitter.stateMemberNames,
-                parts: selfConsistentWrongWrites)
-            Issue.record("A generated Int assignment used another captured value")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.write.5")
-        }
-        do {
-            try verifyGeneratedActionWriteOutput(wrongReadMember, action: compiledAction.body,
-                program: model.program, stateFields: emitter.stateMemberNames,
-                parts: expectedWrites)
+            try verifyWrites(wrongReadMember)
             Issue.record("A captured state value read a different compiled field")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.binding.0")
@@ -1086,8 +1065,7 @@ struct GeneratedAtomicUpdateProofTests {
         let wrongInheritedRead = try #require(Parser.parse(source: wrongInheritedReadSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongInheritedRead, action: compiledAction.body,
-                program: model.program, stateFields: emitter.stateMemberNames, parts: expectedWrites)
+            try verifyWrites(wrongInheritedRead)
             Issue.record("A captured binding reread pre-step state")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.binding.1")
@@ -1099,9 +1077,7 @@ struct GeneratedAtomicUpdateProofTests {
         let wrongBinding = try #require(Parser.parse(source: wrongBindingSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongBinding, action: compiledAction.body,
-                program: model.program, stateFields: emitter.stateMemberNames,
-                parts: expectedWrites)
+            try verifyWrites(wrongBinding)
             Issue.record("A generated action replaced a captured value before its child")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.binding.0")
@@ -1113,25 +1089,21 @@ struct GeneratedAtomicUpdateProofTests {
         let wrongInherited = try #require(Parser.parse(source: wrongInheritedSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongInherited, action: compiledAction.body,
-                program: model.program, stateFields: emitter.stateMemberNames,
-                parts: expectedWrites)
+            try verifyWrites(wrongInherited)
             Issue.record("A generated action replaced an earlier captured value before its child")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.binding.1")
         }
         let wrongChildSource = emittedUpdate.description.replacingOccurrences(
-            of: "try _actionPart3(", with: "try _actionPart5(")
+            of: "try _actionPart2(", with: "try _actionPart0(")
         #expect(wrongChildSource != emittedUpdate.description)
         let wrongChild = try #require(Parser.parse(source: wrongChildSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongChild, action: compiledAction.body,
-                program: model.program, stateFields: emitter.stateMemberNames,
-                parts: expectedWrites)
+            try verifyWrites(wrongChild)
             Issue.record("A generated action called the wrong child part")
         } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.part.2")
+            #expect(diagnostic.path == "native.action.part.1")
         }
         let missingEntrySource = emittedUpdate.description.replacingOccurrences(
             of: "try _actionPart0(_Updates(), emit)", with: "try emit(_Updates())")
@@ -1139,21 +1111,10 @@ struct GeneratedAtomicUpdateProofTests {
         let missingEntry = try #require(Parser.parse(source: missingEntrySource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(missingEntry, action: compiledAction.body,
-                program: model.program, stateFields: emitter.stateMemberNames,
-                parts: expectedWrites)
+            try verifyWrites(missingEntry)
             Issue.record("A generated action never entered its root part")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.entry")
-        }
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedActionWriteOutput(wrongWrite, action: compiledAction.body,
-                program: model.program, stateFields: emitter.stateMemberNames,
-                parts: expectedWrites)
-        }
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedActionWriteOutput(emittedUpdate, action: compiledAction.body,
-                program: model.program, stateFields: emitter.stateMemberNames, parts: [])
         }
         let wrongMergeSource = emittedUpdates.description.replacingOccurrences(
             of: "&result.\(secondSlot)", with: "&result.\(firstSlot)")

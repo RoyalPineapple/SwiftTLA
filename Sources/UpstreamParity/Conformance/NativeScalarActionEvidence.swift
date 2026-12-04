@@ -2412,6 +2412,23 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                     continue parts
                 }
             }
+            if core.starts(with: ["var", "group"]) {
+                guard let statements = byName[name]?.body?.statements.first?.item.as(DoStmtSyntax.self)?.body.statements,
+                      statements.count >= 4, let initial = statements.first, let merge = statements.last,
+                      sameWords(syntaxWords(initial), "var group = _Updates()"),
+                      sameWords(syntaxWords(merge), "if let merged = updates.merging(group) { try emit(merged) }")
+                else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+                var targets: Set<String> = []
+                for statement in statements.dropFirst().dropLast() {
+                    let tokens = syntaxWords(statement)
+                    guard tokens.count == 5, let field = fields.first(where: { $0.slot == tokens[2] }),
+                          let binding = scope.first(where: { $0.local == tokens[4] && $0.value.type == field.type }),
+                          sameWords(tokens, "group.\(field.slot) = \(binding.local)"),
+                          targets.insert(field.name).inserted else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+                    instructions.writes.append(.init(target: field.name, value: binding.value))
+                }
+                continue parts
+            }
             let operands = stateReads + controlValues + boundReads + booleanValues
             for field in fields {
                 for (spelling, value) in operands where value.type == field.type &&
