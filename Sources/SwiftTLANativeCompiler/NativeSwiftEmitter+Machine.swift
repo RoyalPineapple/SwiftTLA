@@ -1366,22 +1366,26 @@ extension NativeSwiftEmitter {
             writes, conditions)
     }
 
+    fileprivate func updateSignature(_ action: CompiledAction, configurationParameters: String) throws -> String {
+        let parameters = try action.bindings.map {
+            "\(binder($0.binder)): \(try swiftType(program.bindingTypes[$0.binder]!))"
+        }.joined(separator: ", ")
+        return """
+        private static func _visitUpdates\(action.id.ordinal)(from state: Snapshot\(parameters.isEmpty ? "" : ", " + parameters)\(configurationParameters), checking context: inout CheckingContext<CheckingRegisters>?,
+                                                   _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError]
+        """
+    }
+
     mutating func updateFunction(_ action: CompiledAction, configurationParameters: String) throws -> DeclSyntax {
         let previous = checkingContextName
         checkingContextName = "context"
         defer { checkingContextName = previous }
-        let parameters = try action.bindings.map {
-            "\(binder($0.binder)): \(try swiftType(program.bindingTypes[$0.binder]!))"
-        }.joined(separator: ", ")
-        let signature = """
-        private static func _visitUpdates\(action.id.ordinal)(from state: Snapshot\(parameters.isEmpty ? "" : ", " + parameters)\(configurationParameters), checking context: inout CheckingContext<CheckingRegisters>?,
-                                                   _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError]
-        """
+        let signature = try updateSignature(action, configurationParameters: configurationParameters)
         let guards = program.layout.checkingRegisters.isEmpty ? nil : NativeCheckingGuards()
         // The ordered-output verifier also reads assignment sites and their preceding bindings.
-        if model.effectsType != nil || !program.requiresOrderedIntOutput(action.id),
-           let name = model.api.actions.first(where: { $0.compiledAction == action.id })?.swiftIdentifier,
-           let steps = compactSteps(for: action) {
+        if !program.requiresOrderedIntOutput(action.id), let steps = compactSteps(for: action, body: action.body) {
+            let name = model.api.actions.first { $0.compiledAction == action.id }?.swiftIdentifier
+                ?? program.layout.actions[action.id.ordinal].declaration.name
             let declaration = try compactTransition(steps, action: action, signature: signature, name: name, guards: guards)
             return guards?.outlining(declaration) ?? declaration
         }
@@ -1398,8 +1402,7 @@ extension NativeSwiftEmitter {
                 nextSafeAction: "Report this native code generation failure.")
         }
         let declaration = DeclSyntax(pruningUnusedActionParameters(parsed))
-        try verifyGeneratedActionWriteOutput(declaration, action: action.body, program: program,
-            stateFields: stateMemberNames, parts: parts.writes, conditions: parts.conditions,
+        try verifyGeneratedActionWriteOutput(declaration, action: action.body, emitter: self, parts: parts.writes, conditions: parts.conditions,
             requireScalarLeaves: isTotalScalarAssignment(action.body)
                 || program.requiresOrderedIntOutput(action.id), externalBindings: action.bindings,
             integerRepresentation: nativeIntegerRepresentation)
@@ -2814,26 +2817,36 @@ private func capturedWriteGroup(_ root: CompiledActionExpr, in program: Compiled
     return writes.count > 1 ? writes : nil
 }
 
-private enum CompactStep {
+fileprivate enum CompactStep {
     case binding(BinderID, CompiledExpression, [BinderID])
     case write(VariableID, CompiledExpression, [BinderID])
     case predicate(CompiledExpression, [BinderID])
     case condition(CompiledExpression, [BinderID])
     case otherwise, end
     case choice(BinderID, CompiledExpression)
+
+    var operandPath: String {
+        switch self {
+        case .binding(let id, _, _): return "native.action.binding.\(id.ordinal)"
+        case .write(let id, _, _): return "native.action.write.\(id.ordinal)"
+        case .predicate: return "native.action.guard"
+        case .condition, .otherwise, .end: return "native.action.conditional"
+        case .choice: return "native.action.choice"
+        }
+    }
 }
 
 extension NativeSwiftEmitter {
-    private func compactSteps(for action: CompiledAction) -> [CompactStep]? {
+    fileprivate func compactSteps(for action: CompiledAction, body: CompiledActionExpr) -> [CompactStep]? {
         enum Segment {
             case visit(CompiledActionExpr, [BinderID])
             case otherwise(Set<VariableID>)
             case end
         }
         let counter = program.layout.variables.first { $0.declaration.origin == .programCounter }?.id
-        let regions = action.bindings.isEmpty ? action.body.orderedAlternativeFailureRegions(afterControlGuardOf: counter) : []
-        let projected = action.bindings.isEmpty && program.enums.projectedAssignmentBinders(in: action.body) != nil
-        var pending: [Segment] = [.visit(action.body, [])]
+        let regions = action.bindings.isEmpty ? body.orderedAlternativeFailureRegions(afterControlGuardOf: counter) : []
+        let projected = action.bindings.isEmpty && program.enums.projectedAssignmentBinders(in: body) != nil
+        var pending: [Segment] = [.visit(body, [])]
         var steps: [CompactStep] = []
         var targets: Set<VariableID> = []
         var thenTargets: [Set<VariableID>] = []
@@ -2905,14 +2918,15 @@ extension NativeSwiftEmitter {
         return steps
     }
 
-    private mutating func compactTransition(_ steps: [CompactStep], action: CompiledAction,
-        signature: String, name actionName: String, guards: NativeCheckingGuards?) throws -> DeclSyntax {
+    fileprivate mutating func compactTransition(_ steps: [CompactStep], action: CompiledAction,
+        signature: String, name actionName: String, guards: NativeCheckingGuards?,
+        observed: FunctionDeclSyntax? = nil, requireScalarLeaves: Bool = false) throws -> DeclSyntax {
         guard var method = try nativeDeclarations(signature + " {}").first?.as(FunctionDeclSyntax.self) else {
             throw unsupported("transition signature")
         }
         let check = try ActionOperandCheck(visitor: method, program: program, stateFields: stateMemberNames,
             externalBindings: action.bindings, integerRepresentation: nativeIntegerRepresentation)
-        let requireScalar = isTotalScalarAssignment(action.body) || program.requiresOrderedIntOutput(action.id)
+        let requireScalar = requireScalarLeaves || isTotalScalarAssignment(action.body) || program.requiresOrderedIntOutput(action.id)
         func words(_ syntax: some SyntaxProtocol) -> [String] {
             syntax.tokens(viewMode: .sourceAccurate).map(\.text)
         }
@@ -2926,15 +2940,17 @@ extension NativeSwiftEmitter {
             let binder: String
             let preparation: String
             let guards: [String]
+            let paths: [String]
             let canThrow: Bool
         }
         var choice: Choice?
         var lines: [String] = []
         var instructions: [String] = []
+        var paths: [String] = []
         var mutable = false
         var canThrow = false
-        var bindings: [String: (line: Int, token: Int, initializer: String)] = [:]
-        for step in steps {
+        var bindings: [String: (line: Int, token: Int, end: Int)] = [:]
+        for (index, step) in steps.enumerated() {
             switch step {
             case .binding(_, let value, let scope), .write(_, let value, let scope):
                 let source = try expression(value)
@@ -2956,7 +2972,7 @@ extension NativeSwiftEmitter {
                 canThrow = canThrow || actual.contains("try")
                 if case .binding(let id, _, _) = step {
                     let name = binder(id)
-                    bindings[name] = (lines.count, instructions.count + 1, source)
+                    bindings[name] = (lines.count, instructions.count + 1, instructions.count + 3 + actual.count)
                     instructions += ["let", name, "="] + actual
                     lines.append("let \(name) = \(source)")
                 } else if case .write(let id, _, _) = step {
@@ -2977,21 +2993,17 @@ extension NativeSwiftEmitter {
                     if guardStep { try guards?.record(predicate, source: source, scope: scope, emitter: self) }
                     let actual = tokens(source)
                     let parameters = scope.map(binder)
-                    let expected: [String]
-                    let compared: [String]
+                    let checked: (expected: [String], actual: [String])?
                     if let scalar = check.scalarPredicateTokens(predicate, parameters: parameters) {
-                        expected = scalar
-                        compared = actual
+                        checked = (scalar, actual)
                     } else if let tree = check.checkedBooleanTree(predicate, parameters: parameters, actual: actual) {
-                        expected = tokens(tree.source)
-                        compared = tree.actual
+                        checked = (tokens(tree.source), tree.actual)
                     } else if check.booleanPredicateNodes(predicate) != nil {
                         throw check.invalid("native.action.straightLine", "a complete Boolean predicate", source)
                     } else {
-                        expected = actual
-                        compared = actual
+                        checked = nil
                     }
-                    guard check.canonicalPredicateNames(expected) == check.canonicalPredicateNames(compared) else {
+                    if let checked, check.canonicalPredicateNames(checked.expected) != check.canonicalPredicateNames(checked.actual) {
                         throw check.invalid("native.action.straightLine", "the compiled predicate", source)
                     }
                     canThrow = canThrow || actual.contains("try")
@@ -3018,19 +3030,40 @@ extension NativeSwiftEmitter {
                 guard let type = program.bindingTypes[id] else { throw unsupported("missing choice element type") }
                 let domain = "\(try expression(domainExpression)).sorted(by: \(try ordering(type)))"
                 choice = Choice(domain: domain, element: try swiftType(type), binder: binder(id),
-                    preparation: lines.joined(separator: "\n"), guards: instructions, canThrow: canThrow || tokens(domain).contains("try"))
+                    preparation: lines.joined(separator: "\n"), guards: instructions, paths: paths, canThrow: canThrow || tokens(domain).contains("try"))
                 lines = []
                 instructions = []
+                paths = []
                 canThrow = false
+            }
+            let path: String
+            switch step {
+            case .predicate, .condition, .otherwise, .end, .choice: path = "\(step.operandPath).\(index)"
+            default: path = step.operandPath
+            }
+            if observed != nil {
+                paths.append(contentsOf: repeatElement(path, count: instructions.count - paths.count))
             }
         }
         // Superseded assignments still evaluate at their original sites and can fail.
         let reads = Set(instructions.enumerated().compactMap { offset, token in
             bindings[token].flatMap { $0.token == offset ? nil : token }
         })
+        // Preserve the identity of a reached binding even when a later assignment supersedes it.
+        var discards: [Int: String] = [:]
         for (name, binding) in bindings where !reads.contains(name) {
-            instructions[binding.token] = "_"
-            lines[binding.line] = "let _ = \(binding.initializer)"
+            discards[binding.end - 1] = name
+            lines[binding.line] += "\n_ = \(name)"
+        }
+        if !discards.isEmpty {
+            if observed != nil {
+                paths = paths.enumerated().flatMap { index, path in
+                    repeatElement(path, count: discards[index] == nil ? 1 : 4)
+                }
+            }
+            instructions = instructions.enumerated().flatMap { index, token in
+                discards[index].map { [token, "_", "=", $0] } ?? [token]
+            }
         }
         let evaluation = lines.joined(separator: "\n")
         func catching(_ evaluation: String, _ canThrow: Bool) -> String {
@@ -3051,6 +3084,7 @@ extension NativeSwiftEmitter {
         let initialWords = [mutable ? "var" : "let", "updates", "=", "_Updates", "(", ")"]
         let code: String
         var expected = ["{"]
+        var operandRegions: [(start: Int, paths: [String])] = []
         if let choice {
             let prepare = choice.preparation + "\nchoices = " + choice.domain
             code = """
@@ -3064,9 +3098,11 @@ extension NativeSwiftEmitter {
             """
             var typeParser = Parser(choice.element)
             expected += ["let", "choices", ":", "["] + words(TypeSyntax.parse(from: &typeParser)) + ["]"]
+            operandRegions.append((expected.count + (choice.canThrow ? 2 : 0), choice.paths))
             expected += checkedWords(choice.guards + ["choices", "="] + tokens(choice.domain), choice.canThrow)
             expected += ["return", "try", "SwiftTLA", ".", "_NativeMachineOperations", ".", "visitCandidates",
                          "(", "choices", ",", "emit", ":", "_emit", ")", "{", choice.binder, "in"]
+            operandRegions.append((expected.count + initialWords.count, paths))
             expected += initialWords + instructions + ["return", "updates", "}"]
         } else {
             code = """
@@ -3075,6 +3111,7 @@ extension NativeSwiftEmitter {
             try _emit(updates)
             return []
             """
+            operandRegions.append((expected.count + initialWords.count + (canThrow ? 2 : 0), paths))
             expected += initialWords + checkedWords(instructions, canThrow)
             expected += ["try", "_emit", "(", "updates", ")", "return", "[", "]"]
         }
@@ -3094,13 +3131,29 @@ extension NativeSwiftEmitter {
         }
         // Match the final Swift operands against the compiled operands in execution order.
         // In particular, delivery must remain outside the model-failure handler.
-        let emitted = words(body)
-        guard emitted == expected else {
-            let index = zip(emitted, expected).prefix { $0 == $1 }.count
+        let actualBody = observed?.body ?? body
+        let emitted = words(actualBody)
+        if let observed {
+            guard words(observed.signature) == words(method.signature), words(observed.modifiers) == words(method.modifiers) else {
+                throw check.invalid("native.action.entry", "the action visitor signature", actionName)
+            }
+        }
+        let expectedTokens = body.tokens(viewMode: .sourceAccurate)
+        let actualTokens = actualBody.tokens(viewMode: .sourceAccurate)
+        let kinds = observed == nil ? expected.count : zip(expectedTokens, actualTokens).prefix { lhs, rhs in
+            if case .identifier = lhs.tokenKind, case .identifier = rhs.tokenKind { return true }
+            return lhs.tokenKind == rhs.tokenKind
+        }.count
+        let compared = observed == nil ? emitted : check.canonicalPredicateNames(emitted)
+        let wanted = observed == nil ? expected : check.canonicalPredicateNames(expected)
+        guard actualBody.hasError == false, wanted == compared, kinds == expected.count else {
+            let index = min(kinds, zip(compared, wanted).prefix { $0 == $1 }.count)
+            let path = operandRegions.first { $0.paths.indices.contains(index - $0.start) }
+                .map { $0.paths[index - $0.start] } ?? "native.action.straightLine"
             let expectedOperand = expected.dropFirst(index).prefix(4).joined(separator: " ")
             let emittedOperand = emitted.dropFirst(index).prefix(4).joined(separator: " ")
             throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
-                path: "native.action.straightLine", expected: "the checked guards, bindings and writes followed by one yield",
+                path: path, expected: "the checked guards, bindings and writes followed by one yield",
                 actual: "\(actionName) at token \(index) expected \(expectedOperand), found \(emittedOperand)",
                 nextSafeAction: "Report this native code generation failure.")
         }
@@ -3948,13 +4001,14 @@ private struct ActionOperandCheck {
 }
 
 func verifyGeneratedActionWriteOutput(
-    _ declaration: DeclSyntax?, action: CompiledActionExpr, program: CompiledProgram,
-    stateFields: [VariableID: String],
+    _ declaration: DeclSyntax?, action: CompiledActionExpr, emitter: NativeSwiftEmitter,
     parts: [(id: Int, slot: String, value: String)],
     conditions: [(id: Int, value: String)] = [], requireScalarLeaves: Bool = false,
     externalBindings: [CompiledActionBinding] = [],
     integerRepresentation: ((CompiledValueType) -> NativeIntegerRepresentation?)? = nil
 ) throws {
+    let program = emitter.program
+    let stateFields = emitter.stateMemberNames
     guard let visitor = declaration?.as(FunctionDeclSyntax.self),
           visitor.body != nil else {
         throw CompilationDiagnostic(
@@ -3965,6 +4019,20 @@ func verifyGeneratedActionWriteOutput(
     }
     let operands = try ActionOperandCheck(visitor: visitor, program: program, stateFields: stateFields,
         externalBindings: externalBindings, integerRepresentation: integerRepresentation)
+    if let first = visitor.body?.statements.first,
+       first.item.as(VariableDeclSyntax.self)?.bindings.first?.pattern.trimmedDescription != "failures",
+       let selected = program.behavior.actions.first(where: { visitor.name.text == "_visitUpdates\($0.id.ordinal)" }) {
+        var emitter = emitter
+        emitter.checkingContextName = "context"
+        guard let steps = emitter.compactSteps(for: selected, body: action) else {
+            throw operands.invalid("native.action.straightLine", "an eligible ordered action", visitor.name.text)
+        }
+        let configuration = emitter.machineParameters.isEmpty ? "" : ", " + emitter.machineParameters
+        _ = try emitter.compactTransition(steps, action: selected,
+            signature: emitter.updateSignature(selected, configurationParameters: configuration),
+            name: visitor.name.text, guards: nil, observed: visitor, requireScalarLeaves: requireScalarLeaves)
+        return
+    }
     let syntaxTokens = Array(visitor.tokens(viewMode: .sourceAccurate))
     let visitorTokens = syntaxTokens.map(\.text)
     var tokenDepths: [Int] = []

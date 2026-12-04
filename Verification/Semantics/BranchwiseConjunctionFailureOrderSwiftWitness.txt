@@ -42,9 +42,9 @@ func _actionPart4(_ ___atomic_0_0: Int, _ ___atomic_1_1: Int, _ updates: _Update
 try _actionPart6(___atomic_0_0, ___atomic_1_1, updates, { candidate in try _actionPart5(candidate, emit) })
 }
 func _actionPart6(_ ___atomic_0_0: Int, _ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-try _actionPart8(___atomic_0_0, ___atomic_1_1, updates, { candidate in try _actionPart7(___atomic_0_0, ___atomic_1_1, candidate, emit) })
+try _actionPart8(___atomic_1_1, updates, { candidate in try _actionPart7(___atomic_0_0, candidate, emit) })
 }
-func _actionPart8(_ ___atomic_0_0: Int, _ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
+func _actionPart8(_ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 try _actionPart10(updates, { candidate in try _actionPart9(___atomic_1_1, candidate, emit) })
 }
 func _actionPart10(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
@@ -61,7 +61,7 @@ do {
     failures.append(failure)
 }
 }
-func _actionPart7(_ ___atomic_0_0: Int, _ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
+func _actionPart7(_ ___atomic_0_0: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 try _actionPart12(___atomic_0_0, updates, { candidate in try _actionPart11(candidate, emit) })
 }
 func _actionPart12(_ ___atomic_0_0: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
@@ -117,9 +117,9 @@ func _actionPart14(_ ___atomic_2_2: Int, _ ___atomic_3_3: Int, _ updates: _Updat
 try _actionPart16(___atomic_2_2, ___atomic_3_3, updates, { candidate in try _actionPart15(candidate, emit) })
 }
 func _actionPart16(_ ___atomic_2_2: Int, _ ___atomic_3_3: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-try _actionPart18(___atomic_2_2, ___atomic_3_3, updates, { candidate in try _actionPart17(___atomic_2_2, ___atomic_3_3, candidate, emit) })
+try _actionPart18(___atomic_3_3, updates, { candidate in try _actionPart17(___atomic_2_2, candidate, emit) })
 }
-func _actionPart18(_ ___atomic_2_2: Int, _ ___atomic_3_3: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
+func _actionPart18(_ ___atomic_3_3: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 try _actionPart20(updates, { candidate in try _actionPart19(___atomic_3_3, candidate, emit) })
 }
 func _actionPart20(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
@@ -136,7 +136,7 @@ do {
     failures.append(failure)
 }
 }
-func _actionPart17(_ ___atomic_2_2: Int, _ ___atomic_3_3: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
+func _actionPart17(_ ___atomic_2_2: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 try _actionPart22(___atomic_2_2, updates, { candidate in try _actionPart21(candidate, emit) })
 }
 func _actionPart22(_ ___atomic_2_2: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {

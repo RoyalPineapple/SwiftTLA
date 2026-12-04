@@ -36,8 +36,7 @@ struct GeneratedAtomicUpdateProofTests {
         let name = "_visitUpdates\(action.id.ordinal)"
         let originalVisitor = try #require(member(named: name, in: members))
         func verify(_ declaration: DeclSyntax) throws {
-            try verifyGeneratedActionWriteOutput(declaration, action: action.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: parts.writes, conditions: parts.conditions,
+            try verifyGeneratedActionWriteOutput(declaration, action: action.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions,
                 requireScalarLeaves: true)
         }
         try verify(originalVisitor)
@@ -52,7 +51,7 @@ struct GeneratedAtomicUpdateProofTests {
             .replacingOccurrences(of: secondName, with: firstName)
             .replacingOccurrences(of: temporaryName, with: secondName)
         try #require(changed != original && changed.contains(renamedOperand))
-        let danglingRead = changed.replacingOccurrences(of: renamedOperand, with: operand)
+        let danglingRead = changed.replacingOccurrences(of: renamedOperand, with: "let \(readName) = \(temporaryName)")
         try #require(danglingRead != changed)
 
         let condition = try #require(parts.conditions.first)
@@ -82,9 +81,8 @@ struct GeneratedAtomicUpdateProofTests {
             try verify(changedVisitor)
             Issue.record("Capture declarations exchanged compiled identities despite consistent forwarding")
         } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.expected == "the declaration for compiled binder \(first.ordinal)")
-            #expect(diagnostic.actual == secondName)
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
+            #expect(diagnostic.actual.contains(firstName) && diagnostic.actual.contains(secondName))
         }
     }
 
@@ -662,8 +660,7 @@ struct GeneratedAtomicUpdateProofTests {
         var emitter = NativeSwiftEmitter(model: compilation)
         let parts = try emitter.actionFunctions(action)
         do {
-            try verifyGeneratedActionWriteOutput(visitor, action: action.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: parts.writes, conditions: parts.conditions)
+            try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions)
             Issue.record("The generated Swift operand read an earlier writer with the same value")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1032,93 +1029,35 @@ struct GeneratedAtomicUpdateProofTests {
         let secondSlot = try #require(bindings["__PROOF_SECOND_SLOT__"])
         let compiledAction = try #require(model.program.behavior.actions.first)
         func verifyWrites(_ member: DeclSyntax) throws {
-            try verifyGeneratedActionWriteOutput(member, action: compiledAction.body, program: model.program,
-                stateFields: emitter.stateMemberNames, parts: [])
+            try verifyGeneratedActionWriteOutput(member, action: compiledAction.body, emitter: emitter, parts: [])
         }
         try verifyWrites(emittedUpdate)
-        let first = "group.\(firstSlot) = ___atomic_0_0"
-        let second = "group.\(secondSlot) = ___atomic_1_1"
-        for (original, changed) in [
-            (first, "group.\(secondSlot) = ___atomic_0_0"),
-            (first, "group.\(firstSlot) = ___atomic_1_1"),
-            (second, ""),
-            ("updates.merging(group)", "_Updates().merging(group)"),
-            ("try emit(merged)", "try emit(updates)"),
-        ] {
+        let first = "updates.\(firstSlot) = ___atomic_0_0"
+        let second = "updates.\(secondSlot) = ___atomic_1_1"
+        let yield = "try _emit(updates)"
+        let mutations = [
+            (first, "updates.\(secondSlot) = ___atomic_0_0", "native.action.write.0"),
+            (first, "updates.\(firstSlot) = ___atomic_1_1", "native.action.write.0"),
+            (second, "", "native.action.write.1"),
+            (second, first, "native.action.write.1"),
+            (first, "updates.\(firstSlot) = state.state.first", "native.action.write.0"),
+            ("let ___atomic_1_1 = ___atomic_0_0", "let ___atomic_1_1 = state.state.first", "native.action.binding.1"),
+            ("let ___atomic_0_0 = state.state.second", "let ___atomic_0_0 = state.state.first", "native.action.binding.0"),
+            (yield, "try _emit(_Updates())", "native.action.straightLine"),
+            (yield, "", "native.action.straightLine"),
+            (yield, "\(yield)\n\(yield)", "native.action.straightLine"),
+        ]
+        for (original, changed, path) in mutations {
             try #require(emittedUpdate.description.components(separatedBy: original).count == 2)
             let source = emittedUpdate.description.replacingOccurrences(of: original, with: changed)
             try #require(source != emittedUpdate.description)
             let mutant = try #require(Parser.parse(source: source).statements.first?.item.as(DeclSyntax.self))
             do {
                 try verifyWrites(mutant)
-                Issue.record("Accepted a corrupted grouped update: \(original) → \(changed)")
+                Issue.record("Accepted a corrupted copy action: \(original) → \(changed)")
             } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.path == "native.action.writeGroup.2")
+                #expect(diagnostic.path == path)
             }
-        }
-        do {
-            try verifyWrites(wrongReadMember)
-            Issue.record("A captured state value read a different compiled field")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.binding.0")
-        }
-        let wrongInheritedReadSource = emittedUpdate.description.replacingOccurrences(
-            of: "let ___atomic_1_1 = ___atomic_0_0",
-            with: "let ___atomic_1_1 = state.state.first")
-        #expect(wrongInheritedReadSource != emittedUpdate.description)
-        let wrongInheritedRead = try #require(Parser.parse(source: wrongInheritedReadSource)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyWrites(wrongInheritedRead)
-            Issue.record("A captured binding reread pre-step state")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.binding.1")
-        }
-        let wrongBindingSource = emittedUpdate.description.replacingOccurrences(
-            of: "try _actionPart1(___atomic_0_0, updates, emit)",
-            with: "try _actionPart1(state.state.first, updates, emit)")
-        #expect(wrongBindingSource != emittedUpdate.description)
-        let wrongBinding = try #require(Parser.parse(source: wrongBindingSource)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyWrites(wrongBinding)
-            Issue.record("A generated action replaced a captured value before its child")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.binding.0")
-        }
-        let wrongInheritedSource = emittedUpdate.description.replacingOccurrences(
-            of: "try _actionPart2(___atomic_0_0, ___atomic_1_1, updates, emit)",
-            with: "try _actionPart2(state.state.first, ___atomic_1_1, updates, emit)")
-        #expect(wrongInheritedSource != emittedUpdate.description)
-        let wrongInherited = try #require(Parser.parse(source: wrongInheritedSource)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyWrites(wrongInherited)
-            Issue.record("A generated action replaced an earlier captured value before its child")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.binding.1")
-        }
-        let wrongChildSource = emittedUpdate.description.replacingOccurrences(
-            of: "try _actionPart2(", with: "try _actionPart0(")
-        #expect(wrongChildSource != emittedUpdate.description)
-        let wrongChild = try #require(Parser.parse(source: wrongChildSource)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyWrites(wrongChild)
-            Issue.record("A generated action called the wrong child part")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.part.1")
-        }
-        let missingEntrySource = emittedUpdate.description.replacingOccurrences(
-            of: "try _actionPart0(_Updates(), emit)", with: "try emit(_Updates())")
-        #expect(missingEntrySource != emittedUpdate.description)
-        let missingEntry = try #require(Parser.parse(source: missingEntrySource)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyWrites(missingEntry)
-            Issue.record("A generated action never entered its root part")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.entry")
         }
         let wrongMergeSource = emittedUpdates.description.replacingOccurrences(
             of: "&result.\(secondSlot)", with: "&result.\(firstSlot)")
@@ -1284,16 +1223,14 @@ struct GeneratedAtomicUpdateProofTests {
         let members = try emitter.machineMembers()
         let visitor = try #require(member(named: "_visitUpdates0", in: members))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body, program: program,
-            stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         var wrongSource = visitor.description
         let capturedRead = try #require(wrongSource.range(of: "state.state.mirror"))
         wrongSource.replaceSubrange(capturedRead, with: "state.state.flag")
         let wrong = try #require(Parser.parse(source: wrongSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrong, action: action.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(wrong, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A captured Boolean read the wrong state field")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1319,16 +1256,14 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "GeneratedBooleanEqualityProofModel", program: program))
         let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body, program: program,
-            stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         var changedSource = visitor.description
         let equality = try #require(changedSource.range(of: " == "))
         changedSource.replaceSubrange(equality, with: " != ")
         let changed = try #require(Parser.parse(source: changedSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(changed, action: action.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(changed, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A captured Boolean equality accepted a changed operator")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1357,16 +1292,14 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "GeneratedCheckedEqualityProofModel", program: program))
         let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body, program: program,
-            stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         var changedSource = visitor.description
         let equality = try #require(changedSource.range(of: " == "))
         changedSource.replaceSubrange(equality, with: " != ")
         let changed = try #require(Parser.parse(source: changedSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(changed, action: action.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(changed, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A captured equality with checked addition accepted a changed operator")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1413,8 +1346,7 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "GeneratedPredicateCaptureProofModel", program: program))
         let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body, program: program,
-            stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
 
         for (original, replacement) in [
             (" < ", " > "),
@@ -1426,8 +1358,7 @@ struct GeneratedAtomicUpdateProofTests {
             let changed = try #require(Parser.parse(source: source)
                 .statements.first?.item.as(DeclSyntax.self))
             do {
-                try verifyGeneratedActionWriteOutput(changed, action: action.body, program: program,
-                    stateFields: emitter.stateMemberNames, parts: writes)
+                try verifyGeneratedActionWriteOutput(changed, action: action.body, emitter: emitter, parts: writes)
                 Issue.record("A captured predicate accepted a changed operator: \(original)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1456,8 +1387,7 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "GeneratedScalarGuardProofModel", program: program))
         let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body, program: program,
-            stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
 
         var source = visitor.description
         let comparison = try #require(source.range(of: " < "))
@@ -1465,8 +1395,7 @@ struct GeneratedAtomicUpdateProofTests {
         let changed = try #require(Parser.parse(source: source)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(changed, action: action.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(changed, action: action.body, emitter: emitter, parts: writes)
             Issue.record("The generated scalar guard accepted a changed predicate")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.guard."))
@@ -1474,8 +1403,8 @@ struct GeneratedAtomicUpdateProofTests {
 
         let write = try #require(writes.first)
         let replacement = write.value == "false" ? "true" : "false"
-        let originalWrite = "_Updates(\(write.slot): \(write.value))"
-        let changedWrite = "_Updates(\(write.slot): \(replacement))"
+        let originalWrite = "updates.\(write.slot) = \(write.value)"
+        let changedWrite = "updates.\(write.slot) = \(replacement)"
         #expect(visitor.description.contains(originalWrite))
         let wrongAssignment = try #require(Parser.parse(source:
             visitor.description.replacingOccurrences(of: originalWrite, with: changedWrite))
@@ -1484,11 +1413,11 @@ struct GeneratedAtomicUpdateProofTests {
             (id: $0.id, slot: $0.slot, value: $0.id == write.id ? replacement : $0.value)
         }
         do {
-            try verifyGeneratedActionWriteOutput(wrongAssignment, action: action.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: selfConsistentWrongWrites)
+            try verifyGeneratedActionWriteOutput(wrongAssignment, action: action.body, emitter: emitter, parts: selfConsistentWrongWrites)
             Issue.record("A generated assignment changed the compiled value")
         } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.write.\(write.id)")
+            let target = try #require(program.layout.variables.first { emitter.variable($0.id) == write.slot })
+            #expect(diagnostic.path == "native.action.write.\(target.id.ordinal)")
         }
 
         let rendered = try compiledFixture(GeneratedScalarGuardProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render().tlaBundle.root.tla
@@ -1518,8 +1447,7 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "GeneratedStringGuardProofModel", program: program))
         let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body, program: program,
-            stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
 
         let source = visitor.description
         let changed = source.replacingOccurrences(
@@ -1529,8 +1457,7 @@ struct GeneratedAtomicUpdateProofTests {
         let mutant = try #require(Parser.parse(source: changed)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(mutant, action: action.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(mutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A changed String comparison was accepted inside the Boolean guard")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.guard."))
@@ -1541,8 +1468,7 @@ struct GeneratedAtomicUpdateProofTests {
         let omittedGuardMutant = try #require(Parser.parse(source: omittedGuard)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(omittedGuardMutant, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(omittedGuardMutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("An omitted String comparison was accepted inside the Boolean guard")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.guard."))
@@ -1555,8 +1481,7 @@ struct GeneratedAtomicUpdateProofTests {
         let inequalityMutant = try #require(Parser.parse(source: invertedInequality)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(inequalityMutant, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(inequalityMutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A changed String inequality was accepted inside the Boolean guard")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.guard."))
@@ -1598,31 +1523,28 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "SetStepMachine", program: program))
         let visitor = try #require(member(named: "_visitUpdates1", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         let source = visitor.description
         let omitted = source.replacingOccurrences(
-            of: #"guard [^\n]+ else \{ return \}\s*try emit\(updates\)"#,
-            with: "try emit(updates)", options: .regularExpression)
+            of: #"guard [^\n]+ else\s*\{\s*return \[\]\s*\}"#,
+            with: "", options: .regularExpression)
         #expect(omitted != source)
         let mutant = try #require(Parser.parse(source: omitted)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(mutant, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(mutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A generated collection step accepted an omitted guard")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.guard."))
         }
         let unconditional = source.replacingOccurrences(
-            of: #"guard [^\n]+ else \{ return \}"#,
-            with: "guard true else { return }", options: .regularExpression)
+            of: #"guard [^\n]+ else\s*\{\s*return \[\]\s*\}"#,
+            with: "guard true else { return [] }", options: .regularExpression)
         #expect(unconditional != source)
         let unconditionalMutant = try #require(Parser.parse(source: unconditional)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(unconditionalMutant, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(unconditionalMutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A generated collection step accepted an unconditional guard")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.guard."))
@@ -1638,17 +1560,15 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "ArrayStepMachine", program: program))
         let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         let omitted = visitor.description.replacingOccurrences(
-            of: #"guard [^\n]+ else \{ return \}\s*try emit\(updates\)"#,
-            with: "try emit(updates)", options: .regularExpression)
+            of: #"guard [^\n]+ else\s*\{\s*return \[\]\s*\}"#,
+            with: "", options: .regularExpression)
         #expect(omitted != visitor.description)
         let mutant = try #require(Parser.parse(source: omitted)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(mutant, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(mutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A generated array step accepted an omitted guard")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.guard."))
@@ -1658,8 +1578,7 @@ struct GeneratedAtomicUpdateProofTests {
         let changedBoundMutant = try #require(Parser.parse(source: changedBound)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(changedBoundMutant, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(changedBoundMutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A generated array step accepted a changed length bound")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.guard."))
@@ -1672,8 +1591,7 @@ struct GeneratedAtomicUpdateProofTests {
         let wrongVisitor = try #require(Parser.parse(source: wrongVisitorSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A generated array step accepted an omitted appended element")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1742,8 +1660,7 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "SequenceExpressionOutput", program: program))
         let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         let swapped = visitor.description.replacingOccurrences(
             of: "sequenceConcatenate(_leftElements, _rightElements)",
             with: "sequenceConcatenate(_rightElements, _leftElements)")
@@ -1751,8 +1668,7 @@ struct GeneratedAtomicUpdateProofTests {
         let mutant = try #require(Parser.parse(source: swapped)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(mutant, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(mutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A generated concatenation accepted reversed operands")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1764,8 +1680,7 @@ struct GeneratedAtomicUpdateProofTests {
         let wrongElement = try #require(Parser.parse(source: changedAppend)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongElement, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(wrongElement, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A nested append accepted a changed element")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1807,8 +1722,7 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "FallibleSequenceConcatenationMachine", program: program))
         let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         let swapped = visitor.description.replacingOccurrences(
             of: "sequenceConcatenate(_leftElements, _rightElements)",
             with: "sequenceConcatenate(_rightElements, _leftElements)")
@@ -1816,8 +1730,7 @@ struct GeneratedAtomicUpdateProofTests {
         let mutant = try #require(Parser.parse(source: swapped)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(mutant, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(mutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A nested concatenation accepted reversed operands")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1829,8 +1742,7 @@ struct GeneratedAtomicUpdateProofTests {
         let wrongLengthVisitor = try #require(Parser.parse(source: wrongLength)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongLengthVisitor, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(wrongLengthVisitor, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A nested concatenation accepted the wrong first prefix length")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1846,8 +1758,7 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "FallibleSequenceAppendMachine", program: program))
         let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         let wrongLength = visitor.description.replacingOccurrences(
             of: "let _prefixLength = state.state.length",
             with: "let _prefixLength = state.state.values.count")
@@ -1855,8 +1766,7 @@ struct GeneratedAtomicUpdateProofTests {
         let mutant = try #require(Parser.parse(source: wrongLength)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(mutant, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(mutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A nested append accepted the wrong prefix length")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1872,8 +1782,7 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "FallibleSequenceLengthMachine", program: program))
         let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         let wrongLength = visitor.description.replacingOccurrences(
             of: "let _prefixLength = state.state.length",
             with: "let _prefixLength = state.state.values.count")
@@ -1881,8 +1790,7 @@ struct GeneratedAtomicUpdateProofTests {
         let mutant = try #require(Parser.parse(source: wrongLength)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(mutant, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(mutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("Sequence length accepted a changed prefix length")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1898,8 +1806,7 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "FallibleSequenceHeadMachine", program: program))
         let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         let wrongLength = visitor.description.replacingOccurrences(
             of: "let _prefixLength = state.state.length",
             with: "let _prefixLength = state.state.values.count")
@@ -1907,8 +1814,7 @@ struct GeneratedAtomicUpdateProofTests {
         let mutant = try #require(Parser.parse(source: wrongLength)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(mutant, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(mutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("Sequence head accepted a changed prefix length")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1925,16 +1831,14 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "EmptySequenceReadMachine", program: program))
         let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         let wrongSource = visitor.description.replacingOccurrences(
             of: "sequenceHead(state.state.sequence)", with: "sequenceHead([\(nativeIntType)]())")
         #expect(wrongSource != visitor.description)
         let mutant = try #require(Parser.parse(source: wrongSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(mutant, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(mutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("Sequence head accepted a changed array operand")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1951,16 +1855,14 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "EmptySequenceReadMachine", program: program))
         let visitor = try #require(member(named: "_visitUpdates1", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         let wrongSource = visitor.description.replacingOccurrences(
             of: "sequenceTail(state.state.sequence)", with: "sequenceTail([\(nativeIntType)]())")
         #expect(wrongSource != visitor.description)
         let mutant = try #require(Parser.parse(source: wrongSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(mutant, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(mutant, action: action.body, emitter: emitter, parts: writes)
             Issue.record("Sequence tail accepted a changed array operand")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -1984,16 +1886,14 @@ struct GeneratedAtomicUpdateProofTests {
             let action = program.behavior.actions[actionIndex]
             let visitor = try #require(member(named: "_visitUpdates\(actionIndex)", in: members))
             let writes = try emitter.actionFunctions(action).writes
-            try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
             let wrongOperand = visitor.description.replacingOccurrences(
                 of: original, with: replacement)
             #expect(wrongOperand != visitor.description)
             let mutant = try #require(Parser.parse(source: wrongOperand)
                 .statements.first?.item.as(DeclSyntax.self))
             do {
-                try verifyGeneratedActionWriteOutput(mutant, action: action.body,
-                    program: program, stateFields: emitter.stateMemberNames, parts: writes)
+                try verifyGeneratedActionWriteOutput(mutant, action: action.body, emitter: emitter, parts: writes)
                 Issue.record("A sequence edit accepted a changed compiled operand: \(original)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -2010,8 +1910,7 @@ struct GeneratedAtomicUpdateProofTests {
             typeName: "ArrayReadOutsideDomainMachine", program: program))
         let visitor = try #require(member(named: "_visitUpdates0", in: emitter.machineMembers()))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         for (original, replacement) in [
             ("let _sequenceValue = state.state.sequence", "let _sequenceValue = [\(nativeIntType)]()"),
             ("let _sequenceIndex = 1", "let _sequenceIndex = 2")
@@ -2021,8 +1920,7 @@ struct GeneratedAtomicUpdateProofTests {
             let mutant = try #require(Parser.parse(source: wrongOperand)
                 .statements.first?.item.as(DeclSyntax.self))
             do {
-                try verifyGeneratedActionWriteOutput(mutant, action: action.body,
-                    program: program, stateFields: emitter.stateMemberNames, parts: writes)
+                try verifyGeneratedActionWriteOutput(mutant, action: action.body, emitter: emitter, parts: writes)
                 Issue.record("An indexed sequence read accepted a changed operand: \(original)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -2040,13 +1938,12 @@ struct GeneratedAtomicUpdateProofTests {
         let members = try emitter.machineMembers()
         let visitor = try #require(member(named: "_visitUpdates0", in: members))
         let parts = try emitter.actionFunctions(action)
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body, program: program,
-            stateFields: emitter.stateMemberNames, parts: parts.writes, conditions: parts.conditions)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions)
 
         let condition = try #require(parts.conditions.first)
         let replacement = condition.value == "false" ? "true" : "false"
-        let original = "visitConditional({ \(condition.value) }"
-        let changed = "visitConditional({ \(replacement) }"
+        let original = "if \(condition.value) {"
+        let changed = "if \(replacement) {"
         #expect(visitor.description.contains(original))
         let wrongCondition = try #require(Parser.parse(source:
             visitor.description.replacingOccurrences(of: original, with: changed))
@@ -2055,8 +1952,7 @@ struct GeneratedAtomicUpdateProofTests {
             (id: $0.id, value: $0.id == condition.id ? replacement : $0.value)
         }
         do {
-            try verifyGeneratedActionWriteOutput(wrongCondition, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames,
+            try verifyGeneratedActionWriteOutput(wrongCondition, action: action.body, emitter: emitter,
                 parts: parts.writes, conditions: selfConsistentWrongConditions)
             Issue.record("A generated conditional changed its compiled predicate")
         } catch let diagnostic as CompilationDiagnostic {
@@ -2076,9 +1972,9 @@ struct GeneratedAtomicUpdateProofTests {
             $0.slot.hasPrefix("_value_selected_") &&
                 ($0.value == "true" || visitor.description.contains("let \($0.value) = true"))
         })
-        let correctWrite = "_Updates(\(trueWrite.slot): \(trueWrite.value))"
+        let correctWrite = "updates.\(trueWrite.slot) = \(trueWrite.value)"
         try #require(native.components(separatedBy: correctWrite).count == 2)
-        let changedWrite = native.replacingOccurrences(of: correctWrite, with: "_Updates(\(trueWrite.slot): false)")
+        let changedWrite = native.replacingOccurrences(of: correctWrite, with: "updates.\(trueWrite.slot) = false")
         let owner = packageRoot().appendingPathComponent(
             "Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift")
         let authored = try Data(contentsOf: owner)

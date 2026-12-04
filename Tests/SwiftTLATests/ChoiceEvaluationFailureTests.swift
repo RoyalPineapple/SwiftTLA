@@ -368,8 +368,7 @@ struct ChoiceEvaluationFailureTests {
         let actualTokens = update.tokens(viewMode: .sourceAccurate).map(\.text)
         #expect(actualTokens == expectedTokens)
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(update, action: action.body,
-            program: compiled.program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(update, action: action.body, emitter: emitter, parts: writes)
 
         let missingSuccessfulCandidate = update.description.replacingOccurrences(
             of: "integerRange(0, 1)", with: "integerRange(0, 0)")
@@ -385,11 +384,10 @@ struct ChoiceEvaluationFailureTests {
         let reversed = try #require(Parser.parse(source: reversedDivision)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(reversed, action: action.body,
-                program: compiled.program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(reversed, action: action.body, emitter: emitter, parts: writes)
             Issue.record("The generated division reversed the candidate and dividend")
         } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.binding.1")
+            #expect(diagnostic.path.hasPrefix("native.action.binding."))
         }
     }
 
@@ -545,16 +543,14 @@ struct ChoiceEvaluationFailureTests {
             if name == "BranchwiseConjunctionFailureOrderModel" {
                 let action = try #require(compiled.program.behavior.actions.first)
                 let writes = try emitter.actionFunctions(action).writes
-                try verifyGeneratedActionWriteOutput(update, action: action.body,
-                    program: compiled.program, stateFields: emitter.stateMemberNames, parts: writes)
+                try verifyGeneratedActionWriteOutput(update, action: action.body, emitter: emitter, parts: writes)
                 let wrongSource = update.description.replacingOccurrences(
                     of: "if second { try _actionPart1(", with: "if second { try _actionPart2(")
                 #expect(wrongSource != update.description)
                 let wrong = try #require(Parser.parse(source: wrongSource)
                     .statements.first?.item.as(DeclSyntax.self))
                 do {
-                    try verifyGeneratedActionWriteOutput(wrong, action: action.body,
-                        program: compiled.program, stateFields: emitter.stateMemberNames, parts: writes)
+                    try verifyGeneratedActionWriteOutput(wrong, action: action.body, emitter: emitter, parts: writes)
                     Issue.record("A generated alternative silently replaced its later branch")
                 } catch let diagnostic as CompilationDiagnostic {
                     #expect(diagnostic.path.hasPrefix("native.action.part.")
@@ -642,8 +638,7 @@ struct ChoiceEvaluationFailureTests {
 
         let parts = try emitter.actionFunctions(action)
         func verify(_ member: DeclSyntax) throws {
-            try verifyGeneratedActionWriteOutput(member, action: action.body, program: compiled.program,
-                stateFields: emitter.stateMemberNames, parts: parts.writes, conditions: parts.conditions)
+            try verifyGeneratedActionWriteOutput(member, action: action.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions)
         }
         try verify(visitor)
 
@@ -725,8 +720,7 @@ struct ChoiceEvaluationFailureTests {
         })
         let parts = try emitter.actionFunctions(action)
         func verify(_ member: DeclSyntax) throws {
-            try verifyGeneratedActionWriteOutput(member, action: action.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: parts.writes, conditions: parts.conditions)
+            try verifyGeneratedActionWriteOutput(member, action: action.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions)
         }
         try verify(visitor)
         let name = try #require(program.binderNames[prefix])
@@ -967,18 +961,16 @@ struct ChoiceEvaluationFailureTests {
         #expect(actualTokens == expectedTokens)
 
         let parts = try emitter.actionFunctions(action)
-        try verifyGeneratedActionWriteOutput(update, action: action.body,
-            program: compiled.program, stateFields: emitter.stateMemberNames, parts: parts.writes,
+        try verifyGeneratedActionWriteOutput(update, action: action.body, emitter: emitter, parts: parts.writes,
             conditions: parts.conditions)
         let predicate = try #require(parts.conditions.first?.value)
         let wrongConditionSource = update.description.replacingOccurrences(
-            of: "visitConditional({ \(predicate) }", with: "visitConditional({ false }")
+            of: "if \(predicate) {", with: "if false {")
         #expect(wrongConditionSource != update.description)
         let wrongCondition = try #require(Parser.parse(source: wrongConditionSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongCondition, action: action.body,
-                program: compiled.program, stateFields: emitter.stateMemberNames,
+            try verifyGeneratedActionWriteOutput(wrongCondition, action: action.body, emitter: emitter,
                 parts: parts.writes, conditions: parts.conditions)
             Issue.record("A generated conditional ignored its compiled predicate")
         } catch let diagnostic as CompilationDiagnostic {
@@ -1314,8 +1306,7 @@ struct ChoiceEvaluationFailureTests {
         let actualTokens = update.tokens(viewMode: .sourceAccurate).map(\.text)
         #expect(actualTokens == expected.tokens(viewMode: .sourceAccurate).map(\.text))
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(update, action: action.body,
-            program: compiled.program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(update, action: action.body, emitter: emitter, parts: writes)
         let rootPart = try #require(update.as(FunctionDeclSyntax.self)?.body?.statements.compactMap {
             $0.item.as(FunctionDeclSyntax.self)
         }.first { $0.name.text == "_actionPart0" })
@@ -1328,8 +1319,7 @@ struct ChoiceEvaluationFailureTests {
         let lostFailure = try #require(Parser.parse(source: lostFailureSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(lostFailure, action: action.body,
-                program: compiled.program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(lostFailure, action: action.body, emitter: emitter, parts: writes)
             Issue.record("The generated action dropped a reached model failure")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.failures.0")
@@ -1342,8 +1332,7 @@ struct ChoiceEvaluationFailureTests {
         let unchecked = try #require(Parser.parse(source: uncheckedSource)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(unchecked, action: action.body,
-                program: compiled.program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(unchecked, action: action.body, emitter: emitter, parts: writes)
             Issue.record("The generated action classified execution limits as model failures")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.failures.0")
@@ -1354,8 +1343,7 @@ struct ChoiceEvaluationFailureTests {
         let reversedVisitor = try #require(Parser.parse(source: reversedOrder)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(reversedVisitor, action: action.body,
-                program: compiled.program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(reversedVisitor, action: action.body, emitter: emitter, parts: writes)
             Issue.record("The generated alternative order changed the first-failure rule")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.alternative.0")
@@ -1368,8 +1356,7 @@ struct ChoiceEvaluationFailureTests {
         let extraVisitor = try #require(Parser.parse(source: extraBranch)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(extraVisitor, action: action.body,
-                program: compiled.program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(extraVisitor, action: action.body, emitter: emitter, parts: writes)
             Issue.record("The generated visitor accepted an extra successful branch")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.entry")

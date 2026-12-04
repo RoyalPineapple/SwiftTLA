@@ -51,8 +51,7 @@ struct LexicalBindingTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
         let parts = try emitter.actionFunctions(action)
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: parts.writes,
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: parts.writes,
             conditions: parts.conditions, requireScalarLeaves: true)
         let output = try program.renderModule()
         let renderer = CompiledTLARenderer(moduleName: program.moduleName,
@@ -102,8 +101,7 @@ struct LexicalBindingTests {
             #expect(changed != visitor.description)
             let changedVisitor = try #require(Parser.parse(source: changed).statements.first?.item.as(DeclSyntax.self))
             do {
-                try verifyGeneratedActionWriteOutput(changedVisitor, action: action.body,
-                    program: program, stateFields: emitter.stateMemberNames,
+                try verifyGeneratedActionWriteOutput(changedVisitor, action: action.body, emitter: emitter,
                     parts: parts.writes.map {
                         (id: $0.id, slot: $0.slot, value: $0.value.replacingOccurrences(
                             of: expression, with: changedExpression))

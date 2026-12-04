@@ -516,8 +516,7 @@ private struct ReachableInvariantFailure {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
         let emittedWrites = try emitter.actionFunctions(generatedAction).writes
-        try verifyGeneratedActionWriteOutput(emittedUpdate, action: generatedAction.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: emittedWrites)
+        try verifyGeneratedActionWriteOutput(emittedUpdate, action: generatedAction.body, emitter: emitter, parts: emittedWrites)
         let boundAddition = "SwiftTLA._nativeIntAdd"
         try #require(swiftAction.components(separatedBy: boundAddition).count == 2)
         for replacement in ["_nativeIntAdd", "SwiftTLA._NativeMachineOperations.add"] {
@@ -526,8 +525,7 @@ private struct ReachableInvariantFailure {
             let reboundUpdate = try #require(Parser.parse(source: rebound)
                 .statements.first?.item.as(DeclSyntax.self))
             do {
-                try verifyGeneratedActionWriteOutput(reboundUpdate, action: generatedAction.body,
-                    program: program, stateFields: emitter.stateMemberNames, parts: emittedWrites)
+                try verifyGeneratedActionWriteOutput(reboundUpdate, action: generatedAction.body, emitter: emitter, parts: emittedWrites)
                 Issue.record("A generated addition can bind a caller's helper instead of the library")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path == "native.action.binding.1")
@@ -540,8 +538,7 @@ private struct ReachableInvariantFailure {
         let wrongUpdate = try #require(Parser.parse(source: wrongOperation)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongUpdate, action: generatedAction.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: emittedWrites)
+            try verifyGeneratedActionWriteOutput(wrongUpdate, action: generatedAction.body, emitter: emitter, parts: emittedWrites)
             Issue.record("A generated addition called subtraction")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.binding.1")
@@ -553,8 +550,7 @@ private struct ReachableInvariantFailure {
         let reversedUpdate = try #require(Parser.parse(source: reversedOperands)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(reversedUpdate, action: generatedAction.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: emittedWrites)
+            try verifyGeneratedActionWriteOutput(reversedUpdate, action: generatedAction.body, emitter: emitter, parts: emittedWrites)
             Issue.record("A generated addition reversed the compiled operands")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.binding.1")
@@ -672,8 +668,7 @@ private struct ReachableInvariantFailure {
         func check(_ source: String) throws {
             let declaration = try #require(Parser.parse(source: source)
                 .statements.first?.item.as(DeclSyntax.self))
-            try verifyGeneratedActionWriteOutput(declaration, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(declaration, action: action.body, emitter: emitter, parts: writes)
         }
         try check(visitor)
         let wrongOperation = visitor.replacingOccurrences(
@@ -929,17 +924,27 @@ private struct CheckedRecordConversion {
 extension NativeExecutionBoundaryTests {
 
     private func scalarArithmeticWitness(operation: String, operand: Int) throws -> String {
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/CheckedExecutionOverflowSwiftWitness.txt")
-        let source = try String(contentsOf: file, encoding: .utf8)
-        // Only the ordered addition route records the assignment prefix.
-        let record = "SwiftTLA._recordNativeOrderedIntAssignmentFailure(&context, actionOrdinal: 0, assignmentOrdinal: 1, preceding: [], reason: failure)"
-        let parts = source.components(separatedBy: record)
-        try #require(parts.count == 2)
-        return nativeWitnessSource(parts.joined())
-            .replacingOccurrences(of: "let _arithmetic1: \(nativeIntType) = 1",
-                                  with: "let _arithmetic1: \(nativeIntType) = \(operand)")
-            .replacingOccurrences(of: "_nativeIntAdd", with: "_NativeMachineOperations.\(operation)")
+        nativeWitnessSource("""
+        private static func _visitUpdates0(from state: Snapshot, checking context: inout CheckingContext<CheckingRegisters>?,
+            _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
+            var updates = _Updates()
+            do {
+                guard (state._value_pc_0 == _ControlLocation.location0) else { return [] }
+                let ___atomic_0_0 = (try { () throws -> Int in
+                    let _arithmetic0: Int = state.state.count
+                    let _arithmetic1: Int = \(operand)
+                    let _arithmetic2: Int = try SwiftTLA._NativeMachineOperations.\(operation)(_arithmetic0, _arithmetic1)
+                    return _arithmetic2
+                }())
+                updates._value_count_1 = ___atomic_0_0
+                updates._value_pc_0 = _ControlLocation.location1
+            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+                return [failure]
+            }
+            try _emit(updates)
+            return []
+        }
+        """)
     }
 
     @Test("record narrowing preserves valid fields and rejects out-of-domain values")

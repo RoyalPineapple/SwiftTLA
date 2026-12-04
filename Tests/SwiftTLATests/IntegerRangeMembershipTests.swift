@@ -64,8 +64,7 @@ struct IntegerRangeMembershipTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(checkedAction.id.ordinal)"
         })
         let writes = try emitter.actionFunctions(checkedAction).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: checkedAction.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: checkedAction.body, emitter: emitter, parts: writes)
         let output = try program.renderModule()
         guard case .define(_, let checkedQuery, _) = checkedAction.body else {
             Issue.record("The checked membership lost its compiled value binding")
@@ -101,8 +100,7 @@ struct IntegerRangeMembershipTests {
             let mutant = try #require(Parser.parse(source: changedSwift)
                 .statements.first?.item.as(DeclSyntax.self))
             do {
-                try verifyGeneratedActionWriteOutput(mutant, action: checkedAction.body,
-                    program: program, stateFields: emitter.stateMemberNames, parts: writes)
+                try verifyGeneratedActionWriteOutput(mutant, action: checkedAction.body, emitter: emitter, parts: writes)
                 Issue.record("Range emitted Swift \(mutation) escaped output verification")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -129,8 +127,7 @@ struct IntegerRangeMembershipTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(large.id.ordinal)"
         })
         let largeWrites = try emitter.actionFunctions(large).writes
-        try verifyGeneratedActionWriteOutput(largeVisitor, action: large.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: largeWrites)
+        try verifyGeneratedActionWriteOutput(largeVisitor, action: large.body, emitter: emitter, parts: largeWrites)
         let boundTuple = "let bounds = (0, 9223372036854775807)"
         let membership = "return { candidate in bounds.0 <= candidate && candidate <= bounds.1 }"
         try #require(largeVisitor.description.components(separatedBy: boundTuple).count == 2)
@@ -141,8 +138,7 @@ struct IntegerRangeMembershipTests {
         let guardedQuery = try #require(Parser.parse(source: widthGuard)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(guardedQuery, action: large.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: largeWrites)
+            try verifyGeneratedActionWriteOutput(guardedQuery, action: large.body, emitter: emitter, parts: largeWrites)
             Issue.record("Range emitted Swift enumeration budget escaped output verification")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
@@ -285,8 +281,7 @@ struct IntegerRangeMembershipTests {
                 $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(action.id.ordinal)"
             })
             let writes = try emitter.actionFunctions(action).writes
-            try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
             let nativeDivision = "SwiftTLA._NativeMachineOperations.divide(_arithmetic1, _arithmetic0)"
             try #require(visitor.description.components(separatedBy: nativeDivision).count == 2)
             let changedSwift = visitor.description.replacingOccurrences(of: nativeDivision,
@@ -294,8 +289,7 @@ struct IntegerRangeMembershipTests {
             let changedVisitor = try #require(Parser.parse(source: changedSwift)
                 .statements.first?.item.as(DeclSyntax.self))
             do {
-                try verifyGeneratedActionWriteOutput(changedVisitor, action: action.body,
-                    program: program, stateFields: emitter.stateMemberNames, parts: writes)
+                try verifyGeneratedActionWriteOutput(changedVisitor, action: action.body, emitter: emitter, parts: writes)
                 Issue.record("Fallible range emitted Swift dividend escaped output verification: \(name)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path.hasPrefix("native.action.binding."))

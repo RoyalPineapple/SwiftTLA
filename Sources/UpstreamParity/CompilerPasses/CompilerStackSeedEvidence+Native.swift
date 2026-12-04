@@ -170,29 +170,6 @@ func decodeGeneratedTraversalSeedOutput(_ declarations: [DeclSyntax]) throws -> 
             try _successors(for: action).map { execution in return Self(execution: execution) }
         }
         """) else { throw fail("dispatch") }
-    let helpers = visitor.body?.statements.compactMap { $0.item.as(FunctionDeclSyntax.self) }
-        .filter { $0.name.text.hasPrefix("_actionPart") } ?? []
-    let names = helpers.map { $0.name.text }
-    guard Set(names).count == names.count, !helpers.isEmpty,
-          names.allSatisfy({ Int($0.dropFirst("_actionPart".count)).map { $0 >= 0 } == true }),
-          matches(words(visitor), """
-            private static func _visitUpdates0(from state: Snapshot, checking context: inout CheckingContext<CheckingRegisters>?,
-                _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
-                var failures: [NativeMachineEvaluationError] = []
-                func emit(_ update: _Updates) throws {
-                    do { try _emit(update) }
-                    catch { throw _StopSuccessorTraversal(cause: error) }
-                }
-                \(helpers.map(\.description).joined(separator: "\n"))
-                do { try _actionPart0(_Updates(), emit) }
-                catch let stop as _StopSuccessorTraversal {
-                    if let cause = stop.cause { throw cause }
-                    throw stop
-                }
-                return failures
-            }
-            """) else { throw fail("entry") }
-    let parts = Dictionary(uniqueKeysWithValues: zip(names, helpers))
     let intType = nativeIntTypeTokens.joined()
     let frameType = "Pair<\(intType), \(nativeBoolType)>"
     let stackType = "[\(frameType)]"
@@ -289,122 +266,49 @@ func decodeGeneratedTraversalSeedOutput(_ declarations: [DeclSyntax]) throws -> 
                 }
                 func \(operand)() throws -> \(nativeBoolType) { return \(frame).second }
                 return try \(predicate)()
-            }()) else { return }
-            try emit(updates)
+            }()) else { return [] }
             """)
     }
-    var events: [String] = []
-    var countFloor: Int?
-    var lastIndex: String?
-    var localExpandedPosition: Int?
-    var replacement: (drop: Int, pushes: [NativeTraversalSeedExpansion.Push])?
-    var visited: Set<String> = []
-    let frameSlots = ["_value_leftChild_1": "state.state.leftChild", "_value_rightChild_2": "state.state.rightChild"]
-    var visitedFrameSlots: Set<String> = []
-    typealias Binding = (name: String, type: String)
-    var pending: [(String, [Binding])] = [("_actionPart0", [])]
-    partLoop: while let (name, scope) = pending.popLast() {
-        guard visited.insert(name).inserted, let part = parts[name],
-              let statements = part.body?.statements else {
-            throw fail("continuation")
-        }
-        let parameters = scope.map { "_ \($0.name): \($0.type), " }.joined()
-        let handler = statements.first?.item.as(DoStmtSyntax.self)
-        let body = handler?.body.statements ?? statements
-        let expectedBody = handler == nil ? body.description : """
-            do { \(body.description) }
-            catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-                failures.append(failure)
+    let body = Array(visitor.body?.statements ?? [])
+    guard body.count == 4, let handler = body[1].item.as(DoStmtSyntax.self),
+          matches(words(visitor), """
+            private static func _visitUpdates0(from state: Snapshot, checking context: inout CheckingContext<CheckingRegisters>?,
+                _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
+                var updates = _Updates()
+                do { \(handler.body.statements.description) }
+                catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure { return [failure] }
+                try _emit(updates)
+                return []
             }
-            """
-        guard matches(words(part), "func \(name)(\(parameters)_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws { \(expectedBody) }")
-        else { throw fail("scope") }
-        let core = words(body)
-        if handler != nil, matches(core, "try emit(updates)") { continue }
-        if handler == nil, core.first == "try", core.count > 2, parts[core[1]] != nil,
-           let lastTry = core.lastIndex(of: "try"), lastTry > 0, lastTry + 1 < core.count,
-           parts[core[lastTry + 1]] != nil {
-            let first = core[1], second = core[lastTry + 1]
-            guard let left = nativeActionCaptures(parts[first], from: scope, named: { $0.name }),
-                  let right = nativeActionCaptures(parts[second], from: scope, named: { $0.name }) else {
-                throw fail("frame captures")
-            }
-            let leftArguments = left.map { "\($0.name), " }.joined()
-            let rightArguments = right.map { "\($0.name), " }.joined()
-            if matches(core, "try \(first)(\(leftArguments)updates, { candidate in try \(second)(\(rightArguments)candidate, emit) })") {
-                pending.append((second, right))
-                pending.append((first, left))
-                continue
-            }
-        }
-        guard handler != nil else { throw fail("unprotected evaluation") }
-        if scope.isEmpty, countFloor == nil, let floor = integer(after: words(Parser.parse(source: "\(size) >")), in: core),
-           matches(core, "guard (\(size) > \(floor)) else { return }\ntry emit(updates)") {
-            countFloor = floor
-            events.append("nonempty")
-            continue
-        }
-        if scope.count == 1, let frame = scope.first?.name,
-           unexpanded(frame, core) {
-            localExpandedPosition = 2
-            events.append("unexpanded")
-            continue
-        }
-        if body.count == 2, let capture = body.first?.item.as(VariableDeclSyntax.self),
-           capture.bindings.count == 1,
-           let local = capture.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-           let capturedValue = capture.bindings.first?.initializer?.value,
-           !scope.contains(where: { $0.name == local }),
-           let lastTry = core.lastIndex(of: "try"), lastTry + 1 < core.count, parts[core[lastTry + 1]] != nil {
-            let child = core[lastTry + 1]
-            let value: String
-            let type: String
-            if scope.isEmpty {
-                value = last
-                type = frameType
-            } else if scope.count == 1, let frame = scope.first?.name, replacement == nil,
-                      let drop = integer(after: words(Parser.parse(source: "_arithmetic1: \(intType) =")), in: core),
-                      let pushes = pushRows(in: capturedValue, frame: frame) {
-                value = pushes.reduce(previous(dropping: drop)) { sequence, row in
-                    let operand = row.position == 1 ? "\(frame).first" : "state.state.\(row.source)"
-                    return append(sequence, first: operand, second: row.expanded)
-                }
-                replacement = (drop, pushes)
-                type = stackType
-            } else {
-                throw fail("capture")
-            }
-            guard let forwarded = nativeActionCaptures(parts[child], from: scope + [(local, type)], named: { $0.name }) else {
-                throw fail("capture arguments")
-            }
-            let arguments = forwarded.map { "\($0.name), " }.joined()
-            guard matches(core, "let \(local) = \(value)\ntry \(child)(\(arguments)updates, emit)") else {
-                throw fail(scope.isEmpty ? "last" : "append")
-            }
-            if scope.isEmpty { lastIndex = "count" }
-            events.append(scope.isEmpty ? "last" : "replacement")
-            pending.append((child, forwarded))
-            continue
-        }
-        if scope.count == 1, scope[0].type == stackType, let replacement = scope.last?.name,
-           matches(core, "if let merged = updates.merging(_Updates(_value_pending_0: \(replacement))) { try emit(merged) }") {
-            events.append("write")
-            continue
-        }
-        for (field, read) in frameSlots where
-            matches(core, "if let merged = updates.merging(_Updates(\(field): \(read))) { try emit(merged) }") {
-            guard visitedFrameSlots.insert(field).inserted else { throw fail("frame") }
-            continue partLoop
-        }
-        throw fail("operand")
+            """) else { throw fail("entry") }
+
+    let steps = Array(handler.body.statements)
+    func capture(_ statement: CodeBlockItemSyntax) throws -> (name: String, rhs: ExprSyntax) {
+        guard let declaration = statement.item.as(VariableDeclSyntax.self),
+              declaration.bindings.count == 1, let binding = declaration.bindings.first,
+              let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+              let rhs = binding.initializer?.value,
+              matches(words(statement), "let \(name) = \(rhs)") else { throw fail("capture") }
+        return (name, rhs)
     }
-    guard visited.count == parts.count, visitedFrameSlots == Set(frameSlots.keys),
-          events == ["nonempty", "last", "unexpanded", "replacement", "write"],
-          let countFloor, let lastIndex, let localExpandedPosition, let replacement else {
-        throw fail("order")
+    guard steps.count == 5,
+          let floor = integer(after: words(Parser.parse(source: "\(size) >")), in: words(steps[0])),
+          matches(words(steps[0]), "guard (\(size) > \(floor)) else { return [] }")
+    else { throw fail("nonempty") }
+    let frame = try capture(steps[1])
+    guard matches(words(frame.rhs), last), unexpanded(frame.name, words(steps[2])) else { throw fail("last") }
+    let stackValue = try capture(steps[3])
+    guard frame.name != stackValue.name,
+          let drop = integer(after: words(Parser.parse(source: "let _arithmetic1: \(intType) =")), in: words(stackValue.rhs)),
+          let pushes = pushRows(in: stackValue.rhs, frame: frame.name) else { throw fail("append") }
+    let replacement = pushes.reduce(previous(dropping: drop)) { sequence, row in
+        let source = row.position == 1 ? "\(frame.name).first" : "state.state.\(row.source)"
+        return append(sequence, first: source, second: row.expanded)
     }
-    return .init(countFloor: countFloor, lastIndex: lastIndex, prefixDrop: replacement.drop,
-                 localExpandedPosition: localExpandedPosition, pushes: replacement.pushes, returnedSlots: returnedSlots)
+    guard matches(words(stackValue.rhs), replacement),
+          matches(words(steps[4]), "updates._value_pending_0 = \(stackValue.name)") else { throw fail("write") }
+    return .init(countFloor: floor, lastIndex: "count", prefixDrop: drop, localExpandedPosition: 2,
+                 pushes: pushes, returnedSlots: returnedSlots)
 }
 
 struct NativeTraversalSeedInitialization: Sendable, Equatable {

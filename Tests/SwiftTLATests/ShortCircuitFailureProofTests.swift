@@ -212,8 +212,7 @@ struct ShortCircuitFailureProofTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
         let parts = try emitter.actionFunctions(action)
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames,
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter,
             parts: parts.writes, conditions: parts.conditions)
         let pattern = #"booleanIf\(\{ try (_predicate[0-9]+\(\)) \},"#
         let changed = visitor.description.replacingOccurrences(
@@ -224,8 +223,7 @@ struct ShortCircuitFailureProofTests {
         let wrongVisitor = try #require(Parser.parse(source: changed)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames,
+            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body, emitter: emitter,
                 parts: parts.writes, conditions: parts.conditions)
             Issue.record("A Boolean assignment selected the opposite branch")
         } catch let diagnostic as CompilationDiagnostic {
@@ -272,8 +270,7 @@ struct ShortCircuitFailureProofTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
         let parts = try emitter.actionFunctions(action)
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames,
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter,
             parts: parts.writes, conditions: parts.conditions)
         let changed = visitor.description.replacingOccurrences(
             of: #"booleanIf\(\{ try (_predicate[0-9]+\(\)) \},"#,
@@ -283,8 +280,7 @@ struct ShortCircuitFailureProofTests {
         let wrongVisitor = try #require(Parser.parse(source: changed)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames,
+            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body, emitter: emitter,
                 parts: parts.writes, conditions: parts.conditions)
             Issue.record("A nested conditional selected the opposite branch")
         } catch let diagnostic as CompilationDiagnostic {
@@ -297,8 +293,7 @@ struct ShortCircuitFailureProofTests {
         let wrongNegation = try #require(Parser.parse(source: missingNegation)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongNegation, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames,
+            try verifyGeneratedActionWriteOutput(wrongNegation, action: action.body, emitter: emitter,
                 parts: parts.writes, conditions: parts.conditions)
             Issue.record("Negation no longer preserves the selected Boolean outcome")
         } catch let diagnostic as CompilationDiagnostic {
@@ -310,8 +305,7 @@ struct ShortCircuitFailureProofTests {
         let wrongModulo = try #require(Parser.parse(source: changedModulo)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongModulo, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames,
+            try verifyGeneratedActionWriteOutput(wrongModulo, action: action.body, emitter: emitter,
                 parts: parts.writes, conditions: parts.conditions)
             Issue.record("A nested Boolean guard accepted a changed modulo operation")
         } catch let diagnostic as CompilationDiagnostic {
@@ -364,8 +358,7 @@ struct ShortCircuitFailureProofTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
         let parts = try emitter.actionFunctions(action)
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames,
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter,
             parts: parts.writes, conditions: parts.conditions)
         let changed = visitor.description.replacingOccurrences(
             of: #"booleanIf\(\{ try (_predicate[0-9]+\(\)) \},"#,
@@ -375,8 +368,7 @@ struct ShortCircuitFailureProofTests {
         let wrongVisitor = try #require(Parser.parse(source: changed)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames,
+            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body, emitter: emitter,
                 parts: parts.writes, conditions: parts.conditions)
             Issue.record("A conditional Boolean leaf changed its selected branch")
         } catch let diagnostic as CompilationDiagnostic {
@@ -406,8 +398,7 @@ struct ShortCircuitFailureProofTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
         let parts = try emitter.actionFunctions(action)
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames,
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter,
             parts: parts.writes, conditions: parts.conditions)
 
         let changed = visitor.description.replacingOccurrences(
@@ -416,8 +407,7 @@ struct ShortCircuitFailureProofTests {
         let wrongVisitor = try #require(Parser.parse(source: changed)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames,
+            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body, emitter: emitter,
                 parts: parts.writes, conditions: parts.conditions)
             Issue.record("The emitted condition changed its compiled membership set")
         } catch let diagnostic as CompilationDiagnostic {
@@ -436,8 +426,7 @@ struct ShortCircuitFailureProofTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
         let parts = try emitter.actionFunctions(action)
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames,
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter,
             parts: parts.writes, conditions: parts.conditions)
 
         let changed = visitor.description.replacingOccurrences(
@@ -447,8 +436,7 @@ struct ShortCircuitFailureProofTests {
         let wrongVisitor = try #require(Parser.parse(source: changed)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames,
+            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body, emitter: emitter,
                 parts: parts.writes, conditions: parts.conditions)
             Issue.record("The symbolic leaf hid a reversed Boolean operation")
         } catch let diagnostic as CompilationDiagnostic {
@@ -461,8 +449,7 @@ struct ShortCircuitFailureProofTests {
         let wrongMemberVisitor = try #require(Parser.parse(source: changedMember)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongMemberVisitor, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames,
+            try verifyGeneratedActionWriteOutput(wrongMemberVisitor, action: action.body, emitter: emitter,
                 parts: parts.writes, conditions: parts.conditions)
             Issue.record("The configured membership leaf changed its compiled member")
         } catch let diagnostic as CompilationDiagnostic {
@@ -500,8 +487,7 @@ struct ShortCircuitFailureProofTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
         let parts = try emitter.actionFunctions(action)
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames,
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter,
             parts: parts.writes, conditions: parts.conditions)
         let changed = visitor.description.replacingOccurrences(
             of: "_NativeMachineOperations.booleanOr(",
@@ -510,8 +496,7 @@ struct ShortCircuitFailureProofTests {
         let wrongVisitor = try #require(Parser.parse(source: changed)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames,
+            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body, emitter: emitter,
                 parts: parts.writes, conditions: parts.conditions)
             Issue.record("A nested disjunction evaluated its skipped right operand")
         } catch let diagnostic as CompilationDiagnostic {
@@ -586,8 +571,7 @@ struct ShortCircuitFailureProofTests {
             let wrongVisitor = try #require(Parser.parse(source: reversed)
                 .statements.first?.item.as(DeclSyntax.self))
             do {
-                try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body,
-                    program: compiled.program, stateFields: emitter.stateMemberNames,
+                try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body, emitter: emitter,
                     parts: parts.writes, conditions: parts.conditions)
                 Issue.record("A short-circuit guard reversed its compiled left test")
             } catch let diagnostic as CompilationDiagnostic {
@@ -598,8 +582,7 @@ struct ShortCircuitFailureProofTests {
             let wrongLeaf = try #require(Parser.parse(source: changedLeaf)
                 .statements.first?.item.as(DeclSyntax.self))
             do {
-                try verifyGeneratedActionWriteOutput(wrongLeaf, action: action.body,
-                    program: compiled.program, stateFields: emitter.stateMemberNames,
+                try verifyGeneratedActionWriteOutput(wrongLeaf, action: action.body, emitter: emitter,
                     parts: parts.writes, conditions: parts.conditions)
                 Issue.record("A short-circuit guard changed its compiled right operand")
             } catch let diagnostic as CompilationDiagnostic {

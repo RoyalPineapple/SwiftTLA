@@ -214,8 +214,7 @@ struct GuardedStepExecutionTests {
             $0.description.contains("private static func _visitUpdates0(")
         })
         let parts = try emitter.actionFunctions(compiledAction)
-        try verifyGeneratedActionWriteOutput(action, action: compiledAction.body, program: program,
-            stateFields: emitter.stateMemberNames, parts: parts.writes, conditions: parts.conditions)
+        try verifyGeneratedActionWriteOutput(action, action: compiledAction.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions)
         let swiftWitness = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/CheckedGuardOverflowSwiftWitness.txt")
@@ -228,8 +227,7 @@ struct GuardedStepExecutionTests {
         let changed = try #require(Parser.parse(source: invertedGuard)
             .statements.first?.item.as(DeclSyntax.self))
         #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedActionWriteOutput(changed, action: compiledAction.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: parts.writes, conditions: parts.conditions)
+            try verifyGeneratedActionWriteOutput(changed, action: compiledAction.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions)
         }
     }
 }

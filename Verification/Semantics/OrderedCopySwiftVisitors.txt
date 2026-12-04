@@ -41,11 +41,11 @@ do {
 }
     func _actionPart4(_ ___atomic_0_0: Int, _ ___atomic_1_1: Int,
         _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-try _actionPart6(___atomic_0_0, ___atomic_1_1, updates, { candidate in
-            try _actionPart5(___atomic_0_0, ___atomic_1_1, candidate, emit)
+try _actionPart6(___atomic_0_0, updates, { candidate in
+            try _actionPart5(___atomic_1_1, candidate, emit)
         })
 }
-    func _actionPart6(_ ___atomic_0_0: Int, _ ___atomic_1_1: Int,
+    func _actionPart6(_ ___atomic_0_0: Int,
         _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 try _actionPart8(updates, { candidate in
             try _actionPart7(___atomic_0_0, candidate, emit)
@@ -65,10 +65,10 @@ do {
     failures.append(failure)
 }
 }
-    func _actionPart5(_ ___atomic_0_0: Int, _ ___atomic_1_1: Int,
+    func _actionPart5(_ ___atomic_1_1: Int,
         _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 try _actionPart10(___atomic_1_1, updates, { candidate in
-            try _actionPart9(___atomic_0_0, ___atomic_1_1, candidate, emit)
+            try _actionPart9(candidate, emit)
         })
 }
     func _actionPart10(_ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
@@ -78,7 +78,7 @@ do {
     failures.append(failure)
 }
 }
-    func _actionPart9(_ ___atomic_0_0: Int, _ ___atomic_1_1: Int,
+    func _actionPart9(
         _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
         if let merged = updates.merging(_Updates(_value_pc_0: _ControlLocation.location1)) { try emit(merged) }
@@ -135,19 +135,19 @@ do {
             let _arithmetic2: Int = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
             return _arithmetic2
         }())
-        try _actionPart4(___atomic_2_2, ___atomic_3_3, updates, emit)
+        try _actionPart4(___atomic_3_3, updates, emit)
     } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
     SwiftTLA._recordNativeOrderedIntAssignmentFailure(&context, actionOrdinal: 1, assignmentOrdinal: 2, preceding: [___atomic_2_2], reason: failure)
     failures.append(failure)
 }
 }
-    func _actionPart4(_ ___atomic_2_2: Int, _ ___atomic_3_3: Int,
+    func _actionPart4(_ ___atomic_3_3: Int,
         _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-try _actionPart6(___atomic_2_2, ___atomic_3_3, updates, { candidate in
-            try _actionPart5(___atomic_2_2, ___atomic_3_3, candidate, emit)
+try _actionPart6(___atomic_3_3, updates, { candidate in
+            try _actionPart5(candidate, emit)
         })
 }
-    func _actionPart6(_ ___atomic_2_2: Int, _ ___atomic_3_3: Int,
+    func _actionPart6(_ ___atomic_3_3: Int,
         _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 try _actionPart8(updates, { candidate in
             try _actionPart7(___atomic_3_3, candidate, emit)
@@ -167,13 +167,12 @@ do {
     failures.append(failure)
 }
 }
-    func _actionPart5(_ ___atomic_2_2: Int, _ ___atomic_3_3: Int,
-        _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-try _actionPart10(___atomic_2_2, ___atomic_3_3, updates, { candidate in
+    func _actionPart5(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
+try _actionPart10(updates, { candidate in
             try _actionPart9(candidate, emit)
         })
 }
-    func _actionPart10(_ ___atomic_2_2: Int, _ ___atomic_3_3: Int,
+    func _actionPart10(
         _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
         if let merged = updates.merging(_Updates(_value_pc_0: _ControlLocation.location2)) { try emit(merged) }

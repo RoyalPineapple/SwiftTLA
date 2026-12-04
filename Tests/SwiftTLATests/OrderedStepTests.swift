@@ -100,13 +100,11 @@ import SwiftSyntax
         ]).joined(separator: "\n")) != tokens(expected))
         let secondAction = actions[1]
         let emittedWrites = try emitter.actionFunctions(secondAction).writes
-        try verifyGeneratedActionWriteOutput(visitors[1], action: secondAction.body,
-            program: compiled.program, stateFields: emitter.stateMemberNames, parts: emittedWrites)
+        try verifyGeneratedActionWriteOutput(visitors[1], action: secondAction.body, emitter: emitter, parts: emittedWrites)
         let wrongSecondVisitor = try #require(Parser.parse(source: wrongSecondRead)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(wrongSecondVisitor, action: secondAction.body,
-                program: compiled.program, stateFields: emitter.stateMemberNames, parts: emittedWrites)
+            try verifyGeneratedActionWriteOutput(wrongSecondVisitor, action: secondAction.body, emitter: emitter, parts: emittedWrites)
             Issue.record("A generated addition reread pre-step state instead of its inherited operand")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))

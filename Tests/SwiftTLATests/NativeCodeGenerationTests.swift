@@ -660,8 +660,7 @@ struct NativeCodeGenerationTests {
         let visitor = try #require(members.first { $0.as(FunctionDeclSyntax.self)?.name.text == visitorName })
         let parts = try emitter.actionFunctions(action)
         func verifyNative(_ declaration: DeclSyntax) throws {
-            try verifyGeneratedActionWriteOutput(declaration, action: action.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: parts.writes, conditions: parts.conditions,
+            try verifyGeneratedActionWriteOutput(declaration, action: action.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions,
                 requireScalarLeaves: true, integerRepresentation: emitter.nativeIntegerRepresentation)
         }
         try verifyNative(visitor)

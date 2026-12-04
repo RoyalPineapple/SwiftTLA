@@ -97,8 +97,7 @@ struct TypedActionParameterTests {
         })
         let emittedAction = try #require(compiled.program.behavior.actions.first)
         let parts = try emitter.actionFunctions(emittedAction)
-        try verifyGeneratedActionWriteOutput(update, action: emittedAction.body, program: compiled.program,
-            stateFields: emitter.stateMemberNames, parts: parts.writes,
+        try verifyGeneratedActionWriteOutput(update, action: emittedAction.body, emitter: emitter, parts: parts.writes,
             conditions: parts.conditions, requireScalarLeaves: true,
             externalBindings: emittedAction.bindings)
         let api = try #require(compiled.api.actions.first)
@@ -137,8 +136,7 @@ struct TypedActionParameterTests {
         let wrongUpdate = try #require(Parser.parse(source: wrongUpdateSource)
             .statements.first?.item.as(DeclSyntax.self))
         #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedActionWriteOutput(wrongUpdate, action: emittedAction.body, program: compiled.program,
-                stateFields: emitter.stateMemberNames, parts: parts.writes,
+            try verifyGeneratedActionWriteOutput(wrongUpdate, action: emittedAction.body, emitter: emitter, parts: parts.writes,
                 conditions: parts.conditions, requireScalarLeaves: true,
                 externalBindings: emittedAction.bindings)
         }

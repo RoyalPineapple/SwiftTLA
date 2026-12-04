@@ -48,21 +48,20 @@ struct ConjunctionFailureSelectionTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
         let fallible = try #require(writes.last { $0.value.contains("try ") })
-        let merge = "if let merged = updates.merging(_Updates(\(fallible.slot): \(fallible.value))) { try emit(merged) }"
+        let merge = overlappingTarget ? "if let merged = updates.merging(_Updates(\(fallible.slot): \(fallible.value))) { try emit(merged) }" : "updates.\(fallible.slot) = \(fallible.value)"
         let skippedFailure = visitor.description.replacingOccurrences(of: merge,
-            with: "if updates.\(fallible.slot) != nil { return }\n\(merge)")
+            with: "if updates.\(fallible.slot) != nil { return \(overlappingTarget ? "" : "[]") }\n\(merge)")
         #expect(skippedFailure != visitor.description)
         let changed = try #require(Parser.parse(source: skippedFailure)
             .statements.first?.item.as(DeclSyntax.self))
         do {
-            try verifyGeneratedActionWriteOutput(changed, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: writes)
+            try verifyGeneratedActionWriteOutput(changed, action: action.body, emitter: emitter, parts: writes)
             Issue.record("A pending write suppressed a fallible assignment before evaluation")
         } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.write.\(fallible.id)")
+            let target = try #require(program.layout.variables.first { emitter.variable($0.id) == fallible.slot })
+            #expect(diagnostic.path == "native.action.write.\(overlappingTarget ? fallible.id : target.id.ordinal)")
         }
     }
 

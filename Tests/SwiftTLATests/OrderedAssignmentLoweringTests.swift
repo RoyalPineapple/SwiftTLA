@@ -1741,8 +1741,7 @@ struct OrderedAssignmentLoweringTests {
         #expect(nativeRows.contains(#"<<"finish", [captures |-> <<<<"literal", 1>>, <<"literal", 2>>>>"#))
         let visitor = try #require(members.first { $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0" })
         let parts = try emitter.actionFunctions(action)
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body, program: program,
-            stateFields: emitter.stateMemberNames, parts: parts.writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: parts.writes)
         #expect(program.requiresOrderedIntOutput(action.id))
         var changedCapture = false
         let uncheckable = action.map { expression in
@@ -1764,8 +1763,7 @@ struct OrderedAssignmentLoweringTests {
         let wrongGuardVisitor = try #require(Parser.parse(source: wrongSwiftGuard)
             .statements.first?.item.as(DeclSyntax.self))
         #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedActionWriteOutput(wrongGuardVisitor, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: parts.writes)
+            try verifyGeneratedActionWriteOutput(wrongGuardVisitor, action: action.body, emitter: emitter, parts: parts.writes)
         }
         let controlWrite = try #require(parts.writes.first {
             $0.value.hasPrefix("_ControlLocation.location")
@@ -1782,8 +1780,7 @@ struct OrderedAssignmentLoweringTests {
              value: part.id == controlWrite.id ? wrongLocation : part.value)
         }
         #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedActionWriteOutput(wrongWriteVisitor, action: action.body,
-                program: program, stateFields: emitter.stateMemberNames, parts: wrongParts)
+            try verifyGeneratedActionWriteOutput(wrongWriteVisitor, action: action.body, emitter: emitter, parts: wrongParts)
         }
 
         let terminalVisitor = try #require(try emitter.machineMembers().first {
@@ -1791,8 +1788,7 @@ struct OrderedAssignmentLoweringTests {
                 == "_visitUpdates\(terminalAction.id.ordinal)"
         })
         let terminalParts = try emitter.actionFunctions(terminalAction)
-        try verifyGeneratedActionWriteOutput(terminalVisitor, action: terminalAction.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: terminalParts.writes)
+        try verifyGeneratedActionWriteOutput(terminalVisitor, action: terminalAction.body, emitter: emitter, parts: terminalParts.writes)
         let wrongTerminalVisitor = terminalVisitor.description.replacingOccurrences(
             of: " == _ControlLocation.", with: " != _ControlLocation.")
         #expect(wrongTerminalVisitor != terminalVisitor.description)
@@ -1800,8 +1796,7 @@ struct OrderedAssignmentLoweringTests {
             .statements.first?.item.as(DeclSyntax.self))
         #expect(throws: CompilationDiagnostic.self) {
             try verifyGeneratedActionWriteOutput(wrongTerminalDeclaration,
-                action: terminalAction.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: terminalParts.writes)
+                action: terminalAction.body, emitter: emitter, parts: terminalParts.writes)
         }
 
         let machine = try SequentialCopyProofModel.makeMachine()
@@ -2917,15 +2912,14 @@ struct OrderedAssignmentLoweringTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
         let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body, program: program,
-            stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: writes)
 
         let write = try #require(writes.first)
         let replacement = write.value.replacingOccurrences(of: "[1]", with: "[2]")
         #expect(replacement != write.value)
         let wrongSource = visitor.description.replacingOccurrences(
-            of: "_Updates(\(write.slot): \(write.value))",
-            with: "_Updates(\(write.slot): \(replacement))")
+            of: "updates.\(write.slot) = \(write.value)",
+            with: "updates.\(write.slot) = \(replacement)")
         #expect(wrongSource != visitor.description)
         let wrongVisitor = try #require(Parser.parse(source: wrongSource)
             .statements.first?.item.as(DeclSyntax.self))
@@ -2933,8 +2927,7 @@ struct OrderedAssignmentLoweringTests {
             (id: $0.id, slot: $0.slot, value: $0.id == write.id ? replacement : $0.value)
         }
         #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: selfConsistentWrites)
+            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body, emitter: emitter, parts: selfConsistentWrites)
         }
     }
 }

@@ -136,8 +136,7 @@ import Testing
         let native = try emitter.updateFunction(formalAction, configurationParameters: "")
         try #require(!native.hasError)
         let writes = try emitter.actionFunctions(formalAction).writes
-        try verifyGeneratedActionWriteOutput(native, action: formalAction.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(native, action: formalAction.body, emitter: emitter, parts: writes)
         let call = "SwiftTLA._NativeMachineOperations.divide(5, -2)"
         try #require(native.description.components(separatedBy: call).count == 2)
         for (label, changedCall) in [
@@ -170,8 +169,7 @@ import Testing
                 try #require(bindingOwner?.as(VariableDeclSyntax.self)?.hasError == true)
             }
             do {
-                try verifyGeneratedActionWriteOutput(declaration, action: formalAction.body,
-                    program: program, stateFields: emitter.stateMemberNames, parts: writes)
+                try verifyGeneratedActionWriteOutput(declaration, action: formalAction.body, emitter: emitter, parts: writes)
                 Issue.record("Literal division native corruption accepted: \(label)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path.hasPrefix("native.action.binding."))

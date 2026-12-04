@@ -117,8 +117,7 @@ struct IntegerRangeDomainEqualityTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(checkedAction.id.ordinal)"
         })
         let writes = try emitter.actionFunctions(checkedAction).writes
-        try verifyGeneratedActionWriteOutput(visitor, action: checkedAction.body,
-            program: program, stateFields: emitter.stateMemberNames, parts: writes)
+        try verifyGeneratedActionWriteOutput(visitor, action: checkedAction.body, emitter: emitter, parts: writes)
         let output = try program.renderModule()
         let emittedAction = try #require(output.renderedActions.first { $0.sourceName == "check" })
         let header = "\(emittedAction.emittedBaseName) == "
@@ -143,8 +142,7 @@ struct IntegerRangeDomainEqualityTests {
             let corrupted = try #require(Parser.parse(source: changedSwift)
                 .statements.first?.item.as(DeclSyntax.self))
             do {
-                try verifyGeneratedActionWriteOutput(corrupted, action: checkedAction.body,
-                    program: program, stateFields: emitter.stateMemberNames, parts: writes)
+                try verifyGeneratedActionWriteOutput(corrupted, action: checkedAction.body, emitter: emitter, parts: writes)
                 Issue.record("Domain equality Swift corruption accepted: \(label)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path.hasPrefix("native.action.binding."))

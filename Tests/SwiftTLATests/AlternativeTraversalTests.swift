@@ -380,16 +380,14 @@ struct AlternativeTraversalTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
         let parts = try emitter.actionFunctions(action)
-        try verifyGeneratedActionWriteOutput(visitor, action: action.body, program: program,
-            stateFields: emitter.stateMemberNames, parts: parts.writes, conditions: parts.conditions)
+        try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions)
         let emittedCondition = try #require(parts.conditions.first)
         let wrongSwift = visitor.description.replacingOccurrences(
-            of: "visitConditional({ \(emittedCondition.value) }", with: "visitConditional({ false }")
+            of: "if \(emittedCondition.value) {", with: "if false {")
         #expect(wrongSwift != visitor.description)
         let wrongVisitor = try #require(Parser.parse(source: wrongSwift).statements.first?.item.as(DeclSyntax.self))
         #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body, program: program,
-                stateFields: emitter.stateMemberNames, parts: parts.writes,
+            try verifyGeneratedActionWriteOutput(wrongVisitor, action: action.body, emitter: emitter, parts: parts.writes,
                 conditions: parts.conditions.map { (id: $0.id, value: "false") })
         }
         let output = try program.renderModule()

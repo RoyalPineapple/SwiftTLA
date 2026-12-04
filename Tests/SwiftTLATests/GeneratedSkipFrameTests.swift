@@ -47,18 +47,17 @@ struct GeneratedSkipFrameTests {
         let expectedTokens = Array(Parser.parse(source: expected).tokens(viewMode: .sourceAccurate)).map(\.text)
         #expect(Array(Parser.parse(source: swift).tokens(viewMode: .sourceAccurate)).map(\.text)
             == expectedTokens)
-        let wrongRead = swift.replacingOccurrences(of: "state.state.value", with: "1")
+        let wrongRead = swift.replacingOccurrences(of: "let updates = _Updates()", with: "let updates = _Updates(\(emitter.variable(variable.id)): 1)")
+        try #require(wrongRead != swift)
         let wrongReadVisitor = try #require(Parser.parse(source: wrongRead)
             .statements.first?.item.as(DeclSyntax.self))
         #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedActionWriteOutput(wrongReadVisitor, action: action.body,
-                program: model.program, stateFields: emitter.stateMemberNames, parts: [
+            try verifyGeneratedActionWriteOutput(wrongReadVisitor, action: action.body, emitter: emitter, parts: [
                 (id: 1, slot: emitter.variable(variable.id), value: "state.state.value"),
             ])
         }
         #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedActionWriteOutput(wrongReadVisitor, action: action.body,
-                program: model.program, stateFields: emitter.stateMemberNames, parts: [
+            try verifyGeneratedActionWriteOutput(wrongReadVisitor, action: action.body, emitter: emitter, parts: [
                 (id: 1, slot: emitter.variable(variable.id), value: "1"),
             ])
         }

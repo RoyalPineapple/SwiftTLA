@@ -2058,6 +2058,74 @@ struct NativeConditionalFailureCall {
     }
 }
 
+private func decodeDirectScalarConditional(_ visitor: FunctionDeclSyntax, index: Int, fields: [ActionField],
+    checking: String, predicate: [String], program: CompiledProgram) throws
+    -> (visit: NativeConditionalVisit?, shared: ActionInstructions?, plans: [ActionInstructions]) {
+    let invalid = InitialFailureEvidenceError.unsupportedGeneratedOutput
+    let body = Array(visitor.body?.statements ?? [])
+    guard body.count == 4,
+          let branch = (body[1].item.as(ExprSyntax.self) ?? body[1].item.as(ExpressionStmtSyntax.self)?.expression)?.as(IfExprSyntax.self),
+          let otherwise = branch.elseBody?.as(CodeBlockSyntax.self),
+          syntaxWords(branch.conditions) == predicate,
+          sameWords(syntaxWords(visitor), """
+            private static func _visitUpdates\(index)(from state: Snapshot, \(checking),
+                _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
+                var updates = _Updates()
+                if \(branch.conditions) { \(branch.body.statements) } else { \(otherwise.statements) }
+                try _emit(updates)
+                return []
+            }
+            """) else { throw invalid }
+    let binders = nativeBindersByLocal(program)
+    let integer = nativeIntTypeTokens.joined()
+    func instructions(in block: CodeBlockSyntax) throws -> ActionInstructions {
+        var result = ActionInstructions()
+        var bindings: [String: ActionReference] = [:]
+        var written: Set<String> = []
+        func read(_ tokens: [String]) throws -> ActionReference {
+            if tokens.count == 1, let binding = bindings[tokens[0]] { return binding }
+            if let field = fields.first(where: { sameWords(tokens, $0.before) }) {
+                return .init(kind: "state", value: .string(field.name), type: field.type)
+            }
+            if let value = Int(tokens.joined()), sameWords(tokens, String(value)) {
+                return .init(kind: "literal", value: .int(value), type: integer)
+            }
+            if tokens == ["true"] || tokens == ["false"] {
+                return .init(kind: "literal", value: .bool(tokens == ["true"]), type: boolType)
+            }
+            throw invalid
+        }
+        for item in block.statements {
+            let tokens = syntaxWords(item)
+            if let binding = item.item.as(VariableDeclSyntax.self)?.bindings.first,
+               let local = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+               let rhs = binding.initializer?.value,
+               sameWords(tokens, "let \(local) = \(rhs)"), let id = binders[Array(local.utf8)] {
+                let value = try read(syntaxWords(rhs))
+                guard written.isEmpty, bindings[local] == nil, value.type == integer || value.type == boolType,
+                      program.bindingTypes[id] == (value.type == integer ? .int : .bool) else { throw invalid }
+                result.captures.append(.reference(value, local: local, readTokens: value.kind == "literal" ? [] : syntaxWords(rhs)))
+                bindings[local] = .init(kind: "capture", value: .int(result.captures.count), type: value.type)
+            } else if tokens.count == 3, tokens.starts(with: ["_", "="]), bindings[tokens[2]] != nil {
+                continue
+            } else {
+                guard tokens.count >= 5, tokens.starts(with: ["updates", "."]), tokens[3] == "=",
+                      let field = fields.first(where: { $0.slot == tokens[2] }), written.insert(field.name).inserted
+                else { throw invalid }
+                let value = try read(Array(tokens.dropFirst(4)))
+                guard value.type == field.type else { throw invalid }
+                result.writes.append(.init(target: field.name, value: value))
+            }
+        }
+        return result
+    }
+    // A direct branch is identified by its physical block in the emitted visitor.
+    let visit = NativeConditionalVisit(predicate: predicate,
+        ifTrue: .init(id: branch.body.positionAfterSkippingLeadingTrivia.utf8Offset, arguments: []),
+        ifFalse: .init(id: otherwise.positionAfterSkippingLeadingTrivia.utf8Offset, arguments: []))
+    return (visit, ActionInstructions(), try [instructions(in: branch.body), instructions(in: otherwise)])
+}
+
 private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int,
     fields: [ActionField], control: ActionField?, locations: [(caseName: String, label: String)],
     checking: String, predicate: [String]?, program: CompiledProgram,
@@ -2066,6 +2134,10 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
     let parts = visitor.body?.statements.compactMap { $0.item.as(FunctionDeclSyntax.self) }.filter {
         $0.name.text.hasPrefix("_actionPart")
     } ?? []
+    if parts.isEmpty, let predicate {
+        return try decodeDirectScalarConditional(visitor, index: index, fields: fields, checking: checking,
+                                                  predicate: predicate, program: program)
+    }
     let names = parts.map { $0.name.text }
     guard !parts.isEmpty, Set(names).count == names.count,
           names.allSatisfy({ Int($0.dropFirst("_actionPart".count)) != nil }) else {
