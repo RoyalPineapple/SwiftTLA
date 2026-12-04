@@ -484,6 +484,11 @@ package func nativePublicSendBinding(_ source: String, operations: String, check
                 return result
             }
 
+            public var isEnabled: Bool {
+                if case .none = self { return false }
+                return true
+            }
+
             public func selected(missing: GeneratedMachineError, ambiguous: GeneratedMachineError) throws -> Snapshot {
                 switch self {
                 case .none: throw missing

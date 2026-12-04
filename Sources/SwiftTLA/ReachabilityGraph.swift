@@ -174,6 +174,15 @@ extension StateMachine {
         throw ExplorationError.unsupportedActionSampling
     }
 
+    public func successors(checking context: inout CheckingContext<CheckingRegisters>) throws -> [(action: Action, machine: Self)] {
+        var result: [(action: Action, machine: Self)] = []
+        _ = try visitSuccessors(checking: &context) { action, machine in
+            result.append((action, machine))
+            return true
+        }
+        return result
+    }
+
     public func successors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Self] {
         var result: [Self] = []
         _ = try visitSuccessors(for: action, checking: &context) { successor in

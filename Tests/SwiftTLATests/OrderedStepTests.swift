@@ -204,7 +204,7 @@ import SwiftSyntax
             #expect(diagnostic.path == "native.action.label.copy")
         }
         let candidateIndex = try #require(members.firstIndex {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_actions"
+            $0.as(FunctionDeclSyntax.self)?.name.text == "actionCandidates"
         })
         let wrongCandidates = members[candidateIndex].description.replacingOccurrences(
             of: "try _visitActionCandidates { result.append($0) }",

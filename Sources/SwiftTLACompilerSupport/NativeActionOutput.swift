@@ -57,6 +57,12 @@ package func verifyGeneratedPublicSendOutput(_ declarations: [DeclSyntax]) throw
         """) else {
         throw invalid("native.action.sendCollector", "retain only the first candidate and drain failures before selection")
     }
+    let enabled = methods.filter { $0.name.text == "isEnabled" }
+    guard enabled.count == 1, Array(enabled[0].tokens(viewMode: .sourceAccurate)).map(\.text) == tokens("""
+        public func isEnabled(_ action: Action) throws -> \(nativeBoolType) {
+            try _sendOutcome(for: action).isEnabled
+        }
+        """) else { throw invalid("native.action.enabled", "drain the same action outcomes as send") }
     let send = methods.filter { $0.name.text == "_applySelected" }
     let expectedSend = tokens("""
         private mutating func _applySelected(_ action: Action) throws {

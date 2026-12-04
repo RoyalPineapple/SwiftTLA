@@ -42,11 +42,6 @@ extension NativeSwiftEmitter {
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters(\(registerInitializers))
         }
-        public func successors(checking context: inout CheckingContext<CheckingRegisters>) throws -> [(action: Action, machine: Self)] {
-            var run: CheckingContext<CheckingRegisters>? = context
-            defer { context = run! }
-            return try _successors(checking: &run)
-        }
         public func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Action, Self) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) {
             var run: CheckingContext<CheckingRegisters>? = context
@@ -1516,7 +1511,6 @@ extension NativeSwiftEmitter {
             public func actionCandidates() throws -> [Action] { [] }
             public func enabledActions() throws -> [Action] { [] }
             public func successors() throws -> [(action: Action, machine: Self)] { [] }
-            private func _successors(checking context: inout CheckingContext<CheckingRegisters>?) throws -> [(action: Action, machine: Self)] { [] }
             private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                           _ visit: (Action, Self) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) { false }
             private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
@@ -1643,7 +1637,7 @@ extension NativeSwiftEmitter {
             }
         }
         public func isEnabled(_ action: Action) throws -> \(nativeBoolType) {
-            try !_successors(for: action).isEmpty
+            try _sendOutcome(for: action).isEnabled
         }
         public func successors(for action: Action) throws -> [Self] {
             try _successors(for: action).map { execution in
@@ -1669,17 +1663,13 @@ extension NativeSwiftEmitter {
         private func _visitActionCandidates(_ visit: (Action) throws -> Void) throws {
             \(candidateEnumeration.joined(separator: "\n"))
         }
-        private func _actions() throws -> [Action] {
+        public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
             try _visitActionCandidates { result.append($0) }
             return result
         }
-        public func actionCandidates() throws -> [Action] { try _actions() }
         public func successors() throws -> [(action: Action, machine: Self)] {
             var context: CheckingContext<CheckingRegisters>?
-            return try _successors(checking: &context)
-        }
-        private func _successors(checking context: inout CheckingContext<CheckingRegisters>?) throws -> [(action: Action, machine: Self)] {
             var result: [(action: Action, machine: Self)] = []
             _ = try _visitSuccessors(checking: &context) { action, machine in
                 result.append((action, machine))
@@ -1730,7 +1720,7 @@ extension NativeSwiftEmitter {
             return found
         }
         public func enabledActions() throws -> [Action] {
-            try _actions().filter { try isEnabled($0) }
+            try actionCandidates().filter { try isEnabled($0) }
         }
         private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
             var context: CheckingContext<CheckingRegisters>?
@@ -2623,7 +2613,7 @@ func verifyGeneratedActionRoutingOutput(
     }
     let methods = declarations.compactMap { $0.as(FunctionDeclSyntax.self) }
     try verifyGeneratedPublicSendOutput(declarations)
-    let candidates = methods.filter { $0.name.text == "_actions" }
+    let candidates = methods.filter { $0.name.text == "actionCandidates" }
     let expectedCandidates = """
         var result: [Action] = []
         try _visitActionCandidates { result.append($0) }
