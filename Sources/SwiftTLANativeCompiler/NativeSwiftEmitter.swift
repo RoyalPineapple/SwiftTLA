@@ -51,6 +51,18 @@ struct NativeSwiftEmitter {
         return sharedFunction("_nativeValueRank", signature: signature)
     }
 
+    /// Union conversions depend only on their typed operand and case mapping.
+    func projectionSwitch(_ value: String, from source: CompiledValueType, to target: CompiledValueType,
+                          cases: String, checked: Bool) throws -> String {
+        let input = try swiftType(source)
+        let output = try swiftType(target)
+        let throwing = checked ? " throws" : ""
+        let prefix = checked ? "try " : ""
+        let signature = "(_ value: \(input))\(throwing) -> \(output) { switch value { \(cases) } }"
+        let convert = sharedFunction("_nativeConvert", signature: signature)
+        return "(\(prefix)\(convert)(\(value)))"
+    }
+
     func enumRankName(_ name: String) throws -> String {
         let cases = try enumRankCases(name)
         return sharedFunctionName("_nativeValueRank", signature: "(_ value: \(name)) -> \(nativeIntType) { switch value { \(cases) } }")
@@ -427,6 +439,9 @@ struct NativeSwiftEmitter {
                 "case .\(finiteCaseName(members, index: index)): return \(try literal(members[index], as: destination))"
             }.joined(separator: "\n")
         default: throw unsupported("native projection from \(source) to \(destination)")
+        }
+        if destination.unionAlternatives != nil {
+            return try projectionSwitch(value, from: source, to: destination, cases: cases, checked: false)
         }
         return "({ (value: \(try swiftType(source))) -> \(try swiftType(destination)) in\nswitch value { \(cases) } })(\(value))"
     }

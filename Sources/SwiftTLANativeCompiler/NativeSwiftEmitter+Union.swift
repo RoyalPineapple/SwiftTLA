@@ -119,9 +119,7 @@ extension NativeSwiftEmitter {
                 : try projected("payload", from: alternative, to: target)
             return "case .\(unionCase(source, index: index))(let payload): return \(payload)"
         }.joined(separator: "\n")
-        let throwing = checked ? " throws" : ""
-        let prefix = checked ? "try " : ""
-        return "(\(prefix){ (value: \(try swiftType(source)))\(throwing) -> \(try swiftType(target)) in\nswitch value { \(cases) } }(\(value)))"
+        return try projectionSwitch(value, from: source, to: target, cases: cases, checked: checked)
     }
 
     func recordDomainCases(
