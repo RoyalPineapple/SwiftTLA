@@ -200,7 +200,7 @@ public struct StatementMacro<Arguments: Sendable>: Sendable {
     private func expand(_ arguments: [StateExpr]) -> [StepStatement] {
         let arguments = Dictionary(uniqueKeysWithValues: zip(parameterNames, arguments))
         return statements.map {
-            StepStatement(model: $0.substitutingVariables(arguments, assignmentTargets: .reject(.statementMacroAssignmentTarget)))
+            StepStatement(model: $0.expandingStatementMacro(arguments))
         }
     }
 }

@@ -180,7 +180,7 @@ extension ParserSession {
             } else if compilerGrammarName(in: call.calledExpression) == "Macro" {
                 guard declaration.bindingSpecifier.text == "let",
                       specBindings.statementMacros[sourceName] == nil,
-                      let macro = parseAlgorithmMacroDeclaration(declaration, scope: sourceScope) else {
+                      let macro = parseAlgorithmMacroDeclaration(declaration, scope: sourceScope, macros: specBindings.statementMacros) else {
                     components.diagnostics.append(algorithmSourceDiagnostic ?? .init(
                         message: algorithmParseFailure ?? "A statement macro requires a unique let binding and a supported body.",
                         source: binding))

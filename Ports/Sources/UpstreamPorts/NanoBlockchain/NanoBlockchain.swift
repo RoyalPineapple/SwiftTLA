@@ -140,107 +140,119 @@ package struct NanoBlockchainModel: Sendable {
                 hashFunction[h].set(HashEntry.second(b))
             }
 
+            let createGenesisBlock = Macro {
+                With(PrivateKey) { key in
+                    let b = Block.first(AccountBlock.first(Genesis.expression(type: "genesis", account: keyPair[key], balance: GenesisBalance)))
+                    let h = FormalCall(as: Atom.self, "HashOf", b)
+                    let signed = SignedBlock.expression(block: b, signature: Signature.expression(data: h, signedWith: key))
+                    distributedLedger.set(Dictionary<Atom, Ledger>.mapping(over: Node) { n in
+                        Dictionary<Atom, LedgerEntry>.mapping(over: Hash) { slot in
+                            If(slot == h, then: LedgerEntry.second(signed), else: distributedLedger[n][slot])
+                        }
+                    })
+                    lastHash.set(h)
+                    hashFunction[h].set(HashEntry.second(b))
+                }
+            }
+
+            let createBlock = Macro {
+                With(Node) { n in
+                    let ledger = distributedLedger[n]
+                    let signer = ownership[n]
+                    let account = keyPair[signer]
+                    Either {
+                        When(true) {
+                            With(PublicKey, Hash) { rep, src in
+                                When(ledger[src] != absent)
+                                let send = FormalCall(as: Block.self, "BlockAt", ledger, src)
+                                When(send.recordFields.contains("destination") && send.assuming(Send.self).destination == account)
+                                broadcast(Block.first(AccountBlock.second(Open.expression(type: "open", account: account, source: src, rep: rep))), signer)
+                            }
+                        }
+                        When(true) {
+                            With(Hash) { prev in
+                                When(ledger[prev] != absent && FormalCall(as: Atom.self, "PublicKeyOf", ledger, prev) == account)
+                                Either {
+                                    When(true) {
+                                        With(PublicKey, balances) { recipient, amount in
+                                            When(amount <= FormalCall(as: Int.self, "BalanceAt", ledger, prev))
+                                            broadcast(Block.second(PreviousBlock.first(Send.expression(type: "send", previous: prev, balance: amount, destination: recipient))), signer)
+                                        }
+                                    }
+                                    When(true) {
+                                        With(Hash) { src in
+                                            When(ledger[src] != absent)
+                                            let send = FormalCall(as: Block.self, "BlockAt", ledger, src)
+                                            When(send.recordFields.contains("destination") && send.assuming(Send.self).destination == account)
+                                            broadcast(Block.second(PreviousBlock.second(Continuation.first(Receive.expression(type: "receive", previous: prev, source: src)))), signer)
+                                        }
+                                    }
+                                    When(true) {
+                                        With(PublicKey) { rep in
+                                            broadcast(Block.second(PreviousBlock.second(Continuation.second(Change.expression(type: "change", previous: prev, rep: rep)))), signer)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            let processReceivedBlock = Macro {
+                With(Node) { n in
+                    With(received[n]) { message in
+                        let b = message.block
+                        let ledger = distributedLedger[n]
+                        let h = FormalCall(as: Atom.self, "HashOf", b)
+                        let signer = keyPair[message.signature.signedWith]
+                        When(message.signature.data == h)
+                        If(b.recordFields.contains("account")) {
+                            When(b.recordFields.contains("source"))
+                            let opened = b.assuming(Open.self)
+                            When(ledger[opened.source] != absent)
+                            let send = FormalCall(as: Block.self, "BlockAt", ledger, opened.source)
+                            When(send.recordFields.contains("destination") && send.assuming(Send.self).destination == opened.account)
+                            When(signer == opened.account)
+                            When(!Hash.contains { x in ledger[x] != absent && FormalCall(as: Block.self, "BlockAt", ledger, x).recordFields.contains("account")
+                                && FormalCall(as: Atom.self, "AccountOf", FormalCall(as: Block.self, "BlockAt", ledger, x)) == opened.account })
+                        } else: {
+                            let prev = FormalCall(as: Atom.self, "ParentHash", b)
+                            When(ledger[prev] != absent && FormalCall(as: Atom.self, "PublicKeyOf", ledger, prev) == signer)
+                            If(b.recordFields.contains("balance")) {
+                                When(b.assuming(Send.self).balance <= FormalCall(as: Int.self, "BalanceAt", ledger, prev))
+                            } else: {
+                                If(b.recordFields.contains("source")) {
+                                    let src = b.assuming(Receive.self).source
+                                    When(ledger[src] != absent)
+                                    let send = FormalCall(as: Block.self, "BlockAt", ledger, src)
+                                    When(send.recordFields.contains("destination") && send.assuming(Send.self).destination == signer)
+                                    When(!Hash.contains { x in ledger[x] != absent && FormalCall(as: Block.self, "BlockAt", ledger, x).recordFields.contains("source")
+                                        && FormalCall(as: Atom.self, "SourceHash", FormalCall(as: Block.self, "BlockAt", ledger, x)) == src })
+                                }
+                            }
+                        }
+                        distributedLedger[n][h].set(LedgerEntry.second(message))
+                        received[n].remove(message)
+                        lastHash.set(h)
+                        hashFunction[h].set(HashEntry.second(b))
+                    }
+                }
+            }
+
             Do(Step.next) {
                 Either {
                     When(freeHashes.isEmpty) { Skip() }
                     When(!freeHashes.isEmpty) {
                         Either {
                             When(lastHash == Atom.noHash) {
-                                With(PrivateKey) { key in
-                                    let b = Block.first(AccountBlock.first(Genesis.expression(type: "genesis", account: keyPair[key], balance: GenesisBalance)))
-                                    let h = FormalCall(as: Atom.self, "HashOf", b)
-                                    let signed = SignedBlock.expression(block: b, signature: Signature.expression(data: h, signedWith: key))
-                                    distributedLedger.set(Dictionary<Atom, Ledger>.mapping(over: Node) { n in
-                                        Dictionary<Atom, LedgerEntry>.mapping(over: Hash) { slot in
-                                            If(slot == h, then: LedgerEntry.second(signed), else: distributedLedger[n][slot])
-                                        }
-                                    })
-                                    lastHash.set(h)
-                                    hashFunction[h].set(HashEntry.second(b))
-                                }
+                                createGenesisBlock()
                             }
                             When(true) {
-                                With(Node) { n in
-                                    let ledger = distributedLedger[n]
-                                    let signer = ownership[n]
-                                    let account = keyPair[signer]
-                                    Either {
-                                        When(true) {
-                                            With(PublicKey, Hash) { rep, src in
-                                                When(ledger[src] != absent)
-                                                let send = FormalCall(as: Block.self, "BlockAt", ledger, src)
-                                                When(send.recordFields.contains("destination") && send.assuming(Send.self).destination == account)
-                                                broadcast(Block.first(AccountBlock.second(Open.expression(type: "open", account: account, source: src, rep: rep))), signer)
-                                            }
-                                        }
-                                        When(true) {
-                                            With(Hash) { prev in
-                                                When(ledger[prev] != absent && FormalCall(as: Atom.self, "PublicKeyOf", ledger, prev) == account)
-                                                Either {
-                                                    When(true) {
-                                                        With(PublicKey, balances) { recipient, amount in
-                                                            When(amount <= FormalCall(as: Int.self, "BalanceAt", ledger, prev))
-                                                            broadcast(Block.second(PreviousBlock.first(Send.expression(type: "send", previous: prev, balance: amount, destination: recipient))), signer)
-                                                        }
-                                                    }
-                                                    When(true) {
-                                                        With(Hash) { src in
-                                                            When(ledger[src] != absent)
-                                                            let send = FormalCall(as: Block.self, "BlockAt", ledger, src)
-                                                            When(send.recordFields.contains("destination") && send.assuming(Send.self).destination == account)
-                                                            broadcast(Block.second(PreviousBlock.second(Continuation.first(Receive.expression(type: "receive", previous: prev, source: src)))), signer)
-                                                        }
-                                                    }
-                                                    When(true) {
-                                                        With(PublicKey) { rep in
-                                                            broadcast(Block.second(PreviousBlock.second(Continuation.second(Change.expression(type: "change", previous: prev, rep: rep)))), signer)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                                createBlock()
                             }
                             When(true) {
-                                With(Node) { n in
-                                    With(received[n]) { message in
-                                        let b = message.block
-                                        let ledger = distributedLedger[n]
-                                        let h = FormalCall(as: Atom.self, "HashOf", b)
-                                        let signer = keyPair[message.signature.signedWith]
-                                        When(message.signature.data == h)
-                                        If(b.recordFields.contains("account")) {
-                                            When(b.recordFields.contains("source"))
-                                            let opened = b.assuming(Open.self)
-                                            When(ledger[opened.source] != absent)
-                                            let send = FormalCall(as: Block.self, "BlockAt", ledger, opened.source)
-                                            When(send.recordFields.contains("destination") && send.assuming(Send.self).destination == opened.account)
-                                            When(signer == opened.account)
-                                            When(!Hash.contains { x in ledger[x] != absent && FormalCall(as: Block.self, "BlockAt", ledger, x).recordFields.contains("account")
-                                                && FormalCall(as: Atom.self, "AccountOf", FormalCall(as: Block.self, "BlockAt", ledger, x)) == opened.account })
-                                        } else: {
-                                            let prev = FormalCall(as: Atom.self, "ParentHash", b)
-                                            When(ledger[prev] != absent && FormalCall(as: Atom.self, "PublicKeyOf", ledger, prev) == signer)
-                                            If(b.recordFields.contains("balance")) {
-                                                When(b.assuming(Send.self).balance <= FormalCall(as: Int.self, "BalanceAt", ledger, prev))
-                                            } else: {
-                                                If(b.recordFields.contains("source")) {
-                                                    let src = b.assuming(Receive.self).source
-                                                    When(ledger[src] != absent)
-                                                    let send = FormalCall(as: Block.self, "BlockAt", ledger, src)
-                                                    When(send.recordFields.contains("destination") && send.assuming(Send.self).destination == signer)
-                                                    When(!Hash.contains { x in ledger[x] != absent && FormalCall(as: Block.self, "BlockAt", ledger, x).recordFields.contains("source")
-                                                        && FormalCall(as: Atom.self, "SourceHash", FormalCall(as: Block.self, "BlockAt", ledger, x)) == src })
-                                                }
-                                            }
-                                        }
-                                        distributedLedger[n][h].set(LedgerEntry.second(message))
-                                        received[n].remove(message)
-                                        lastHash.set(h)
-                                        hashFunction[h].set(HashEntry.second(b))
-                                    }
-                                }
+                                processReceivedBlock()
                             }
                         }
                     }

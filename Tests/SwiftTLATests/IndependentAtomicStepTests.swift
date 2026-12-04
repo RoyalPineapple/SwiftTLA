@@ -201,6 +201,27 @@ struct IndependentAtomicStepTests {
         #expect(try renderedValue(named: "value", in: other, compilation: compilation) == .int(3))
     }
 
+    @Test("passing an array to a statement macro preserves the checked subscript")
+    func macroPreservesArrayAccess() throws {
+        func rendered(_ step: String) throws -> String {
+            let spec = SpecParser.parseSpecClosure(named: "ReadItem", try parseSpecTestClosure("""
+            { scope in
+                let items = scope.sharedVar(initial: [7])
+                let value = scope.sharedVar(initial: 0)
+                \(step)
+            }
+            """), sourceTypes: sourceTypes)
+            return try spec.compile().render().tlaBundle.tla
+        }
+        let direct = try rendered("Do(Step.next) { Assign(value, to: items[2]) }")
+        let throughMacro = try rendered("""
+            let read = Macro { (source: MacroParameter<[Int]>) in Assign(value, to: source[2]) }
+            Do(Step.next) { read(items) }
+            """)
+        #expect(direct.contains("DOMAIN"))
+        #expect(throughMacro == direct)
+    }
+
     @Test("specification statement macros reject mutable declarations, duplicates, and independent control transfers", arguments: [
         "var advance = Macro { Assign(value, to: 1) }\nDo(Step.next) { advance() }",
         "let advance = Macro { Skip() }\nlet advance = Macro { Skip() }",
@@ -224,9 +245,10 @@ struct IndependentAtomicStepTests {
         { scope in
             let value = scope.sharedVar(initial: 0)
             let advance = Macro { Assign(value, to: value + 1) }
+            let advanceOriginal = Macro { advance() }
             let nested = Algorithm(label: "Nested") {
                 \(local)
-                Do(Step.next) { advance() }
+                Do(Step.next) { advanceOriginal(); advance() }
             }
             nested
         }
@@ -235,7 +257,7 @@ struct IndependentAtomicStepTests {
         let compilation = try spec.compile()
         let initial = try firstCompiledState(in: compilation)
         let next = try #require(try compiledSuccessors(named: "next", arguments: [], in: compilation, from: initial).first)
-        #expect(try renderedValue(named: "value", in: next, compilation: compilation) == .int(shadow ? 2 : 1))
+        #expect(try renderedValue(named: "value", in: next, compilation: compilation) == .int(shadow ? 3 : 2))
     }
 
     @Test("bound steps reject mutable bindings and duplicate registration", arguments: [

@@ -100,140 +100,148 @@ package struct MultiPaxosSMRModel: Sendable {
                     event.recordFields == Set<String>(["type", "cmd", "val"]) && event.assuming(Ack.self).type == "Ack"
                 }.mapping { event in event.assuming(Ack.self).cmd }
                 let terminated = pending.isEmpty && requested.count == slots && acknowledged.count == slots
+                let commitNextSlot = Macro { (replica: MacroParameter<Atom>, current: MacroParameter<Node>) in
+                    Let(current.commitUpTo + 1) { index in
+                        let slot = current.insts[index]
+                        When(slot.status == "Accepting")
+                        let notice = Message.second(PhaseTwo.second(Confirmation.second(
+                            CommitNotice.expression(type: "CommitNotice", upto: index))))
+                        Either {
+                            When(current.leader == Value.second(replica) && current.balPrepared == current.balMaxKnown) {
+                                let replies = replicas.filter { source in
+                                    messages.contains(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(
+                                        type: "AcceptReply", src: source, bal: current.balPrepared, slot: index)))))
+                                }
+                                When(replies.count >= replicas.count / 2 + 1)
+                                let ack = Event.second(Ack.expression(type: "Ack", cmd: slot.cmd.assuming(Atom.self),
+                                    val: current.kvalue))
+                                If(!observed.contains(ack)) { observed.set(observed.appending(ack)) }
+                                pending.set(pending.selecting { command in Value.second(command) != slot.cmd })
+                                messages.insert(notice)
+                            }
+                            When(current.leader != Value.second(replica)) {
+                                When(messages.contains(notice))
+                            }
+                        }
+                        let committed = Slot.expression(status: "Committed", cmd: slot.cmd, voted: slot.voted)
+                        node[replica].set(Node.expression(leader: current.leader,
+                            kvalue: If(writes.contains { w in Value.second(w) == slot.cmd }, then: slot.cmd, else: current.kvalue),
+                            commitUpTo: index, balPrepared: current.balPrepared, balMaxKnown: current.balMaxKnown,
+                            insts: SequenceMapping(length: slots) { i in If(i == index, then: committed, else: current.insts[i]) }))
+                    }
+                }
+
+                let advanceReplica = Macro { (replica: MacroParameter<Atom>) in
+                    let current = node[replica]
+                    let ballots = IntRange(1, through: maxBallot)
+                    let votes = SequenceMapping(length: slots) { i in current.insts[i].voted }
+                    let resetSlots = SequenceMapping(length: slots) { i in
+                        Slot.expression(status: If(current.insts[i].status == "Accepting", then: "Preparing", else: current.insts[i].status),
+                                        cmd: current.insts[i].cmd, voted: current.insts[i].voted)
+                    }
+                    Either {
+                        When(current.leader != Value.second(replica)) {
+                            With(ballots) { ballot in
+                                When(ballot > current.balMaxKnown)
+                                When(!replicas.contains { source in
+                                    messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: "Prepare", src: source, bal: ballot))))
+                                })
+                                node[replica].set(Node.expression(leader: Value.second(replica), kvalue: current.kvalue,
+                                    commitUpTo: current.commitUpTo, balPrepared: 0, balMaxKnown: ballot, insts: resetSlots))
+                                messages.insert(Message.first(PhaseOne.first(Prepare.expression(type: "Prepare", src: replica, bal: ballot))))
+                                messages.insert(Message.first(PhaseOne.second(PrepareReply.expression(type: "PrepareReply", src: replica, bal: ballot, votes: votes))))
+                            }
+                        }
+                        When(true) {
+                            With(replicas, ballots) { source, ballot in
+                                When(messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: "Prepare", src: source, bal: ballot)))))
+                                When(ballot > current.balMaxKnown)
+                                node[replica].set(Node.expression(leader: Value.second(source), kvalue: current.kvalue,
+                                    commitUpTo: current.commitUpTo, balPrepared: current.balPrepared, balMaxKnown: ballot, insts: resetSlots))
+                                messages.insert(Message.first(PhaseOne.second(PrepareReply.expression(type: "PrepareReply", src: replica, bal: ballot, votes: votes))))
+                            }
+                        }
+                        When(current.leader == Value.second(replica) && current.balPrepared == 0) {
+                            let replies = messages.filter { m in
+                                m.recordFields == Set<String>(["type", "src", "bal", "votes"])
+                            }.mapping { m in m.assuming(PrepareReply.self) }.filter { reply in
+                                reply.bal == current.balMaxKnown
+                            }
+                            When(replies.count >= replicas.count / 2 + 1)
+                            Let(SequenceMapping(length: slots) { i in
+                                If(replies.allSatisfy { reply in reply.votes[i].bal == 0 }, then: noValue,
+                                   else: Select(from: replies) { candidate in
+                                       replies.allSatisfy { other in other.votes[i].bal <= candidate.votes[i].bal }
+                                   }.votes[i].cmd)
+                            }) { recovered in
+                                Let(SequenceMapping(length: slots) { i in
+                                    Slot.expression(status: If(current.insts[i].status == "Preparing"
+                                        || (current.insts[i].status == "Empty" && recovered[i] != noValue),
+                                        then: "Accepting", else: current.insts[i].status),
+                                        cmd: recovered[i], voted: current.insts[i].voted)
+                                }) { preparedSlots in
+                                    node[replica].set(Node.expression(leader: current.leader, kvalue: current.kvalue,
+                                        commitUpTo: current.commitUpTo, balPrepared: current.balMaxKnown,
+                                        balMaxKnown: current.balMaxKnown, insts: preparedSlots))
+                                    messages.formUnion(IntRange(1, through: slots).filter { i in
+                                        preparedSlots[i].status == "Accepting"
+                                    }.mapping { i in
+                                        Message.second(PhaseTwo.first(Accept.expression(type: "Accept", src: replica,
+                                            bal: current.balMaxKnown, slot: i, cmd: preparedSlots[i].cmd)))
+                                    })
+                                }
+                            }
+                        }
+                        When(current.leader == Value.second(replica) && current.balPrepared == current.balMaxKnown) {
+                            let emptySlots = IntRange(1, through: slots).filter { i in current.insts[i].status == "Empty" }
+                            let unseen = IntRange(1, through: pending.count).filter { i in
+                                current.insts.allSatisfy { slot in slot.cmd != Value.second(pending[i]) }
+                            }
+                            When(!emptySlots.isEmpty && !unseen.isEmpty)
+                            Let(Select(from: emptySlots) { i in emptySlots.allSatisfy { j in i <= j } }) { index in
+                                Let(Select(from: unseen) { i in unseen.allSatisfy { j in i <= j } }) { first in
+                                    let command = pending[first]
+                                    let vote = Vote.expression(bal: current.balPrepared, cmd: Value.second(command))
+                                    node[replica].insts.set(SequenceMapping(length: slots) { i in
+                                        If(i == index, then: Slot.expression(status: "Accepting", cmd: Value.second(command), voted: vote),
+                                           else: current.insts[i])
+                                    })
+                                    messages.insert(Message.second(PhaseTwo.first(Accept.expression(type: "Accept",
+                                        src: replica, bal: current.balPrepared, slot: index, cmd: Value.second(command)))))
+                                    messages.insert(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(type: "AcceptReply",
+                                        src: replica, bal: current.balPrepared, slot: index)))))
+                                    let request = Event.first(Request.expression(type: "Req", cmd: command))
+                                    If(!observed.contains(request)) { observed.set(observed.appending(request)) }
+                                }
+                            }
+                        }
+                        When(true) {
+                            let accepts = messages.filter { m in
+                                m.recordFields == Set<String>(["type", "src", "bal", "slot", "cmd"])
+                            }.mapping { m in m.assuming(Accept.self) }
+                            With(accepts) { accept in
+                                When(accept.bal >= current.balMaxKnown && accept.bal > current.insts[accept.slot].voted.bal)
+                                let vote = Vote.expression(bal: accept.bal, cmd: accept.cmd)
+                                node[replica].set(Node.expression(leader: Value.second(accept.src), kvalue: current.kvalue,
+                                    commitUpTo: current.commitUpTo, balPrepared: current.balPrepared, balMaxKnown: accept.bal,
+                                    insts: SequenceMapping(length: slots) { i in
+                                        If(i == accept.slot, then: Slot.expression(status: "Accepting", cmd: accept.cmd, voted: vote),
+                                           else: current.insts[i])
+                                    }))
+                                messages.insert(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(
+                                    type: "AcceptReply", src: replica, bal: accept.bal, slot: accept.slot)))))
+                            }
+                        }
+                        When(current.commitUpTo < slots) {
+                            commitNextSlot(replica, current)
+                        }
+                    }
+                }
+
                 Each(replicas) { replica in
                     Do(Step.rloop) {
                         If(terminated) { Stop() } else: {
-                            let current = node[replica]
-                            let ballots = IntRange(1, through: maxBallot)
-                            let votes = SequenceMapping(length: slots) { i in current.insts[i].voted }
-                            let resetSlots = SequenceMapping(length: slots) { i in
-                                Slot.expression(status: If(current.insts[i].status == "Accepting", then: "Preparing", else: current.insts[i].status),
-                                                cmd: current.insts[i].cmd, voted: current.insts[i].voted)
-                            }
-                            Either {
-                                When(current.leader != Value.second(replica)) {
-                                    With(ballots) { ballot in
-                                        When(ballot > current.balMaxKnown)
-                                        When(!replicas.contains { source in
-                                            messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: "Prepare", src: source, bal: ballot))))
-                                        })
-                                        node[replica].set(Node.expression(leader: Value.second(replica), kvalue: current.kvalue,
-                                            commitUpTo: current.commitUpTo, balPrepared: 0, balMaxKnown: ballot, insts: resetSlots))
-                                        messages.insert(Message.first(PhaseOne.first(Prepare.expression(type: "Prepare", src: replica, bal: ballot))))
-                                        messages.insert(Message.first(PhaseOne.second(PrepareReply.expression(type: "PrepareReply", src: replica, bal: ballot, votes: votes))))
-                                    }
-                                }
-                                When(true) {
-                                    With(replicas, ballots) { source, ballot in
-                                        When(messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: "Prepare", src: source, bal: ballot)))))
-                                        When(ballot > current.balMaxKnown)
-                                        node[replica].set(Node.expression(leader: Value.second(source), kvalue: current.kvalue,
-                                            commitUpTo: current.commitUpTo, balPrepared: current.balPrepared, balMaxKnown: ballot, insts: resetSlots))
-                                        messages.insert(Message.first(PhaseOne.second(PrepareReply.expression(type: "PrepareReply", src: replica, bal: ballot, votes: votes))))
-                                    }
-                                }
-                                When(current.leader == Value.second(replica) && current.balPrepared == 0) {
-                                    let replies = messages.filter { m in
-                                        m.recordFields == Set<String>(["type", "src", "bal", "votes"])
-                                    }.mapping { m in m.assuming(PrepareReply.self) }.filter { reply in
-                                        reply.bal == current.balMaxKnown
-                                    }
-                                    When(replies.count >= replicas.count / 2 + 1)
-                                    Let(SequenceMapping(length: slots) { i in
-                                        If(replies.allSatisfy { reply in reply.votes[i].bal == 0 }, then: noValue,
-                                           else: Select(from: replies) { candidate in
-                                               replies.allSatisfy { other in other.votes[i].bal <= candidate.votes[i].bal }
-                                           }.votes[i].cmd)
-                                    }) { recovered in
-                                        Let(SequenceMapping(length: slots) { i in
-                                            Slot.expression(status: If(current.insts[i].status == "Preparing"
-                                                || (current.insts[i].status == "Empty" && recovered[i] != noValue),
-                                                then: "Accepting", else: current.insts[i].status),
-                                                cmd: recovered[i], voted: current.insts[i].voted)
-                                        }) { preparedSlots in
-                                            node[replica].set(Node.expression(leader: current.leader, kvalue: current.kvalue,
-                                                commitUpTo: current.commitUpTo, balPrepared: current.balMaxKnown,
-                                                balMaxKnown: current.balMaxKnown, insts: preparedSlots))
-                                            messages.formUnion(IntRange(1, through: slots).filter { i in
-                                                preparedSlots[i].status == "Accepting"
-                                            }.mapping { i in
-                                                Message.second(PhaseTwo.first(Accept.expression(type: "Accept", src: replica,
-                                                    bal: current.balMaxKnown, slot: i, cmd: preparedSlots[i].cmd)))
-                                            })
-                                        }
-                                    }
-                                }
-                                When(current.leader == Value.second(replica) && current.balPrepared == current.balMaxKnown) {
-                                    let emptySlots = IntRange(1, through: slots).filter { i in current.insts[i].status == "Empty" }
-                                    let unseen = IntRange(1, through: pending.count).filter { i in
-                                        current.insts.allSatisfy { slot in slot.cmd != Value.second(pending[i]) }
-                                    }
-                                    When(!emptySlots.isEmpty && !unseen.isEmpty)
-                                    Let(Select(from: emptySlots) { i in emptySlots.allSatisfy { j in i <= j } }) { index in
-                                        Let(Select(from: unseen) { i in unseen.allSatisfy { j in i <= j } }) { first in
-                                            let command = pending[first]
-                                            let vote = Vote.expression(bal: current.balPrepared, cmd: Value.second(command))
-                                            node[replica].insts.set(SequenceMapping(length: slots) { i in
-                                                If(i == index, then: Slot.expression(status: "Accepting", cmd: Value.second(command), voted: vote),
-                                                   else: current.insts[i])
-                                            })
-                                            messages.insert(Message.second(PhaseTwo.first(Accept.expression(type: "Accept",
-                                                src: replica, bal: current.balPrepared, slot: index, cmd: Value.second(command)))))
-                                            messages.insert(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(type: "AcceptReply",
-                                                src: replica, bal: current.balPrepared, slot: index)))))
-                                            let request = Event.first(Request.expression(type: "Req", cmd: command))
-                                            If(!observed.contains(request)) { observed.set(observed.appending(request)) }
-                                        }
-                                    }
-                                }
-                                When(true) {
-                                    let accepts = messages.filter { m in
-                                        m.recordFields == Set<String>(["type", "src", "bal", "slot", "cmd"])
-                                    }.mapping { m in m.assuming(Accept.self) }
-                                    With(accepts) { accept in
-                                        When(accept.bal >= current.balMaxKnown && accept.bal > current.insts[accept.slot].voted.bal)
-                                        let vote = Vote.expression(bal: accept.bal, cmd: accept.cmd)
-                                        node[replica].set(Node.expression(leader: Value.second(accept.src), kvalue: current.kvalue,
-                                            commitUpTo: current.commitUpTo, balPrepared: current.balPrepared, balMaxKnown: accept.bal,
-                                            insts: SequenceMapping(length: slots) { i in
-                                                If(i == accept.slot, then: Slot.expression(status: "Accepting", cmd: accept.cmd, voted: vote),
-                                                   else: current.insts[i])
-                                            }))
-                                        messages.insert(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(
-                                            type: "AcceptReply", src: replica, bal: accept.bal, slot: accept.slot)))))
-                                    }
-                                }
-                                When(current.commitUpTo < slots) {
-                                    Let(current.commitUpTo + 1) { index in
-                                        let slot = current.insts[index]
-                                        When(slot.status == "Accepting")
-                                        let notice = Message.second(PhaseTwo.second(Confirmation.second(
-                                            CommitNotice.expression(type: "CommitNotice", upto: index))))
-                                        Either {
-                                            When(current.leader == Value.second(replica) && current.balPrepared == current.balMaxKnown) {
-                                                let replies = replicas.filter { source in
-                                                    messages.contains(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(
-                                                        type: "AcceptReply", src: source, bal: current.balPrepared, slot: index)))))
-                                                }
-                                                When(replies.count >= replicas.count / 2 + 1)
-                                                let ack = Event.second(Ack.expression(type: "Ack", cmd: slot.cmd.assuming(Atom.self),
-                                                    val: current.kvalue))
-                                                If(!observed.contains(ack)) { observed.set(observed.appending(ack)) }
-                                                pending.set(pending.selecting { command in Value.second(command) != slot.cmd })
-                                                messages.insert(notice)
-                                            }
-                                            When(current.leader != Value.second(replica)) {
-                                                When(messages.contains(notice))
-                                            }
-                                        }
-                                        let committed = Slot.expression(status: "Committed", cmd: slot.cmd, voted: slot.voted)
-                                        node[replica].set(Node.expression(leader: current.leader,
-                                            kvalue: If(writes.contains { w in Value.second(w) == slot.cmd }, then: slot.cmd, else: current.kvalue),
-                                            commitUpTo: index, balPrepared: current.balPrepared, balMaxKnown: current.balMaxKnown,
-                                            insts: SequenceMapping(length: slots) { i in If(i == index, then: committed, else: current.insts[i]) }))
-                                    }
-                                }
-                            }
+                            advanceReplica(replica)
                             Goto(Step.rloop)
                         }
                     }

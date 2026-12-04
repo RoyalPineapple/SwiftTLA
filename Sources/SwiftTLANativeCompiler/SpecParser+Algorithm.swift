@@ -4,7 +4,8 @@ import SwiftSyntax
 
 struct AlgorithmMacroDefinition: Sendable {
     let parameters: [String]
-    let body: CodeBlockItemListSyntax
+    let formalNames: [String]
+    let statements: [AlgorithmStatementModel]
     let assignmentParameters: Set<String>
 }
 
@@ -389,7 +390,7 @@ extension ParserSession {
             }
             if case .decl(let declaration) = statement.item,
                let variable = declaration.as(VariableDeclSyntax.self),
-               let macro = parseAlgorithmMacroDeclaration(variable, scope: sourceScope) {
+               let macro = parseAlgorithmMacroDeclaration(variable, scope: sourceScope, macros: macros) {
                 let name = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName ?? ""
                 guard localMacroNames.insert(name).inserted else {
                     components.diagnostics.append(.init(message: "Algorithm macro '\(name)' is declared more than once.", source: statement))
@@ -990,7 +991,7 @@ extension ParserSession {
             }
             if case .decl(let declaration) = statement.item,
                let variable = declaration.as(VariableDeclSyntax.self),
-               let macro = parseAlgorithmMacroDeclaration(variable, scope: processScope) {
+               let macro = parseAlgorithmMacroDeclaration(variable, scope: processScope, macros: processMacros) {
                 let name = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?
                     .identifier.sourceIdentifierName ?? ""
                 guard localMacroNames.insert(name).inserted else {
@@ -1257,7 +1258,8 @@ extension ParserSession {
 
     func parseAlgorithmMacroDeclaration(
         _ declaration: VariableDeclSyntax,
-        scope: TypedFacadeScope
+        scope: TypedFacadeScope,
+        macros: [String: AlgorithmMacroDefinition]
     ) -> AlgorithmMacroDefinition? {
         guard let initializer = declaration.bindings.first?.initializer?.value.as(FunctionCallExprSyntax.self),
               let closure = initializer.trailingClosure
@@ -1271,17 +1273,37 @@ extension ParserSession {
               let construct = AlgorithmSourceConstruct(initializer.calledExpression),
               construct == .macro
         else { return nil }
-        let macroScope = scope.extending(bindings: parameters.map { (sourceName: $0, value: .variable($0)) })
+        let declaredShapes: [CompiledValueType?]
+        if case .parameterClause(let clause) = closure.signature?.parameterClause {
+            declaredShapes = clause.parameters.map { parameter in
+                guard let type = parameter.type?.as(IdentifierTypeSyntax.self),
+                      type.name.text == "MacroParameter",
+                      let argument = type.genericArgumentClause?.arguments.first?.argument.as(TypeSyntax.self)
+                else { return nil }
+                return try? sourceTypeResolver.resolve(argument)
+            }
+        } else {
+            declaredShapes = Array(repeating: nil, count: parameters.count)
+        }
+        let formalNames = parameters.indices.map {
+            generatedBinderName(file: "StatementMacro", line: UInt(closure.position.utf8Offset), column: UInt($0))
+        }
+        var macroScope = scope
+        for index in parameters.indices {
+            macroScope = macroScope.extending(binding: parameters[index], to: .variable(formalNames[index]),
+                shape: declaredShapes[index])
+        }
         guard let statements = parseAlgorithmStatements(
             closure.statements,
             processParameter: "__pcal_macro_no_process",
-            macros: [:],
+            macros: macros,
             scope: macroScope
         ) else { return nil }
         return .init(
             parameters: parameters,
-            body: closure.statements,
-            assignmentParameters: Set(parameters.filter { macroAssigns(to: $0, in: statements) })
+            formalNames: formalNames,
+            statements: statements,
+            assignmentParameters: Set(parameters.indices.filter { macroAssigns(to: formalNames[$0], in: statements) }.map { parameters[$0] })
         )
     }
 
@@ -1529,7 +1551,6 @@ extension ParserSession {
                macros[name] != nil {
                 guard let expanded = parseMacroInvocation(
                     expression,
-                    processParameter: processParameter,
                     macros: macros,
                     scope: scope
                 ) else { return nil }
@@ -1951,7 +1972,6 @@ extension ParserSession {
     /// Parses a bounded statement macro in the lexical scope of its invocation.
     private func parseMacroInvocation(
         _ expression: ExprSyntax,
-        processParameter: String,
         macros: [String: AlgorithmMacroDefinition],
         scope: TypedFacadeScope
     ) -> [AlgorithmStatementModel]? {
@@ -1983,13 +2003,8 @@ extension ParserSession {
                 return nil
             }
         }
-        let invocationScope = scope.extending(bindings: zip(macro.parameters, arguments).map { (sourceName: $0.0, value: $0.1) })
-        return parseAlgorithmStatements(
-            macro.body,
-            processParameter: processParameter,
-            macros: [:],
-            scope: invocationScope
-        )
+        let replacements = Dictionary(uniqueKeysWithValues: zip(macro.formalNames, arguments))
+        return macro.statements.map { $0.expandingStatementMacro(replacements) }
     }
 
     private func macroAssigns(
