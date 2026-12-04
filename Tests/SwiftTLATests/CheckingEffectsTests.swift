@@ -2,6 +2,7 @@ import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct CheckingEffectsTests {
     @Test("Writes survive rejected candidates and later candidates see them")
@@ -19,6 +20,21 @@ struct CheckingEffectsTests {
         try context.advanceLevel()
         #expect(try machine.successors(checking: &context).first?.machine.state.value == 1212)
         #expect(context.registers.observedLevel == 2)
+    }
+
+    @Test("A shared register guard reads both bindings of each branch, including a rejected branch")
+    func readsTheSelectedBranchBindings() throws {
+        let machine = try BranchCheckingEffects.makeMachine()
+        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
+        let successors = try machine.successors(checking: &context)
+        #expect(successors.map { $0.machine.state.left } == [3])
+        #expect(successors.map { $0.machine.state.right } == [2])
+        #expect(context.registers.visits == 1432)
+
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: BranchCheckingEffects.spec.compile()))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "BranchCheckingEffects", program: program))
+        let output = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        #expect(output.components(separatedBy: ".registers.visits =").count - 1 == 1)
     }
 
     @Test("Context-free execution cannot silently reset checking registers")

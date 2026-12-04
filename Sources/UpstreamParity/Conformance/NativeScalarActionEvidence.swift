@@ -1752,7 +1752,7 @@ func nativeConditionalActionPlans(_ source: String, program: CompiledProgram, pr
     return .init(children: "<<\(first), \(second)>>",
         plans: "[child \\in {\(first), \(second)} |-> IF child = \(first) THEN \(row.plans[0].tla) ELSE \(row.plans[1].tla)]",
         fields: TLAValue.set(Set(row.fields.map { .string($0.name) })).description,
-        predicate: visit.predicate, selectorCaptures: Array(visit.ifTrue.arguments.dropLast(2)), handle: row.handle, formalLabel: row.formalLabel, visitor: row.visitor,
+        predicate: visit.predicate, selectorCaptures: shared.captures.map(\.declaredLocal), handle: row.handle, formalLabel: row.formalLabel, visitor: row.visitor,
         sharedPrefix: try arm(shared), ifTrue: try arm(row.plans[0]), ifFalse: try arm(row.plans[1]))
 }
 
@@ -2150,13 +2150,20 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
         }
         return observer.description + "\n"
     }
+    func captures(_ name: String, from available: [Binding]) throws -> [Binding] {
+        guard let result = nativeActionCaptures(byName[name], from: available, named: { $0.local }) else {
+            throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+        }
+        return result
+    }
     func partCore(_ name: String, scope: [Binding], beforeSelector: Bool, region: AlternativeFailureRegion?) throws
         -> (tokens: [String], recordsFailure: Bool, conditionalFailure: NativeConditionalFailureCall?,
             failurePrefix: [(local: String, tokens: [String])]?) {
         guard let part = byName[name], let body = part.body, visited.insert(name).inserted else {
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput
         }
-        let formal = scope.map { "_ \($0.local): \($0.value.type), " }.joined()
+        let available = try captures(name, from: scope)
+        let formal = available.map { "_ \($0.local): \($0.value.type), " }.joined()
         let signature = "func \(name)(\(formal)_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws"
         if controlledFork, sameWords(syntaxWords(part), "\(signature) { return }") {
             return (["return"], false, nil, nil)
@@ -2236,6 +2243,9 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput
         }
 
+        guard recording.isEmpty || available.count == scope.count else {
+            throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+        }
         var failurePrefix: [(local: String, tokens: [String])]?
         if predicate == nil, !controlledFork, !recording.isEmpty {
             guard let actionPart = body.statements.first?.item.as(DoStmtSyntax.self),
@@ -2265,26 +2275,30 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                     || scope.allSatisfy({ $0.value.type == nativeIntTypeTokens.joined() }))) else {
                 throw InitialFailureEvidenceError.unsupportedGeneratedOutput
             }
+            let available = try captures(name, from: scope)
             if untilSelector,
                let body = byName[name]?.body?.statements.first?.item.as(DoStmtSyntax.self)?.body.statements,
                body.count == 1, let item = body.first?.item,
                let call = item.as(TryExprSyntax.self) ?? item.as(ExpressionStmtSyntax.self)?.expression.as(TryExprSyntax.self),
                let selection = nativeConditionalVisit(Syntax(call)) {
                 let names = scope.map(\.local)
-                let arguments = names + ["updates", "emit"]
+                func arguments(_ destination: Int) throws -> [String] {
+                    try captures("_actionPart\(destination)", from: available).map(\.local) + ["updates", "emit"]
+                }
                 guard !recordsFailure, pending.isEmpty, instructions.writes.isEmpty,
                       instructions.guards.count == entryGuards,
                       region.map({ $0.sharedBindingCount == names.count }) ?? true,
                       capturesFollowGuard, names.count == instructions.captures.count, syntaxWords(call) == core,
                       predicate.map({ selection.predicate == $0 }) ?? controlledFork,
                       !controlledFork || names.isEmpty,
-                      selection.ifTrue.arguments == arguments, selection.ifFalse.arguments == arguments else {
+                      selection.ifTrue.arguments == (try arguments(selection.ifTrue.id)),
+                      selection.ifFalse.arguments == (try arguments(selection.ifFalse.id)),
+                      scope.allSatisfy({ !selection.predicate.contains($0.local) || available.map(\.local).contains($0.local) }) else {
                     throw InitialFailureEvidenceError.unsupportedGeneratedOutput
                 }
                 fork = (selection, scope)
                 break parts
             }
-            let argument = scope.map { "\($0.local), " }.joined()
             if controlledFork, core == ["return"] {
                 guard pending.isEmpty, instructions.writes.isEmpty, instructions.guards.count == entryGuards
                 else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
@@ -2305,7 +2319,7 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                     continue parts
                 }
             }
-            let boundReads = scope.map { ($0.local, $0.value) }
+            let boundReads = available.map { ($0.local, $0.value) }
             if core.count > 2, core[0] == "let",
                let call = core.lastIndex(of: "try"), call + 1 < core.count, byName[core[call + 1]] != nil {
                 let local = try nativeSourceIdentifier(core[1])
@@ -2334,7 +2348,14 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                         throw InitialFailureEvidenceError.unsupportedGeneratedOutput
                     }
                 }
-                let rhs = Array(core[3..<call])
+                let liveNames = available.map(\.local) + [local]
+                guard let forwarded = nativeActionCaptures(byName[child], from: liveNames, named: { $0 }) else {
+                    throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+                }
+                let argument = forwarded.map { "\($0), " }.joined()
+                let discards = !forwarded.contains(local) && core[3..<call].suffix(3) == ["_", "=", local]
+                let discard = discards ? "_ = \(local)" : ""
+                let rhs = Array(core[3..<(call - (discards ? 3 : 0))])
                 capturesFollowGuard = capturesFollowGuard
                     && instructions.guards.count == entryGuards && instructions.writes.isEmpty
                     && scope.count == instructions.captures.count
@@ -2360,7 +2381,8 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                        decoded.steps.count > 1 || !decoded.projectedReads.isEmpty,
                        sameWords(core, """
                        let \(local) = \(rhs.joined(separator: " "))
-                       try \(child)(\(argument)\(local), updates, emit)
+                       \(discard)
+                       try \(child)(\(argument)updates, emit)
                        """) {
                         guard recordsFailure == (decoded.steps.count > 1),
                               projectedBinder.map({ program.bindingTypes[$0] == .int }) ?? true
@@ -2410,7 +2432,7 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                                                        type: nativeIntTypeTokens.joined())))
                 }
                 for (spelling, value) in reads where
-                    sameWords(core, "let \(local) = \(spelling)\ntry \(child)(\(argument)\(local), updates, emit)") {
+                    sameWords(core, "let \(local) = \(spelling)\n\(discard)\ntry \(child)(\(argument)updates, emit)") {
                     if let projectedBinder {
                         let type = program.bindingTypes[projectedBinder]
                         guard (value.type == nativeIntTypeTokens.joined() && type == .int)
@@ -2431,33 +2453,13 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                byName[core[nextCall + 1]] != nil {
                 let first = core[1]
                 let next = core[nextCall + 1]
-                func captures(for child: String) throws -> [Binding] {
-                    guard !scope.isEmpty, let part = byName[child] else { return scope }
-                    let body = part.body?.statements
-                    if let statements = body?.first?.item.as(DoStmtSyntax.self)?.body.statements {
-                        let leaf = syntaxWords(statements)
-                        for binding in scope where fields.contains(where: {
-                            sameWords(leaf, "if let merged = updates.merging(_Updates(\($0.slot): \(binding.local))) { try emit(merged) }")
-                        }) { return [binding] }
-                    }
-                    guard part.signature.parameterClause.parameters.count == 2 else { return scope }
-                    if let body, sameWords(syntaxWords(body), "return") { return [] }
-                    guard let statements = body?.first?.item.as(DoStmtSyntax.self)?.body.statements else {
-                        throw InitialFailureEvidenceError.unsupportedGeneratedOutput
-                    }
-                    let leaf = syntaxWords(statements)
-                    guard sameWords(leaf, "try emit(updates)") || fields.contains(where: { field in
-                        sameWords(leaf, "if let merged = updates.merging(_Updates(\(field.slot): \(field.before))) { try emit(merged) }")
-                    }) else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
-                    return []
-                }
-                let left = try captures(for: first)
-                let right = try captures(for: next)
+                let left = try captures(first, from: available)
+                let right = try captures(next, from: available)
                 let leftArguments = left.map { "\($0.local), " }.joined()
                 let rightArguments = right.map { "\($0.local), " }.joined()
                 if sameWords(core, "try \(first)(\(leftArguments)updates, { candidate in try \(next)(\(rightArguments)candidate, emit) })") {
-                    pending.append((next, right))
-                    pending.append((first, left))
+                    pending.append((next, scope))
+                    pending.append((first, scope))
                     continue parts
                 }
             }
@@ -2471,7 +2473,7 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
                 for statement in statements.dropFirst().dropLast() {
                     let tokens = syntaxWords(statement)
                     guard tokens.count == 5, let field = fields.first(where: { $0.slot == tokens[2] }),
-                          let binding = scope.first(where: { $0.local == tokens[4] && $0.value.type == field.type }),
+                          let binding = available.first(where: { $0.local == tokens[4] && $0.value.type == field.type }),
                           sameWords(tokens, "group.\(field.slot) = \(binding.local)"),
                           targets.insert(field.name).inserted else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
                     instructions.writes.append(.init(target: field.name, value: binding.value))

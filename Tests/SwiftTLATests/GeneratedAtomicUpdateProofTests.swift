@@ -51,14 +51,18 @@ struct GeneratedAtomicUpdateProofTests {
         let changed = original.replacingOccurrences(of: firstName, with: temporaryName)
             .replacingOccurrences(of: secondName, with: firstName)
             .replacingOccurrences(of: temporaryName, with: secondName)
-            .replacingOccurrences(of: renamedOperand, with: operand)
-        try #require(changed != original && changed.contains(operand))
+        try #require(changed != original && changed.contains(renamedOperand))
+        let danglingRead = changed.replacingOccurrences(of: renamedOperand, with: operand)
+        try #require(danglingRead != changed)
 
         let condition = try #require(parts.conditions.first)
         let predicate = Parser.parse(source: condition.value).tokens(viewMode: .sourceAccurate)
             .filter { $0.tokenKind != .endOfFile }.map(\.text)
         let originalArm = try nativeConditionalActionPlans(original, program: program, predicate: predicate).ifTrue
         let changedArm = try nativeConditionalActionPlans(changed, program: program, predicate: predicate).ifTrue
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            _ = try nativeConditionalActionPlans(danglingRead, program: program, predicate: predicate)
+        }
         guard case .record(let originalTrace) = try originalArm.integerTrace(positions: [0, 1, 2]),
               case .record(let changedTrace) = try changedArm.integerTrace(positions: [0, 1, 2]) else {
             Issue.record("Expected decoded native assignment histories")
@@ -66,11 +70,11 @@ struct GeneratedAtomicUpdateProofTests {
         }
         #expect(originalTrace.value(named: "declarations") == .tuple([.int(first.ordinal), .int(second.ordinal), .int(read.ordinal)]))
         #expect(changedTrace.value(named: "declarations") == .tuple([.int(second.ordinal), .int(first.ordinal), .int(read.ordinal)]))
-        let accepted = originalArm.capturePlans, redirected = changedArm.capturePlans
-        try #require(accepted.count == 3 && redirected.count == 3)
-        #expect(accepted[0].literals == [.int(3)] && redirected[1].literals == [.int(7)])
+        let accepted = originalArm.capturePlans, renamed = changedArm.capturePlans
+        try #require(accepted.count == 3 && renamed.count == 3)
+        #expect(accepted[0].literals == [.int(3)] && renamed[1].literals == [.int(7)])
         #expect(accepted[2].reads == [.tuple([.string("capture"), .int(1)])])
-        #expect(redirected[2].reads == [.tuple([.string("capture"), .int(2)])])
+        #expect(renamed[2].reads == accepted[2].reads)
 
         let changedVisitor = try #require(member(named: name, in: Parser.parse(source: changed)
             .statements.compactMap { $0.item.as(DeclSyntax.self) }))

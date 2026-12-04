@@ -21,6 +21,17 @@ struct DieHardestCorpusCheckingTests {
         #expect(states[2].c2.values.contains(2))
         #expect(states.dropFirst(2).allSatisfy { $0.c2 == states[2].c2 })
         #expect(try #require(states.last).c1.values.contains(2))
+        var machine = try DieHardestGlobalFreezeModel.makeMachine(configuration: scenario.configuration)
+        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
+        var registerChanges = [[context.registers.firstFreeze, context.registers.secondFreeze]]
+        for step in result.trace.dropFirst() {
+            try context.advanceLevel()
+            let successors = try machine.successors(checking: &context)
+            machine = try #require(successors.first { $0.machine.snapshot == step.state }?.machine)
+            let pair = [context.registers.firstFreeze, context.registers.secondFreeze]
+            if registerChanges.last != pair { registerChanges.append(pair) }
+        }
+        #expect(registerChanges == [[999, 999], [999, 3], [7, 3]])
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.tla.contains("TLCGet(\"level\")"))
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))

@@ -309,7 +309,6 @@ func decodeGeneratedTraversalSeedOutput(_ declarations: [DeclSyntax]) throws -> 
             throw fail("continuation")
         }
         let parameters = scope.map { "_ \($0.name): \($0.type), " }.joined()
-        let arguments = scope.map { "\($0.name), " }.joined()
         let handler = statements.first?.item.as(DoStmtSyntax.self)
         let body = handler?.body.statements ?? statements
         let expectedBody = handler == nil ? body.description : """
@@ -326,24 +325,10 @@ func decodeGeneratedTraversalSeedOutput(_ declarations: [DeclSyntax]) throws -> 
            let lastTry = core.lastIndex(of: "try"), lastTry > 0, lastTry + 1 < core.count,
            parts[core[lastTry + 1]] != nil {
             let first = core[1], second = core[lastTry + 1]
-            func captures(for child: String) throws -> [Binding] {
-                guard !scope.isEmpty, let part = parts[child] else { return scope }
-                if scope.count == 2, let replacement = scope.last,
-                   let body = part.body?.statements.first?.item.as(DoStmtSyntax.self)?.body.statements,
-                   matches(words(body), "if let merged = updates.merging(_Updates(_value_pending_0: \(replacement.name))) { try emit(merged) }") {
-                    return [replacement]
-                }
-                guard part.signature.parameterClause.parameters.count == 2 else { return scope }
-                guard let statements = part.body?.statements.first?.item.as(DoStmtSyntax.self)?.body.statements
-                else { throw fail("frame captures") }
-                let leaf = words(statements)
-                guard matches(leaf, "try emit(updates)") || frameSlots.contains(where: { slot, read in
-                    matches(leaf, "if let merged = updates.merging(_Updates(\(slot): \(read))) { try emit(merged) }")
-                }) else { throw fail("frame captures") }
-                return []
+            guard let left = nativeActionCaptures(parts[first], from: scope, named: { $0.name }),
+                  let right = nativeActionCaptures(parts[second], from: scope, named: { $0.name }) else {
+                throw fail("frame captures")
             }
-            let left = try captures(for: first)
-            let right = try captures(for: second)
             let leftArguments = left.map { "\($0.name), " }.joined()
             let rightArguments = right.map { "\($0.name), " }.joined()
             if matches(core, "try \(first)(\(leftArguments)updates, { candidate in try \(second)(\(rightArguments)candidate, emit) })") {
@@ -389,12 +374,16 @@ func decodeGeneratedTraversalSeedOutput(_ declarations: [DeclSyntax]) throws -> 
             } else {
                 throw fail("capture")
             }
-            guard matches(core, "let \(local) = \(value)\ntry \(child)(\(arguments)\(local), updates, emit)") else {
+            guard let forwarded = nativeActionCaptures(parts[child], from: scope + [(local, type)], named: { $0.name }) else {
+                throw fail("capture arguments")
+            }
+            let arguments = forwarded.map { "\($0.name), " }.joined()
+            guard matches(core, "let \(local) = \(value)\ntry \(child)(\(arguments)updates, emit)") else {
                 throw fail(scope.isEmpty ? "last" : "append")
             }
             if scope.isEmpty { lastIndex = "count" }
             events.append(scope.isEmpty ? "last" : "replacement")
-            pending.append((child, scope + [(local, type)]))
+            pending.append((child, forwarded))
             continue
         }
         if scope.count == 1, scope[0].type == stackType, let replacement = scope.last?.name,
