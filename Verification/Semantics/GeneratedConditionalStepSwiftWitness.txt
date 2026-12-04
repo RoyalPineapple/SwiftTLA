@@ -10,13 +10,9 @@ private static func _visitUpdates0(from state: Snapshot, checking context: inout
     }
     }
     func _actionPart0(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-        do {
         try _actionPart2(updates, { candidate in
             try _actionPart1(candidate, emit)
         })
-    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-        failures.append(failure)
-    }
     }
     func _actionPart2(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
         do {
@@ -70,22 +66,14 @@ private static func _visitUpdates0(from state: Snapshot, checking context: inout
     }
     }
     func _actionPart6(_ ___atomic_0_0: Bool, _ ___atomic_2_2: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-        do {
         try _actionPart8(___atomic_0_0, ___atomic_2_2, updates, { candidate in
             try _actionPart7(___atomic_0_0, ___atomic_2_2, candidate, emit)
         })
-    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-        failures.append(failure)
-    }
     }
     func _actionPart8(_ ___atomic_0_0: Bool, _ ___atomic_2_2: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-        do {
         try _actionPart10(updates, { candidate in
             try _actionPart9(___atomic_0_0, candidate, emit)
         })
-    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-        failures.append(failure)
-    }
     }
     func _actionPart10(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
         do {
@@ -104,13 +92,9 @@ private static func _visitUpdates0(from state: Snapshot, checking context: inout
     }
     }
     func _actionPart7(_ ___atomic_0_0: Bool, _ ___atomic_2_2: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-        do {
         try _actionPart12(___atomic_2_2, updates, { candidate in
             try _actionPart11(___atomic_0_0, ___atomic_2_2, candidate, emit)
         })
-    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-        failures.append(failure)
-    }
     }
     func _actionPart12(_ ___atomic_2_2: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
         do {
@@ -139,22 +123,14 @@ private static func _visitUpdates0(from state: Snapshot, checking context: inout
     }
     }
     func _actionPart13(_ ___atomic_0_0: Bool, _ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-        do {
         try _actionPart15(___atomic_0_0, ___atomic_1_1, updates, { candidate in
             try _actionPart14(___atomic_0_0, ___atomic_1_1, candidate, emit)
         })
-    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-        failures.append(failure)
-    }
     }
     func _actionPart15(_ ___atomic_0_0: Bool, _ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-        do {
         try _actionPart17(updates, { candidate in
             try _actionPart16(___atomic_0_0, candidate, emit)
         })
-    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-        failures.append(failure)
-    }
     }
     func _actionPart17(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
         do {
@@ -173,13 +149,9 @@ private static func _visitUpdates0(from state: Snapshot, checking context: inout
     }
     }
     func _actionPart14(_ ___atomic_0_0: Bool, _ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-        do {
         try _actionPart19(___atomic_1_1, updates, { candidate in
             try _actionPart18(___atomic_0_0, ___atomic_1_1, candidate, emit)
         })
-    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-        failures.append(failure)
-    }
     }
     func _actionPart19(_ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
         do {

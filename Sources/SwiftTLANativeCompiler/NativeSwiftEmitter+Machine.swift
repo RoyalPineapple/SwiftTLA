@@ -1247,6 +1247,7 @@ extension NativeSwiftEmitter {
                 return "try _actionPart\(childID)(\(arguments.joined(separator: ", ")))"
             }
             let body: String
+            var forwardsChildren = false
             switch node {
             case .assign(let variableID, let value):
                 let slot = variable(variableID)
@@ -1291,6 +1292,7 @@ extension NativeSwiftEmitter {
                         "if let merged = updates.merging(group) { try emit(merged) }"
                     ]).joined(separator: "\n")
                 } else {
+                    forwardsChildren = true
                     let right = childCall(rhs, updates: "candidate")
                     body = childCall(lhs, emit: "{ candidate in \(right) }")
                 }
@@ -1306,7 +1308,10 @@ extension NativeSwiftEmitter {
                 "_ \(binder($0)): \(try swiftType(program.bindingTypes[$0]!))"
             } + ["_ updates: _Updates", "_ emit: (_Updates) throws -> Void"]).joined(separator: ", ")
             let checkedBody: String
-            if case .guard_(let predicate) = node, predicate.booleanConstant == false {
+            if forwardsChildren {
+                // Children collect their own model failures; the outer emit shields consumer errors.
+                checkedBody = body
+            } else if case .guard_(let predicate) = node, predicate.booleanConstant == false {
                 checkedBody = body
             } else {
                 let recording: String
@@ -1727,30 +1732,11 @@ extension NativeSwiftEmitter {
         public func enabledActions() throws -> [Action] {
             try _actions().filter { try isEnabled($0) }
         }
-        private enum _SendOutcome {
-            case none, one(Snapshot), many
-
-            mutating func record(_ candidate: Snapshot) {
-                switch self {
-                case .none: self = .one(candidate)
-                case .one, .many: self = .many
-                }
-            }
-
-            func selected(missing: GeneratedMachineError, ambiguous: GeneratedMachineError) throws -> Snapshot {
-                switch self {
-                case .none: throw missing
-                case .many: throw ambiguous
-                case .one(let first): return first
-                }
-            }
-        }
-        private func _sendOutcome(for action: Action) throws -> _SendOutcome {
+        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
             var context: CheckingContext<CheckingRegisters>?
-            var result: _SendOutcome = .none
-            let failures = try _visitSuccessors(for: action, checking: &context) { result.record($0) }
-            if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) { throw failure }
-            return result
+            return try SwiftTLA._NativeSendOutcome<Snapshot>.collect { visit in
+                try _visitSuccessors(for: action, checking: &context, visit)
+            }
         }
         private mutating func _applySelected(_ action: Action) throws {
             let next = try _sendOutcome(for: action).selected(missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
@@ -4036,7 +4022,7 @@ func verifyGeneratedActionWriteOutput(
         let catchHeader = ["}", "catch", "let", "failure", "as", "NativeMachineEvaluationError",
                            "where", "failure", ".", "isModelEvaluationFailure", "{"]
         let catchEnd = ["failures", ".", "append", "(", "failure", ")", "}"]
-        if wrapped == ["return"] {
+        if wrapped == ["return"] || (wrapped.first == "try" && wrapped.dropFirst().first?.hasPrefix("_actionPart") == true) {
             infallibleParts.insert(id)
             bodies[id] = wrapped
             firstStatements[id] = syntaxTokens[open + 1].parent
@@ -4175,9 +4161,9 @@ func verifyGeneratedActionWriteOutput(
         throw operands.invalid("native.action.parts", "one generated function per compiled action node",
             "found \(bodies.count) functions for \(expectedChildren.count) nodes")
     }
-    guard infallibleParts == Set(guards.filter { $0.predicate.booleanConstant == false }.map(\.id)) else {
-        throw operands.invalid("native.action.failures", "only constant-false guards omit failure collection",
-            "the unwrapped parts differ from the infallible compiled guards")
+    guard infallibleParts == Set(conjunctions).union(guards.filter { $0.predicate.booleanConstant == false }.map(\.id)) else {
+        throw operands.invalid("native.action.failures", "only forwarding conjunctions and constant-false guards omit failure collection",
+            "unwrapped parts differ from the compiled action")
     }
     for (id, children) in expectedChildren {
         guard let tokens = bodies[id] else {

@@ -7,25 +7,13 @@ func emit(_ update: _Updates) throws {
 }
 
     func _actionPart0(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-    try _actionPart2(updates, { candidate in try _actionPart1(candidate, emit) })
-} catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
+try _actionPart2(updates, { candidate in try _actionPart1(candidate, emit) })
 }
 func _actionPart2(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-    try _actionPart4(updates, { candidate in try _actionPart3(candidate, emit) })
-} catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
+try _actionPart4(updates, { candidate in try _actionPart3(candidate, emit) })
 }
 func _actionPart4(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-    try _actionPart6(updates, { candidate in try _actionPart5(candidate, emit) })
-} catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
+try _actionPart6(updates, { candidate in try _actionPart5(candidate, emit) })
 }
 func _actionPart6(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
@@ -43,7 +31,7 @@ switch value { case 0: return Level.`zero`
 default: throw NativeMachineEvaluationError.noMatchingCase } }(value.`count`))) }(state.state.record)).`count`
         let _recordRight: Level = Level.`zero`
         let _recordOrder = { (lhs: Level, rhs: Level) -> Bool in
-            return CheckedRecordConversion._nativeValueRank1(lhs) < CheckedRecordConversion._nativeValueRank1(rhs)
+            return CheckedRecordConversion.__PROOF_RANK__(lhs) < CheckedRecordConversion.__PROOF_RANK__(rhs)
         }
         return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
     }()) else { return }
@@ -53,11 +41,7 @@ try emit(updates)
 }
 }
 func _actionPart3(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-    try _actionPart8(updates, { candidate in try _actionPart7(candidate, emit) })
-} catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
+try _actionPart8(updates, { candidate in try _actionPart7(candidate, emit) })
 }
 func _actionPart8(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
@@ -88,4 +72,4 @@ catch let stop as _StopSuccessorTraversal {
 return failures
 }
 
-private static func _nativeValueRank1(_ value: Level) -> Int { switch value { case .`zero`: return 0 } }
+private static func __PROOF_RANK__(_ value: Level) -> Int { switch value { case .`zero`: return 0 } }

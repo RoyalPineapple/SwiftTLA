@@ -31,18 +31,10 @@ do {
 }
 }
   func _actionPart3(_ ___atomic_0_0: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-    try _actionPart5(___atomic_0_0, updates, { candidate in try _actionPart4(___atomic_0_0, candidate, emit) })
-  } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
+try _actionPart5(___atomic_0_0, updates, { candidate in try _actionPart4(___atomic_0_0, candidate, emit) })
 }
   func _actionPart5(_ ___atomic_0_0: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-    try _actionPart7(updates, { candidate in try _actionPart6(___atomic_0_0, candidate, emit) })
-  } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
+try _actionPart7(updates, { candidate in try _actionPart6(___atomic_0_0, candidate, emit) })
 }
   func _actionPart7(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
@@ -59,11 +51,7 @@ do {
 }
 }
   func _actionPart4(_ ___atomic_0_0: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-    try _actionPart9(updates, { candidate in try _actionPart8(candidate, emit) })
-  } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
+try _actionPart9(updates, { candidate in try _actionPart8(candidate, emit) })
 }
   func _actionPart9(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
@@ -94,18 +82,10 @@ do {
 }
 }
   func _actionPart10(_ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-    try _actionPart12(___atomic_1_1, updates, { candidate in try _actionPart11(___atomic_1_1, candidate, emit) })
-  } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
+try _actionPart12(___atomic_1_1, updates, { candidate in try _actionPart11(___atomic_1_1, candidate, emit) })
 }
   func _actionPart12(_ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-    try _actionPart14(updates, { candidate in try _actionPart13(___atomic_1_1, candidate, emit) })
-  } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
+try _actionPart14(updates, { candidate in try _actionPart13(___atomic_1_1, candidate, emit) })
 }
   func _actionPart14(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
@@ -122,11 +102,7 @@ do {
 }
 }
   func _actionPart11(_ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-    try _actionPart16(updates, { candidate in try _actionPart15(candidate, emit) })
-  } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
+try _actionPart16(updates, { candidate in try _actionPart15(candidate, emit) })
 }
   func _actionPart16(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {

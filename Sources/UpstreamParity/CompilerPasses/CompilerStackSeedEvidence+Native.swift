@@ -305,23 +305,24 @@ func decodeGeneratedTraversalSeedOutput(_ declarations: [DeclSyntax]) throws -> 
     var pending: [(String, [Binding])] = [("_actionPart0", [])]
     partLoop: while let (name, scope) = pending.popLast() {
         guard visited.insert(name).inserted, let part = parts[name],
-              let statement = part.body?.statements.first?.item.as(DoStmtSyntax.self) else {
+              let statements = part.body?.statements else {
             throw fail("continuation")
         }
         let parameters = scope.map { "_ \($0.name): \($0.type), " }.joined()
         let arguments = scope.map { "\($0.name), " }.joined()
-        let body = statement.body.statements
-        guard matches(words(part), """
-            func \(name)(\(parameters)_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-                do { \(body.description) }
-                catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-                    failures.append(failure)
-                }
+        let handler = statements.first?.item.as(DoStmtSyntax.self)
+        let body = handler?.body.statements ?? statements
+        let expectedBody = handler == nil ? body.description : """
+            do { \(body.description) }
+            catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+                failures.append(failure)
             }
-            """) else { throw fail("scope") }
+            """
+        guard matches(words(part), "func \(name)(\(parameters)_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws { \(expectedBody) }")
+        else { throw fail("scope") }
         let core = words(body)
-        if matches(core, "try emit(updates)") { continue }
-        if core.first == "try", core.count > 2, parts[core[1]] != nil,
+        if handler != nil, matches(core, "try emit(updates)") { continue }
+        if handler == nil, core.first == "try", core.count > 2, parts[core[1]] != nil,
            let lastTry = core.lastIndex(of: "try"), lastTry > 0, lastTry + 1 < core.count,
            parts[core[lastTry + 1]] != nil {
             let first = core[1], second = core[lastTry + 1]
@@ -351,6 +352,7 @@ func decodeGeneratedTraversalSeedOutput(_ declarations: [DeclSyntax]) throws -> 
                 continue
             }
         }
+        guard handler != nil else { throw fail("unprotected evaluation") }
         if scope.isEmpty, countFloor == nil, let floor = integer(after: words(Parser.parse(source: "\(size) >")), in: core),
            matches(core, "guard (\(size) > \(floor)) else { return }\ntry emit(updates)") {
             countFloor = floor

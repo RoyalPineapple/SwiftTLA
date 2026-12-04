@@ -45,36 +45,14 @@ package func verifyGeneratedPublicSendOutput(_ declarations: [DeclSyntax]) throw
           }) else {
         throw invalid("native.action.successorRoute", "both wrappers preserve the complete successor list")
     }
-    let outcomes = declarations.compactMap { $0.as(EnumDeclSyntax.self) }.filter { $0.name.text == "_SendOutcome" }
     let collectors = methods.filter { $0.name.text == "_sendOutcome" }
-    guard outcomes.count == 1, collectors.count == 1,
-          Array(outcomes[0].tokens(viewMode: .sourceAccurate)).map(\.text) == tokens("""
-        private enum _SendOutcome {
-            case none, one(Snapshot), many
-
-            mutating func record(_ candidate: Snapshot) {
-                switch self {
-                case .none: self = .one(candidate)
-                case .one, .many: self = .many
-                }
-            }
-
-            func selected(missing: GeneratedMachineError, ambiguous: GeneratedMachineError) throws -> Snapshot {
-                switch self {
-                case .none: throw missing
-                case .many: throw ambiguous
-                case .one(let first): return first
-                }
-            }
-        }
-        """),
+    guard collectors.count == 1,
           Array(collectors[0].tokens(viewMode: .sourceAccurate)).map(\.text) == tokens("""
-        private func _sendOutcome(for action: Action) throws -> _SendOutcome {
+        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
             var context: CheckingContext<CheckingRegisters>?
-            var result: _SendOutcome = .none
-            let failures = try _visitSuccessors(for: action, checking: &context) { result.record($0) }
-            if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) { throw failure }
-            return result
+            return try SwiftTLA._NativeSendOutcome<Snapshot>.collect { visit in
+                try _visitSuccessors(for: action, checking: &context, visit)
+            }
         }
         """) else {
         throw invalid("native.action.sendCollector", "retain only the first candidate and drain failures before selection")

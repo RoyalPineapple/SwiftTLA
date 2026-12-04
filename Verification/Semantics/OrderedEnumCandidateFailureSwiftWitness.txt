@@ -36,18 +36,10 @@ try _actionPart2(___atomic_0_0, ___atomic_1_1, updates, emit)
 }
 }
 func _actionPart2(_ ___atomic_0_0: SwiftTLA._NativeString, _ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-    try _actionPart4(___atomic_0_0, ___atomic_1_1, updates, { candidate in try _actionPart3(___atomic_0_0, ___atomic_1_1, candidate, emit) })
-} catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
+try _actionPart4(___atomic_0_0, ___atomic_1_1, updates, { candidate in try _actionPart3(___atomic_0_0, ___atomic_1_1, candidate, emit) })
 }
 func _actionPart4(_ ___atomic_0_0: SwiftTLA._NativeString, _ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-    try _actionPart6(updates, { candidate in try _actionPart5(___atomic_1_1, candidate, emit) })
-} catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
+try _actionPart6(updates, { candidate in try _actionPart5(___atomic_1_1, candidate, emit) })
 }
 func _actionPart6(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
@@ -64,11 +56,7 @@ do {
 }
 }
 func _actionPart3(_ ___atomic_0_0: SwiftTLA._NativeString, _ ___atomic_1_1: Int, _ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-    try _actionPart8(updates, { candidate in try _actionPart7(candidate, emit) })
-} catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
+try _actionPart8(updates, { candidate in try _actionPart7(candidate, emit) })
 }
 func _actionPart8(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {

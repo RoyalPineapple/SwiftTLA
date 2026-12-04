@@ -148,12 +148,18 @@ import SwiftSyntax
         let support = packageRoot().appendingPathComponent("Sources/SwiftTLA")
         let operations = try String(contentsOf: support.appendingPathComponent("NativeMachineOperations.swift"), encoding: .utf8)
         let checking = try String(contentsOf: support.appendingPathComponent("CheckingContext.swift"), encoding: .utf8)
-        func sendBinding(_ declarations: [DeclSyntax]) throws -> Data {
+        func sendBinding(_ declarations: [DeclSyntax], runtime: String? = nil) throws -> Data {
             try nativePublicSendBinding(declarations.map(\.description).joined(separator: "\n"),
-                operations: operations, checking: checking,
+                operations: runtime ?? operations, checking: checking,
                 module: "SwiftTLAOrderedAssignmentCatalogOrderedCopySendBinding", binding: "CatalogSendBinding")
         }
         let actualSendBinding = try sendBinding(members)
+        let append = "try visit { result.record($0) }"
+        try #require(operations.components(separatedBy: append).count == 2)
+        let losesSuccessor = operations.replacingOccurrences(of: append, with: "try visit { _ in }")
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            try sendBinding(members, runtime: losesSuccessor)
+        }
         #expect(!actualSendBinding.isEmpty)
         Attachment.record(Array(actualSendBinding), named: "OrderedCopySendBinding.tla")
         let wrapperIndex = try #require(members.firstIndex {
@@ -269,8 +275,8 @@ import SwiftSyntax
             $0.as(FunctionDeclSyntax.self)?.name.text == "_sendOutcome"
         })
         let original = members[collectorIndex].description
-        try #require(original.components(separatedBy: "result.record($0)").count == 2)
-        let discarded = original.replacingOccurrences(of: "result.record($0)", with: "_ = $0")
+        try #require(original.components(separatedBy: "checking: &context, visit)").count == 2)
+        let discarded = original.replacingOccurrences(of: "checking: &context, visit)", with: "checking: &context) { _ in }")
         try #require(discarded != original)
         wrongMembers = members
         wrongMembers[collectorIndex] = try #require(Parser.parse(source: discarded)

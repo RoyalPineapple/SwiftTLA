@@ -192,6 +192,34 @@ public func _firstNativeEvaluationFailure(
     failures.first
 }
 
+@_documentation(visibility: internal)
+public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
+    case none, one(Snapshot), many
+
+    private mutating func record(_ candidate: Snapshot) {
+        switch self {
+        case .none: self = .one(candidate)
+        case .one, .many: self = .many
+        }
+    }
+
+    /// The visitor supplies distinct successors. Drain it so a later model failure takes precedence.
+    public static func collect(_ visit: ((Snapshot) -> Void) throws -> [NativeMachineEvaluationError]) throws -> Self {
+        var result: Self = .none
+        let failures = try visit { result.record($0) }
+        if let failure = _firstNativeEvaluationFailure(failures) { throw failure }
+        return result
+    }
+
+    public func selected(missing: GeneratedMachineError, ambiguous: GeneratedMachineError) throws -> Snapshot {
+        switch self {
+        case .none: throw missing
+        case .many: throw ambiguous
+        case .one(let first): return first
+        }
+    }
+}
+
 /// Select one generated outcome without calling caller collection overloads.
 @_documentation(visibility: internal)
 public func _singleNativeOutcome<Outcome: Sendable>(

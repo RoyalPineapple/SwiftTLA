@@ -464,7 +464,38 @@ package func nativePublicSendBinding(_ source: String, operations: String, check
             failures.first
         }
         """, in: helpers)
-    let outcome = try checked(declarations.compactMap { $0.as(EnumDeclSyntax.self) }.filter { $0.name.text == "_SendOutcome" })
+    let outcome = try checked(helpers.compactMap { $0.as(EnumDeclSyntax.self) }.filter { $0.name.text == "_NativeSendOutcome" })
+    guard sameWords(syntaxWords(outcome), """
+        @_documentation(visibility: internal)
+        public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
+            case none, one(Snapshot), many
+
+            private mutating func record(_ candidate: Snapshot) {
+                switch self {
+                case .none: self = .one(candidate)
+                case .one, .many: self = .many
+                }
+            }
+
+            public static func collect(_ visit: ((Snapshot) -> Void) throws -> [NativeMachineEvaluationError]) throws -> Self {
+                var result: Self = .none
+                let failures = try visit { result.record($0) }
+                if let failure = _firstNativeEvaluationFailure(failures) { throw failure }
+                return result
+            }
+
+            public func selected(missing: GeneratedMachineError, ambiguous: GeneratedMachineError) throws -> Snapshot {
+                switch self {
+                case .none: throw missing
+                case .many: throw ambiguous
+                case .one(let first): return first
+                }
+            }
+        }
+        """) else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+    let collect = try checked(outcome.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
+        $0.name.text == "collect"
+    })
     let singleton = try checked(outcome.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
         $0.name.text == "selected"
     })
@@ -516,11 +547,11 @@ package func nativePublicSendBinding(_ source: String, operations: String, check
         }
         """, in: checkingDeclarations)
 
-    return try nativePublicSendFlow(declarations, state: state, singleton: singleton, module: module, binding: binding)
+    return try nativePublicSendFlow(declarations, state: state, collect: collect, singleton: singleton, module: module, binding: binding)
 }
 
 private func nativePublicSendFlow(_ declarations: [DeclSyntax], state: VariableDeclSyntax,
-                                 singleton: FunctionDeclSyntax, module: String, binding: String) throws -> Data {
+                                 collect: FunctionDeclSyntax, singleton: FunctionDeclSyntax, module: String, binding: String) throws -> Data {
     let invalid = InitialFailureEvidenceError.unsupportedGeneratedOutput
     let methods = declarations.compactMap { $0.as(FunctionDeclSyntax.self) }
 
@@ -582,19 +613,26 @@ private func nativePublicSendFlow(_ declarations: [DeclSyntax], state: VariableD
     }
 
     let start = try instructions(method(selectedCallee, arity: 1))
-    guard start.count == 5, let checking = local(start[0]),
-          checking.typeAnnotation?.type.is(OptionalTypeSyntax.self) == true, checking.initializer == nil else { throw invalid }
-    let collection = Array(start.dropFirst())
+    guard start.count == 2, let checking = local(start[0]),
+          checking.typeAnnotation?.type.is(OptionalTypeSyntax.self) == true, checking.initializer == nil,
+          let returned = start[1].item.as(ReturnStmtSyntax.self),
+          let call = returned.expression?.as(TryExprSyntax.self)?.expression.as(FunctionCallExprSyntax.self),
+          member(call.calledExpression) == collect.name.text,
+          let relay = call.trailingClosure?.statements.first,
+          let dispatch = value(relay)?.as(TryExprSyntax.self)?.expression.as(FunctionCallExprSyntax.self),
+          let visitor = reference(dispatch.calledExpression),
+          let visitorAction = reference(dispatch.arguments.first?.expression)
+    else { throw invalid }
+    let collection = try instructions(collect)
     guard collection.count == 4, let collectorBinding = local(collection[0]),
           let visitorBinding = local(collection[1]), let failed = value(collection[2])?.as(IfExprSyntax.self),
           let collectorReturn = collection[3].item.as(ReturnStmtSyntax.self) else { throw invalid }
     let visitorCall = visitorBinding.initializer?.value.as(TryExprSyntax.self)?.expression.as(FunctionCallExprSyntax.self)
     let failureTest = failed.conditions.first?.condition.as(OptionalBindingConditionSyntax.self)
     let reason = failureTest?.initializer?.value.as(FunctionCallExprSyntax.self)
-    guard let visitorCall, let visitor = reference(visitorCall.calledExpression),
-          let visitorAction = reference(visitorCall.arguments.first?.expression),
+    guard let visitorCall, reference(visitorCall.calledExpression) == collect.signature.parameterClause.parameters.first?.secondName?.text,
           let visitorResult = name(visitorBinding), let reason,
-          let firstFailure = member(reason.calledExpression),
+          let firstFailure = reference(reason.calledExpression),
           let failureInput = reference(reason.arguments.first?.expression), failureInput == visitorResult,
           let collector = name(collectorBinding),
           let callback = visitorCall.trailingClosure?.statements.first,
@@ -2117,6 +2155,12 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
         let signature = "func \(name)(\(formal)_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws"
         if controlledFork, sameWords(syntaxWords(part), "\(signature) { return }") {
             return (["return"], false, nil, nil)
+        }
+        let forwarded = syntaxWords(body.statements)
+        if forwarded.count > 1, forwarded[0] == "try", byName[forwarded[1]] != nil,
+           sameWords(syntaxWords(part), "\(signature) { \(forwarded.joined(separator: " ")) }") {
+            // The caller verifies both child calls and their exact arguments before visiting them.
+            return (forwarded, false, nil, nil)
         }
         let tokens = syntaxWords(body)
         let prefix = words("{ do {")

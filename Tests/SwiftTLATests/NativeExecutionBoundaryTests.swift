@@ -974,13 +974,15 @@ extension NativeExecutionBoundaryTests {
         let visitor = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates2"
         })
-        let rank = try #require(members.first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_nativeValueRank1"
-        })
+        let referencedRanks = Set(visitor.tokens(viewMode: .sourceAccurate).map(\.text).filter { $0.hasPrefix("_nativeValueRank") })
+        try #require(referencedRanks.count == 1)
+        let rankName = try #require(referencedRanks.first)
+        let rank = try #require(members.first { $0.as(FunctionDeclSyntax.self)?.name.text == rankName })
         let emittedSwift = visitor.description + "\n" + rank.description
         let swiftInput = proofInput.deletingLastPathComponent()
             .appendingPathComponent("CheckedRecordConversionSwiftVisitor.txt")
         let expectedSwift = nativeWitnessSource(try String(contentsOf: swiftInput, encoding: .utf8))
+            .replacingOccurrences(of: "__PROOF_RANK__", with: rankName)
         func tokens(_ source: String) -> [String] {
             Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text)
         }
