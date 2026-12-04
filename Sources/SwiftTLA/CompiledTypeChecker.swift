@@ -171,6 +171,7 @@ private enum ExpressionCheckTask {
     case forwardCallbacks(CheckedCallResult)
     case completeCall(CompiledExpression, CheckedOperatorCall, expected: CompiledValueType)
     case reconcile(CompiledExpression, CompiledExpression, expected: CompiledValueType)
+    case finishTemporalOperand(expected: CompiledValueType)
     case finish(expected: CompiledValueType)
     case completeOccurrence(CheckedType)
     case caseOperands(index: Int, type: CompiledValueType, expected: CompiledValueType)
@@ -1134,7 +1135,7 @@ package struct CompiledTypeChecker: Sendable {
             catch let diagnostic as CompilationDiagnostic { throw annotated(diagnostic, at: expression) }
             if case .checked(let result) = check { return checkedOccurrence(expression, annotation: result) }
             return try checkWorklist(startingWith: .boundValue(id, check, expected: expected))
-        case .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral, .recordLiteral, .tupleLiteral, .assertView, .except, .recordAccess, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleHead, .tupleTail, .tupleRemoving, .tuplePrefix, .setMap, .setFilter, .choose, .forAll, .exists, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .integerRange, .equal, .notEqual, .subset, .union, .intersection, .setDifference, .setLiteral, .cardinality, .powerSet, .sequenceSet, .unionAll, .sequenceFromSet, .functionSet, .tupleAppend, .tupleConcatenate, .operatorApplication, .functionApply, .domain, .sequenceFromFunction:
+        case .nextState, .stutteringStep, .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral, .recordLiteral, .tupleLiteral, .assertView, .except, .recordAccess, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleHead, .tupleTail, .tupleRemoving, .tuplePrefix, .setMap, .setFilter, .choose, .forAll, .exists, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .integerRange, .equal, .notEqual, .subset, .union, .intersection, .setDifference, .setLiteral, .cardinality, .powerSet, .sequenceSet, .unionAll, .sequenceFromSet, .functionSet, .tupleAppend, .tupleConcatenate, .operatorApplication, .functionApply, .domain, .sequenceFromFunction:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
         default: break
         }
@@ -1582,6 +1583,16 @@ package struct CompiledTypeChecker: Sendable {
                             .discard,
                             .retainOperand(0), .check(lhs, expected: .bool),
                         ])
+                    case .nextState, .stutteringStep:
+                        ancestors.append(expression)
+                        operandFrames.append([:])
+                        pending.append(.finishTemporalOperand(expected: expected))
+                        if case .stutteringStep = expression.operation {
+                            pending.append(contentsOf: [.discard, .retainOperand(1), .check(expression.children[1], expected: .bool)])
+                            pending.append(contentsOf: [.discard, .retainOperand(0), .check(expression.children[0], expected: .unknown)])
+                        } else {
+                            pending.append(contentsOf: [.discard, .retainOperand(0), .check(expression.children[0], expected: expected)])
+                        }
                     case .not:
                         let operand = expression.children[0]
 
@@ -2161,6 +2172,14 @@ package struct CompiledTypeChecker: Sendable {
                         throw CompiledValueType.diagnostic("case", "missing checked case value")
                     }
                     pending.append(.caseOperands(index: index, type: type, expected: expected))
+                case .finishTemporalOperand(let expected):
+                    guard let value = operandFrames.last?[0] else {
+                        throw CompiledValueType.diagnostic("checking", "missing temporal operand")
+                    }
+                    let predicate = operandFrames.last?[1]
+                    let checked = try checkedType(predicate == nil ? value.resultType : .bool, expected: expected)
+                    results.append(checked.type)
+                    try finish(checked, in: &self, refineOperands: false)
                 case .finish(let expected):
                     guard let result = results.popLast(), let expression = ancestors.last else {
                         throw CompiledValueType.diagnostic("checking", "missing checked expression type")
@@ -2589,13 +2608,6 @@ package struct CompiledTypeChecker: Sendable {
         case .checkingLevel: return try checkedType(.int, expected: expected)
         case .checkingDiameter: return try checkedType(.int, expected: expected)
         case .integerSet: return try checkedType(.set(.int), expected: expected)
-        case .nextState:
-            let source = try checkOperand(expression.children[0], expected: expected)
-            return try checkedType(source.resultType, expected: expected, children: [source])
-        case .stutteringStep:
-            let value = try checkOperand(expression.children[0])
-            let predicate = try checkOperand(expression.children[1], expected: .bool)
-            return try checkedType(.bool, expected: expected, children: [value, predicate])
         case .printReturning:
             let value = try checkOperand(expression.children[0])
             let result = try checkOperand(expression.children[1], expected: expected)

@@ -1,9 +1,11 @@
+import PortTestScope
 import UpstreamPorts
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 import Foundation
 
+@Suite(PublishedPortsScope())
 struct MachineValidationTests {
     @Test("a model-owned postcondition reports the result after complete native exploration")
     func reportsPostconditionOutcome() throws {
@@ -12,7 +14,8 @@ struct MachineValidationTests {
             let scenario = try #require(ReachabilityExportModel.validationScenarios().first { $0.name == name })
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: directory) }
-            let report = try NativeValidationRunner.run(scenario: scenario, caseID: name,
+            let rendered = try compiledFixture(ReachabilityExportModel.self, in: "NativeGraphExportFixtures.swift").render(validation: scenario)
+            let report = try NativeValidationRunner.run(scenario: scenario, caseID: name, rendered: rendered,
                 maximumStates: 4, to: directory)
             #expect(report.graphComplete)
             #expect(report.postcondition == expected)
@@ -367,12 +370,12 @@ struct MachineValidationTests {
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         let native = root.appendingPathComponent("native")
+        let rendered = try compiledFixture(InitialFailureWithSiblingModel.self, in: "ScenarioValidationFixtures.swift").render(validation: scenario)
         _ = try NativeValidationRunner.run(
-            scenario: scenario, caseID: caseID, maximumStates: 2, to: native)
+            scenario: scenario, caseID: caseID, rendered: rendered, maximumStates: 2, to: native)
         let oracle = root.appendingPathComponent("oracle")
         let graph = oracle.appendingPathComponent("tlc-graph")
         try FileManager.default.createDirectory(at: graph, withIntermediateDirectories: true)
-        let rendered = try compiledFixture(InitialFailureWithSiblingModel.self, in: "ScenarioValidationFixtures.swift").render(validation: scenario)
         let graphBundle = try rendered.tlaBundle(checking: [], checkDeadlock: true)
         let report = GeneratedTLCOracleReport(
             schema: "swifttla.generated-tlc-oracle", caseID: caseID,

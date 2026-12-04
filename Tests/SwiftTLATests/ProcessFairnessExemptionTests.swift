@@ -75,8 +75,9 @@ struct ProcessFairnessExemptionTests {
         }
         #expect(strict.initialStates == relaxed.initialStates)
         #expect(edges(strict) == edges(relaxed))
-        let strictRender = try renderCorpusValidation(scenarios[0])
-        let relaxedRender = try renderCorpusValidation(scenarios[1])
+        let compiler = try compiledFixture(ScenarioFairnessSelectionModel.self, in: "ProcessFairnessExemptionFixtures.swift")
+        let strictRender = try compiler.render(validation: scenarios[0])
+        let relaxedRender = try compiler.render(validation: scenarios[1])
         #expect(strictRender.tlaBundle.tla == relaxedRender.tlaBundle.tla)
         #expect(strictRender.tlaBundle.cfg.contains("SPECIFICATION Spec"))
         #expect(relaxedRender.tlaBundle.cfg.contains("SPECIFICATION SwiftTLAProfile0"))

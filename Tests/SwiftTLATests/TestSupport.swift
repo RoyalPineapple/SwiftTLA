@@ -123,6 +123,8 @@ func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = fals
         if packageInternal {
             let name = packageRoot().lastPathComponent.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "_" }
             driver += ["-package-name", String(name)]
+        } else {
+            driver += ["-package-name", "ExternalConsumer"]
         }
         let build = try runExternalConsumerProcess(driver + [
             "-parse-as-library", "-swift-version", "5",

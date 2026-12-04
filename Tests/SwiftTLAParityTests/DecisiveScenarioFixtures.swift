@@ -27,6 +27,10 @@ struct TraceReplayInitialFailure {
             let BelowThree = Invariant("BelowThree") { x < 3 }
             let initialFailure = Validation(label: "Initial failure") {}.expect(BelowThree, .violated)
             initialFailure
+            Validation("sampledFailure") {}.checking(only: [BelowThree]).checkingDeadlock(false)
+                .simulating(traces: 2, maximumDepth: 3).expect(BelowThree, .violated)
+            Validation("sampledUnchecked") {}.checking(only: []).checkingDeadlock(false)
+                .simulating(traces: 2, maximumDepth: 3)
         }
     }
 }
