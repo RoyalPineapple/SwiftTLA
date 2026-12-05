@@ -156,6 +156,7 @@ package struct RenderedModule: Sendable, Equatable {
     let moduleNames: [String: String]
     package let renderedModuleSource: String
     package let constantValues: [ConstantDecl]
+    let recordShapeDefinitions: [String]
     package let evaluationFailureDeclarations: [String]
     package let initialEvaluationFailure: String?
     package let initialEvaluationFailureRecord: String?
@@ -3040,6 +3041,7 @@ private extension CompiledModuleMetadata {
         return RenderedModule(
             moduleName: name, moduleNames: renderer.moduleNames,
             renderedModuleSource: source, constantValues: constants,
+            recordShapeDefinitions: renderer.recordShapeOperators?.definitions ?? [],
             evaluationFailureDeclarations: directOutput.evaluationFailureDeclarations,
             initialEvaluationFailure: directOutput.initialFailureAggregate,
             initialEvaluationFailureRecord: directOutput.initialFailureRecord,
