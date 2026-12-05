@@ -156,7 +156,7 @@ package struct RenderedModule: Sendable, Equatable {
     let moduleNames: [String: String]
     package let renderedModuleSource: String
     package let constantValues: [ConstantDecl]
-    let recordShapeDefinitions: [String]
+    let shapeDefinitions: [String]
     package let evaluationFailureDeclarations: [String]
     package let initialEvaluationFailure: String?
     package let initialEvaluationFailureRecord: String?
@@ -2733,7 +2733,7 @@ extension CompiledProgram {
             renderer.configuredInt64 = ConfiguredInt64(prefix: prefix)
         }
         if metadata.imports.isEmpty && formalModuleReplacements.isEmpty && renderer.configuredInt64 == nil {
-            renderer.recordShapeOperators = RecordShapeOperators(reserving: reserved.union(modelValues)
+            renderer.shapeOperators = ShapeOperators(reserving: reserved.union(modelValues)
                 .union(metadata.modelValueSymbols.values).union(binderNames.values)
                 .union(layout.actions.map(\.renderedName)).union(moduleNames.values))
         }
@@ -3047,7 +3047,7 @@ private extension CompiledModuleMetadata {
         return RenderedModule(
             moduleName: name, moduleNames: renderer.moduleNames,
             renderedModuleSource: source, constantValues: constants,
-            recordShapeDefinitions: renderer.recordShapeOperators?.definitions ?? [],
+            shapeDefinitions: renderer.shapeOperators?.definitions ?? [],
             evaluationFailureDeclarations: directOutput.evaluationFailureDeclarations,
             initialEvaluationFailure: directOutput.initialFailureAggregate,
             initialEvaluationFailureRecord: directOutput.initialFailureRecord,
@@ -3140,7 +3140,7 @@ private extension CompiledModuleMetadata {
         let stringOrderOffset = lines.count
         func completedSource() -> String {
             var completed = lines
-            if let shapes = renderer.recordShapeOperators?.definitions, !shapes.isEmpty {
+            if let shapes = renderer.shapeOperators?.definitions, !shapes.isEmpty {
                 completed.insert(contentsOf: shapes + [""], at: stringOrderOffset)
             }
             if let stringOrder = renderer.stringOrderDefinition() {

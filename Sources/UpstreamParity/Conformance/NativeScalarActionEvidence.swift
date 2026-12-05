@@ -37,12 +37,24 @@ private struct NativeNamedInteger {
 
     var cases: [String: Int] { Dictionary(uniqueKeysWithValues: members.map { ($0.key, $0.value) }) }
 
-    func projectedField(_ route: String) -> String {
+    func projectedField(_ route: String, functions: [FunctionDeclSyntax]) throws -> String {
         let branches = members.map { member in
             let literal = member.value == Int.min ? "SwiftTLA._nativeIntMinimum()" : String(member.value)
             return "case .\(member.key): return SwiftTLA._nativeFormalInt(\(literal))"
         }.joined(separator: "\n")
-        return "try { () throws -> SwiftTLA.TLAValue in switch \(route) {\n\(branches)\n} }()"
+        let matches = functions.filter { declaration in
+            let helper = declaration.name.text
+            return helper.hasPrefix("_nativeFormalValue") && sameWords(syntaxWords(declaration), """
+                private static func \(helper)(_ value: \(name)) throws -> SwiftTLA.TLAValue {
+                    return try { () throws -> SwiftTLA.TLAValue in switch value { \(branches) } }()
+                }
+                """)
+        }
+        guard matches.count == 1, let helper = matches.first?.name.text,
+              functions.filter({ $0.name.text == helper }).count == 1 else {
+            throw nativeProjectionMismatch("missing or changed formal case mapping for \(name)")
+        }
+        return "try Self.\(helper)(\(route))"
     }
 
     func equality(_ index: Int) -> String {
@@ -1898,7 +1910,7 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
                 let route = "snapshot.state.\(member)"
                 if let representation = namedIntegers[field.type] {
                     return (formalName: field.name, route: route, type: .named(representation.name),
-                            value: representation.projectedField(route))
+                            value: try representation.projectedField(route, functions: functions))
                 }
                 let isInt = field.type == intType
                 let callee = isInt ? "SwiftTLA._nativeFormalInt" : "SwiftTLA.TLAValue.bool"
@@ -2231,7 +2243,10 @@ private func decodeScalarActionVisitor(_ visitor: FunctionDeclSyntax, index: Int
     func partCore(_ name: String, scope: [Binding], beforeSelector: Bool, region: AlternativeFailureRegion?) throws
         -> (tokens: [String], recordsFailure: Bool, conditionalFailure: NativeConditionalFailureCall?,
             failurePrefix: [(local: String, tokens: [String])]?) {
-        guard let part = byName[name], let body = part.body, visited.insert(name).inserted else {
+        guard let part = byName[name], let body = part.body else {
+            throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+        }
+        if !visited.insert(name).inserted && syntaxWords(body).contains(where: { byName[$0] != nil }) {
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput
         }
         let available = try captures(name, from: scope)

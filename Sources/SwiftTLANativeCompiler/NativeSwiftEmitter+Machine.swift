@@ -1208,13 +1208,14 @@ extension NativeSwiftEmitter {
 
     mutating func actionFunctions(_ action: CompiledAction, guards: NativeCheckingGuards? = nil) throws -> (
         source: String, writes: [(id: Int, slot: String, value: String)],
-        conditions: [(id: Int, value: String)]
+        conditions: [(id: Int, value: String)], branchEntries: Set<String>
     ) {
         let counter = program.layout.variables.first { $0.declaration.origin == .programCounter }?.id
         let alternativeRegions = action.bindings.isEmpty
             ? action.body.orderedAlternativeFailureRegions(afterControlGuardOf: counter) : []
         let projectedSpine = action.bindings.isEmpty ? program.enums.projectedAssignmentBinders(in: action.body) : nil
         var pending: [(node: CompiledActionExpr, id: Int, bindings: [BinderID])] = [(action.body, 0, [])]
+        var branchEntries: Set<String> = ["_actionPart0"]
         var nextID = 1
         var declarations: [String] = []
         var writes: [(id: Int, slot: String, value: String)] = []
@@ -1238,6 +1239,7 @@ extension NativeSwiftEmitter {
                     childBindings = bindings + (binding.map { [$0] } ?? [])
                 }
                 let childID = nextID
+                if case .ifElse = node { branchEntries.insert("_actionPart\(childID)") }
                 nextID += 1
                 pending.append((child, childID, childBindings))
                 let arguments = childBindings.map(binder) + [updates, emit]
@@ -1365,7 +1367,7 @@ extension NativeSwiftEmitter {
             }
             return failures
             """,
-            writes, conditions)
+            writes, conditions, branchEntries)
     }
 
     fileprivate func updateSignature(_ action: CompiledAction, configurationParameters: String) throws -> String {
@@ -1410,7 +1412,7 @@ extension NativeSwiftEmitter {
                 actual: file.hasMaximumNestingLevelOverflow ? "parser nesting limit exceeded" : "invalid generated Swift",
                 nextSafeAction: "Report this native code generation failure.")
         }
-        let declaration = DeclSyntax(pruningUnusedActionParameters(parsed))
+        let declaration = DeclSyntax(sharingActionLeaves(parsed, branchEntries: parts.branchEntries))
         try verifyGeneratedActionWriteOutput(declaration, action: action.body, emitter: self, parts: parts.writes, conditions: parts.conditions,
             requireScalarLeaves: isTotalScalarAssignment(action.body)
                 || program.requiresOrderedIntOutput(action.id), externalBindings: action.bindings,
@@ -4199,6 +4201,15 @@ func verifyGeneratedActionWriteOutput(
             "unrecognized tokens in the generated visitor")
     }
 
+    let declaredParts = Set(bodies.keys)
+    func childCalls(_ tokens: [String]) -> [(index: Int, id: Int)] {
+        tokens.indices.compactMap { index in
+            guard index + 1 < tokens.count, tokens[index + 1] == "(",
+                  tokens[index].hasPrefix("_actionPart"),
+                  let id = Int(tokens[index].dropFirst("_actionPart".count)) else { return nil }
+            return (index, id)
+        }
+    }
     var pending: [(id: Int, node: CompiledActionExpr)] = [(0, action)]
     var fullScope: [Int: [String]] = [0: []]
     var expectedChildren: [Int: [Int]] = [:]
@@ -4288,9 +4299,30 @@ func verifyGeneratedActionWriteOutput(
             introduced = ["_\(name)_\(binding.ordinal)"]
         default: introduced = []
         }
-        for child in expectedChildren[id] ?? [] {
-            fullScope[child] = (fullScope[id] ?? []) + introduced
+        let children = expectedChildren[id] ?? []
+        guard var body = bodies[id] else {
+            throw operands.invalid("native.action.part.\(id)", "the emitted action implementation", "missing body")
         }
+        let calls = childCalls(body)
+        guard calls.count == children.count else {
+            throw operands.invalid("native.action.part.\(id)", "one call for each ordered child", "unexpected call count")
+        }
+        for (child, call) in zip(children, calls) {
+            fullScope[child] = (fullScope[id] ?? []) + introduced
+            if call.id == child { continue }
+            // Read the actual callee and check it below against this occurrence's IR and scope.
+            guard !declaredParts.contains(child), declaredParts.contains(call.id),
+                  !conditionals.contains(id), let leaf = bodies[call.id], childCalls(leaf).isEmpty,
+                  failureRecordings[call.id] == nil else {
+                throw operands.invalid("native.action.part.\(id)", "the original child or a shared leaf", "redirected child")
+            }
+            bodies[child] = leaf
+            parameters[child] = parameters[call.id]
+            firstStatements[child] = firstStatements[call.id]
+            if infallibleParts.contains(call.id) { infallibleParts.insert(child) }
+            body[call.index] = "_actionPart\(child)"
+        }
+        bodies[id] = body
     }
     guard bodies.count == expectedChildren.count else {
         throw operands.invalid("native.action.parts", "one generated function per compiled action node",
@@ -4300,22 +4332,14 @@ func verifyGeneratedActionWriteOutput(
         throw operands.invalid("native.action.failures", "only forwarding conjunctions and constant-false guards omit failure collection",
             "unwrapped parts differ from the compiled action")
     }
-    for (id, children) in expectedChildren {
+    for id in expectedChildren.keys {
         guard let names = parameters[id], let scope = fullScope[id],
               names.suffix(2) == ["updates", "emit"],
               scope.filter(Set(names.dropLast(2)).contains).elementsEqual(names.dropLast(2)) else {
             throw operands.invalid("native.action.part.\(id)", "ordered in-scope parameters", "unknown or reordered capture")
         }
-        guard let tokens = bodies[id] else {
+        guard bodies[id] != nil else {
             throw operands.invalid("native.action.part.\(id)", "a generated function for the compiled node", "missing")
-        }
-        let calls = tokens.enumerated().compactMap { index, token -> Int? in
-            guard index + 1 < tokens.count, tokens[index + 1] == "(",
-                  token.hasPrefix("_actionPart") else { return nil }
-            return Int(token.dropFirst("_actionPart".count))
-        }
-        guard calls == children else {
-            throw operands.invalid("native.action.part.\(id)", "ordered child calls \(children)", "child calls \(calls)")
         }
     }
     func requireParsedIntegerScalar(

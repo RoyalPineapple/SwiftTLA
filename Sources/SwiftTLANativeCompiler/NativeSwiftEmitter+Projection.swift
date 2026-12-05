@@ -24,7 +24,7 @@ extension NativeSwiftEmitter {
         if fields.contains(where: { hasConstantFunctionDomain($0.type) }) {
             return try sharedProjectionDeclarations(table: table, fields: fields)
         }
-        let projected = try fields.map { (formalName: $0.formalName, route: $0.route, type: $0.type, value: try formalValue($0.route, type: $0.type)) }
+        let projected = try fields.map { (formalName: $0.formalName, route: $0.route, type: $0.type, value: try formalValue($0.route, type: $0.type, receiver: "Self")) }
         let entries = projected.enumerated().map { index, field in
             "SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: \(index), value: \(field.value))"
         }.joined(separator: ",\n")

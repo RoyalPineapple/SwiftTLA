@@ -157,23 +157,27 @@ extension NativeSwiftEmitter {
                 }
                 """)
             }
-            for refinement in program.generatedRefinements {
+            for (index, refinement) in program.generatedRefinements.enumerated() {
                 let target = refinement.targetModelType
                 let parameters = try generatedRefinementParameters(refinement)
                 let state = try refinement.state.map { binding in
                     try generatedRefinementArgument(binding, state: "state.")
                 }.joined(separator: ", ")
                 let property = propertyCases[refinement.id]!
+                let mapping = "_mapRefinement\(program.refinements.count + index)"
+                declarations += try nativeDeclarations("""
+                private func \(mapping)(_ state: Snapshot, configuration abstractConfiguration: \(target).Configuration) throws -> \(target) {
+                    let abstractState = \(target).RefinementState(\(state))
+                    return \(parameters.isEmpty ? "try " : "")\(target)._machineForRefinement(abstractState, configuration: abstractConfiguration)
+                }
+                """)
                 checks.append("""
                 if checking.contains(.\(property)) {
                     let abstractConfiguration = \(parameters.isEmpty ? "" : "try ")\(target).Configuration(\(parameters))
                     let failure = try graph.refinementFailure(
                         initialMachines: \(target).initialMachines(configuration: abstractConfiguration),
                         abstractBehavior: .\(refinement.behavior.rawValue)
-                    ) { state in
-                        let abstractState = \(target).RefinementState(\(state))
-                        return \(parameters.isEmpty ? "try " : "")\(target)._machineForRefinement(abstractState, configuration: abstractConfiguration)
-                    }
+                    ) { try \(mapping)($0, configuration: abstractConfiguration) }
                     if let failure { failures[.\(property)] = failure }
                 }
                 """)

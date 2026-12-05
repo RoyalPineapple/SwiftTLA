@@ -5,7 +5,7 @@ import SwiftTLA
 private func nativeProjectionTokens(_ syntax: some SyntaxProtocol) -> [[UInt8]] {
     syntax.tokens(viewMode: .sourceAccurate).map { Array($0.text.utf8) }
 }
-private func nativeProjectionMismatch(_ reason: String) -> CompilationDiagnostic {
+package func nativeProjectionMismatch(_ reason: String) -> CompilationDiagnostic {
     CompilationDiagnostic(
         code: .unsupportedGeneratedValueShape, stage: .validation,
         path: "native.formalProjection",

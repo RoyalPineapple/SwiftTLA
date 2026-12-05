@@ -37,7 +37,7 @@ extension NativeSwiftEmitter {
                 else { result = "throw NativeMachineEvaluationError.noMatchingCase" }
                 return "case .\(finiteCaseName(members, index: index)): \(result)"
             }.joined(separator: "\n")
-            return "(try { (value: \(try swiftType(source))) throws -> \(try swiftType(target)) in\nswitch value { \(cases) } }(\(value)))"
+            return try projectionSwitch(value, from: source, to: target, cases: cases, checked: true)
         }
         if case .named(let name) = source,
            let members = program.enums.cases[name] {
@@ -45,7 +45,7 @@ extension NativeSwiftEmitter {
                 let payload = try? literal(item.value, as: target)
                 return "case .\(enumMember(item.name, of: name)): " + (payload.map { "return " + $0 } ?? "throw NativeMachineEvaluationError.noMatchingCase")
             }.joined(separator: "\n")
-            return "(try { (value: \(try swiftType(source))) throws -> \(try swiftType(target)) in\nswitch value { \(cases) } }(\(value)))"
+            return try projectionSwitch(value, from: source, to: target, cases: cases, checked: true)
         }
         if [.int, .bool, .string, .modelValue].contains(source) {
             let mapped = finiteViewMembers(target).compactMap { member -> (value: CompiledValue, clause: String)? in
@@ -61,6 +61,9 @@ extension NativeSwiftEmitter {
             default: false
             }
             let fallback = exhaustive ? "" : "\ndefault: throw NativeMachineEvaluationError.noMatchingCase"
+            if !mapped.isEmpty {
+                return try projectionSwitch(value, from: source, to: target, cases: cases + fallback, checked: true)
+            }
             return "(try { (value: \(try swiftType(source))) throws -> \(try swiftType(target)) in\nswitch value { \(cases)\(fallback) } }(\(value)))"
         }
         if let inputs = source.recordFields, let outputs = target.recordFields,

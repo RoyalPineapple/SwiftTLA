@@ -598,6 +598,30 @@ struct CompiledSpecificationRendererTests {
             == "(LET _checkedValue_ == 1 IN CASE _checkedValue_ \\in {_checkedValue} -> _checkedValue_)")
     }
 
+    @Test("Checked sequence reads share their predicate across values and failures without capturing a substituted operand")
+    func sequenceViewsShareChecksAtTheirReadSites() throws {
+        let compilation = try TLASpec(name: "ReadViews", variables: [.init(name: "items", initial: .int(1))],
+            actions: [], invariants: []).compile()
+        let id = try #require(compilation.layout.variables.first?.id)
+        var renderer = CompiledTLARenderer(moduleName: "ReadViews", reservedNames: [], layout: compilation.layout,
+            bindings: .init(), operators: compilation.semantics.operators,
+            actions: compilation.semantics.behavior.actions, functions: [])
+        let operators = ShapeOperators(reserving: ["value", "IsCheckedSequence"])
+        renderer.shapeOperators = operators
+        let read = CompiledExpression.stateVariable(id)
+        let integers = CompiledExpression.assertView(read, .sequence(.integer))
+        let strings = CompiledExpression.assertView(read, .sequence(.string))
+        let value = try renderer.state(integers)
+        let failure = try #require(renderer.expressionEvaluationFailures(integers).first)
+        #expect(value.contains("IsCheckedSequence2(items)"))
+        #expect(failure.predicate.contains("IsCheckedSequence2(items)"))
+        #expect(try renderer.state(strings).contains("IsCheckedSequence3(items)"))
+        #expect(operators.definitions.count == 2)
+        let substituted = try renderer.state(integers, stateNames: [id: "previousWrite"])
+        #expect(substituted.contains("== previousWrite IN CASE"))
+        #expect(!substituted.contains("IsCheckedSequence"))
+    }
+
     @Test("compilation rejects a module name that requires renderer rewriting")
     func compilationRejectsInvalidModuleName() {
         for name in ["Invalid Root", "MODULE"] {

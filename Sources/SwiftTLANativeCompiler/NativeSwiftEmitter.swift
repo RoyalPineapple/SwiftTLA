@@ -80,18 +80,23 @@ struct NativeSwiftEmitter {
         return name
     }
 
-    func formalValue(_ value: String, type: CompiledValueType) throws -> String {
-        guard !type.components.isEmpty else { return try formalValueExpression(value, type: type) }
+    func formalValue(_ value: String, type: CompiledValueType, receiver: String? = nil) throws -> String {
+        switch type {
+        // The initialization verifier reads the control-location switch at the failure site.
+        case .int, .bool, .string, .modelValue, .controlLocation, .unknown:
+            return try formalValueExpression(value, type: type)
+        default: break
+        }
         let project: String
         if let prior = shared.projections[type] {
             project = prior
         } else {
             let body = try formalValueExpression("value", type: type)
-            project = try sharedFunction("_nativeFormalValue", signature:
+            project = try sharedFunctionName("_nativeFormalValue", signature:
                 "(_ value: \(swiftType(type))) throws -> SwiftTLA.TLAValue { return \(body) }")
             shared.projections[type] = project
         }
-        return "try \(project)(\(value))"
+        return "try \(receiver ?? model.typeName).\(project)(\(value))"
     }
 
     func sharedComparator(_ left: CompiledValueType, _ right: CompiledValueType) -> String? {

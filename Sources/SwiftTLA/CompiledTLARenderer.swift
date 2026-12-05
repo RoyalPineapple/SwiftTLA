@@ -428,7 +428,7 @@ private final class FiniteCandidateCache {
 
 /// Module-local operators over one operand. Keep the whole predicate, including field order,
 /// in the key: equal field names alone do not describe the same checked view.
-final class RecordShapeOperators {
+final class ShapeOperators {
     private var occupied: Set<String>
     private var names: [[UInt8]: String] = [:]
     private(set) var definitions: [String] = []
@@ -441,13 +441,9 @@ final class RecordShapeOperators {
         parameter = local
     }
 
-    func reference(fields: [FormalValueShape.Field], predicate: String, operand: String) -> String {
+    func reference(named stem: String, predicate: String, operand: String) -> String {
         let key = Array(predicate.utf8)
         if let name = names[key] { return "\(name)(\(operand))" }
-        let words = fields.map { field in
-            field.name.prefix(1).uppercased() + field.name.dropFirst()
-        }
-        let stem = "Has" + words.joined(separator: "And")
         var name = stem
         var suffix = 1
         while !occupied.insert(name).inserted {
@@ -501,7 +497,7 @@ struct CompiledTLARenderer {
     var parameterDomains: [BinderID: CompiledExpression] = [:]
     var modelValueSymbols: [String: String] = [:]
     var groupTotalRecordFields = false
-    var recordShapeOperators: RecordShapeOperators?
+    var shapeOperators: ShapeOperators?
     var configuredInt64: ConfiguredInt64?
 
     private(set) var guardCalls: [CompiledExpression: String] = [:]
@@ -1306,17 +1302,30 @@ struct CompiledTLARenderer {
             try shape.predicate(for: operand, sourceType: sourceType, recordInput: recordInput,
                 namedMembers: { enums.domains[$0]?.sorted() }, renderFinite: literal)
         }
-        if let recordShapeOperators, case .record(let fields) = shape, fields.count > 1,
+        if let shapeOperators, case .record(let fields) = shape, fields.count > 1,
            fields.allSatisfy({ field in !field.name.isEmpty && field.name.utf8.allSatisfy {
                (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 95
            } }) {
-            let body = try predicate(recordShapeOperators.parameter)
+            let body = try predicate(shapeOperators.parameter)
             // A single record-set membership is already the compact TLA spelling.
-            if body.hasPrefix("(DOMAIN "), body.contains("\(recordShapeOperators.parameter)[") {
-                return recordShapeOperators.reference(fields: fields, predicate: body, operand: value)
+            if body.hasPrefix("(DOMAIN "), body.contains("\(shapeOperators.parameter)[") {
+                let words = fields.map { field in
+                    field.name.prefix(1).uppercased() + field.name.dropFirst()
+                }
+                return shapeOperators.reference(named: "Has" + words.joined(separator: "And"), predicate: body, operand: value)
             }
         }
         return try predicate(value)
+    }
+
+    /// Share the shape test on a direct state read. A substituted operand can carry earlier writes or effects.
+    private func sequenceCheck(_ shape: FormalValueShape, input: CompiledExpression,
+                               stateNames: [VariableID: String]) throws -> String? {
+        guard shape.checksSequenceElements(of: input.resultType), case .stateVariable(let id) = input.operation,
+              stateNames[id] == nil, let shapeOperators else { return nil }
+        let parameter = shapeOperators.parameter
+        let body = try checkedShapePredicate(shape, value: parameter, sourceType: input.resultType)
+        return try shapeOperators.reference(named: "IsCheckedSequence", predicate: body, operand: variableName(id))
     }
 
     func expressionEvaluationFailures(
@@ -1413,6 +1422,9 @@ struct CompiledTLARenderer {
                     case .tupleLiteral where child.children.isEmpty, .value(.tuple([])): return preceding
                     default: break
                     }
+                }
+                if let check = try sequenceCheck(shape, input: value.children[0], stateNames: stateNames) {
+                    return preceding + [.noMatchingCase(guard_: check)]
                 }
                 let operand = try state(value.children[0], stateNames: stateNames)
                 return preceding + [.noMatchingCase(guard_: try checkedShapePredicate(shape,
@@ -2107,7 +2119,10 @@ struct CompiledTLARenderer {
                     tasks.append(contentsOf: expression.children.reversed().map(StateRenderingTask.setMember))
                 case .assertView(let shape):
                     let value = expression.children[0]
-
+                    if let check = try sequenceCheck(shape, input: value, stateNames: stateNames) {
+                        parts.append("(CASE \(check) -> \(try state(value, stateNames: stateNames)))")
+                        continue
+                    }
                     tasks.append(.checkedView(shape, sourceType: value.resultType, start: parts.count))
                     tasks.append(.expression(value))
                 case .nextState, .stutteringStep:

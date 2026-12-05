@@ -80,6 +80,27 @@ public indirect enum FormalValueShape: Hashable, Sendable {
         }
     }
 
+    private func scalarDomain(renderFinite: ((CompiledValue) throws -> String)?) throws -> String? {
+        switch self {
+        case .integer: return "Int"
+        case .boolean: return "BOOLEAN"
+        case .string: return "STRING"
+        case .finite(_, let values):
+            let members = try values.map { try renderFinite?(CompiledValue(formal: $0)) ?? $0.description }
+            return "{\(members.joined(separator: ", "))}"
+        default: return nil
+        }
+    }
+
+    func checksSequenceElements(of source: CompiledValueType) -> Bool {
+        guard case .sequence(let element) = self else { return false }
+        switch source {
+        case .named, .finite: return false // The finite-domain membership test is already compact.
+        case .array(let item): return item.canHaveOuterShape(element)
+        default: return source.canHaveOuterShape(self)
+        }
+    }
+
     func predicate(
         for value: String,
         sourceType: CompiledValueType? = nil,
@@ -118,12 +139,6 @@ public indirect enum FormalValueShape: Hashable, Sendable {
                 namedMembers: namedMembers, renderFinite: renderFinite)
         }
         switch self {
-        case .integer: return "\(value) \\in Int"
-        case .boolean: return "\(value) \\in BOOLEAN"
-        case .string: return "\(value) \\in STRING"
-        case .finite(_, let values):
-            let members = try values.map { try renderFinite?(CompiledValue(formal: $0)) ?? $0.description }
-            return "\(value) \\in {\(members.joined(separator: ", "))}"
         case .set(let item):
             let elementType: CompiledValueType?
             if case .set(let element)? = sourceType { elementType = element }
@@ -133,6 +148,14 @@ public indirect enum FormalValueShape: Hashable, Sendable {
             let elementType: CompiledValueType?
             if case .array(let element)? = sourceType { elementType = element }
             else { elementType = nil }
+            if elementType == nil {
+                // Seq membership can reject a model-value sentinel before any use of DOMAIN or Len.
+                let shapes = item.possibleShapes
+                let domains = try shapes.compactMap { try $0.scalarDomain(renderFinite: renderFinite) }
+                if domains.count == shapes.count {
+                    return "(\(value) \\in Seq(\(domains.joined(separator: " \\cup "))))"
+                }
+            }
             return "(DOMAIN \(value) = 1..Len(\(value)) /\\ (\\A \(bound) \\in DOMAIN \(value) : \(try nested(item, "\(value)[\(bound)]", sourceType: elementType))))"
         case .tuple(let items):
             let sourceItems: [CompiledValueType]?
@@ -180,7 +203,9 @@ public indirect enum FormalValueShape: Hashable, Sendable {
                     namedMembers: namedMembers, renderFinite: renderFinite)
             }
             return "(" + predicates.map { "(\($0))" }.joined(separator: " \\/ ") + ")"
-        case .unsupported: return "FALSE"
+        case .integer, .boolean, .string, .finite, .unsupported:
+            guard let domain = try scalarDomain(renderFinite: renderFinite) else { return "FALSE" }
+            return "\(value) \\in \(domain)"
         }
     }
 
