@@ -426,6 +426,40 @@ private final class FiniteCandidateCache {
     var usesStringOrder = false
 }
 
+/// Module-local operators over one operand. Keep the whole predicate, including field order,
+/// in the key: equal field names alone do not describe the same checked view.
+final class RecordShapeOperators {
+    private var occupied: Set<String>
+    private var names: [[UInt8]: String] = [:]
+    private(set) var definitions: [String] = []
+    let parameter: String
+
+    init(reserving names: Set<String>) {
+        occupied = names
+        var local = "value"
+        while names.contains(local) { local += "_" }
+        parameter = local
+    }
+
+    func reference(fields: [FormalValueShape.Field], predicate: String, operand: String) -> String {
+        let key = Array(predicate.utf8)
+        if let name = names[key] { return "\(name)(\(operand))" }
+        let words = fields.map { field in
+            field.name.prefix(1).uppercased() + field.name.dropFirst()
+        }
+        let stem = "Has" + words.joined(separator: "And")
+        var name = stem
+        var suffix = 1
+        while !occupied.insert(name).inserted {
+            suffix += 1
+            name = "\(stem)\(suffix)"
+        }
+        names[key] = name
+        definitions.append("LOCAL \(name)(\(parameter)) == \(predicate)")
+        return "\(name)(\(operand))"
+    }
+}
+
 struct CompiledTLARenderer {
     let moduleName: String
     let reservedNames: Set<String>
@@ -439,6 +473,7 @@ struct CompiledTLARenderer {
     var parameterDomains: [BinderID: CompiledExpression] = [:]
     var modelValueSymbols: [String: String] = [:]
     var groupTotalRecordFields = false
+    var recordShapeOperators: RecordShapeOperators?
     var configuredInt64: ConfiguredInt64?
 
     func checkingView(_ fragment: String) throws -> String {
@@ -1199,9 +1234,20 @@ struct CompiledTLARenderer {
 
     private func checkedShapePredicate(_ shape: FormalValueShape, value: String,
                                        sourceType: CompiledValueType, recordInput: CompiledValueType? = nil) throws -> String {
-        try shape.predicate(for: value, sourceType: sourceType, recordInput: recordInput,
-            namedMembers: { enums.domains[$0]?.sorted() },
-            renderFinite: literal)
+        func predicate(_ operand: String) throws -> String {
+            try shape.predicate(for: operand, sourceType: sourceType, recordInput: recordInput,
+                namedMembers: { enums.domains[$0]?.sorted() }, renderFinite: literal)
+        }
+        if let recordShapeOperators, case .record(let fields) = shape, fields.count > 1,
+           fields.allSatisfy({ field in !field.name.isEmpty && field.name.utf8.allSatisfy {
+               (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 95
+           } }) {
+            let body = try predicate(recordShapeOperators.parameter)
+            if body.hasPrefix("(DOMAIN ") {
+                return recordShapeOperators.reference(fields: fields, predicate: body, operand: value)
+            }
+        }
+        return try predicate(value)
     }
 
     func expressionEvaluationFailures(

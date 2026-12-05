@@ -2730,6 +2730,11 @@ extension CompiledProgram {
             while occupied.contains(where: { $0.hasPrefix(prefix) }) { prefix += "_" }
             renderer.configuredInt64 = ConfiguredInt64(prefix: prefix)
         }
+        if metadata.imports.isEmpty && formalModuleReplacements.isEmpty && renderer.configuredInt64 == nil {
+            renderer.recordShapeOperators = RecordShapeOperators(reserving: reserved.union(modelValues)
+                .union(metadata.modelValueSymbols.values).union(binderNames.values)
+                .union(layout.actions.map(\.renderedName)).union(moduleNames.values))
+        }
         var imports: [TLAModuleFile] = []
         var ownership: [TLAModuleBundle.OwnershipEntry] = []
         var dependencies: [TLAModuleBundle.ModuleDependency] = []
@@ -3127,6 +3132,9 @@ private extension CompiledModuleMetadata {
         let stringOrderOffset = lines.count
         func completedSource() -> String {
             var completed = lines
+            if let shapes = renderer.recordShapeOperators?.definitions, !shapes.isEmpty {
+                completed.insert(contentsOf: shapes + [""], at: stringOrderOffset)
+            }
             if let stringOrder = renderer.stringOrderDefinition() {
                 completed.insert(contentsOf: [stringOrder, ""], at: stringOrderOffset)
             }
@@ -3160,6 +3168,7 @@ private extension CompiledModuleMetadata {
             lines.append("")
             occupied.insert("vars")
         }
+        var failureHistoryDeclarations: [String] = []
         var evaluationFailureDeclarations: [String] = []
         var actionFailures: [String: String] = [:]
         var orderedActionFailures: [String: [RenderedActionFailureSite]] = [:]
@@ -3181,7 +3190,6 @@ private extension CompiledModuleMetadata {
                 while occupied.contains(failureName) { failureName += "_" }
                 let failureHeader = parameters.isEmpty ? failureName : "\(failureName)(\(parameters))"
                 let declaration = "\(failureHeader) == \(failure)"
-                lines.append(declaration)
                 evaluationFailureDeclarations.append(declaration)
                 occupied.insert(failureName)
             }
@@ -3251,7 +3259,6 @@ private extension CompiledModuleMetadata {
                 while occupied.contains(failureName) { failureName += "_" }
                 let failureHeader = parameters.isEmpty ? failureName : "\(failureName)(\(parameters))"
                 let failureDeclaration = "\(failureHeader) == \(failure.predicate)"
-                lines.append(failureDeclaration)
                 evaluationFailureDeclarations.append(failureDeclaration)
                 occupied.insert(failureName)
                 var retainedOperandsName: String?
@@ -3263,7 +3270,6 @@ private extension CompiledModuleMetadata {
                     while occupied.contains(operandsName) { operandsName += "_" }
                     let operandsHeader = parameters.isEmpty ? operandsName : "\(operandsName)(\(parameters))"
                     let operandsDeclaration = "\(operandsHeader) == \(operands)"
-                    lines.append(operandsDeclaration)
                     evaluationFailureDeclarations.append(operandsDeclaration)
                     occupied.insert(operandsName)
                     retainedOperandsName = operandsName
@@ -3274,7 +3280,6 @@ private extension CompiledModuleMetadata {
                     while occupied.contains(operationName) { operationName += "_" }
                     let operationHeader = parameters.isEmpty ? operationName : "\(operationName)(\(parameters))"
                     let declaration = "\(operationHeader) == \"\(operation)\""
-                    lines.append(declaration)
                     evaluationFailureDeclarations.append(declaration)
                     occupied.insert(operationName)
                 }
@@ -3284,7 +3289,6 @@ private extension CompiledModuleMetadata {
                     let beforeHeader = parameters.isEmpty ? beforeName : "\(beforeName)(\(parameters))"
                     let before = renderRHSBindingPrefix(prefix)
                     let declaration = "\(beforeHeader) == (IF \(failureHeader) THEN \(before) ELSE <<>>)"
-                    lines.append(declaration)
                     evaluationFailureDeclarations.append(declaration)
                     occupied.insert(beforeName)
                 }
@@ -3295,7 +3299,7 @@ private extension CompiledModuleMetadata {
                 var historyName = "__SwiftTLAActionFailureHistory\(index)"
                 while occupied.contains(historyName) { historyName += "_" }
                 let historyHeader = parameters.isEmpty ? historyName : "\(historyName)(\(parameters))"
-                lines.append("\(historyHeader) == \(history)")
+                failureHistoryDeclarations.append("\(historyHeader) == \(history)")
                 occupied.insert(historyName)
             }
             // Preserve callback precedence without imposing a traversal order on independent alternatives.
@@ -3320,7 +3324,6 @@ private extension CompiledModuleMetadata {
                 while occupied.contains(name) { name += "_" }
                 let header = parameters.isEmpty ? name : "\(name)(\(parameters))"
                 let declaration = "\(header) == \(aggregate)"
-                lines.append(declaration)
                 evaluationFailureDeclarations.append(declaration)
                 actionFailures[emittedName] = name
                 actionFailureReferences.append(try renderer.actionReference(behavior.actions[index].id, named: name))
@@ -3334,9 +3337,16 @@ private extension CompiledModuleMetadata {
             var name = "__SwiftTLAEvaluationOK"
             while occupied.contains(name) { name += "_" }
             let declaration = "\(name) == " + actionFailureReferences.map { "~(\($0))" }.joined(separator: " /\\ ")
-            lines.append(declaration)
             evaluationFailureDeclarations.append(declaration)
             evaluationInvariant = name
+        }
+        if !evaluationFailureDeclarations.isEmpty || !failureHistoryDeclarations.isEmpty {
+            if actionDeclarations.count > 1 {
+                lines.append("")
+                lines.append("\\* Evaluation failures")
+            }
+            lines += evaluationFailureDeclarations
+            lines += failureHistoryDeclarations
         }
         lines.append("")
 
