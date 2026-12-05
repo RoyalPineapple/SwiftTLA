@@ -1,14 +1,16 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
-@Suite("Least Circular Substring corpus module contract")
+@Suite("Least Circular Substring corpus module contract", PublishedPortsScope())
 struct LeastCircularSubstringCorpusModuleContractTests {
   @Test("emits the upstream dependency as a separate module with its scoped finite configuration")
   func emitsModuleBundle() throws {
     let scenarios = try LeastCircularSubstringModel.validationScenarios()
     let scenario = try #require(scenarios.first)
-    let bundle = try scenario.render().tlaBundle
+    let bundle = try renderCorpusValidation(scenario).tlaBundle
     guard let config = bundle.root.cfg else {
       Issue.record("The root module needs a TLC configuration.")
       return

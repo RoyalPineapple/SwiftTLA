@@ -1,9 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
-@Suite("Stones corpus assumption")
+@Suite("Stones corpus assumption", PublishedPortsScope())
 struct StonesSourceContractTests {
     @Test("the published configuration prints the complete ordered solution")
     func publishedSolution() throws {
@@ -15,7 +17,7 @@ struct StonesSourceContractTests {
         #expect(result.evaluatedValues == [
             .tuple([.int(1), .int(3), .int(9), .int(27)])
         ])
-        let rendered = try scenario.render()
+        let rendered = try compiledFixture(StonesModel.self, in: "../../Ports/Sources/UpstreamPorts/Stones/Stones.swift").render(validation: scenario.name)
         #expect(rendered.isAssumptionsOnly)
         #expect(!rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("W = 40"))

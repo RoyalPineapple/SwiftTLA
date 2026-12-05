@@ -2,6 +2,7 @@ import Testing
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct ConfiguredSequenceTests {
     @Test("Algorithm lexical aliases retain configured sequence expressions")
@@ -16,7 +17,7 @@ struct ConfiguredSequenceTests {
             let graph = try scenario.explore(maximumStates: 10)
             #expect(graph.safetyViolations.isEmpty)
             #expect(Set(graph.transitions.keys.map { $0.state.row }) == expected.union([[]]))
-            #expect(try scenario.render().tlaBundle.tla == scenarios[0].render().tlaBundle.tla)
+            #expect(try compiledFixture(ConfiguredAlgorithmBindingMachine.self, in: "ConfiguredSequenceFixtures.swift").render(validation: scenario).tlaBundle.tla == compiledFixture(ConfiguredAlgorithmBindingMachine.self, in: "ConfiguredSequenceFixtures.swift").render(validation: scenarios[0]).tlaBundle.tla)
         }
     }
 
@@ -40,7 +41,7 @@ struct ConfiguredSequenceTests {
                 edges.count == 1 && edges[0].target == source && edges[0].action == .stay
             })
             #expect(graph.safetyViolations.isEmpty)
-            #expect(try scenario.render().tlaBundle.tla.contains(" -> members]"))
+            #expect(try compiledFixture(ConfiguredSequenceDomainMachine.self, in: "ConfiguredSequenceFixtures.swift").render(validation: scenario).tlaBundle.tla.contains(" -> members]"))
         }
     }
 
@@ -53,8 +54,8 @@ struct ConfiguredSequenceTests {
             let configuration = try NominalSequenceMachine.Configuration(members: [.one, .two], limit: limit)
             let initial = try NominalSequenceMachine.initialMachines(configuration: configuration)
             #expect(Set(initial.map { $0.state.row }) == rows.filter { $0.count <= limit })
-            #expect(try NominalSequenceMachine.render(configuration: configuration).tlaBundle.tla
-                == scenario.render().tlaBundle.tla)
+            #expect(try compiledFixture(NominalSequenceMachine.self, in: "ConfiguredSequenceFixtures.swift").render(configuration: configuration).tlaBundle.tla
+                == compiledFixture(NominalSequenceMachine.self, in: "ConfiguredSequenceFixtures.swift").render(validation: scenario).tlaBundle.tla)
         }
     }
 

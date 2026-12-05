@@ -1,7 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct GameOfLifeCorpusConfigurationTests {
     @Test("Game of Life's published configuration reaches independent native validation")
     func nativePipelineSelectsPublishedConfiguration() throws {
@@ -13,7 +16,7 @@ struct GameOfLifeCorpusConfigurationTests {
     @Test("Game of Life admits every configured grid and keeps upstream checks")
     func completeInitialFunctionSpace() throws {
         let scenario = try #require(GameOfLifeModel.validationScenarios().first)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["TypeOK"])
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("N = 4"))
@@ -39,7 +42,9 @@ struct GameOfLifeCorpusConfigurationTests {
         var machine = try GameOfLifeModel.makeMachine(
             .init(grid: grid(vertical)), configuration: scenario.configuration)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        #expect(try machine.send(.Next).after.grid == grid(horizontal))
-        #expect(try machine.send(.Next).after.grid == grid(vertical))
+        try machine.send(.advanceGeneration)
+        #expect(machine.state.grid == grid(horizontal))
+        try machine.send(.advanceGeneration)
+        #expect(machine.state.grid == grid(vertical))
     }
 }

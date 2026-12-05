@@ -1,0 +1,235 @@
+extension CompiledProgram {
+    var isEligibleForConfiguredInt64: Bool { configuredInt64Requirement == true }
+
+    /// Whether a supported scalar root needs Int64 encoding, or nil if it is unsupported.
+    var configuredInt64Requirement: Bool? {
+        let ids = Set(layout.variables.map(\.id))
+        guard !ids.isEmpty,
+              Set(variableTypes.keys) == ids,
+              variableTypes.values.contains(.int),
+              layout.variables.allSatisfy({ variable in
+                  let type = variableTypes[variable.id]
+                  if variable.declaration.origin == .programCounter {
+                      return type == .controlLocation && variable.id == layout.programCounterID()
+                  }
+                  return variable.declaration.origin == .source && type != .controlLocation
+                      && isConfiguredScalar(type)
+                      && (variable.resolvedValueType == nil || variable.resolvedValueType == type)
+              }),
+              layout.checkingRegisters.isEmpty,
+              layout.procedures.isEmpty, layout.moduleInstances.isEmpty,
+              moduleMetadata.constants.isEmpty, moduleMetadata.formalParameters.isEmpty,
+              moduleMetadata.modelValueNames.isEmpty, moduleMetadata.symmetrySets.isEmpty,
+              moduleMetadata.imports.isEmpty,
+              moduleMetadata.formalDefinitionCount == 0, moduleMetadata.recursiveFunctionCount == 0,
+              formalModuleReplacements.isEmpty, functions.isEmpty,
+              refinements.isEmpty, generatedRefinements.isEmpty,
+              behavior.initializations.count == ids.count,
+              Set(behavior.initializations.map(\.variable)) == ids,
+              behavior.checkingRegisterInitializations.isEmpty,
+              behavior.temporalProperties.isEmpty, behavior.fairness.isEmpty, behavior.fairnessProfiles.isEmpty,
+              behavior.constraint == nil,
+              behavior.actionConstraint == nil, behavior.assume == nil else {
+            return nil
+        }
+
+        let parameterIDs = Set(layout.parameters.map(\.binder))
+        guard Set(behavior.parameterDomains.keys) == parameterIDs,
+              behavior.parameterDomains.allSatisfy({ binder, domain in
+                  bindingTypes[binder] == .int && isConfiguredIntegerParameterDomain(domain)
+              }) else { return nil }
+
+        var needsWide = behavior.parameterDomains.values.contains { domain in
+            if case .value(.set(let members)) = domain.operation {
+                return members.contains { member in
+                    guard case .integer(let value) = member else { return false }
+                    return Int32(exactly: value) == nil
+                }
+            }
+            return domain.children.contains(where: Self.isWideLiteral)
+        }
+        for (variable, initialization) in behavior.initializations {
+            guard let type = variableTypes[variable] else { return nil }
+            switch initialization {
+            case .value(let value):
+                guard hasConfiguredLiteral(value, type: type) else { return nil }
+                if Self.isWideLiteral(value) { needsWide = true }
+            case .memberOf(let set):
+                guard isConfiguredLiteralSet(set, element: type) else { return nil }
+                if set.children.contains(where: Self.isWideLiteral) { needsWide = true }
+            }
+        }
+        let predicates = behavior.invariants + behavior.reachabilityProperties
+        guard predicates.allSatisfy({ $0.predicate.enabledActions.isEmpty
+            && $0.predicate.expression.resultType == .bool
+            && supportsConfiguredExpression($0.predicate.expression, allowsAdd: false, needsWide: &needsWide) }) else { return nil }
+
+        let predicateIDs = Set(predicates.map(\.id))
+        guard behavior.validationScenarios.allSatisfy({ scenario in
+            scenario.bindings.keys.allSatisfy { parameterIDs.contains($0) } && scenario.view == nil && scenario.postcondition == nil
+                && scenario.symmetry == nil && scenario.fairnessProfileIndex == nil
+                && scenario.checks.isSubset(of: predicateIDs)
+        }) else { return nil }
+
+        guard behavior.actions.allSatisfy({ action in
+            action.bindings.isEmpty && supportsConfiguredAction(action.body, needsWide: &needsWide)
+        }) else { return nil }
+        return needsWide
+    }
+
+    private func isConfiguredScalar(_ type: CompiledValueType?) -> Bool {
+        switch type {
+        case .int?, .bool?: return true
+        case .named(let name)?:
+            guard let members = enums.domains[name], !members.isEmpty else { return false }
+            return members.allSatisfy {
+                if case .integer = $0 { return true }
+                return false
+            }
+        default: return false
+        }
+    }
+
+    private func hasConfiguredLiteral(_ expression: CompiledExpression, type: CompiledValueType) -> Bool {
+        guard expression.resultType == type, expression.children.isEmpty else { return false }
+        switch (type, expression.operation) {
+        case (.int, .value(.integer)), (.bool, .value(.boolean)): return true
+        case (.controlLocation, .controlLocation(let id)):
+            guard layout.programCounterID() != nil, let location = layout.controlLocation(id) else { return false }
+            switch location.owner {
+            case .sequential:
+                return true
+            case .generated(let algorithm, let purpose):
+                let done = CompilerControlSymbol.done.rawValue
+                return purpose == done && location.sourceName == done
+                    && layout.controlLocations.contains { $0.owner == .sequential(algorithm: algorithm) }
+            default:
+                return false
+            }
+        case (.named(let name), .value(.integer(let value))):
+            return isConfiguredScalar(type) && enums.domains[name]?.contains(.integer(value)) == true
+        default: return false
+        }
+    }
+
+    private func isConfiguredLiteralSet(_ expression: CompiledExpression, element: CompiledValueType) -> Bool {
+        expression.operation == .setLiteral && expression.resultType == .set(element)
+            && expression.children.allSatisfy { hasConfiguredLiteral($0, type: element) }
+    }
+
+    private func isConfiguredIntegerParameterDomain(_ domain: CompiledExpression) -> Bool {
+        guard domain.resultType == .set(.int) else { return false }
+        if case .value(.set(let members)) = domain.operation {
+            return domain.children.isEmpty && members.allSatisfy {
+                if case .integer = $0 { return true }
+                return false
+            }
+        }
+        if isConfiguredLiteralSet(domain, element: .int) { return true }
+        return domain.operation == .integerRange
+            && domain.children.count == 2 && domain.children.allSatisfy { hasConfiguredLiteral($0, type: .int) }
+    }
+
+    private static func isWideLiteral(_ expression: CompiledExpression) -> Bool {
+        guard case .value(.integer(let value)) = expression.operation else { return false }
+        return Int32(exactly: value) == nil
+    }
+
+    private func supportsConfiguredAction(_ root: CompiledActionExpr, needsWide: inout Bool) -> Bool {
+        var pending = [root]
+        while let node = pending.popLast() {
+            switch node {
+            case .assign(let target, let rhs):
+                guard variableTypes[target] == rhs.resultType,
+                      supportsConfiguredExpression(rhs, allowsAdd: true, needsWide: &needsWide) else { return false }
+            case .unchanged(let target):
+                guard isConfiguredScalar(variableTypes[target])
+                      || (target == layout.programCounterID() && variableTypes[target] == .controlLocation)
+                else { return false }
+            case .define(let binder, let value, let body):
+                guard isConfiguredScalar(value.resultType), bindingTypes[binder] == value.resultType,
+                      supportsConfiguredExpression(value, allowsAdd: true, needsWide: &needsWide) else { return false }
+                pending.append(body)
+            case .guard_(let condition):
+                guard condition.resultType == .bool,
+                      supportsConfiguredExpression(condition, allowsAdd: false, needsWide: &needsWide) else { return false }
+            case .ifElse(let condition, let yes, let no):
+                guard condition.resultType == .bool,
+                      supportsConfiguredExpression(condition, allowsAdd: false, needsWide: &needsWide) else { return false }
+                pending.append(no)
+                pending.append(yes)
+            case .and(let left, let right):
+                pending.append(right)
+                pending.append(left)
+            case .existsAction, .or:
+                return false
+            }
+        }
+        return true
+    }
+
+    private func supportsConfiguredExpression(
+        _ root: CompiledExpression, allowsAdd: Bool, needsWide: inout Bool
+    ) -> Bool {
+        var pending = [(root, allowsAdd)]
+        while let (node, canAdd) = pending.popLast() {
+            let type = node.resultType
+            let children = node.children
+            if type == .controlLocation {
+                switch node.operation {
+                case .controlLocation:
+                    guard hasConfiguredLiteral(node, type: type) else { return false }
+                case .stateVariable(let id):
+                    guard children.isEmpty, id == layout.programCounterID(),
+                          variableTypes[id] == .controlLocation else { return false }
+                default:
+                    return false
+                }
+                continue
+            }
+            guard isConfiguredScalar(type) else { return false }
+            switch node.operation {
+            case .value:
+                guard hasConfiguredLiteral(node, type: type) else { return false }
+                if Self.isWideLiteral(node) { needsWide = true }
+            case .stateVariable(let id):
+                guard children.isEmpty, variableTypes[id] == type else { return false }
+            case .boundValue(let id):
+                guard children.isEmpty, bindingTypes[id] == type else { return false }
+            case .convert:
+                guard let read = integerReadComputation(node), isConfiguredScalar(read.resultType) else { return false }
+            case .add:
+                guard canAdd, type == .int, children.map(\.resultType) == [.int, .int] else { return false }
+                // Even small operands can cross the TLC limit after repeated writes.
+                needsWide = true
+            case .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual:
+                guard type == .bool, children.map(\.resultType) == [.int, .int] else { return false }
+            case .equal, .notEqual:
+                guard type == .bool, children.count == 2, children[0].resultType == children[1].resultType else { return false }
+            case .and, .or:
+                guard type == .bool, children.map(\.resultType) == [.bool, .bool] else { return false }
+            case .not:
+                guard type == .bool, children.map(\.resultType) == [.bool] else { return false }
+            case .ifThenElse:
+                guard children.map(\.resultType) == [.bool, type, type] else { return false }
+            case .letValue(let binder):
+                guard children.count == 2, bindingTypes[binder] == children[0].resultType,
+                      children[1].resultType == type else { return false }
+                // Fallible sites inside a scalar LET need a scope-aware failure route.
+                pending.append(contentsOf: children.map { ($0, false) })
+                continue
+            case .in:
+                guard type == .bool, children.count == 2,
+                      isConfiguredScalar(children[0].resultType),
+                      isConfiguredLiteralSet(children[1], element: children[0].resultType) else { return false }
+                if children[1].children.contains(where: Self.isWideLiteral) { needsWide = true }
+                pending.append((children[0], canAdd))
+                continue
+            default:
+                return false
+            }
+            pending.append(contentsOf: children.map { ($0, canAdd) })
+        }
+        return true
+    }
+}

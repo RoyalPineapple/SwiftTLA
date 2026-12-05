@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLANativeCompiler
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -14,18 +16,12 @@ private struct UnfairTemporalMatrix {
       Do(Step.C, when: x == 1) { Assign(x, to: 0) }
       Do(Step.Stay, when: x == 2) { Assign(x, to: 2) }
 
-      let AlwaysP = Always()
-      let EventuallyP = Eventually()
-      let AlwaysEventuallyP = AlwaysEventually()
-      let EventuallyAlwaysP = EventuallyAlways()
-      let LeadsToPQ = LeadsTo()
-      let LeavesZero = LeadsTo()
-      AlwaysP(x == 2)
-      EventuallyP(x == 2)
-      AlwaysEventuallyP(x == 2)
-      EventuallyAlwaysP(x == 2)
-      LeadsToPQ(x == 2, x == 1)
-      LeavesZero(x == 0, x != 0)
+      Always("AlwaysP", x == 2)
+      Eventually("EventuallyP", x == 2)
+      AlwaysEventually("AlwaysEventuallyP", x == 2)
+      EventuallyAlways("EventuallyAlwaysP", x == 2)
+      LeadsTo("LeadsToPQ", x == 2, x == 1)
+      LeadsTo("LeavesZero", x == 0, x != 0)
     }
   }
 }
@@ -43,18 +39,12 @@ private struct WeaklyFairTemporalMatrix {
       Do(Step.C, when: x == 1) { Assign(x, to: 0) }
       Do(Step.Stay, when: x == 2) { Assign(x, to: 2) }
       WeakFairness(a)
-      let AlwaysP = Always()
-      let EventuallyP = Eventually()
-      let AlwaysEventuallyP = AlwaysEventually()
-      let EventuallyAlwaysP = EventuallyAlways()
-      let LeadsToPQ = LeadsTo()
-      let LeavesZero = LeadsTo()
-      AlwaysP(x == 2)
-      EventuallyP(x == 2)
-      AlwaysEventuallyP(x == 2)
-      EventuallyAlwaysP(x == 2)
-      LeadsToPQ(x == 2, x == 1)
-      LeavesZero(x == 0, x != 0)
+      Always("AlwaysP", x == 2)
+      Eventually("EventuallyP", x == 2)
+      AlwaysEventually("AlwaysEventuallyP", x == 2)
+      EventuallyAlways("EventuallyAlwaysP", x == 2)
+      LeadsTo("LeadsToPQ", x == 2, x == 1)
+      LeadsTo("LeavesZero", x == 0, x != 0)
     }
   }
 }
@@ -72,18 +62,12 @@ private struct StronglyFairTemporalMatrix {
       Do(Step.C, when: x == 1) { Assign(x, to: 0) }
       Do(Step.Stay, when: x == 2) { Assign(x, to: 2) }
       StrongFairness(a)
-      let AlwaysP = Always()
-      let EventuallyP = Eventually()
-      let AlwaysEventuallyP = AlwaysEventually()
-      let EventuallyAlwaysP = EventuallyAlways()
-      let LeadsToPQ = LeadsTo()
-      let LeavesZero = LeadsTo()
-      AlwaysP(x == 2)
-      EventuallyP(x == 2)
-      AlwaysEventuallyP(x == 2)
-      EventuallyAlwaysP(x == 2)
-      LeadsToPQ(x == 2, x == 1)
-      LeavesZero(x == 0, x != 0)
+      Always("AlwaysP", x == 2)
+      Eventually("EventuallyP", x == 2)
+      AlwaysEventually("AlwaysEventuallyP", x == 2)
+      EventuallyAlways("EventuallyAlwaysP", x == 2)
+      LeadsTo("LeadsToPQ", x == 2, x == 1)
+      LeadsTo("LeavesZero", x == 0, x != 0)
     }
   }
 }
@@ -91,18 +75,20 @@ private struct StronglyFairTemporalMatrix {
 package func temporalConformanceRun(
   fairness: TemporalFairnessMode, maximumStates: Int
 ) throws -> NativeModelRun {
+  let source = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    .appendingPathComponent("Sources/UpstreamParity/Conformance/NativeTemporalMatrix.swift")
   switch fairness {
   case .none:
-    try exportTemporalRun(UnfairTemporalMatrix.initialMachines(),
-      rendered: UnfairTemporalMatrix.render(),
+    return try exportTemporalRun(UnfairTemporalMatrix.initialMachines(),
+      rendered: CompiledModel(contentsOf: source, declarationNamed: "UnfairTemporalMatrix").render(),
       maximumStates: maximumStates)
   case .weak:
-    try exportTemporalRun(WeaklyFairTemporalMatrix.initialMachines(),
-      rendered: WeaklyFairTemporalMatrix.render(),
+    return try exportTemporalRun(WeaklyFairTemporalMatrix.initialMachines(),
+      rendered: CompiledModel(contentsOf: source, declarationNamed: "WeaklyFairTemporalMatrix").render(),
       maximumStates: maximumStates)
   case .strong:
-    try exportTemporalRun(StronglyFairTemporalMatrix.initialMachines(),
-      rendered: StronglyFairTemporalMatrix.render(),
+    return try exportTemporalRun(StronglyFairTemporalMatrix.initialMachines(),
+      rendered: CompiledModel(contentsOf: source, declarationNamed: "StronglyFairTemporalMatrix").render(),
       maximumStates: maximumStates)
   }
 }

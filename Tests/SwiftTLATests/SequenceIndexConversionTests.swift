@@ -25,14 +25,13 @@ struct SequenceIndexConversionTests {
                 #expect(members == [.second, .first, .second])
                 #expect(rootMembers == members)
                 let before = machine.snapshot
-                let transition = try machine.send(.rotate)
-                #expect(transition.after == machine.state)
+                try machine.send(.rotate)
                 #expect(try #require(graph.transitions[before]).contains {
                     $0.action == .rotate && $0.target == machine.snapshot
                 })
                 expected = Array(expected.dropFirst()) + Array(expected.prefix(1))
             }
-            let rendered = try scenario.render()
+            let rendered = try compiledFixture(SequenceIndexConversionMachine.self, in: "SequenceIndexConversionFixtures.swift").render(validation: scenario)
             renderedModules.insert(rendered.tlaBundle.tla)
             #expect(rendered.tlaBundle.imports.map(\.name) == ["ZSequences"])
             let imported = try #require(rendered.tlaBundle.imports.first).tla

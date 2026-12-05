@@ -1,8 +1,33 @@
 import Foundation
 import Testing
-import SwiftTLA
+import SwiftParser
+import SwiftSyntax
+import SwiftTLACompilerSupport
+@testable import SwiftTLA
+@testable import SwiftTLANativeCompiler
 
 struct CollectionCheckingTests {
+    @Test("Send preserves the first failure and rolls back an earlier collection write")
+    func sendFailureOrder() throws {
+        for divisor in 0...1 {
+            var machine = try OrderedCollectionCommitFailure.makeMachine(configuration: .init(start: divisor))
+            let prior = machine.snapshot
+            let reason: NativeMachineEvaluationError = divisor == 0
+                ? .divisionByZero : .integerOverflow(.addition, operands: [Int.max, 1])
+            for action in [OrderedCollectionCommitFailure.Action.advance, .replace] {
+                var checking = CheckingContext(registers: try machine.initialCheckingRegisters())
+                #expect(throws: reason) {
+                    try machine.visitSuccessors(for: action, checking: &checking) { _ in
+                        Issue.record("A failed write delivered a successor")
+                        return true
+                    }
+                }
+                #expect(throws: reason) { try machine.send(action) }
+                #expect(machine.snapshot == prior)
+            }
+        }
+    }
+
     @Test("independent set steps preserve the complete generated graph")
     func checksSetSteps() throws {
         let graph = try ReachabilityGraph(initialMachines: SetStepMachine.initialMachines(), maximumStates: 10)
@@ -17,7 +42,7 @@ struct CollectionCheckingTests {
         #expect(occupied.count == 2)
         #expect(occupied.contains { $0.action == .add && $0.target.state.seen == Set([1]) })
         #expect(occupied.contains { $0.action == .remove && $0.target.state.seen.isEmpty })
-        let tla = try SetStepMachine.render().tlaBundle.tla
+        let tla = try compiledFixture(SetStepMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         #expect(tla.contains("(seen \\cup {1})"))
         #expect(!tla.contains("VARIABLES pc"))
     }
@@ -38,7 +63,66 @@ struct CollectionCheckingTests {
             #expect(outgoing.count == 1)
             #expect(outgoing.contains { $0.action == .append && $0.target.state.values == target })
         }
-        let tla = try ArrayStepMachine.render().tlaBundle.tla
+        var committed = try ArrayStepMachine.makeMachine()
+        var checking = CheckingContext(registers: try committed.initialCheckingRegisters())
+        for expected in [[1], [1, 1]] {
+            checking.startRecordingBranchYields()
+            var reached: [ArrayStepMachine.Snapshot] = []
+            #expect(try committed.visitSuccessors(for: .append, checking: &checking) {
+                reached.append($0.snapshot)
+                return true
+            })
+            #expect(checking.finishRecordingBranchYields() == [.init(arm: nil, retained: true)])
+            try committed.send(.append)
+            #expect(reached == [committed.snapshot])
+            #expect(committed.snapshot.state.values == expected)
+        }
+        let full = committed.snapshot
+        checking.startRecordingBranchYields()
+        #expect(try !committed.visitSuccessors(for: .append, checking: &checking) { _ in
+            Issue.record("A full collection should leave no successor")
+            return true
+        })
+        #expect(checking.finishRecordingBranchYields().isEmpty)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try committed.send(.append) }
+        #expect(committed.snapshot == full)
+        let compilation = try ArrayStepMachine.spec.compile()
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let model = try MacroCompilation(typeName: "ArrayStepMachine", program: program)
+        var emitter = NativeSwiftEmitter(model: model)
+        let members = try emitter.machineMembers()
+        let action = try #require(program.behavior.actions.first)
+        let field = try #require(model.api.variables.first)
+        let helper = try #require(members.first {
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_commit\(action.id.ordinal)"
+        })
+        let send = try #require(members.first {
+            $0.as(FunctionDeclSyntax.self)?.name.text == "send"
+        })
+        let mutation = try #require(try emitter.actionImplementation(action, configurationParameters: "").mutation)
+        var route: NativeCollectionCommitRoute = ("append", action, mutation, helper)
+        let fields = [(field.id, field.argumentLabel, field.swiftIdentifier)]
+        try verifyGeneratedCommitOutput(send, routes: [route], configurationArguments: "",
+            publicFields: fields, hiddenSlots: [])
+        let mutations = [
+            (#"guard [^\n]+ else\s*\{\s*return nil\s*\}"#, "", "native.action.guard."),
+            ("< 2", "< 3", "native.action.guard."),
+            ("IntegerLiteralType = 1", "IntegerLiteralType = 2", "native.action.binding."),
+            (#"_buffer\.append\(_element\)"#, "", "native.action.commit")
+        ]
+        for (pattern, replacement, path) in mutations {
+            let changed = helper.description.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
+            try #require(changed != helper.description)
+            route.helper = try #require(Parser.parse(source: changed).statements.first?.item.as(DeclSyntax.self))
+            do {
+                try verifyGeneratedCommitOutput(send, routes: [route], configurationArguments: "",
+                    publicFields: fields, hiddenSlots: [])
+                Issue.record("Accepted a corrupted collection commit at \(path)")
+            } catch let diagnostic as CompilationDiagnostic {
+                #expect(diagnostic.path.hasPrefix(path))
+            }
+        }
+        let tla = try compiledFixture(ArrayStepMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/ArrayStepMachine.tla")
@@ -63,7 +147,7 @@ struct CollectionCheckingTests {
             $0.action == .combine && $0.target.state.front == [1, 2, 2]
                 && $0.target.state.back == [2, 2]
         })
-        let tla = try SequenceConcatenationMachine.render().tlaBundle.tla
+        let tla = try compiledFixture(SequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/SequenceConcatenationMachine.tla")
@@ -94,7 +178,7 @@ struct CollectionCheckingTests {
                 Issue.record("Unexpected initial sequence-length pair")
             }
         }
-        let tla = try FallibleSequenceConcatenationMachine.render().tlaBundle.tla
+        let tla = try compiledFixture(FallibleSequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/FallibleSequenceConcatenationMachine.tla")
@@ -124,7 +208,7 @@ struct CollectionCheckingTests {
                 Issue.record("Unexpected initial prefix length")
             }
         }
-        let tla = try FallibleSequenceAppendMachine.render().tlaBundle.tla
+        let tla = try compiledFixture(FallibleSequenceAppendMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/FallibleSequenceAppendMachine.tla")
@@ -155,7 +239,7 @@ struct CollectionCheckingTests {
                 Issue.record("Unexpected initial prefix length")
             }
         }
-        let tla = try FallibleSequenceLengthMachine.render().tlaBundle.tla
+        let tla = try compiledFixture(FallibleSequenceLengthMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/FallibleSequenceLengthMachine.tla")
@@ -187,7 +271,7 @@ struct CollectionCheckingTests {
                 Issue.record("Unexpected initial prefix length")
             }
         }
-        let tla = try FallibleSequenceHeadMachine.render().tlaBundle.tla
+        let tla = try compiledFixture(FallibleSequenceHeadMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/FallibleSequenceHeadMachine.tla")

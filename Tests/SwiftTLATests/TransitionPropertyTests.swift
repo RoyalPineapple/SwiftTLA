@@ -1,7 +1,9 @@
+import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct TransitionPropertyTests {
     @Test("Typed before and after records share native transitions and preserve fair property outcomes")
@@ -25,7 +27,7 @@ struct TransitionPropertyTests {
                 continue
             }
             try trace.validate(in: #require(run.native.graph).graph)
-            let bundle = try scenario.render().tlaBundle
+            let bundle = try renderCorpusValidation(scenario).tlaBundle
             #expect(bundle.tla.contains("(value)'"))
             #expect(bundle.tla.contains("increases == []["))
             #expect(bundle.tla.contains("]_(value)"))
@@ -119,8 +121,7 @@ struct TransitionPropertyTests {
         let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         { scope in
             let value = scope.sharedVar(initial: 0)
-            let claim = Temporal()
-            claim(\(condition))
+            Temporal("claim", \(condition))
             let check = Validation(label: "Check") {}
             check
         }

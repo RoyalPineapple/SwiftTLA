@@ -84,7 +84,8 @@ package struct TLCPropertyCheck: Sendable {
         check = .property(name)
       }
       guard case .violated = try propertyResult(check: check, outcome: outcome,
-        graph: native.graph, renderedActions: request.finiteGraphCase.renderedActions, outputDirectory: output) else {
+        graph: native.graph, renderedActions: request.finiteGraphCase.renderedActions, outputDirectory: output,
+        decodesConfiguredInt64: batch.bundle.usesConfiguredInt64) else {
         throw TLCPropertyCheckError.incompleteGraph
       }
     }
@@ -155,7 +156,8 @@ package struct TLCPropertyCheck: Sendable {
       }
       let check: ModelCheck = outcome == .deadlock ? .deadlock : property
       guard case .violated = try propertyResult(check: check, outcome: outcome,
-        graph: capture.graph, renderedActions: capture.request.finiteGraphCase.renderedActions, outputDirectory: output) else {
+        graph: capture.graph, renderedActions: capture.request.finiteGraphCase.renderedActions, outputDirectory: output,
+        decodesConfiguredInt64: request.bundle.usesConfiguredInt64) else {
         throw TLCPropertyCheckError.incompleteGraph
       }
       return .violated
@@ -215,7 +217,8 @@ package struct TLCPropertyCheck: Sendable {
               results.append(.satisfied)
             } else {
               results.append(try propertyResult(check: check, outcome: outcome,
-                graph: capture.graph, renderedActions: request.finiteGraphCase.renderedActions, outputDirectory: retained))
+                graph: capture.graph, renderedActions: request.finiteGraphCase.renderedActions, outputDirectory: retained,
+                decodesConfiguredInt64: request.bundle.usesConfiguredInt64))
             }
           }
           tlcResult = results.contains(.unavailable) ? .unavailable
@@ -267,7 +270,7 @@ extension TLCPropertyCheck {
   package func propertyResult(
     check: ModelCheck, outcome: TLCExecutionOutcome,
     graph: GraphRun, renderedActions: [RenderedAction],
-    outputDirectory: URL
+    outputDirectory: URL, decodesConfiguredInt64: Bool = false
   ) throws -> PropertyResult {
     if outcome == .completed {
       return .satisfied
@@ -280,7 +283,7 @@ extension TLCPropertyCheck {
           FileManager.default.fileExists(atPath: outputDirectory.appendingPathComponent("counterexample.json").path) else {
       return .unavailable
     }
-    let trace = try TLCTraceParser().parseCounterexample(
+    let trace = try TLCTraceParser(decodesConfiguredInt64: decodesConfiguredInt64).parseCounterexample(
       Data(contentsOf: outputDirectory.appendingPathComponent("counterexample.json")), states: graph.graph.states.values,
       renderedActions: renderedActions)
     let bound = try boundTrace(trace, to: graph.graph, requiresCycle: outcome == .livenessViolation)

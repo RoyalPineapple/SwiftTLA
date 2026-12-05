@@ -1,8 +1,11 @@
+import SwiftTLAModelExpansion
+import SwiftTLACompilerSupport
 import Foundation
 import Testing
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 @testable import SwiftTLA
 
@@ -109,7 +112,7 @@ struct CompilerBoundaryDiagnosticTests {
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
 
         do {
-            _ = try TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members)
+            _ = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
             Issue.record("Expected an explicit unsupported enum raw value to fail.")
         } catch let error as ModelMacroError {
             #expect(error == .invalidEnumRawValue(typeName: "Phase", caseName: "waiting"))
@@ -373,24 +376,24 @@ struct CompilerBoundaryDiagnosticTests {
 
     @Test("Generated property type errors point to their predicate registration")
     func generatedPropertyTypeErrorPointsToRegistration() throws {
-        for (handle, registration, insideAlgorithm, path) in [
-            ("Invariant", "Claim { 1 }", false, "invariants.Claim"),
-            ("Reachable", "Claim { 1 }", false, "reachabilityProperties.Claim"),
-            ("Invariant", "Claim { 1 }", true, "invariants.Claim"),
-            ("Eventually", "Claim(1)", false, "temporalProperties.Claim"),
-            ("Eventually", "Claim(1)", true, "temporalProperties.Claim")
+        for (handle, insideAlgorithm, path) in [
+            ("Invariant", false, "invariants.Claim"),
+            ("Reachable", false, "reachabilityProperties.Claim"),
+            ("Invariant", true, "invariants.Claim"),
+            ("Eventually", false, "temporalProperties.Claim"),
+            ("Eventually", true, "temporalProperties.Claim")
         ] {
+            let propertySource = "let Claim = " + handle + (handle == "Eventually" ? "(1)" : " { 1 }")
             let source = Parser.parse(source: """
         struct InvalidModel {
             enum Step: String, CaseIterable, FiniteTLAValueDomain { case advance }
             static var spec: TLASpec {
                 #spec {
-                    let Claim = \(handle)()
-                    \(insideAlgorithm ? "" : registration)
+                    \(insideAlgorithm ? "" : propertySource)
                     let algorithm = Algorithm(scoped: { scope in
                         let count = scope.sharedVar(initial: 0)
                         Do(Step.advance) { Stop() }
-                        \(insideAlgorithm ? registration : "")
+                        \(insideAlgorithm ? propertySource : "")
                     })
                     algorithm
                 }
@@ -398,7 +401,7 @@ struct CompilerBoundaryDiagnosticTests {
         }
         """)
             let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-            let registration = try #require(source.tokens(viewMode: .sourceAccurate).filter { $0.text == "Claim" }.last)
+            let registration = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == handle })
 
             do {
                 _ = try TLASpecVerifier.parseAndVerify(declaration)
@@ -733,8 +736,7 @@ struct CompilerBoundaryDiagnosticTests {
                     let value = scope.sharedVar(initial: 0)
                     let members = Symmetry(Set(Member.all))
                     members
-                    let progress = Eventually()
-                    progress(value == 1)
+                    Eventually("progress", value == 1)
                     let check = Validation {}.usingSymmetry(members)
                     check
                 }
@@ -1026,15 +1028,27 @@ struct CompilerBoundaryDiagnosticTests {
         #expect(parsed.sourceAlgorithms.map(\.model.name) == ["counter"])
         #expect(parsed.validationScenarios.map(\.name) == ["complete"])
         #expect(try parsed.compile().identity == labelled.compile().identity)
+
+        let inlineSource = source.replacingOccurrences(of: "let complete = Validation {}\n    complete",
+            with: #"SwiftTLA.Validation("complete", label: "Complete") {}"#)
+        let inlineClosure = try #require(Parser.parse(source: inlineSource)
+            .statements.first?.item.as(ClosureExprSyntax.self))
+        let inline = SpecParser.parseSpecClosure(named: "BoundBuilders", inlineClosure, sourceTypes: metadata)
+        #expect(inline.diagnostics.isEmpty)
+        #expect(inline.validationScenarios.map(\.displayLabel) == ["Complete"])
+        #expect(try inline.compile().identity == parsed.compile().identity)
     }
 
-    @Test("Algorithm and Validation require immutable bindings without positional names")
+    @Test("Implicit builder identities require immutable bindings and inline validation names are literal")
     func buildersRequireImmutableIdentityBindings() throws {
         for body in [
             "Algorithm {}",
             "Validation {}",
-            "Algorithm(\"Named\") {}",
-            "Validation(\"Named\") {}",
+            "Algorithm(\"\") {}",
+            "Algorithm(name) {}",
+            "Validation(\"\") {}",
+            "Validation(name) {}",
+            "Validation(\"bad \\(name)\") {}",
             "let algorithm = Algorithm(\"Named\") {}",
             "let validation = Validation(\"Named\") {}",
             "let algorithm = Algorithm(_name: \"Faked\") {}",
@@ -1051,6 +1065,17 @@ struct CompilerBoundaryDiagnosticTests {
             #expect(parsed.diagnostics[0].sourceSpan.location != .unavailable)
             #expect(parsed.sourceAlgorithms.isEmpty)
             #expect(parsed.validationScenarios.isEmpty)
+        }
+    }
+
+    @Test("#spec rejects unnamed inline Algorithm and Validation builders")
+    func macroRejectsInlineBuilders() throws {
+        let build = try buildExternalConsumer("InvalidInlineSpecBuilder")
+
+        #expect(build.status != 0)
+        #expect(build.output.contains("Use an immutable let binding for Algorithm or Validation"))
+        for line in [5, 9, 13] {
+            #expect(build.output.contains("main.swift:\(line):"))
         }
     }
 

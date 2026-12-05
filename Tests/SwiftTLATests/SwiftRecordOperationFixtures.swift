@@ -2,6 +2,7 @@ import SwiftParser
 import SwiftSyntax
 import Testing
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 func swiftRecordModel(target: String = "packet", replacement: String = "Packet(count: saved.count + 1, ready: true)") throws -> MacroCompilation {
     let source = Parser.parse(source: """

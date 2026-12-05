@@ -1,8 +1,30 @@
+import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
+@testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct TemporalPopulationTests {
+    @Test("temporal predicates use the pair type from their population")
+    func infersPairFromPopulation() throws {
+        let source = SpecParser.parseSpecClosure(named: "PairPopulation", try parseSpecTestClosure("""
+        { scope in
+            let values = scope.parameter(as: Set<Int>.self, in: Subsets(of: Set<Int>([0, 1])))
+            let value = scope.sharedVar(initial: 0)
+            Do(Step.toggle) { value.set(1 - value) }
+            let pairs = values.mapping { n in Pair<Int, Int>.literal(n, n + 1) }
+            Temporal("Responds", forEach: pairs) { pair in
+                .leadsTo(value == pair.first(), value == pair.second())
+            }
+        }
+        """), sourceTypes: .init(enums: [parserTestEnum("Step", cases: ["toggle": .string("toggle")])]))
+        #expect(source.diagnostics.isEmpty)
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
+        let binding = try #require(program.behavior.temporalProperties.first?.bindings.first)
+        #expect(program.bindingTypes[binding.binder] == .tuple([.int, .int]))
+    }
+
     @Test("configured temporal members recur independently in generated native checking")
     func checksEachMember() throws {
         for scenario in try RecurringPopulation.validationScenarios() {
@@ -14,7 +36,7 @@ struct TemporalPopulationTests {
                 (scenario.configuration.members.contains(2) ? .violated : .satisfied))
             let native = try NativeScenarioRun(scenario, maximumStates: 20)
             try native.validateExpectations()
-            let tla = try scenario.render().tlaBundle.tla
+            let tla = try renderCorpusValidation(scenario).tlaBundle.tla
             #expect(tla.contains("EachRecurs == (\\A _process \\in members: []<>(value = _process))"))
             #expect(tla.contains("EachVisits == (\\A _process \\in members: <>visited[_process])"))
         }
@@ -40,7 +62,7 @@ struct TemporalPopulationTests {
     @Test("authored PlusCal exports the same quantified temporal properties")
     func exportsAuthoredProperties() throws {
         for scenario in try RecurringPopulation.validationScenarios() {
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             let plusCal = try rendered.plusCalBundle()
             #expect(plusCal.root.cfg == rendered.tlaBundle.cfg)
             #expect(plusCal.root.tla.contains("CONSTANTS members"))

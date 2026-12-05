@@ -9,7 +9,8 @@ struct SymbolicConfigurationTests {
             members: [1, 2], input: input, limit: 1_000_000_000)
         var machine = try SymbolicConfigurationModel.makeMachine(configuration: configuration)
         #expect(machine.state.sequence == input)
-        #expect(try machine.send(.append).after.sequence == input + [1])
+        try machine.send(.append)
+        #expect(machine.state.sequence == input + [1])
 
         let empty = try SymbolicConfigurationModel.Configuration(members: [], input: [], limit: 0)
         #expect(try SymbolicConfigurationModel.makeMachine(configuration: empty).state.sequence.isEmpty)
@@ -24,8 +25,8 @@ struct SymbolicConfigurationTests {
         let scenarios = try SymbolicConfigurationModel.validationScenarios()
         #expect(scenarios.count == 1)
         #expect(scenarios[0].configuration.input == [1, 2])
-        let first = try SymbolicConfigurationModel.render(configuration: configuration).tlaBundle
-        let second = try SymbolicConfigurationModel.render(configuration: empty).tlaBundle
+        let first = try compiledFixture(SymbolicConfigurationModel.self, in: "SymbolicConfigurationFixtures.swift").render(configuration: configuration).tlaBundle
+        let second = try compiledFixture(SymbolicConfigurationModel.self, in: "SymbolicConfigurationFixtures.swift").render(configuration: empty).tlaBundle
         let emptyBinding = "__SwiftTLAParameter1 == <<>>"
         let inputBinding = "__SwiftTLAParameter1 == \(input.tlaValue)"
         #expect(second.tla.contains(emptyBinding))

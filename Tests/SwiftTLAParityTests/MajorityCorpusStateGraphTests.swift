@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import SwiftTLA
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct MajorityCorpusStateGraphTests {
     @Test("Majority preserves all bounded initial choices, transitions, and invariants")
     func completeBoundedGraph() throws {
@@ -11,7 +14,7 @@ struct MajorityCorpusStateGraphTests {
         #expect(initial.count == 1092)
         let native = try scenario.explore(maximumStates: 10_000)
         #expect(native.transitions.count == 2733)
-        let terminalStates = Set(native.transitions.keys.filter { $0.state.i > $0.state.seq.count })
+        let terminalStates = Set(native.transitions.keys.filter { $0.state.nextVote > $0.state.votes.count })
         #expect(!terminalStates.isEmpty)
         #expect(native.safetyViolations.isEmpty)
         #expect(terminalStates.allSatisfy { native.transitions[$0]?.isEmpty == true })
@@ -19,7 +22,7 @@ struct MajorityCorpusStateGraphTests {
         try run.validateExpectations()
         #expect(run.native.checks.properties == ["TypeOK": .satisfied, "Correct": .satisfied, "Inv": .satisfied])
         #expect(run.native.checks.deadlock == nil)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(!rendered.checksDeadlock)
         #expect(rendered.tlaBundle.tla.contains("WF_<<seq, i, cand, cnt>>(Next)"))
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
@@ -43,14 +46,14 @@ struct MajorityCorpusStateGraphTests {
             var next = machine
             if terminalStates.contains(machine.snapshot) {
                 #expect(try machine.enabledActions().isEmpty)
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try next.send(.Next) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try next.send(.next) }
                 #expect(next.snapshot == machine.snapshot)
             } else {
-                #expect(try machine.enabledActions() == [.Next])
-                let transition = try next.send(.Next)
-                #expect(transition.before == machine.state)
-                #expect(transition.after == next.state)
-                edges.insert(Edge(source: machine.snapshot, action: .Next, target: next.snapshot))
+                #expect(try machine.enabledActions() == [.next])
+                let transitionBefore = next.state
+                try next.send(.next)
+                #expect(transitionBefore == machine.state)
+                edges.insert(Edge(source: machine.snapshot, action: .next, target: next.snapshot))
                 pending.append(next)
             }
         }

@@ -135,6 +135,7 @@ func runUpstream(arguments: [String]) -> Never {
                 throw UpstreamCommandError.invalidToolchain
             }
             let pin = try referencePin(from: lock, javaArchive: archive, toolRoot: toolRoot)
+            let supplementalJar = try referenceSupplement(for: declaration, projectRoot: root, toolsRoot: toolRoot)
             let rendered = try declaration.renderModel()
             let reference = try TLCProcessRequest.declaredBundle(
                 root: inputPath(declaration.module, within: inputRoot),
@@ -172,7 +173,8 @@ func runUpstream(arguments: [String]) -> Never {
                         reference: reference, expectedModuleSHA256: declaration.moduleSHA256,
                         expectedCFGSHA256: declaration.cfgSHA256,
                         maximumStates: declaration.exploration.maximumStateLimit,
-                        decisive: declaration.comparisonMode == .decisiveCounterexample, pin: pin))
+                        decisive: declaration.comparisonMode == .decisiveCounterexample, pin: pin,
+                        referenceSupplement: supplementalJar))
                 }
             }
             exit(0)
@@ -204,10 +206,11 @@ func runUpstream(arguments: [String]) -> Never {
         let pin = try referencePin(from: lock, javaArchive: archive, toolRoot: toolRoot)
         let tools = try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: root, pin: pin)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var batch = CorpusRenderBatch(root: root)
         var failures = 0
         for declaration in selected {
             do {
-                let rendered = try declaration.renderModel()
+                let supplementalJar = try referenceSupplement(for: declaration, projectRoot: root, toolsRoot: toolRoot)
                 let reference = try TLCProcessRequest.declaredBundle(
                     root: inputPath(declaration.module, within: inputRoot),
                     configuration: inputPath(declaration.configuration, within: inputRoot),
@@ -229,7 +232,7 @@ func runUpstream(arguments: [String]) -> Never {
                         expectedVerdict: expected,
                         maximumStates: declaration.exploration.maximumStateLimit,
                         timeout: declaration.timeoutSeconds, tools: tools, pin: pin,
-                        to: output.appendingPathComponent(declaration.id))
+                        to: output.appendingPathComponent(declaration.id), batch: &batch)
                     print("upstream \(declaration.id): \(report.result)")
                     if report.result != "exact" { failures += 1 }
                 } else if declaration.comparisonMode == .simulation {
@@ -239,7 +242,7 @@ func runUpstream(arguments: [String]) -> Never {
                         throw UpstreamTLCParityError.configurationMismatch(declaration.id)
                     }
                     let report = try UpstreamTLCParity.runSampled(
-                        id: declaration.id, rendered: rendered, reference: reference,
+                        id: declaration.id, rendered: declaration.renderModel(in: &batch), reference: reference,
                         expectedModuleSHA256: declaration.moduleSHA256,
                         expectedCFGSHA256: declaration.cfgSHA256,
                         maximumStates: declaration.exploration.maximumStateLimit,
@@ -250,7 +253,7 @@ func runUpstream(arguments: [String]) -> Never {
                     if report.result != "exact" { failures += 1 }
                 } else {
                     let report = try UpstreamTLCParity.run(
-                        id: declaration.id, rendered: rendered, reference: reference,
+                        id: declaration.id, rendered: declaration.renderModel(in: &batch), reference: reference,
                         expectedModuleSHA256: declaration.moduleSHA256,
                         expectedCFGSHA256: declaration.cfgSHA256,
                         maximumStates: declaration.exploration.maximumStateLimit,
@@ -258,18 +261,27 @@ func runUpstream(arguments: [String]) -> Never {
                         decisive: declaration.comparisonMode == .decisiveCounterexample,
                         tools: tools, pin: pin, to: output.appendingPathComponent(declaration.id),
                         spoolExecutable: validationExecutableURL(),
-                        generatedOracle: generatedOracle)
+                        generatedOracle: generatedOracle, referenceSupplement: supplementalJar)
                     print("upstream \(declaration.id): \(report.result)")
                     if report.result != "exact" { failures += 1 }
                 }
             } catch {
                 failures += 1
-                fputs("upstream \(declaration.id): \(error)\n", stderr)
+                writeDiagnostic("upstream \(declaration.id): \(error)\n")
             }
         }
         exit(failures == 0 ? 0 : 2)
     } catch {
-        fputs("upstream: \(error)\n", stderr)
+        writeDiagnostic("upstream: \(error)\n")
         exit(2)
     }
+}
+
+private func referenceSupplement(for declaration: FiniteGraphManifest.Case, projectRoot: URL,
+                                 toolsRoot: URL) throws -> PinnedTLCModuleJar? {
+    guard declaration.referenceCommunityModules else { return nil }
+    guard declaration.comparisonMode == .exhaustive || declaration.comparisonMode == .decisiveCounterexample else {
+        throw ValidationCLIError.invalidManifest("unsupported Community Modules comparison mode for \(declaration.id)")
+    }
+    return try pinnedReferenceCommunityJar(projectRoot: projectRoot, toolsRoot: toolsRoot)
 }

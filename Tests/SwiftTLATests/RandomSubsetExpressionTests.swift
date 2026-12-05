@@ -2,6 +2,8 @@ import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
+import SwiftTLACompilerSupport
 import SwiftParser
 import SwiftSyntax
 
@@ -18,7 +20,7 @@ struct RandomSubsetExpressionTests {
         })
         #expect(compiled == Set([.int(1), .int(2), .int(3)]))
 
-        let tla = try FiniteRandomSubsetInitialModel.render().tlaBundle.tla
+        let tla = try compiledFixture(FiniteRandomSubsetInitialModel.self, in: "RandomSubsetFixtures.swift").render().tlaBundle.tla
         #expect(tla.contains("chosen \\in {1, 2, 3}"))
         #expect(!tla.contains("chosen \\in RandomSubset("))
     }
@@ -50,8 +52,11 @@ struct RandomSubsetExpressionTests {
         #expect(throws: CompilationDiagnostic.self) {
             try verifyRandomSubsetInitialSupport(altered, expected: [(name, false)])
         }
+        try emitter.verifyInitialStateAssembly(initial)
+        let returningFailures = "return SwiftTLA._nativeInitialOutcomes(states: result, failures: failures)"
+        try #require(initial.description.components(separatedBy: returningFailures).count == 2)
         let lostFailure = initial.description.replacingOccurrences(
-            of: "if firstFailure == nil", with: "if firstFailure != nil")
+            of: returningFailures, with: "return SwiftTLA._nativeInitialOutcomes(states: result, failures: [])")
         #expect(lostFailure != initial.description)
         let lostFailureDeclaration = try #require(Parser.parse(source: lostFailure)
             .statements.first?.item.as(DeclSyntax.self))
@@ -69,9 +74,11 @@ struct RandomSubsetExpressionTests {
             try verifyGeneratedInitialConstruction(construction, configured: false, sampled: true)
         }
 
-        let tla = try FiniteRandomSubsetInitialModel.render().tlaBundle.tla
-        let predicates = ["pc = \"stay\"", "(2 > 0 /\\ chosen \\in {1, 2, 3})"]
-        try verifyRenderedInitialConjunction(tla, predicates: predicates)
+        let tla = try compiledFixture(FiniteRandomSubsetInitialModel.self, in: "RandomSubsetFixtures.swift").render().tlaBundle.tla
+        let predicates = ["pc = \"stay\"", "(2 > 0 /\\ chosen \\in {1, 2, 3})",
+            StraightLineRenderedActionCheck.initialIntStatePredicate(named: "chosen")]
+        try verifyRenderedInitialConjunction(tla, predicates: predicates,
+            expectedIntStateNames: ["chosen"], expectedPredicateCount: 3)
         let weakened = tla.replacingOccurrences(of: "2 > 0", with: "2 = 0")
         #expect(weakened != tla)
         #expect(throws: CompilationDiagnostic.self) {
@@ -162,26 +169,28 @@ struct RandomSubsetExpressionTests {
         }
     }
 
-    @Test("rendered initial states and negative-count failures match their proved source rules")
+    @Test("rendered initial states and negative-count failures match the source rule")
     func renderedMixedInitialOutcomes() throws {
-        let tla = try MixedInitialEvaluationModel.render().tlaBundle.tla
-        let predicates = ["pc = \"stay\"", "limit \\in {-1, 1}",
-            "(limit > 0 /\\ chosen \\in {7})"]
-        try verifyRenderedInitialConjunction(tla, predicates: predicates)
-        let proof = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let tla = try compiledFixture(MixedInitialEvaluationModel.self, in: "RandomSubsetFixtures.swift").render().tlaBundle.tla
+        let predicates = ["pc = \"stay\"", "limit \\in {-1, 1}", "(limit > 0 /\\ chosen \\in {7})",
+            StraightLineRenderedActionCheck.initialIntStatePredicate(named: "limit"),
+            StraightLineRenderedActionCheck.initialIntStatePredicate(named: "chosen")]
+        try verifyRenderedInitialConjunction(tla, predicates: predicates,
+            expectedIntStateNames: ["limit", "chosen"], expectedPredicateCount: 5)
+        let name = "__SwiftTLAInitialRandomSubsetCountFailure2("
+        let proofInput = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/RandomSubsetInitialOutcomeProof.tla")
             .standardizedFileURL
-        let proofLines = try String(contentsOf: proof, encoding: .utf8).components(separatedBy: "\n")
-        let name = "__SwiftTLAInitialRandomSubsetCountFailure2("
-        let proved = try #require(proofLines.first { $0.hasPrefix(name) })
+        let proofSource = try String(contentsOf: proofInput, encoding: .utf8)
+        let expected = try #require(proofSource.components(separatedBy: "\n").first { $0.hasPrefix(name) })
         func emittedFailure(in module: String) -> String? {
             module.components(separatedBy: "\n").first { $0.hasPrefix(name) }
         }
-        #expect(emittedFailure(in: tla) == proved)
+        #expect(emittedFailure(in: tla) == expected)
         let altered = tla.replacingOccurrences(of: "__SwiftTLAInitialFailedCount2 < 0",
             with: "__SwiftTLAInitialFailedCount2 > 0")
         #expect(altered != tla)
-        #expect(emittedFailure(in: altered) != proved)
+        #expect(emittedFailure(in: altered) != expected)
         let weakened = tla.replacingOccurrences(of: "limit > 0", with: "limit < 0")
         #expect(throws: CompilationDiagnostic.self) {
             try verifyRenderedInitialConjunction(weakened, predicates: predicates)

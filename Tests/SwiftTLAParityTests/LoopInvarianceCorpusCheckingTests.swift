@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct LoopInvarianceCorpusCheckingTests {
     @Test("LoopInvariance references resolve model-owned scenarios and preserve pinned inputs")
     func resolvesPinnedReferences() throws {
@@ -15,7 +18,7 @@ struct LoopInvarianceCorpusCheckingTests {
             let scenario = try #require(try reference.resolveScenario())
             #expect(scenario.name == name)
             #expect(registered.contains { $0.id == reference.id && $0.scenario.name == name })
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.checksDeadlock)
             #expect(rendered.checkNames.count == 4)
         }
@@ -90,7 +93,7 @@ struct LoopInvarianceCorpusCheckingTests {
         ] {
             #expect(successors.contains { $0.machine.state.seq == sequence && $0.machine.state.U == intervals })
         }
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == Set(["PCorrect", "TypeOK", "Inv", "Termination"]))
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.tla.contains("WF_<<pc, seq, seq0, U>>(Next)"))
@@ -102,15 +105,18 @@ struct LoopInvarianceCorpusCheckingTests {
         #expect(scenario.name == "MCBinarySearch")
         let initial = try scenario.initialMachines()
         #expect(initial.count == 6_430)
-        #expect(initial.allSatisfy { machine in
+        let validInputs = initial.allSatisfy { machine in
             let state = machine.state
-            return (1...8).contains(state.seq.count)
-                && state.seq == state.seq.sorted()
-                && state.seq.allSatisfy { (1...5).contains($0) }
-                && (1...5).contains(state.val)
-                && state.low == 1 && state.high == state.seq.count && state.result == 0
-        })
-        let rendered = try scenario.render()
+            let sequence = state.sortedValues
+            let validLength = (1...8).contains(sequence.count)
+            let validElements = sequence.allSatisfy { (1...5).contains($0) }
+            let sorted = sequence == sequence.sorted()
+            let validTarget = (1...5).contains(state.searchValue)
+            let fullSearchRange = state.low == 1 && state.high == sequence.count
+            return validLength && validElements && sorted && validTarget && fullSearchRange && state.result == 0
+        }
+        #expect(validInputs)
+        let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == Set(["resultCorrect", "TypeOK", "Inv", "Termination"]))
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.tla.contains("WF_<<pc, seq, val, low, high, result>>(Next)"))

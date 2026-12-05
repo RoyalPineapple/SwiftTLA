@@ -1,3 +1,4 @@
+import SwiftTLANativeCompiler
 import Foundation
 @testable import SwiftTLA
 
@@ -45,6 +46,144 @@ func runExternalConsumer(_ product: String) throws -> (status: Int32, output: St
     ])
 }
 
+#if os(macOS)
+private final class ExternalConsumerBundleAnchor: NSObject {}
+#endif
+
+func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = false, usingCompiler: Bool = false) throws -> (status: Int32, output: String) {
+    try withSerializedExternalPackageBuild {
+        let fm = FileManager.default
+        #if os(macOS)
+        let products = Bundle(for: ExternalConsumerBundleAnchor.self).bundleURL.deletingLastPathComponent()
+        #else
+        let products = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
+        #endif
+        let classicModules = products.appendingPathComponent("Modules")
+        let modules = fm.fileExists(atPath: classicModules.path) ? classicModules : products
+        #if os(Linux)
+        var names = ["SwiftTLAMacros", "SwiftTLA", "Crypto", "CryptoBoringWrapper"]
+        #else
+        var names = ["SwiftTLAMacros", "SwiftTLA", "Crypto"]
+        #endif
+        if usingCompiler {
+            names += ["SwiftTLANativeCompiler", "SwiftTLACompilerSupport", "SwiftBasicFormat", "SwiftDiagnostics",
+                      "SwiftParser", "SwiftParserDiagnostics", "SwiftSyntaxBuilder", "SwiftSyntax",
+                      "SwiftSyntax509", "SwiftSyntax510", "SwiftSyntax600", "SwiftSyntax601", "SwiftSyntax602"]
+        }
+        let swiftLinkInputs = try names.flatMap {
+            try externalConsumerObjects($0, products: products, usesSwift: true)
+        }
+        guard let plugin = ["SwiftTLAPlugin", "SwiftTLAPlugin-tool"].map({ products.appendingPathComponent($0) })
+            .first(where: { fm.isExecutableFile(atPath: $0.path) }) else { throw CocoaError(.fileNoSuchFile) }
+        let directory = (externalConsumerScratch ?? fm.temporaryDirectory)
+            .appendingPathComponent("generated-consumer-\(UUID().uuidString)")
+        try fm.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: directory) }
+        let input = directory.appendingPathComponent("GeneratedConsumer.swift")
+        try source.write(to: input, atomically: true, encoding: .utf8)
+        let executable = directory.appendingPathComponent("observer")
+        var driver = [ProcessInfo.processInfo.environment["SWIFT_EXEC"] ?? "swiftc"]
+        #if os(macOS)
+        #if arch(arm64)
+        driver += ["-target", "arm64-apple-macos14.0"]
+        #else
+        driver += ["-target", "x86_64-apple-macos14.0"]
+        #endif
+        #endif
+        #if os(Linux)
+        var linkInputs = swiftLinkInputs
+        let productContainer = products.deletingLastPathComponent()
+        let buildRoot = productContainer.lastPathComponent == "Products"
+            ? productContainer.deletingLastPathComponent().deletingLastPathComponent()
+            : productContainer.deletingLastPathComponent()
+        let checkout = buildRoot.appendingPathComponent("checkouts/swift-crypto/Sources")
+        for target in ["CCryptoBoringSSLShims", "CCryptoBoringSSL"] {
+            linkInputs += try externalConsumerObjects(target, products: products, usesSwift: false)
+            let headers = checkout.appendingPathComponent("\(target)/include")
+            let moduleMap = headers.appendingPathComponent("module.modulemap")
+            driver += ["-Xcc", "-I\(headers.path)", "-Xcc", "-fmodule-map-file=\(moduleMap.path)"]
+        }
+        let linkerFlags = ["-lstdc++"]
+        #else
+        var linkInputs = swiftLinkInputs
+        let linkerFlags: [String] = []
+        #endif
+        if usingCompiler {
+            var directory = products
+            let headers = "checkouts/swift-syntax/Sources/_SwiftSyntaxCShims/include"
+            while !fm.fileExists(atPath: directory.appendingPathComponent(headers + "/module.modulemap").path) {
+                let parent = directory.deletingLastPathComponent()
+                guard parent.path != directory.path else { throw CocoaError(.fileNoSuchFile) }
+                directory = parent
+            }
+            driver += ["-I", directory.appendingPathComponent(headers).path]
+            linkInputs += try externalConsumerObjects("_SwiftSyntaxCShims", products: products, usesSwift: false)
+        }
+        // SwiftPM derives the package-access identifier from the checkout identity.
+        if packageInternal {
+            let name = packageRoot().lastPathComponent.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "_" }
+            driver += ["-package-name", String(name)]
+        } else {
+            driver += ["-package-name", "ExternalConsumer"]
+        }
+        let build = try runExternalConsumerProcess(driver + [
+            "-parse-as-library", "-swift-version", "5",
+            "-warnings-as-errors", "-enable-experimental-feature", "StrictConcurrency",
+            "-module-name", "GeneratedConsumer", "-I", modules.path,
+            "-load-plugin-executable", plugin.path + "#SwiftTLAPlugin", "-o", executable.path, input.path,
+        ] + linkInputs.map(\.path) + linkerFlags)
+        guard build.status == 0 else { return build }
+        return try runExternalConsumerProcess([executable.path])
+    }
+}
+
+private func externalConsumerObjects(_ target: String, products: URL, usesSwift: Bool) throws -> [URL] {
+    let fm = FileManager.default
+    for name in ["\(target).o", "lib\(target).a"] {
+        let linkedProduct = products.appendingPathComponent(name)
+        if fm.fileExists(atPath: linkedProduct.path) { return [linkedProduct] }
+    }
+
+    let classicBuild = products.appendingPathComponent("\(target).build")
+    let map = classicBuild.appendingPathComponent("output-file-map.json")
+    if usesSwift, fm.fileExists(atPath: map.path) {
+        let outputs = try JSONDecoder().decode([String: [String: String]].self, from: Data(contentsOf: map))
+        let objects = Set(outputs.values.compactMap { $0["object"] }).sorted()
+        if !objects.isEmpty { return objects.map { URL(fileURLWithPath: $0, relativeTo: products) } }
+    }
+
+    let productContainer = products.deletingLastPathComponent()
+    let directories: [URL]
+    if productContainer.lastPathComponent == "Products" {
+        let intermediates = productContainer.deletingLastPathComponent().appendingPathComponent("Intermediates.noindex")
+        let packageBuilds = try fm.contentsOfDirectory(at: intermediates, includingPropertiesForKeys: nil)
+        #if arch(arm64)
+        let architecture = "arm64"
+        #else
+        let architecture = "x86_64"
+        #endif
+        directories = packageBuilds.filter { $0.pathExtension == "build" }.flatMap { packageBuild in
+            ["\(target)-p.build", "\(target).build"].map { targetBuild in
+                packageBuild.appendingPathComponent("\(products.lastPathComponent)/\(targetBuild)/Objects-normal/\(architecture)")
+            }
+        }
+    } else {
+        directories = [classicBuild]
+    }
+    let objects = directories.flatMap { directory in
+        fm.enumerator(at: directory, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL }
+            .filter { $0.pathExtension == "o" } ?? []
+    }
+    guard !objects.isEmpty else {
+        throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: classicBuild.path])
+    }
+    return objects.sorted { $0.path < $1.path }
+}
+
+private var externalConsumerScratch: URL? {
+    ProcessInfo.processInfo.environment["SWIFTTLA_VALIDATION_SCRATCH_PATH"].map { URL(fileURLWithPath: $0) }
+}
+
 private let externalConsumerPackage = packageRoot()
     .appendingPathComponent("Tests/Fixtures/ExternalConsumerContracts")
 
@@ -52,25 +191,29 @@ private func executeExternalConsumer(
     _ arguments: [String]
 ) throws -> (status: Int32, output: String) {
     try withSerializedExternalPackageBuild {
-        let output = Pipe()
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         var arguments = arguments
-        if let scratch = ProcessInfo.processInfo.environment["SWIFTTLA_VALIDATION_SCRATCH_PATH"] {
+        if let scratch = externalConsumerScratch {
             // Nested package builds share the wrapper's isolation and cleanup.
-            arguments.insert(contentsOf: ["--scratch-path", URL(fileURLWithPath: scratch)
-                .appendingPathComponent("external-consumer").path], at: 1)
+            arguments.insert(contentsOf: ["--scratch-path", scratch.appendingPathComponent("external-consumer").path], at: 1)
         }
-        process.arguments = ["swift"] + arguments
-        process.standardOutput = output
-        process.standardError = output
-        try process.run()
-        let outputData = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-
-        return (
-            process.terminationStatus,
-            String(data: outputData, encoding: .utf8) ?? ""
-        )
+        return try runExternalConsumerProcess(["swift"] + arguments)
     }
+}
+
+private func runExternalConsumerProcess(_ command: [String]) throws -> (status: Int32, output: String) {
+    let output = Pipe()
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    process.arguments = command
+    process.standardOutput = output
+    process.standardError = output
+    try process.run()
+    let outputData = output.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    return (process.terminationStatus, String(data: outputData, encoding: .utf8) ?? "")
+}
+
+func compiledFixture<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> CompiledModel {
+    let source = URL(fileURLWithPath: testFile).deletingLastPathComponent().appendingPathComponent(path)
+    return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model))
 }

@@ -26,7 +26,7 @@ struct DecisiveScenarioComparisonTests {
     @Test("initial invariant failures use the pinned TLC diagnostic and retain the full one-state witness")
     func comparesInitialFailure() throws {
         let scenario = try #require(TraceReplayInitialFailure.validationScenarios().first)
-        let run = try NativeScenarioRun(scenario, maximumStates: 1)
+        let run = try NativeScenarioRun(scenario, rendered: compiledFixture(TraceReplayInitialFailure.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario), maximumStates: 1)
         guard case .counterexample(let native) = run.native else {
             Issue.record("Expected an initial counterexample")
             return
@@ -41,7 +41,7 @@ struct DecisiveScenarioComparisonTests {
     @Test("a decisive deadlock comparison checks the final state's generated successors")
     func comparesDeadlock() throws {
         let scenario = try #require(TraceReplayDeadlock.validationScenarios().first)
-        let run = try NativeScenarioRun(scenario, maximumStates: 1)
+        let run = try NativeScenarioRun(scenario, rendered: compiledFixture(TraceReplayDeadlock.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario), maximumStates: 1)
         guard case .counterexample(let native) = run.native else {
             Issue.record("Expected a deadlock counterexample")
             return
@@ -56,7 +56,7 @@ struct DecisiveScenarioComparisonTests {
     @Test("an infinite scenario compares a complete counterexample without requiring a graph")
     func comparesDecisiveTrace() throws {
         let scenario = try #require(TraceReplayCounter.validationScenarios().first)
-        let run = try NativeScenarioRun(scenario, maximumStates: 3)
+        let run = try NativeScenarioRun(scenario, rendered: compiledFixture(TraceReplayCounter.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario), maximumStates: 3)
         guard case .counterexample(let native) = run.native else {
             Issue.record("Expected decisive checking")
             return
@@ -87,7 +87,7 @@ struct DecisiveScenarioComparisonTests {
     @Test("trace replay rejects noninitial states, invalid transitions, labels, and incomplete witnesses")
     func rejectsInvalidTraces() throws {
         let initial = try TraceReplayCounter.initialMachines()
-        let actions = try TraceReplayCounter.render().actions
+        let actions = try compiledFixture(TraceReplayCounter.self, in: "DecisiveScenarioFixtures.swift").render().actions
         let original = String(decoding: try decisiveTraceData(), as: UTF8.self)
         for text in [original.replacingOccurrences(of: "\"x\":0", with: "\"x\":1"),
                      original.replacingOccurrences(of: "\"x\":2", with: "\"x\":9"),

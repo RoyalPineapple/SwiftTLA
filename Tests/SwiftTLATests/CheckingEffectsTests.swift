@@ -1,6 +1,8 @@
+import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct CheckingEffectsTests {
     @Test("Writes survive rejected candidates and later candidates see them")
@@ -20,11 +22,47 @@ struct CheckingEffectsTests {
         #expect(context.registers.observedLevel == 2)
     }
 
+    @Test("A shared register guard reads both bindings of each branch, including a rejected branch")
+    func readsTheSelectedBranchBindings() throws {
+        let machine = try BranchCheckingEffects.makeMachine()
+        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
+        let successors = try machine.successors(checking: &context)
+        #expect(successors.map { $0.machine.state.left } == [3])
+        #expect(successors.map { $0.machine.state.right } == [2])
+        #expect(context.registers.visits == 1432)
+
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: BranchCheckingEffects.spec.compile()))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "BranchCheckingEffects", program: program))
+        let output = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        let action = try #require(program.behavior.actions.first)
+        let plan = try #require(action.guardOutlining)
+        #expect(plan.definitions.count == 1)
+        #expect(Set(plan.calls.values.map(\.arguments)).count == 2)
+        let tla = try program.renderModule().renderedModuleSource
+        let definition = try #require(tla.split(separator: "\n").first { $0.hasPrefix("LOCAL __SwiftTLACheckingGuard") })
+        #expect(definition.contains("TLCSet(0,"))
+        let name = String(definition.dropFirst("LOCAL ".count).prefix { $0 != "(" })
+        let transition = try #require(tla.split(separator: "\n").first { $0.hasPrefix("advance == ") })
+        for call in plan.calls.values {
+            let arguments = try call.arguments.map { try #require(program.binderNames[$0]) }
+            #expect(transition.contains("\(name)(\(arguments.joined(separator: ", ")))"))
+        }
+        #expect(output.components(separatedBy: ".registers.visits =").count - 1 == 1)
+    }
+
     @Test("Context-free execution cannot silently reset checking registers")
     func requiresRunContext() throws {
         let machine = try OrderedCheckingEffects.makeMachine()
-        #expect(throws: MachineActionEvaluationFailure<OrderedCheckingEffects.Action>(
-            action: .advance, reason: .checkingContextRequired)) { try machine.successors() }
+        #expect(throws: NativeMachineEvaluationError.checkingContextRequired) { try machine.successors() }
+        var direct = machine
+        #expect(throws: NativeMachineEvaluationError.checkingContextRequired) {
+            try _visitNativeInitialBranch {
+                try direct.send(.advance)
+            } onEvaluationFailure: { _ in
+                Issue.record("A missing checking context became a completed model failure")
+            }
+        }
+        #expect(direct.state == machine.state)
     }
 
     @Test("The same checked register identities render as TLC get and set operations")

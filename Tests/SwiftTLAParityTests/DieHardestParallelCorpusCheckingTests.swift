@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct DieHardestParallelCorpusCheckingTests {
     @Test("Parallel references select the original operators and complete graph comparison")
     func selectsUpstreamOperators() throws {
@@ -28,9 +31,9 @@ struct DieHardestParallelCorpusCheckingTests {
         let scenario = try #require(DieHardestParallelModel.validationScenarios().first { $0.name == name })
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.initialStates.count == 1)
-        func next(_ contents: [String: Int], capacities: [String: Int]) -> Set<[String: Int]> {
+        func next(_ contents: [_NativeString: Int], capacities: [_NativeString: Int]) -> Set<[_NativeString: Int]> {
             if freeze && contents.values.contains(2) { return [contents] }
-            var result: Set<[String: Int]> = []
+            var result: Set<[_NativeString: Int]> = []
             for j in capacities.keys {
                 var filled = contents
                 filled[j] = capacities[j]
@@ -57,7 +60,7 @@ struct DieHardestParallelCorpusCheckingTests {
                 }
             })
             #expect(Set(transitions.map { $0.target.state }) == expected)
-            #expect(transitions.allSatisfy { $0.action == (freeze ? .NextParallelFreeze : .NextParallel) })
+            #expect(transitions.allSatisfy { $0.action == (freeze ? .nextParallelFreeze : .nextParallel) })
         }
         #expect(graph.deadlockedStates.isEmpty)
         guard case .counterexample(let result) = try scenario.check(maximumStates: 100_000) else {
@@ -68,9 +71,14 @@ struct DieHardestParallelCorpusCheckingTests {
         #expect(result.violations == [.invariant(.NotSolved)])
         let final = try #require(result.trace.last).state.state
         #expect(final.c1.values.contains(2) && final.c2.values.contains(2))
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["NotSolved"])
         #expect(rendered.checksDeadlock)
+        let tla = rendered.tlaBundle.root.tla
+        for line in tla.split(separator: "\n") where line.hasPrefix("LOCAL __SwiftTLACandidateFails") {
+            let name = line.dropFirst("LOCAL ".count).prefix { $0 != "(" }
+            #expect(tla.ranges(of: "\(name)(").count > 1, "Unused failure guard \(name)")
+        }
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))
         #expect(DieHardestParallelModel.spec.sourceAlgorithms.isEmpty)

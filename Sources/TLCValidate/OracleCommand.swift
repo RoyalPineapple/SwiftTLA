@@ -11,7 +11,7 @@ private enum OracleCommandError: Error, CustomStringConvertible {
     var description: String {
         switch self {
         case .usage:
-            return "Usage: tlc-validate oracle run --case <id-or-all> --output <directory> --maximum-states <positive-integer> | oracle cache-key --case <id> --maximum-states <positive-integer>"
+            return "Usage: tlc-validate oracle export --case <id> --output <new-directory> | oracle run --case <id-or-all> --output <directory> --maximum-states <positive-integer> | oracle cache-key --case <id> --maximum-states <positive-integer>"
         case .unknownScenario(let id): return "unknown scenario: \(id)"
         case .invalidToolchain: return "invalid pinned TLC toolchain"
         case .outputExists(let path): return "output already exists: \(path)"
@@ -21,6 +21,25 @@ private enum OracleCommandError: Error, CustomStringConvertible {
 
 func runOracle(arguments: [String]) -> Never {
     do {
+        if arguments.first == "export-pluscal" {
+            try exportPlusCal(Array(arguments.dropFirst()))
+            exit(0)
+        }
+        if arguments.count == 5, arguments[0] == "export", arguments[1] == "--case", arguments[3] == "--output" {
+            let root = try RetainedFiles.projectRoot(URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
+            let manifest = try decode(FiniteGraphManifest.self, at: root.appendingPathComponent("Verification/FiniteGraph/cases.json"))
+            guard let declaration = manifest.cases.first(where: { $0.id == arguments[2] }) else {
+                throw OracleCommandError.unknownScenario(arguments[2])
+            }
+            let output = URL(fileURLWithPath: arguments[4], isDirectory: true)
+            guard !FileManager.default.fileExists(atPath: output.path) else { throw OracleCommandError.outputExists(output.path) }
+            let rendered = try declaration.renderModel()
+            try GeneratedTLCOracle.retainGeneratedInputs(rendered.tlaBundle, in: output)
+            for (index, check) in rendered.publicActionChecks.enumerated() {
+                try GeneratedTLCOracle.retainGeneratedInputs(check.bundle, in: output.appendingPathComponent("expect-\(index)-generated"))
+            }
+            exit(0)
+        }
         if arguments.count == 5, arguments[0] == "cache-key", arguments[1] == "--case",
            arguments[3] == "--maximum-states", let maximumStates = Int(arguments[4]),
            maximumStates > 0 {
@@ -78,10 +97,11 @@ func runOracle(arguments: [String]) -> Never {
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let timeout = TimeInterval(ProcessInfo.processInfo.environment["SWIFTTLA_ORACLE_TIMEOUT_SECONDS"] ?? "1800") ?? 0
         guard timeout.isFinite, timeout > 0 else { throw OracleCommandError.usage }
+        var batch = CorpusRenderBatch(root: root)
         var failures = 0
         for (id, scenario) in selected {
             do {
-                let outcome = try captureOracle(scenario: scenario, id: id, maximumStates: maximumStates,
+                let outcome = try GeneratedTLCOracle.capture(scenario: scenario, id: id, rendered: batch.render(scenario), maximumStates: maximumStates,
                                                 timeout: timeout, tools: tools, pin: pin,
                                                 to: output.appendingPathComponent(id))
                 let summary: String
@@ -95,7 +115,7 @@ func runOracle(arguments: [String]) -> Never {
                 print("oracle \(id): \(summary)")
             } catch {
                 failures += 1
-                fputs("oracle \(id): \(error)\n", stderr)
+                writeDiagnostic("oracle \(id): \(error)\n")
             }
         }
         for (id, scenario) in selectedAssumptions {
@@ -103,24 +123,16 @@ func runOracle(arguments: [String]) -> Never {
                 let report = try AssumptionValidationEvidence.oracle(
                     scenario: scenario, id: id, maximumStates: maximumStates,
                     timeout: timeout, tools: tools, pin: pin,
-                    to: output.appendingPathComponent(id))
+                    to: output.appendingPathComponent(id), batch: &batch)
                 print("oracle \(id): assumption \(report.verdict)")
             } catch {
                 failures += 1
-                fputs("oracle \(id): \(error)\n", stderr)
+                writeDiagnostic("oracle \(id): \(error)\n")
             }
         }
         exit(failures == 0 ? 0 : 2)
     } catch {
-        fputs("oracle: \(error)\n", stderr)
+        writeDiagnostic("oracle: \(error)\n")
         exit(2)
     }
-}
-
-private func captureOracle<Scenario: ModelValidationScenario>(
-    scenario: Scenario, id: String, maximumStates: Int, timeout: TimeInterval,
-    tools: ResolvedTLCToolchain, pin: TLCReferencePin, to output: URL
-) throws -> GeneratedTLCOracleReport {
-    try GeneratedTLCOracle.capture(scenario: scenario, id: id, maximumStates: maximumStates,
-                                   timeout: timeout, tools: tools, pin: pin, to: output)
 }

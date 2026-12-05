@@ -1,7 +1,9 @@
+import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct ScopedTemporalTests {
     @Test("all temporal handle kinds retain scope and their typed property identity")
@@ -12,7 +14,7 @@ struct ScopedTemporalTests {
         let graph = try scenario.explore(maximumStates: 20)
         #expect(Set(graph.temporalResults.keys) == [.Bounded, .Started, .Recurs, .Settles, .Responds])
         #expect(graph.temporalResults.values.allSatisfy { $0.status == .satisfied })
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
         #expect(rendered.tlaBundle.tla.contains("Recurs == (\\A _process \\in members: []<>(value = _process))"))
         #expect(rendered.tlaBundle.tla.contains("Settles == (\\A _process \\in members: <>[]visited[_process])"))
@@ -36,10 +38,9 @@ struct ScopedTemporalTests {
 
     @Test("unregistered, repeated, bare, and malformed temporal definitions fail compilation", arguments: 0..<5)
     func rejectsInvalidDefinition(variant: Int) throws {
-        let definition = ["", "claim(true)\nclaim(false)", "claim", "claim(true, false)", "claim(1)"][variant]
+        let definition = ["", "let claim = Eventually(true)\nclaim\nclaim", "let claim = Eventually()", "let claim = Eventually(true, false)", "let claim = Eventually(1)"][variant]
         let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         {
-            let claim = Eventually()
             \(definition)
             let check = Validation(label: "Check") {}.expect(claim, .satisfied)
             check
@@ -56,7 +57,7 @@ struct ScopedTemporalTests {
         let build = try buildExternalConsumer("InvalidModelProperty")
         #expect(build.status != 0)
         let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-        for line in [32, 33, 34, 35] {
+        for line in [28, 29, 30, 31] {
             #expect(errors.contains { $0.contains("InvalidModelProperty.swift:\(line):") },
                 "Missing temporal handle rejection: \(errors.joined(separator: "\n"))")
         }

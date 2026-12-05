@@ -1,7 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct SumsEvenSourceContractTests {
     @Test("the published million-value assumption has no state-machine graph")
     func checksFullPublishedDomain() throws {
@@ -13,7 +16,7 @@ struct SumsEvenSourceContractTests {
         let evaluation = try scenario.evaluateAssumptions()
         #expect(evaluation.satisfied)
         #expect(evaluation.evaluatedValues.isEmpty)
-        let rendered = try scenario.render()
+        let rendered = try compiledFixture(SumsEvenModel.self, in: "../../Ports/Sources/UpstreamPorts/sums_even/SumsEven.swift").render(validation: scenario.name)
         #expect(rendered.isAssumptionsOnly)
         #expect(!rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg == "CONSTANT MaxNat = 1000000\n")

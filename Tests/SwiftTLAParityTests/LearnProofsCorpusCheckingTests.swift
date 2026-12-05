@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct LearnProofsCorpusCheckingTests {
     @Test("MCFindHighest uses the pinned reference and the registered model-owned scenario")
     func resolvesConfiguredReference() throws {
@@ -37,12 +40,12 @@ struct LearnProofsCorpusCheckingTests {
             let successors = try machine.successors()
             #expect(successors.count == 1)
             let next = try #require(successors.first)
-            #expect(next.action == .Next)
+            #expect(next.action == .next)
             #expect(next.machine.state.x == step * 2)
-            _ = try machine.send(.Next)
+            try machine.send(.next)
             #expect(machine.state == next.machine.state)
         }
-        let rendered = try AddTwoModel.render()
+        let rendered = try compiledFixture(AddTwoModel.self, in: "../../Ports/Sources/UpstreamPorts/LearnProofs/AddTwo.swift").render()
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))
         #expect(!rendered.tlaBundle.tla.contains("pc"))
         #expect(rendered.checkNames == ["TypeOK", "Even"])
@@ -53,13 +56,13 @@ struct LearnProofsCorpusCheckingTests {
         let scenario = try #require(FindHighestModel.validationScenarios().first)
         let initial = try scenario.initialMachines()
         #expect(initial.count == 781)
-        #expect(initial.contains { $0.state.f.count == 4 })
+        #expect(initial.contains { $0.state.values.count == 4 })
         let graph = try scenario.explore(maximumStates: 10_000)
         #expect(graph.initialStates.count == 156)
         #expect(graph.transitions.count == 742)
         #expect(graph.safetyViolations.isEmpty)
-        #expect(graph.transitions.keys.allSatisfy { $0.state.f.count <= 3 })
-        let rendered = try scenario.render()
+        #expect(graph.transitions.keys.allSatisfy { $0.state.values.count <= 3 })
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["TypeOK", "InductiveInvariant", "DoneIndexValue", "Correctness"])
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("CONSTRAINT"))

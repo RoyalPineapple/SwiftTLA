@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import SwiftTLA
+import SwiftTLAMacros
 @testable import UpstreamParity
 
 struct SampledTraceReplayTests {
@@ -72,7 +73,7 @@ struct SampledTraceReplayTests {
     @Test("sampled TLC traces replay as bounded generated-machine paths")
     func replaysBoundedPath() throws {
         let initial = try TraceReplayCounter.initialMachines()
-        let actions = try TraceReplayCounter.render().actions
+        let actions = try compiledFixture(TraceReplayCounter.self, in: "DecisiveScenarioFixtures.swift").render().actions
         let data = try decisiveTraceData()
         let replay = try TLCTraceParser().replaySampledCounterexample(
             data, initialMachines: initial, renderedActions: actions,
@@ -90,6 +91,50 @@ struct SampledTraceReplayTests {
             try TLCTraceParser().replaySampledCounterexample(
                 Data(altered.utf8), initialMachines: initial, renderedActions: actions,
                 maximumDepth: 3, checkingDeadlock: false)
+        }
+    }
+}
+
+@TLAModel
+private struct RandomizedFunctionReplay {
+    enum Color: String, TLAValueType {
+        case white, black
+        static var defaultValue: Self { .white }
+    }
+
+    struct Token: Hashable, Sendable {
+        let pos: Int
+        let color: Color
+    }
+
+    enum Step: String, CaseIterable { case stay }
+
+    static var spec: TLASpec {
+        #spec("RandomizedFunctionReplay") { scope in
+            Extends(.randomization)
+            let samples = scope.sharedVar(initiallyIn: RandomSubset(upTo: 1,
+                from: Functions(from: IntRange(1, through: 2), to: SetExpr<Bool>.literal(false, true))))
+            let mapping = scope.sharedVar(initiallyIn: RandomSubset(upTo: 1,
+                from: Functions(from: SetExpr<Int>.literal(0, 2), to: SetExpr<Bool>.literal(false, true))))
+            let token = scope.sharedVar(initial: Token.expression(pos: 0, color: Color.white))
+            Do(Step.stay) {
+                Assign(samples, to: samples)
+                Assign(mapping, to: mapping)
+                Assign(token, to: token)
+            }
+        }
+    }
+}
+
+@TLAModel
+private struct RandomizedInitialReplay {
+    enum Step: String, CaseIterable { case stay }
+
+    static var spec: TLASpec {
+        #spec("RandomizedInitialReplay") { scope in
+            Extends(.randomization)
+            let x = scope.sharedVar(initiallyIn: RandomSubset(upTo: 1, from: SetExpr<Int>.literal(0, 1)))
+            Do(Step.stay) { Assign(x, to: x) }
         }
     }
 }

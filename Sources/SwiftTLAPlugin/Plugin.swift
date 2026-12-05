@@ -8,6 +8,8 @@ struct SwiftTLAPlugin: CompilerPlugin {
         FiniteEnumMacro.self,
         ValueEnumMacro.self,
         RecordValueMacro.self,
+        TupleValueMacro.self,
+        EffectsMacro.self,
         SpecExpressionMacro.self
     ]
 }

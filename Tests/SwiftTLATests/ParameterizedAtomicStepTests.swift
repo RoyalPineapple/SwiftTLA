@@ -1,7 +1,9 @@
+import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct ParameterizedAtomicStepTests {
     @Test("literal action domains retain empty-set types and discard duplicate set members", arguments: [
@@ -28,9 +30,9 @@ struct ParameterizedAtomicStepTests {
         var machine = try ParameterizedAtomicSteps.makeMachine(configuration: .init(members: [0, 1]))
         #expect(try !machine.isEnabled(.transfer(source: 1, destination: 0)))
         #expect(try !machine.isEnabled(.select(member: 2)))
-        _ = try machine.send(.select(member: 1))
+        try machine.send(.select(member: 1))
         #expect(machine.state.value == 1 && machine.state.copied == 1)
-        _ = try machine.send(.transfer(source: 1, destination: 0))
+        try machine.send(.transfer(source: 1, destination: 0))
         #expect(machine.state.value == 0 && machine.state.copied == 0)
     }
 
@@ -42,13 +44,13 @@ struct ParameterizedAtomicStepTests {
             let run = try NativeScenarioRun(scenario, maximumStates: 10)
             try run.validateExpectations()
             #expect(run.coverage.coversCompleteScenario)
-            let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 10), rendered: scenario.render())
+            let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 10), rendered: renderCorpusValidation(scenario))
             #expect(exhaustive.graph.graph.states.count == [1, 1, 2][index])
             #expect(exhaustive.graph.graph.edges.count == [0, 1, 6][index])
             #expect(exhaustive.checks.properties.values.allSatisfy { $0 == .satisfied })
             #expect(run.native.checks.properties.values.allSatisfy { $0 == (index == 0 ? .unavailable : .satisfied) })
             #expect(run.native.graph == (index == 0 ? nil : exhaustive.graph))
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.actions.count == [0, 2, 6][index])
             #expect(!rendered.tlaBundle.tla.contains("VARIABLES pc"))
             #expect(rendered.tlaBundle.tla.contains("select(member)"))
@@ -86,10 +88,10 @@ struct ParameterizedAtomicStepTests {
 
         var machine = try ThreeArgumentActionModel.makeMachine()
         #expect(try machine.isEnabled(.transfer(source: 2, destination: 20, amount: 200)))
-        _ = try machine.send(.transfer(source: 2, destination: 20, amount: 200))
+        try machine.send(.transfer(source: 2, destination: 20, amount: 200))
         #expect(machine.state.value == 222)
 
-        let rendered = try ThreeArgumentActionModel.render()
+        let rendered = try compiledFixture(ThreeArgumentActionModel.self, in: "ThreeArgumentActionFixtures.swift").render()
         #expect(rendered.tlaBundle.tla.contains("transfer(source, destination, amount) =="))
         #expect(rendered.actions.count == 8)
         #expect(rendered.actions.allSatisfy { $0.sourceName == "transfer" })

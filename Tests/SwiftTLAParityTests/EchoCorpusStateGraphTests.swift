@@ -1,12 +1,15 @@
+import PortTestScope
+@testable import UpstreamPorts
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct EchoCorpusStateGraphTests {
     @Test("Echo exports the connected-relation assumption with its generated machine")
     func connectedRelationExport() throws {
         let scenario = try #require(EchoModel.validationScenarios().first)
-        let exported = try EchoModel.render(configuration: scenario.configuration).plusCalBundle()
+        let exported = try compiledFixture(EchoModel.self, in: "../../Ports/Sources/UpstreamPorts/echo/Echo.swift").render(configuration: scenario.configuration).plusCalBundle()
         let assumptions = try #require(exported.root.tla.components(separatedBy: "(*--algorithm").first)
         #expect(assumptions.contains("RECURSIVE"))
         #expect(assumptions.contains("\\A from \\in Node : (\\A to \\in Node"))
@@ -20,7 +23,7 @@ struct EchoCorpusStateGraphTests {
     func configuredChecking() throws {
         let scenario = try #require(EchoModel.validationScenarios().first)
         #expect(scenario.name == "MCEcho")
-        #expect(scenario.configuration.Node == Set<EchoModel.NodeID>([.a, .b, .c]))
+        #expect(scenario.configuration.Node == [.a, .b, .c])
         #expect(scenario.configuration.initiator == .a)
         #expect(scenario.configuration.R.contains(.init(first: .a, second: .b)))
         #expect(!scenario.configuration.R.contains(.init(first: .a, second: .a)))
@@ -47,7 +50,7 @@ struct EchoCorpusStateGraphTests {
         ]
         let alternateRelation = try ReachabilityGraph(
             initialMachines: EchoModel.initialMachines(configuration: .init(
-                Node: scenario.configuration.Node, initiator: .a, R: chain)),
+                Node: scenario.configuration.Node, initiator: .a, R: .init(chain))),
             maximumStates: 1_000
         )
         #expect(alternateRelation.safetyViolations.isEmpty)
@@ -103,9 +106,9 @@ struct EchoCorpusStateGraphTests {
         let complete = scenario.configuration.R
         let selfLoop = complete.union([Pair<EchoModel.NodeID, EchoModel.NodeID>(first: .a, second: .a)])
         let asymmetric = complete.subtracting([Pair<EchoModel.NodeID, EchoModel.NodeID>(first: .b, second: .a)])
-        let disconnected: Set<Pair<EchoModel.NodeID, EchoModel.NodeID>> = [
+        let disconnected = type(of: complete).init([
             .init(first: .a, second: .b), .init(first: .b, second: .a)
-        ]
+        ])
         for relation in [selfLoop, asymmetric, disconnected] {
             let configuration = try EchoModel.Configuration(
                 Node: scenario.configuration.Node, initiator: .a, R: relation

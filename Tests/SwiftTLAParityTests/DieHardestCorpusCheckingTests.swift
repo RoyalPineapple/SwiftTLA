@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct DieHardestCorpusCheckingTests {
     @Test("Global freeze keeps the faster instance at its shortest solution while the slower finishes")
     func checksGlobalFreeze() throws {
@@ -18,7 +21,18 @@ struct DieHardestCorpusCheckingTests {
         #expect(states[2].c2.values.contains(2))
         #expect(states.dropFirst(2).allSatisfy { $0.c2 == states[2].c2 })
         #expect(try #require(states.last).c1.values.contains(2))
-        let rendered = try scenario.render()
+        var machine = try DieHardestGlobalFreezeModel.makeMachine(configuration: scenario.configuration)
+        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
+        var registerChanges = [[context.registers.firstFreeze, context.registers.secondFreeze]]
+        for step in result.trace.dropFirst() {
+            try context.advanceLevel()
+            let successors = try machine.successors(checking: &context)
+            machine = try #require(successors.first { $0.machine.snapshot == step.state }?.machine)
+            let pair = [context.registers.firstFreeze, context.registers.secondFreeze]
+            if registerChanges.last != pair { registerChanges.append(pair) }
+        }
+        #expect(registerChanges == [[999, 999], [999, 3], [7, 3]])
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.tla.contains("TLCGet(\"level\")"))
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))
     }
@@ -30,17 +44,23 @@ struct DieHardestCorpusCheckingTests {
             Issue.record("Expected global-freeze counterexample")
             return
         }
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         let initial = try DieHardestGlobalFreezeModel.initialMachines(configuration: scenario.configuration)
         func data(_ states: [DieHardestGlobalFreezeModel.State]) throws -> Data {
             let encoded: [[Any]] = states.enumerated().map { index, state in
-                [index + 1, ["c1": state.c1, "c2": state.c2, "s1": state.s1, "s2": state.s2] as [String: Any]]
+                [index + 1, [
+                    "c1": Dictionary(uniqueKeysWithValues: state.c1.map { ($0.key.formalString, $0.value) }),
+                    "c2": Dictionary(uniqueKeysWithValues: state.c2.map { ($0.key.formalString, $0.value) }),
+                    "s1": state.s1, "s2": state.s2
+                ] as [String: Any]]
             }
             let actions: [[Any]] = encoded.indices.dropFirst().map { index in
                 [encoded[index - 1], ["name": "NextParallelGlobalFreeze"], encoded[index]]
             }
-            return try JSONSerialization.data(withJSONObject: ["vars": ["c1", "c2", "s1", "s2"],
-                "counterexample": ["state": encoded, "action": actions]])
+            let document: [String: Any] = ["vars": ["c1", "c2", "s1", "s2"],
+                "counterexample": ["state": encoded, "action": actions]]
+            try #require(JSONSerialization.isValidJSONObject(document))
+            return try JSONSerialization.data(withJSONObject: document)
         }
         let states = result.trace.map { $0.state.state }
         let replay = try TLCTraceParser().replayCounterexample(data(states), initialMachines: initial,
@@ -113,7 +133,7 @@ struct DieHardestCorpusCheckingTests {
             stutteringJugs = next.machine
         }
         #expect(stutteringJugs.state.s1 == 100)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["NotSolved"])
         #expect(rendered.checksDeadlock)
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))

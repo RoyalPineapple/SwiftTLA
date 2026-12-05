@@ -1,9 +1,31 @@
+import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
 
 struct PositiveReachabilityTests {
+    @Test("one native report keeps the selected invariant and the path to each positive goal")
+    func reportSelectedGoals() throws {
+        let counter = try ConfiguredCounter.makeMachine(configuration: .init(limit: 2, stopAtLimit: true))
+        let report = try counter.checkReport(properties: [.Bounded, .AtLimit], checkDeadlock: false, maximumStates: 10)
+        guard case .reached(let path, false) = report.goals[.AtLimit] else {
+            Issue.record("Expected an interior witness for AtLimit")
+            return
+        }
+        #expect(path.map { $0.state.state.value } == [0, 1, 2])
+        #expect(report.description.contains("Bounded  HELD"))
+        #expect(report.description.contains("AtLimit  REACHED"))
+        #expect(throws: ExplorationError.invalidStateLimit(0)) {
+            try counter.checkReport(properties: [.AtLimit], checkDeadlock: false, maximumStates: 0)
+        }
+        for target in [0, 2, 3] {
+            let start = try ReachabilityCounter.makeMachine(configuration: .init(target: target, exploredThrough: 1))
+            let goal = try start.checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 10)
+            #expect(goal.description.contains([0: "at start", 2: "matched at constraint boundary", 3: "UNREACHABLE"][target]!))
+        }
+    }
+
     @Test("positive predicates and parameter bindings survive typed lowering")
     func retainsPositivePredicate() throws {
         let compilation = try ReachabilityCounter.spec.compile()
@@ -35,7 +57,7 @@ struct PositiveReachabilityTests {
                 configuration: .init(target: target, exploredThrough: 2))
             #expect(trace.first?.state == application.snapshot)
             for step in trace.dropFirst() {
-                _ = try application.send(#require(step.action))
+                try application.send(#require(step.action))
                 #expect(application.snapshot == step.state)
             }
             #expect(application.snapshot == state)
@@ -76,8 +98,8 @@ struct PositiveReachabilityTests {
 
     @Test("TLC export alone negates the predicate and retains positive check metadata")
     func negatesOnlyAtExport() throws {
-        let first = try ConfiguredCounter.render(configuration: .init(limit: 2, stopAtLimit: true))
-        let second = try ConfiguredCounter.render(configuration: .init(limit: 4, stopAtLimit: false))
+        let first = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 2, stopAtLimit: true))
+        let second = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 4, stopAtLimit: false))
         #expect(first.tlaBundle.tla == second.tlaBundle.tla)
         #expect(first.tlaBundle.tla.contains("AtLimit == ~("))
         #expect(first.tlaBundle.cfg.contains("INVARIANT AtLimit"))

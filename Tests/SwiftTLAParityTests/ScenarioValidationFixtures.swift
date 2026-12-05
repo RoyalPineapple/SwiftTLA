@@ -25,6 +25,7 @@ struct IncompleteCounterScenario: ModelValidationScenario {
     typealias Machine = ConfiguredCounter
     typealias Property = ConfiguredCounter.Property
     let original: ConfiguredCounter.ValidationScenario
+    var compilationIdentity: String { original.compilationIdentity }
     var name: String { original.name }
     var displayName: String { original.displayName }
     var checking: ModelChecks<Property> { original.checking }
@@ -32,7 +33,6 @@ struct IncompleteCounterScenario: ModelValidationScenario {
     var expectations: [Property: ValidationExpectation] { [:] }
     var deadlockExpectation: ValidationExpectation? { original.deadlockExpectation }
     func initialMachines() throws -> [Machine] { try original.initialMachines() }
-    func render() throws -> RenderedSpecification { try original.render() }
     var formalPropertyNames: [Property: String] { original.formalPropertyNames }
 }
 
@@ -48,6 +48,24 @@ struct RecordedOverflowModel {
             })
             algorithm
             let validation = Validation(label: "Overflow") {}
+            validation
+        }
+    }
+}
+
+@TLAModel
+struct InitialFailureWithSiblingModel {
+    enum Step: String, CaseIterable { case stay }
+
+    static var spec: TLASpec {
+        #spec("InitialFailureWithSiblingModel") {
+            let algorithm = Algorithm(label: "InitialFailureWithSiblingModel", scoped: { scope in
+                let divisor = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(0, 1))
+                let quotient = scope.sharedVar(initial: 1 / divisor)
+                Do(Step.stay) { Assign(quotient, to: quotient) }
+            })
+            algorithm
+            let validation = Validation(label: "Initial outcomes") {}
             validation
         }
     }

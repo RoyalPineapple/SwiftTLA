@@ -2,115 +2,136 @@ import AVPipeline
 import Bluetooth
 import CoreBluetooth
 import Foundation
+import SwiftTLANativeCompiler
 import XCTest
 
 final class GeneratedAppleModelTests: XCTestCase {
-    private struct RecordingFailure: Error {}
-
-    func testBoundInvariantsRemainSelectedForExport() throws {
-        XCTAssertEqual(try BluetoothModel.render().checkNames, Set(["knownCentralPhase"]))
-        XCTAssertEqual(try PeripheralModel.render().checkNames, Set(["knownPeripheralPhase"]))
-        XCTAssertEqual(try CameraWorkflow.render().checkNames, Set(["validPhase"]))
+    func testWorkflowsExportTheirUserGoals() throws {
+        let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources/Bluetooth")
+        for (name, goal) in [("BluetoothModel", "canScan"), ("PeripheralModel", "canBrowseServices")] {
+            let model = try CompiledModel(contentsOf: directory.appendingPathComponent(name + ".swift"), declarationNamed: name)
+            XCTAssertEqual(try model.render().checkNames, [goal])
+        }
     }
 
+    func testCommandLineWalkthroughRunsWithoutOpeningBluetooth() throws {
+        let products = Bundle(for: Self.self).bundleURL.deletingLastPathComponent()
+        let client = Process()
+        client.executableURL = products.appendingPathComponent("bluetooth-cli")
+        client.arguments = ["--exercise"]
+        let output = Pipe()
+        client.standardOutput = output
+        try client.run()
+        let transcript = try XCTUnwrap(try output.fileHandleForReading.readToEnd())
+        client.waitUntilExit()
+        XCTAssertEqual(client.terminationStatus, 0)
+        let lines = String(decoding: transcript, as: UTF8.self).split(whereSeparator: \.isNewline)
+        XCTAssertEqual(lines, [
+            "poweredOn → poweredOn", "startScan → scanning · requested startScanning",
+            "stopScan → poweredOn · requested stopScanning", "connect → connecting · requested openConnection",
+            "connected → connected", "beginDiscovery → discovering · requested discoverServices",
+            "finishDiscovery → ready", "disconnect → disconnected"
+        ])
+    }
+
+    @MainActor
     func testBluetoothGeneratedLifecycleExposesScanActions() async throws {
-        var machine = try BluetoothModel.makeMachine()
-        _ = try machine.send(.poweredOn)
-        XCTAssertTrue(try machine.isEnabled(.startScan))
-        XCTAssertFalse(try machine.isEnabled(.stopScan))
+        var requests: [ScanEffect] = []
+        let session = try BluetoothModel.makeMachine().connect { _ in
+            { requests.append($0) }
+        }
+        try session.send(.unauthorized)
+        try session.send(.poweredOn)
+        XCTAssertTrue(try session.machine.isEnabled(.startScan))
+        XCTAssertFalse(try session.machine.isEnabled(.stopScan))
 
-        _ = try machine.send(.startScan)
-        let scanning = machine.state
+        try session.send(.startScan)
+        XCTAssertEqual(requests, [.startScanning])
+        let scanning = session.machine.state
         XCTAssertEqual(scanning.phase, .scanning)
-        XCTAssertFalse(try machine.isEnabled(.startScan))
-        XCTAssertTrue(try machine.isEnabled(.stopScan))
+        XCTAssertFalse(try session.machine.isEnabled(.startScan))
+        XCTAssertTrue(try session.machine.isEnabled(.stopScan))
 
-        _ = try machine.send(.stopScan)
-        let poweredOn = machine.state
+        try session.send(.stopScan)
+        XCTAssertEqual(requests, [.startScanning, .stopScanning])
+        let poweredOn = session.machine.state
         XCTAssertEqual(poweredOn.phase, .poweredOn)
     }
 
     func testBluetoothManagerStatesMapToTypedActions() {
         XCTAssertEqual(BluetoothModel.Action(managerState: .poweredOn), .poweredOn)
         XCTAssertEqual(BluetoothModel.Action(managerState: .poweredOff), .poweredOff)
-        XCTAssertNil(BluetoothModel.Action(managerState: .unknown))
+        XCTAssertEqual(BluetoothModel.Action(managerState: .unknown), .unknown)
+    }
+
+    @MainActor
+    func testUnsolicitedDisconnectEntersThroughTheLiveEventSender() async throws {
+        final class Radio: PeripheralEffects {
+            var commands: [String] = []
+            func openConnection() { commands.append("openConnection") }
+            func closeConnection() { commands.append("closeConnection") }
+            func discoverServices() { commands.append("discoverServices") }
+        }
+        let radio = Radio()
+        var event: (@Sendable (PeripheralModel.Action) async throws -> Void)?
+        let session = try PeripheralModel.makeMachine().connect { send in
+            event = send
+            return radio
+        }
+        let receive = try XCTUnwrap(event)
+        try session.send(.connect)
+        try await receive(.connected)
+        try await receive(.disconnect)
+        XCTAssertEqual(session.machine.state.phase, .disconnected)
+        XCTAssertEqual(try session.machine.describeEffects(arrivingAt: session.machine.snapshot), [])
+        XCTAssertEqual(radio.commands, ["openConnection"])
     }
 
     func testPeripheralGeneratedLifecycle() async throws {
         var machine = try PeripheralModel.makeMachine()
-        _ = try machine.send(.connected)
-        _ = try machine.send(.beginDiscovery)
-        _ = try machine.send(.finishDiscovery)
+        try machine.send(.connect)
+        try machine.send(.connected)
+        try machine.send(.beginDiscovery)
+        try machine.send(.finishDiscovery)
         let ready = machine.state
         XCTAssertEqual(ready.phase, .ready)
-        _ = try machine.send(.disconnect)
+        try machine.send(.disconnect)
         let disconnected = machine.state
         XCTAssertEqual(disconnected.phase, .disconnected)
 
         var failedDiscovery = try PeripheralModel.makeMachine()
-        _ = try failedDiscovery.send(.connected)
-        _ = try failedDiscovery.send(.beginDiscovery)
-        _ = try failedDiscovery.send(.discoveryFailed)
+        try failedDiscovery.send(.connect)
+        try failedDiscovery.send(.connected)
+        try failedDiscovery.send(.beginDiscovery)
+        try failedDiscovery.send(.discoveryFailed)
         XCTAssertEqual(failedDiscovery.state.phase, .connected)
+        try failedDiscovery.send(.beginDiscovery)
+        try failedDiscovery.send(.cancelConnection)
+        XCTAssertThrowsError(try failedDiscovery.send(.finishDiscovery))
+        try failedDiscovery.send(.disconnect)
+        XCTAssertTrue(try failedDiscovery.isEnabled(.connect))
     }
 
-    func testRecordingCallbacksClassifyCompletionFailureAndCancellation() throws {
-        let id = try XCTUnwrap(UUID(uuidString: "4A9661D8-49EF-4ACF-A33D-506E42512407"))
-
-        var completed = RecordingCallbackCorrelation()
-        XCTAssertEqual(completed.begin(id: id), id)
-        XCTAssertEqual(completed.consumeCallback(for: id, error: nil), .recordingSucceeded)
-
-        var failed = RecordingCallbackCorrelation()
-        XCTAssertEqual(failed.begin(id: id), id)
-        XCTAssertEqual(failed.consumeCallback(for: id, error: RecordingFailure()), .recordingFailed)
-
-        var cancelled = RecordingCallbackCorrelation()
-        XCTAssertEqual(cancelled.begin(id: id), id)
-        XCTAssertTrue(cancelled.requestCancellation(for: id))
-        XCTAssertEqual(cancelled.consumeCallback(for: id, error: nil), .recordingCancelled)
+    func testSaveFailureAndLateCallbackCannotSaveAnotherRecording() throws {
+        var camera = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        try camera.send(.start)
+        try camera.send(.ready)
+        try camera.send(.record)
+        try camera.send(.writerFinished(attempt: 1))
+        try camera.send(.saveFailed(attempt: 1))
+        XCTAssertEqual(camera.state.lastSavedAttempt, 0)
+        XCTAssertEqual(camera.state.lastFailedAttempt, 1)
+        try camera.send(.record)
+        let before = camera.snapshot
+        XCTAssertThrowsError(try camera.send(.writerFinished(attempt: 1)))
+        XCTAssertEqual(camera.snapshot, before)
+        XCTAssertEqual(camera.state.phase, .recording)
+        XCTAssertEqual(camera.state.currentAttempt, 2)
+        try camera.send(.cancelRecording)
+        try camera.send(.writerFinished(attempt: 2))
+        try camera.send(.discardFailed(attempt: 2))
+        XCTAssertEqual(camera.state.lastFailedAttempt, 2)
+        XCTAssertEqual(camera.state.lastSavedAttempt, 0)
+        XCTAssertEqual(camera.state.phase, .live)
     }
-
-    func testRecordingCallbacksIgnoreDuplicateCallbacks() throws {
-        let id = try XCTUnwrap(UUID(uuidString: "4A9661D8-49EF-4ACF-A33D-506E42512407"))
-        var callbacks = RecordingCallbackCorrelation()
-
-        XCTAssertEqual(callbacks.begin(id: id), id)
-        XCTAssertEqual(callbacks.consumeCallback(for: id, error: nil), .recordingSucceeded)
-        XCTAssertNil(callbacks.consumeCallback(for: id, error: RecordingFailure()))
-    }
-
-    func testLateAndDuplicateCallbacksPreserveTheCurrentGeneratedState() throws {
-        let firstID = try XCTUnwrap(UUID(uuidString: "4A9661D8-49EF-4ACF-A33D-506E42512407"))
-        let secondID = try XCTUnwrap(UUID(uuidString: "D4E4A2B5-C85B-49BD-B8D7-6B28E959CD42"))
-        var correlation = RecordingCallbackCorrelation()
-        var machine = try CameraWorkflow.makeMachine()
-
-        _ = try machine.send(.ready)
-
-        XCTAssertEqual(correlation.begin(id: firstID), firstID)
-        _ = try machine.send(.record)
-        _ = try machine.send(.stopRecording)
-        let completedAction = try XCTUnwrap(correlation.consumeCallback(for: firstID, error: nil))
-        _ = try machine.send(completedAction)
-        XCTAssertEqual(machine.state.phase, .live)
-
-        XCTAssertEqual(correlation.begin(id: secondID), secondID)
-        _ = try machine.send(.record)
-        let stateBeforeLateCallback = machine.state
-        XCTAssertEqual(correlation.pendingAttemptID, secondID)
-        XCTAssertNil(correlation.consumeCallback(for: firstID, error: nil))
-        XCTAssertEqual(correlation.pendingAttemptID, secondID)
-        XCTAssertEqual(machine.state, stateBeforeLateCallback)
-
-        let submittedAction = try XCTUnwrap(correlation.consumeCallback(for: secondID, error: RecordingFailure()))
-        let secondTransition = try machine.send(submittedAction)
-        XCTAssertEqual(secondTransition.before.phase, .recording)
-        XCTAssertEqual(secondTransition.after.phase, .live)
-
-        let stateBeforeDuplicateCallback = machine.state
-        XCTAssertNil(correlation.consumeCallback(for: secondID, error: nil))
-        XCTAssertEqual(machine.state, stateBeforeDuplicateCallback)
-    }
-
 }

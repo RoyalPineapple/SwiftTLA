@@ -69,19 +69,32 @@ private struct RecordUnionFieldModel {
 
     struct Payload: Hashable, Sendable {
         let type: String
-        let src: Int
+        let src: OneOf<Token, Int>
     }
 
-    private enum Step: String, CaseIterable { case consume }
+    private enum Step: String, CaseIterable { case consume, inspect, hasTokenFields, hasPayloadFields }
 
     static var spec: TLASpec {
         #spec("RecordUnionField") { scope in
             let message = scope.sharedVar(initial: OneOf<Token, Payload>.first(
                 Token.expression(type: "tok", q: 1)))
+            let queue = scope.sharedVar(initial: [Pair<Int, OneOf<Token, Int>>]())
+            Do(Step.hasTokenFields) {
+                When(message.recordFields == Set<String>(["q", "type", "q"]))
+            }
+            Do(Step.hasPayloadFields) {
+                When(Set<String>(["src", "type"]) == message.recordFields)
+            }
             Do(Step.consume) {
                 When(message.recordFields.contains("q"))
+                let token = message.assuming(Token.self)
+                queue.append(Pair<Int, OneOf<Token, Int>>.literal(1, OneOf<Token, Int>.first(token)))
                 Assign(message, to: OneOf<Token, Payload>.second(
-                    Payload.expression(type: "pl", src: 2)))
+                    Payload.expression(type: "pl", src: OneOf<Token, Int>.first(Token.expression(type: "original", q: 2)))))
+            }
+            Do(Step.inspect) {
+                When(message.recordFields.contains("src"))
+                When(message.assuming(Payload.self).src.assuming(Token.self).q == 2)
             }
         }
     }
@@ -115,8 +128,16 @@ struct FormalUnionTests {
     func recordUnionFieldGuard() throws {
         var machine = try RecordUnionFieldModel.makeMachine()
         #expect(try machine.isEnabled(.consume))
-        _ = try machine.send(.consume)
-        #expect(machine.state.message == .second(.init(type: "pl", src: 2)))
+        #expect(try machine.isEnabled(.hasTokenFields))
+        #expect(try !machine.isEnabled(.hasPayloadFields))
+        try machine.send(.consume)
+        let queue = try #require(TLAStateProjection.Token(validating: "queue"))
+        let snapshot = try machine.formalProjection(of: machine.snapshot)
+        #expect(snapshot.value(for: queue) == .tuple([.tuple([.int(1), .record(["type": .string("tok"), "q": .int(1)])])]))
+        #expect(try !machine.isEnabled(.hasTokenFields))
+        #expect(try machine.isEnabled(.hasPayloadFields))
+        #expect(machine.state.message == .second(.init(type: "pl", src: .first(.init(type: "original", q: 2)))))
+        #expect(try machine.isEnabled(.inspect))
         #expect(try !machine.isEnabled(.consume))
     }
 }

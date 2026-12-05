@@ -1,7 +1,9 @@
+import PortTestScope
 import Testing
 @testable import SwiftTLA
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct RefinementScenarioTests {
     @Test("refinement scenarios preserve all checks and retain expected failure traces")
     func checksRefinementScenarios() throws {
@@ -15,7 +17,7 @@ struct RefinementScenarioTests {
             #expect(scenario.expectations[.bounded] == .satisfied)
             #expect(scenario.deadlockExpectation == .violated)
             let graph = try scenario.explore(maximumStates: 4)
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             let run = try NativeModelRun(graph, rendered: rendered)
             #expect(rendered.refinementNames == ["UnitSteps"])
             #expect(rendered.invariantNames == ["bounded"])

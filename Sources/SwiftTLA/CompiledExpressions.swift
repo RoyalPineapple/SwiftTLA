@@ -264,6 +264,7 @@ extension CompiledExpression {
                 visit(binding.value, scope: binding.scope)
             case .enabledAction(let action):
                 enabledActions.insert(action)
+                for argument in expression.children { visit(argument, scope: scope) }
             case .stateVariable(let variable):
                 variables.insert(variable)
             case .operatorReference(let id):
@@ -344,7 +345,7 @@ package indirect enum CompiledActionExpr: Sendable {
         switch self {
         case .assign(let id, let value): return .assign(id, try transform(value))
         case .unchanged(let id): return .unchanged(id)
-        case .guard_(let predicate): return .guard_(try transform(predicate))
+        case .guard_(let predicate): return .guard_(try transform(predicate).recordingArm(predicate.authoredArmOffset))
         case .existsAction(let id, let domain, let body):
             return .existsAction(id, try transform(domain), try body.map(transform))
         case .define(let id, let value, let body):
@@ -358,6 +359,42 @@ package indirect enum CompiledActionExpr: Sendable {
 }
 
 extension CompiledActionExpr {
+    var hasOnlyTotalFrameOperations: Bool {
+        var pending = [self]
+        while let node = pending.popLast() {
+            switch node {
+            case .and(let left, let right):
+                pending.append(right)
+                pending.append(left)
+            case .unchanged: break
+            case .guard_(let test) where test.children.isEmpty && test.booleanConstant != nil: break
+            case .assign(_, let rhs) where rhs.children.isEmpty:
+                switch rhs.operation {
+                case .value, .stateVariable, .controlLocation: break
+                default: return false
+                }
+            default: return false
+            }
+        }
+        return true
+    }
+
+    /// The update visitor for one fully bound action calls its continuation zero or one times.
+    package var emitsAtMostOneCandidate: Bool {
+        var pending = [self]
+        while let node = pending.popLast() {
+            switch node {
+            case .assign, .unchanged, .guard_: break
+            case .define(_, _, let body): pending.append(body)
+            case .and(let left, let right), .ifElse(_, let left, let right):
+                pending.append(right)
+                pending.append(left)
+            case .existsAction, .or: return false
+            }
+        }
+        return true
+    }
+
     func verifyBranchwiseContinuation(at path: String) throws {
         var pending: [(CompiledActionExpr, Bool)] = [(self, false)]
         while let (node, withinConjunctionLeft) = pending.popLast() {
@@ -397,6 +434,8 @@ package struct CompiledAction: Sendable {
     package let id: ActionID
     package let bindings: [CompiledActionBinding]
     package let body: CompiledActionExpr
+
+    package var guardOutlining: GuardOutlining?
 
     package func map(
         _ transform: (CompiledExpression) throws -> CompiledExpression
@@ -505,17 +544,21 @@ package struct CompiledFairnessCondition: Sendable {
     package let scope: Scope
     package let isStrong: Bool
     package let projection: CompiledExpression?
+    package let preserved: CompiledExpression?
     package let enabledActions: Set<ActionID>
 
-    package init(scope: Scope, isStrong: Bool, projection: CompiledExpression? = nil, enabledActions: Set<ActionID> = []) {
+    package init(scope: Scope, isStrong: Bool, projection: CompiledExpression? = nil,
+                 preserved: CompiledExpression? = nil, enabledActions: Set<ActionID> = []) {
         self.scope = scope
         self.isStrong = isStrong
         self.projection = projection
+        self.preserved = preserved
         self.enabledActions = enabledActions
     }
 
     package func map(_ transform: (CompiledExpression) throws -> CompiledExpression) rethrows -> Self {
-        try .init(scope: scope, isStrong: isStrong, projection: projection.map(transform), enabledActions: enabledActions)
+        try .init(scope: scope, isStrong: isStrong, projection: projection.map(transform),
+                  preserved: preserved.map(transform), enabledActions: enabledActions)
     }
 }
 
@@ -618,7 +661,7 @@ package struct CompiledOperators: Sendable {
 }
 
 package struct CompiledSemantics: Sendable {
-    package let behavior: CompiledBehavior
+    package var behavior: CompiledBehavior
     package var operators: CompiledOperators
     let formalModuleReplacements: [CompiledFormalModuleReplacement]
     let moduleInstances: [CompiledModuleInstance]

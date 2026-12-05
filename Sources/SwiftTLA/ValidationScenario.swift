@@ -11,36 +11,12 @@ public struct PropertyReference: Hashable, Sendable {
     }
 }
 
-public protocol ModelProperty: Sendable {
+public protocol ModelProperty: ValidationCheck {
     var reference: PropertyReference { get }
 }
 
-public struct InvariantHandle: ModelProperty {
-    public let reference: PropertyReference
-
-    package init(name: String, label: String? = nil) { reference = .init(name: name, displayLabel: label) }
-
-    public func callAsFunction(@InvariantBuilder _ body: () -> StateExpr) -> InvDecl {
-        .init(reference: reference, body: body())
-    }
-}
-
-public func Invariant(label: String? = nil, _name: String = "") -> InvariantHandle {
-    .init(name: _name, label: label)
-}
-
-public struct ReachableHandle: ModelProperty {
-    public let reference: PropertyReference
-
-    package init(name: String, label: String? = nil) { reference = .init(name: name, displayLabel: label) }
-
-    public func callAsFunction(@InvariantBuilder _ body: () -> StateExpr) -> ReachableDecl {
-        .init(reference: reference, body: body())
-    }
-}
-
-public func Reachable(label: String? = nil, _name: String = "") -> ReachableHandle {
-    .init(name: _name, label: label)
+extension ModelProperty {
+    public var validationCheckReference: ValidationCheckReference { .property(reference) }
 }
 
 public enum ValidationExpectation: String, Sendable, Codable {
@@ -109,28 +85,60 @@ public protocol ModelValidationScenario: Sendable {
     func initialMachines() throws -> [Machine]
     func initialOutcomes() throws -> InitialEvaluationOutcomes<Machine>
     func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
-    func render() throws -> RenderedSpecification
     var formalPropertyNames: [Property: String] { get }
     var usesView: Bool { get }
+    var selectedFairnessProfileName: String? { get }
+    var compilationIdentity: String { get }
+    func formalInteractions() throws -> [FormalPublicActionContract]
+    func checkPublicActions() throws -> [PublicActionResult]
+    /// Custom implementations must forward the supplied fairness scopes to native traversal.
     func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property>
     func runValidation(initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property>
+    func captureValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
+        stopOnViolation: Bool, stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property>
     func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
         atLevel level: Int) throws -> TLAStateProjection
     func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> Bool?
 }
 
+/// One call to TLC PrintT or Print, in evaluation order.
+public enum AssumptionPrint<Value: Sendable>: Sendable {
+    case value(Value)
+    case returning(Value, Value)
+}
+
+extension AssumptionPrint: Equatable where Value: Equatable {}
+
 /// The product result for a configured module with no state machine.
 public struct AssumptionEvaluation: Sendable {
     public let satisfied: Bool
-    public let evaluatedValues: [TLAValue]
+    public let prints: [AssumptionPrint<TLAValue>]
+
+    public var evaluatedValues: [TLAValue] {
+        prints.flatMap { event in
+            switch event {
+            case .value(let value): [value]
+            case .returning(let value, let result): [value, result]
+            }
+        }
+    }
 
     public init(satisfied: Bool, evaluatedValues: [TLAValue]) {
         self.satisfied = satisfied
-        self.evaluatedValues = evaluatedValues
+        self.prints = evaluatedValues.map(AssumptionPrint.value)
+    }
+
+    public init(satisfied: Bool, prints: [AssumptionPrint<TLAValue>]) {
+        self.satisfied = satisfied
+        self.prints = prints
     }
 }
 
@@ -139,16 +147,18 @@ public protocol AssumptionValidationScenario: Sendable {
     var name: String { get }
     var displayName: String { get }
     func evaluateAssumptions() throws -> AssumptionEvaluation
-    func render() throws -> RenderedSpecification
 }
 
 extension ModelValidationScenario {
     public func initialOutcomes() throws -> InitialEvaluationOutcomes<Machine> {
-        try .init(states: initialMachines(), firstFailure: nil)
+        try .init(states: initialMachines(), failures: [])
     }
 
     public var checkingMode: ValidationCheckingMode { .exhaustive }
     public var usesView: Bool { false }
+    public var selectedFairnessProfileName: String? { nil }
+    public func formalInteractions() throws -> [FormalPublicActionContract] { [] }
+    public func checkPublicActions() throws -> [PublicActionResult] { [] }
     public var postconditionName: String? { nil }
     public var postconditionExpectation: ValidationExpectation? { nil }
 
@@ -156,32 +166,66 @@ extension ModelValidationScenario {
 
     public func runValidation(maximumStates: Int, checking: ModelChecks<Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
         emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
         try runValidation(initialOutcomes: initialOutcomes(), maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
-            stopOnReachability: stopOnReachability, emit: emit)
+            stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
     }
 
     public func runValidation(initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
         emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
         if initialOutcomes.firstFailure == nil {
             return try runValidation(initialMachines: initialOutcomes.states, maximumStates: maximumStates,
                 checking: checking, stopOnViolation: stopOnViolation,
-                stopOnReachability: stopOnReachability, emit: emit)
+                stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
         }
         guard !usesView else { throw ExplorationError.viewRequiresStreamingValidation }
         return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
-            stopOnReachability: stopOnReachability, emit: emit)
+            stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
     }
 
     public func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
         emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
         try MachineValidator.run(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
-            stopOnReachability: stopOnReachability, emit: emit)
+            stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
+    }
+
+    /// Custom scenarios may implement only the event stream. Keep their traversal and recover
+    /// the discovery level at this boundary. Generated captures get the level from the checker.
+    public func captureValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
+        stopOnViolation: Bool, stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
+        var levels: [Int] = []
+        func level(after predecessor: Int?) throws -> Int {
+            guard let predecessor else { return 1 }
+            guard levels.indices.contains(predecessor) else { throw ExplorationError.configurationMismatch }
+            let (level, overflow) = levels[predecessor].addingReportingOverflow(1)
+            guard !overflow else { throw ExplorationError.levelOverflow }
+            return level
+        }
+        return try runValidation(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
+            stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness) { event in
+            let observedLevel: Int?
+            switch event {
+            case .state(let id, _, let initial, let predecessor, _):
+                guard id == levels.count, initial == (predecessor == nil) else { throw ExplorationError.configurationMismatch }
+                let discovered = try level(after: predecessor)
+                levels.append(discovered)
+                observedLevel = discovered
+            case .invariantFailure(_, _, let predecessor, _), .reachability(_, _, let predecessor, _):
+                observedLevel = try level(after: predecessor)
+            default: observedLevel = nil
+            }
+            try observe(.init(event: event, checkingLevel: observedLevel, identity: nil))
+        }
     }
 
     public func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
@@ -193,12 +237,29 @@ extension ModelValidationScenario {
         try machine.fairnessConditions()
     }
 
-    public func check(maximumStates: Int) throws -> NativeCheckResult<Machine> {
+    private func nativeCheckInputs() throws -> ([Machine], [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?) {
         guard !usesView else { throw ExplorationError.viewRequiresStreamingValidation }
         let initial = try initialMachines()
         let fairness = behavior == .specification ? try initial.first.map { try fairnessConditions(on: $0) } : nil
+        return (initial, fairness)
+    }
+
+    public func check(maximumStates: Int) throws -> NativeCheckResult<Machine> {
+        guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
+        let (initial, fairness) = try nativeCheckInputs()
+        if let failure = try checkPublicActions().first(where: { $0.verdict != .passed }) {
+            throw PublicActionCheckFailure(result: failure)
+        }
         return try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
                                     checking: checking, behavior: behavior, fairness: fairness)
+    }
+
+    public func checkReport(maximumStates: Int) throws -> NativeCheckReport<Machine> {
+        guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
+        let (initial, fairness) = try nativeCheckInputs()
+        return try NativeCheckReport(initial: initial, checking: checking, maximumStates: maximumStates,
+                                     behavior: behavior, fairness: fairness, scenario: displayName, profile: selectedFairnessProfileName,
+                                     publicActions: checkPublicActions())
     }
 
     public func explore(maximumStates: Int) throws -> ReachabilityGraph<Machine> {
@@ -254,6 +315,12 @@ public func Bind<Value: TLAValueType>(
     .init(parameter: parameter.reference, value: value.stateExpr)
 }
 
+public func Bind<Element: TLAValueType>(
+    _ parameter: ModelParameter<Set<Element>>, to value: Set<Element>
+) -> ValidationBinding {
+    .init(parameter: parameter.reference, value: value.stateExpr)
+}
+
 @resultBuilder
 public enum ValidationBuilder {
     public static func buildBlock(_ bindings: ValidationBinding...) -> [ValidationBinding] { bindings }
@@ -265,6 +332,7 @@ public struct ValidationDeclaration: SpecComponent {
     package let bindings: [ValidationBinding]
     package var expectations: [(property: PropertyReference, expected: ValidationExpectation)] = []
     package var deadlockExpectations: [ValidationExpectation] = []
+    package var publicActionSelections: [PropertyReference] = []
     package var propertySelections: [[PropertyReference]] = []
     package var deadlockSelections: [Bool] = []
     package var behaviorSelections: [ModelBehavior] = []
@@ -292,9 +360,16 @@ public struct ValidationDeclaration: SpecComponent {
         return copy
     }
 
-    public func checking(only properties: [any ModelProperty]) -> Self {
+    public func checking(only properties: [any ValidationCheck]) -> Self {
         var copy = self
-        copy.propertySelections.append(properties.map(\.reference))
+        var selected: [PropertyReference] = []
+        for check in properties {
+            switch check.validationCheckReference {
+            case .property(let reference): selected.append(reference)
+            case .publicAction(let reference): copy.publicActionSelections.append(reference)
+            }
+        }
+        copy.propertySelections.append(selected)
         return copy
     }
 
@@ -348,7 +423,8 @@ public struct ValidationDeclaration: SpecComponent {
     }
 }
 
-package func Validation(_ name: String, label: String? = nil,
+/// Declares a validation scenario with an explicit identity in a specification builder.
+public func Validation(_ name: String, label: String? = nil,
                        @ValidationBuilder _ bindings: () -> [ValidationBinding]) -> ValidationDeclaration {
     .init(name: name, displayLabel: label, bindings: bindings())
 }

@@ -72,7 +72,7 @@ struct SequenceEditBoundsMachine {
     static var spec: TLASpec {
         #spec("SequenceEditBoundsMachine") { scope in
             let row = scope.sharedVar(initial: Array<Int>([4, 5]))
-            let position = scope.sharedVar(in: 2...3)
+            let position = scope.sharedVar(initiallyIn: 2...3)
             Do(Step.remove) { Assign(row, to: row.removing(at: position)) }
             Do(Step.prefix) { Assign(row, to: row.prefix(length: position)) }
         }
@@ -90,6 +90,30 @@ struct EmptySequenceReadMachine {
             let tail = scope.sharedVar(initial: [Int]())
             Do(Step.readHead) { Assign(head, to: sequence.head()) }
             Do(Step.readTail) { Assign(tail, to: sequence.tail()) }
+        }
+    }
+}
+
+@TLAModel
+struct ArrayPredicateSearchMachine {
+    enum Step: String, CaseIterable { case search, filter, map }
+
+    static var spec: TLASpec {
+        #spec("ArrayPredicateSearchMachine") { scope in
+            let input = scope.parameter(as: [Int].self, in: Sequences(of: IntRange(-1, through: 3)))
+            let values = scope.sharedVar(initial: input)
+            let found = scope.sharedVar(initial: false)
+            let kept = scope.sharedVar(initial: [Int]())
+            let matches = scope.sharedVar(initial: [Bool]())
+            Do(Step.filter) {
+                kept.set(values.filter { divisor in 1 % divisor == 0 })
+            }
+            Do(Step.map) {
+                matches.set(values.filter { $0 != 2 }.map { 1 % $0 == 0 })
+            }
+            Do(Step.search) {
+                found.set(values.contains(where: { 1 % $0 == 0 }))
+            }
         }
     }
 }

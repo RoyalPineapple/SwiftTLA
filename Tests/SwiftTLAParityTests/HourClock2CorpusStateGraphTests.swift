@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct HourClock2CorpusStateGraphTests {
     @Test("HourClock2 modulo steps retain every initial state and replay through application dispatch")
     func replaysCompleteGraph() throws {
@@ -17,10 +20,10 @@ struct HourClock2CorpusStateGraphTests {
         for machine in initial {
             let edges = try #require(graph.transitions[machine.snapshot])
             let edge = try #require(edges.first)
-            #expect(edge.action == .HCnxt2)
+            #expect(edge.action == .tick)
             #expect(edge.target.state.hr == machine.state.hr % 12 + 1)
             var dispatched = machine
-            _ = try dispatched.send(edge.action)
+            try dispatched.send(edge.action)
             #expect(dispatched.snapshot == edge.target)
         }
         #expect(throws: ExplorationError.stateLimitExceeded(11)) {
@@ -28,7 +31,7 @@ struct HourClock2CorpusStateGraphTests {
         }
         let run = try NativeScenarioRun(scenario, maximumStates: 12)
         try run.validateExpectations()
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.tla.contains("VARIABLES hr\n"))
         #expect(rendered.invariantNames == ["HCini"])
         #expect(rendered.checksDeadlock)

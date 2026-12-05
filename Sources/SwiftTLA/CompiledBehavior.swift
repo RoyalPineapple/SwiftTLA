@@ -6,19 +6,33 @@ package struct CompiledBehavior: Sendable {
     package let validationScenarios: [CompiledValidationScenario]
     package let initializations: [(variable: VariableID, initialization: CompiledVariableInitialization)]
     package let initialInvariant: PropertyID?
-    package let actions: [CompiledAction]
+    package private(set) var actions: [CompiledAction]
     /// Indices into actions, with ENABLED dependencies before their users.
     package let enabledActionIndices: [Int]
     /// Transitive ENABLED dependencies, excluding the action itself.
     package let enabledActionDependencies: [ActionID: Set<ActionID>]
-    package let invariants: [CompiledStatePredicate]
-    package let reachabilityProperties: [CompiledStatePredicate]
-    package let temporalProperties: [CompiledTemporal<CompiledStateQuery>]
+    package private(set) var invariants: [CompiledStatePredicate]
+    package private(set) var reachabilityProperties: [CompiledStatePredicate]
+    package private(set) var temporalProperties: [CompiledTemporal<CompiledStateQuery>]
     package let fairness: [CompiledFairnessCondition]
     package let fairnessProfiles: [CompiledFairnessProfile]
     package let constraint: CompiledStateQuery?
     package let actionConstraint: CompiledStateQuery?
     package let assume: CompiledStateQuery?
+
+    mutating func outlineGuards() {
+        for index in actions.indices where actions[index].guardOutlining == nil {
+            actions[index].guardOutlining = GuardOutlining(actions[index], checkingRegisters: !checkingRegisterInitializations.isEmpty)
+        }
+    }
+
+    mutating func resolvePropertyNames(_ names: [PropertyID: String]) {
+        invariants = invariants.map { .init(id: $0.id, name: names[$0.id]!, predicate: $0.predicate) }
+        reachabilityProperties = reachabilityProperties.map { .init(id: $0.id, name: names[$0.id]!, predicate: $0.predicate) }
+        temporalProperties = temporalProperties.map {
+            .init(id: $0.id, name: names[$0.id]!, expression: $0.expression, bindings: $0.bindings)
+        }
+    }
 
     package func map(
         _ transform: (CompiledExpression) throws -> CompiledExpression
@@ -31,7 +45,7 @@ package struct CompiledBehavior: Sendable {
                 let bindings = try scenario.bindings.mapValues(transform)
                 let view = try scenario.view.map(transform)
                 let postcondition = try scenario.postcondition.map(transform)
-                return .init(name: scenario.name, displayLabel: scenario.displayLabel,
+                return .init(publicActionNames: scenario.publicActionNames, name: scenario.name, displayLabel: scenario.displayLabel,
                     bindings: bindings, expectations: scenario.expectations,
                     deadlockExpectation: scenario.deadlockExpectation,
                     checks: scenario.checks, checkDeadlock: scenario.checkDeadlock,
@@ -76,6 +90,7 @@ package struct CompiledFairnessProfile: Sendable {
 }
 
 package struct CompiledValidationScenario: Sendable {
+    package let publicActionNames: [String]
     package let name: String
     package let displayLabel: String?
     package let bindings: [BinderID: CompiledExpression]

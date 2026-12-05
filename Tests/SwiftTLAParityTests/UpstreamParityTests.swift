@@ -1,19 +1,29 @@
+import PortTestScope
+@testable import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct UpstreamParityTests {
     @Test("two-process Lock generated machine explores its complete bounded graph")
     func lockGeneratedGraph() throws {
-        let graph = try ReachabilityGraph(initialMachines: LockModel.initialMachines(), maximumStates: 100)
-        #expect(graph.transitions.count == Example.lockTwoProcess.expectedDistinct)
-        #expect(graph.safetyViolations.isEmpty)
+        let scenario = try #require(LockModel.validationScenarios().first)
+        let run = try NativeScenarioRun(scenario, maximumStates: 100)
+        try run.validateExpectations()
+        let graph = try #require(run.native.graph)
+        #expect(graph.isComplete)
+        #expect(graph.graph.initialStateKeys.count == 1)
+        #expect(graph.graph.states.count == 12)
+        #expect(graph.graph.edges.count == 20)
+        #expect(run.native.checks.properties == ["TypeOK": .satisfied, "LockInv": .satisfied])
+        #expect(run.native.checks.deadlock == .satisfied)
     }
 
     @Test("HourClock TLA+ module is TLC-shaped")
     func hourClockTLA() throws {
-        let tla = try Example.hourClock.spec.compile().render().tlaBundle.tla
+        let tla = try HourClockModel.spec.compile().render().tlaBundle.tla
         #expect(tla.contains("MODULE HourClock"))
         #expect(tla.contains("hr \\in"))
         #expect(tla.contains("HCnxt"))
@@ -22,7 +32,7 @@ struct UpstreamParityTests {
 
     @Test("DieHard actions match upstream names")
     func dieHardNames() throws {
-        let tla = try DieHardModel.render().tlaBundle.tla
+        let tla = try compiledFixture(DieHardModel.self, in: "../../Ports/Sources/UpstreamPorts/DieHard/DieHard.swift").render().tlaBundle.tla
         for name in ["FillSmallJug", "FillBigJug", "EmptySmallJug", "EmptyBigJug", "SmallToBig", "BigToSmall", "TypeOK", "NotSolved"] {
             #expect(tla.contains(name), "missing \(name)")
         }
@@ -54,7 +64,7 @@ struct UpstreamParityTests {
                 try ChannelModel.makeMachine(.init(chan: .init(ack: 1, rdy: 0, val: datum)),
                     configuration: configuration)
             }
-            let actions = configuration.Data.map { ChannelModel.Action.Send(d: $0) } + [.Rcv]
+            let actions = configuration.Data.map { ChannelModel.Action.send(d: $0) } + [.receive]
             var states: Set<ChannelModel.Snapshot> = []
             var edges: Set<Edge> = []
             while let machine = pending.popLast() {
@@ -73,9 +83,9 @@ struct UpstreamParityTests {
                         continue
                     }
                     try #require(successors.count == 1)
-                    let transition = try next.send(action)
-                    #expect(transition.before == machine.state)
-                    #expect(transition.after == successor.state)
+                    let transitionBefore = next.state
+                    try next.send(action)
+                    #expect(transitionBefore == machine.state)
                     #expect(next.state == successor.state)
                     edges.insert(Edge(source: machine.snapshot, action: action, target: next.snapshot))
                     pending.append(next)
@@ -116,7 +126,7 @@ struct UpstreamParityTests {
             }
             var states: Set<AsynchInterfaceModel.Snapshot> = []
             var edges: Set<Edge> = []
-            let actions: [AsynchInterfaceModel.Action] = [.Send, .Rcv]
+            let actions: [AsynchInterfaceModel.Action] = [.send, .receive]
             while let machine = pending.popLast() {
                 guard states.insert(machine.snapshot).inserted else { continue }
                 try #require(states.count <= 4 * count)
@@ -132,9 +142,10 @@ struct UpstreamParityTests {
                         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.send(action) }
                         #expect(sent.snapshot == machine.snapshot)
                     case 1:
-                        let transition = try sent.send(action)
-                        #expect(transition.before == machine.state)
-                        #expect(transition.after == candidates[0].state)
+                        let transitionBefore = sent.state
+                        try sent.send(action)
+                        #expect(transitionBefore == machine.state)
+                        #expect(sent.state == candidates[0].state)
                         #expect(sent.snapshot == candidates[0].snapshot)
                     default:
                         #expect(throws: GeneratedMachineError.ambiguousAction) { try sent.send(action) }
@@ -165,7 +176,7 @@ struct UpstreamParityTests {
             Set<DijkstraMutexModel.Process>([.one, .two, .three, .four]),
         ] {
             let initial = try DijkstraMutexModel.initialMachines(
-                configuration: DijkstraMutexModel.Configuration(Proc: population))
+                configuration: DijkstraMutexModel.Configuration(Proc: .init(population)))
             let members = Set(population.map(\.tlaValue))
             let flags = TLAValue.function(Dictionary(uniqueKeysWithValues: members.map { ($0, TLAValue.bool(true)) }))
             let controls = TLAValue.function(Dictionary(uniqueKeysWithValues: members.map { ($0, TLAValue.string("Li0")) }))
@@ -200,14 +211,14 @@ struct UpstreamParityTests {
         })
         let scenario = try #require(DijkstraMutexModel.validationScenarios().first)
         #expect(scenario.name == "Safety4Processors")
-        #expect(scenario.configuration.Proc == Set<DijkstraMutexModel.Process>([.one, .two, .three, .four]))
+        #expect(scenario.configuration.Proc == [.one, .two, .three, .four])
         #expect(scenario.behavior == .specification)
         #expect(scenario.checking.properties == [.MutualExclusion])
         #expect(scenario.checking.checkDeadlock)
         #expect(Set(DijkstraMutexModel.Property.allCases) ==
             [.MutualExclusion, .DeadlockFree, .StarvationFree, .DeadlockFreedom])
 
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["MutualExclusion"])
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.root.tla.contains("DeadlockFree == (\\A _process \\in Proc:"))
@@ -235,12 +246,12 @@ struct UpstreamParityTests {
         let scenario = try #require(DijkstraMutexModel.validationScenarios().first {
             $0.name == "Liveness3Processors"
         })
-        #expect(scenario.configuration.Proc == Set<DijkstraMutexModel.Process>([.one, .two, .three]))
+        #expect(scenario.configuration.Proc == [.one, .two, .three])
         #expect(scenario.behavior == .specification)
         #expect(scenario.checking.properties == [.MutualExclusion, .DeadlockFreedom])
         #expect(scenario.checking.checkDeadlock)
 
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == ["MutualExclusion", "DeadlockFreedom"])
         let configuration = try #require(rendered.tlaBundle.root.cfg)
         #expect(configuration.contains("SPECIFICATION SwiftTLAProfile0"))
@@ -276,8 +287,12 @@ struct UpstreamParityTests {
 
     @Test("bounded Consensus fixture retains terminal deadlocks and temporal progress")
     func consensusGeneratedChecking() throws {
-        let graph = try ReachabilityGraph(initialMachines: ConsensusModel.initialMachines(), maximumStates: 100)
-        #expect(graph.transitions.count == Example.consensus.expectedDistinct)
+        let scenario = try #require(ConsensusModel.validationScenarios().first)
+        let published = try scenario.explore(maximumStates: 100)
+        #expect(published.safetyViolations.isEmpty)
+        #expect(published.temporalResults[.Success]?.status == .satisfied)
+        let graph = try ReachabilityGraph(initialMachines: scenario.initialMachines(), maximumStates: 100)
+        #expect(graph.transitions.count == 4)
         #expect(graph.safetyViolations.count == 3)
         #expect(graph.safetyViolations.values.allSatisfy { $0 == [.deadlock] })
         #expect(graph.temporalResults[.Success]?.status == .satisfied)
@@ -286,20 +301,21 @@ struct UpstreamParityTests {
     @Test("Reachable bounded source port checks its generated machine")
     func reachableBoundedPort() throws {
         let graph = try ReachabilityGraph(
-            initialMachines: ReachableModel.initialMachines(),
-            maximumStates: Example.reachable.maximumStateLimit
+            initialMachines: ReachableModel.initialMachines(configuration: .init(nodes: [.n1, .n2, .n3, .n4], start: .n1)),
+            maximumStates: 50_000
         )
-        #expect(graph.transitions.count == Example.reachable.expectedDistinct)
+        #expect(graph.transitions.count == 8)
         #expect(graph.safetyViolations.isEmpty)
     }
 
     @Test("Parallel Reachable bounded source port checks its generated machine")
     func parallelReachableBoundedPort() throws {
+        let scenario = try #require(ParallelReachableModel.validationScenarios().first)
         let graph = try ReachabilityGraph(
-            initialMachines: ParallelReachableModel.initialMachines(),
-            maximumStates: Example.parallelReachable.maximumStateLimit
+            initialMachines: scenario.initialMachines(),
+            maximumStates: 50_000
         )
-        #expect(graph.transitions.count == Example.parallelReachable.expectedDistinct)
+        #expect(graph.transitions.count == 393)
         #expect(graph.safetyViolations.isEmpty)
     }
 

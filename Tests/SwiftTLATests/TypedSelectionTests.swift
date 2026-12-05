@@ -10,12 +10,12 @@ struct TypedSelectionTests {
             guard machine.state.position < 3 else { break }
             let previous = machine.state.position
             #expect(try machine.enabledActions() == [.advance])
-            _ = try machine.send(.advance)
+            try machine.send(.advance)
             #expect(machine.state.position == previous + 1)
         }
         #expect(machine.state.position == 3)
         let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) { _ = try machine.send(.advance) }
+        #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) { try machine.send(.advance) }
         #expect(machine.snapshot == before)
     }
 
@@ -29,7 +29,7 @@ struct TypedSelectionTests {
             return
         }
         #expect(choice.children.count == 2)
-        let module = try IncreasingSelection.render().tlaBundle.root.tla
+        let module = try compiledFixture(IncreasingSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
         let direct = try compilation.render().tlaBundle.root.tla
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
@@ -38,12 +38,13 @@ struct TypedSelectionTests {
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/IncreasingSelection.tla")
             .standardizedFileURL
-        #expect(module == (try String(contentsOf: proofInput, encoding: .utf8)))
+        let expectedProofModule = try String(contentsOf: proofInput, encoding: .utf8)
+        #expect(module == expectedProofModule)
     }
 
     @Test("Authored PlusCal guards empty choice before evaluating it")
     func plusCalGuardsSelectionFailure() throws {
-        let rendered = try IncreasingSelection.render()
+        let rendered = try compiledFixture(IncreasingSelection.self, in: "TypedSelectionFixtures.swift").render()
         let direct = rendered.tlaBundle.root.tla
         let plusCal = try rendered.plusCalBundle().root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
@@ -92,14 +93,14 @@ struct TypedSelectionTests {
         var machine = try BooleanSelection.makeMachine()
         #expect(machine.state.flag)
         #expect(try machine.enabledActions() == [.select])
-        _ = try machine.send(.select)
+        try machine.send(.select)
         #expect(!machine.state.flag)
         #expect(try machine.enabledActions() == [.Terminating])
         let completed = machine.snapshot
-        _ = try machine.send(.Terminating)
+        try machine.send(.Terminating)
         #expect(machine.snapshot == completed)
 
-        let module = try BooleanSelection.render().tlaBundle.root.tla
+        let module = try compiledFixture(BooleanSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
         let direct = try compilation.render().tlaBundle.root.tla
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
@@ -132,10 +133,10 @@ struct TypedSelectionTests {
 
         var machine = try EnumSelection.makeMachine()
         #expect(machine.state.selected == .zed)
-        _ = try machine.send(.select)
+        try machine.send(.select)
         #expect(machine.state.selected == .alpha)
 
-        let module = try EnumSelection.render().tlaBundle.root.tla
+        let module = try compiledFixture(EnumSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
         let direct = try compilation.render().tlaBundle.root.tla
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
@@ -166,10 +167,10 @@ struct TypedSelectionTests {
 
         var machine = try StringSelection.makeMachine()
         #expect(machine.state.selected == "zed")
-        _ = try machine.send(.select)
+        try machine.send(.select)
         #expect(machine.state.selected == "alpha")
 
-        let module = try StringSelection.render().tlaBundle.root.tla
+        let module = try compiledFixture(StringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
         let direct = try compilation.render().tlaBundle.root.tla
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
@@ -202,10 +203,10 @@ struct TypedSelectionTests {
         #expect(members == Set([.string("z"), .string("é")]))
 
         var machine = try CanonicalUnicodeStringSelection.makeMachine()
-        _ = try machine.send(.select)
+        try machine.send(.select)
         #expect(machine.state.selected == "z")
 
-        let module = try CanonicalUnicodeStringSelection.render().tlaBundle.root.tla
+        let module = try compiledFixture(CanonicalUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
         let direct = try compilation.render().tlaBundle.root.tla
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
@@ -222,6 +223,20 @@ struct TypedSelectionTests {
             == provedModule.replacing(binder, with: "__SELECT_MEMBER__"))
     }
 
+    @Test("String selection from a state set selects its least UTF-8 member")
+    func stateDependentStringSelectionUsesLeastMember() throws {
+        var machine = try StateDependentUnicodeStringSelection.makeMachine()
+        try machine.send(.select)
+        #expect(machine.state.selected == "z")
+
+        let module = try compiledFixture(StateDependentUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root
+        let action = try #require(module.tla.split(separator: "\n").first { $0.hasPrefix("select ==") })
+        #expect(action.contains(#"\in candidates :"#))
+        #expect(action.contains(#"\A "#) && action.contains("__SwiftTLAStringLE("))
+        Attachment.record(Array(module.tla.utf8), named: "\(module.name).tla")
+        Attachment.record(Array(try #require(module.cfg).utf8), named: "\(module.name).cfg")
+    }
+
     @Test("Closed sequence selection retains the lexicographically first complete value")
     func sequenceSelectionUsesLeastMember() throws {
         let compilation = try SequenceSelection.spec.compile()
@@ -235,10 +250,10 @@ struct TypedSelectionTests {
 
         var machine = try SequenceSelection.makeMachine()
         #expect(machine.state.selected == [2])
-        _ = try machine.send(.select)
+        try machine.send(.select)
         #expect(machine.state.selected == [1])
 
-        let module = try SequenceSelection.render().tlaBundle.root.tla
+        let module = try compiledFixture(SequenceSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
         let direct = try compilation.render().tlaBundle.root.tla
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
@@ -263,7 +278,7 @@ struct TypedSelectionTests {
         var machine = try ClosedMissingSelection.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
-            _ = try machine.send(.advance)
+            try machine.send(.advance)
         }
         #expect(machine.snapshot == before)
         var observedFailure = false
@@ -284,11 +299,11 @@ struct TypedSelectionTests {
         var machine = try MissingStringSelection.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
-            _ = try machine.send(.select)
+            try machine.send(.select)
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try MissingStringSelection.render()
+        let rendered = try compiledFixture(MissingStringSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         let actual = rendered.tlaBundle.root.tla.replacing(binder, with: "__PROOF_MEMBER__")
@@ -296,7 +311,8 @@ struct TypedSelectionTests {
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/MissingStringSelection.tla")
             .standardizedFileURL
-        #expect(actual == (try String(contentsOf: proofInput, encoding: .utf8)))
+        let expected = try String(contentsOf: proofInput, encoding: .utf8)
+        #expect(actual == expected)
     }
 
     @Test("A nested empty selection fails natively and emits a TLA failure check")
@@ -304,11 +320,11 @@ struct TypedSelectionTests {
         var machine = try NestedMissingSelection.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
-            _ = try machine.send(.advance)
+            try machine.send(.advance)
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try NestedMissingSelection.render()
+        let rendered = try compiledFixture(NestedMissingSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(declarations.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
@@ -319,11 +335,11 @@ struct TypedSelectionTests {
         var machine = try AggregateMissingSelection.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
-            _ = try machine.send(.select)
+            try machine.send(.select)
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try AggregateMissingSelection.render()
+        let rendered = try compiledFixture(AggregateMissingSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
@@ -343,11 +359,11 @@ struct TypedSelectionTests {
         var machine = try NestedOverflowSelection.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
-            _ = try machine.send(.advance)
+            try machine.send(.advance)
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try NestedOverflowSelection.render()
+        let rendered = try compiledFixture(NestedOverflowSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(declarations.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
@@ -363,16 +379,16 @@ struct TypedSelectionTests {
             let before = machine.snapshot
             if machine.state.attempt {
                 #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
-                    _ = try machine.send(.select)
+                    try machine.send(.select)
                 }
                 #expect(machine.snapshot == before)
             } else {
-                _ = try machine.send(.select)
+                try machine.send(.select)
                 #expect(machine.state.selected == 2)
             }
         }
 
-        let rendered = try ConditionalSelectionFailure.render()
+        let rendered = try compiledFixture(ConditionalSelectionFailure.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         let proofInput = URL(fileURLWithPath: #filePath)
@@ -390,11 +406,11 @@ struct TypedSelectionTests {
         let before = machine.snapshot
         #expect(machine.state.selected == 0)
         #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
-            _ = try machine.send(.select)
+            try machine.send(.select)
         }
         #expect(machine.snapshot == before)
 
-        let rendered = try ConditionalChoiceConditionFailure.render()
+        let rendered = try compiledFixture(ConditionalChoiceConditionFailure.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         let proofInput = URL(fileURLWithPath: #filePath)
@@ -409,10 +425,10 @@ struct TypedSelectionTests {
     @Test("Selection from a state-held sequence set uses the same lexicographic order")
     func dynamicSequenceSelectionUsesLexicographicOrder() throws {
         var machine = try DynamicSequenceSelection.makeMachine()
-        _ = try machine.send(.select)
+        try machine.send(.select)
         #expect(machine.state.selected == [1])
 
-        let rendered = try DynamicSequenceSelection.render()
+        let rendered = try compiledFixture(DynamicSequenceSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         let proofInput = URL(fileURLWithPath: #filePath)
@@ -427,10 +443,10 @@ struct TypedSelectionTests {
     @Test("Selection from state-held Boolean sequences uses the native lexicographic order")
     func dynamicBooleanSequenceSelectionUsesLexicographicOrder() throws {
         var machine = try DynamicBooleanSequenceSelection.makeMachine()
-        _ = try machine.send(.select)
+        try machine.send(.select)
         #expect(machine.state.selected == [false])
 
-        let rendered = try DynamicBooleanSequenceSelection.render()
+        let rendered = try compiledFixture(DynamicBooleanSequenceSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         let proofInput = URL(fileURLWithPath: #filePath)

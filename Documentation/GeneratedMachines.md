@@ -2,13 +2,12 @@
 
 `@TLAModel` generates a typed Swift state machine from one resolved program.
 The machine holds its execution state and exposes declared variables through
-an immutable `State`. It accepts typed `Action` values; each successful action
-returns a `Transition` with the visible state before and after it.
+an immutable `State`. Sending a typed action updates the machine in place.
 
 ```swift
-var machine = try Counter.makeMachine()
-let transition = try machine.send(.advance)
-let state = transition.after
+var machine = try BoundedCounter.makeMachine()
+try machine.send(.advance)
+let state = machine.state
 ```
 
 Application code uses the generated machine. Independent validation uses the
@@ -41,20 +40,31 @@ struct BoundedCounter {
 
     static var spec: TLASpec {
         #spec {
-            let boundedCounter = Algorithm(scoped: { scope in
+            Algorithm("boundedCounter") { scope in
                 let value = scope.sharedVar(initial: 0)
                 Each(Process.all) { _ in
                     Do(Step.advance, when: value < 1) {
-                        Assign(value, to: value + 1)
+                        value += 1
                         Stop()
                     }
                 }
-            })
-            boundedCounter
+            }
         }
     }
 }
 ```
+
+This counter advances once. `when:` decides whether the step can start.
+`Stop()` finishes the process after that step. Raising the guard to
+`value < 5` still permits just one increment.
+
+Choose the form that matches the rule you want to write.
+
+- **Run once.** Put `Do` and `Stop()` directly inside a sequential algorithm.
+  See the [first counter](../README.md#write-and-run-your-first-action).
+- **Run whenever the guard holds.** Put `Do` directly inside `#spec`.
+  A counter starting at zero with guard `value < 5` can advance five times.
+  See [independent atomic steps](DSLDesign.md#independent-atomic-steps).
 
 ## State, actions, and transitions
 
@@ -63,7 +73,13 @@ Each generated machine exposes these value types:
 - `State` is an immutable value with the declared variables and their native Swift types.
 - `Snapshot` retains the complete execution state, including compiler-owned control state.
 - `Action` contains declared actions and their typed parameters.
-- `Transition` contains the action and the state before and after it.
+
+A step’s Swift enum case names the generated action. Its raw value names the
+action in TLC. Readers–Writers declares `case enqueueReadRequest = "TryRead"`.
+
+| Swift machine call | TLC trace |
+| --- | --- |
+| `try machine.send(.enqueueReadRequest(actor: 1))` | `TryRead(1)` |
 
 Sets, sequences, and functions use standard Swift `Set`, `Array`, and
 `Dictionary` values. Tuples and structural records use generated immutable
@@ -72,9 +88,12 @@ expose typed fields. Finite unions become generated enums containing
 exactly their declared values. These mappings apply recursively to nested
 values.
 
-`send(_:)` applies one action. `isEnabled(_:)` reports whether that action is
-currently permitted. Both operations can throw a generated-machine diagnostic.
-A rejected action leaves `state` unchanged.
+Use `try machine.send(action)` to apply an action with exactly one successor.
+It returns `Void`. Read `machine.state` after success. Save any fields you need
+before sending. A rejected action preserves the complete snapshot and throws
+the first reached evaluation error, or the selection error for a disabled or
+ambiguous action. Use `try await actor.send(action)` for an actor-owned machine.
+`isEnabled(_:)` reports whether an action is currently permitted.
 
 Generated model expressions evaluate `ENABLED` only when expression evaluation reaches that operand.
 A false guard or a satisfied alternative can skip the reference and its dependencies.
@@ -101,12 +120,11 @@ import SwiftTLA
 func runDirectAction() throws {
     var machine = try BoundedCounter.makeMachine()
     let actions = try machine.enabledActions()
-    let transition = try machine.send(.advance)
+    let transitionBefore = machine.state
+    try machine.send(.advance)
 
     assert(actions == [.advance])
-    assert(transition.action == .advance)
-    assert(transition.before.value == 0)
-    assert(transition.after.value == 1)
+    assert(transitionBefore.value == 0)
     assert(machine.state.value == 1)
 }
 ```
@@ -139,7 +157,7 @@ struct CounterView: View {
             Button("Advance") {
                 do {
                     guard var machine else { return }
-                    _ = try machine.send(.advance)
+                    try machine.send(.advance)
                     self.machine = machine
                     diagnostic = ""
                 } catch {
@@ -172,24 +190,20 @@ The generated machine owns state that controls which transition can occur.
 Platform handles, received data, diagnostics, and animation are presentation
 data.
 
-The platform examples use this division directly:
-
-- `CameraWorkflow` owns camera phase transitions, including recording and
-  stopping. `CameraEffects` owns AVFoundation objects, captured media, and
-  selected thumbnails.
-- `BluetoothModel` owns scanning transitions. `BluetoothEffects` owns the
-  devices reported by Core Bluetooth.
-
-An effect first applies the action that authorizes it. When the platform
-reports an outcome, the application sends the corresponding typed action back
-to the same machine.
+In the camera, sending `.cancelRecording` commits the cancelling phase. The
+session then delivers `stopWriter(attempt:)` to the connected receiver.
+AVFoundation's callback sends `.writerFinished(attempt:)` with the original
+writer's attempt ID. The machine selects whether to discard or keep the clip.
+The file URL stays in the camera adapter. The Bluetooth example uses the same
+pattern with an enum receiver. [Apple example apps](../Examples/ApplePlatformExamples/README.md)
 
 ## Actor
 
 `Actor` owns one generated machine. Actor isolation serializes `send(_:)`,
 and it exposes the same generated `State` and `Action`
-values. Its initializer accepts the same typed initial state as
-`makeMachine(_:)`.
+values. A separate `await actor.state` reads the state when that call runs.
+Other callers can send actions between the two calls. Its initializer accepts
+the same typed initial state as `makeMachine(_:)`.
 
 **Example ID:** `generated-machine-actor`
 **Fixture:** `Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/ActorAccess.swift`
@@ -212,16 +226,15 @@ struct CounterHost {
 
     static var spec: TLASpec {
         #spec {
-            let counterHost = Algorithm(scoped: { scope in
+            Algorithm("counterHost") { scope in
                 let value = scope.sharedVar(initial: 0)
                 Each(Process.all) { _ in
                     Do(Step.advance, when: value < 1) {
-                        Assign(value, to: value + 1)
+                        value += 1
                         Stop()
                     }
                 }
-            })
-            counterHost
+            }
         }
     }
 
@@ -229,12 +242,12 @@ struct CounterHost {
 
 func runActorAccess() async throws {
     let actor = try CounterHost.Actor()
-    let transition = try await actor.send(.advance)
+    try await actor.send(.advance)
     let seeded = try CounterHost.Actor(.init(value: 0))
 
     let actorState = await actor.state
     let seededState = await seeded.state
-    assert(actorState == transition.after)
+    assert(actorState.value == 1)
     assert(seededState.value == 0)
 }
 ```
@@ -254,17 +267,18 @@ import SwiftTLA
 
 func runGeneratedMachineTesting() throws {
     var machine = try BoundedCounter.makeMachine()
-    let transition = try machine.send(.advance)
+    let transitionBefore = machine.state
+    try machine.send(.advance)
     let beforeFailure = machine.state
 
-    assert(transition.before.value == 0)
+    assert(transitionBefore.value == 0)
     let isEnabled = try machine.isEnabled(.advance)
     assert(isEnabled == false)
-    assert(transition.after.value == 1)
+    assert(machine.state.value == 1)
 
     var rejected = false
     do {
-        _ = try machine.send(.advance)
+        try machine.send(.advance)
     } catch is GeneratedMachineError {
         rejected = true
     }
@@ -310,6 +324,44 @@ shortest native execution from the discovery predecessors. False assumptions and
 evaluation errors throw. Temporal checking and independent equivalence validation
 remain separate; empty safety results do not establish liveness or equivalence.
 
+For a worked safety check, see [check and replay a midnight tick](../README.md#check-and-replay-a-midnight-tick).
+Declare a specific interaction with `let rollover = Expect(sending: .tick, from: start, toProduce: midnight)`. For rejection use `toFailWith: .noMatchingSuccessor`. Select the binding in `Validation(...).checking(only: [...])`. Each selected expectation initializes its own machine with the scenario configuration and calls public `send` once. An invalid start is reported separately. Rejection compares the complete execution snapshot, including control. Read `report.publicActions` beside the exploration outcome, or call `scenario.checkPublicActions()` to exercise only the interactions.
+
+For a successful send or `.noMatchingSuccessor`, `compiledModel.render(validation: scenario).publicActionChecks` exposes a companion TLA+ module and CFG per selected expectation. Each checks the configured model’s initial state and named action in a one-step run. The ordinary exploration keeps its own check selections. Export reports unsupported evaluation errors, ambiguous-action expectations, and initializers with formal failure predicates. Full-width Swift overflow needs an integer representation the pinned TLC can evaluate. Use `checkPublicActions()` for the native result in those cases.
+
+Print the result of `machine.checkReport(properties:checkDeadlock:maximumStates:)` for a summary of one search. A counterexample retains the typed witness for `machine.replay(_:)`. Its `branch(at:)` lookup gives the build-time source range of a recorded `Either` arm. Step zero is the starting state.
+
+A selected `Reachable` goal reports a path, including a match at a constraint boundary, or reports unreachable after exhaustion. An early stop can leave a goal undetermined. Use `scenario.checkReport(maximumStates:)` for configured temporal properties. On exhaustion the report lists the effective fairness scopes. A temporal counterexample shows the prefix and repeating cycle, including implicit stuttering.
+
+Use `machine.check(properties:checkDeadlock:maximumStates:)` to explore from the
+machine's current snapshot, including its control state. To explore from several
+starts together, pass them to `ReachabilityGraph.check(initialMachines:maximumStates:checking:)`.
+If the model already declares
+a safety scenario, `scenario.check(maximumStates:)` uses that scenario's
+initial machines and selected checks.
+
+`start.replay(witness)` returns the generated machine at the last recorded
+snapshot. Step zero checks the starting snapshot and configuration. Each later
+step follows the recorded action to its recorded snapshot. A mismatch throws
+`ExplorationError.replayMismatch(step:)` with the first differing index.
+Errors evaluating an action propagate. Replay checks that the machine can
+follow the path. The original check supplies the property verdict.
+
+| What happened? | What can the caller conclude? |
+|---|---|
+| Sending an action found zero successors | The action was disabled at this snapshot. The machine kept its previous state. |
+| Sending an action found several distinct successors | The action was ambiguous. Use `start.replay(witness)` to follow the recorded action and full snapshot at each step, including hidden control. |
+| Evaluating an action threw a model error | Report the operation and its available error detail. A partial assignment inside the action is not a committed transition. |
+| A selected invariant failed | The witness includes a reached snapshot that violates that property. An initial violation can have zero actions. |
+| The search exhausted its frontier | The safety check covered the reachable graph for its supplied starts, configuration, constraints and selection. |
+| Exploration threw `stateLimitExceeded` | The state budget stopped the search. A passing verdict for the unexplored states is unavailable. |
+| Simulation ended without a violation | Report the sampled scope and the stop reason. Other choices may lead to other outcomes. |
+
+When presenting a result, keep the start, selected checks, bounds and
+completion reason alongside it. Keep any captured failure history in order.
+A first-error report or an early witness cannot tell you how many later
+branches would fail.
+
 For independent validation, `machine.formalProjection(of: snapshot)` converts the
 complete native snapshot to a validated `TLAStateProjection`. The macro emits
 this conversion from resolved types, including compiler-owned control state.
@@ -320,17 +372,20 @@ formal interpreter or invoke TLC.
 
 ## Export formal artifacts
 
-Use the generated export API:
+In a verification tool, pass the model’s Swift source file to the compiler.
 
 ```swift
-let bundle = try BoundedCounter.render().tlaBundle
+import SwiftTLANativeCompiler
+
+let counter = try CompiledModel(contentsOf: sourceURL, declarationNamed: "BoundedCounter")
+let bundle = try counter.render().tlaBundle
 ```
 
-At build time, the macro resolves declarations, types, bindings, and control flow.
-Native generation and formal export consume that same resolved program.
-The generated `render()` method assembles the formal bundle without runtime compilation.
-Parameterized models require a typed configuration. A model-owned scenario supplies
-its bindings and selected checks through `scenario.render()`.
+The macro and the compiler client share the declaration parser and type resolver.
+Pass a generated configuration to `counter.render(configuration:)` to bind parameters.
+Pass a validation scenario to `counter.render(validation:)` to export its selected checks
+and public-action expectations. For a generated refinement, supply the referenced
+model declarations in `linking:`.
 
 Generated machines execute native Swift initialization, guards, updates, and property checks.
 Construction and transitions do not compile the specification or interpret formal values.
@@ -356,7 +411,7 @@ outside the constraint, even though those states are absent from its transition 
 
 A module with only constants and assumptions has no machine graph. Its model-owned
 `Validation` scenarios provide typed constant bindings. Each scenario has an
-`evaluateAssumptions()` method and a `render()` method.
+`evaluateAssumptions()` method. Its formal artifact is available from the source compiler.
 
 `evaluateAssumptions()` returns an `AssumptionEvaluation`. Its `satisfied` value
 reports the assumption result. Its `evaluatedValues` array contains each value
@@ -366,7 +421,7 @@ installation or upstream corpus.
 
 The [printed-assumption fixture](../Tests/SwiftTLATests/AssumptionOnlyValidationFixtures.swift)
 shows both a solution branch and a fallback branch. The
-[Stones model](../Sources/UpstreamParity/Examples/Stones.swift) uses the same API
+[Stones model](../Ports/Sources/UpstreamPorts/Stones/Stones.swift) uses the same API
 for a recursive puzzle. `LetRec(_:taking:_:in:)` defines a typed recursive
 operator without a domain restriction. If each call must satisfy a finite
 domain, use `LetRec(_:over:taking:_:in:)`. The recursion must terminate for
@@ -386,7 +441,6 @@ compares the native value with its TLA+ output.
 | `GeneratedMachineError` | Reports a rejected or invalid generated-machine operation. |
 | Generated `State` | Holds declared model variables as Swift values. |
 | Generated `Action` | Represents declared actions and their typed parameters. |
-| Generated `Transition` | Records a successful action and its before/after state. |
 | Generated `state` | Reads the complete current generated state. |
 | Generated `send(_:)` | Applies one typed action or throws. |
 | Generated `isEnabled(_:)` | Tests whether one typed action is currently permitted. |
@@ -394,4 +448,4 @@ compares the native value with its TLA+ output.
 | Generated `enabledActions()` | Lists the typed actions enabled by the current state. |
 | Generated `validationScenarios()` | Lists the model-owned configurations. |
 | Scenario `evaluateAssumptions()` | Returns the verdict and evaluated `PrintT` values for a state-free module. |
-| Scenario `render()` | Exports TLA+ and configuration from the same model. |
+| Compiler `render(validation:)` | Exports TLA+ and configuration from the same model. |

@@ -10,7 +10,7 @@ private enum NativeCommandError: Error, CustomStringConvertible {
     var description: String {
         switch self {
         case .usage:
-            return "Usage: tlc-validate native list | native run --case <id-or-all> --output <directory> --maximum-states <positive-integer>"
+            return "Usage: tlc-validate native list | native run --case <id-or-all> --output <directory> --maximum-states <positive-integer> | native <prepare-selection|prepare-branchwise-selection> --authored-source <swift-file> --output <directory> | native prepare-compiler-stack-seed --authored-source <swift-file> --native-source <swift-file> --operations <swift-file> --output <directory>"
         case .unknownScenario(let id): return "unknown scenario: \(id)"
         case .outputExists(let path): return "output already exists: \(path)"
         }
@@ -19,6 +19,48 @@ private enum NativeCommandError: Error, CustomStringConvertible {
 
 func runNative(arguments: [String]) -> Never {
     do {
+        if let command = arguments.first, ["prepare-arithmetic-send", "prepare-catalog-send"].contains(command) {
+            guard arguments.count == 9, arguments[1] == "--native-source", arguments[3] == "--operations",
+                  arguments[5] == "--checking", arguments[7] == "--output" else {
+                throw NativeCommandError.usage
+            }
+            let output = URL(fileURLWithPath: arguments[8])
+            let binding = try nativePublicSendBinding(
+                String(contentsOf: URL(fileURLWithPath: arguments[2]), encoding: .utf8),
+                operations: String(contentsOf: URL(fileURLWithPath: arguments[4]), encoding: .utf8),
+                checking: String(contentsOf: URL(fileURLWithPath: arguments[6]), encoding: .utf8),
+                module: output.deletingPathExtension().lastPathComponent,
+                binding: command == "prepare-catalog-send" ? "CatalogSendBinding" : "ArithmeticSendBinding")
+            try binding.write(to: output, options: .withoutOverwriting)
+            exit(0)
+        }
+        if arguments.first == "verify-member-tokens" {
+            guard arguments.count == 5, arguments[1] == "--compiled-members", arguments[3] == "--attached-members"
+            else { throw NativeCommandError.usage }
+            try verifyNativeMemberTokens(
+                compiled: String(contentsOf: URL(fileURLWithPath: arguments[2]), encoding: .utf8),
+                attached: String(contentsOf: URL(fileURLWithPath: arguments[4]), encoding: .utf8))
+            exit(0)
+        }
+        if arguments.first == "prepare-compiler-stack-seed" {
+            guard arguments.count == 9, arguments[1] == "--authored-source",
+                  arguments[3] == "--native-source", arguments[5] == "--operations", arguments[7] == "--output"
+            else { throw NativeCommandError.usage }
+            try CompilerStackSeedEvidence.prepare(
+                authoredSource: String(contentsOf: URL(fileURLWithPath: arguments[2]), encoding: .utf8),
+                nativeSource: String(contentsOf: URL(fileURLWithPath: arguments[4]), encoding: .utf8),
+                operations: String(contentsOf: URL(fileURLWithPath: arguments[6]), encoding: .utf8),
+                to: URL(fileURLWithPath: arguments[8]))
+            exit(0)
+        }
+        if let command = arguments.first, ["prepare-selection", "prepare-branchwise-selection"].contains(command) {
+            guard arguments.count == 5, arguments[1] == "--authored-source",
+                  arguments[3] == "--output" else { throw NativeCommandError.usage }
+            try CheckingSelectionEvidence.prepare(
+                authoredSource: Data(contentsOf: URL(fileURLWithPath: arguments[2])),
+                to: URL(fileURLWithPath: arguments[4]), branchwise: command == "prepare-branchwise-selection")
+            exit(0)
+        }
         let scenarios = try modelValidationScenarios()
         let assumptions = try assumptionValidationScenarios()
         if arguments == ["list"] {
@@ -40,11 +82,12 @@ func runNative(arguments: [String]) -> Never {
             throw NativeCommandError.outputExists(output.path)
         }
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var batch = CorpusRenderBatch()
         var failures = 0
         for (id, scenario) in selected {
             do {
-                let result = try writeNativeEvidence(scenario: scenario, caseID: id, maximumStates: maximumStates,
-                                                     to: output.appendingPathComponent(id))
+                let result = try NativeValidationRunner.run(scenario: scenario, caseID: id,
+                    rendered: batch.render(scenario), maximumStates: maximumStates, to: output.appendingPathComponent(id))
                 let summary: String
                 switch scenario.checkingMode {
                 case .exhaustive: summary = "complete graph"
@@ -56,29 +99,22 @@ func runNative(arguments: [String]) -> Never {
                 print("native \(id): \(summary)")
             } catch {
                 failures += 1
-                fputs("native \(id): \(error)\n", stderr)
+                writeDiagnostic("native \(id): \(error)\n")
             }
         }
         for (id, scenario) in selectedAssumptions {
             do {
                 let report = try AssumptionValidationEvidence.native(
-                    scenario: scenario, id: id, to: output.appendingPathComponent(id))
+                    scenario: scenario, id: id, to: output.appendingPathComponent(id), batch: &batch)
                 print("native \(id): assumption \(report.verdict)")
             } catch {
                 failures += 1
-                fputs("native \(id): \(error)\n", stderr)
+                writeDiagnostic("native \(id): \(error)\n")
             }
         }
         exit(failures == 0 ? 0 : 2)
     } catch {
-        fputs("native: \(error)\n", stderr)
+        writeDiagnostic("native: \(error)\n")
         exit(2)
     }
-}
-
-private func writeNativeEvidence<Scenario: ModelValidationScenario>(
-    scenario: Scenario, caseID: String, maximumStates: Int, to output: URL
-) throws -> NativeValidationReport {
-    try NativeValidationRunner.run(scenario: scenario, caseID: caseID,
-        maximumStates: maximumStates, to: output)
 }

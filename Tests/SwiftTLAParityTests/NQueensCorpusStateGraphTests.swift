@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct NQueensCorpusStateGraphTests {
     @Test("The retained TLC NoSolutions counterexample belongs to the complete native graph")
     func decodesTLCCollectionCounterexample() throws {
@@ -34,7 +37,7 @@ struct NQueensCorpusStateGraphTests {
         #expect(native.temporalResults[.Termination]?.status == .satisfied)
         let exported = try CanonicalGraph(native)
         #expect(exported.states.count == 786)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["Invariant", "TypeInvariant", "NoSolutions", "Termination"])
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("CONSTANT N = 4"))
@@ -56,8 +59,8 @@ struct NQueensCorpusStateGraphTests {
                 let successors = try current.successors(for: action)
                 var sent = current
                 if successors.count == 1 {
-                    let transition = try sent.send(action)
-                    #expect(transition.after == successors[0].state)
+                    try sent.send(action)
+                    #expect(sent.state == successors[0].state)
                     #expect(sent.snapshot == successors[0].snapshot)
                 } else {
                     #expect(throws: GeneratedMachineError.ambiguousAction) { try sent.send(action) }
@@ -89,7 +92,7 @@ struct NQueensCorpusStateGraphTests {
     func noSolutionsProducesCounterexample() throws {
         let scenario = try #require(NQueensModel.validationScenarios().first)
         let run = try NativeScenarioRun(scenario, maximumStates: 5_000)
-        let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 5_000), rendered: scenario.render())
+        let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 5_000), rendered: renderCorpusValidation(scenario))
         try run.validateExpectations()
         guard case .violated(let trace) = run.native.checks.properties["NoSolutions"] else {
             Issue.record("Expected the NoSolutions counterexample")

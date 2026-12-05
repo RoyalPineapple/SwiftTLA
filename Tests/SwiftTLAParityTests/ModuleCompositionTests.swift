@@ -64,7 +64,8 @@ import UpstreamParity
       Invariant("Safety") { x >= 0 }
     }
     let bundle = try spec.compile().render().tlaBundle
-    #expect(bundle.tla.contains("Safety == (x >= 0)"))
+    #expect(bundle.tla.split(separator: "\n").contains(
+      #"Safety == __Test_Int64GreaterEqual(x, <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>)"#))
     #expect(bundle.cfg.contains("INVARIANT Safety"))
   }
 

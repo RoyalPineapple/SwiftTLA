@@ -1,6 +1,7 @@
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct SetClosureParsingTests {
     @Test("collection closures preserve shorthand, unused arguments, and nested scopes", arguments: [

@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct DieHarderCorpusStateGraphTests {
     @Test("DieHarder reference declarations pin both original configurations and their shared module")
     func pinsIndependentReferences() throws {
@@ -29,12 +32,12 @@ struct DieHarderCorpusStateGraphTests {
         for scenario in scenarios {
             let run = try NativeScenarioRun(scenario, maximumStates: 100)
             try run.validateExpectations()
-            let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 100), rendered: scenario.render())
+            let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 100), rendered: renderCorpusValidation(scenario))
             #expect(exhaustive.graph.graph.states.count == 16)
             #expect(exhaustive.graph.graph.edges.count == 96)
             #expect(exhaustive.checks.deadlock == .satisfied)
             #expect(exhaustive.checks.properties["TypeOK"] == .satisfied)
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.checksDeadlock)
             #expect(rendered.tlaBundle.tla.contains("DOMAIN contents"))
             #expect(!rendered.tlaBundle.tla.contains("VARIABLES pc"))
@@ -65,14 +68,14 @@ struct DieHarderCorpusStateGraphTests {
     func preservesOrderedPouring() throws {
         let scenario = try #require(DieHarderModel.validationScenarios().first)
         var machine = try DieHarderModel.makeMachine(configuration: scenario.configuration)
-        _ = try machine.send(.FillJug(j: "j2"))
-        _ = try machine.send(.JugToJug(j: "j2", k: "j1"))
+        try machine.send(.fillJug(j: "j2"))
+        try machine.send(.jugToJug(j: "j2", k: "j1"))
         #expect(machine.state.contents == ["j1": 3, "j2": 2])
-        _ = try machine.send(.EmptyJug(j: "j1"))
-        _ = try machine.send(.JugToJug(j: "j2", k: "j1"))
+        try machine.send(.emptyJug(j: "j1"))
+        try machine.send(.jugToJug(j: "j2", k: "j1"))
         #expect(machine.state.contents == ["j1": 2, "j2": 0])
-        _ = try machine.send(.FillJug(j: "j2"))
-        _ = try machine.send(.JugToJug(j: "j2", k: "j1"))
+        try machine.send(.fillJug(j: "j2"))
+        try machine.send(.jugToJug(j: "j2", k: "j1"))
         #expect(machine.state.contents == ["j1": 3, "j2": 4])
     }
 }

@@ -22,11 +22,11 @@ func runCompare(arguments: [String]) -> Never {
         if arguments.count == 9, arguments[0] == "spool-tlc",
            arguments[1] == "--kind", arguments[3] == "--case",
            arguments[5] == "--input", arguments[7] == "--output",
-           ["native", "upstream"].contains(arguments[2]) {
+           ["native", "upstream", "reference"].contains(arguments[2]) {
             let actions = try spoolActions(caseID: arguments[4], kind: arguments[2])
             try ValidationEvidenceComparison.writeTLCSpool(
                 URL(fileURLWithPath: arguments[6]).standardizedFileURL,
-                caseID: arguments[4], actions: actions,
+                caseID: arguments[4], actions: actions, includeSourceNames: arguments[2] == "reference",
                 in: URL(fileURLWithPath: arguments[8]).standardizedFileURL)
             exit(0)
         }
@@ -58,18 +58,20 @@ func runCompare(arguments: [String]) -> Never {
             throw CompareCommandError.outputExists(output.path)
         }
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var batch = CorpusRenderBatch()
         var failures = 0
         for (id, scenario) in selected {
             do {
-                let result = try compareScenario(scenario, id: id,
+                let result = try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: id,
                     native: native.appendingPathComponent(id),
                     oracle: oracle.appendingPathComponent(id),
-                    output: output.appendingPathComponent(id))
+                    rendered: batch.render(scenario), to: output.appendingPathComponent(id),
+                    spoolExecutable: validationExecutableURL())
                 print("compare \(id): \(result.result)")
                 if result.result != "exact" { failures += 1 }
             } catch {
                 failures += 1
-                fputs("compare \(id): \(error)\n", stderr)
+                writeDiagnostic("compare \(id): \(error)\n")
             }
         }
         for (id, _) in selectedAssumptions {
@@ -82,23 +84,14 @@ func runCompare(arguments: [String]) -> Never {
                 if result.result != "exact" { failures += 1 }
             } catch {
                 failures += 1
-                fputs("compare \(id): \(error)\n", stderr)
+                writeDiagnostic("compare \(id): \(error)\n")
             }
         }
         exit(failures == 0 ? 0 : 2)
     } catch {
-        fputs("compare: \(error)\n", stderr)
+        writeDiagnostic("compare: \(error)\n")
         exit(2)
     }
-}
-
-private func compareScenario<Scenario: ModelValidationScenario>(
-    _ scenario: Scenario, id: String, native: URL, oracle: URL, output: URL
-) throws -> ValidationEvidenceComparisonReport {
-    let rendered = try scenario.render()
-    return try ScenarioEvidenceComparison.compare(
-        scenario: scenario, caseID: id, native: native, oracle: oracle,
-        actions: rendered.actions, to: output, spoolExecutable: validationExecutableURL())
 }
 
 private func spoolActions(caseID: String, kind: String) throws -> [RenderedAction] {
@@ -106,7 +99,7 @@ private func spoolActions(caseID: String, kind: String) throws -> [RenderedActio
         guard let scenario = try modelValidationScenarios().first(where: { $0.id == caseID }) else {
             throw CompareCommandError.unknownScenario(caseID)
         }
-        return try scenario.scenario.render().actions
+        return try renderCorpusValidation(scenario.scenario).actions
     }
     let root = try RetainedFiles.projectRoot(
         URL(fileURLWithPath: FileManager.default.currentDirectoryPath))

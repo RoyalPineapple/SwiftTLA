@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct AbstractValueModel {
+struct AbstractValueModel: ParameterlessGeneratedModel {
     enum Step: String, CaseIterable { case stay }
 
     static var spec: TLASpec {

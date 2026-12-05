@@ -54,7 +54,7 @@ struct NativeGraphExportTests {
     @Test("native export retains all reachability targets and a shortest witness without truncation")
     func exportsPositiveOutcomes() throws {
         let graph = try ReachabilityGraph(initialMachines: ReachabilityExportModel.initialMachines(), maximumStates: 3)
-        let native = try NativeModelRun(graph, rendered: ReachabilityExportModel.render())
+        let native = try NativeModelRun(graph, rendered: compiledFixture(ReachabilityExportModel.self, in: "NativeGraphExportFixtures.swift").render())
         #expect(native.graph.graph.states.count == 3)
         #expect(native.graph.graph.edges.count == 2)
         #expect(native.reachabilityTargets["Positive"]?.count == 2)

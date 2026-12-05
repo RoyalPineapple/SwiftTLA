@@ -1,3 +1,4 @@
+import UpstreamPorts
 import Testing
 @testable import UpstreamParity
 
@@ -34,7 +35,7 @@ struct KVsnapCorpusRenderingTests {
 
     @Test("KVsnap generated exports retain resolved operations and all selected checks")
     func generatedExportsRetainResolvedOperations() throws {
-        let rendered = try KVsnapModel.render()
+        let rendered = try compiledFixture(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift").render()
         for bundle in [rendered.tlaBundle, try rendered.plusCalBundle()] {
             try bundle.validateDeclaredClosure()
             #expect(Set(bundle.imports.map(\.name)) == ["Folds", "Functions", "Util"])

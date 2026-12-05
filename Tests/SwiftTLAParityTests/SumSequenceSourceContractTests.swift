@@ -1,3 +1,4 @@
+import UpstreamPorts
 import Testing
 import SwiftTLA
 import UpstreamParity
@@ -11,7 +12,7 @@ struct SumSequenceSourceContractTests {
                 .init(seq: input, sum: 0, n: 1), configuration: configuration)
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             for _ in 0...input.count {
-                _ = try machine.send(.a)
+                try machine.send(.a)
                 #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             }
             #expect(machine.state.seq == input)
@@ -27,7 +28,7 @@ struct SumSequenceSourceContractTests {
     @Test("Source claims and unbounded parameter domain survive formal export")
     func exportsSourceClaims() throws {
         let configuration = try SumSequenceModel.Configuration(Values: [-2, 1])
-        let bundle = try SumSequenceModel.render(configuration: configuration).tlaBundle
+        let bundle = try compiledFixture(SumSequenceModel.self, in: "../../Ports/Sources/UpstreamPorts/LoopInvariance/SumSequence.swift").render(configuration: configuration).tlaBundle
         #expect(bundle.tla.contains("Values \\in SUBSET (Int)"))
         #expect(bundle.tla.contains("Seq(Values)"))
         #expect(bundle.tla.contains("SubSeq("))

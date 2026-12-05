@@ -7,34 +7,141 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      validation_runner:
+        description: Runner for portable Swift jobs
+        type: choice
+        default: ubuntu-24.04
+        options: [ubuntu-24.04, macos-15]
       contracts_only:
         description: Run ordinary, upstream, consumer, and export diagnostics only (not admission)
         type: boolean
         default: false
+      proof_family:
+        description: Focused language-family diagnostic only (not admission)
+        type: choice
+        default: none
+        options: [none, scoped-action-binding, boolean-expression, sequence-expression]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.proof_family != '' && inputs.proof_family != 'none' && format('{0}-family-{1}-{2}-{3}', github.workflow, inputs.proof_family, github.sha, github.run_id) || format('{0}-{1}', github.workflow, github.ref) }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
 
 env:
-  DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
   SWIFT_TLA_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
 
 jobs:
-  swift-test-suites:
+  portable-spec:
+    name: Compile and run authored Swift on Ubuntu
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+      - name: Run the external assignment and overflow contract
+        working-directory: Tests/Fixtures/GeneratedMachineDocumentation
+        run: |
+          set -euo pipefail
+          swift --version
+          swift test -j 3 --filter 'copiesUseTheWorkingState|hourRangePreservesBounds' 2>&1 | tee "$RUNNER_TEMP/portable-spec.log"
+          grep -Eq 'Test run with 2 tests .*passed' "$RUNNER_TEMP/portable-spec.log"
+
+  proof-family:
+    name: Family diagnostic / ${{ inputs.proof_family }} / ${{ matrix.check }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.proof_family != '' && inputs.proof_family != 'none' }}
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON('["ordinary","upstream"]') }}
-    runs-on: macos-15
-    timeout-minutes: 120
+        include:
+          - check: proofs
+            runner: ubuntu-24.04
+          - check: implementation-and-mutations
+            runner: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      PROOF_FAMILY: ${{ inputs.proof_family }}
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
 
-      - name: Validate local validation lock contract
-        run: bash Tests/Fixtures/LocalValidation/assert_lock.sh
+      - name: Select focused family inputs
+        id: family
+        run: bash scripts/proof-family-inputs.sh "$PROOF_FAMILY" >> "$GITHUB_OUTPUT"
+
+      - name: Record frozen diagnostic inputs
+        env:
+          CHECK: ${{ matrix.check }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
+          test '${{ inputs.contracts_only }}' != true
+          mkdir -p .build/proof-family-evidence
+          printf '%s\n' "$SWIFT_TLA_SHA" > .build/proof-family-evidence/source-sha.txt
+          printf '%s\n' "family=$PROOF_FAMILY" "check=$CHECK" \
+            "run=$GITHUB_RUN_ID" "attempt=$GITHUB_RUN_ATTEMPT" \
+            'claim=focused-diagnostic-not-admission' > .build/proof-family-evidence/context.txt
+          python3 - <<'PYTHON' > .build/proof-family-evidence/source-inputs.sha256
+          import runpy
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          for path, digest in sorted(runpy.run_path("scripts/prepare-initial-proof.py")["payloads"](Path(".")).items()):
+              print(f"{digest}  {path}")
+          PYTHON
+
+      - uses: ./.github/actions/setup-pinned-tlaps
+        if: matrix.check == 'proofs'
+        id: proof-tool
+        with:
+          evidence: .build/proof-family-evidence/toolchain
+
+      - name: Run separate rules then composition
+        if: matrix.check == 'proofs'
+        env:
+          BATCH: ${{ steps.family.outputs.batch }}
+          PROOF_TOOL_DIR: ${{ steps.proof-tool.outputs.directory }}
+        run: bash scripts/check-language-proof-batch.sh "$PROOF_TOOL_DIR/tlapm/bin/tlapm" "$BATCH" .build/proof-family-evidence/proofs
+
+      - name: Run real implementation and rejecting mutations
+        if: matrix.check == 'implementation-and-mutations'
+        env:
+          TEST_FILTER: ${{ steps.family.outputs.tests }}
+        run: |
+          set -euo pipefail
+          swift --version > .build/proof-family-evidence/swift-version.txt
+          swift -print-target-info > .build/proof-family-evidence/swift-target.json
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            xcodebuild -version > .build/proof-family-evidence/xcode-version.txt
+            xcrun --sdk macosx --show-sdk-build-version > .build/proof-family-evidence/sdk-build-version.txt
+          fi
+          swift test -Xswiftc -warnings-as-errors -j 1 --no-parallel --filter "$TEST_FILTER" \
+            2>&1 | tee .build/proof-family-evidence/implementation-and-mutations.log
+          grep -Eq 'Test run with [1-9][0-9]* tests? passed' .build/proof-family-evidence/implementation-and-mutations.log
+
+      - name: Retain focused family diagnostic
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: proof-family-${{ inputs.proof_family }}-${{ matrix.check }}-${{ env.SWIFT_TLA_SHA }}-${{ github.run_attempt }}
+          path: .build/proof-family-evidence
+          if-no-files-found: error
+          retention-days: 14
+
+  swift-test-suites:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON('["ordinary","upstream"]') }}
+    runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
 
       - name: Run complete Swift test suite
         timeout-minutes: 115
@@ -49,13 +156,17 @@ jobs:
           git rev-parse HEAD > .build/test-diagnostics/source-sha.txt
           test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
           swift --version | tee .build/test-diagnostics/swift-version.txt
-          xcodebuild -version | tee .build/test-diagnostics/xcode-version.txt
-          xcrun --sdk macosx --show-sdk-build-version | tee .build/test-diagnostics/sdk-build-version.txt
+          swift -print-target-info > .build/test-diagnostics/swift-target.json
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            xcodebuild -version > .build/test-diagnostics/xcode-version.txt
+            xcrun --sdk macosx --show-sdk-build-version > .build/test-diagnostics/sdk-build-version.txt
+          fi
           echo "$configuration" > .build/test-diagnostics/build-configuration.txt
           echo Debug > .build/test-diagnostics/assertion-configuration.txt
           (
             while sleep 300; do
               ps -axo pid,ppid,etime,%cpu,rss,command > ".build/test-diagnostics/$(date +%s)-processes.txt"
+              [[ "$RUNNER_OS" == macOS ]] || continue
               for pid in $(pgrep -f '[/]swiftpm-testing-helper([[:space:]]|$)' || true); do
                 sample "$pid" 1 -file ".build/test-diagnostics/$(date +%s)-$pid.txt" || true
               done
@@ -63,7 +174,44 @@ jobs:
           ) &
           sampler=$!
           trap 'kill "$sampler" 2>/dev/null || true' EXIT
-          swift test --configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j 1 --no-parallel "${selection[@]}"
+          launch=(swift test)
+          if [[ "$RUNNER_OS" == Linux && "$configuration" == release ]]; then
+            launch=(bash scripts/run-with-swift-resource-monitor.sh swift test -Xswiftc -gline-tables-only)
+          fi
+          "${launch[@]}" --configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 3 || 1 }}" --no-parallel "${selection[@]}"
+
+      - name: Compare camera requests with pinned TLC for both effects declarations
+        if: matrix.suite == 'ordinary'
+        env:
+          FINITE_GRAPH_TOOL_ROOT: ${{ github.workspace }}/.build/finite-graph-tools
+          FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          scripts/setup-finite-graph-tools.sh --tool-root "$FINITE_GRAPH_TOOL_ROOT" --skip-inputs
+          unset FINITE_GRAPH_GITHUB_TOKEN
+          log=.build/test-diagnostics/camera-request-parity.log
+          swift test --skip-build --no-parallel --filter 'TransitionEffectDeliveryTests/cameraRequestParity' 2>&1 | tee "$log"
+          for receiver in protocol enum; do
+            grep -Fq "Camera discard check · $receiver · corrupt=false · TLC=completed" "$log"
+            grep -Fq "Camera discard check · $receiver · corrupt=true · TLC=safetyViolation" "$log"
+          done
+
+      - name: Export the selected ports for the independent PlusCal checker
+        if: matrix.suite == 'ordinary'
+        run: |
+          swift run --configuration debug --skip-build tlc-validate oracle export-pluscal \
+            --output .build/canonical-corpus-export \
+            --swift-tla-sha "${{ env.SWIFT_TLA_SHA }}" \
+            bakery boulanger kvsnap
+
+      - name: Upload the revision-bound PlusCal inputs
+        if: matrix.suite == 'ordinary'
+        uses: actions/upload-artifact@v6
+        with:
+          name: canonical-corpus-${{ env.SWIFT_TLA_SHA }}
+          path: .build/canonical-corpus-export
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Retain Swift test stack samples
         if: always()
@@ -76,23 +224,38 @@ jobs:
 
   swift-tests:
     name: ${{ github.event_name == 'workflow_dispatch' && inputs.contracts_only && 'Selected Swift contracts (diagnostic)' || 'swift-tests' }}
-    needs: swift-test-suites
-    if: ${{ always() }}
+    needs: [swift-test-suites, portable-spec, apple-client]
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    env:
-      SWIFT_TEST_RESULT: ${{ needs.swift-test-suites.result }}
     steps:
       - name: Require every Swift test suite to pass
-        run: test "$SWIFT_TEST_RESULT" = success
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'length == 3 and all(. == "success")' <<< "$RESULTS"
 
-  semantic-proof-diagnostic:
+  semantic-proof-workers:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [OrderedIntExpressionRule, OrderedIntInitializationComposition, composition, remaining]
+    env:
+      PROOF_PART: ${{ matrix.part }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
+
+      - name: Validate pinned bootstrap and download contracts
+        run: python3 Tests/Fixtures/TLAPSBootstrap/assert_inputs.py
+
+      - uses: ./.github/actions/setup-pinned-tlaps
+        id: proof-tool
+        with:
+          evidence: .build/semantic-proof-evidence/toolchain
 
       - name: Check pinned TLAPS proof
         run: |
@@ -101,66 +264,132 @@ jobs:
           mkdir -p .build/semantic-proof-evidence
           git rev-parse HEAD > .build/semantic-proof-evidence/source-sha.txt
           sha256sum Verification/Semantics/*.tla Verification/Semantics/*.txt \
+            Package.swift \
+            Sources/SwiftTLACompilerSupport/NativeIntInitialOutput.swift \
+            Sources/SwiftTLACompilerSupport/NativeIntInitialFunction.swift \
+            Sources/SwiftTLACompilerSupport/NativeFormalProjectionOutput.swift \
+            Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Projection.swift \
+            Sources/SwiftTLANativeCompiler/GeneratedMachineAPI.swift \
+            Sources/UpstreamParity/Conformance/InitialFailureEvidence.swift \
+            Tests/SwiftTLAParityTests/InitialFailureEvidenceTests.swift \
+            Sources/SwiftTLANativeCompiler/NativeSwiftEmitter{,+Machine,+Boolean,+Refinement}.swift \
+            Tests/SwiftTLATests/NativeSupportBinding{Fixtures,Tests}.swift \
+            Sources/SwiftTLA/StraightLineRenderedActionCheck.swift \
+            Sources/SwiftTLA/TLCConfiguration.swift \
+            Sources/SwiftTLA/SpecCompilation.swift \
+            Sources/SwiftTLA/CompiledEvaluator.swift \
+            Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Validation.swift \
+            Tests/SwiftTLATests/LexicalBindingTests.swift \
+            Sources/SwiftTLA/StraightLineAssignmentCheck.swift \
+            Sources/SwiftTLA/ProgramResolver.swift \
+            Sources/SwiftTLA/CompiledProgram+InitializationDependencies.swift \
+            Sources/SwiftTLA/CompiledTLARenderer.swift \
+            Sources/SwiftTLANativeCompiler/OrderedIntSourceSyntaxCheck.swift \
+            Sources/SwiftTLA/StateExpr+Scope.swift \
+            Sources/SwiftTLANativeCompiler/SpecParser{,+SpecBuilder,+Algorithm}.swift \
+            Sources/SwiftTLAPlugin/{SpecExpressionMacro,ModelMacro}.swift Sources/SwiftTLAModelExpansion/ModelExpansion.swift \
+            Sources/SwiftTLA/{TypedValues,TypedOps,NativeMachineOperations,AlgorithmBuilder,Var}.swift \
+            Tests/SwiftTLATests/Signed{DivisionOutputFixtures,ModuloOutputFixtures,IntegerSemanticsTests}.swift \
+            Tests/SwiftTLATests/TypedFacadeSyntaxTests.swift \
+            Tests/SwiftTLATests/AlgorithmBuilderParsingTests.swift \
+            Tests/SwiftTLATests/ArrayValueTests.swift \
+            Sources/SwiftTLACompilerSupport/{SourceDeclarationTypes,SourceIntegerLiteral,SourceTypes}.swift \
+            Tests/SwiftTLATests/ShortCircuitFailureProofTests.swift \
+            Sources/SwiftTLA/StraightLineRenderedActionCheck+Sequence.swift \
+            Tests/SwiftTLATests/SequenceExpressionLoweringContractTests.swift \
+            Tests/SwiftTLATests/GeneratedAtomicUpdateProofTests.swift \
+            Tests/SwiftTLATests/ConjunctionFailureSelectionTests.swift \
+            Tests/SwiftTLATests/OrderedAssignmentLoweringTests.swift \
+            Tests/SwiftTLATests/CompilerPipelineCanonicalizationTests.swift \
+            Tests/SwiftTLATests/DependentInitializationOutputProofTests.swift \
+            Tests/SwiftTLATests/InitialBranchFailureTests.swift \
+            Tests/SwiftTLATests/TLCConfigurationSelectionTests.swift \
+            Tests/SwiftTLATests/NativeExecutionBoundaryTests.swift \
+            Tests/SwiftTLATests/IntegerRangeMembership{Fixtures,Tests}.swift \
+            Tests/SwiftTLATests/IntegerRangeDomainEquality{Fixtures,Tests}.swift \
+            Tests/SwiftTLATests/MathematicalIntegerDomain{Fixtures,Tests}.swift \
+            Tests/SwiftTLATests/NativeTypeDiagnosticTests.swift \
+            Tests/SwiftTLATests/RandomSubsetExpressionTests.swift \
+            Tests/SwiftTLATests/CheckedViewKindMismatchTests.swift \
+            Tests/SwiftTLATests/ConditionalStepProofTests.swift \
+            Tests/SwiftTLATests/GeneratedGuardedChoiceProofTests.swift \
+            Tests/SwiftTLATests/NativeOperatorEvaluationTests.swift \
+            Tests/SwiftTLATests/OrderedStepTests.swift \
+            Tests/SwiftTLATests/RefinementExportTests.swift \
+            Tests/SwiftTLATests/TypedSelectionTests.swift \
             > .build/semantic-proof-evidence/proof-inputs.sha256
-          proof_tool_dir="$(mktemp -d)"
-          curl -fsSL \
-            https://github.com/tlaplus/tlapm/releases/download/1.6.0-pre/tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz \
-            -o "$proof_tool_dir/tlapm.tar.gz"
-          sha256sum "$proof_tool_dir/tlapm.tar.gz" | tee .build/semantic-proof-evidence/tlapm-archive.sha256
-          echo 'b3c2554d3dd2198772ea8c814639a024fe9c390eac0ec25f4f444ad446a7dd28  '"$proof_tool_dir/tlapm.tar.gz" \
-            | sha256sum --check -
-          tar -xzf "$proof_tool_dir/tlapm.tar.gz" -C "$proof_tool_dir"
-          curl -fsSL \
-            https://github.com/Z3Prover/z3/releases/download/z3-4.15.4/z3-4.15.4-x64-glibc-2.39.zip \
-            -o "$proof_tool_dir/z3.zip"
-          echo 'a41b690e89c343931471506cdc6d957b6044a200fd2d240cc017432afdff7d3e  '"$proof_tool_dir/z3.zip" \
-            | sha256sum --check -
-          sha256sum "$proof_tool_dir/z3.zip" > .build/semantic-proof-evidence/z3-archive.sha256
-          unzip -p "$proof_tool_dir/z3.zip" z3-4.15.4-x64-glibc-2.39/bin/z3 \
-            > "$proof_tool_dir/tlapm/lib/tlapm/backends/bin/z3"
-          chmod +x "$proof_tool_dir/tlapm/lib/tlapm/backends/bin/z3"
+          proof_tool_dir='${{ steps.proof-tool.outputs.directory }}'
           "$proof_tool_dir/tlapm/lib/tlapm/backends/bin/z3" --version \
             > .build/semantic-proof-evidence/z3-version.txt
           "$proof_tool_dir/tlapm/bin/tlapm" --version > .build/semantic-proof-evidence/tlapm-version.txt
-          grep -Fx '901ae51' .build/semantic-proof-evidence/tlapm-version.txt
+          grep -Eq '^941f894(-dirty)?$' .build/semantic-proof-evidence/tlapm-version.txt
           "$proof_tool_dir/tlapm/bin/tlapm" --config > .build/semantic-proof-evidence/tlapm-config.txt
-          proof_failure=0
-          proof_count=0
-          for source in Verification/Semantics/*.tla; do
-            if grep -Eq '^[[:space:]]*THEOREM([[:space:]]|$)' "$source"; then
-              :
-            else
-              discovery_status=$?
-              test "$discovery_status" -eq 1 || exit "$discovery_status"
-              continue
-            fi
-            proof_count=$((proof_count + 1))
-            proof="${source##*/}"
-            proof="${proof%.tla}"
-            if "$proof_tool_dir/tlapm/bin/tlapm" --nofp "$source" \
-                2>&1 | tee ".build/semantic-proof-evidence/$proof.log" \
-              && grep -Eq '^\[INFO\]: All [1-9][0-9]* obligations proved\.$' \
-                ".build/semantic-proof-evidence/$proof.log" \
-              && ! grep -q '^\[ERROR\]' ".build/semantic-proof-evidence/$proof.log"; then
-              echo "$proof: proved"
-            else
-              echo "$proof: failed" >&2
-              proof_failure=1
-            fi
-          done
-          test "$proof_count" -gt 0
-          test "$proof_failure" -eq 0
+          batch=Verification/Semantics/action-composition.batch
+          selected="$RUNNER_TEMP/proof-part.txt"
+          case "$PROOF_PART" in
+            OrderedIntExpressionRule|OrderedIntInitializationComposition)
+              grep -Fx "$PROOF_PART" "$batch" > "$selected"
+              ;;
+            composition)
+              grep -Fvx -e OrderedIntExpressionRule -e OrderedIntInitializationComposition "$batch" > "$selected"
+              ;;
+            remaining)
+              for source in Verification/Semantics/*.tla; do
+                module=${source##*/}
+                module=${module%.tla}
+                if grep -Fxq "$module" "$batch"; then continue; else test "$?" -eq 1; fi
+                if grep -Eq '^[[:space:]]*THEOREM([[:space:]]|$)' "$source"; then
+                  echo "$module"
+                else
+                  test "$?" -eq 1
+                fi
+              done > "$selected"
+              ;;
+            *) exit 64 ;;
+          esac
+          bash scripts/check-language-proof-batch.sh "$proof_tool_dir/tlapm/bin/tlapm" \
+            "$selected" ".build/semantic-proof-evidence/$PROOF_PART"
 
       - name: Retain diagnostic proof evidence
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: semantic-proof-diagnostic-${{ env.SWIFT_TLA_SHA }}
+          name: semantic-proof-${{ matrix.part }}-${{ env.SWIFT_TLA_SHA }}
           path: .build/semantic-proof-evidence
           if-no-files-found: error
           retention-days: 14
 
+
+  semantic-proof-diagnostic:
+    needs: semantic-proof-workers
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every proof worker to pass
+        env:
+          RESULT: ${{ needs.semantic-proof-workers.result }}
+        run: test "$RESULT" = success
+
+  apple-client:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+      - name: Validate the macOS host lock
+        run: bash Tests/Fixtures/LocalValidation/assert_lock.sh
+      - name: Run the documented Xcode client including SwiftUI
+        working-directory: Tests/Fixtures/GeneratedMachineDocumentation
+        run: xcodebuild -quiet -scheme GeneratedMachineDocumentation-Package -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 test CODE_SIGNING_ALLOWED=NO
+
   apple-platform-examples:
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -215,59 +444,5 @@ jobs:
           name: apple-platform-adoption-${{ steps.adoption-source.outputs.sha }}
           path: Examples/ApplePlatformExamples/.build/adoption-evidence
           include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Build SwiftUI demo app
-        working-directory: Examples/SwiftTLADemoApp
-        run: xcodebuild build SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme SwiftTLADemoApp -destination 'platform=macOS,arch=arm64' -jobs 1
-
-      - name: Run generated demo-model contracts
-        working-directory: Examples/SwiftTLADemos
-        run: |
-          set -euo pipefail
-          mkdir -p .build/demo-evidence
-          git rev-parse HEAD > .build/demo-evidence/source-sha.txt
-          test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
-          swift --version > .build/demo-evidence/swift-version.txt
-          xcodebuild -version > .build/demo-evidence/xcode-version.txt
-          xcrun --sdk macosx --show-sdk-build-version > .build/demo-evidence/sdk-build-version.txt
-          swift test -Xswiftc -warnings-as-errors -j 1 --no-parallel 2>&1 | tee .build/demo-evidence/demo-contracts.log
-
-      - name: Retain generated demo-model evidence
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: generated-demo-models-${{ env.SWIFT_TLA_SHA }}
-          path: Examples/SwiftTLADemos/.build/demo-evidence
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 14
-
-  canonical-corpus-export:
-    runs-on: macos-15
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.SWIFT_TLA_SHA }}
-
-      - id: corpus-source
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Build canonical corpus exporter
-        run: swift build -Xswiftc -warnings-as-errors --product canonical-corpus-export -j 1
-
-      - name: Export canonical upstream corpus
-        run: |
-          swift run --skip-build canonical-corpus-export \
-            --output .build/canonical-corpus-export \
-            --swift-tla-sha "${{ steps.corpus-source.outputs.sha }}"
-
-      - name: Upload canonical corpus input
-        uses: actions/upload-artifact@v6
-        with:
-          name: canonical-corpus-${{ steps.corpus-source.outputs.sha }}
-          path: .build/canonical-corpus-export
           if-no-files-found: error
           retention-days: 14

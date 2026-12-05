@@ -1,7 +1,9 @@
+import PortTestScope
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct ScenarioExpectationTests {
     @Test("scenario admission requires complete agreeing checks and declared expectations")
     func validatesIndependentResults() throws {
@@ -58,8 +60,8 @@ struct ScenarioExpectationTests {
     @Test("expected failures change only the validation verdict")
     func distinguishesExpectedDeadlock() throws {
         let scenarios = try DeadlockScenarios.validationScenarios()
-        let unexpected = try NativeScenarioRun(scenarios[0], maximumStates: 1)
-        let expected = try NativeScenarioRun(scenarios[1], maximumStates: 1)
+        let unexpected = try NativeScenarioRun(scenarios[0], rendered: compiledFixture(DeadlockScenarios.self, in: "ScenarioValidationFixtures.swift").render(validation: scenarios[0]), maximumStates: 1)
+        let expected = try NativeScenarioRun(scenarios[1], rendered: compiledFixture(DeadlockScenarios.self, in: "ScenarioValidationFixtures.swift").render(validation: scenarios[1]), maximumStates: 1)
         #expect(unexpected.native.graph == expected.native.graph)
         #expect(unexpected.native.checks == expected.native.checks)
         #expect(unexpected.expectations.isEmpty)
@@ -97,8 +99,8 @@ struct ScenarioExpectationTests {
         #expect(originalRun.native.checks == changedRun.native.checks)
         #expect(originalRun.native.checks.properties["AllVisited"] == .satisfied)
         #expect(originalRun.native.checks.deadlock == .satisfied)
-        let originalBundle = try original.render().tlaBundle
-        let changedBundle = try changed.render().tlaBundle
+        let originalBundle = try compiledFixture(WeaklyFairConfiguredProcessMachine.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift").render(validation: original).tlaBundle
+        let changedBundle = try compiledFixture(WeaklyFairConfiguredProcessMachine.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift").render(validation: changed).tlaBundle
         #expect(originalBundle.tla == changedBundle.tla)
         #expect(originalBundle.cfg == changedBundle.cfg)
         #expect(originalBundle.tla.contains("WF_<<selected, pc>>(visit(_process))"))
@@ -113,7 +115,7 @@ struct ScenarioExpectationTests {
     func derivesCompleteCounterEvidence() throws {
         for scenario in try ConfiguredCounter.validationScenarios() {
             let run = try NativeScenarioRun(scenario, maximumStates: 10)
-            let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 10), rendered: scenario.render())
+            let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 10), rendered: renderCorpusValidation(scenario))
             try run.validateExpectations()
             #expect(run.name == scenario.name)
             #expect(exhaustive.graph.isComparable)

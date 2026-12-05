@@ -10,10 +10,10 @@ struct SwiftStringFormalEncodingTests {
         var machine = try StringLiteralModel.makeMachine()
         let actions = try machine.enabledActions()
         #expect(actions.count == 1)
-        _ = try machine.send(try #require(actions.first))
+        try machine.send(try #require(actions.first))
 
         let expected = "quote\" slash\\ newline\n return\r tab\t form\u{c} é"
-        #expect(machine.state.text == expected)
+        #expect(machine.state.text.formalString.utf8.elementsEqual(expected.utf8))
         guard case .string(let projected) = try machine.formalProjection(of: machine.snapshot).value(for: token) else {
             Issue.record("Expected a formal string state")
             return
@@ -25,7 +25,7 @@ struct SwiftStringFormalEncodingTests {
         #expect(rendered.contains(FormalStringEncoding.declaration))
         #expect(!rendered.contains("é"))
         #expect(try TLCValueParser.parse(TLAValue.string(expected).description)
-            .decodingFormalStrings() == .string(expected))
+            .decodingConfiguredValues(formalStrings: true, int64: false) == .string(expected))
         let expectedProjection = try TLAStateProjection(validating: [
             .init(token: token, value: .string(expected))
         ])
@@ -37,12 +37,12 @@ struct SwiftStringFormalEncodingTests {
     func encodedEvidenceIsExplicit() throws {
         let encoded = try TLCValueParser.parse(#""__SwiftTLA_UTF8_V1__C3A9""#)
         #expect(encoded == .string("__SwiftTLA_UTF8_V1__C3A9"))
-        #expect(try encoded.decodingFormalStrings() == .string("é"))
+        #expect(try encoded.decodingConfiguredValues(formalStrings: true, int64: false) == .string("é"))
         #expect(throws: TLCGraphEventError.self) {
-            try TLCValueParser.parse(#""__SwiftTLA_UTF8_V1__C3A""#).decodingFormalStrings()
+            try TLCValueParser.parse(#""__SwiftTLA_UTF8_V1__C3A""#).decodingConfiguredValues(formalStrings: true, int64: false)
         }
         #expect(throws: TLCGraphEventError.self) {
-            try TLCValueParser.parse(#""é""#).decodingFormalStrings()
+            try TLCValueParser.parse(#""é""#).decodingConfiguredValues(formalStrings: true, int64: false)
         }
     }
 }

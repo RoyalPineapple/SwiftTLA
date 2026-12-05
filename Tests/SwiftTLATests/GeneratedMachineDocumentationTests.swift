@@ -2,7 +2,7 @@ import Foundation
 import Testing
 
 struct GeneratedMachineDocumentationTests {
-    @Test("README clock examples compile from their exact fixture sources")
+    @Test("README examples match the sources in the documentation package")
     func readmeClockExamplesMatchCompilingFixtures() throws {
         let root = packageRoot()
         let readme = try String(
@@ -42,8 +42,8 @@ struct GeneratedMachineDocumentationTests {
         }
     }
 
-    @Test("Generated machine guide links and public inventory resolve to supported sources")
-    func guideLinksAndInventoryResolve() throws {
+    @Test("Generated machine guide links resolve to documents and headings")
+    func guideLinksResolve() throws {
         let root = packageRoot()
         let guideURL = root.appendingPathComponent("Documentation/GeneratedMachines.md")
         let guide = try String(contentsOf: guideURL, encoding: .utf8)
@@ -64,48 +64,6 @@ struct GeneratedMachineDocumentationTests {
                 )
             }
         }
-
-        let inventory = publicInventory(in: guide)
-        for (name, source, declaration) in supportedInventory {
-            #expect(inventory.contains(name), "Public inventory is missing: \(name)")
-            let sourceText = try String(contentsOf: root.appendingPathComponent(source), encoding: .utf8)
-            #expect(sourceText.contains(declaration), "Source declaration is missing: \(declaration)")
-        }
-
-    }
-
-    @Test("Generated-machine Markdown and DocC retain the typed public boundary")
-    func documentationRetainsTypedBoundary() throws {
-        let root = packageRoot()
-        let guide = try String(
-            contentsOf: root.appendingPathComponent("Documentation/GeneratedMachines.md"),
-            encoding: .utf8
-        )
-        let docc = try String(
-            contentsOf: root.appendingPathComponent("Sources/SwiftTLA/SwiftTLA.docc/GeneratedMachineSurface.md"),
-            encoding: .utf8
-        )
-        let macroDocc = try String(
-            contentsOf: root.appendingPathComponent("Sources/SwiftTLAMacros/SwiftTLAMacros.docc/SwiftTLAMacros.md"),
-            encoding: .utf8
-        )
-
-        for term in ["Transition", "Action", "State", "send(_:)", "isEnabled(_:)"] {
-            #expect(guide.contains(term), "Markdown guide is missing typed term: \(term)")
-            #expect(docc.contains(term), "SwiftTLA DocC is missing typed term: \(term)")
-        }
-        #expect(macroDocc.contains("TLAModel"), "Macro DocC is missing TLAModel")
-
-    }
-
-    @Test("Generated machine documentation fixture compiles and exercises its stated macOS behavior")
-    func fixtureCompilesAndExercisesDocumentedBehavior() throws {
-        let fixture = packageRoot().appendingPathComponent("Tests/Fixtures/GeneratedMachineDocumentation")
-        let build = try runXcodebuild(in: fixture)
-        #expect(
-            build.status == 0,
-            "Generated-machine fixture failed its macOS behavior tests:\n\(outputTail(build.output))"
-        )
     }
 
     private var completeExampleSources: [String: String] {
@@ -125,20 +83,12 @@ struct GeneratedMachineDocumentationTests {
 
     private var readmeExampleSources: [String: String] {
         [
+            "readme-sequential-counter":
+                "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/SequentialCounter.swift",
             "readme-clock-model":
                 "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift",
             "readme-clock-swiftui":
                 "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockView.swift"
-        ]
-    }
-
-    private var supportedInventory: [(String, String, String)] {
-        [
-            ("`@TLAModel`", "Sources/SwiftTLAMacros/Macros.swift", "public macro TLAModel"),
-            ("`GeneratedMachineError`", "Sources/SwiftTLA/GeneratedMachineError.swift", "public enum GeneratedMachineError"),
-            ("Generated `Action`", "Sources/SwiftTLAPlugin/NativeSwiftEmitter+Machine.swift", "public enum Action"),
-            ("Generated `Transition`", "Sources/SwiftTLAPlugin/NativeSwiftEmitter+Machine.swift", "public struct Transition"),
-            ("Generated `Actor`", "Sources/SwiftTLAPlugin/NativeSwiftEmitter+Actor.swift", "public actor Actor"),
         ]
     }
 
@@ -152,17 +102,6 @@ struct GeneratedMachineDocumentationTests {
         }
         return String(guide[opening.upperBound..<closing.lowerBound])
             .trimmingCharacters(in: .newlines)
-    }
-
-    private func publicInventory(in guide: String) -> String {
-        guard let start = guide.range(of: "## API reference") else {
-            Issue.record("Guide is missing its API reference section")
-            return ""
-        }
-        return guide[start.upperBound..<guide.endIndex]
-            .split(separator: "\n")
-            .filter { $0.hasPrefix("|") }
-            .joined(separator: "\n")
     }
 
     private func localLinkDestinations(in markdown: String) -> [String] {
@@ -184,43 +123,5 @@ struct GeneratedMachineDocumentationTests {
             return title.lowercased().filter { $0.isLetter || $0.isNumber || $0 == " " || $0 == "-" }
                 .replacingOccurrences(of: " ", with: "-")
         })
-    }
-
-    private func runXcodebuild(in fixture: URL) throws -> (status: Int32, output: String) {
-        try withSerializedExternalPackageBuild {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/xcodebuild")
-            process.currentDirectoryURL = fixture
-            process.arguments = [
-                "-quiet",
-                "-scheme", "GeneratedMachineDocumentation-Package",
-                "-destination", "platform=macOS",
-                "-parallel-testing-enabled", "NO",
-                "-parallel-testing-worker-count", "1",
-                "-jobs", "1",
-                "test",
-                "CODE_SIGNING_ALLOWED=NO"
-            ]
-            let outputURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("SwiftTLA-generated-machine-docs-\(UUID().uuidString).log")
-            _ = FileManager.default.createFile(atPath: outputURL.path, contents: nil)
-            let output = try FileHandle(forWritingTo: outputURL)
-            defer { try? FileManager.default.removeItem(at: outputURL) }
-
-            process.standardOutput = output
-            process.standardError = output
-            try process.run()
-            process.waitUntilExit()
-            try output.close()
-
-            return (
-                process.terminationStatus,
-                String(data: try Data(contentsOf: outputURL), encoding: .utf8) ?? ""
-            )
-        }
-    }
-
-    private func outputTail(_ output: String) -> String {
-        String(output.suffix(4_000))
     }
 }

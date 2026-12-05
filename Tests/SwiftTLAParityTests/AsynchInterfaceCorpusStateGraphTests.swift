@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct AsynchInterfaceCorpusStateGraphTests {
     @Test("AsynchInterface pins original and AP references with model-owned scenarios")
     func pinsIndependentReferences() throws {
@@ -39,7 +42,7 @@ struct AsynchInterfaceCorpusStateGraphTests {
             #expect(graph.edges.count == 2 * count * (count + 1))
             #expect(run.native.checks.deadlock == .satisfied)
             #expect(run.native.checks.properties == ["TypeInvariant": .satisfied])
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.checksDeadlock)
             #expect(rendered.checkNames == ["TypeInvariant"])
             #expect(!rendered.tlaBundle.tla.contains("Terminating =="))

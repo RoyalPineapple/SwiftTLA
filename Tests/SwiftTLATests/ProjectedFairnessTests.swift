@@ -2,6 +2,7 @@ import Testing
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct ProjectedFairnessTests {
     @Test("generated checking requires progress in the declared record field")
@@ -10,10 +11,35 @@ struct ProjectedFairnessTests {
         let graph = try MachineValidationGraph(initialMachines: [machine], maximumStates: 10)
         #expect(graph.transitions.count == 4)
         #expect(try graph.temporalResults(checking: [.Complete])[.Complete]?.status == .satisfied)
-        let tla = try ProjectedProgress.render().tlaBundle.tla
+        let tla = try compiledFixture(ProjectedProgress.self, in: "ProjectedFairnessFixtures.swift").render().tlaBundle.tla
         #expect(tla.contains("WF_((position).progress)(Next)"))
         #expect(tla.contains("SF_((position).progress)(Next)"))
+        let preserved = "Next /\\ UNCHANGED ((position).noise)"
+        let compilation = try ProjectedProgress.spec.compile()
+        func checkSpec(_ module: String) throws {
+            try StraightLineRenderedActionCheck.verifyFiniteInvocations(compilation.semantics.behavior,
+                layout: compilation.layout, binders: compilation.bindings.binders, module: module)
+        }
+        try checkSpec(tla)
+        try #require(tla.components(separatedBy: preserved).count == 2)
+        for wrong in ["Next", "Next /\\ UNCHANGED ((position).progress)"] {
+            #expect(throws: CompilationDiagnostic.self) {
+                try checkSpec(tla.replacingOccurrences(of: preserved, with: wrong))
+            }
+        }
+        let strong = "SF_((position).progress)(Next)"
+        try #require(tla.components(separatedBy: strong).count == 2)
+        for wrong in ["WF_((position).progress)(Next)", "SF_((position).noise)(Next)"] {
+            #expect(throws: CompilationDiagnostic.self) {
+                try checkSpec(tla.replacingOccurrences(of: strong, with: wrong))
+            }
+        }
         let obligations = try machine.fairnessConditions()
+        #expect(obligations.count == 3)
+        for obligation in obligations {
+            let qualifies = try #require(obligation.changes)
+            #expect(try !qualifies(machine.snapshot, machine.snapshot))
+        }
         for successor in try machine.successors() {
             for obligation in obligations {
                 let changes = try #require(obligation.changes)
@@ -32,9 +58,11 @@ struct ProjectedFairnessTests {
         let witness = try #require(result.witness)
         #expect(witness.cycle == [machine.snapshot, machine.snapshot])
         #expect(witness.cycleActions == [nil])
-        let tla = try ProjectedStuttering.render().tlaBundle.tla
-        #expect(tla.contains("WF_(progress)(toggle)"))
-        #expect(tla.contains("SF_(progress)(toggle)"))
+        let tla = try compiledFixture(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift").render().tlaBundle.tla
+        let layout = try ProjectedStuttering.spec.compile().layout
+        let fairness = try #require(StraightLineRenderedActionCheck.emittedSpecFairness(
+            in: tla.components(separatedBy: "\n"), frameFields: layout.variables.map(\.formalName)))
+        #expect(fairness == ["WF_(progress)(toggle)", "SF_(progress)(toggle)"])
     }
 
     @Test("fairness arguments must name a resolved current-state projection")
@@ -47,6 +75,22 @@ struct ProjectedFairnessTests {
         for source: ExprSyntax in ["WeakFairnessNext(progress)", "WeakFairnessNext(on: progress, on: progress)"] {
             #expect(parser.decodeFairness(try #require(source.as(FunctionCallExprSyntax.self)), scope: scope) == nil)
         }
+        var local = ProjectedStuttering.spec
+        local.fairness = [.projected(.weakFairnessNext, .letIn([
+            LocalOperator("Selected", body: .variable("progress"))
+        ], .operatorApplication(.reference("Selected", arity: 0), [])))]
+        let compiled = try local.compile()
+        let tla = try compiled.render().tlaBundle.tla
+        let clauses = try #require(StraightLineRenderedActionCheck.emittedSpecFairness(
+            in: tla.components(separatedBy: "\n"), frameFields: compiled.layout.variables.map(\.formalName)))
+        try #require(clauses.count == 1)
+        #expect(clauses[0].hasPrefix("WF_") && clauses[0].contains("\nIN ") && clauses[0].hasSuffix("(Next)"))
+        let selected = "  /\\ " + clauses[0]
+        try #require(tla.components(separatedBy: selected).count == 2)
+        let changed = tla.replacingOccurrences(of: selected, with: selected + "\n  \\/ TRUE")
+        #expect(StraightLineRenderedActionCheck.emittedSpecFairness(
+            in: changed.components(separatedBy: "\n"), frameFields: compiled.layout.variables.map(\.formalName)) == nil)
+
         for projection: StateExpr in [.variable("missing"), .nextState(.variable("progress"))] {
             var spec = ProjectedStuttering.spec
             spec.fairness = [.projected(.weakFairnessNext, projection)]
@@ -59,7 +103,7 @@ struct ProjectedFairnessTests {
         let stalled = try MachineValidationGraph(initialMachines: [ProjectedStuttering.makeMachine()], maximumStates: 10)
         let failure = try stalled.refinementFailure(initialMachines: [ProjectedProgress.makeMachine()]) { snapshot in
             var abstract = try ProjectedProgress.makeMachine()
-            if snapshot.state.noise == 1 { _ = try abstract.send(.toggle) }
+            if snapshot.state.noise == 1 { try abstract.send(.toggle) }
             return abstract
         }
         guard case .fairness(_, let witness) = try #require(failure) else {
@@ -70,7 +114,7 @@ struct ProjectedFairnessTests {
         let progressing = try MachineValidationGraph(initialMachines: [ProjectedProgress.makeMachine()], maximumStates: 10)
         let accepted = try progressing.refinementFailure(initialMachines: [ProjectedStuttering.makeMachine()]) { snapshot in
             var abstract = try ProjectedStuttering.makeMachine()
-            if snapshot.state.position.noise == 1 { _ = try abstract.send(.toggle) }
+            if snapshot.state.position.noise == 1 { try abstract.send(.toggle) }
             return abstract
         }
         #expect(accepted == nil)

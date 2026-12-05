@@ -8,7 +8,7 @@ struct NativeRefinementCheckingTests {
         let graph = try ReachabilityGraph(initialMachines: NativeRefinementCounter.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.count == 5)
         #expect(graph.refinementFailures.isEmpty)
-        let exported = try NativeModelRun(graph, rendered: NativeRefinementCounter.render())
+        let exported = try NativeModelRun(graph, rendered: compiledFixture(NativeRefinementCounter.self, in: "NativeRefinementFixtures.swift").render())
         #expect(exported.checks.properties["Refines"] == .satisfied)
         #expect(exported.rendered.refinementNames == ["Refines"])
         #expect(!exported.rendered.temporalNames.contains("Refines"))
@@ -33,7 +33,7 @@ struct NativeRefinementCheckingTests {
         for initial in try InvalidNativeRefinement.initialMachines() {
             let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 4)
             let failure = try #require(graph.refinementFailures[.Refines])
-            let exported = try NativeModelRun(graph, rendered: InvalidNativeRefinement.render())
+            let exported = try NativeModelRun(graph, rendered: compiledFixture(InvalidNativeRefinement.self, in: "NativeRefinementFixtures.swift").render())
             guard case .violated(let trace) = exported.checks.properties["Refines"],
                   case .violated = exported.checks.properties["BelowTwo"],
                   case .violated = exported.checks.properties["ReachesFour"] else {
@@ -64,7 +64,7 @@ struct NativeRefinementCheckingTests {
         }
         #expect(witness.cycle.first == witness.cycle.last)
         #expect(witness.cycleActions == [nil])
-        let exported = try NativeModelRun(graph, rendered: FairNativeRefinement.render())
+        let exported = try NativeModelRun(graph, rendered: compiledFixture(FairNativeRefinement.self, in: "NativeRefinementFixtures.swift").render())
         guard case .violated(let trace) = exported.checks.properties["Refines"] else {
             Issue.record("Expected a retained refinement counterexample")
             return
@@ -76,8 +76,21 @@ struct NativeRefinementCheckingTests {
 
     @Test("concrete fairness establishes abstract progress")
     func acceptsFairRefinement() throws {
-        let graph = try ReachabilityGraph(initialMachines: FairConcreteRefinement.initialMachines(), maximumStates: 3)
+        let initial = try FairConcreteRefinement.initialMachines()
+        let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 3)
         #expect(graph.refinementFailures.isEmpty)
+        var deferred = try ReachabilityGraph(initialMachines: initial, maximumStates: 3,
+            checking: .init(properties: [], checkDeadlock: false))
+        let machine = try #require(initial.first)
+        let failures = try machine.refinementFailures(in: &deferred, checking: [.Refines])
+        #expect(failures.isEmpty)
+        var failedQuery = try ReachabilityGraph(initialMachines: initial, maximumStates: 3,
+            checking: .init(properties: [], checkDeadlock: false), behavior: .specification,
+            fairness: [(name: "Next", isStrong: false, matches: { _ in true },
+                        changes: { _, _ in throw NativeMachineEvaluationError.noMatchingCase })])
+        #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
+            _ = try machine.refinementFailures(in: &failedQuery, checking: [.Refines])
+        }
     }
 
     @Test("abstract enabledness includes successors missing from the concrete graph")
@@ -99,7 +112,7 @@ struct NativeRefinementCheckingTests {
         let graph = try ReachabilityGraph(initialMachines: EnablednessNativeRefinement.initialMachines(), maximumStates: 3)
         #expect(graph.transitions.count == 2)
         #expect(graph.refinementFailures.isEmpty)
-        let exported = try NativeModelRun(graph, rendered: EnablednessNativeRefinement.render())
+        let exported = try NativeModelRun(graph, rendered: compiledFixture(EnablednessNativeRefinement.self, in: "NativeRefinementFixtures.swift").render())
         #expect(exported.checks.properties["Refines"] == .satisfied)
     }
 

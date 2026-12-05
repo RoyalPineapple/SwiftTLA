@@ -1,7 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct PrisonerSingleSwitchCorpusStateGraphTests {
     @Test("solo configurations retain the empty signalling function and every selected check", arguments: [false, true])
     func solo(lightUnknown: Bool) throws {

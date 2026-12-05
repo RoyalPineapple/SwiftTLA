@@ -1,7 +1,9 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 @testable import UpstreamParity
 
-@Suite("Chang-Roberts corpus checking")
+@Suite("Chang-Roberts corpus checking", PublishedPortsScope())
 struct ChangRobertsCorpusContractTests {
     @Test("Both published configurations use complete generated-machine checks")
     func publishedConfigurations() throws {

@@ -1,16 +1,66 @@
+import UpstreamParity
+import SwiftTLACompilerSupport
 import Testing
 import Foundation
 import SwiftTLAMacros
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct ProcessFairnessExemptionTests {
+    @Test("an outstanding request can stutter forever unless its grant is weakly fair")
+    func reportWaitingLock() throws {
+        let scenarios = try WaitingLockModel.validationScenarios()
+        let fair = try #require(scenarios.first { $0.name == "weakGrant" }).checkReport(maximumStates: 10)
+        let empty = try #require(scenarios.first { $0.name == "noFairness" }).checkReport(maximumStates: 10)
+        guard case .exhausted(let fairGraph) = fair.outcome, case .exhausted(let emptyGraph) = empty.outcome else {
+            Issue.record("Expected complete graphs for both configurations")
+            return
+        }
+        #expect(fairGraph.initialStates == emptyGraph.initialStates)
+        #expect(fairGraph.transitions.keys == emptyGraph.transitions.keys)
+        for (state, edges) in fairGraph.transitions {
+            #expect(emptyGraph.transitions[state]?.map(\.action) == edges.map(\.action))
+            #expect(emptyGraph.transitions[state]?.map(\.target) == edges.map(\.target))
+        }
+        #expect(fairGraph.behavior == emptyGraph.behavior)
+        #expect(fair.checking.properties == empty.checking.properties)
+        #expect(fair.effectiveFairness?.map(\.isStrong) == [false])
+        #expect(empty.effectiveFairness?.isEmpty == true)
+        #expect(fairGraph.temporalResults[.eventuallyOwns]?.status == .satisfied)
+        let violation = try #require(emptyGraph.temporalResults[.eventuallyOwns])
+        #expect(violation.status == .violated)
+        let lasso = try #require(violation.witness)
+        #expect(lasso.cycle.first == lasso.cycle.last)
+        #expect(lasso.cycle.allSatisfy { !$0.state.bobOwns })
+        #expect(!lasso.cycleActions.isEmpty && lasso.cycleActions.allSatisfy { $0 == nil })
+        #expect(empty.description.contains("Repeat forever"))
+        #expect(empty.description.contains("unchanged (implicit stutter)"))
+    }
+
     @Test("a validation scenario can select a narrower fairness obligation without changing actions")
     func scenarioFairnessSelection() throws {
         let scenarios = try ScenarioFairnessSelectionModel.validationScenarios()
         #expect(scenarios.map(\.name) == ["strict", "relaxed"])
-        let strict = try scenarios[0].explore(maximumStates: 10)
-        let relaxed = try scenarios[1].explore(maximumStates: 10)
+        let strictReport = try scenarios[0].checkReport(maximumStates: 10)
+        let relaxedReport = try scenarios[1].checkReport(maximumStates: 10)
+        guard case .exhausted(let strict) = strictReport.outcome,
+              case .exhausted(let relaxed) = relaxedReport.outcome else {
+            Issue.record("Expected both scenarios to exhaust")
+            return
+        }
+        for (scenario, report) in zip(scenarios, [strictReport, relaxedReport]) {
+            let start = try #require(scenario.initialMachines().first)
+            let scopes = try scenario.fairnessConditions(on: start)
+            #expect(report.effectiveFairness?.map(\.name) == scopes.map(\.name))
+            #expect(report.effectiveFairness?.map(\.isStrong) == scopes.map(\.isStrong))
+            #expect(report.effectiveFairness?.map(\.usesProjection) == scopes.map { $0.changes != nil })
+        }
+        #expect(strictReport.description.contains("SATISFIED"))
+        #expect(relaxedReport.description.contains("Repeat forever"))
+        #expect(relaxedReport.description.contains("unchanged (implicit stutter)"))
+        let limited = try scenarios[0].checkReport(maximumStates: 1)
+        #expect(limited.description.contains("UNDETERMINED"))
         #expect(strict.temporalResults[.Entered]?.status == .satisfied)
         #expect(relaxed.temporalResults[.Entered]?.status == .violated)
         struct Edge: Hashable {
@@ -25,12 +75,41 @@ struct ProcessFairnessExemptionTests {
         }
         #expect(strict.initialStates == relaxed.initialStates)
         #expect(edges(strict) == edges(relaxed))
-        let strictRender = try scenarios[0].render()
-        let relaxedRender = try scenarios[1].render()
+        let compiler = try compiledFixture(ScenarioFairnessSelectionModel.self, in: "ProcessFairnessExemptionFixtures.swift")
+        let strictRender = try compiler.render(validation: scenarios[0])
+        let relaxedRender = try compiler.render(validation: scenarios[1])
         #expect(strictRender.tlaBundle.tla == relaxedRender.tlaBundle.tla)
         #expect(strictRender.tlaBundle.cfg.contains("SPECIFICATION Spec"))
         #expect(relaxedRender.tlaBundle.cfg.contains("SPECIFICATION SwiftTLAProfile0"))
         #expect(relaxedRender.tlaBundle.tla.contains("SwiftTLAProfile0 =="))
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
+            in: ScenarioFairnessSelectionModel.spec.compile()))
+        let profile = try #require(program.behavior.fairnessProfiles.first)
+        let module = try program.renderModule().renderedModuleSource
+        try StraightLineRenderedActionCheck.verifyFiniteInvocations(program.behavior,
+            layout: program.layout, binders: program.binderNames, module: module)
+        let variables = program.layout.variables.map(\.formalName)
+        let frame = variables.count == 1 ? variables[0] : "<<\(variables.joined(separator: ", "))>>"
+        for name in ["Spec", profile.operatorName] {
+            let prefix = "\(name) ==\n  /\\ Init\n  /\\ [][Next]_\(frame)\n"
+            try #require(module.components(separatedBy: prefix).count == 2)
+            for replacement in [
+                prefix.replacingOccurrences(of: "/\\ Init", with: "/\\ TRUE"),
+                prefix.replacingOccurrences(of: "[Next]", with: "[FALSE]"),
+                prefix.replacingOccurrences(of: "_\(frame)", with: "_unownedFrame"),
+                prefix + "\n" + prefix
+            ] {
+                let changed = module.replacingOccurrences(of: prefix, with: replacement)
+                #expect(changed != module)
+                do {
+                    try StraightLineRenderedActionCheck.verifyFiniteInvocations(program.behavior,
+                        layout: program.layout, binders: program.binderNames, module: changed)
+                    Issue.record("A specification changed its initial predicate, next relation or complete frame")
+                } catch let diagnostic as CompilationDiagnostic {
+                    #expect(diagnostic.path == "tla.\(name)")
+                }
+            }
+        }
     }
 
     @Test("process fairness is one obligation over all eligible atomic steps")
@@ -42,7 +121,7 @@ struct ProcessFairnessExemptionTests {
         let second = try #require(first.machine.successors().first)
         #expect(conditions[0].matches(first.action))
         #expect(conditions[0].matches(second.action))
-        let rendered = try ProcessFairnessGroupModel.render()
+        let rendered = try compiledFixture(ProcessFairnessGroupModel.self, in: "ProcessFairnessExemptionFixtures.swift").render()
         let obligations = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.contains("WF_") }
         #expect(obligations.count == 1)
         #expect(obligations[0].contains("first"))
@@ -61,7 +140,7 @@ struct ProcessFairnessExemptionTests {
         #expect(witness.cycle == [machine.snapshot, machine.snapshot])
         #expect(witness.cycleActions == [nil])
         #expect(try machine.fairnessConditions().count == 1)
-        let rendered = try ProcessFairnessExemptionModel.render()
+        let rendered = try compiledFixture(ProcessFairnessExemptionModel.self, in: "ProcessFairnessExemptionFixtures.swift").render()
         let fairness = rendered.tlaBundle.tla.split(separator: "\n").filter { $0.contains("WF_") }.joined()
         #expect(fairness.contains("WF_<<entered, pc>>"))
         #expect(fairness.contains("cs(_process)"))

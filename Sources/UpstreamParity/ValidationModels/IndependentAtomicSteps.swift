@@ -9,7 +9,6 @@ package struct IndependentAtomicSteps {
         #spec { scope in
             let value = scope.sharedVar(initial: 0)
             let copied = scope.sharedVar(initial: 0)
-            let ordered = Invariant()
             Do(Step.advance, when: value < 2) {
                 Assign(value, to: value + 1)
                 Assign(copied, to: value)
@@ -33,7 +32,7 @@ package struct IndependentAtomicSteps {
                 When(value == 0)
                 Assign(copied, to: value)
             }
-            ordered { value == copied && value >= 0 && value <= 2 }
+            Invariant("ordered") { value == copied && value >= 0 && value <= 2 }
             let Complete = Validation {}
             Complete
         }

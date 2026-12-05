@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import SwiftTLA
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct CoffeeCanCorpusStateGraphTests {
     @Test("CoffeeCan preserves its typed record, every action edge, and all temporal claims")
     func completeDiagnosticGraph() throws {
@@ -22,14 +25,14 @@ struct CoffeeCanCorpusStateGraphTests {
             #expect(Set(enabled) == Set(checked.map(\.action)))
             for action in enabled {
                 var next = machine
-                let transition = try next.send(action)
-                #expect(transition.before == machine.state)
-                #expect(transition.after == next.state)
+                let transitionBefore = next.state
+                try next.send(action)
+                #expect(transitionBefore == machine.state)
                 #expect(checked.contains { $0.action == action && $0.target == next.snapshot })
                 let before = machine.state.can
                 let after = next.state.can
                 #expect(before.white % 2 == after.white % 2)
-                if action == .Termination {
+                if action == .termination {
                     #expect(before.black + before.white == 1)
                     #expect(before == after)
                 } else {
@@ -55,7 +58,7 @@ struct CoffeeCanCorpusStateGraphTests {
         #expect(cases.count == 4)
         var modules: Set<String> = []
         for scenario in scenarios {
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             modules.insert(rendered.tlaBundle.tla)
             #expect(rendered.tlaBundle.tla.contains("[black: 0..MaxBeanCount, white: 0..MaxBeanCount]"))
             #expect(!rendered.tlaBundle.tla.contains("UNION"))

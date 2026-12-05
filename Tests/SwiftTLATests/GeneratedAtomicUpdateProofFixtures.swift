@@ -75,7 +75,7 @@ struct GeneratedCheckedEqualityProofModel {
 
     static var spec: TLASpec {
         #spec("GeneratedCheckedEqualityProofModel") { scope in
-            let left = scope.sharedVar(in: SetExpr<Int>.literal(2, 9_223_372_036_854_775_807))
+            let left = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(2, 9_223_372_036_854_775_807))
             let right = scope.sharedVar(initial: 3)
             let matched = scope.sharedVar(initial: false)
             Do(Step.compare) {
@@ -111,7 +111,7 @@ struct GeneratedScalarGuardProofModel {
 
     static var spec: TLASpec {
         #spec("GeneratedScalarGuardProofModel") { scope in
-            let left = scope.sharedVar(in: SetExpr<Int>.literal(2, 4))
+            let left = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(2, 4))
             let right = scope.sharedVar(initial: 3)
             let advanced = scope.sharedVar(initial: false)
             Do(Step.advance) {
@@ -128,7 +128,7 @@ struct GeneratedStringGuardProofModel {
 
     static var spec: TLASpec {
         #spec("GeneratedStringGuardProofModel") { scope in
-            let left = scope.sharedVar(in: SetExpr<String>.literal("alpha", "beta"))
+            let left = scope.sharedVar(initiallyIn: SetExpr<String>.literal("alpha", "beta"))
             let right = scope.sharedVar(initial: "alpha")
             let advanced = scope.sharedVar(initial: false)
             Do(Step.advance) {
@@ -140,21 +140,25 @@ struct GeneratedStringGuardProofModel {
 }
 
 @TLAModel
-struct GeneratedScalarConditionalProofModel {
+struct GeneratedMixedPrefixOverflowModel {
     enum Step: String, CaseIterable { case choose }
 
     static var spec: TLASpec {
-        #spec("GeneratedScalarConditionalProofModel") { scope in
-            let left = scope.sharedVar(in: SetExpr<Int>.literal(2, 4))
-            let right = scope.sharedVar(initial: 3)
-            let selected = scope.sharedVar(initial: false)
+        #spec("GeneratedMixedPrefixOverflowModel") { scope in
+            let count = scope.sharedVar(initial: 0)
+            let flag = scope.sharedVar(initial: false)
+            let limit = scope.sharedVar(initial: 9_223_372_036_854_775_807)
             Do(Step.choose) {
-                If(left < right) {
-                    Assign(selected, to: true)
+                If(count < limit) {
+                    Assign(count, to: 7)
+                    Assign(flag, to: true)
+                    Assign(count, to: limit + 1)
                 } else: {
-                    Assign(selected, to: false)
+                    Assign(flag, to: false)
                 }
             }
+            let validation = Validation(label: "Overflow") {}
+            validation
         }
     }
 }

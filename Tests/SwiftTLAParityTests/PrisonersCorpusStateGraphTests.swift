@@ -1,7 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct PrisonersCorpusStateGraphTests {
     @Test("the configured puzzle preserves four initial states, its complete graph, and every selected check")
     func configuredPuzzle() throws {
@@ -21,7 +24,7 @@ struct PrisonersCorpusStateGraphTests {
             "Liveness": .satisfied
         ])
         #expect(run.native.checks.deadlock == .satisfied)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.tla.contains("(\\A prisoner \\in"))
         #expect(rendered.tlaBundle.tla.contains(": WF_"))
         #expect(rendered.checkNames == ["TypeOK", "CountInvariant", "Safety", "Liveness"])

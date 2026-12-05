@@ -64,8 +64,8 @@ extension AlgorithmStatementModel {
         return switch self {
         case .rejected, .goto, .return, .stop, .skip:
             self
-        case .when(let value):
-            .when(expression(value))
+        case .when(let value, let offset):
+            .when(expression(value), armOffset: offset)
         case .assert(let value):
             .assert(expression(value))
         case .set(let originalTarget, let value):
@@ -101,6 +101,10 @@ extension AlgorithmStatementModel {
         case .call(let target, let arguments):
             .call(target: target, arguments: arguments.map(expression))
         }
+    }
+
+    package func expandingStatementMacro(_ arguments: [String: StateExpr]) -> Self {
+        substitutingVariables(arguments, assignmentTargets: .reject(.statementMacroAssignmentTarget))
     }
 
     func substitutingVariable(
@@ -165,8 +169,8 @@ extension AlgorithmStatementModel {
         switch self {
         case .rejected, .goto, .return, .stop, .skip:
             return self
-        case .when(let value):
-            return .when(expression(value))
+        case .when(let value, let offset):
+            return .when(expression(value), armOffset: offset)
         case .assert(let value):
             return .assert(expression(value))
         case .set(let originalTarget, let value):
@@ -217,7 +221,7 @@ extension Array where Element == AlgorithmStatementModel {
     var algorithmScopeNames: Set<String> {
         reduce(into: []) { names, statement in
             switch statement {
-            case .when(let value), .assert(let value):
+            case .when(let value, _), .assert(let value):
                 names.formUnion(value.freeVariableNames)
             case .set(let target, let value):
                 names.insert(target.root)
@@ -237,8 +241,9 @@ extension Array where Element == AlgorithmStatementModel {
                 names.insert(variable)
                 names.formUnion(source.freeVariableNames)
                 names.formUnion(body.algorithmScopeNames)
-            case .choose(let variable, _, let body):
+            case .choose(let variable, let domain, let body):
                 names.insert(variable)
+                names.formUnion(domain.freeVariableNames)
                 names.formUnion(body.algorithmScopeNames)
             case .ifElse(let condition, let then, let otherwise):
                 names.formUnion(condition.freeVariableNames)

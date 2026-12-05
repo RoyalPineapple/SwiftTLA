@@ -6,8 +6,9 @@ The SwiftTLA product owns the DSL, compiler, generated Swift machine, TLA+ expor
 and native checker. An application can generate and check a machine without TLC,
 the upstream examples, this pipeline, or GitHub Actions.
 
-Validation infrastructure owns the `CanonicalUpstreamCorpus` and `UpstreamParity`
-targets, `tlc-validate`, the TLC bridge, evidence caches, and hosted comparison.
+The authored ports live in the `Ports` Swift package. The `tlc-validate` checker
+uses their registered scenarios for native and TLC comparisons and for PlusCal
+export. Validation infrastructure owns the TLC bridge, evidence caches, and hosted comparison.
 It consumes generated machines, rendered TLA+ bundles, and native check events.
 It does not define transitions, property predicates, or native check results.
 SwiftTLA does not depend on these targets.
@@ -66,10 +67,50 @@ machine scenarios are declared in the SwiftTLA corpus. Both lists are
 enumerated by the validator, so a newly declared case enters the appropriate
 hosted matrix without a manually maintained workflow list.
 
+## Port an upstream example locally
+
+Capture the original module with its published configuration before writing the
+Swift model. Use the pinned tools prepared by `scripts/setup-finite-graph-tools.sh`
+and the same `tlc-validate` executable as CI. For example, from the repo root,
+with the original Peterson sources staged in `$original`:
+
+```sh
+export FINITE_GRAPH_TOOL_ROOT="$PWD/.build/finite-graph-tools"
+export SWIFTTLA_UPSTREAM_REFERENCE_CACHE="$PWD/.build/upstream-reference-cache"
+tlc-validate reference capture --case peterson-safety \
+  --module "$original/Peterson.tla" --config "$original/Peterson.cfg" \
+  --output "$run/original" "Peterson=$original/Lock.tla" \
+  "Peterson=$original/TLAPS.tla" "Lock=$original/TLAPS.tla"
+```
+
+Once the Swift port has a native case, run it after each edit. Use a new output
+directory for each run and keep the same reference cache.
+
+```sh
+tlc-validate native run --case peterson-safety --output "$run/native" --maximum-states 10000000
+tlc-validate reference compare --case peterson-safety \
+  --module "$original/Peterson.tla" --config "$original/Peterson.cfg" \
+  --output "$run/compare" --native "$run/native" "Peterson=$original/Lock.tla" \
+  "Peterson=$original/TLAPS.tla" "Lock=$original/TLAPS.tla"
+```
+
+The comparison requires a cached capture for those exact inputs. For complete
+graphs it compares initial states, reachable states, and labeled transitions.
+Counts help locate a mismatch. The existing native and upstream parity commands
+check selected property verdicts separately. The upstream job also uses this
+cache for original TLC executions. Changing the Swift port can reuse them.
+Changing a reference module, configuration, tool pin, or TLC invocation requires
+a new capture. Cached captures retain their original process records and logs.
+
 ## Hosted admission
 
-The `Independent Validation Pipeline` workflow runs on pull requests. For a
-focused diagnostic on an immutable candidate SHA:
+The `Independent Validation Pipeline` workflow builds the validator with the
+Swift installed on `ubuntu-24.04`. All case workers use the executable from
+that build. For a macOS comparison pass `-f validation_runner=macos-15` to
+the same workflow. Each platform uses its own executable and tool caches.
+The Apple SDK examples and Xcode documentation client run on macOS.
+
+For a focused diagnostic on an immutable candidate SHA:
 
 ```sh
 gh workflow run validation-pipeline.yml \

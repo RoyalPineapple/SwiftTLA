@@ -1,88 +1,125 @@
 import Foundation
 import SwiftTLA
+import SwiftTLANativeCompiler
 
-private struct ModelRegistration: Sendable {
-    let id: String
-    let scenarios: @Sendable () throws -> [any ModelValidationScenario]
+private let fixtureModelRegistrations: [PortModel] = [
+    .init(id: "checking-postcondition", file: "ValidationModels/CheckingPostcondition.swift", scenarios: { try CheckingPostconditionModel.validationScenarios() }),
+    .init(id: "counter", file: "ValidationModels/ConfiguredCounter.swift", scenarios: { try ConfiguredCounter.validationScenarios() }),
+    .init(id: "configured-processes", file: "ValidationModels/ConfiguredProcesses.swift", scenarios: { try ConfiguredProcessMachine.validationScenarios() }),
+    .init(id: "weakly-fair-processes", file: "ValidationModels/ConfiguredProcesses.swift", scenarios: { try WeaklyFairConfiguredProcessMachine.validationScenarios() }),
+    .init(id: "strongly-fair-processes", file: "ValidationModels/ConfiguredProcesses.swift", scenarios: { try StronglyFairConfiguredProcessMachine.validationScenarios() }),
+    .init(id: "recurring-population", file: "ValidationModels/RecurringPopulation.swift", scenarios: { try RecurringPopulation.validationScenarios() }),
+    .init(id: "scoped-temporal-claims", file: "ValidationModels/ScopedTemporalClaims.swift", scenarios: { try ScopedTemporalClaims.validationScenarios() }),
+    .init(id: "conditional-temporal-claims", file: "ValidationModels/ConditionalTemporalClaims.swift", scenarios: { try ConditionalTemporalClaims.validationScenarios() }),
+    .init(id: "transition-property-claims", file: "ValidationModels/TransitionPropertyClaims.swift", scenarios: { try TransitionPropertyClaims.validationScenarios() }),
+    .init(id: "independent-atomic-steps", file: "ValidationModels/IndependentAtomicSteps.swift", scenarios: { try IndependentAtomicSteps.validationScenarios() }),
+    .init(id: "mixed-step-composition", file: "ValidationModels/MixedStepComposition.swift", scenarios: { try MixedStepComposition.validationScenarios() }),
+    .init(id: "ordered-procedure-call", file: "ValidationModels/OrderedCallModel.swift", scenarios: { try OrderedCallModel.validationScenarios() }),
+    .init(id: "recursive-step", file: "ValidationModels/RecursiveStep.swift", scenarios: { try RecursiveStep.validationScenarios() }),
+    .init(id: "parameterized-atomic-steps", file: "ValidationModels/ParameterizedAtomicSteps.swift", scenarios: { try ParameterizedAtomicSteps.validationScenarios() }),
+    .init(id: "configured-dictionary-values", file: "ValidationModels/ConfiguredDictionaryValues.swift", scenarios: { try ConfiguredDictionaryValues.validationScenarios() }),
+    .init(id: "nonempty-subset-selection", file: "ValidationModels/NonEmptySubsetSelection.swift", scenarios: { try NonEmptySubsetSelectionModel.validationScenarios() }),
+    .init(id: "record-union-ordering", file: "ValidationModels/RecordUnionValues.swift", scenarios: { try RecordUnionOrderingModel.validationScenarios() }),
+    .init(id: "record-union-field-domains", file: "ValidationModels/RecordUnionValues.swift", scenarios: { try RecordUnionFieldDomainModel.validationScenarios() }),
+    .init(id: "record-union-sentinel", file: "ValidationModels/RecordUnionValues.swift", scenarios: { try RecordUnionSentinelModel.validationScenarios() }),
+    .init(id: "scoped-reachability-claims", file: "ValidationModels/ScopedReachabilityClaims.swift", scenarios: { try ScopedReachabilityClaims.validationScenarios() }),
+    .init(id: "constant-state-claims", file: "ValidationModels/ConstantStateClaims.swift", scenarios: { try ConstantStateClaims.validationScenarios() }),
+    .init(id: "labelled-property-claims", file: "ValidationModels/LabelledPropertyClaims.swift", scenarios: { try LabelledPropertyClaims.validationScenarios() }),
+    .init(id: "refinement-counter", file: "ValidationModels/RefinementScenarioCounter.swift", scenarios: { try RefinementScenarioCounter.validationScenarios() }),
+    .init(id: "parameterized-refinement-counter", file: "ValidationModels/ParameterizedRefinementCounter.swift", scenarios: { try ParameterizedRefinementCounter.validationScenarios() }),
+    .init(id: "selected-checks", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { try SelectedChecksModel.validationScenarios() }),
+    .init(id: "unselected-predicates", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { try UnselectedPredicateModel.validationScenarios() })
+]
+
+private let comparisonFixtures: [PortModel] = [
+    .init(id: "string-literals", file: "ValidationModels/StringLiteralModel.swift", scenarios: { try StringLiteralModel.validationScenarios() }),
+    .init(id: "action-references", file: "ValidationModels/ActionReferencesModel.swift", scenarios: { try ActionReferencesModel.validationScenarios() }),
+]
+private var upstreamModelRegistrations: [PortModel] { comparisonFixtures + PortCatalog.current.models }
+private var modelRegistrations: [PortModel] { fixtureModelRegistrations + upstreamModelRegistrations }
+
+package struct CorpusRenderBatch {
+    let root: URL
+    private let catalog: PortCatalog
+    private let registrations: [PortModel]
+    private struct Input: Hashable {
+        let file: URL
+        let declaration: String
+        let withImports: Bool
+    }
+    private var models: [Input: (bytes: Data, model: CompiledModel)] = [:]
+
+    package init(root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) {
+        self.root = root
+        catalog = PortCatalog.current
+        registrations = fixtureModelRegistrations + comparisonFixtures + catalog.models
+    }
+
+    private mutating func compile(_ file: URL, declaration: String, withImports: Bool) throws -> CompiledModel {
+        let key = Input(file: file, declaration: declaration, withImports: withImports)
+        let bytes = try Data(contentsOf: file)
+        if let prior = models[key], prior.bytes == bytes { return prior.model }
+        guard let source = String(data: bytes, encoding: .utf8) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
+        let model = try CompiledModel(source: source, declarationNamed: declaration, fileName: file.path,
+            modules: withImports ? catalog.formalModules : [:])
+        models[key] = (bytes, model)
+        return model
+    }
+
+    private mutating func loadRegisteredModel(_ name: String) throws -> CompiledModel {
+        let file = registrations.first { $0.declaration == name }?.file
+            ?? catalog.refinements[name]
+        guard let file else { throw EvidenceFormatError.invalidField(record: name, field: "authored model source") }
+        let directory: URL
+        if file.hasPrefix("ValidationModels/") {
+            let local = root.appendingPathComponent("Sources/UpstreamParity")
+            directory = FileManager.default.fileExists(atPath: local.appendingPathComponent(file).path)
+                ? local : URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        } else {
+            directory = root.appendingPathComponent(catalog.modelDirectory)
+        }
+        return try compile(directory.appendingPathComponent(file), declaration: name, withImports: true)
+    }
+
+    mutating func renderAssumptions(model id: String, validation: String) throws -> RenderedSpecification {
+        guard let entry = catalog.assumptions.first(where: { $0.id == id }) else {
+            throw EvidenceFormatError.invalidField(record: id, field: "assumption model source")
+        }
+        let file = root.appendingPathComponent(catalog.modelDirectory).appendingPathComponent(entry.file)
+        return try compile(file, declaration: entry.declaration, withImports: false).render(validation: validation)
+    }
+
+    package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> RenderedSpecification {
+        let owner = String(describing: Scenario.Machine.self)
+        let compiled = try loadRegisteredModel(owner)
+        var pending = compiled.refinementTargetNames
+        var targets: [String: CompiledModel] = [:]
+        while let name = pending.popLast() {
+            guard targets[name] == nil else { continue }
+            let target = try loadRegisteredModel(name)
+            targets[name] = target
+            pending.append(contentsOf: target.refinementTargetNames)
+        }
+        return try compiled.render(validation: scenario, linking: Array(targets.values))
+    }
 }
 
-private let fixtureModelRegistrations: [ModelRegistration] = [
-    .init(id: "checking-postcondition", scenarios: { try CheckingPostconditionModel.validationScenarios() }),
-    .init(id: "counter", scenarios: { try ConfiguredCounter.validationScenarios() }),
-    .init(id: "configured-processes", scenarios: { try ConfiguredProcessMachine.validationScenarios() }),
-    .init(id: "weakly-fair-processes", scenarios: { try WeaklyFairConfiguredProcessMachine.validationScenarios() }),
-    .init(id: "strongly-fair-processes", scenarios: { try StronglyFairConfiguredProcessMachine.validationScenarios() }),
-    .init(id: "recurring-population", scenarios: { try RecurringPopulation.validationScenarios() }),
-    .init(id: "scoped-temporal-claims", scenarios: { try ScopedTemporalClaims.validationScenarios() }),
-    .init(id: "conditional-temporal-claims", scenarios: { try ConditionalTemporalClaims.validationScenarios() }),
-    .init(id: "transition-property-claims", scenarios: { try TransitionPropertyClaims.validationScenarios() }),
-    .init(id: "independent-atomic-steps", scenarios: { try IndependentAtomicSteps.validationScenarios() }),
-    .init(id: "mixed-step-composition", scenarios: { try MixedStepComposition.validationScenarios() }),
-    .init(id: "ordered-procedure-call", scenarios: { try OrderedCallModel.validationScenarios() }),
-    .init(id: "recursive-step", scenarios: { try RecursiveStep.validationScenarios() }),
-    .init(id: "parameterized-atomic-steps", scenarios: { try ParameterizedAtomicSteps.validationScenarios() }),
-    .init(id: "configured-dictionary-values", scenarios: { try ConfiguredDictionaryValues.validationScenarios() }),
-    .init(id: "nonempty-subset-selection", scenarios: { try NonEmptySubsetSelectionModel.validationScenarios() }),
-    .init(id: "record-union-ordering", scenarios: { try RecordUnionOrderingModel.validationScenarios() }),
-    .init(id: "record-union-field-domains", scenarios: { try RecordUnionFieldDomainModel.validationScenarios() }),
-    .init(id: "record-union-sentinel", scenarios: { try RecordUnionSentinelModel.validationScenarios() }),
-    .init(id: "scoped-reachability-claims", scenarios: { try ScopedReachabilityClaims.validationScenarios() }),
-    .init(id: "constant-state-claims", scenarios: { try ConstantStateClaims.validationScenarios() }),
-    .init(id: "labelled-property-claims", scenarios: { try LabelledPropertyClaims.validationScenarios() }),
-    .init(id: "refinement-counter", scenarios: { try RefinementScenarioCounter.validationScenarios() }),
-    .init(id: "parameterized-refinement-counter", scenarios: { try ParameterizedRefinementCounter.validationScenarios() }),
-    .init(id: "selected-checks", scenarios: { try SelectedChecksModel.validationScenarios() }),
-    .init(id: "unselected-predicates", scenarios: { try UnselectedPredicateModel.validationScenarios() })
-]
-
-private let upstreamModelRegistrations: [ModelRegistration] = [
-    .init(id: "dining-philosophers", scenarios: { try DiningPhilosophersModel.validationScenarios() }),
-    .init(id: "dijkstra-mutex", scenarios: { try DijkstraMutexModel.validationScenarios() }),
-    .init(id: "ewd840", scenarios: { try EWD840Model.validationScenarios() }),
-    .init(id: "ewd840-anim", scenarios: { try EWD840AnimationModel.validationScenarios() }),
-    .init(id: "echo", scenarios: { try EchoModel.validationScenarios() }),
-    .init(id: "ewd998", scenarios: { try EWD998TerminationModel.validationScenarios() }),
-    .init(id: "sync-termination-detection", scenarios: { try SyncTerminationDetectionModel.validationScenarios() }),
-    .init(id: "bakery", scenarios: { try BakeryModel.validationScenarios() }),
-    .init(id: "boulanger", scenarios: { try BoulangerModel.validationScenarios() }),
-    .init(id: "multicar-elevator", scenarios: { try MultiCarElevator.validationScenarios() }),
-    .init(id: "tlcmc-graph-1", scenarios: { try TLCMCModel.validationScenarios() }),
-    .init(id: "voteproof", scenarios: { try VoteProofModel.validationScenarios() }),
-    .init(id: "kvsnap", scenarios: { try KVsnapModel.validationScenarios() }),
-    .init(id: "string-literals", scenarios: { try StringLiteralModel.validationScenarios() }),
-    .init(id: "action-references", scenarios: { try ActionReferencesModel.validationScenarios() }),
-    .init(id: "die-hard", scenarios: { try DieHardModel.validationScenarios() }),
-    .init(id: "die-harder", scenarios: { try DieHarderModel.validationScenarios() }),
-    .init(id: "die-hardest", scenarios: { try DieHardestModel.validationScenarios() }),
-    .init(id: "die-hardest-global-freeze", scenarios: { try DieHardestGlobalFreezeModel.validationScenarios() }),
-    .init(id: "die-hardest-parallel", scenarios: { try DieHardestParallelModel.validationScenarios() }),
-    .init(id: "channel", scenarios: { try ChannelModel.validationScenarios() }),
-    .init(id: "moving-cat", scenarios: { try CatModel.validationScenarios() }),
-    .init(id: "asynch-interface", scenarios: { try AsynchInterfaceModel.validationScenarios() }),
-    .init(id: "majority", scenarios: { try MajorityModel.validationScenarios() }),
-    .init(id: "missionaries-and-cannibals", scenarios: { try MissionariesAndCannibalsModel.validationScenarios() }),
-    .init(id: "n-queens", scenarios: { try NQueensModel.validationScenarios() }),
-    .init(id: "queens", scenarios: { try QueensModel.validationScenarios() }),
-    .init(id: "coffee-can", scenarios: { try CoffeeCanModel.validationScenarios() }),
-    .init(id: "cigarette-smokers", scenarios: { try CigaretteSmokersModel.validationScenarios() }),
-    .init(id: "chameneos", scenarios: { try ChameneosModel.validationScenarios() }),
-    .init(id: "prisoners", scenarios: { try PrisonersModel.validationScenarios() }),
-    .init(id: "prisoners-single-switch", scenarios: { try PrisonerSingleSwitchModel.validationScenarios() }),
-    .init(id: "single-lane-bridge", scenarios: { try SingleLaneBridgeModel.validationScenarios() }),
-    .init(id: "game-of-life", scenarios: { try GameOfLifeModel.validationScenarios() }),
-    .init(id: "two-phase", scenarios: { try TwoPhaseModel.validationScenarios() }),
-    .init(id: "teaching-simple", scenarios: { try TeachingSimpleN5Model.validationScenarios() }),
-    .init(id: "teaching-simple-regular", scenarios: { try TeachingSimpleRegularN8Model.validationScenarios() }),
-    .init(id: "hour-clock", scenarios: { try HourClockModel.validationScenarios() }),
-    .init(id: "hour-clock-2", scenarios: { try HourClock2Model.validationScenarios() }),
-    .init(id: "least-circular-substring", scenarios: { try LeastCircularSubstringModel.validationScenarios() }),
-    .init(id: "find-highest", scenarios: { try FindHighestModel.validationScenarios() }),
-    .init(id: "binary-search", scenarios: { try BinarySearchModel.validationScenarios() }),
-    .init(id: "quicksort", scenarios: { try QuicksortModel.validationScenarios() }),
-    .init(id: "chang-roberts", scenarios: { try ChangRobertsModel.validationScenarios() })
-]
-
-private let modelRegistrations = fixtureModelRegistrations + upstreamModelRegistrations
+/// The native registration and the source file select the same declaration independently.
+package func renderCorpusValidation<Scenario: ModelValidationScenario>(_ scenario: Scenario,
+    rendered: RenderedSpecification? = nil, root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) throws -> RenderedSpecification {
+    if let rendered {
+        guard let selection = rendered.compiledValidation, selection.name == scenario.name,
+              selection.model.value == scenario.compilationIdentity,
+              case .compiled = rendered.tlaBundle.provenance else {
+            throw EvidenceFormatError.invalidField(record: scenario.name, field: "compiled validation identity")
+        }
+        return rendered
+    }
+    var batch = CorpusRenderBatch(root: root)
+    return try batch.render(scenario)
+}
 
 func hasUpstreamModelValidationRegistration(_ id: String) -> Bool {
     upstreamModelRegistrations.contains { $0.id == id }

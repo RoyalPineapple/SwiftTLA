@@ -1,4 +1,4 @@
-import CryptoKit
+import Crypto
 import Dispatch
 import Foundation
 import SwiftTLA
@@ -9,6 +9,7 @@ package struct ValidationEvidenceComparisonReport: Codable, Sendable {
     package let result: String
     package let graphCompared: Bool
     package let difference: String?
+    package let initialEvaluationFailure: ValidationVerdict?
     package let properties: [String: ValidationVerdict]
     package let deadlock: ValidationVerdict?
     package let deadlockSelected: Bool
@@ -30,12 +31,29 @@ package enum ValidationEvidenceComparison {
 
     private static func measured<Result>(_ phase: String, _ body: () throws -> Result) rethrows -> Result {
         let started = DispatchTime.now().uptimeNanoseconds
-        fputs("comparison phase \(phase): started\n", stderr)
+        FileHandle.standardError.write(Data("comparison phase \(phase): started\n".utf8))
         defer {
             let elapsed = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
-            fputs("comparison phase \(phase): \(elapsed) s\n", stderr)
+            FileHandle.standardError.write(Data("comparison phase \(phase): \(elapsed) s\n".utf8))
         }
         return try body()
+    }
+
+    /// Compare an executable port against an independently captured complete upstream graph.
+    package static func compareNativeReferenceGraph(caseID: String, native: URL, reference: URL,
+        actions: [RenderedAction], in directory: URL) throws -> String? {
+        let fm = FileManager.default
+        let swiftRoot = directory.appendingPathComponent("native-spool")
+        let tlcRoot = directory.appendingPathComponent("reference-spool")
+        try fm.createDirectory(at: swiftRoot, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: swiftRoot) }
+        try fm.createDirectory(at: tlcRoot, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: tlcRoot) }
+        let swift = try readNative(native.appendingPathComponent("machine.bin.gz"), caseID: caseID,
+            expectedComplete: true, actions: actions, in: swiftRoot)
+        let tlc = try readTLC(reference, caseID: caseID, actions: actions, includeSourceNames: true, in: tlcRoot)
+        guard swift.stateCount > 0, swift.stateCount == tlc.stateCount else { return "complete state set" }
+        return try compareGraph(swiftGraph: swift, tlcGraph: tlc, swiftRoot: swiftRoot, tlcRoot: tlcRoot)
     }
 
     package static func compareTLCGraphs(
@@ -56,7 +74,7 @@ package enum ValidationEvidenceComparison {
         }
         let referenceGraph = try measured("reference TLC spool") {
             try spoolTLC(reference, caseID: caseID, actions: actions,
-                in: referenceRoot, executable: spoolExecutable, kind: "upstream")
+                in: referenceRoot, executable: spoolExecutable, kind: "reference")
         }
         var generatedRanks = [UInt32](repeating: .max, count: generatedGraph.stateCount)
         var referenceRanks = [UInt32](repeating: .max, count: referenceGraph.stateCount)
@@ -92,7 +110,7 @@ package enum ValidationEvidenceComparison {
 
     package static func compare<Scenario: ModelValidationScenario>(
         scenario: Scenario, caseID: String, native: URL, oracle: URL,
-        actions: [RenderedAction], to directory: URL, spoolExecutable: URL? = nil
+        actions: [RenderedAction], rendered supplied: RenderedSpecification? = nil, to directory: URL, spoolExecutable: URL? = nil
     ) throws -> ValidationEvidenceComparisonReport {
         let decoder = JSONDecoder()
         let swift = try decoder.decode(NativeValidationReport.self,
@@ -102,6 +120,7 @@ package enum ValidationEvidenceComparison {
         guard swift.schema == "swifttla.native-validation-report",
               tlc.schema == "swifttla.generated-tlc-oracle",
               tlc.caseID == caseID, swift.scenario == tlc.scenario,
+              Set((swift.publicActions ?? []).map(\.name)) == Set((tlc.publicActions ?? [:]).keys),
               swift.maximumStates > 0, swift.maximumStates == tlc.maximumStates,
               swift.deadlockSelected == tlc.deadlockSelected,
               swift.postconditionName == tlc.postconditionName else {
@@ -113,8 +132,14 @@ package enum ValidationEvidenceComparison {
             for spool in spoolDirectories { try? FileManager.default.removeItem(at: spool) }
         }
         var difference: String?
-        if swift.graphComplete != tlc.graphComplete {
+        if let failure = swift.publicActions?.first(where: { $0.verdict != .passed }) {
+            difference = "public action \(failure.name): \(failure.detail)"
+        } else if let failure = tlc.publicActions?.first(where: { $0.value != .satisfied }) {
+            difference = "TLC public action \(failure.key): \(failure.value)"
+        } else if swift.graphComplete != tlc.graphComplete {
             difference = "exploration completion"
+        } else if swift.initialEvaluationFailure != tlc.initialEvaluationFailure {
+            difference = "initial evaluation failure verdict"
         } else if swift.properties != tlc.properties || swift.deadlock != tlc.deadlock
                     || swift.postcondition != tlc.postcondition {
             difference = "selected property, deadlock, or postcondition verdict"
@@ -139,7 +164,7 @@ package enum ValidationEvidenceComparison {
             if compareGraph {
                 if FileManager.default.fileExists(atPath: oracle.appendingPathComponent("tlc-check").path) {
                     try TLCWitnessVerification.verifyChecked(scenario: scenario, report: tlc,
-                        caseID: caseID, oracle: oracle, rendered: scenario.render())
+                        caseID: caseID, oracle: oracle, rendered: renderCorpusValidation(scenario, rendered: supplied))
                 }
                 let tlcRoot = directory.appendingPathComponent("tlc")
                 try FileManager.default.createDirectory(at: tlcRoot, withIntermediateDirectories: false)
@@ -165,16 +190,21 @@ package enum ValidationEvidenceComparison {
                     throw ValidationEvidenceComparisonError.invalidEvidence("native decisive witness")
                 }
                 let tlcWitnessStates = try TLCWitnessVerification.verifyPartial(scenario: scenario, report: tlc,
-                    exitStatus: tlcExitStatus, oracle: oracle, rendered: scenario.render())
+                    exitStatus: tlcExitStatus, oracle: oracle, rendered: renderCorpusValidation(scenario, rendered: supplied))
                 if scenario.checkingMode == .decisiveCounterexample && witness.states != tlcWitnessStates {
                     difference = "shortest decisive witness length"
                 }
             }
         }
+        if difference == nil && swift.initialEvaluationFailure == .violated {
+            // shortcut: existence is not an exact failure record; compare kind and operands before admitting parity.
+            throw ValidationEvidenceComparisonError.invalidEvidence("initial failure payload is not compared")
+        }
         let report = ValidationEvidenceComparisonReport(
             schema: "swifttla.validation-evidence-comparison", caseID: caseID,
             result: difference == nil ? "exact" : "different", graphCompared: compareGraph,
-            difference: difference, properties: swift.properties, deadlock: swift.deadlock,
+            difference: difference, initialEvaluationFailure: swift.initialEvaluationFailure,
+            properties: swift.properties, deadlock: swift.deadlock,
             deadlockSelected: swift.deadlockSelected,
             postconditionName: swift.postconditionName, postcondition: swift.postcondition)
         let encoder = JSONEncoder()
@@ -321,8 +351,8 @@ package enum ValidationEvidenceComparison {
     }
 
     package static func writeTLCSpool(_ input: URL, caseID: String,
-        actions: [RenderedAction], in directory: URL) throws {
-        let spool = try readTLC(input, caseID: caseID, actions: actions, in: directory)
+        actions: [RenderedAction], includeSourceNames: Bool = false, in directory: URL) throws {
+        let spool = try readTLC(input, caseID: caseID, actions: actions, includeSourceNames: includeSourceNames, in: directory)
         try writeManifest(spool, in: directory)
     }
 
@@ -366,7 +396,7 @@ package enum ValidationEvidenceComparison {
     }
 
     private static func readBinary(_ url: URL, caseID: String, actions: [RenderedAction],
-        producer: UInt8, expectedComplete: Bool, in directory: URL) throws -> Spool {
+        producer: UInt8, expectedComplete: Bool, includeSourceNames: Bool = false, in directory: URL) throws -> Spool {
         let states = stateBucketURLs(in: directory)
         let initial = directory.appendingPathComponent("initial.raw")
         let edges = directory.appendingPathComponent("edges.raw")
@@ -393,10 +423,15 @@ package enum ValidationEvidenceComparison {
         let declaredNative = Dictionary(uniqueKeysWithValues: actions.map {
             ($0.emittedInvocationName, $0.renderedName)
         })
-        let declaredTLC = Dictionary(uniqueKeysWithValues: actions.map {
-            (tlaInvocationLocationIdentity(action: $0.emittedBaseName,
-                arguments: $0.arguments.map(\.description)), $0.renderedName)
-        })
+        var declaredTLC: [String: Set<String>] = [:]
+        for action in actions {
+            let arguments = action.arguments.map(\.description)
+            let names = includeSourceNames ? [action.emittedBaseName, action.sourceName] : [action.emittedBaseName]
+            for name in names {
+                let key = tlaInvocationLocationIdentity(action: name, arguments: arguments)
+                declaredTLC[key, default: []].insert(action.renderedName)
+            }
+        }
         let labels = Array(Set(actions.map(\.renderedName))).sorted()
         let labelIDs = Dictionary(uniqueKeysWithValues: labels.enumerated().map {
             ($0.element, UInt32($0.offset))
@@ -469,7 +504,7 @@ package enum ValidationEvidenceComparison {
                 do { try CanonicalBinaryState.validate(key) }
                 catch { throw ValidationEvidenceComparisonError.invalidEvidence("binary state key") }
                 pendingRepresentative = CanonicalBinaryState.isView(key) ? identity : nil
-                let digest = CryptoKit.SHA256.hash(data: key)
+                let digest = Crypto.SHA256.hash(data: key)
                 let bucket = digest.withUnsafeBytes { Int($0[0]) & (stateBucketCount - 1) }
                 let sortKey = digest.prefix(8).reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
                 try stateOut[bucket].append(key: key, id: localID, sortKey: sortKey)
@@ -643,7 +678,7 @@ package enum ValidationEvidenceComparison {
     private static func spoolTLC(_ input: URL, caseID: String, actions: [RenderedAction],
         in directory: URL, executable: URL?, kind: String) throws -> Spool {
         guard let executable else {
-            return try readTLC(input, caseID: caseID, actions: actions, in: directory)
+            return try readTLC(input, caseID: caseID, actions: actions, includeSourceNames: kind == "reference", in: directory)
         }
         try runSpool(executable, arguments: ["compare", "spool-tlc", "--kind", kind,
             "--case", caseID, "--input", input.path, "--output", directory.path])
@@ -667,13 +702,19 @@ package enum ValidationEvidenceComparison {
             throw ValidationEvidenceComparisonError.invalidEvidence("spool executable")
         }
         let process = Process()
+        let time = URL(fileURLWithPath: "/usr/bin/time")
         #if canImport(Darwin)
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/time")
-        process.arguments = ["-l", executable.path] + arguments
+        let timingArguments = ["-l"]
         #else
-        process.executableURL = executable
-        process.arguments = arguments
+        let timingArguments = ["-v"]
         #endif
+        if FileManager.default.isExecutableFile(atPath: time.path) {
+            process.executableURL = time
+            process.arguments = timingArguments + [executable.path] + arguments
+        } else {
+            process.executableURL = executable
+            process.arguments = arguments
+        }
         process.standardOutput = FileHandle.standardOutput
         process.standardError = FileHandle.standardError
         try process.run()
@@ -693,18 +734,25 @@ package enum ValidationEvidenceComparison {
     }
 
     private static func readTLC(_ url: URL, caseID: String, actions: [RenderedAction],
-        in directory: URL) throws -> Spool {
+        includeSourceNames: Bool, in directory: URL) throws -> Spool {
         guard url.pathExtension == "bin" || url.lastPathComponent.hasSuffix(".bin.gz") else {
             throw ValidationEvidenceComparisonError.invalidEvidence("TLC binary evidence required")
         }
         return try readBinary(url, caseID: caseID, actions: actions,
-            producer: 1, expectedComplete: true, in: directory)
+            producer: 1, expectedComplete: true, includeSourceNames: includeSourceNames, in: directory)
     }
     private static func resolvedAction(name: String, location: String,
-        declared: [String: String]) throws -> String {
+        declared: [String: Set<String>]) throws -> String {
         let direct = tlaInvocationLocationIdentity(action: name, arguments: [])
+        func declaredLabel(_ key: String) throws -> String? {
+            guard let labels = declared[key] else { return nil }
+            guard labels.count == 1 else {
+                throw ValidationEvidenceComparisonError.invalidEvidence("ambiguous TLC action \(key)")
+            }
+            return labels.first
+        }
         if location.isEmpty {
-            guard let label = declared[direct] else {
+            guard let label = try declaredLabel(direct) else {
                 throw ValidationEvidenceComparisonError.invalidEvidence("undeclared TLC action \(direct)")
             }
             return label
@@ -735,8 +783,8 @@ package enum ValidationEvidenceComparison {
             }
             identity = tlaInvocationLocationIdentity(action: invocation, arguments: [])
         }
-        let outer = declared[direct]
-        let inner = declared[identity]
+        let outer = try declaredLabel(direct)
+        let inner = try declaredLabel(identity)
         if let outer, let inner, outer != inner {
             throw ValidationEvidenceComparisonError.invalidEvidence("ambiguous TLC action \(direct) or \(identity)")
         }
@@ -999,12 +1047,12 @@ private struct RankedEdgeBucketWriter {
 
     private mutating func flush() throws {
         guard !buffer.isEmpty else { return }
-        try handle.write(contentsOf: buffer)
+        try handle.writeEvidenceChunk(buffer)
         buffer.removeAll(keepingCapacity: true)
     }
 }
 
-private func withValidationAutoreleasePool<Result>(_ body: () throws -> Result) rethrows -> Result {
+func withEvidenceAutoreleasePool<Result>(_ body: () throws -> Result) rethrows -> Result {
     #if canImport(Darwin)
     return try autoreleasepool(invoking: body)
     #else
@@ -1016,7 +1064,7 @@ private func consumeValidationLines(_ reader: inout ValidationLineReader,
     _ consume: (Data) throws -> Void) throws {
     var finished = false
     while !finished {
-        try withValidationAutoreleasePool {
+        try withEvidenceAutoreleasePool {
             for _ in 0..<1_024 {
                 guard let line = try reader.next() else {
                     finished = true
@@ -1083,7 +1131,7 @@ private struct ValidationLineWriter {
     }
     private mutating func flush() throws {
         guard !buffer.isEmpty else { return }
-        try handle.write(contentsOf: buffer)
+        try handle.writeEvidenceChunk(buffer)
         buffer.removeAll(keepingCapacity: true)
     }
 }

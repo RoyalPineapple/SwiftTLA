@@ -1,4 +1,8 @@
+#if canImport(Darwin)
 import Darwin
+#else
+import Glibc
+#endif
 import Foundation
 import SwiftTLA
 
@@ -17,7 +21,7 @@ package enum TLCExecutionOutcome: Equatable, Sendable {
   case assertionViolation
   case failed(exitStatus: Int32)
 
-  fileprivate init(process: TLCProcessResult, invocation: TLCInvocationKind) {
+  init(process: TLCProcessResult, invocation: TLCInvocationKind) {
     let exitStatus = process.status
     // The pinned TLC maps EC.TLC_LIVE_FORMULA_TAUTOLOGY (2253) to status 77.
     // This proves a temporal claim, not completion of state-space exploration.
@@ -191,6 +195,8 @@ package struct TLCProcessRequest: Equatable, Sendable {
   ) -> [String] {
     let stringEncodingOptions = bundle.usesFormalStringEncoding
       ? ["-Dswifttla.tlc.string-encoding=utf8-v1"] : []
+    let integerEncodingOptions = bundle.usesConfiguredInt64
+      ? ["-Dswifttla.tlc.integer-encoding=int64-v1"] : []
     let graphOptions = invocation == .finiteGraph ? [
       "-Dswifttla.tlc.graph.path=\(graphEvents.path)",
       "-Dswifttla.tlc.graph.run-id=\(runID.uuidString.lowercased())",
@@ -205,6 +211,7 @@ package struct TLCProcessRequest: Equatable, Sendable {
       ? "tlc2.TLC" : "org.swifttla.conformance.TLCEvaluationOutput"
     let argumentGroups: [[String]] = [
       stringEncodingOptions,
+      integerEncodingOptions,
       graphOptions,
       evaluationOptions,
       ["-cp", classpath, mainClass],
@@ -433,7 +440,8 @@ package struct TLCProcessCapture: Sendable {
 
   package init(reading request: TLCProcessRequest, outcome: TLCExecutionOutcome, retainedIn directory: URL) throws {
     let reader = TLCGraphReader(finiteGraphCase: request.finiteGraphCase,
-      decodesFormalStrings: request.bundle.usesFormalStringEncoding)
+      decodesFormalStrings: request.bundle.usesFormalStringEncoding,
+      decodesConfiguredInt64: request.bundle.usesConfiguredInt64)
     let stream = try reader.parse(contentsOf: directory.appendingPathComponent("graph-events.jsonl"))
     guard stream.runID == request.runID else {
       throw TLCGraphEventError.invalidRecord(line: 1, reason: "run ID")
@@ -614,7 +622,7 @@ package func bundleInputJSON(_ bundle: TLAModuleBundle) -> [[String: String]] {
   return inputs
 }
 
-private func pinJSON(_ pin: TLCReferencePin) -> [String: Any] {
+func pinJSON(_ pin: TLCReferencePin) -> [String: Any] {
   [
     "tag": pin.tag,
     "commit": pin.commit,
@@ -635,6 +643,15 @@ package enum TLCReferenceInspector {
     directory: URL
   )
     throws -> TLCReferenceArtifacts {
+    // The pinned TLC manifest can extend the Java classpath with adjacent JARs.
+    let jarDirectories = Set([artifacts.jar.deletingLastPathComponent(),
+      artifacts.jar.resolvingSymlinksInPath().deletingLastPathComponent()])
+    for directory in jarDirectories {
+      for name in ["CommunityModules-deps.jar", "CommunityModules.jar"]
+        where FileManager.default.fileExists(atPath: directory.appendingPathComponent(name).path) {
+        throw FiniteGraphCaseError.pinMismatch("implicit TLC classpath entry: \(name)")
+      }
+    }
     let manifest = try executeProcess(
       executable: URL(fileURLWithPath: "/usr/bin/unzip"),
       arguments: ["-p", artifacts.jar.path, "META-INF/MANIFEST.MF"], directory: directory,
@@ -685,11 +702,6 @@ func executeProcess(
   timeout: TimeInterval,
   environment: [String: String]? = nil
 ) throws -> TLCProcessResult {
-  let process = Process()
-  process.executableURL = executable
-  process.currentDirectoryURL = directory
-  process.arguments = arguments
-  process.environment = environment
   let outputDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   try FileManager.default.createDirectory(
     at: outputDirectory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -698,6 +710,16 @@ func executeProcess(
   let stderrURL = outputDirectory.appendingPathComponent("stderr")
   try Data().write(to: stdoutURL)
   try Data().write(to: stderrURL)
+  let status: Int32?
+  #if os(Linux)
+  status = try executeLinuxProcess(executable: executable, arguments: arguments, directory: directory,
+    timeout: timeout, environment: environment, stdout: stdoutURL, stderr: stderrURL)
+  #else
+  let process = Process()
+  process.executableURL = executable
+  process.currentDirectoryURL = directory
+  process.arguments = arguments
+  process.environment = environment
   let stdout = try FileHandle(forWritingTo: stdoutURL)
   defer { try? stdout.close() }
   let stderr = try FileHandle(forWritingTo: stderrURL)
@@ -716,20 +738,100 @@ func executeProcess(
   if termination.wait(timeout: .now() + timeout) == .timedOut {
     process.terminate()
     if termination.wait(timeout: .now() + 0.5) == .timedOut {
-      _ = Darwin.kill(process.processIdentifier, SIGKILL)
+      _ = kill(process.processIdentifier, SIGKILL)
       _ = termination.wait(timeout: .now() + 0.5)
     }
-    throw TLCProcessError.timedOut(
-      partialStdout: try String(contentsOf: stdoutURL, encoding: .utf8),
-      partialStderr: try String(contentsOf: stderrURL, encoding: .utf8)
-    )
+    status = nil
+  } else {
+    status = process.terminationStatus
   }
-  return TLCProcessResult(
-    status: process.terminationStatus,
-    stdout: try String(contentsOf: stdoutURL, encoding: .utf8),
-    stderr: try String(contentsOf: stderrURL, encoding: .utf8)
-  )
+  #endif
+  let stdoutText = try String(contentsOf: stdoutURL, encoding: .utf8)
+  let stderrText = try String(contentsOf: stderrURL, encoding: .utf8)
+  guard let status else {
+    throw TLCProcessError.timedOut(partialStdout: stdoutText, partialStderr: stderrText)
+  }
+  return TLCProcessResult(status: status, stdout: stdoutText, stderr: stderrText)
 }
+
+#if os(Linux)
+private func executeLinuxProcess(
+  executable: URL, arguments: [String], directory: URL, timeout: TimeInterval,
+  environment: [String: String]?, stdout: URL, stderr: URL
+) throws -> Int32? {
+  func checked(_ result: Int32) throws {
+    guard result == 0 else {
+      throw TLCProcessError.failedToStart(String(cString: strerror(result)))
+    }
+  }
+
+  // Foundation's Linux termination socket can stay open in descendants.
+  // Wait on the direct child and keep only stdin and the capture files open.
+  typealias ChangeDirectory = @convention(c) (UnsafeMutablePointer<posix_spawn_file_actions_t>,
+    UnsafePointer<CChar>) -> Int32
+  typealias CloseDescriptors = @convention(c) (UnsafeMutablePointer<posix_spawn_file_actions_t>, Int32) -> Int32
+  guard let changeDirectory = dlsym(nil, "posix_spawn_file_actions_addchdir_np"),
+        let closeDescriptors = dlsym(nil, "posix_spawn_file_actions_addclosefrom_np") else {
+    throw TLCProcessError.failedToStart("Linux process capture requires glibc 2.34 or later")
+  }
+  var actions = posix_spawn_file_actions_t()
+  try checked(posix_spawn_file_actions_init(&actions))
+  defer { posix_spawn_file_actions_destroy(&actions) }
+  let addDirectory = unsafeBitCast(changeDirectory, to: ChangeDirectory.self)
+  let closeFrom = unsafeBitCast(closeDescriptors, to: CloseDescriptors.self)
+  try checked(directory.path.withCString { addDirectory(&actions, $0) })
+  try checked(posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, stdout.path, O_WRONLY, 0))
+  try checked(posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, stderr.path, O_WRONLY, 0))
+  try checked(closeFrom(&actions, STDERR_FILENO + 1))
+
+  var attributes = posix_spawnattr_t()
+  try checked(posix_spawnattr_init(&attributes))
+  defer { posix_spawnattr_destroy(&attributes) }
+  try checked(posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP)))
+
+  var argv = ([executable.path] + arguments).map { strdup($0) } + [nil]
+  var envp = (environment ?? ProcessInfo.processInfo.environment).map { strdup("\($0.key)=\($0.value)") } + [nil]
+  defer {
+    argv.forEach { free($0) }
+    envp.forEach { free($0) }
+  }
+  guard argv.dropLast().allSatisfy({ $0 != nil }), envp.dropLast().allSatisfy({ $0 != nil }) else {
+    throw TLCProcessError.failedToStart("Unable to allocate process arguments or environment")
+  }
+  var pid: pid_t = 0
+  try checked(posix_spawn(&pid, executable.path, &actions, &attributes, &argv, &envp))
+  let launchedPID = pid
+
+  func wait(until deadline: DispatchTime) throws -> Int32? {
+    var status: Int32 = 0
+    repeat {
+      let result = waitpid(launchedPID, &status, WNOHANG)
+      if result == launchedPID {
+        let signal = status & 0x7f
+        return signal == 0 ? (status >> 8) & 0xff : signal
+      }
+      if result < 0 && errno != EINTR {
+        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+      }
+      if DispatchTime.now() >= deadline { return nil }
+      Thread.sleep(forTimeInterval: 0.005)
+    } while true
+  }
+
+  if let status = try wait(until: DispatchTime.now() + timeout) { return status }
+  _ = kill(launchedPID, SIGTERM)
+  if try wait(until: DispatchTime.now() + 0.5) == nil {
+    _ = kill(launchedPID, SIGKILL)
+    if try wait(until: DispatchTime.now() + 0.5) == nil {
+      DispatchQueue.global().async {
+        var status: Int32 = 0
+        while waitpid(launchedPID, &status, 0) < 0 && errno == EINTR {}
+      }
+    }
+  }
+  return nil
+}
+#endif
 
 extension TLCProcessRequest {
   package func selecting(

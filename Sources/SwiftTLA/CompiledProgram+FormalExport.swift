@@ -1,0 +1,168 @@
+extension CompiledProgram {
+    /// Specializes the resolved formal output for one authored validation.
+    package func render(validation name: String?, configuration: TLAStateProjection? = nil,
+        publicActions: [FormalPublicActionContract] = [],
+        refinementTargets: [String: (program: CompiledProgram, includesControl: Bool)] = [:]) throws -> RenderedSpecification {
+        let selection = try name.map { name in
+            guard let index = behavior.validationScenarios.firstIndex(where: { $0.name == name }) else {
+                throw CompiledValueType.diagnostic("validation", "unknown validation \(name)")
+            }
+            return (index, behavior.validationScenarios[index])
+        }
+        let scenario = selection?.1
+        guard (scenario?.publicActionNames ?? []) == publicActions.map(\.name) else {
+            throw CompiledValueType.diagnostic("validation.Expect", "selected expectations require matching typed interaction inputs")
+        }
+        if let configuration {
+            guard scenario == nil, Set(configuration.entries.map { $0.token.description }) == Set(layout.parameters.map { $0.reference.name }) else {
+                throw CompiledValueType.diagnostic("configuration", "supply the declared parameters exactly once or select a validation")
+            }
+        }
+        func evaluate(_ expression: CompiledExpression, in bindings: CompiledBindings) throws -> CompiledValue {
+            try CompiledEvaluator(variableValues: [:], operators: .init(), functions: functions, bindings: bindings).evaluate(expression)
+        }
+        var bindings = CompiledBindings()
+        var parameters: [(name: String, value: TLAValue)] = []
+        for parameter in layout.parameters {
+            guard let name = binderNames[parameter.binder], let type = bindingTypes[parameter.binder],
+                  let domain = behavior.parameterDomains[parameter.binder] else {
+                throw CompiledValueType.diagnostic("configuration.\(parameter.reference.name)", "missing configuration binding")
+            }
+            let value: CompiledValue
+            if let expression = scenario?.bindings[parameter.binder] {
+                value = try evaluate(expression, in: bindings)
+            } else if let token = TLAStateProjection.Token(validating: parameter.reference.name), let stored = configuration?.value(for: token) {
+                value = CompiledValue(formal: stored)
+            } else {
+                throw CompiledValueType.diagnostic("configuration." + parameter.reference.name, "missing configuration binding")
+            }
+            let membership = CompiledExpression(operation: .in, resultType: .bool, children: [.init(operation: .boundValue(parameter.binder), resultType: type, children: []), domain])
+            bindings = bindings.binding(value, to: parameter.binder)
+            guard try evaluate(membership, in: bindings) == .boolean(true) else {
+                throw CompiledValueType.diagnostic("configuration.\(name)", "value outside the declared domain")
+            }
+            parameters.append((name, try value.rendered(using: layout)))
+        }
+        let module = try renderModule()
+        func visit(_ parameters: ArraySlice<CompiledActionBinding>, _ scope: CompiledBindings, _ values: [TLAValue],
+                   _ emit: ([TLAValue]) throws -> Void) throws {
+            guard let binding = parameters.first else { try emit(values); return }
+            try requireImmutableDomain(binding.domain, path: "export.\(binding.sourceName).domain")
+            let domain = try evaluate(binding.domain, in: scope)
+            guard case .set(let members) = domain else { throw EvalError.expected(.set, actual: [domain]) }
+            for member in CompiledValue.sorted(members) {
+                try visit(parameters.dropFirst(), scope.binding(member, to: binding.binder),
+                          values + [try member.rendered(using: layout)], emit)
+            }
+        }
+        var actions = module.renderedActions
+        for id in module.symbolicActions {
+            let name = layout.actions[id.ordinal].renderedName
+            try visit(self[id].bindings[...], bindings, []) { values in
+                actions.append(RenderedAction(sourceName: name, arguments: values,
+                    renderedName: FormalActionCall(name: name, arguments: values).description))
+            }
+        }
+        var obligations: [String: [_RenderedTemporalObligation]] = [:]
+        for property in behavior.temporalProperties {
+            guard let rows = module.temporalObligations[property.id] else { continue }
+            let names = try property.bindings.map { binding in
+                guard let name = module.temporalBindingNames[binding.binder] else {
+                    throw CompiledValueType.diagnostic("export.temporal", "missing temporal binder")
+                }
+                return name
+            }
+            try visit(property.bindings[...], bindings, []) { values in
+                let prefix = zip(names, values).map { "LET \($0) == \($1) IN " }.joined()
+                obligations[property.name, default: []] += rows.map {
+                    .init(initialCondition: prefix + $0.initialCondition, property: prefix + $0.property)
+                }
+            }
+        }
+        func plusCal(_ profile: CompiledFairnessProfile?) throws -> Result<String, CompilationDiagnostic>? {
+            do { return try renderAuthoredPlusCal(declarations: module, fairnessProfile: profile).map { .success($0) } }
+            catch let diagnostic as CompilationDiagnostic { return .failure(diagnostic) }
+        }
+        var profiles: [String: Result<String, CompilationDiagnostic>] = [:]
+        for profile in behavior.fairnessProfiles { profiles[profile.name] = try plusCal(profile) }
+        let config = module.configuration
+        var result = try RenderedSpecification(_generatedModule: module.moduleName, source: module.renderedModuleSource,
+            compilationIdentity: identity.value, declarations: config.declarations, _generatedConstants: module.constantValues,
+            checkDeadlock: config.checkDeadlock, _generatedIntegerBitWidth: Int.bitWidth,
+            _generatedIntrinsicInvariants: config.intrinsicInvariants, invariants: config.invariants,
+            reachabilityProperties: config.reachabilityProperties, properties: config.properties, refinements: config.refinements,
+            symmetry: config.symmetry, viewOperators: config.viewOperators, postconditionOperators: config.postconditionOperators,
+            actions: actions, _generatedPlusCal: try plusCal(nil), _generatedPlusCalProfiles: profiles,
+            _assumptionsOnly: config.assumptionsOnly, _behaviorSpecificationName: config.specificationName,
+            _generatedParameters: parameters, _generatedImports: try module.imports.map { file in
+                guard let owner = module.importedOwnership.first(where: { $0.moduleName == file.name }) else {
+                    throw CompiledValueType.diagnostic("export.imports", "missing ownership of \(file.name)")
+                }
+                return (file.name, file.tla, owner.structuralPath)
+            }, _generatedDependencies: module.dependencies.map { ($0.importingModule, $0.importedModule, $0.structuralPath) },
+            _generatedFairnessProfileOperators: Dictionary(uniqueKeysWithValues: behavior.fairnessProfiles.map { ($0.name, $0.operatorName) }),
+            _generatedInitialEvaluationFailure: module.initialEvaluationFailure,
+            _generatedInitialEvaluationFailureRecord: module.initialEvaluationFailureRecord,
+            _generatedActionFailureOperators: module.actionFailureOperators,
+            _generatedOrderedActionFailures: module.orderedActionFailures.mapValues { $0.map { ($0.predicate, $0.operation, $0.operands) } },
+            _generatedTemporalObligations: obligations)
+        for refinement in generatedRefinements {
+            var remaining = refinementTargets
+            guard let target = remaining.removeValue(forKey: refinement.targetModelType) else {
+                throw CompiledValueType.diagnostic("refinements." + refinement.name, "missing or cyclic target " + refinement.targetModelType)
+            }
+            let targetParameters = try target.program.layout.parameters.map { slot in
+                guard let name = target.program.binderNames[slot.binder] else {
+                    throw CompiledValueType.diagnostic("refinements." + refinement.name, "unresolved parameter " + slot.reference.name)
+                }
+                return (slot.reference.name, name)
+            }
+            let fields = target.program.layout.variables.compactMap { slot -> (String, String)? in
+                if slot.declaration.origin == .source { return (slot.declaration.name, slot.formalName) }
+                if target.includesControl, slot.declaration.origin == .programCounter { return (slot.formalName, slot.formalName) }
+                return nil
+            }
+            func substitutions(_ rows: [CompiledGeneratedModelBinding], _ names: [(String, String)]) throws -> [(String, String)] {
+                let formal = Dictionary(uniqueKeysWithValues: names)
+                guard rows.count == formal.count, Set(rows.map(\.fieldName)) == Set(formal.keys) else {
+                    throw CompilationDiagnostic(code: .incompleteRefinementMapping, stage: .rendering, path: "refinements." + refinement.name,
+                        expected: "one mapping for each target field", actual: rows.map(\.fieldName).joined(separator: ", "),
+                        nextSafeAction: "Map every abstract field exactly once.")
+                }
+                return try rows.map { (formal[$0.fieldName]!, try renderGeneratedModelValue($0.value)) }
+            }
+            let mappedParameters = try substitutions(refinement.parameters, targetParameters)
+            let mappedState = try substitutions(refinement.state, fields)
+            let values = try refinement.parameters.map { binding in
+                guard let key = TLAStateProjection.Token(validating: binding.fieldName) else {
+                    throw TLAStateProjectionDiagnostic.invalidKey(path: binding.fieldName)
+                }
+                return TLAStateProjection.Entry(token: key, value: try evaluate(binding.value.expression, in: bindings).rendered(using: layout))
+            }
+            let abstract = try target.program.render(validation: nil, configuration: TLAStateProjection(validating: values), refinementTargets: remaining)
+            result = try result.linkingGeneratedRefinement(refinement.name, instance: refinement.instanceName,
+                target: abstract, behavior: refinement.behavior, parameters: mappedParameters, state: mappedState)
+        }
+        if requiresSourceDefaultDeadlockOutput {
+            try result.verifyCheckingSelection(Set(config.invariants + config.reachabilityProperties + config.properties + config.refinements),
+                checkDeadlock: true, requiringSourceDefaultDeadlock: true)
+        }
+        guard let (index, scenario) = selection else { return result }
+        if config.assumptionsOnly {
+            result.compiledValidation = (scenario.name, identity)
+            return result
+        }
+        var selected = try result.selectingChecks(.init(properties: scenario.checks, checkDeadlock: scenario.checkDeadlock),
+            formalPropertyNames: Dictionary(uniqueKeysWithValues: layout.properties.map { ($0.id, $0.formalName) }),
+            behavior: scenario.behavior, symmetry: scenario.symmetry.map { "Symm\($0.variableName)" },
+            fairnessProfile: scenario.fairnessProfileIndex.map { behavior.fairnessProfiles[$0].name },
+            view: scenario.view.map { _ in "__SwiftTLAView\(index)" }, postcondition: scenario.postconditionName,
+            publicActions: publicActions)
+        if requiresSourceDefaultDeadlockOutput {
+            let names = Set(layout.properties.filter { scenario.checks.contains($0.id) }.map(\.formalName))
+            try selected.verifyCheckingSelection(names, checkDeadlock: scenario.checkDeadlock, usesSymmetryReduction: scenario.symmetry != nil)
+        }
+        selected.compiledValidation = (scenario.name, identity)
+        return selected
+    }
+}

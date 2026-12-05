@@ -4,10 +4,11 @@ import SwiftTLA
 package enum ScenarioEvidenceComparison {
     package static func compare<Scenario: ModelValidationScenario>(
         scenario: Scenario, caseID: String, native: URL, oracle: URL,
-        actions: [RenderedAction], to directory: URL, spoolExecutable: URL? = nil
+        rendered supplied: RenderedSpecification, to directory: URL, spoolExecutable: URL? = nil
     ) throws -> ValidationEvidenceComparisonReport {
+        let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         if case .simulation = scenario.checkingMode {
-            return try compareSampled(scenario: scenario, caseID: caseID,
+            return try compareSampled(scenario: scenario, caseID: caseID, rendered: rendered,
                 native: native, oracle: oracle, to: directory)
         }
         let decoder = JSONDecoder()
@@ -16,7 +17,6 @@ package enum ScenarioEvidenceComparison {
         let tlc = try decoder.decode(GeneratedTLCOracleReport.self,
             from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
         let coverage = try ScenarioCheckCoverage(scenario)
-        let rendered = try scenario.render()
         let graphChecks = rendered.checkNames.intersection(
             rendered.invariantNames.union(rendered.reachabilityNames))
         let checkedBundle = try rendered.tlaBundle(checking: graphChecks,
@@ -38,6 +38,9 @@ package enum ScenarioEvidenceComparison {
             throw ValidationEvidenceComparisonError.invalidEvidence("generated TLC graph input")
         }
         let inputMap = Dictionary(uniqueKeysWithValues: inputPairs)
+        try verifyInitialEvaluationFailure(
+            rendered: rendered, caseID: caseID, swift: swift, tlc: tlc,
+            oracle: oracle, graphProcess: process)
         func matches(_ bundle: TLAModuleBundle) -> Bool {
             configuration == bundle.cfg && inputMap == Dictionary(uniqueKeysWithValues:
                 bundleInputJSON(bundle).map { ($0["file"]!, $0["sha256"]!) })
@@ -78,7 +81,7 @@ package enum ScenarioEvidenceComparison {
         }
         let result = try ValidationEvidenceComparison.compare(
             scenario: scenario, caseID: caseID, native: native, oracle: oracle,
-            actions: actions, to: directory, spoolExecutable: spoolExecutable)
+            actions: rendered.actions, rendered: rendered, to: directory, spoolExecutable: spoolExecutable)
         try coverage.attach(to: directory.appendingPathComponent("comparison.json"))
         guard result.result == "exact" else { return result }
         for (property, expected) in scenario.expectations {
@@ -110,7 +113,7 @@ package enum ScenarioEvidenceComparison {
     }
 
     private static func compareSampled<Scenario: ModelValidationScenario>(
-        scenario: Scenario, caseID: String, native: URL, oracle: URL,
+        scenario: Scenario, caseID: String, rendered: RenderedSpecification, native: URL, oracle: URL,
         to directory: URL
     ) throws -> ValidationEvidenceComparisonReport {
         guard case .simulation(let traces, let maximumDepth) = scenario.checkingMode else {
@@ -122,12 +125,12 @@ package enum ScenarioEvidenceComparison {
         let tlc = try decoder.decode(GeneratedTLCOracleReport.self,
             from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
         let coverage = try ScenarioCheckCoverage(scenario)
-        let rendered = try scenario.render()
         guard swift.schema == "swifttla.native-validation-report",
               tlc.schema == "swifttla.generated-tlc-oracle",
               tlc.caseID == caseID, swift.scenario == scenario.name,
               tlc.scenario == scenario.name, swift.maximumStates == tlc.maximumStates,
               !swift.graphComplete, !tlc.graphComplete,
+              swift.initialEvaluationFailure == nil, tlc.initialEvaluationFailure == nil,
               Set(swift.properties.keys) == Set(coverage.selectedProperties),
               Set(tlc.properties.keys) == Set(coverage.selectedProperties),
               swift.deadlockSelected == coverage.checksDeadlock,
@@ -203,7 +206,8 @@ package enum ScenarioEvidenceComparison {
         let report = ValidationEvidenceComparisonReport(
             schema: "swifttla.validation-evidence-comparison", caseID: caseID,
             result: difference == nil ? "exact" : "different", graphCompared: false,
-            difference: difference, properties: swift.properties, deadlock: swift.deadlock,
+            difference: difference, initialEvaluationFailure: nil,
+            properties: swift.properties, deadlock: swift.deadlock,
             deadlockSelected: swift.deadlockSelected,
             postconditionName: nil, postcondition: nil)
         let encoder = JSONEncoder()
@@ -211,5 +215,57 @@ package enum ScenarioEvidenceComparison {
         try encoder.encode(report).write(to: directory.appendingPathComponent("comparison.json"), options: .atomic)
         try coverage.attach(to: directory.appendingPathComponent("comparison.json"))
         return report
+    }
+
+    private static func verifyInitialEvaluationFailure(
+        rendered: RenderedSpecification, caseID: String,
+        swift: NativeValidationReport, tlc: GeneratedTLCOracleReport,
+        oracle: URL, graphProcess: [String: Any]?
+    ) throws {
+        let retained = oracle.appendingPathComponent("tlc-initial-failure/tlc-process.json")
+        guard let bundle = try rendered.initialEvaluationFailureBundle() else {
+            guard swift.initialEvaluationFailure == nil, tlc.initialEvaluationFailure == nil,
+                  !FileManager.default.fileExists(atPath: retained.path) else {
+                throw ValidationEvidenceComparisonError.invalidEvidence("unexpected initial failure check")
+            }
+            return
+        }
+        guard FileManager.default.fileExists(atPath: retained.path) else {
+            throw ValidationEvidenceComparisonError.invalidEvidence("missing initial failure TLC check")
+        }
+        let process = try JSONSerialization.jsonObject(with: Data(contentsOf: retained)) as? [String: Any]
+        let inputs = process?["inputs"] as? [[String: String]]
+        let inputPairs = inputs?.compactMap { input -> (String, String)? in
+            guard input.count == 2, let file = input["file"], let hash = input["sha256"] else {
+                return nil
+            }
+            return (file, hash)
+        }
+        guard swift.initialEvaluationFailure != nil,
+              let verdict = tlc.initialEvaluationFailure,
+              verdict == .satisfied || verdict == .violated,
+              let process,
+              process["caseID"] as? String == caseID,
+              process["configuration"] as? String == bundle.cfg,
+              let inputs, let inputPairs,
+              inputs.count == bundle.files.count + 1,
+              Set(inputs.compactMap { $0["file"] }).count == inputs.count,
+              inputPairs.count == inputs.count,
+              Dictionary(uniqueKeysWithValues: inputPairs) == Dictionary(uniqueKeysWithValues:
+                  bundleInputJSON(bundle).map { ($0["file"]!, $0["sha256"]!) }),
+              let graphPin = graphProcess?["toolPin"] as? NSDictionary,
+              let initialPin = process["toolPin"] as? NSDictionary,
+              graphPin.isEqual(initialPin),
+              let invocation = process["invocation"] as? [String: Any],
+              invocation["exitStatus"] as? Int == (verdict == .satisfied ? 0 : 10),
+              (try? GeneratedTLCOracle.initialFailureVerdict(
+                  outcome: verdict == .satisfied ? .completed : .assumptionViolation,
+                  retained: oracle.appendingPathComponent("tlc-initial-failure"),
+                  module: bundle.root.name)) == verdict,
+              let arguments = invocation["arguments"] as? [String],
+              arguments.contains("-workers"), arguments.contains("-fp"),
+              !arguments.contains("-simulate") else {
+            throw ValidationEvidenceComparisonError.invalidEvidence("initial failure TLC input or outcome")
+        }
     }
 }

@@ -1,5 +1,6 @@
 import Testing
 import SwiftTLA
+import SwiftTLAMacros
 
 struct DictionaryKeyIdentityTests {
     @Test func functionalUpdatesPreserveDictionaryAndKeyTypes() {
@@ -19,12 +20,12 @@ struct DictionaryKeyIdentityTests {
         #expect(machine.state.links == [.first: .second, .second: .first])
         #expect(machine.state.labels == [.first: .first, .second: .second])
 
-        let transition = try machine.send(.update)
-        #expect(transition.before.values[.first] == 1)
-        #expect(transition.after.values == [.first: 2, .second: 2])
-        #expect(transition.after.labels == [.first: .second, .second: .second])
-        #expect(transition.after.links == transition.before.links)
-        #expect(machine.state == transition.after)
+        let transitionBefore = machine.state
+        try machine.send(.update)
+        #expect(transitionBefore.values[.first] == 1)
+        #expect(machine.state.values == [.first: 2, .second: 2])
+        #expect(machine.state.labels == [.first: .second, .second: .second])
+        #expect(machine.state.links == transitionBefore.links)
     }
 
     @Test func generatedEnumProjectionRejectsOtherRepresentations() {
@@ -37,5 +38,29 @@ struct DictionaryKeyIdentityTests {
         #expect(Label(formalValue: .string("first")) == .first)
         #expect(Label(formalValue: .string("unknown")) == nil)
         #expect(Label(formalValue: .int(1)) == nil)
+    }
+}
+
+@TLAModel
+private struct DictionaryKeyIdentityModel {
+    enum Key: Int, CaseIterable { case first = 1, second = 2 }
+    enum Label: String, CaseIterable { case first, second }
+    private enum Step: String, CaseIterable { case update }
+    typealias Links = [Key: Key]
+
+    static var spec: TLASpec {
+        #spec("DictionaryKeyIdentity") { scope in
+            let values: SharedVariable<[Key: Int]> = scope.sharedVar(initial: [.first: 1, .second: 2])
+            let links: SharedVariable<Links> = scope.sharedVar(initial: [.first: .second, .second: .first])
+            let labels: SharedVariable<[Label: Key]> = scope.sharedVar(initial: [.first: .first, .second: .second])
+            let dictionaryKeyIdentity = Algorithm(label: "DictionaryKeyIdentity") {
+                Do(Step.update) {
+                    Assign(values[.first], to: values[links.expr[.first]])
+                    Assign(labels[.first], to: links[.first])
+                    Stop()
+                }
+            }
+            dictionaryKeyIdentity
+        }
     }
 }

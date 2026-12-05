@@ -1,11 +1,42 @@
+import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct IndependentAtomicStepTests {
     private var sourceTypes: SourceTypeMetadata {
         .init(enums: [parserTestEnum("Step", cases: ["next": .string("next"), "other": .string("other")])])
+    }
+
+    @Test("independent integer overflow retains an earlier write even when a later assignment replaces it")
+    func retainsPrecedingWritesOnOverflow() throws {
+        let spec = SpecParser.parseSpecClosure(named: "IndependentOverflow", try parseSpecTestClosure("""
+        { scope in
+            let unread = scope.sharedVar(initial: 0)
+            let total = scope.sharedVar(initial: 9223372036854775807)
+            Do(Step.next) {
+                Assign(unread, to: 7)
+                Assign(total, to: total + 1)
+                Assign(unread, to: 0)
+            }
+        }
+        """), sourceTypes: sourceTypes)
+        try #require(spec.diagnostics.isEmpty)
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        let output = try program.renderModule()
+        let failures = output.evaluationFailureDeclarations
+        try #require(failures.contains { $0.hasPrefix("__SwiftTLAOverflowOperands0 == ") })
+        let before = try #require(failures.first { $0.hasPrefix("__SwiftTLAOverflowBefore0 == ") })
+        let action = try #require(program.behavior.actions.first)
+        guard case .define(let binder, _, _) = action.body else {
+            Issue.record("Expected the scheduled write of 7")
+            return
+        }
+        let name = try #require(program.binderNames[binder])
+        let seven = #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 7>>"#
+        #expect(before == "__SwiftTLAOverflowBefore0 == (IF __SwiftTLAOverflowFailure0 THEN (LET \(name) == \(seven) IN <<\(name)>>) ELSE <<>>)")
     }
 
     @Test("per-instance fairness on a typed independent step retains each action binding")
@@ -170,6 +201,27 @@ struct IndependentAtomicStepTests {
         #expect(try renderedValue(named: "value", in: other, compilation: compilation) == .int(3))
     }
 
+    @Test("passing an array to a statement macro preserves the checked subscript")
+    func macroPreservesArrayAccess() throws {
+        func rendered(_ step: String) throws -> String {
+            let spec = SpecParser.parseSpecClosure(named: "ReadItem", try parseSpecTestClosure("""
+            { scope in
+                let items = scope.sharedVar(initial: [7])
+                let value = scope.sharedVar(initial: 0)
+                \(step)
+            }
+            """), sourceTypes: sourceTypes)
+            return try spec.compile().render().tlaBundle.tla
+        }
+        let direct = try rendered("Do(Step.next) { Assign(value, to: items[2]) }")
+        let throughMacro = try rendered("""
+            let read = Macro { (source: MacroParameter<[Int]>) in Assign(value, to: source[2]) }
+            Do(Step.next) { read(items) }
+            """)
+        #expect(direct.contains("DOMAIN"))
+        #expect(throughMacro == direct)
+    }
+
     @Test("specification statement macros reject mutable declarations, duplicates, and independent control transfers", arguments: [
         "var advance = Macro { Assign(value, to: 1) }\nDo(Step.next) { advance() }",
         "let advance = Macro { Skip() }\nlet advance = Macro { Skip() }",
@@ -193,9 +245,10 @@ struct IndependentAtomicStepTests {
         { scope in
             let value = scope.sharedVar(initial: 0)
             let advance = Macro { Assign(value, to: value + 1) }
+            let advanceOriginal = Macro { advance() }
             let nested = Algorithm(label: "Nested") {
                 \(local)
-                Do(Step.next) { advance() }
+                Do(Step.next) { advanceOriginal(); advance() }
             }
             nested
         }
@@ -204,13 +257,12 @@ struct IndependentAtomicStepTests {
         let compilation = try spec.compile()
         let initial = try firstCompiledState(in: compilation)
         let next = try #require(try compiledSuccessors(named: "next", arguments: [], in: compilation, from: initial).first)
-        #expect(try renderedValue(named: "value", in: next, compilation: compilation) == .int(shadow ? 2 : 1))
+        #expect(try renderedValue(named: "value", in: next, compilation: compilation) == .int(shadow ? 3 : 2))
     }
 
-    @Test("bound steps reject mutable bindings, duplicate registration, and unregistered enabledness", arguments: [
+    @Test("bound steps reject mutable bindings and duplicate registration", arguments: [
         "var next = Do(Step.next) { Skip() }\nnext",
-        "let next = Do(Step.next) { Skip() }\nnext\nnext",
-        "let next = Do(Step.next) { Skip() }\nInvariant(\"Ready\") { next.enabled }"
+        "let next = Do(Step.next) { Skip() }\nnext\nnext"
     ])
     func rejectsInvalidBoundSteps(_ declarations: String) throws {
         let spec = SpecParser.parseSpecClosure(named: "InvalidBoundSteps", try parseSpecTestClosure("""
@@ -234,12 +286,12 @@ struct IndependentAtomicStepTests {
         #expect(try !machine.isEnabled(.reset))
         #expect(try !machine.isEnabled(.blocked))
         #expect(try !machine.isEnabled(.rollback))
-        _ = try machine.send(.advance)
+        try machine.send(.advance)
         #expect(machine.state.value == 1 && machine.state.copied == 1)
-        _ = try machine.send(.advance)
+        try machine.send(.advance)
         #expect(machine.state.value == 2 && machine.state.copied == 2)
         #expect(try !machine.isEnabled(.advance))
-        _ = try machine.send(.reset)
+        try machine.send(.reset)
         #expect(machine.state.value == 0 && machine.state.copied == 0)
     }
 
@@ -255,7 +307,7 @@ struct IndependentAtomicStepTests {
         let choices = graph.transitions[initial, default: []].filter { $0.action == .choose }
         #expect(Set(choices.map { $0.target.state.value }) == [1, 2])
         #expect(graph.safetyViolations.isEmpty)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.tla.contains("__step_assert_advance_0"))
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
         let compilation = try IndependentAtomicSteps.spec.compile()

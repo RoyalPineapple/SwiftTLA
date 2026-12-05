@@ -1,8 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 @testable import SwiftTLA
 import Testing
 import UpstreamParity
 
-@Suite(.serialized) struct ReachableGraphContractTests {
+@Suite(.serialized, PublishedPortsScope()) struct ReachableGraphContractTests {
   @Test("DieHard canonical model has its declared reachable graph")
   func dieHardCanonicalGraph() throws {
     let graph = try ReachabilityGraph(initialMachines: DieHardModel.initialMachines(), maximumStates: 100)
@@ -12,8 +14,9 @@ import UpstreamParity
   @Test("Chameneos configured machine retains initial choices and upstream checks")
   func chameneosConfiguredInitialStatesAndChecks() throws {
     let scenario = try #require(ChameneosModel.validationScenarios().first)
+    #expect(scenario.name == "Chameneos")
     let configuration = scenario.configuration
-    let rendered = try scenario.render()
+    let rendered = try renderCorpusValidation(scenario)
     #expect(rendered.checkNames == ["TypeOK", "SumMet"])
     #expect(!rendered.checksDeadlock)
     #expect(rendered.tlaBundle.cfg.contains("N = 4"))
@@ -52,14 +55,12 @@ import UpstreamParity
     let action = ActionExpr.existsAction("first", .setLiteral([.int(1), .int(2)]),
       .existsAction("second", .setLiteral([.int(10), .int(20)]),
         .and(.assign(.named("x"), .variable("first")), .assign(.named("y"), .variable("second")))))
-    let (compilation, states) = try compiledSuccessors(
-      for: action,
-      from: [("x", .int(0)), ("y", .int(0))]
-    )
+    let states = try compiledActionProjections(action, from: [("x", .int(0)), ("y", .int(0))])
+    let expected = try [
+      projection([("x", .int(1)), ("y", .int(10))]), projection([("x", .int(1)), ("y", .int(20))]),
+      projection([("x", .int(2)), ("y", .int(10))]), projection([("x", .int(2)), ("y", .int(20))])
+    ]
     #expect(states.count == 4)
-    let pairs = try Set(states.map {
-      "\(try compiledStateValue(named: "x", in: $0, compilation: compilation))-\(try compiledStateValue(named: "y", in: $0, compilation: compilation))"
-    })
-    #expect(pairs == Set(["1-10", "1-20", "2-10", "2-20"]))
+    #expect(Set(states) == Set(expected))
   }
 }

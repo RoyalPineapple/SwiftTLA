@@ -97,3 +97,19 @@ import UpstreamParity
         == .function(["first": "done", "second": "done"]))
   }
 }
+
+private enum FunctionProcess: String, CaseIterable, FiniteTLAValueDomain {
+  case first
+  case second
+
+  static let finiteValues = allCases
+  static let defaultValue = FunctionProcess.first
+}
+
+private enum FunctionPhase: String, CaseIterable, FiniteTLAValueDomain {
+  case initial
+  case done
+
+  static let finiteValues = allCases
+  static let defaultValue = FunctionPhase.initial
+}

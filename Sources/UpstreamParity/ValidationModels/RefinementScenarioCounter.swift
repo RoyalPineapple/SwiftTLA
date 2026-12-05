@@ -8,7 +8,6 @@ package struct RefinementScenarioCounter {
     package static var spec: TLASpec {
         #spec { scope in
             let stride = scope.parameter(as: Int.self, in: 1...2)
-            let bounded = Invariant()
             let abstract = TLASpec("UnitCounter") {
                 let UnitLoop = Algorithm(scoped: { scope in
                     let value = scope.sharedVar(initial: 0)
@@ -25,7 +24,7 @@ package struct RefinementScenarioCounter {
                     When(count < 2)
                     Assign(count, to: count + stride)
                 }
-                bounded { count <= 3 }
+                Invariant("bounded") { count <= 3 }
             })
             Loop
             let target = Instance("Target", of: abstract)

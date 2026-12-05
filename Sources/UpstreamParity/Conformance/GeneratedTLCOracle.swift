@@ -2,12 +2,14 @@ import Foundation
 import SwiftTLA
 
 package struct GeneratedTLCOracleReport: Codable, Sendable {
+    package var publicActions: [String: ValidationVerdict]?
     package let schema: String
     package let caseID: String
     package let scenario: String
     package let maximumStates: Int
     package let graphComplete: Bool
     package let graphInputSHA256: String
+    package let initialEvaluationFailure: ValidationVerdict?
     package let properties: [String: ValidationVerdict]
     package let deadlock: ValidationVerdict?
     package let deadlockSelected: Bool
@@ -26,10 +28,20 @@ package enum GeneratedTLCOracle {
     /// Identifies every TLC input used by a scenario, independent of the Swift source SHA.
     /// An unchanged generated machine can reuse its previously captured TLC evidence.
     package static func cacheKey<Scenario: ModelValidationScenario>(
-        scenario: Scenario, id: String, maximumStates: Int, pin: TLCReferencePin
+        scenario: Scenario, id: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int, pin: TLCReferencePin
     ) throws -> String {
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         let names = scenario.formalPropertyNames
+        func reportIdentity(_ inputs: [String: Any]) throws -> String {
+            var identity = inputs
+            if !rendered.publicActionChecks.isEmpty {
+                identity["publicActions"] = try rendered.publicActionChecks.map { check in
+                    ["name": check.name, "input": try inputIdentity(bundle: check.bundle, pin: pin,
+                        arguments: ["-workers", "1", "-fp", "1"], invocation: .propertyCheck)]
+                }
+            }
+            return SHA256.hex(try JSONSerialization.data(withJSONObject: identity, options: [.sortedKeys]))
+        }
         let selected = try Set(scenario.checking.properties.map { property -> String in
             guard let name = names[property] else { throw Error.checkingMismatch }
             return name
@@ -66,7 +78,7 @@ package enum GeneratedTLCOracle {
                     ($0.sourceInvocationName, $0.renderedName) < ($1.sourceInvocationName, $1.renderedName)
                 }.map { ["invocation": $0.sourceInvocationName, "rendered": $0.renderedName] }
             ]
-            return SHA256.hex(try JSONSerialization.data(withJSONObject: identity, options: [.sortedKeys]))
+            return try reportIdentity(identity)
         }
         let graphChecks = selected.intersection(rendered.invariantNames.union(rendered.reachabilityNames))
         if scenario.checkingMode == .decisiveCounterexample,
@@ -99,7 +111,7 @@ package enum GeneratedTLCOracle {
                 postcondition: name), pin: pin,
                 arguments: ["-workers", "1", "-fp", "1"], invocation: .propertyCheck)
         }
-        let identity: [String: Any] = [
+        var identity: [String: Any] = [
             "schema": "swifttla.oracle-cache-key-v4",
             "caseID": id,
             "scenario": scenario.name,
@@ -116,15 +128,19 @@ package enum GeneratedTLCOracle {
                 ["invocation": $0.sourceInvocationName, "rendered": $0.renderedName]
             }
         ]
-        return SHA256.hex(try JSONSerialization.data(withJSONObject: identity, options: [.sortedKeys]))
+        if let bundle = try rendered.initialEvaluationFailureBundle() {
+            identity["initialFailureInput"] = try inputIdentity(bundle: bundle, pin: pin,
+                arguments: ["-workers", "1", "-fp", "1"], invocation: .propertyCheck)
+        }
+        return try reportIdentity(identity)
     }
 
     package static func capture<Scenario: ModelValidationScenario>(
-        scenario: Scenario, id: String, maximumStates: Int, timeout: TimeInterval,
+        scenario: Scenario, id: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int, timeout: TimeInterval,
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, to directory: URL,
         process: TLCProcessAdapter = TLCProcessAdapter()
     ) throws -> GeneratedTLCOracleReport {
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         let names = scenario.formalPropertyNames
         let selected = try Set(scenario.checking.properties.map { property -> String in
             guard let name = names[property] else { throw Error.checkingMismatch }
@@ -142,17 +158,26 @@ package enum GeneratedTLCOracle {
               (scenario.deadlockExpectation != nil) == rendered.checksDeadlock,
               scenario.behavior == rendered.behavior else { throw Error.checkingMismatch }
 
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let work = directory.appendingPathComponent("work")
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
+        var interactions: [String: ValidationVerdict] = [:]
+        for (index, check) in rendered.publicActionChecks.enumerated() {
+            try retainGeneratedInputs(check.bundle, in: directory.appendingPathComponent("expect-\(index)-generated"))
+            let retained = directory.appendingPathComponent("tlc-expect-\(index)")
+            interactions[check.name] = try publicActionVerdict(bundle: check.bundle, invariant: check.invariant,
+                postcondition: check.postcondition, id: id, maximumStates: maximumStates, timeout: timeout,
+                tools: tools, pin: pin, work: work, retained: retained, process: process)
+        }
+
         if case .simulation(let traces, let maximumDepth) = scenario.checkingMode {
             guard selected.count == 1, let name = selected.first,
                   rendered.invariantNames.contains(name), rendered.postconditionName == nil else {
                 throw Error.checkingMismatch
             }
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             let bundle = try rendered.tlaBundle(checking: selected,
                 checkDeadlock: rendered.checksDeadlock)
             try retainGeneratedInputs(bundle, in: directory.appendingPathComponent("generated"))
-            let work = directory.appendingPathComponent("work")
-            try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
             let arguments = simulationArguments(traces: traces, maximumDepth: maximumDepth)
             let retained = directory.appendingPathComponent("tlc-graph")
             let outcome = try run(bundle: bundle, id: id, maximumStates: maximumStates,
@@ -174,10 +199,12 @@ package enum GeneratedTLCOracle {
             default: throw Error.invalidOutcome("simulation pass: \(outcome)")
             }
             let report = GeneratedTLCOracleReport(
+                publicActions: interactions.isEmpty ? nil : interactions,
                 schema: "swifttla.generated-tlc-oracle", caseID: id, scenario: scenario.name,
                 maximumStates: maximumStates, graphComplete: false,
                 graphInputSHA256: try inputIdentity(bundle: bundle, pin: pin,
                     arguments: arguments, invocation: .propertyCheck),
+                initialEvaluationFailure: nil,
                 properties: [name: verdict], deadlock: rendered.checksDeadlock ? .unavailable : nil,
                 deadlockSelected: rendered.checksDeadlock,
                 postconditionName: nil, postcondition: nil)
@@ -187,7 +214,9 @@ package enum GeneratedTLCOracle {
             return report
         }
 
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let initialEvaluationFailure = try captureInitialEvaluationFailure(
+            rendered: rendered, id: id, maximumStates: maximumStates, timeout: timeout,
+            tools: tools, pin: pin, directory: directory, work: work, process: process)
         let graphChecks = selected.intersection(rendered.invariantNames.union(rendered.reachabilityNames))
         let decisive = scenario.checkingMode == .decisiveCounterexample
         guard !decisive || (graphChecks.count == 1 && selected == graphChecks) else {
@@ -197,8 +226,6 @@ package enum GeneratedTLCOracle {
         let graphBundle = try rendered.tlaBundle(checking: graphChecks,
                                                  checkDeadlock: rendered.checksDeadlock)
         try retainGeneratedInputs(graphBundle, in: directory.appendingPathComponent("generated"))
-        let work = directory.appendingPathComponent("work")
-        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
         let checkedRetained = directory.appendingPathComponent("tlc-check")
         let checkedOutcome = try run(bundle: graphBundle, id: id, maximumStates: maximumStates,
                                    timeout: timeout, tools: tools, pin: pin,
@@ -328,9 +355,11 @@ package enum GeneratedTLCOracle {
         }
 
         let report = GeneratedTLCOracleReport(
+                publicActions: interactions.isEmpty ? nil : interactions,
             schema: "swifttla.generated-tlc-oracle", caseID: id, scenario: scenario.name,
             maximumStates: maximumStates,
             graphComplete: !decisive, graphInputSHA256: graphIdentity,
+            initialEvaluationFailure: initialEvaluationFailure,
             properties: properties, deadlock: deadlock,
             deadlockSelected: rendered.checksDeadlock,
             postconditionName: rendered.postconditionName, postcondition: postcondition)
@@ -340,13 +369,66 @@ package enum GeneratedTLCOracle {
         return report
     }
 
+    package static func publicActionVerdict(bundle: TLAModuleBundle, invariant: String, postcondition: String,
+        id: String, maximumStates: Int, timeout: TimeInterval, tools: ResolvedTLCToolchain,
+        pin: TLCReferencePin, work: URL, retained: URL, process: TLCProcessAdapter = TLCProcessAdapter()
+    ) throws -> ValidationVerdict {
+        let outcome = try run(bundle: bundle, id: id, maximumStates: maximumStates, timeout: timeout,
+            tools: tools, pin: pin, workRoot: work, retained: retained, invocation: .propertyCheck,
+            renderedActions: [], process: process)
+        if outcome == .safetyViolation {
+            let stdout = try String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
+            guard stdout.split(whereSeparator: \.isNewline).contains(where: {
+                $0 == "Error: Invariant \(invariant) is violated." ||
+                $0 == "Error: Invariant \(invariant) is violated by the initial state:"
+            }) else { throw Error.invalidOutcome("unidentified Expect violation") }
+            return .violated
+        } else {
+            return try postconditionVerdict(name: postcondition, outcome: outcome, retained: retained)
+        }
+    }
+
+    private static func captureInitialEvaluationFailure(
+        rendered: RenderedSpecification, id: String, maximumStates: Int,
+        timeout: TimeInterval, tools: ResolvedTLCToolchain, pin: TLCReferencePin,
+        directory: URL, work: URL, process: TLCProcessAdapter
+    ) throws -> ValidationVerdict? {
+        guard let bundle = try rendered.initialEvaluationFailureBundle() else { return nil }
+        try retainGeneratedInputs(bundle, in: directory.appendingPathComponent("initial-failure-generated"))
+        let retained = directory.appendingPathComponent("tlc-initial-failure")
+        let outcome = try run(bundle: bundle, id: id, maximumStates: maximumStates,
+            timeout: timeout, tools: tools, pin: pin, workRoot: work,
+            retained: retained,
+            invocation: .propertyCheck, renderedActions: [], process: process)
+        return try initialFailureVerdict(outcome: outcome, retained: retained, module: bundle.root.name)
+    }
+
+    package static func initialFailureVerdict(
+        outcome: TLCExecutionOutcome, retained: URL, module: String
+    ) throws -> ValidationVerdict {
+        switch outcome {
+        case .completed: return .satisfied
+        case .assumptionViolation:
+            let stdout = try String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"),
+                encoding: .utf8)
+            let errors = stdout.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("Error:") }
+            guard errors.count == 1,
+                  errors[0].hasPrefix("Error: Assumption "),
+                  errors[0].hasSuffix(" of module \(module) is false.") else {
+                throw Error.invalidOutcome("initial failure check: unrelated assumption violation")
+            }
+            return .violated
+        default: throw Error.invalidOutcome("initial failure check: \(outcome)")
+        }
+    }
+
     package static func run(
         bundle: TLAModuleBundle, id: String, maximumStates: Int, timeout: TimeInterval,
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, workRoot: URL,
         retained: URL, invocation: TLCInvocationKind, renderedActions: [RenderedAction],
         process: TLCProcessAdapter, captureEvaluations: Bool = false,
         supplementalJar: PinnedTLCModuleJar? = nil,
-        arguments: [String] = ["-workers", "1", "-fp", "1"]
+        arguments: [String] = ["-workers", "1", "-fp", "1"], referenceCache: ReferenceCachePolicy = .disabled
     ) throws -> TLCExecutionOutcome {
         let work = workRoot.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
@@ -365,6 +447,11 @@ package enum GeneratedTLCOracle {
             evaluationOutput: captureEvaluations ? work.appendingPathComponent("evaluations.bin") : nil,
             workingDirectory: work, finiteGraphCase: launch, runID: UUID(),
             timeout: timeout, invocation: invocation, referenceArtifacts: tools.artifacts)
+        if referenceCache != .disabled, let cache = ProcessInfo.processInfo.environment["SWIFTTLA_UPSTREAM_REFERENCE_CACHE"], !cache.isEmpty {
+            return try UpstreamReferenceCache.run(request, process: process, retainingIn: retained,
+                cache: URL(fileURLWithPath: cache, isDirectory: true), requireHit: referenceCache == .requireHit)
+        }
+        guard referenceCache != .requireHit else { throw Error.invalidOutcome("reference cache required") }
         return try process.run(request, retainingIn: retained)
     }
 

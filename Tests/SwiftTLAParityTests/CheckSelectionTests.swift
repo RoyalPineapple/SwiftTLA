@@ -1,7 +1,10 @@
+import PortTestScope
+import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct CheckSelectionTests {
     @Test("selected checks preserve the complete graph and report omitted claims")
     func preservesGraph() throws {
@@ -9,7 +12,7 @@ struct CheckSelectionTests {
         let runs = try scenarios.map { try NativeScenarioRun($0, maximumStates: 2) }
         for run in runs { try run.validateExpectations() }
         let graphs = try scenarios.map {
-            try NativeModelRun($0.explore(maximumStates: 2), rendered: $0.render()).graph
+            try NativeModelRun($0.explore(maximumStates: 2), rendered: compiledFixture(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift").render(validation: $0)).graph
         }
         #expect(graphs.allSatisfy { $0 == graphs[0] })
         #expect(graphs[0].graph.states.count == 2)
@@ -36,7 +39,7 @@ struct CheckSelectionTests {
     @Test("native and direct or PlusCal exports share the selected check configuration")
     func exportsSelection() throws {
         let scenario = try #require(SelectedChecksModel.validationScenarios().dropFirst().first)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         #expect(cfg.contains("CHECK_DEADLOCK FALSE"))
         #expect(cfg.contains("INVARIANT Safe"))
@@ -44,9 +47,26 @@ struct CheckSelectionTests {
         #expect(!cfg.contains("INVARIANT InitiallyZero"))
         #expect(!cfg.contains("PROPERTY StaysZero"))
         #expect(try rendered.plusCalBundle().root.cfg == cfg)
-        #expect(rendered.tlaBundle.tla == (try SelectedChecksModel.render()).tlaBundle.tla)
+        #expect(rendered.tlaBundle.tla == (try compiledFixture(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift").render()).tlaBundle.tla)
         #expect(scenario.checking.properties == [.Safe, .Reached])
         #expect(scenario.expectations == [.Safe: .satisfied, .Reached: .satisfied])
+        #expect(rendered.publicActionChecks.map(\.name) == ["advancesFromZero", "rejectsAfterAdvance"])
+        let results = try scenario.checkPublicActions()
+        #expect(results.map(\.verdict) == [.passed, .passed])
+        #expect(throws: GeneratedMachineError.invalidInitialState) {
+            try SelectedChecksModel.makeMachine(.init(value: 2))
+        }
+
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: output) }
+        let source = projectURL("Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift")
+        try CheckingSelectionEvidence.prepare(authoredSource: Data(contentsOf: source), to: output)
+        let companionFiles = rendered.publicActionChecks.flatMap { check in
+            [check.bundle.root.name + ".tla", check.bundle.root.name + ".cfg"]
+        }
+        for name in ["files.json", "SelectedChecks.tla", "SelectedChecks.cfg", "SwiftTLAActualCheckingSelection.tla"] + companionFiles {
+            Attachment.record(Array(try Data(contentsOf: output.appendingPathComponent(name))), named: name)
+        }
     }
 
     @Test("unselected predicates are not evaluated")

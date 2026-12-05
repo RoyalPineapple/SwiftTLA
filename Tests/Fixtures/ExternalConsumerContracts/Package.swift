@@ -12,6 +12,8 @@ let package = Package(
   platforms: [.macOS(.v14)],
   dependencies: [.package(name: "SwiftTLA", path: "../../..")],
   targets: [
+    .executableTarget(name: "InvalidEffectRegistration", dependencies: generatedMachineDependencies),
+    .executableTarget(name: "EffectDelegateConsumer", dependencies: generatedMachineDependencies),
     .executableTarget(
       name: "GeneratedTypedSurface",
       dependencies: generatedMachineDependencies,
@@ -27,6 +29,10 @@ let package = Package(
     ),
     .executableTarget(
       name: "InvalidDynamicModelName",
+      dependencies: generatedMachineDependencies
+    ),
+    .executableTarget(
+      name: "InvalidInlineSpecBuilder",
       dependencies: generatedMachineDependencies
     ),
     .executableTarget(
@@ -79,7 +85,7 @@ let package = Package(
     ),
     .executableTarget(
       name: "ConfiguredPopulationConsumer",
-      dependencies: generatedMachineDependencies
+      dependencies: generatedMachineDependencies + [.product(name: "SwiftTLANativeCompiler", package: "SwiftTLA")]
     ),
     .executableTarget(
       name: "SpecExpressionMacro",

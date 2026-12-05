@@ -22,24 +22,15 @@ struct GuardedEnabledness {
             guardedStay
             blocked
             Constraint(count == 0 || divide.enabled)
-            let guardedInvariant = Invariant()
-            let demandedInvariant = Invariant()
-            let guardedReachable = Reachable()
-            let demandedReachable = Reachable()
-            guardedInvariant { count == 0 || divide.enabled }
-            demandedInvariant { divide.enabled }
-            guardedReachable { count == 0 || divide.enabled }
-            demandedReachable { divide.enabled }
-            let stutter = Temporal()
-            let guarded = Temporal()
-            let alternative = Temporal()
-            let demanded = Temporal()
-            let transitive = Temporal()
-            stutter(.alwaysStep(on: count) { before, after in divide.enabled })
-            guarded(.always(count == 0 || divide.enabled))
-            alternative(.always(stay.enabled || divide.enabled))
-            demanded(.always(divide.enabled))
-            transitive(.always(guardedStay.enabled))
+            Invariant("guardedInvariant") { count == 0 || divide.enabled }
+            Invariant("demandedInvariant") { divide.enabled }
+            Reachable("guardedReachable") { count == 0 || divide.enabled }
+            Reachable("demandedReachable") { divide.enabled }
+            Temporal("stutter", .alwaysStep(on: count) { before, after in divide.enabled })
+            Temporal("guarded", .always(count == 0 || divide.enabled))
+            Temporal("alternative", .always(stay.enabled || divide.enabled))
+            Temporal("demanded", .always(divide.enabled))
+            Temporal("transitive", .always(guardedStay.enabled))
         }
     }
 }
@@ -58,16 +49,13 @@ struct BoundStepEnabledness {
                 Assign(count, to: count + amount)
             }
             let finish = Do(Step.finish, when: count >= 2) { Skip() }
-            advance
-            finish
             WeakFairness(advance)
             StrongFairness(finish)
             Invariant("Enabled") {
                 advance.enabled == (!choices.isEmpty && count < 2)
                     && finish.enabled == (count >= 2)
             }
-            let Finished = Temporal()
-            Finished(.eventually(finish.enabled))
+            Temporal("Finished", .eventually(finish.enabled))
             let choicesValidation = Validation(label: "Choices") { Bind(choices, to: Set<Int>([1, 2])) }
             choicesValidation
         }

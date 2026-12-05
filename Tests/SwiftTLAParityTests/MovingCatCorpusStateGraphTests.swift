@@ -1,7 +1,10 @@
+import PortTestScope
+import UpstreamPorts
 import SwiftTLA
 import Testing
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct MovingCatCorpusStateGraphTests {
     @Test("all published box counts select the complete generated graph and checks")
     func preservesConfiguredGraphsAndChecks() throws {
@@ -20,7 +23,7 @@ struct MovingCatCorpusStateGraphTests {
             #expect(run.native.checks.deadlock == .satisfied)
             #expect(run.native.checks.properties["TypeOK"] == .satisfied)
             #expect(run.native.checks.properties["Victory"] == (scenario.name == "APCat" ? nil : .satisfied))
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.tlaBundle.cfg.contains("CONSTANT Number_Of_Boxes = \(scenario.configuration.Number_Of_Boxes)"))
             #expect(rendered.checkNames == (scenario.name == "APCat" ? ["TypeOK"] : ["TypeOK", "Victory"]))
             #expect(rendered.actions.map(\.sourceName) == ["Next"])

@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
@@ -8,7 +9,7 @@ struct ConfiguredPlusCalExportTests {
     func preservesConfiguration() throws {
         var sources = Set<String>()
         for scenario in try ConfiguredCounter.validationScenarios() {
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             let authored = try rendered.plusCalBundle()
             #expect(authored.cfg == rendered.tlaBundle.cfg)
             #expect(authored.provenance == rendered.tlaBundle.provenance)

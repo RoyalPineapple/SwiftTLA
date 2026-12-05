@@ -1,27 +1,30 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 import SwiftTLA
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct EWD840CorpusExecutionTests {
     @Test("the published EWD840 configurations retain their selected checks")
     func publishedConfigurations() throws {
         let scenarios = try EWD840Model.validationScenarios()
         let scenario = try #require(scenarios.first { $0.name == "EWD840" })
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.cfg.contains("N = 3"))
         #expect(rendered.checkNames == ["TypeOK", "TerminationDetection", "Inv", "Liveness", "TDSpec"])
         #expect(!rendered.checksDeadlock)
 
         let ap = try #require(scenarios.first { $0.name == "APEWD840" })
         #expect(ap.checking.properties == [.TypeOK, .TerminationDetection])
-        let apRendered = try ap.render()
+        let apRendered = try renderCorpusValidation(ap)
         #expect(apRendered.tlaBundle.cfg.contains("N = 3"))
         #expect(apRendered.checkNames == ["TypeOK", "TerminationDetection"])
         #expect(!apRendered.checksDeadlock)
 
         let json = try #require(scenarios.first { $0.name == "EWD840_json" })
         #expect(json.checking.properties == [.JsonInv])
-        let jsonRendered = try json.render()
+        let jsonRendered = try renderCorpusValidation(json)
         #expect(jsonRendered.tlaBundle.cfg.contains("N = 4"))
         #expect(jsonRendered.checkNames == ["JsonInv"])
         #expect(!jsonRendered.checksDeadlock)
@@ -33,11 +36,12 @@ struct EWD840CorpusExecutionTests {
         let machine = try #require(EWD840Model.initialMachines(configuration: configuration).first)
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 1)
-        #expect(conditions[0].matches(.InitiateProbe))
-        #expect(conditions[0].matches(.PassToken(i: 1)))
-        #expect(!conditions[0].matches(.SendMsg(i: 1)))
-        #expect(!conditions[0].matches(.Deactivate(i: 1)))
-        let rendered = try EWD840Model.render(configuration: configuration)
+        #expect(conditions[0].matches(.initiateProbe))
+        #expect(conditions[0].matches(.passToken(i: 1)))
+        #expect(!conditions[0].matches(.sendMessage(i: 1)))
+        #expect(!conditions[0].matches(.deactivate(i: 1)))
+        let rendered = try compiledFixture(EWD840Model.self, in: "../../Ports/Sources/UpstreamPorts/ewd840/EWD840.swift").render(configuration: configuration,
+            linking: [compiledFixture(SyncTerminationDetectionModel.self, in: "../../Ports/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift")])
         let obligations = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.contains("WF_") }
         #expect(obligations.count == 1)
         #expect(obligations[0].contains("InitiateProbe"))
@@ -51,12 +55,12 @@ struct EWD840CorpusExecutionTests {
         let initial = try EWD840Model.initialMachines(configuration: configuration)
         for machine in initial {
             for node in 0..<configuration.N {
-                let action = EWD840Model.Action.Deactivate(i: node)
+                let action = EWD840Model.Action.deactivate(i: node)
                 let active = try #require(machine.state.active[node] as Bool?)
                 #expect(try machine.isEnabled(action) == active)
                 guard active else { continue }
                 var next = machine
-                _ = try next.send(action)
+                try next.send(action)
                 #expect(next.state.active[node] == false)
                 for other in 0..<configuration.N where other != node {
                     #expect(next.state.active[other] == machine.state.active[other])
@@ -78,12 +82,13 @@ struct EWD840CorpusExecutionTests {
         #expect(native.temporalResults[.Liveness]?.status == .satisfied)
         #expect(native.checking.properties.contains(.TDSpec))
         #expect(native.refinementFailures[.TDSpec] == nil)
-        #expect(try EWD840Model.render(configuration: configuration).checkNames.contains("Liveness"))
+        #expect(try compiledFixture(EWD840Model.self, in: "../../Ports/Sources/UpstreamPorts/ewd840/EWD840.swift").render(configuration: configuration,
+            linking: [compiledFixture(SyncTerminationDetectionModel.self, in: "../../Ports/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift")]).checkNames.contains("Liveness"))
         let sender = try #require(initial.first {
             $0.state.active[0] == true && $0.state.active[1] == false && $0.state.active[2] == false
         })
         let outgoing = try #require(native.transitions[sender.snapshot])
-        let sends = outgoing.filter { $0.action == .SendMsg(i: 0) }
+        let sends = outgoing.filter { $0.action == .sendMessage(i: 0) }
         #expect(sends.count == 2)
         #expect(sends.contains { $0.target.state.active[1] == true && $0.target.state.active[2] == false })
         #expect(sends.contains { $0.target.state.active[1] == false && $0.target.state.active[2] == true })
@@ -148,9 +153,9 @@ struct EWD840CorpusExecutionTests {
     @Test("the model-owned refinement exports the generated abstract module and check")
     func refinementExportsGeneratedAbstractModel() throws {
         let scenario = try #require(EWD840Model.validationScenarios().first { $0.name == "EWD840" })
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         let abstractConfiguration = try SyncTerminationDetectionModel.Configuration(N: 3)
-        let abstract = try SyncTerminationDetectionModel.render(configuration: abstractConfiguration)
+        let abstract = try compiledFixture(SyncTerminationDetectionModel.self, in: "../../Ports/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift").render(configuration: abstractConfiguration)
         #expect(rendered.checkNames.contains("TDSpec"))
         #expect(rendered.tlaBundle.cfg.contains("PROPERTY TDSpec"))
         #expect(rendered.tlaBundle.imports.first { $0.name == abstract.tlaBundle.root.name }?.tla

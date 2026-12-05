@@ -1,7 +1,9 @@
+import SwiftTLACompilerSupport
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxBuilder
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 import Testing
 @testable import SwiftTLA
 
@@ -468,14 +470,50 @@ import Testing
             typealias `Count` = Int
             typealias Counts = [Count]
             typealias `repeat` = Counts
+            enum Step: String, CaseIterable { case stay }
+            static var spec: TLASpec {
+                #spec("AliasInitialStates") { scope in
+                    let outer: SharedVariable<Count> = scope.sharedVar(initiallyIn: Int.all)
+                    let aliasInitialStates = Algorithm(label: "AliasInitialStates", scoped: { algorithm in
+                        let inner: SharedVariable<Count> = algorithm.sharedVar(initial: outer + 1)
+                        Do(Step.stay) {
+                            Assign(outer, to: outer)
+                            Assign(inner, to: inner)
+                        }
+                    })
+                    aliasInitialStates
+                }
+            }
         }
         """)
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let metadata = try TLASpecVerifier.sourceTypes(in: model.memberBlock.members, enums: [])
+        let metadata = try SourceDeclarationTypes.metadata(in: model.memberBlock.members, enums: [])
         let resolver = SourceTypeResolver(metadata: metadata)
         #expect(try resolver.resolve("Count") == .int)
         #expect(try resolver.resolve("`Count`") == .int)
         #expect(try resolver.resolve("`repeat`") == .array(.int))
+        let verified = try TLASpecVerifier.parseAndVerify(model)
+        let output = try verified.program.renderModule().renderedModuleSource
+        let lines = output.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let start = try #require(lines.firstIndex(of: "Init =="))
+        let end = lines[(start + 1)...].firstIndex(of: "") ?? lines.count
+        let predicates = lines[(start + 1)..<end].map { String($0.dropFirst(5)) }
+        try verifyRenderedInitialConjunction(output, predicates: predicates,
+            expectedIntStateNames: ["outer", "inner"], expectedPredicateCount: 5)
+        enum Step: String, CaseIterable { case stay }
+        typealias Count = Int
+        let built = try TLASpec("AliasInitialStates") { scope in
+            let outer: SharedVariable<Count> = scope.sharedVar(_name: "outer", initiallyIn: Int.all)
+            let aliasInitialStates = Algorithm("aliasInitialStates", label: "AliasInitialStates", scoped: { algorithm in
+                let inner: SharedVariable<Count> = algorithm.sharedVar(_name: "inner", initial: outer + 1)
+                Do(Step.stay) {
+                    Assign(outer, to: outer)
+                    Assign(inner, to: inner)
+                }
+            })
+            aliasInitialStates
+        }.compile()
+        #expect(verified.program.identity == built.identity)
     }
 
     @Test("Source aliases preserve nested record field types")
@@ -684,6 +722,24 @@ import Testing
             let selection = predicate.children[0]
             #expect(selection.children[0].resultType == .set(.int))
             predicate = selection.children[1]
+        }
+    }
+
+    @Test("a nested union constructor needs exactly one matching alternative")
+    func resolvesNestedUnionConstructor() throws {
+        let specification = TLASpec(name: "UnionConstructor", variables: [], actions: [], invariants: [])
+        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let inner = CompiledValueType.oneOf(.set(.int), .set(.bool))
+        let outer = CompiledValueType.oneOf(.set(inner), .string)
+        let integers = CompiledExpression.setLiteral([.value(.integer(1))])
+        let checked = try checker.resolutionScope(.setLiteral([integers]), expected: outer)
+        #expect(checked.resultType == outer)
+        #expect(checked.computationType == .set(inner))
+        #expect(checked.computation.children.first?.computationType == .set(.int))
+        for value in [CompiledExpression.setLiteral([]), .setLiteral([.value(.string("wrong"))])] {
+            #expect(throws: CompilationDiagnostic.self) {
+                try checker.resolutionScope(.setLiteral([value]), expected: outer)
+            }
         }
     }
 

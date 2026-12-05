@@ -1,8 +1,13 @@
+import Foundation
+import UpstreamParity
+import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct SymbolicActionExportTests {
+
     @Test("configured action domains export symbolic quantifiers and concrete invocation metadata")
     func exportsConfiguredDomain() throws {
         let reference = ParameterReference(name: "limit")
@@ -13,6 +18,7 @@ struct SymbolicActionExportTests {
             ])
         ])
         spec.parameters = [.init(reference: reference, swiftType: "Int", domain: .integerRange(.int(0), .int(3)))]
+        spec.fairness = [.weakFairnessEachActionGroup(["select"])]
         let compilation = try spec.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let action = try #require(program.behavior.actions.first)
@@ -24,17 +30,17 @@ struct SymbolicActionExportTests {
         #expect(module.symbolicActions == [action.id])
         #expect(module.renderedActions.isEmpty)
         #expect(module.renderedModuleSource.contains("Next == (\\E \(member) \\in 1..\(limit): (\\E \(other) \\in 1..\(member): select(\(member), \(other))))"))
+        let fairness = try #require(module.renderedModuleSource.split(separator: "\n").first { $0.contains("WF_") })
+        #expect(fairness.contains("\\A \(member) \\in 1..\(limit)"))
+        #expect(fairness.contains("(\\E \(other) \\in 1..\(member): select(\(member), \(other)))"))
         #expect(!module.renderedModuleSource.contains("select__"))
         #expect(throws: CompilationDiagnostic.self) { try compilation.render() }
 
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "Configured", program: program))
-        let generated = try emitter.exportDeclarations().map(\.description).joined(separator: "\n")
-        #expect(generated.contains("configuration.`limit`"))
-        #expect(generated.contains("_actions.append(RenderedAction"))
-        #expect(generated.contains("FormalActionCall(name:"))
-        #expect(generated.contains("arguments: _arguments"))
-        #expect(!generated.contains(".compile("))
-        #expect(!generated.contains("CompiledEvaluator"))
+        let limitKey = try #require(TLAStateProjection.Token(validating: "limit"))
+        let config = try TLAStateProjection(validating: [.init(token: limitKey, value: .int(2))])
+        let actual = try program.render(validation: nil, configuration: config)
+        #expect(actual.actions.map(\.arguments) == [[.int(1), .int(1)], [.int(2), .int(1)], [.int(2), .int(2)]])
+        #expect(actual.actions.map(\.renderedName) == ["select(1, 1)", "select(2, 1)", "select(2, 2)"])
     }
 
     @Test("export metadata rejects domains that read machine state")

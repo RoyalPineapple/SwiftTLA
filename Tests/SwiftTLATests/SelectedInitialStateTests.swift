@@ -11,12 +11,12 @@ struct SelectedInitialStateTests {
         #expect(graph.transitions.count == 3)
         #expect(graph.safetyViolations.count == 3)
         #expect(graph.safetyViolations.values.flatMap { $0 }.allSatisfy { $0 == .deadlock })
-        #expect(try FiniteSetInitialStateModel.render().tlaBundle.tla.contains("value \\in {1, 2, 3}"))
+        #expect(try compiledFixture(FiniteSetInitialStateModel.self, in: "SelectedInitialStateFixtures.swift").render().tlaBundle.tla.contains("value \\in {1, 2, 3}"))
     }
 
     @Test("Closed integer initialization retains a symbolic domain in TLA export")
     func exportsClosedIntegerDomain() throws {
-        let tla = try SelectedInitialStateModel.render().tlaBundle.tla
+        let tla = try compiledFixture(SelectedInitialStateModel.self, in: "SelectedInitialStateFixtures.swift").render().tlaBundle.tla
         let domainLine = tla.split(separator: "\n").first { $0.contains("value \\in") }
         #expect(domainLine == "  /\\ value \\in 0..100000")
     }
@@ -26,7 +26,8 @@ struct SelectedInitialStateTests {
         let initial = SelectedInitialStateModel.State(value: 100_000, copy: 100_001, neighbor: 100_001)
         var machine = try SelectedInitialStateModel.makeMachine(initial)
         #expect(machine.state == initial)
-        #expect(try machine.send(.advance).after.value == 100_001)
+        try machine.send(.advance)
+        #expect(machine.state.value == 100_001)
 
         for invalid in [
             SelectedInitialStateModel.State(value: -1, copy: 0, neighbor: 0),
