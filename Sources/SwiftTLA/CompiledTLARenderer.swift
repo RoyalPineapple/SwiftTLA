@@ -868,7 +868,8 @@ struct CompiledTLARenderer {
             guard !bodyFailures.isEmpty else { return domainFailures }
             let defined = try evaluationDefined(domain)
             var allFailures = try anyFailurePredicate(body)
-            if bodyFailures.count > 1, let nested, let predicate = allFailures {
+            // Keep short selection formulas readable at the call site.
+            if bodyFailures.count > 1, let nested, let predicate = allFailures, predicate.utf8.count >= 1_024 {
                 allFailures = try nested.declare(nested.bindings, predicate)
             }
             return try domainFailures + bodyFailures.map { failure in
@@ -1260,7 +1261,8 @@ struct CompiledTLARenderer {
                (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 95
            } }) {
             let body = try predicate(recordShapeOperators.parameter)
-            if body.hasPrefix("(DOMAIN ") {
+            // A single record-set membership is already the compact TLA spelling.
+            if body.hasPrefix("(DOMAIN "), body.contains("\(recordShapeOperators.parameter)[") {
                 return recordShapeOperators.reference(fields: fields, predicate: body, operand: value)
             }
         }

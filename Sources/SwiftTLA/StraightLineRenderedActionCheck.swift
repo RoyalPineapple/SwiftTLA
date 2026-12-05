@@ -1266,7 +1266,7 @@ package enum StraightLineRenderedActionCheck {
             if checkedExpression(condition) != nil || pureGuard(condition) { return true }
             return try renderer.evaluationDefined(condition) != nil
         }
-        func composedOutcome(_ node: CompiledActionExpr) throws ->
+        func composedOutcome(_ node: CompiledActionExpr, sharing scope: CandidateFailureScope) throws ->
             (failure: String?, sites: [RenderedEvaluationFailure]) {
             if case .ifElse(let condition, let yes, let no) = node,
                try checkableCondition(condition) {
@@ -1274,8 +1274,8 @@ package enum StraightLineRenderedActionCheck {
                 let conditionFailure = facts.failure
                 let conditionSites = facts.sites
                 let defined = facts.defined
-                let selected = try composedOutcome(yes)
-                let unselected = try composedOutcome(no)
+                let selected = try composedOutcome(yes, sharing: scope)
+                let unselected = try composedOutcome(no, sharing: scope)
                 let predicate = facts.value
                 let sites = conditionSites + selected.sites.map { site in
                     let failure = "(IF \(predicate) THEN \(site.predicate) ELSE FALSE)"
@@ -1296,8 +1296,8 @@ package enum StraightLineRenderedActionCheck {
                 return (conditionFailure.map { "(\($0) \\/ \(guarded))" } ?? guarded, sites)
             }
             if case .or(let left, let right) = node {
-                let first = try composedOutcome(left)
-                let second = try composedOutcome(right)
+                let first = try composedOutcome(left, sharing: scope)
+                let second = try composedOutcome(right, sharing: scope)
                 let later = second.sites.map { site in
                     RenderedEvaluationFailure(
                         predicate: first.failure.map { "(IF \($0) THEN FALSE ELSE \(site.predicate))" }
@@ -1317,15 +1317,17 @@ package enum StraightLineRenderedActionCheck {
                 // shortcut: mixed action trees still recurse; extend the stack when mixed-depth owners require it.
                 var definitions: [(name: String, value: String, defined: String?, failure: String?,
                     sites: [RenderedEvaluationFailure])] = []
+                var nested = scope
                 var remaining = node
                 while case .define(let binder, let value, let body) = remaining,
                       checkedExpression(value) != nil {
                     guard let name = renderer.bindings.binders[binder] else { throw mismatch() }
                     let facts = try expressionFacts(value)
                     definitions.append((name, facts.value, facts.defined, facts.failure, facts.sites))
+                    nested.bindings.append(binder)
                     remaining = body
                 }
-                var continuation = try composedOutcome(remaining)
+                var continuation = try composedOutcome(remaining, sharing: nested)
                 for facts in definitions.reversed() {
                     let sites = facts.sites + continuation.sites.map { site in
                         let selected = "(LET \(facts.name) == \(facts.value) IN \(site.predicate))"
@@ -1352,7 +1354,7 @@ package enum StraightLineRenderedActionCheck {
                 let conditionFailure = facts.failure
                 let conditionSites = facts.sites
                 let defined = facts.defined
-                let second = try composedOutcome(body)
+                let second = try composedOutcome(body, sharing: scope)
                 guard let bodyFailure = second.failure else { return (conditionFailure, conditionSites) }
                 let predicate = facts.value
                 let selected = "(IF \(predicate) THEN \(bodyFailure) ELSE FALSE)"
@@ -1365,8 +1367,8 @@ package enum StraightLineRenderedActionCheck {
                 }
                 return (conditionFailure.map { "(\($0) \\/ \(failure))" } ?? failure, sites)
             case .and(let left, let right):
-                let first = try composedOutcome(left)
-                let second = try composedOutcome(right)
+                let first = try composedOutcome(left, sharing: scope)
+                let second = try composedOutcome(right, sharing: scope)
                 guard let rightFailure = second.failure else { return first }
                 let enabled = "(ENABLED (\(try renderer.action(left))))"
                 let reachedRight = "(\(enabled) /\\ \(rightFailure))"
@@ -1399,10 +1401,25 @@ package enum StraightLineRenderedActionCheck {
                 }
             }
             // shortcut: non-addition child rules remain premises until their output checks are independent.
-            return (try renderer.anyFailurePredicate(node), try renderer.evaluationFailures(node))
+            return (try renderer.anyFailurePredicate(node), try renderer.evaluationFailures(node, sharing: scope))
         }
         func verifyComposedPayloads(_ action: CompiledAction, parameters: [String]) throws -> String? {
-            let expected = try composedOutcome(action.body)
+            let prefix = "LOCAL __SwiftTLACandidateFails\(action.id.ordinal)_"
+            var declarations = failureDeclarations.filter { $0.hasPrefix(prefix) }.makeIterator()
+            let scope = CandidateFailureScope(bindings: action.bindings.map(\.binder)) { bindings, predicate in
+                guard let declaration = declarations.next() else { throw mismatch() }
+                let name = declaration.dropFirst("LOCAL ".count).prefix { $0 != "(" }
+                var seen: Set<String> = []
+                let formals = try bindings.map(renderer.binderName).filter { seen.insert($0).inserted }
+                let call = "\(name)(\(formals.joined(separator: ", ")))"
+                guard declaration == "LOCAL \(call) == \(predicate)",
+                      lines.filter({ $0.hasPrefix("LOCAL \(name)(") }) == [declaration] else {
+                    throw mismatch(expected: "LOCAL \(call) == \(predicate)", actual: declaration)
+                }
+                return call
+            }
+            let expected = try composedOutcome(action.body, sharing: scope)
+            guard declarations.next() == nil else { throw mismatch() }
             let suffix = parameters.isEmpty ? "" : "(\(parameters.joined(separator: ", ")))"
             func check(_ base: String, _ value: String) throws {
                 let candidates = failureDeclarations.filter { declaration in
@@ -1465,7 +1482,7 @@ package enum StraightLineRenderedActionCheck {
             let parameters = try action.bindings.map { try renderer.binderName($0.binder) }
             let checksComposition: Bool
             switch action.body {
-            case .define, .or: checksComposition = true
+            case .define, .or, .existsAction: checksComposition = true
             case .guard_(let condition): checksComposition = checkedExpression(condition) != nil
             case .assign(_, let value): checksComposition = checkedExpression(value) != nil
             case .ifElse(let condition, _, _): checksComposition = try checkableCondition(condition)
