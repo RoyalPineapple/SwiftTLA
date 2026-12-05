@@ -19,7 +19,7 @@ struct NativeSwiftEmitter {
     let model: MacroCompilation
     var program: CompiledProgram { model.program }
     let typeDeclarations: NativeTypeDeclarations
-    private(set) var functionPlans: [ResolvedFunctionID: NativeFunctionPlan] = [:]
+    var functionPlans: [ResolvedFunctionID: NativeFunctionPlan] { shared.plans }
     let stateMemberNames: [VariableID: String]
     let enabledActionIDs: Set<ActionID>
     let propertyCases: [PropertyID: String]
@@ -28,6 +28,7 @@ struct NativeSwiftEmitter {
     private var invariantReadBindings: [CompiledExpression: String]?
     private var successorBindings: [BinderID: (value: CompiledExpression, substitutions: [BinderID: String])] = [:]
     private var nativeBinderTypes: [BinderID: CompiledValueType] = [:]
+    var expressionFragments: NativeExpressionFragments?
     private var expressionOrdinals: [CompiledExpression: Int] = [:]
     private struct ComparedTypes: Hashable {
         let left: CompiledValueType
@@ -38,7 +39,9 @@ struct NativeSwiftEmitter {
     private final class SharedFunctions {
         var names: [String: String] = [:]
         var declarations: [String] = []
-        var operators: [ResolvedFunctionID: String] = [:]
+        var plans: [ResolvedFunctionID: NativeFunctionPlan] = [:]
+        var requestedOperators: Set<ResolvedFunctionID> = []
+        var pendingOperators: [ResolvedFunctionID] = []
         var inputs: [ResolvedFunctionID: OperatorInputs] = [:]
         var projections: [CompiledValueType: String] = [:]
         var usesDepth = false
@@ -125,7 +128,7 @@ struct NativeSwiftEmitter {
     private var closedChoices: [CompiledExpression: Int] = [:]
     private var closedChoiceDeclarations: [String] = []
     private var hasDepthScope = false
-    private var activeSharedOperators: Set<ResolvedFunctionID> = []
+    private var enclosingSharedOperator: ResolvedFunctionID?
     private var nextMembershipPredicate = 0
     var checkingContextName: String?
     var checkingLevelName: String?
@@ -171,7 +174,7 @@ struct NativeSwiftEmitter {
     private mutating func functionPlan(for id: ResolvedFunctionID) -> NativeFunctionPlan {
         if let plan = functionPlans[id] { return plan }
         let plan = NativeFunctionPlan(function: id, functions: program.functions)
-        functionPlans[id] = plan
+        shared.plans[id] = plan
         return plan
     }
 
@@ -662,44 +665,55 @@ struct NativeSwiftEmitter {
         _ id: ResolvedFunctionID, arguments: [String],
         state callerState: String, activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String {
-        let resolved = program[id]
-        let function = "_operator\(id.ordinal)"
-        var declarations: [String] = []
-        var nested: [BinderID: String] = [:]
-        for (parameter, type) in resolved.parameters {
-            declarations.append("_ _input\(parameter.ordinal): @escaping () throws -> \(try swiftType(type))")
-            nested[parameter] = "(try \(binder(parameter))())"
-        }
         let inputs = operatorInputs(id)
         // Resumed operands, successor bindings and checking observations belong to their lexical site.
         let specialized = inputs.contextDependent
             || !inputs.expressions.isDisjoint(with: expressionValues.keys)
             || (invariantReadBindings.map { !inputs.expressions.isDisjoint(with: $0.keys) } ?? false)
             || (callerState == "nextState." && !successorBindings.isEmpty)
-        let share = activeFunctions.contains(id) ? activeSharedOperators.contains(id) : !specialized
-        var callArguments = arguments
-        let functionName: String
+        let share = activeFunctions.contains(id) ? enclosingSharedOperator == id : !specialized
         if share {
-            functionName = "_nativeOperatorBody\(id.ordinal)"
+            if shared.requestedOperators.insert(id).inserted { shared.pendingOperators.append(id) }
+            var arguments = arguments + ["_nativeDepth"]
+            arguments += inputs.variables.sorted { $0.ordinal < $1.ordinal }.map { stateValue($0, prefix: callerState) }
+            if inputs.configuration { arguments.append("configuration") }
+            return "(try \(model.typeName)._nativeOperatorBody\(id.ordinal)(\(arguments.joined(separator: ", "))))"
+        }
+        let functionName = "_operator\(id.ordinal)"
+        let call = "try \(functionName)(\(arguments.joined(separator: ", ")))"
+        if activeFunctions.contains(id) { return "(\(call))" }
+        let resolved = program[id]
+        let declaration = try operatorDeclaration(id, name: functionName, state: callerState, activeFunctions: activeFunctions)
+        let code = """
+        (try { () throws -> \(try swiftType(resolved.resultType)) in
+            \(declaration)
+            return \(call)
+        }())
+        """
+        // Value literals are escaped onto one source line. Discard template
+        // indentation so SwiftSyntax can format the generated expression.
+        let unindented = code.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.drop(while: { $0 == " " || $0 == "\t" }) }
+            .joined(separator: "\n")
+        return ExprSyntax(stringLiteral: unindented).formatted().description
+    }
+
+    private mutating func operatorDeclaration(_ id: ResolvedFunctionID, name functionName: String,
+        state: String, activeFunctions: Set<ResolvedFunctionID>, sharedInputs: OperatorInputs? = nil) throws -> String {
+        let resolved = program[id]
+        var declarations: [String] = []
+        var nested: [BinderID: String] = [:]
+        for (parameter, type) in resolved.parameters {
+            declarations.append("_ _input\(parameter.ordinal): @escaping () throws -> \(try swiftType(type))")
+            nested[parameter] = "(try \(binder(parameter))())"
+        }
+        if let inputs = sharedInputs {
             declarations.append("_ _nativeDepth: _OperatorDepth")
-            callArguments.append("_nativeDepth")
             for variableID in inputs.variables.sorted(by: { $0.ordinal < $1.ordinal }) {
                 declarations.append("_ \(variable(variableID)): \(try swiftType(program.variableTypes[variableID]!))")
-                callArguments.append(stateValue(variableID, prefix: callerState))
             }
-            if inputs.configuration {
-                declarations.append("_ configuration: Configuration")
-                callArguments.append("configuration")
-            }
-        } else {
-            functionName = function
+            if inputs.configuration { declarations.append("_ configuration: Configuration") }
         }
-        let target = share ? "\(model.typeName).\(functionName)" : functionName
-        let call = "try \(target)(\(callArguments.joined(separator: ", ")))"
-        if activeFunctions.contains(id) || (share && shared.operators[id] != nil) { return "(\(call))" }
-        if share { activeSharedOperators.insert(id) }
-        defer { if share { activeSharedOperators.remove(id) } }
-        let state = share ? "" : callerState
         let domainGuard = try resolved.domainGuard.map {
             "guard \(try expression($0, state: state, substitutions: nested, activeFunctions: activeFunctions.union([id]))) else { throw NativeMachineEvaluationError.functionArgumentOutsideDomain }"
         } ?? ""
@@ -800,23 +814,7 @@ struct NativeSwiftEmitter {
             return \(result)
             """
         }
-        let declaration = "func \(functionName)(\(declarations.joined(separator: ", "))) throws -> \(try swiftType(resolved.resultType)) {\n\(body)\n}"
-        if share {
-            shared.operators[id] = "private static " + declaration
-            return "(\(call))"
-        }
-        let code = """
-        (try { () throws -> \(try swiftType(resolved.resultType)) in
-            \(declaration)
-            return \(call)
-        }())
-        """
-        // Value literals are escaped onto one source line. Discard template
-        // indentation so SwiftSyntax can format the generated expression.
-        let unindented = code.split(separator: "\n", omittingEmptySubsequences: false)
-            .map { $0.drop(while: { $0 == " " || $0 == "\t" }) }
-            .joined(separator: "\n")
-        return ExprSyntax(stringLiteral: unindented).formatted().description
+        return "func \(functionName)(\(declarations.joined(separator: ", "))) throws -> \(try swiftType(resolved.resultType)) {\n\(body)\n}"
     }
 
     private mutating func recursiveBody(
@@ -903,18 +901,48 @@ struct NativeSwiftEmitter {
             if let ordinal = closedChoices[id] { return "(try Self._closedChoice\(ordinal).get())" }
             let ordinal = closedChoices.count
             closedChoices[id] = ordinal
+            // A static initializer is a separate declaration from the operand being assembled.
+            let outerFragments = expressionFragments
+            expressionFragments = nil
+            defer { expressionFragments = outerFragments }
             let value = try expressionBody(id, state: "", substitutions: [:], activeFunctions: [])
             closedChoiceDeclarations.append("""
             private static let _closedChoice\(ordinal): Result<\(try swiftType(id.resultType)), any Error> = Result { \(value) }
             """)
             return "(try Self._closedChoice\(ordinal).get())"
         }
-        return try expressionBody(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        let source = try expressionBody(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        if let fragments = expressionFragments, !id.children.isEmpty || !activeFunctions.isEmpty {
+            return fragments.insert(NativeExpressionFragments.parse(source, fragments: fragments))
+        }
+        return source
     }
 
     func sharedHelperDeclarations() throws -> [DeclSyntax] {
+        // A shared call needs only its signature. Emit its body after the caller has unwound.
+        var operators: [(ResolvedFunctionID, DeclSyntax)] = []
+        var emitter = self
+        emitter.hasDepthScope = true
+        var index = 0
+        while index < shared.pendingOperators.count {
+            let id = shared.pendingOperators[index]
+            emitter.enclosingSharedOperator = id
+            let inputs = emitter.operatorInputs(id)
+            let fragments = NativeExpressionFragments()
+            emitter.expressionFragments = fragments
+            let declaration = try emitter.operatorDeclaration(id, name: "_nativeOperatorBody\(id.ordinal)", state: "",
+                activeFunctions: [], sharedInputs: inputs)
+            guard let skeleton = try nativeDeclarations("private static " + declaration).first else {
+                throw unsupported("missing shared operator declaration")
+            }
+            let function = fragments.rewrite(skeleton).cast(DeclSyntax.self)
+            guard !function.hasError else { throw unsupported("invalid shared operator declaration") }
+            operators.append((id, function))
+            index += 1
+        }
         let depth = shared.usesDepth ? ["private final class _OperatorDepth { var value = 0 }"] : []
-        return try (depth + closedChoiceDeclarations + shared.declarations + shared.operators.sorted { $0.key.ordinal < $1.key.ordinal }.map(\.value)).flatMap(nativeDeclarations)
+        return try (depth + emitter.closedChoiceDeclarations + shared.declarations).flatMap(nativeDeclarations)
+            + operators.sorted { $0.0.ordinal < $1.0.ordinal }.map(\.1)
     }
 
     private func isClosedChoice(_ root: CompiledExpression) -> Bool {

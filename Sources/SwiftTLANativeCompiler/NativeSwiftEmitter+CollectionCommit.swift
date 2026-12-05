@@ -82,7 +82,7 @@ extension NativeSwiftEmitter {
         var prefix: [String] = []
         var operands: [(name: String, type: String)] = []
         var values: [VariableID: String] = [:]
-        func stage(_ name: String, _ node: CompiledExpression, _ operand: (source: String, tokens: [String]),
+        func stage(_ name: String, _ node: CompiledExpression, _ operand: CompactOperand,
             path: String, keep: Bool = true) throws {
             let type = try swiftType(node.resultType)
             if keep { operands.append((name, type)) }
@@ -109,9 +109,9 @@ extension NativeSwiftEmitter {
                 switch step {
                 case .predicate(let predicate, let scope):
                     if predicate.booleanConstant != true {
-                        let (source, tokens) = try checkedCompactPredicate(predicate, scope: scope, check: check)
-                        expected.append(("\(step.operandPath).\(index)", ["guard"] + tokens + ["else", "{", "return", "nil", "}"]))
-                        prefix.append("guard \(source) else { return nil }")
+                        let operand = try checkedCompactPredicate(predicate, scope: scope, check: check)
+                        expected.append(("\(step.operandPath).\(index)", ["guard"] + operand.tokens + ["else", "{", "return", "nil", "}"]))
+                        prefix.append("guard \(operand.source) else { return nil }")
                     }
                 case .binding(let id, let rhs, let scope):
                     let name = binder(id)

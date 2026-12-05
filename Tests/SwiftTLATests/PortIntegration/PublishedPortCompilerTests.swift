@@ -1,6 +1,5 @@
 import Foundation
 import PortTestScope
-import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
 import Testing
@@ -26,12 +25,13 @@ struct PublishedPortCompilerTests {
         #expect(!tokens.contains { $0.hasPrefix("_actionPart") })
     }
 
-    @Test("KVsnap type checking handles nested collection operators on a test worker")
-    func kvsnapTypeChecking() throws {
-        let sourceURL = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift")
-        let source = Parser.parse(source: try String(contentsOf: sourceURL, encoding: .utf8))
-        let declaration = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        _ = try TLASpecVerifier.parseAndVerify(declaration, modules: UpstreamFormalModules.providers)
+    @Test("KVsnap emits its native machine on a test worker")
+    func kvsnapNativeMembers() throws {
+        let source = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift")
+        let compiled = try CompiledModel(contentsOf: source, declarationNamed: "KVsnapModel",
+            modules: UpstreamFormalModules.providers)
+        let members = try compiled.nativeMembers()
+        #expect(members.contains { $0.as(EnumDeclSyntax.self)?.name.text == "Action" })
     }
 
     @Test("HourClock preserves all twelve initial states and labeled transitions without control state")
