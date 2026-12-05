@@ -460,6 +460,18 @@ final class RecordShapeOperators {
     }
 }
 
+/// A diagnostic operator may refer to exactly the lexical bindings visible at its call.
+struct CandidateFailureScope {
+    var bindings: [BinderID]
+    let declare: ([BinderID], String) throws -> String
+
+    func binding(_ locals: [BinderID]) -> Self {
+        var scope = self
+        scope.bindings.append(contentsOf: locals)
+        return scope
+    }
+}
+
 struct CompiledTLARenderer {
     let moduleName: String
     let reservedNames: Set<String>
@@ -845,16 +857,20 @@ struct CompiledTLARenderer {
     }
 
     func evaluationFailures(_ action: CompiledActionExpr, retainingRHSBindings: Bool = false,
-                            retainingAllRHSBindings: Bool = false) throws -> [RenderedEvaluationFailure] {
+                            retainingAllRHSBindings: Bool = false, sharing scope: CandidateFailureScope? = nil) throws -> [RenderedEvaluationFailure] {
         switch action {
         case .assign(_, let value):
             return try expressionEvaluationFailures(value)
         case .existsAction(let binder, let domain, let body):
             let domainFailures = try expressionEvaluationFailures(domain)
-            let bodyFailures = try evaluationFailures(body)
+            let nested = scope?.binding([binder])
+            let bodyFailures = try evaluationFailures(body, sharing: nested)
             guard !bodyFailures.isEmpty else { return domainFailures }
             let defined = try evaluationDefined(domain)
-            let allFailures = try anyFailurePredicate(body)
+            var allFailures = try anyFailurePredicate(body)
+            if bodyFailures.count > 1, let nested, let predicate = allFailures {
+                allFailures = try nested.declare(nested.bindings, predicate)
+            }
             return try domainFailures + bodyFailures.map { failure in
                 let predicate = try firstFailingCandidate(binder, domain: domain, anyFailure: allFailures,
                     selected: failure.predicate, otherwise: "FALSE")
@@ -878,7 +894,8 @@ struct CompiledTLARenderer {
                 remaining = nestedBody
             }
             var failures = try evaluationFailures(remaining, retainingRHSBindings: retainingRHSBindings,
-                                                  retainingAllRHSBindings: retainingAllRHSBindings)
+                                                  retainingAllRHSBindings: retainingAllRHSBindings,
+                                                  sharing: scope?.binding(definitions.map { $0.0 }))
             for (binder, value, defined, originalFailures) in definitions.reversed() {
                 var valueFailures = originalFailures.map { failure in
                     if !retainingAllRHSBindings {
@@ -911,14 +928,14 @@ struct CompiledTLARenderer {
         case .ifElse(let condition, let yes, let no):
             let conditionFailures = try expressionEvaluationFailures(condition)
             guard let selection = try selectedCondition(condition) else { return conditionFailures }
-            let selected = try evaluationFailures(yes, retainingAllRHSBindings: retainingAllRHSBindings).map {
+            let selected = try evaluationFailures(yes, retainingAllRHSBindings: retainingAllRHSBindings, sharing: scope).map {
                 let failure = "(IF \(selection.predicate) THEN \($0.predicate) ELSE FALSE)"
                 return RenderedEvaluationFailure(predicate: selection.defined.map { "(IF \($0) THEN \(failure) ELSE FALSE)" } ?? failure,
                     operands: $0.operands, kind: $0.kind,
                     rhsBindingsBefore: retainingAllRHSBindings ? $0.rhsBindingsBefore : nil,
                     observedBinding: retainingAllRHSBindings ? $0.observedBinding : nil)
             }
-            let unselected = try evaluationFailures(no, retainingAllRHSBindings: retainingAllRHSBindings).map {
+            let unselected = try evaluationFailures(no, retainingAllRHSBindings: retainingAllRHSBindings, sharing: scope).map {
                 let failure = "(IF \(selection.predicate) THEN FALSE ELSE \($0.predicate))"
                 return RenderedEvaluationFailure(predicate: selection.defined.map { "(IF \($0) THEN \(failure) ELSE FALSE)" } ?? failure,
                     operands: $0.operands, kind: $0.kind,
@@ -932,7 +949,7 @@ struct CompiledTLARenderer {
                 return conditionFailures
             }
             return try conditionFailures + evaluationFailures(body, retainingRHSBindings: retainingRHSBindings,
-                retainingAllRHSBindings: retainingAllRHSBindings).map {
+                retainingAllRHSBindings: retainingAllRHSBindings, sharing: scope).map {
                 let predicate = retainingAllRHSBindings
                     ? "(IF \(selection.predicate) THEN \($0.predicate) ELSE FALSE)"
                     : "((\(selection.predicate)) = TRUE /\\ \($0.predicate))"
@@ -941,8 +958,8 @@ struct CompiledTLARenderer {
                     observedBinding: $0.observedBinding)
             }
         case .and(let lhs, let rhs):
-            let leftFailures = try evaluationFailures(lhs, retainingRHSBindings: retainingRHSBindings)
-            let rightFailures = try evaluationFailures(rhs, retainingRHSBindings: retainingRHSBindings)
+            let leftFailures = try evaluationFailures(lhs, retainingRHSBindings: retainingRHSBindings, sharing: scope)
+            let rightFailures = try evaluationFailures(rhs, retainingRHSBindings: retainingRHSBindings, sharing: scope)
             guard !rightFailures.isEmpty else { return leftFailures }
             let reachedRight = "(ENABLED (\(try self.action(lhs))))"
             return leftFailures + rightFailures.map {
@@ -951,12 +968,12 @@ struct CompiledTLARenderer {
             }
         case .or(let lhs, let rhs):
             if retainingAllRHSBindings {
-                return try evaluationFailures(lhs, retainingAllRHSBindings: true)
-                    + evaluationFailures(rhs, retainingAllRHSBindings: true)
+                return try evaluationFailures(lhs, retainingAllRHSBindings: true, sharing: scope)
+                    + evaluationFailures(rhs, retainingAllRHSBindings: true, sharing: scope)
             }
-            let left = try evaluationFailures(lhs)
+            let left = try evaluationFailures(lhs, sharing: scope)
             let earlier = try anyFailurePredicate(lhs)
-            let right = try evaluationFailures(rhs).map { failure in
+            let right = try evaluationFailures(rhs, sharing: scope).map { failure in
                 RenderedEvaluationFailure(predicate: earlier.map { "(IF \($0) THEN FALSE ELSE \(failure.predicate))" }
                     ?? failure.predicate, operands: failure.operands, kind: failure.kind)
             }
