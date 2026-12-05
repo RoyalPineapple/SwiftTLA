@@ -1482,12 +1482,9 @@ package enum StraightLineRenderedActionCheck {
             let parameters = try action.bindings.map { try renderer.binderName($0.binder) }
             let checksComposition: Bool
             switch action.body {
-            case .define, .or, .existsAction: checksComposition = true
+            case .define, .or, .and, .ifElse, .existsAction: checksComposition = true
             case .guard_(let condition): checksComposition = checkedExpression(condition) != nil
             case .assign(_, let value): checksComposition = checkedExpression(value) != nil
-            case .ifElse(let condition, _, _): checksComposition = try checkableCondition(condition)
-            case .and(.guard_(let condition), _): checksComposition = try checkableCondition(condition)
-            case .and: checksComposition = true
             default: checksComposition = false
             }
             let checkedComposition = checksComposition
