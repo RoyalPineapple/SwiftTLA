@@ -3330,7 +3330,7 @@ private extension CompiledModuleMetadata {
             for call in renderedAction.calls where call.arguments.isEmpty == false {
                 lines.append("\(call.renderedName) == \(formalActionCall(named: emittedName, arguments: call.arguments))")
             }
-            let aggregate = try renderer.anyFailurePredicate(behavior.actions[index].body)
+            let aggregate = try renderer.anyFailurePredicate(behavior.actions[index].body, sharing: scope)
             guard aggregate != nil || evaluationFailureDeclarations.count == detailedFailureStart else {
                 throw CompiledValueType.diagnostic("rendering.anyEvaluationFailure",
                     "an action failure has no aggregate predicate")

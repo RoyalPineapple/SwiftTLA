@@ -28,8 +28,12 @@ struct GlowingProductCorpusFailureTests {
         let lastArgument = try #require(call.lastIndex(where: { $0 == "(" || $0 == " " }))
         let wrongCall = String(call[...lastArgument]) + "0)"
         let site = try #require(declarations.first { $0.hasPrefix("__SwiftTLAOverflowFailure") && $0.contains(call) })
+        let aggregate = try #require(declarations.first { $0.hasPrefix("__SwiftTLAAnyEvaluationFailure") && $0.contains(call) })
+        let body = String(definition.dropFirst((header + " == ").count))
+        #expect(output.renderedModuleSource.components(separatedBy: body).count == 2)
         for (original, changed) in [(definition, header + " == FALSE"),
-                                    (site, site.replacingOccurrences(of: call, with: wrongCall))] {
+                                    (site, site.replacingOccurrences(of: call, with: wrongCall)),
+                                    (aggregate, aggregate.replacingOccurrences(of: call, with: wrongCall))] {
             try #require(original != changed)
             let module = output.renderedModuleSource.replacingOccurrences(of: original, with: changed)
             try #require(module != output.renderedModuleSource)

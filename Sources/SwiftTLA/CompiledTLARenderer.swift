@@ -463,7 +463,31 @@ final class RecordShapeOperators {
 /// A diagnostic operator may refer to exactly the lexical bindings visible at its call.
 struct CandidateFailureScope {
     var bindings: [BinderID]
-    let declare: ([BinderID], String) throws -> String
+    private struct GuardKey: Hashable {
+        let bindings: [BinderID]
+        let predicate: [UInt8]
+    }
+
+    private let resolve: ([BinderID], String, Bool) throws -> String
+
+    init(bindings: [BinderID], declare: @escaping ([BinderID], String) throws -> String) {
+        self.bindings = bindings
+        // Nested lexical scopes share only definitions already emitted for this action.
+        var calls: [GuardKey: String] = [:]
+        self.resolve = { bindings, predicate, repeated in
+            guard predicate.utf8.count >= 1_024 else { return predicate }
+            let key = GuardKey(bindings: bindings, predicate: Array(predicate.utf8))
+            if let call = calls[key] { return call }
+            guard repeated else { return predicate }
+            let call = try declare(bindings, predicate)
+            calls[key] = call
+            return call
+        }
+    }
+
+    func reference(_ predicate: String, repeated: Bool = false) throws -> String {
+        try resolve(bindings, predicate, repeated)
+    }
 
     func binding(_ locals: [BinderID]) -> Self {
         var scope = self
@@ -867,10 +891,8 @@ struct CompiledTLARenderer {
             let bodyFailures = try evaluationFailures(body, sharing: nested)
             guard !bodyFailures.isEmpty else { return domainFailures }
             let defined = try evaluationDefined(domain)
-            var allFailures = try anyFailurePredicate(body)
-            // Keep short selection formulas readable at the call site.
-            if bodyFailures.count > 1, let nested, let predicate = allFailures, predicate.utf8.count >= 1_024 {
-                allFailures = try nested.declare(nested.bindings, predicate)
+            let allFailures = try anyFailurePredicate(body, sharing: nested).map {
+                try nested?.reference($0, repeated: bodyFailures.count > 1) ?? $0
             }
             return try domainFailures + bodyFailures.map { failure in
                 let predicate = try firstFailingCandidate(binder, domain: domain, anyFailure: allFailures,
@@ -973,7 +995,7 @@ struct CompiledTLARenderer {
                     + evaluationFailures(rhs, retainingAllRHSBindings: true, sharing: scope)
             }
             let left = try evaluationFailures(lhs, sharing: scope)
-            let earlier = try anyFailurePredicate(lhs)
+            let earlier = try anyFailurePredicate(lhs, sharing: scope)
             let right = try evaluationFailures(rhs, sharing: scope).map { failure in
                 RenderedEvaluationFailure(predicate: earlier.map { "(IF \($0) THEN FALSE ELSE \(failure.predicate))" }
                     ?? failure.predicate, operands: failure.operands, kind: failure.kind)
@@ -983,13 +1005,15 @@ struct CompiledTLARenderer {
         }
     }
 
-    func anyFailurePredicate(_ action: CompiledActionExpr) throws -> String? {
+    func anyFailurePredicate(_ action: CompiledActionExpr, sharing scope: CandidateFailureScope? = nil) throws -> String? {
         switch action {
         case .assign(_, let value):
             return try expressionAnyFailure(value)
         case .existsAction(let binder, let domain, let body):
             let domainFailure = try expressionAnyFailure(domain)
-            guard let bodyFailure = try anyFailurePredicate(body) else { return domainFailure }
+            let nested = scope?.binding([binder])
+            guard let predicate = try anyFailurePredicate(body, sharing: nested) else { return domainFailure }
+            let bodyFailure = try nested?.reference(predicate) ?? predicate
             let quantified = "(\\E \(try binderName(binder)) \\in \(try state(domain)): \(bodyFailure))"
             let guarded = try evaluationDefined(domain).map { "(IF \($0) THEN \(quantified) ELSE FALSE)" }
                 ?? quantified
@@ -1001,7 +1025,7 @@ struct CompiledTLARenderer {
                 definitions.append((binder, value, try expressionAnyFailure(value)))
                 remaining = body
             }
-            var failure = try anyFailurePredicate(remaining)
+            var failure = try anyFailurePredicate(remaining, sharing: scope?.binding(definitions.map(\.binder)))
             for (binder, value, valueFailure) in definitions.reversed() {
                 guard let bodyFailure = failure else {
                     failure = valueFailure
@@ -1022,8 +1046,8 @@ struct CompiledTLARenderer {
         case .ifElse(let condition, let yes, let no):
             let conditionFailure = try expressionAnyFailure(condition)
             guard let selection = try selectedCondition(condition) else { return conditionFailure }
-            let yesFailure = try anyFailurePredicate(yes)
-            let noFailure = try anyFailurePredicate(no)
+            let yesFailure = try anyFailurePredicate(yes, sharing: scope)
+            let noFailure = try anyFailurePredicate(no, sharing: scope)
             guard yesFailure != nil || noFailure != nil else { return conditionFailure }
             let branch = "(IF \(selection.predicate) THEN \(yesFailure ?? "FALSE") ELSE \(noFailure ?? "FALSE"))"
             let guarded = selection.defined.map { "(IF \($0) THEN \(branch) ELSE FALSE)" } ?? branch
@@ -1031,18 +1055,18 @@ struct CompiledTLARenderer {
         case .and(.guard_(let condition), let body):
             let conditionFailure = try expressionAnyFailure(condition)
             guard let selection = try selectedCondition(condition),
-                  let bodyFailure = try anyFailurePredicate(body) else { return conditionFailure }
+                  let bodyFailure = try anyFailurePredicate(body, sharing: scope) else { return conditionFailure }
             let selected = "(IF \(selection.predicate) THEN \(bodyFailure) ELSE FALSE)"
             let guarded = selection.defined.map { "(IF \($0) THEN \(selected) ELSE FALSE)" } ?? selected
             return disjunction(conditionFailure, guarded)
         case .and(let lhs, let rhs):
-            let leftFailure = try anyFailurePredicate(lhs)
-            guard let rightFailure = try anyFailurePredicate(rhs) else { return leftFailure }
+            let leftFailure = try anyFailurePredicate(lhs, sharing: scope)
+            guard let rightFailure = try anyFailurePredicate(rhs, sharing: scope) else { return leftFailure }
             let reachedRight = "(ENABLED (\(try self.action(lhs))))"
             return disjunction(leftFailure, "(\(reachedRight) /\\ \(rightFailure))")
         case .or(let lhs, let rhs):
-            let first = try anyFailurePredicate(lhs)
-            let second = try anyFailurePredicate(rhs)
+            let first = try anyFailurePredicate(lhs, sharing: scope)
+            let second = try anyFailurePredicate(rhs, sharing: scope)
             switch (first, second) {
             case (nil, nil): return nil
             case (let first?, nil): return first

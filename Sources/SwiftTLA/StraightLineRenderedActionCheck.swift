@@ -1401,7 +1401,8 @@ package enum StraightLineRenderedActionCheck {
                 }
             }
             // shortcut: non-addition child rules remain premises until their output checks are independent.
-            return (try renderer.anyFailurePredicate(node), try renderer.evaluationFailures(node, sharing: scope))
+            let sites = try renderer.evaluationFailures(node, sharing: scope)
+            return (try renderer.anyFailurePredicate(node, sharing: scope), sites)
         }
         func verifyComposedPayloads(_ action: CompiledAction, parameters: [String]) throws -> String? {
             let prefix = "LOCAL __SwiftTLACandidateFails\(action.id.ordinal)_"
