@@ -111,6 +111,9 @@ extension NativeSwiftEmitter {
     }
 
     mutating func refinementDeclarations(nested: Bool) throws -> [DeclSyntax] {
+        let fragments = NativeExpressionFragments()
+        expressionFragments = fragments
+        defer { expressionFragments = nil }
         var declarations: [DeclSyntax] = []
         var checks: [String] = []
         let unsupported = program.refinements.filter { !supportsNativeRefinement($0) }.map { refinement in
@@ -127,7 +130,7 @@ extension NativeSwiftEmitter {
                 }.joined(separator: ", ")
                 let configuration = "try \(name).Configuration(\(configurationArguments))"
                 let hasConfiguration = !refinement.abstract.layout.parameters.isEmpty
-                declarations += try nativeDeclarations("""
+                declarations += try fragments.declarations("""
                 @_documentation(visibility: internal)
                 public struct \(name): StateMachine {
                     \(members)
@@ -145,7 +148,7 @@ extension NativeSwiftEmitter {
                 let arguments = abstractModel.api.variables.enumerated().map {
                     "\($0.element.argumentLabel): value\($0.offset)"
                 }.joined(separator: ", ")
-                declarations += try nativeDeclarations("""
+                declarations += try fragments.declarations("""
                 private func _mapRefinement\(index)(_ state: Snapshot) throws -> \(name) {
                     \(values.joined(separator: "\n"))
                     return \(name)._mapped(.init(\(arguments))\(hasConfiguration ? ", configuration: \(configuration)" : ""))
@@ -165,7 +168,7 @@ extension NativeSwiftEmitter {
                 }.joined(separator: ", ")
                 let property = propertyCases[refinement.id]!
                 let mapping = "_mapRefinement\(program.refinements.count + index)"
-                declarations += try nativeDeclarations("""
+                declarations += try fragments.declarations("""
                 private func \(mapping)(_ state: Snapshot, configuration abstractConfiguration: \(target).Configuration) throws -> \(target) {
                     let abstractState = \(target).RefinementState(\(state))
                     return \(parameters.isEmpty ? "try " : "")\(target)._machineForRefinement(abstractState, configuration: abstractConfiguration)
@@ -187,7 +190,7 @@ extension NativeSwiftEmitter {
             ? unsupported.joined(separator: "\n") + "\nreturn [:]"
             : "var failures: [Property: RefinementFailure<Snapshot, Action>] = [:]\n"
                 + (checks + unsupported).joined(separator: "\n") + "\nreturn failures"
-        declarations += try nativeDeclarations("""
+        declarations += try fragments.declarations("""
         public static var refinementProperties: [Property] {
             [\((program.refinements.map(\.id) + program.generatedRefinements.map(\.id)).map {
                 ".\(propertyCases[$0]!)"

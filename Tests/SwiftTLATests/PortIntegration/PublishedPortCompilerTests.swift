@@ -25,10 +25,17 @@ struct PublishedPortCompilerTests {
         #expect(!tokens.contains { $0.hasPrefix("_actionPart") })
     }
 
-    @Test("KVsnap emits its native machine on a test worker")
-    func kvsnapNativeMembers() throws {
-        let source = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift")
-        let compiled = try CompiledModel(contentsOf: source, declarationNamed: "KVsnapModel",
+    @Test("Published ports emit native members on a test worker", arguments: [
+        ("KeyValueStore/KVsnap.swift", "KVsnapModel"),
+        ("LearnProofs/FindHighest.swift", "FindHighestModel"),
+        ("dag-consensus/SailfishConsensus.swift", "SailfishConsensus"),
+        ("Paxos/TuringPaxos.swift", "TuringPaxosModel"),
+        ("allocator/SchedulingAllocator.swift", "SchedulingAllocatorModel"),
+        ("braf/RandomAccessFile.swift", "RandomAccessFileModel"),
+    ])
+    func portNativeMembers(_ path: String, _ declaration: String) throws {
+        let source = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/\(path)")
+        let compiled = try CompiledModel(contentsOf: source, declarationNamed: declaration,
             modules: UpstreamFormalModules.providers)
         let members = try compiled.nativeMembers()
         #expect(members.contains { $0.as(EnumDeclSyntax.self)?.name.text == "Action" })

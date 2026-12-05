@@ -13,6 +13,9 @@ extension NativeSwiftEmitter {
         }
         var declarations = try configurationDeclarations(includeStoredConfiguration: false)
         declarations += try valueTypeDeclarations()
+        let fragments = NativeExpressionFragments()
+        expressionFragments = fragments
+        defer { expressionFragments = nil }
         let configured = !program.layout.parameters.isEmpty
         let parameterArgument = configured ? "configuration: Configuration" : ""
         let parameterCall = configured ? "configuration: configuration" : ""
@@ -28,7 +31,7 @@ extension NativeSwiftEmitter {
             if candidate.operation == .printT || candidate.operation == .printReturning { recordsOutput = true; break }
             pending.append(contentsOf: candidate.children)
         }
-        declarations += try nativeDeclarations("""
+        declarations += try fragments.declarations("""
         public static func evaluateAssumptions(\(parameterArgument)) throws -> AssumptionEvaluation {
             \(recordsOutput ? "var" : "let") _evaluatedValues: [SwiftTLA.AssumptionPrint<SwiftTLA.TLAValue>] = []
             let satisfied = \(assumptionExpression)
@@ -50,7 +53,7 @@ extension NativeSwiftEmitter {
             }.joined(separator: ", ")
             return "ValidationScenario(name: \(String(reflecting: scenario.name)), displayName: \(String(reflecting: scenario.displayLabel ?? scenario.name))\(configured ? ", configuration: try Configuration(\(bindings))" : ""))"
         }
-        declarations += try nativeDeclarations("""
+        declarations += try fragments.declarations("""
         public struct ValidationScenario: AssumptionValidationScenario {
             public let name: \(nativeStringType)
             public let displayName: \(nativeStringType)

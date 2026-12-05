@@ -474,6 +474,9 @@ struct NativeSwiftEmitter {
         func emit(_ value: CompiledExpression) throws -> String {
             try self.expression(value, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         }
+        func fragment(_ source: String) -> String {
+            expressionFragments?.insert(source) ?? source
+        }
         func retained(_ value: CompiledExpression) throws -> String {
             if let members = try nominalSetElements(value, state: state, substitutions: substitutions,
                 activeFunctions: activeFunctions) { return members }
@@ -485,7 +488,7 @@ struct NativeSwiftEmitter {
         switch node.operation {
         case .ifThenElse:
             // Either selected branch already returns distinct members in modeled order.
-            return "(\(try emit(node.children[0])) ? \(try retained(node.children[1])) : \(try retained(node.children[2])))"
+            return try fragment("(\(emit(node.children[0])) ? \(retained(node.children[1])) : \(retained(node.children[2])))")
         case .setLiteral:
             members = "[\(try node.children.map { try emit($0) }.joined(separator: ", "))]"
         case .value(.set(let values)):
@@ -523,22 +526,23 @@ struct NativeSwiftEmitter {
             order = "_recordOrder"
         default: order = nil
         }
+        let elements = fragment(members)
         let result: String
         // These fields have the same equivalence under structural ordering and modeled hashing.
         if let fields = element.recordFields, fields.allSatisfy({ [.int, .bool, .string].contains($0.type) }),
            let identity = typeDeclarations.identityElements.firstIndex(of: element) {
-            result = "[\(try swiftType(element))](SwiftTLA._NativeSet<_SetIdentity\(identity)>(\(members)))"
+            result = "[\(try swiftType(element))](SwiftTLA._NativeSet<_SetIdentity\(identity)>(\(elements)))"
         } else {
             let comparator = try order ?? crossOrdering(element, element)
-            result = "SwiftTLA._NativeMachineOperations.distinctMembers(\(members), orderedBy: \(comparator))"
+            result = "SwiftTLA._NativeMachineOperations.distinctMembers(\(elements), orderedBy: \(comparator))"
         }
-        guard !prelude.isEmpty else { return result }
-        return """
-        (try { () throws -> [\(try swiftType(element))] in
+        guard !prelude.isEmpty else { return fragment(result) }
+        return try fragment("""
+        (try { () throws -> [\(swiftType(element))] in
             \(prelude)
-            return \(result)
+            return \(fragment(result))
         }())
-        """
+        """)
     }
 
     func enumRankCases(_ name: String) throws -> String {
@@ -912,8 +916,8 @@ struct NativeSwiftEmitter {
             return "(try Self._closedChoice\(ordinal).get())"
         }
         let source = try expressionBody(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        if let fragments = expressionFragments, !id.children.isEmpty || !activeFunctions.isEmpty {
-            return fragments.insert(NativeExpressionFragments.parse(source, fragments: fragments))
+        if let fragments = expressionFragments {
+            return fragments.insert(source)
         }
         return source
     }
@@ -935,7 +939,7 @@ struct NativeSwiftEmitter {
             guard let skeleton = try nativeDeclarations("private static " + declaration).first else {
                 throw unsupported("missing shared operator declaration")
             }
-            let function = fragments.rewrite(skeleton).cast(DeclSyntax.self)
+            let function = fragments.assemble(skeleton)
             guard !function.hasError else { throw unsupported("invalid shared operator declaration") }
             operators.append((id, function))
             index += 1
@@ -1000,16 +1004,24 @@ struct NativeSwiftEmitter {
         case .tupleAccess(let index):
             return try tupleAccessExpression(id.children[0], index: index, state: state,
                 substitutions: substitutions, activeFunctions: activeFunctions)
+        case .forAll(let binding), .exists(let binding):
+            let all = if case .forAll = id.operation { true } else { false }
+            return try quantifier(id, binding: binding, all: all, state: state,
+                substitutions: substitutions, activeFunctions: activeFunctions)
         case .setLiteral, .subset, .union,
              .intersection, .setDifference, .cardinality, .integerRange, .setFilter,
-             .setMap, .forAll, .exists, .choose, .sequenceFromSet, .sequenceFromFunction,
+             .setMap, .choose, .sequenceFromSet, .sequenceFromFunction,
              .powerSet, .sequenceSet, .unionAll, .functionSet, .randomSubset, .randomElement, .setSum:
             return try collectionExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .foldFunction, .sequenceSelect, .tupleDynamicAccess, .tupleRemoving, .tuplePrefix,
              .tupleLength, .tupleHead, .tupleTail, .tupleConcatenate:
             return try sequenceExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        case .domain, .functionLiteral, .functionApply:
-            return try functionExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        case .domain:
+            return try domainExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        case .functionLiteral(let binding):
+            return try functionLiteralExpression(id, binding: binding, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        case .functionApply:
+            return try functionApplicationExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .except, .recordLiteral, .recordAccess:
             return try aggregateExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .caseExpr, .letValue, .call:
@@ -1470,6 +1482,51 @@ struct NativeSwiftEmitter {
         return "(try { () throws -> \(try swiftType(root.resultType)) in\n\(statements.joined(separator: "\n"))\nreturn \(result)\n}())"
     }
 
+    private mutating func quantifier(_ node: CompiledExpression, binding: BinderID, all: Bool,
+        state: String, substitutions: [BinderID: String], activeFunctions: Set<ResolvedFunctionID>) throws -> String {
+        guard case .set(let element) = node.children[0].resultType else { throw unsupported("quantifier domain") }
+        let method = all ? "allSatisfy" : "contains"
+        let previousType = nativeBinderTypes.updateValue(element, forKey: binding)
+        defer { nativeBinderTypes[binding] = previousType }
+        let domainNode = node.children[0]
+        if !all, case .setLiteral = domainNode.operation, domainNode.children.count == 1,
+           let argument = domainNode.children.first, argument.resultType == element, expressionValues.isEmpty {
+            let value = try self.expression(argument, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            return "(try { (\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(try self.expression(node.children[1], state: state, substitutions: substitutions, activeFunctions: activeFunctions)) }(\(value)))"
+        }
+        let comparison = node.children[1]
+        if !all, case .equal = comparison.operation,
+           case .boundValue(let sought) = comparison.children[1].computation.operation, sought != binding,
+           let array = indexedArray(domainNode, index: binding, lookup: comparison.children[0].computation) {
+            let receiver = try self.expression(array, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            // Reuse the compiled equality, including nominal projections and formal string identity.
+            let lookup = comparison.children[0].computation
+            expressionValues[lookup] = "_arrayElement"
+            defer { expressionValues.removeValue(forKey: lookup) }
+            return "(try (\(receiver)).contains(where: { (_arrayElement: \(try swiftType(lookup.resultType))) throws -> \(nativeBoolType) in \(try self.expression(node.children[1], state: state, substitutions: substitutions, activeFunctions: activeFunctions)) }))"
+        }
+        if case .integerRange = domainNode.operation {
+            let range = domainNode
+            let lower = try self.expression(range.children[0], state: state,
+                substitutions: substitutions, activeFunctions: activeFunctions)
+            let upper = try self.expression(range.children[1], state: state,
+                substitutions: substitutions, activeFunctions: activeFunctions)
+            let predicate = try quantifiedPredicate(node.children[1], binding: binding, state: state,
+                substitutions: substitutions, activeFunctions: activeFunctions)
+            return """
+            (try { () throws -> \(nativeBoolType) in
+                guard let bounds = try SwiftTLA._NativeMachineOperations.integerRangeBounds(\(lower), \(upper)) else { return \(all) }
+                return try bounds.\(method) { (\(binder(binding)): \(nativeIntType)) throws -> \(nativeBoolType) in \(predicate) }
+            }())
+            """
+        }
+        let domain = try nominalSetElements(domainNode, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            ?? expression(domainNode, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        let predicate = try quantifiedPredicate(node.children[1], binding: binding, state: state,
+                substitutions: substitutions, activeFunctions: activeFunctions)
+        return "(try \(domain).sorted(by: \(try ordering(element))).\(method) { (\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(predicate) })"
+    }
+
     private mutating func collectionExpression(
         _ id: CompiledExpression, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
@@ -1483,48 +1540,6 @@ struct NativeSwiftEmitter {
         func members(_ index: Int) throws -> String {
             try nominalSetElements(node.children[index], state: state,
                 substitutions: substitutions, activeFunctions: activeFunctions) ?? emit(index)
-        }
-        func quantifier(_ binding: BinderID, all: Bool) throws -> String {
-            guard case .set(let element) = childType(0) else { throw unsupported("quantifier domain") }
-            let method = all ? "allSatisfy" : "contains"
-            let previousType = nativeBinderTypes.updateValue(element, forKey: binding)
-            defer { nativeBinderTypes[binding] = previousType }
-            let domainNode = node.children[0]
-            if !all, case .setLiteral = domainNode.operation, domainNode.children.count == 1,
-               let argument = domainNode.children.first, argument.resultType == element, expressionValues.isEmpty {
-                let value = try self.expression(argument, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-                return "(try { (\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(try emit(1)) }(\(value)))"
-            }
-            let comparison = node.children[1]
-            if !all, case .equal = comparison.operation,
-               case .boundValue(let sought) = comparison.children[1].computation.operation, sought != binding,
-               let array = indexedArray(domainNode, index: binding, lookup: comparison.children[0].computation) {
-                let receiver = try self.expression(array, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-                // Reuse the compiled equality, including nominal projections and formal string identity.
-                let lookup = comparison.children[0].computation
-                expressionValues[lookup] = "_arrayElement"
-                defer { expressionValues.removeValue(forKey: lookup) }
-                return "(try (\(receiver)).contains(where: { (_arrayElement: \(try swiftType(lookup.resultType))) throws -> \(nativeBoolType) in \(try emit(1)) }))"
-            }
-            if case .integerRange = domainNode.operation {
-                let range = domainNode
-                let lower = try self.expression(range.children[0], state: state,
-                    substitutions: substitutions, activeFunctions: activeFunctions)
-                let upper = try self.expression(range.children[1], state: state,
-                    substitutions: substitutions, activeFunctions: activeFunctions)
-                let predicate = try quantifiedPredicate(node.children[1], binding: binding, state: state,
-                    substitutions: substitutions, activeFunctions: activeFunctions)
-                return """
-                (try { () throws -> \(nativeBoolType) in
-                    guard let bounds = try SwiftTLA._NativeMachineOperations.integerRangeBounds(\(lower), \(upper)) else { return \(all) }
-                    return try bounds.\(method) { (\(binder(binding)): \(nativeIntType)) throws -> \(nativeBoolType) in \(predicate) }
-                }())
-                """
-            }
-            let domain = try members(0)
-            let predicate = try quantifiedPredicate(node.children[1], binding: binding, state: state,
-                    substitutions: substitutions, activeFunctions: activeFunctions)
-            return "(try \(domain).sorted(by: \(try ordering(element))).\(method) { (\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(predicate) })"
         }
         switch expression {
         case .setLiteral:
@@ -1551,8 +1566,6 @@ struct NativeSwiftEmitter {
             guard case .set(let element) = node.resultType else { throw unsupported("set map") }
             guard case .set(let input) = childType(1) else { throw unsupported("set map domain") }
             return "\(try swiftType(node.resultType))(try \(try members(1)).sorted(by: \(try ordering(input))).map { (\(binder(binding)): \(try swiftType(input))) throws -> \(try swiftType(element)) in \(try emit(0)) })"
-        case .forAll(let binding): return try quantifier(binding, all: true)
-        case .exists(let binding): return try quantifier(binding, all: false)
         case .choose(let binding):
             let element = node.resultType
             let order = try ordering(element)
@@ -1907,99 +1920,102 @@ struct NativeSwiftEmitter {
         }
     }
 
-    private mutating func functionExpression(
-        _ id: CompiledExpression, state: String, substitutions: [BinderID: String],
-        activeFunctions: Set<ResolvedFunctionID>
-    ) throws -> String {
-        let node = id
-        let expression = node.operation
-        func childType(_ index: Int) -> CompiledValueType { node.children[index].resultType }
+    private mutating func domainExpression(_ node: CompiledExpression, state: String,
+        substitutions: [BinderID: String], activeFunctions: Set<ResolvedFunctionID>) throws -> String {
         func emit(_ index: Int) throws -> String {
-            try self.expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            try expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         }
-        switch expression {
-        case .domain:
-            switch childType(0) {
-            case .dictionary: return "\(try swiftType(node.resultType))(\(try emit(0)).keys)"
-            case .array: return "SwiftTLA._NativeMachineOperations.sequenceDomain(\(try emit(0)))"
-            case .tuple(let values):
-                let domain = values.isEmpty ? "Set<\(nativeIntType)>()" : "Set(1...\(values.count))"
-                return "(try { () throws -> Set<\(nativeIntType)> in _ = \(try emit(0)); return \(domain) }())"
-            case .record(let fields), .nominalRecord(_, let fields):
-                let resultType = try swiftType(node.resultType)
-                let domain = "\(resultType)([\(try fields.map { try literal(.string($0.name), as: .string) }.joined(separator: ", "))])"
-                return "(try { () throws -> \(resultType) in _ = \(try emit(0)); return \(domain) }())"
-            case .oneOf, .union:
-                let resultType = try swiftType(node.resultType)
-                let cases = try recordDomainCases(childType(0), pattern: { $0 }) { fields in
-                    let keys = try fields.map { try literal(.string($0.name), as: .string) }
-                    return "\(resultType)([\(keys.joined(separator: ", "))])"
-                }
-                let signature = "(_ value: \(try swiftType(childType(0)))) -> \(resultType) { switch value {\n\(cases.joined(separator: "\n"))\n} }"
-                let domain = sharedFunction("_nativeRecordKeys", signature: signature)
-                return "\(domain)(\(try emit(0)))"
-            default: throw unsupported("DOMAIN")
+        switch node.children[0].resultType {
+        case .dictionary: return "\(try swiftType(node.resultType))(\(try emit(0)).keys)"
+        case .array: return "SwiftTLA._NativeMachineOperations.sequenceDomain(\(try emit(0)))"
+        case .tuple(let values):
+            let domain = values.isEmpty ? "Set<\(nativeIntType)>()" : "Set(1...\(values.count))"
+            return "(try { () throws -> Set<\(nativeIntType)> in _ = \(try emit(0)); return \(domain) }())"
+        case .record(let fields), .nominalRecord(_, let fields):
+            let resultType = try swiftType(node.resultType)
+            let domain = "\(resultType)([\(try fields.map { try literal(.string($0.name), as: .string) }.joined(separator: ", "))])"
+            return "(try { () throws -> \(resultType) in _ = \(try emit(0)); return \(domain) }())"
+        case .oneOf, .union:
+            let resultType = try swiftType(node.resultType)
+            let cases = try recordDomainCases(node.children[0].resultType, pattern: { $0 }) { fields in
+                let keys = try fields.map { try literal(.string($0.name), as: .string) }
+                return "\(resultType)([\(keys.joined(separator: ", "))])"
             }
-        case .functionLiteral(let binding):
-            guard case .dictionary(let input, let result) = node.resultType else { throw unsupported("function literal") }
-            let domain = node.children[0]
-            if domain.operation == .setLiteral, expressionValues[domain] == nil,
-               domain.children.count == 1, let key = domain.children.first, key.resultType == input {
-                let keyCode = try self.expression(key, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-                let name = binder(binding)
-                return """
-                (try { () throws -> \(try swiftType(node.resultType)) in
-                    let \(name): \(try swiftType(input)) = \(keyCode)
-                    return [\(name): \(try emit(1))]
-                }())
-                """
-            }
-            return "\(try dictionaryConstructor(node.resultType, inferred: true))(uniqueKeysWithValues: try \(try emit(0)).sorted(by: \(try ordering(input))).map { (\(binder(binding)): \(try swiftType(input))) throws -> (\(try swiftType(input)), \(try swiftType(result))) in (\(binder(binding)), \(try emit(1))) })"
-        case .functionApply:
-            if state == "state.", substitutions.isEmpty, expressionValues.isEmpty, let read = invariantReadBindings?[node] {
-                return read
-            }
-            let argument = node.children[1].operation
-            let result = node.resultType
-            let source = childType(0)
-            let access: String
-            switch source {
-            case .dictionary, .array:
-                let lookup = if case .dictionary = source { "functionValue" } else { "sequenceFunctionValue" }
-                let function = try emit(0)
-                return "(try SwiftTLA._NativeMachineOperations.\(lookup)(at: \(try emit(1)), in: \(function)))"
-            case .tuple(let elements):
-                if case .value(.integer(let index)) = argument {
-                    if index >= 1, index <= elements.count {
-                        access = "return \(fieldRead("_functionValue", type: source, index: index - 1))"
-                    } else { access = "throw NativeMachineEvaluationError.tupleIndexOutsideDomain(_functionArgument)" }
-                } else {
-                    let cases = elements.indices.map { "case \($0 + 1): return \(fieldRead("_functionValue", type: source, index: $0))" }.joined(separator: "\n")
-                    access = "switch _functionArgument { \(cases)\ndefault: throw NativeMachineEvaluationError.tupleIndexOutsideDomain(_functionArgument) }"
-                }
-            case .record(let fields), .nominalRecord(_, let fields):
-                if case .value(.string(let name)) = argument {
-                    if let index = fields.firstIndex(where: { $0.name.utf8.elementsEqual(name.utf8) }) { access = "return _functionValue.\(fieldName(source, index: index))" }
-                    else { access = "throw NativeMachineEvaluationError.recordFieldUnavailable(_functionArgument)" }
-                } else {
-                    let cases = try fields.indices.map { "case \(try literal(.string(fields[$0].name), as: .string)): return \(fieldRead("_functionValue", type: source, index: $0))" }.joined(separator: "\n")
-                    access = "switch _functionArgument { \(cases)\ndefault: throw NativeMachineEvaluationError.recordFieldUnavailable(_functionArgument) }"
-                }
-            default: throw unsupported("function application")
-            }
-            let operands = [
-                "let _functionValue = \(try emit(0))",
-                "let _functionArgument = \(try emit(1))"
-            ]
-            let evaluationOrder = node.operation.evaluatesRightOperandFirst ? Array(operands.reversed()) : operands
+            let signature = "(_ value: \(try swiftType(node.children[0].resultType))) -> \(resultType) { switch value {\n\(cases.joined(separator: "\n"))\n} }"
+            let domain = sharedFunction("_nativeRecordKeys", signature: signature)
+            return "\(domain)(\(try emit(0)))"
+        default: throw unsupported("DOMAIN")
+        }
+    }
+
+    private mutating func functionLiteralExpression(_ node: CompiledExpression, binding: BinderID, state: String,
+        substitutions: [BinderID: String], activeFunctions: Set<ResolvedFunctionID>) throws -> String {
+        func emit(_ index: Int) throws -> String {
+            try expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        }
+        guard case .dictionary(let input, let result) = node.resultType else { throw unsupported("function literal") }
+        let domain = node.children[0]
+        if domain.operation == .setLiteral, expressionValues[domain] == nil,
+           domain.children.count == 1, let key = domain.children.first, key.resultType == input {
+            let keyCode = try self.expression(key, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            let name = binder(binding)
             return """
-            (try { () throws -> \(try swiftType(result)) in
-                \(evaluationOrder.joined(separator: "\n"))
-                \(access)
+            (try { () throws -> \(try swiftType(node.resultType)) in
+                let \(name): \(try swiftType(input)) = \(keyCode)
+                return [\(name): \(try emit(1))]
             }())
             """
-        default: throw unsupported("functionExpression operation")
         }
+        return "\(try dictionaryConstructor(node.resultType, inferred: true))(uniqueKeysWithValues: try \(try emit(0)).sorted(by: \(try ordering(input))).map { (\(binder(binding)): \(try swiftType(input))) throws -> (\(try swiftType(input)), \(try swiftType(result))) in (\(binder(binding)), \(try emit(1))) })"
+    }
+
+    private mutating func functionApplicationExpression(_ node: CompiledExpression, state: String,
+        substitutions: [BinderID: String], activeFunctions: Set<ResolvedFunctionID>) throws -> String {
+        func emit(_ index: Int) throws -> String {
+            try expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        }
+        if state == "state.", substitutions.isEmpty, expressionValues.isEmpty, let read = invariantReadBindings?[node] {
+            return read
+        }
+        let argument = node.children[1].operation
+        let result = node.resultType
+        let source = node.children[0].resultType
+        let access: String
+        switch source {
+        case .dictionary, .array:
+            let lookup = if case .dictionary = source { "functionValue" } else { "sequenceFunctionValue" }
+            let function = try emit(0)
+            return "(try SwiftTLA._NativeMachineOperations.\(lookup)(at: \(try emit(1)), in: \(function)))"
+        case .tuple(let elements):
+            if case .value(.integer(let index)) = argument {
+                if index >= 1, index <= elements.count {
+                    access = "return \(fieldRead("_functionValue", type: source, index: index - 1))"
+                } else { access = "throw NativeMachineEvaluationError.tupleIndexOutsideDomain(_functionArgument)" }
+            } else {
+                let cases = elements.indices.map { "case \($0 + 1): return \(fieldRead("_functionValue", type: source, index: $0))" }.joined(separator: "\n")
+                access = "switch _functionArgument { \(cases)\ndefault: throw NativeMachineEvaluationError.tupleIndexOutsideDomain(_functionArgument) }"
+            }
+        case .record(let fields), .nominalRecord(_, let fields):
+            if case .value(.string(let name)) = argument {
+                if let index = fields.firstIndex(where: { $0.name.utf8.elementsEqual(name.utf8) }) { access = "return _functionValue.\(fieldName(source, index: index))" }
+                else { access = "throw NativeMachineEvaluationError.recordFieldUnavailable(_functionArgument)" }
+            } else {
+                let cases = try fields.indices.map { "case \(try literal(.string(fields[$0].name), as: .string)): return \(fieldRead("_functionValue", type: source, index: $0))" }.joined(separator: "\n")
+                access = "switch _functionArgument { \(cases)\ndefault: throw NativeMachineEvaluationError.recordFieldUnavailable(_functionArgument) }"
+            }
+        default: throw unsupported("function application")
+        }
+        let operands = [
+            "let _functionValue = \(try emit(0))",
+            "let _functionArgument = \(try emit(1))"
+        ]
+        let evaluationOrder = node.operation.evaluatesRightOperandFirst ? Array(operands.reversed()) : operands
+        return """
+        (try { () throws -> \(try swiftType(result)) in
+            \(evaluationOrder.joined(separator: "\n"))
+            \(access)
+        }())
+        """
     }
 
     private mutating func aggregateExpression(

@@ -744,12 +744,14 @@ extension NativeSwiftEmitter {
     }
 
     private func initialFailureBindingsSource(
-        _ prefix: ArraySlice<(variable: VariableID, initialization: CompiledVariableInitialization)>
+        _ prefix: ArraySlice<(variable: VariableID, initialization: CompiledVariableInitialization)>,
+        fragments: NativeExpressionFragments
     ) throws -> String {
         let captures = prefix.map { variable($0.variable) }
         let entries = try prefix.map { entry in
             let value = try formalValue(variable(entry.variable), type: program.variableTypes[entry.variable]!)
-            return "SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: \(entry.variable.ordinal), value: \(value))"
+            let projected = fragments.insert(value)
+            return "SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: \(entry.variable.ordinal), value: \(projected))"
         }
         let capture = captures.isEmpty ? "" : "[" + captures.joined(separator: ", ") + "] in "
         return "{ \(capture)try SwiftTLA._nativeFormalProjection([\(entries.joined(separator: ", "))]) }"
@@ -760,7 +762,7 @@ extension NativeSwiftEmitter {
         case branch(prefix: String, variable: String, candidates: String)
     }
 
-    private mutating func initialStateSource(arguments: String) throws -> (
+    private mutating func initialStateSource(arguments: String, fragments: NativeExpressionFragments) throws -> (
         code: String, scopes: [InitialScope], loops: [String: String],
         candidates: [String: String], membership: [String: String]
     ) {
@@ -772,7 +774,7 @@ extension NativeSwiftEmitter {
         for (index, initialization) in program.behavior.initializations.enumerated() {
             let type = program.variableTypes[initialization.variable]!
             let name = variable(initialization.variable)
-            code += "evaluatingInitialBindings = \(try initialFailureBindingsSource(program.behavior.initializations.prefix(index)))\n"
+            code += "evaluatingInitialBindings = \(try initialFailureBindingsSource(program.behavior.initializations.prefix(index), fragments: fragments))\n"
             switch initialization.initialization {
             case .value(let expression):
                 code += "evaluatingInitializerOrdinal = \(initialization.variable.ordinal)\n"
@@ -839,8 +841,8 @@ extension NativeSwiftEmitter {
                         : "\(name)_sampleLimit > 0 && \(name)_isMember"
                     let membershipSource = try self.expression(membership, state: "")
                     expectedLoops[name] = "\(name)Candidates"
-                    expectedCandidateSources["\(name)Candidates"] = candidateSource
-                    expectedMembershipSources[name] = membershipSource
+                    expectedCandidateSources["\(name)Candidates"] = NativeExpressionFragments.parse(candidateSource, fragments: fragments).description
+                    expectedMembershipSources[name] = NativeExpressionFragments.parse(membershipSource, fragments: fragments).description
                     code += """
                     let \(name)Candidates: [\(try swiftType(type))] = try SwiftTLA._NativeMachineOperations.initialCandidates(
                         selecting: _selectedInitial.map(\\.\(field)),
@@ -853,7 +855,7 @@ extension NativeSwiftEmitter {
                     """
                     candidates = "\(name)Candidates"
                 } else {
-                    expectedLoops[name] = candidateSource
+                    expectedLoops[name] = NativeExpressionFragments.parse(candidateSource, fragments: fragments).description
                     candidates = candidateSource
                 }
                 scopes.append(.branch(prefix: code, variable: name, candidates: candidates))
@@ -862,7 +864,7 @@ extension NativeSwiftEmitter {
         }
         if let selected = program.behavior.initialInvariant {
             let arguments = arguments.isEmpty ? "" : ", " + arguments
-            code += "evaluatingInitialBindings = \(try initialFailureBindingsSource(program.behavior.initializations[...]))\n"
+            code += "evaluatingInitialBindings = \(try initialFailureBindingsSource(program.behavior.initializations[...], fragments: fragments))\n"
             code += "let candidate = \(executionState(values: variable))\n"
             code += "if try Self._invariant\(selected.ordinal)(in: candidate, atLevel: 0\(arguments)) { SwiftTLA._appendNativeOutcome(&result, candidate) }\n"
         } else {
@@ -894,8 +896,8 @@ extension NativeSwiftEmitter {
         return item
     }
 
-    private func initialBody(_ source: String, scopes: [InitialScope]) throws -> CodeBlockItemListSyntax {
-        var body = Parser.parse(source: source).statements
+    private func initialBody(_ source: String, scopes: [InitialScope], fragments: NativeExpressionFragments) throws -> CodeBlockItemListSyntax {
+        var body = fragments.statements(source)
         for scope in scopes.reversed() {
             let prefix: String
             let statement: CodeBlockItemSyntax
@@ -907,26 +909,29 @@ extension NativeSwiftEmitter {
             case .branch(let source, let variable, let candidates):
                 prefix = source
                 let branch = try initialBranch(body).with(\.leadingTrivia, .newlines(1))
-                let loop = try ForStmtSyntax("for \(raw: variable) in \(raw: candidates)") {
+                let loop = try ForStmtSyntax("for \(raw: variable) in \(raw: fragments.insert(candidates))") {
                     ExprSyntax("evaluatingInitializerOrdinal = nil")
                     branch
                 }
-                statement = CodeBlockItemSyntax(item: .stmt(StmtSyntax(loop)))
+                statement = CodeBlockItemSyntax(item: .stmt(StmtSyntax(loop.with(\.sequence, fragments.assemble(loop.sequence)))))
             }
-            body = CodeBlockItemListSyntax(Array(Parser.parse(source: prefix).statements)
+            body = CodeBlockItemListSyntax(Array(fragments.statements(prefix))
                 + [statement.with(\.leadingTrivia, .newlines(1))])
         }
         return body
     }
 
     mutating func initialDeclarations(parameters: String, arguments: String) throws -> [DeclSyntax] {
-        let source = try initialStateSource(arguments: arguments)
+        let fragments = NativeExpressionFragments()
+        expressionFragments = fragments
+        defer { expressionFragments = nil }
+        let source = try initialStateSource(arguments: arguments, fragments: fragments)
         let hasRandomSubset = hasRandomSubsetInitializer
         let appendedParameters = parameters.isEmpty ? "" : ", " + parameters
         let appendedArguments = arguments.isEmpty ? "" : ", " + arguments
         let samplingParameter = hasRandomSubset ? ", _sampleRandomSubset: \(nativeBoolType) = false" : ""
         let unselectedArguments = "_selectedInitial: nil as State?\(hasRandomSubset ? ", _sampleRandomSubset: false" : "")\(appendedArguments)"
-        let body = try initialBody(source.code, scopes: source.scopes)
+        let body = try initialBody(source.code, scopes: source.scopes, fragments: fragments)
         let prefix = Parser.parse(source: """
         var result: [Snapshot] = []
         var failures: [SwiftTLA.InitialEvaluationFailure] = []
@@ -1115,6 +1120,7 @@ extension NativeSwiftEmitter {
     }
 
     func verifyInitialStateAssembly(_ declaration: DeclSyntax?) throws {
+        let fragments = NativeExpressionFragments()
         let publicFields = model.api.variables.map {
             "\($0.argumentLabel): \(variable($0.id))"
         }.joined(separator: ", ")
@@ -1126,7 +1132,7 @@ extension NativeSwiftEmitter {
         if let invariant = program.behavior.initialInvariant {
             let configuration = program.layout.parameters.isEmpty ? "" : ", configuration: configuration"
             append = """
-            evaluatingInitialBindings = \(try initialFailureBindingsSource(program.behavior.initializations[...]))
+            evaluatingInitialBindings = \(try initialFailureBindingsSource(program.behavior.initializations[...], fragments: fragments))
             let candidate = \(state)
             if try Self._invariant\(invariant.ordinal)(in: candidate, atLevel: 0\(configuration)) { SwiftTLA._appendNativeOutcome(&result, candidate) }
             """
@@ -1158,7 +1164,7 @@ extension NativeSwiftEmitter {
         return SwiftTLA._nativeInitialOutcomes(states: result, failures: failures)
         }
         """
-        let expected = Array(Parser.parse(source: suffix).tokens(viewMode: .sourceAccurate))
+        let expected = Array(fragments.assemble(Parser.parse(source: suffix)).tokens(viewMode: .sourceAccurate))
             .map(\.text).filter { !$0.isEmpty }
         let actual = declaration.map { Array($0.tokens(viewMode: .sourceAccurate)).map(\.text) } ?? []
         guard expected.count <= actual.count, actual.suffix(expected.count).elementsEqual(expected) else {
@@ -1422,7 +1428,7 @@ extension NativeSwiftEmitter {
                 actual: file.hasMaximumNestingLevelOverflow ? "parser nesting limit exceeded" : "invalid generated Swift",
                 nextSafeAction: "Report this native code generation failure.")
         }
-        let parsed = fragments.rewrite(skeleton).cast(FunctionDeclSyntax.self)
+        let parsed = fragments.assemble(skeleton)
         guard !parsed.hasError else { throw unsupported("invalid generated action operand") }
         let declaration = DeclSyntax(sharingActionLeaves(parsed, branchEntries: parts.branchEntries))
         try verifyGeneratedActionWriteOutput(declaration, action: action.body, emitter: self, parts: parts.writes, conditions: parts.conditions,
@@ -1555,6 +1561,9 @@ extension NativeSwiftEmitter {
             public func formalCall(for action: Action) throws -> FormalActionCall {}
             """)
         }
+        let fragments = NativeExpressionFragments()
+        expressionFragments = fragments
+        defer { expressionFragments = nil }
         var domainDeclarations: [DeclSyntax] = []
         var visitorCases: [String] = []
         var formalCases: [String] = []
@@ -1582,7 +1591,7 @@ extension NativeSwiftEmitter {
                        let recordMembers = try nominalSetElements(binding.domain, state: "_execution.") {
                         // Parse the domain once outside the nested visitor switch and candidate loops.
                         let helper = "_actionDomain\(binding.binder.ordinal)"
-                        let generated = try nativeDeclarations("""
+                        let generated = try fragments.declarations("""
                         private func \(helper)(\(domainParameters.joined(separator: ", "))) throws -> [\(try swiftType(element))] {
                             return \(recordMembers)
                         }
@@ -1632,7 +1641,7 @@ extension NativeSwiftEmitter {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         """ : ""
-        let declarations = try nativeDeclarations("""
+        let declarations = try fragments.declarations("""
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) {
             var run: CheckingContext<CheckingRegisters>? = context
@@ -1792,16 +1801,19 @@ extension NativeSwiftEmitter {
     }
 
     mutating func propertyDeclarations(configurationParameters: String) throws -> [DeclSyntax] {
+        let fragments = NativeExpressionFragments()
+        expressionFragments = fragments
+        defer { expressionFragments = nil }
         let arguments = machineArguments.isEmpty ? "" : ", " + machineArguments
         var declarations: [DeclSyntax] = []
         var checks: [String] = []
-        let deadlock = try nativeDeclarations("public static var checksDeadlock: \(nativeBoolType) { \(program.behavior.checkDeadlock) }")
+        let deadlock = try fragments.declarations("public static var checksDeadlock: \(nativeBoolType) { \(program.behavior.checkDeadlock) }")
         try verifyGeneratedSourceDefaultDeadlock(deadlock.first,
             required: program.requiresSourceDefaultDeadlockOutput)
         declarations += deadlock
-        declarations += try nativeDeclarations("public static var hasActionConstraint: \(nativeBoolType) { \(program.behavior.actionConstraint != nil) }")
+        declarations += try fragments.declarations("public static var hasActionConstraint: \(nativeBoolType) { \(program.behavior.actionConstraint != nil) }")
         if let constraint = program.behavior.constraint {
-            declarations += try nativeDeclarations("""
+            declarations += try fragments.declarations("""
             private static func _constraintHolds(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
                 \(try expression(constraint.expression))
             }
@@ -1810,14 +1822,14 @@ extension NativeSwiftEmitter {
             }
             """)
         } else {
-            declarations += try nativeDeclarations("public func satisfiesStateConstraint() throws -> \(nativeBoolType) { true }")
+            declarations += try fragments.declarations("public func satisfiesStateConstraint() throws -> \(nativeBoolType) { true }")
         }
         if let actionConstraint = program.behavior.actionConstraint {
             let previousCheckingContextName = checkingContextName
             checkingContextName = "context"
             let body = try expression(actionConstraint.expression)
             checkingContextName = previousCheckingContextName
-            declarations += try nativeDeclarations("""
+            declarations += try fragments.declarations("""
             private static func _actionConstraintHolds(in state: Snapshot, nextState: Snapshot,
                 checking context: inout CheckingContext<CheckingRegisters>?\(configurationParameters)) throws -> \(nativeBoolType) {
                 \(body)
@@ -1831,7 +1843,7 @@ extension NativeSwiftEmitter {
             }
             """)
         } else {
-            declarations += try nativeDeclarations("""
+            declarations += try fragments.declarations("""
             public func satisfiesActionConstraint(to successor: Self,
                 checking context: inout CheckingContext<CheckingRegisters>) throws -> \(nativeBoolType) { true }
             """)
@@ -1841,7 +1853,7 @@ extension NativeSwiftEmitter {
             checkingLevelName = "level"
             defer { checkingLevelName = previousCheckingLevelName }
             let statements = try invariantStatements(invariant.predicate.expression).flatMap {
-                Parser.parse(source: $0).statements.map { $0.with(\.leadingTrivia, .newline) }
+                fragments.statements($0).map { $0.with(\.leadingTrivia, .newline) }
             }
             let declaration = try FunctionDeclSyntax("private static func _invariant\(raw: invariant.id.ordinal)(in state: Snapshot, atLevel level: \(raw: nativeIntType)\(raw: configurationParameters)) throws -> \(raw: nativeBoolType)") {
                 CodeBlockItemListSyntax(statements)
@@ -1849,7 +1861,7 @@ extension NativeSwiftEmitter {
             declarations.append(DeclSyntax(declaration))
             checks.append("if checking.contains(.\(propertyCases[invariant.id]!)), try !Self._invariant\(invariant.id.ordinal)(in: _execution, atLevel: level\(arguments)) { result.append(.\(propertyCases[invariant.id]!)) }")
         }
-        declarations += try nativeDeclarations("""
+        declarations += try fragments.declarations("""
         public static var invariantProperties: [Property] { [\(program.behavior.invariants.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: \(nativeIntType)) throws -> [Property] {
             \(checks.isEmpty ? "return []" : "var result: [Property] = []\n" + checks.joined(separator: "\n") + "\nreturn result")
@@ -1857,14 +1869,14 @@ extension NativeSwiftEmitter {
         """)
         var reachabilityChecks: [String] = []
         for property in program.behavior.reachabilityProperties {
-            declarations += try nativeDeclarations("""
+            declarations += try fragments.declarations("""
             private static func _reachable\(property.id.ordinal)(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
                 \(try expression(property.predicate.expression))
             }
             """)
             reachabilityChecks.append("if checking.contains(.\(propertyCases[property.id]!)), try Self._reachable\(property.id.ordinal)(in: _execution\(arguments)) { result.append(.\(propertyCases[property.id]!)) }")
         }
-        declarations += try nativeDeclarations("""
+        declarations += try fragments.declarations("""
         public static var reachabilityProperties: [Property] { [\(program.behavior.reachabilityProperties.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             \(reachabilityChecks.isEmpty ? "return []" : "var result: [Property] = []\n" + reachabilityChecks.joined(separator: "\n") + "\nreturn result")
@@ -1885,15 +1897,15 @@ extension NativeSwiftEmitter {
             let predicates = try property.expression.map { query in
                 let function = "_temporal\(property.id.ordinal)_\(index)"
                 index += 1
-                declarations += try nativeDeclarations("""
+                declarations += try fragments.declarations("""
                 private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)\(boundParameters)) throws -> \(nativeBoolType) {
                     \(try expression(query.expression))
                 }
                 """)
-                return "{ \(propertyCaptureList)state, nextState in try Self.\(function)(in: state, nextState: nextState\(arguments)\(boundArguments)) }"
+                return fragments.insert("{ \(propertyCaptureList)state, nextState in try Self.\(function)(in: state, nextState: nextState\(arguments)\(boundArguments)) }")
             }
             func condition(_ value: TemporalCondition<String>) -> String {
-                switch value {
+                let source: String = switch value {
                 case .always(let predicate): ".always(\(predicate))"
                 case .eventually(let predicate): ".eventually(\(predicate))"
                 case .alwaysEventually(let predicate): ".alwaysEventually(\(predicate))"
@@ -1903,6 +1915,7 @@ extension NativeSwiftEmitter {
                 case .conditional(let predicate, let yes, let no):
                     ".conditional(\(predicate), then: \(condition(yes)), else: \(condition(no)))"
                 }
+                return fragments.insert(source)
             }
             if property.bindings.isEmpty {
                 temporalProperties.append("if checking.contains(.\(propertyCases[property.id]!)) { result[.\(propertyCases[property.id]!)] = \(condition(predicates)) }")
@@ -1927,7 +1940,7 @@ extension NativeSwiftEmitter {
         }.joined(separator: "\n")
         let propertyBody = unsupportedRefinements + "\n" + (temporalProperties.isEmpty ? "return [:]" :
             "var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>] = [:]\n" + temporalProperties.joined(separator: "\n") + "\nreturn result")
-        declarations += try nativeDeclarations("""
+        declarations += try fragments.declarations("""
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>] {
             \(propertyBody)
         }
@@ -1943,7 +1956,7 @@ extension NativeSwiftEmitter {
                 captureList: captureList)
         }
         if let assume = program.behavior.assume {
-            declarations += try nativeDeclarations("""
+            declarations += try fragments.declarations("""
             private static func _assumptionsHold(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
                 \(try expression(assume.expression))
             }
@@ -1952,7 +1965,7 @@ extension NativeSwiftEmitter {
             }
             """)
         } else {
-            declarations += try nativeDeclarations("public func assumptionsHold() throws -> \(nativeBoolType) { true }")
+            declarations += try fragments.declarations("public func assumptionsHold() throws -> \(nativeBoolType) { true }")
         }
         return declarations
     }
@@ -1961,6 +1974,7 @@ extension NativeSwiftEmitter {
         _ conditions: [CompiledFairnessCondition], methodName: String, suffix: String,
         configurationParameters: String, arguments: String, captureList: String
     ) throws -> [DeclSyntax] {
+        let fragments = expressionFragments ?? NativeExpressionFragments()
         var declarations: [DeclSyntax] = []
         var fairness: [String] = []
         var configuredFairness: [String] = []
@@ -1976,7 +1990,7 @@ extension NativeSwiftEmitter {
                     "\(try expression($0)) == \(try expression($0, state: "nextState."))"
                 }
                 let function = "_fairnessChanges\(suffix)_\(index)"
-                declarations += try nativeDeclarations("""
+                declarations += try fragments.declarations("""
                 private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
                     \(preserved.map { "guard \(changed) else { return false }\nreturn \($0)" } ?? changed)
                 }
@@ -2075,7 +2089,7 @@ extension NativeSwiftEmitter {
             }
             fairness.append("(name: \(String(reflecting: name + (condition.projection == nil ? "" : " [projection \(index)]"))), isStrong: \(condition.isStrong), matches: \(matcher), changes: \(changes))")
         }
-        declarations += try nativeDeclarations("""
+        declarations += try fragments.declarations("""
         \(methodName == "fairnessConditions" ? "public" : "fileprivate") func \(methodName)() throws -> [MachineFairnessCondition<Snapshot, Action>] {
             \(configuredFairness.isEmpty ? "let" : "var") _fairness: [(name: \(nativeStringType), isStrong: \(nativeBoolType), matches: @Sendable (Action) -> \(nativeBoolType), changes: (@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType))?)] = [\(fairness.joined(separator: ",\n"))]
             \(configuredFairness.joined(separator: "\n"))
@@ -2863,18 +2877,45 @@ struct CompactOperand {
 // Parse the control structure separately so each already parsed operand is installed exactly once.
 final class NativeExpressionFragments: SyntaxRewriter {
     private var operands: [String: ExprSyntax] = [:]
+    private var pending: [(name: String, source: String)] = []
 
     func insert(_ operand: ExprSyntax) -> String {
-        let name = "_swiftTLA_operand_\(operands.count)"
+        let name = "_swiftTLA_operand_\(operands.count + pending.count)"
         operands[name] = operand
         return "#\(name)()"
+    }
+
+    // Children are registered before their parents. Parse after expression emission unwinds.
+    func insert(_ source: String) -> String {
+        let name = "_swiftTLA_operand_\(operands.count + pending.count)"
+        pending.append((name, source))
+        return "#\(name)()"
+    }
+
+    private func fill<Node: SyntaxProtocol>(_ node: Node) -> Node {
+        operands.isEmpty ? node : rewrite(node).cast(Node.self)
+    }
+
+    func assemble<Node: SyntaxProtocol>(_ node: Node) -> Node {
+        for entry in pending {
+            operands[entry.name] = fill(Self.parse(entry.source))
+        }
+        pending.removeAll(keepingCapacity: true)
+        return fill(node)
     }
 
     static func parse(_ source: String, fragments: NativeExpressionFragments? = nil) -> ExprSyntax {
         var parser = Parser(source, maximumNestingLevel: 256)
         let parsed = ExprSyntax.parse(from: &parser)
-        guard let fragments, !fragments.operands.isEmpty else { return parsed }
-        return fragments.rewrite(parsed).cast(ExprSyntax.self)
+        return fragments?.assemble(parsed) ?? parsed
+    }
+
+    func declarations(_ source: String) throws -> [DeclSyntax] {
+        try nativeDeclarations(source).map(assemble)
+    }
+
+    func statements(_ source: String) -> CodeBlockItemListSyntax {
+        assemble(Parser.parse(source: source).statements)
     }
 
     override func visit(_ node: MacroExpansionExprSyntax) -> ExprSyntax {
@@ -3121,7 +3162,9 @@ extension NativeSwiftEmitter {
                 instructions.append("}")
             case .choice(let id, let domainExpression):
                 guard let type = program.bindingTypes[id] else { throw unsupported("missing choice element type") }
-                let domain = CompactOperand("\(try expression(domainExpression)).sorted(by: \(try ordering(type)))")
+                let fragments = NativeExpressionFragments()
+                let members = fragments.insert(try compactOperand(domainExpression).syntax)
+                let domain = try CompactOperand("\(members).sorted(by: \(ordering(type)))", fragments: fragments)
                 choice = Choice(domain: domain, element: try swiftType(type), binder: binder(id),
                     preparation: lines.joined(separator: "\n"), guards: instructions, paths: paths, canThrow: canThrow || domain.tokens.contains("try"))
                 lines = []
@@ -3222,7 +3265,7 @@ extension NativeSwiftEmitter {
                 path: "native.action.straightLine", expected: "a valid straight-line transition",
                 actual: "invalid generated Swift", nextSafeAction: "Report this native code generation failure.")
         }
-        let body = operands.rewrite(skeleton).cast(CodeBlockSyntax.self)
+        let body = operands.assemble(skeleton)
         // Match the final Swift operands against the compiled operands in execution order.
         // In particular, delivery must remain outside the model-failure handler.
         let actualBody = observed?.body ?? body

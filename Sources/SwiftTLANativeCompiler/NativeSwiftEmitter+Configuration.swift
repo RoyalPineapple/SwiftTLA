@@ -16,6 +16,9 @@ extension NativeSwiftEmitter {
 
     mutating func configurationDeclarations(includeStoredConfiguration: Bool = true) throws -> [DeclSyntax] {
         guard !program.layout.parameters.isEmpty else { return [] }
+        let fragments = NativeExpressionFragments()
+        expressionFragments = fragments
+        defer { expressionFragments = nil }
         let parameters = program.layout.parameters
         let inputs = Dictionary(uniqueKeysWithValues: parameters.map { ($0.binder, "_parameter\($0.binder.ordinal)") })
         let fields = try parameters.map {
@@ -58,7 +61,7 @@ extension NativeSwiftEmitter {
             self.`\(parameter.reference.name)` = \(value)
             """)
         }
-        var declarations = try nativeDeclarations("""
+        var declarations = try fragments.declarations("""
         public struct Configuration: GeneratedModelConfiguration {
             public static var modelCompilationIdentity: \(nativeStringType)? { \(String(reflecting: program.identity.value)) }
             public func formalParameters() throws -> SwiftTLA.TLAStateProjection {

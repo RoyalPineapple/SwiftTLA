@@ -31,6 +31,9 @@ extension NativeSwiftEmitter {
 
     mutating func validationDeclarations() throws -> [DeclSyntax] {
         guard !program.behavior.validationScenarios.isEmpty else { return [] }
+        let fragments = NativeExpressionFragments()
+        expressionFragments = fragments
+        defer { expressionFragments = nil }
         let properties = program.layout.properties
         let identifiers = properties.map { propertyCases[$0.id]! }
         let hasConfiguration = !program.layout.parameters.isEmpty
@@ -176,7 +179,7 @@ extension NativeSwiftEmitter {
                 }
             }
         """ : ""
-        let declarations = try nativeDeclarations("""
+        let declarations = try fragments.declarations("""
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = \(model.typeName)
             public typealias Property = \(model.typeName).Property
