@@ -462,37 +462,29 @@ final class RecordShapeOperators {
 
 /// A diagnostic operator may refer to exactly the lexical bindings visible at its call.
 struct CandidateFailureScope {
-    var bindings: [BinderID]
-    private struct GuardKey: Hashable {
-        let bindings: [BinderID]
-        let predicate: [UInt8]
+    private struct Projection: Hashable {
+        let choice: BinderID
+        let site: Int?
     }
 
-    private let resolve: ([BinderID], String, Bool) throws -> String
+    private let resolve: (Projection, String, Int) throws -> String
 
-    init(bindings: [BinderID], declare: @escaping ([BinderID], String) throws -> String) {
-        self.bindings = bindings
-        // Nested lexical scopes share only definitions already emitted for this action.
-        var calls: [GuardKey: String] = [:]
-        self.resolve = { bindings, predicate, repeated in
-            guard predicate.utf8.count >= 1_024 else { return predicate }
-            let key = GuardKey(bindings: bindings, predicate: Array(predicate.utf8))
-            if let call = calls[key] { return call }
-            guard repeated else { return predicate }
-            let call = try declare(bindings, predicate)
-            calls[key] = call
+    init(action: CompiledAction, declare: @escaping ([BinderID], String) throws -> String) {
+        let parameters = action.guardOutlining?.choiceParameters ?? [:]
+        var calls: [Projection: String] = [:]
+        self.resolve = { projection, predicate, uses in
+            if let call = calls[projection] { return call }
+            guard let captures = parameters[projection.choice], uses > 1 else { return predicate }
+            let bytes = predicate.utf8.count
+            guard bytes >= 128, bytes > (1_024 - 1) / (uses - 1) else { return predicate }
+            let call = try declare(captures, predicate)
+            calls[projection] = call
             return call
         }
     }
 
-    func reference(_ predicate: String, repeated: Bool = false) throws -> String {
-        try resolve(bindings, predicate, repeated)
-    }
-
-    func binding(_ locals: [BinderID]) -> Self {
-        var scope = self
-        scope.bindings.append(contentsOf: locals)
-        return scope
+    func reference(_ predicate: String, choice: BinderID, site: Int? = nil, uses: Int = 0) throws -> String {
+        try resolve(Projection(choice: choice, site: site), predicate, uses)
     }
 }
 
@@ -511,6 +503,37 @@ struct CompiledTLARenderer {
     var groupTotalRecordFields = false
     var recordShapeOperators: RecordShapeOperators?
     var configuredInt64: ConfiguredInt64?
+
+    private(set) var guardCalls: [CompiledExpression: String] = [:]
+
+    mutating func outlineGuards(for action: CompiledAction) throws -> [String] {
+        guard let plan = action.guardOutlining else { return [] }
+        var names = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
+            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
+            .union(layout.properties.map(\.formalName)).union(layout.actions.map(\.renderedName))
+        var operators: [Int: String] = [:]
+        var declarations: [String] = []
+        func application(_ name: String, _ arguments: [BinderID]) throws -> String {
+            try "\(name)(\(arguments.map(binderName).joined(separator: ", ")))"
+        }
+        for (index, definition) in plan.definitions.enumerated() where !definition.parameters.isEmpty {
+            // A nullary TLC operator can be cached. A register guard must run at every reached use.
+            var name = "__SwiftTLACheckingGuard\(action.id.ordinal)_\(index)"
+            while !names.insert(name).inserted { name += "_" }
+            operators[index] = name
+            declarations.append(try "LOCAL \(application(name, definition.parameters)) == \(state(definition.predicate))")
+        }
+        for (site, call) in plan.calls {
+            if let name = operators[call.definition] {
+                guardCalls[site] = try application(name, call.arguments)
+            }
+        }
+        return declarations
+    }
+
+    func guardPredicate(_ expression: CompiledExpression) throws -> String {
+        try guardCalls[expression] ?? state(expression)
+    }
 
     func checkingView(_ fragment: String) throws -> String {
         try configuredInt64?.checkingView(fragment) ?? fragment
@@ -643,7 +666,7 @@ struct CompiledTLARenderer {
                 case .unchanged(let variable):
                     parts.append("UNCHANGED \(try variableName(variable))")
                 case .guard_(let condition):
-                    let predicate = try state(condition)
+                    let predicate = try guardPredicate(condition)
                     let defined = try evaluationDefined(condition)
                     // A state predicate produces one Boolean, not a successor per existential witness.
                     let rendered: String
@@ -887,19 +910,20 @@ struct CompiledTLARenderer {
             return try expressionEvaluationFailures(value)
         case .existsAction(let binder, let domain, let body):
             let domainFailures = try expressionEvaluationFailures(domain)
-            let nested = scope?.binding([binder])
-            let bodyFailures = try evaluationFailures(body, sharing: nested)
+            let bodyFailures = try evaluationFailures(body, sharing: scope)
             guard !bodyFailures.isEmpty else { return domainFailures }
             let defined = try evaluationDefined(domain)
-            let allFailures = try anyFailurePredicate(body, sharing: nested).map {
-                try nested?.reference($0, repeated: bodyFailures.count > 1) ?? $0
+            let uses = bodyFailures.reduce(0) { $0 + ($1.operands == nil ? 1 : 2) }
+            let allFailures = try anyFailurePredicate(body, sharing: scope).map {
+                try scope?.reference($0, choice: binder, uses: uses) ?? $0
             }
-            return try domainFailures + bodyFailures.map { failure in
+            return try domainFailures + bodyFailures.enumerated().map { index, failure in
+                let site = try scope?.reference(failure.predicate, choice: binder, site: index, uses: failure.operands == nil ? 1 : 2) ?? failure.predicate
                 let predicate = try firstFailingCandidate(binder, domain: domain, anyFailure: allFailures,
-                    selected: failure.predicate, otherwise: "FALSE")
+                    selected: site, otherwise: "FALSE")
                 let operands = try failure.operands.map { value in
                     try firstFailingCandidate(binder, domain: domain, anyFailure: allFailures,
-                        selected: "(IF \(failure.predicate) THEN {\(value)} ELSE {})", otherwise: "{}")
+                        selected: "(IF \(site) THEN {\(value)} ELSE {})", otherwise: "{}")
                 }
                 return .init(
                     predicate: defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate,
@@ -916,9 +940,12 @@ struct CompiledTLARenderer {
                     try expressionEvaluationFailures(nestedValue)))
                 remaining = nestedBody
             }
+            // A non-repeatable binding without a definedness rule suppresses all later failure sites.
+            // Still validate the suffix, but do not outline definitions whose callers will be discarded.
+            let reachesSuffix = definitions.allSatisfy { $0.2 != nil || repeatable($0.1) }
             var failures = try evaluationFailures(remaining, retainingRHSBindings: retainingRHSBindings,
                                                   retainingAllRHSBindings: retainingAllRHSBindings,
-                                                  sharing: scope?.binding(definitions.map { $0.0 }))
+                                                  sharing: reachesSuffix ? scope : nil)
             for (binder, value, defined, originalFailures) in definitions.reversed() {
                 var valueFailures = originalFailures.map { failure in
                     if !retainingAllRHSBindings {
@@ -1011,9 +1038,8 @@ struct CompiledTLARenderer {
             return try expressionAnyFailure(value)
         case .existsAction(let binder, let domain, let body):
             let domainFailure = try expressionAnyFailure(domain)
-            let nested = scope?.binding([binder])
-            guard let predicate = try anyFailurePredicate(body, sharing: nested) else { return domainFailure }
-            let bodyFailure = try nested?.reference(predicate) ?? predicate
+            guard let predicate = try anyFailurePredicate(body, sharing: scope) else { return domainFailure }
+            let bodyFailure = try scope?.reference(predicate, choice: binder) ?? predicate
             let quantified = "(\\E \(try binderName(binder)) \\in \(try state(domain)): \(bodyFailure))"
             let guarded = try evaluationDefined(domain).map { "(IF \($0) THEN \(quantified) ELSE FALSE)" }
                 ?? quantified
@@ -1025,7 +1051,7 @@ struct CompiledTLARenderer {
                 definitions.append((binder, value, try expressionAnyFailure(value)))
                 remaining = body
             }
-            var failure = try anyFailurePredicate(remaining, sharing: scope?.binding(definitions.map(\.binder)))
+            var failure = try anyFailurePredicate(remaining, sharing: scope)
             for (binder, value, valueFailure) in definitions.reversed() {
                 guard let bodyFailure = failure else {
                     failure = valueFailure

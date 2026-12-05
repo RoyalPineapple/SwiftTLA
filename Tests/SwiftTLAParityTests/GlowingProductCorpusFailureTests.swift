@@ -24,16 +24,22 @@ struct GlowingProductCorpusFailureTests {
         try verify(output.renderedModuleSource, declarations)
         let definition = try #require(declarations.first { $0.hasPrefix("LOCAL __SwiftTLACandidateFails") })
         let header = try #require(definition.components(separatedBy: " == ").first)
-        let call = String(header.dropFirst("LOCAL ".count))
-        let lastArgument = try #require(call.lastIndex(where: { $0 == "(" || $0 == " " }))
-        let wrongCall = String(call[...lastArgument]) + "0)"
-        let site = try #require(declarations.first { $0.hasPrefix("__SwiftTLAOverflowFailure") && $0.contains(call) })
-        let aggregate = try #require(declarations.first { $0.hasPrefix("__SwiftTLAAnyEvaluationFailure") && $0.contains(call) })
+        let calls = declarations.filter { $0.hasPrefix("LOCAL __SwiftTLACandidateFails") }.compactMap {
+            $0.components(separatedBy: " == ").first.map { String($0.dropFirst("LOCAL ".count)) }
+        }
         let body = String(definition.dropFirst((header + " == ").count))
         #expect(output.renderedModuleSource.components(separatedBy: body).count == 2)
-        for (original, changed) in [(definition, header + " == FALSE"),
-                                    (site, site.replacingOccurrences(of: call, with: wrongCall)),
-                                    (aggregate, aggregate.replacingOccurrences(of: call, with: wrongCall))] {
+        var mutations = [(definition, header + " == FALSE")]
+        for prefix in ["__SwiftTLAOverflowFailure", "__SwiftTLAOverflowOperands", "__SwiftTLAAnyEvaluationFailure"] {
+            let original = try #require(declarations.first { row in
+                row.hasPrefix(prefix) && calls.contains(where: row.contains)
+            })
+            let call = try #require(calls.first(where: original.contains))
+            let lastArgument = try #require(call.lastIndex(where: { $0 == "(" || $0 == " " }))
+            let wrongCall = String(call[...lastArgument]) + "0)"
+            mutations.append((original, original.replacingOccurrences(of: call, with: wrongCall)))
+        }
+        for (original, changed) in mutations {
             try #require(original != changed)
             let module = output.renderedModuleSource.replacingOccurrences(of: original, with: changed)
             try #require(module != output.renderedModuleSource)

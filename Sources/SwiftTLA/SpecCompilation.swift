@@ -215,6 +215,7 @@ public struct RenderedCheckSelection: Sendable, Equatable {
 }
 
 struct DirectModuleAction: Sendable, Equatable {
+    let guardDefinitions: [String]
     let sourceName: String
     let renderedName: String
     let renderedParameters: [String]
@@ -2885,7 +2886,9 @@ private extension CompiledModuleMetadata {
             let function = try renderer.recursiveFunction(id)
             return [function.declaration, function.body]
         }
-        return try assembleModule(behavior: semantics.behavior, renderer: renderer,
+        var behavior = semantics.behavior
+        behavior.outlineGuards()
+        return try assembleModule(behavior: behavior, renderer: renderer,
             definitions: definitions,
             definitionsBeforeInstances: module.definitionsBeforeInstances.map { definitions[$0] },
             definitionsAfterInstances: module.definitionsAfterInstances.map { definitions[$0] },
@@ -2949,6 +2952,8 @@ private extension CompiledModuleMetadata {
                     nextSafeAction: "Compile the source model again."
                 )
             }
+            var renderer = renderer
+            let guardDefinitions = try renderer.outlineGuards(for: compiled)
             let renderedBody = try renderer.action(compiled.body)
             let requiresIndependentCheck = orderedIntProofActionNames.contains(declaration.declaration.name)
             if retainingCaptureGuards {
@@ -2966,6 +2971,7 @@ private extension CompiledModuleMetadata {
                 reservedNames: renderer.reservedNames.union(renderer.bindings.operatorNames.values),
                 required: requiresIndependentCheck, enums: renderer.enums)
             return DirectModuleAction(
+                guardDefinitions: guardDefinitions,
                 sourceName: declaration.declaration.name,
                 renderedName: renderedName,
                 renderedParameters: try compiled.bindings.map { try renderer.binderName($0.binder) },
@@ -3183,6 +3189,7 @@ private extension CompiledModuleMetadata {
             let emittedName = renderedAction.renderedName
             let header = parameters.isEmpty ? emittedName : "\(emittedName)(\(parameters))"
             let definition = "\(header) == \(renderedAction.renderedBody)"
+            lines += renderedAction.guardDefinitions
             lines.append(definition)
             actionDeclarations.append((header, definition))
             let choiceFailure = try renderer.choiceFailure(behavior.actions[index].body)
@@ -3203,7 +3210,7 @@ private extension CompiledModuleMetadata {
             var emptySequenceOccurrence = 0
             var noMatchingCaseOccurrence = 0
             var nextGuard = 0
-            let scope = CandidateFailureScope(bindings: behavior.actions[index].bindings.map(\.binder)) { bindings, predicate in
+            let scope = CandidateFailureScope(action: behavior.actions[index]) { bindings, predicate in
                 var name = "__SwiftTLACandidateFails\(index)_\(nextGuard)"
                 nextGuard += 1
                 while !occupied.insert(name).inserted { name += "_" }

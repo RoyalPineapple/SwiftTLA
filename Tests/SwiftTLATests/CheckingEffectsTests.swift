@@ -34,6 +34,19 @@ struct CheckingEffectsTests {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: BranchCheckingEffects.spec.compile()))
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "BranchCheckingEffects", program: program))
         let output = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        let action = try #require(program.behavior.actions.first)
+        let plan = try #require(action.guardOutlining)
+        #expect(plan.definitions.count == 1)
+        #expect(Set(plan.calls.values.map(\.arguments)).count == 2)
+        let tla = try program.renderModule().renderedModuleSource
+        let definition = try #require(tla.split(separator: "\n").first { $0.hasPrefix("LOCAL __SwiftTLACheckingGuard") })
+        #expect(definition.contains("TLCSet(0,"))
+        let name = String(definition.dropFirst("LOCAL ".count).prefix { $0 != "(" })
+        let transition = try #require(tla.split(separator: "\n").first { $0.hasPrefix("advance == ") })
+        for call in plan.calls.values {
+            let arguments = try call.arguments.map { try #require(program.binderNames[$0]) }
+            #expect(transition.contains("\(name)(\(arguments.joined(separator: ", ")))"))
+        }
         #expect(output.components(separatedBy: ".registers.visits =").count - 1 == 1)
     }
 

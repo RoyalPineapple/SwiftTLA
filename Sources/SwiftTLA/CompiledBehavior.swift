@@ -6,7 +6,7 @@ package struct CompiledBehavior: Sendable {
     package let validationScenarios: [CompiledValidationScenario]
     package let initializations: [(variable: VariableID, initialization: CompiledVariableInitialization)]
     package let initialInvariant: PropertyID?
-    package let actions: [CompiledAction]
+    package private(set) var actions: [CompiledAction]
     /// Indices into actions, with ENABLED dependencies before their users.
     package let enabledActionIndices: [Int]
     /// Transitive ENABLED dependencies, excluding the action itself.
@@ -19,6 +19,12 @@ package struct CompiledBehavior: Sendable {
     package let constraint: CompiledStateQuery?
     package let actionConstraint: CompiledStateQuery?
     package let assume: CompiledStateQuery?
+
+    mutating func outlineGuards() {
+        for index in actions.indices where actions[index].guardOutlining == nil {
+            actions[index].guardOutlining = GuardOutlining(actions[index], checkingRegisters: !checkingRegisterInitializations.isEmpty)
+        }
+    }
 
     mutating func resolvePropertyNames(_ names: [PropertyID: String]) {
         invariants = invariants.map { .init(id: $0.id, name: names[$0.id]!, predicate: $0.predicate) }

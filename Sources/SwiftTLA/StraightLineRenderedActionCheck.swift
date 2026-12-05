@@ -308,7 +308,7 @@ package enum StraightLineRenderedActionCheck {
                     guard let name = names[id] else { throw mismatch() }
                     parts.append("UNCHANGED \(name)")
                 case .guard_(let condition):
-                    let predicate = try renderer.state(condition)
+                    let predicate = try renderer.guardPredicate(condition)
                     let body: String
                     if case .value(.boolean) = condition.operation {
                         body = predicate
@@ -1317,17 +1317,15 @@ package enum StraightLineRenderedActionCheck {
                 // shortcut: mixed action trees still recurse; extend the stack when mixed-depth owners require it.
                 var definitions: [(name: String, value: String, defined: String?, failure: String?,
                     sites: [RenderedEvaluationFailure])] = []
-                var nested = scope
                 var remaining = node
                 while case .define(let binder, let value, let body) = remaining,
                       checkedExpression(value) != nil {
                     guard let name = renderer.bindings.binders[binder] else { throw mismatch() }
                     let facts = try expressionFacts(value)
                     definitions.append((name, facts.value, facts.defined, facts.failure, facts.sites))
-                    nested.bindings.append(binder)
                     remaining = body
                 }
-                var continuation = try composedOutcome(remaining, sharing: nested)
+                var continuation = try composedOutcome(remaining, sharing: scope)
                 for facts in definitions.reversed() {
                     let sites = facts.sites + continuation.sites.map { site in
                         let selected = "(LET \(facts.name) == \(facts.value) IN \(site.predicate))"
@@ -1407,7 +1405,7 @@ package enum StraightLineRenderedActionCheck {
         func verifyComposedPayloads(_ action: CompiledAction, parameters: [String]) throws -> String? {
             let prefix = "LOCAL __SwiftTLACandidateFails\(action.id.ordinal)_"
             var declarations = failureDeclarations.filter { $0.hasPrefix(prefix) }.makeIterator()
-            let scope = CandidateFailureScope(bindings: action.bindings.map(\.binder)) { bindings, predicate in
+            let scope = CandidateFailureScope(action: action) { bindings, predicate in
                 guard let declaration = declarations.next() else { throw mismatch() }
                 let name = declaration.dropFirst("LOCAL ".count).prefix { $0 != "(" }
                 var seen: Set<String> = []

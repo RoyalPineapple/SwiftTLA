@@ -77,7 +77,8 @@ private final class ProgramResolver {
     }
 
     func resolve() throws -> CompiledProgram {
-        let behavior = try checked.behavior.map(root)
+        var behavior = try checked.behavior.map(root)
+        behavior.outlineGuards()
         let authoredAlgorithm = try checked.authoredAlgorithm.map { try $0.map(root) }
         let replacements = try checked.formalModuleReplacements.map {
             CompiledFormalModuleReplacement(moduleName: $0.moduleName, operatorName: $0.operatorName,

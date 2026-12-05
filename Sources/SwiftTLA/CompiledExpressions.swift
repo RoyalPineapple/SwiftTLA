@@ -435,6 +435,8 @@ package struct CompiledAction: Sendable {
     package let bindings: [CompiledActionBinding]
     package let body: CompiledActionExpr
 
+    package var guardOutlining: GuardOutlining?
+
     package func map(
         _ transform: (CompiledExpression) throws -> CompiledExpression
     ) rethrows -> CompiledAction {

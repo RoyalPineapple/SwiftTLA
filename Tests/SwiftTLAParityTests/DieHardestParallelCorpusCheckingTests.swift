@@ -74,6 +74,11 @@ struct DieHardestParallelCorpusCheckingTests {
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["NotSolved"])
         #expect(rendered.checksDeadlock)
+        let tla = rendered.tlaBundle.root.tla
+        for line in tla.split(separator: "\n") where line.hasPrefix("LOCAL __SwiftTLACandidateFails") {
+            let name = line.dropFirst("LOCAL ".count).prefix { $0 != "(" }
+            #expect(tla.ranges(of: "\(name)(").count > 1, "Unused failure guard \(name)")
+        }
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))
         #expect(DieHardestParallelModel.spec.sourceAlgorithms.isEmpty)

@@ -1263,7 +1263,7 @@ extension NativeSwiftEmitter {
                     body = constant ? "try emit(\(passed))" : "return"
                 } else {
                     let source = try expression(predicate)
-                    try guards?.record(predicate, source: source, scope: bindings, emitter: self)
+                    try guards?.record(predicate, source: source, emitter: self)
                     body = "guard \(source) else { return }\ntry emit(\(passed))"
                 }
             case .existsAction(let binding, let domainExpression, let child):
@@ -1384,7 +1384,7 @@ extension NativeSwiftEmitter {
         checkingContextName = "context"
         defer { checkingContextName = previous }
         let signature = try updateSignature(action, configurationParameters: configurationParameters)
-        let guards = program.layout.checkingRegisters.isEmpty ? nil : NativeCheckingGuards()
+        let guards = action.guardOutlining.flatMap { $0.calls.isEmpty ? nil : NativeCheckingGuards($0) }
         // The ordered-output verifier also reads assignment sites and their preceding bindings.
         if !program.requiresOrderedIntOutput(action.id), let steps = compactSteps(for: action, body: action.body) {
             let api = model.api.actions.first { $0.compiledAction == action.id }
@@ -3040,7 +3040,7 @@ extension NativeSwiftEmitter {
                 if case .predicate = step { guardStep = true } else { guardStep = false }
                 if !guardStep || predicate.booleanConstant != true {
                     let (source, actual) = try checkedCompactPredicate(predicate, scope: scope, check: check)
-                    if guardStep { try guards?.record(predicate, source: source, scope: scope, emitter: self) }
+                    if guardStep { try guards?.record(predicate, source: source, emitter: self) }
                     canThrow = canThrow || actual.contains("try")
                     if guardStep {
                         instructions += ["guard"] + actual + ["else", "{", "return"] + (choice == nil ? ["[", "]"] : ["nil"]) + ["}"]
