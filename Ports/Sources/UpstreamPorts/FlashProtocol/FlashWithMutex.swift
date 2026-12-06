@@ -538,7 +538,7 @@ package enum FlashWithMutexChecks {
     package static var apFlashWithMutex: Run {
         get throws {
             try .run("APFlashWithMutex",
-                     configuration: .init(nodes: [(OneOf<Symbol, Text>.second(.n1) as OneOf<Symbol, Text>), (OneOf<Symbol, Text>.second(.n2) as OneOf<Symbol, Text>)], data: [(OneOf<Symbol, Text>.second(.d1) as OneOf<Symbol, Text>), (OneOf<Symbol, Text>.second(.d2) as OneOf<Symbol, Text>)], undefined: (OneOf<Symbol, Text>.second(.undefined) as OneOf<Symbol, Text>)),
+                     configuration: .init(nodes: [.second(.n1), .second(.n2)], data: [.second(.d1), .second(.d2)], undefined: .second(.undefined)),
                      checking: [.TypeOK, .CacheStateProp, .CacheDataProp, .MemDataProp, .Lemma_1, .Lemma_2, .Lemma_3, .Lemma_4, .Lemma_5])
         }
     }
@@ -546,7 +546,7 @@ package enum FlashWithMutexChecks {
     package static var mcFlashWithMutex: Run {
         get throws {
             try .run("MCFlashWithMutex",
-                     configuration: .init(nodes: [(OneOf<Symbol, Text>.first(.n1) as OneOf<Symbol, Text>), (OneOf<Symbol, Text>.first(.n2) as OneOf<Symbol, Text>)], data: [(OneOf<Symbol, Text>.first(.d1) as OneOf<Symbol, Text>), (OneOf<Symbol, Text>.first(.d2) as OneOf<Symbol, Text>)], undefined: (OneOf<Symbol, Text>.first(.undefined) as OneOf<Symbol, Text>)),
+                     configuration: .init(nodes: [.first(.n1), .first(.n2)], data: [.first(.d1), .first(.d2)], undefined: .first(.undefined)),
                      checking: [.TypeOK, .CacheStateProp, .CacheDataProp, .MemDataProp, .Lemma_1, .Lemma_2, .Lemma_3, .Lemma_4, .Lemma_5],
                      symmetry: .cacheSymmetry)
         }
