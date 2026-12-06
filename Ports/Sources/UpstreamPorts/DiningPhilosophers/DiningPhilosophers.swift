@@ -94,20 +94,16 @@ package enum DiningPhilosophersModel {
 package enum DiningPhilosophersChecks {
     package typealias Run = DiningPhilosophersModel.Machine.ValidationScenario
 
-    package static func fair(_ name: String, seats: Int) throws -> Run {
-        try .run(name, configuration: .init(tableSize: seats), checking: [.TypeOK, .ExclusiveAccess, .NobodyStarves])
+    package static func fair(_ name: String, seats: Int) -> Run {
+        .run(name, configuration: .init(tableSize: seats), checking: [.TypeOK, .ExclusiveAccess, .NobodyStarves])
     }
 
-    package static var fiveSeats: Run { get throws { try fair("NP5", seats: 5) } }
+    package static let fiveSeats: Run = fair("NP5", seats: 5)
 
-    package static var safety: Run {
-        get throws {
-            try .run("apNP5", label: "AP NP5", configuration: .init(tableSize: 5),
-                     checking: [.TypeOK, .ExclusiveAccess], behavior: .initialAndNext)
-        }
-    }
+    package static let safety: Run = .run("apNP5", label: "AP NP5", configuration: .init(tableSize: 5),
+                    checking: [.TypeOK, .ExclusiveAccess], behavior: .initialAndNext)
 
     // Both fork references coincide at a table for one.
-    package static var oneSeat: Run { get throws { try fair("OneSeat", seats: 1) } }
-    package static var sixSeats: Run { get throws { try fair("SixSeats", seats: 6) } }
+    package static let oneSeat: Run = fair("OneSeat", seats: 1)
+    package static let sixSeats: Run = fair("SixSeats", seats: 6)
 }

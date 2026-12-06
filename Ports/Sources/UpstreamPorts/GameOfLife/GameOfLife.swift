@@ -56,7 +56,5 @@ package enum GameOfLifeModel {
 package enum GameOfLifeChecks {
     package typealias Run = GameOfLifeModel.Machine.ValidationScenario
 
-    package static var gameOfLife: Run {
-        get throws { try .run("GameOfLife", configuration: .init(gridSize: 4), checking: [.TypeOK]) }
-    }
+    package static let gameOfLife: Run = .run("GameOfLife", configuration: .init(gridSize: 4), checking: [.TypeOK])
 }

@@ -53,18 +53,12 @@ package enum TokenRingModel {
 package enum TokenRingChecks {
     package typealias Run = TokenRingModel.Machine.ValidationScenario
 
-    package static var sixNodes: Run {
-        get throws {
-            try .run("sixNodes",
-                     configuration: .init(nodeCount: 6, counterModulus: 6),
-                     checking: [.TypeOK, .Stab],
-                     deadlock: nil)
-        }
-    }
+    package static let sixNodes: Run = .run("sixNodes",
+                    configuration: .init(nodeCount: 6, counterModulus: 6),
+                    checking: [.TypeOK, .Stab],
+                    deadlock: nil)
 
-    package static var apTokenRing: Run {
-        get throws { try .run("APTokenRing", configuration: .init(nodeCount: 6, counterModulus: 6), checking: [.TypeOK]) }
-    }
+    package static let apTokenRing: Run = .run("APTokenRing", configuration: .init(nodeCount: 6, counterModulus: 6), checking: [.TypeOK])
 
-    package static var scenarios: [Run] { get throws { try [sixNodes, apTokenRing] } }
+    package static let scenarios: [Run] = [sixNodes, apTokenRing]
 }

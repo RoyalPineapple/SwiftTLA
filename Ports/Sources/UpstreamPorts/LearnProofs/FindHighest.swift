@@ -60,21 +60,13 @@ package enum FindHighestModel {
 package enum FindHighestChecks {
     package typealias Run = FindHighestModel.Machine.ValidationScenario
 
-    package static var mcFindHighest: Run {
-        get throws {
-            try .run("MCFindHighest",
-                     configuration: .init(maxLength: 3, maxNat: 4),
-                     checking: [.TypeOK, .InductiveInvariant, .DoneIndexValue, .Correctness])
-        }
-    }
+    package static let mcFindHighest: Run = .run("MCFindHighest",
+                    configuration: .init(maxLength: 3, maxNat: 4),
+                    checking: [.TypeOK, .InductiveInvariant, .DoneIndexValue, .Correctness])
 
-    package static var shortSequences: Run {
-        get throws {
-            try .run("ShortSequences",
-                     configuration: .init(maxLength: 2, maxNat: 3),
-                     checking: [.TypeOK, .InductiveInvariant, .DoneIndexValue, .Correctness])
-        }
-    }
+    package static let shortSequences: Run = .run("ShortSequences",
+                    configuration: .init(maxLength: 2, maxNat: 3),
+                    checking: [.TypeOK, .InductiveInvariant, .DoneIndexValue, .Correctness])
 
-    package static var scenarios: [Run] { get throws { try [mcFindHighest, shortSequences] } }
+    package static let scenarios: [Run] = [mcFindHighest, shortSequences]
 }
