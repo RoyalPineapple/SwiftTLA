@@ -13,22 +13,26 @@ package struct TuringConsensusModel: Sendable {
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    private enum Step: String, CaseIterable { case choose = "Next" }
+    package struct State { package var chosen: Set<Choice> = Set<Choice>() }
+
+    package enum Action: String, CaseIterable, Sendable { case choose = "Next" }
 
     package static var spec: TLASpec {
-        #spec("TuringConsensus") { scope in
+        #spec(State.self, actions: Action.self, named: "TuringConsensus") { state, scope in
             Extends(.finiteSets)
-            let Value = scope.parameter(as: Set<Choice>.self, in: Set<Set<Choice>>([Set([.a, .b, .c]), Set([.v1, .v2]), Set([.v1])]))
-            let chosen = scope.sharedVar(initial: Set<Choice>())
-            Do(Step.choose, when: chosen.isEmpty) {
-                With(Value) { value in chosen.insert(value) }
+            let values = scope.parameter(tlaName: "Value", as: Set<Choice>.self, in: Subsets(of: Choice.all.assuming(Set<Choice>.self)))
+            Do(Action.choose, when: state.chosen.isEmpty) {
+                With(values) { value in state.chosen.insert(value) }
             }
             Invariant("Inv") {
-                chosen.isSubset(of: Value)
-                chosen.count <= 1
+                state.chosen.isSubset(of: values)
+                state.chosen.count <= 1
             }
             Validation("published") {
-                Bind(Value, to: Set<Choice>([.a, .b, .c]))
+                Bind(values, to: Set<Choice>([.a, .b, .c]))
+            }.checkingDeadlock(false)
+            Validation("TwoChoices") {
+                Bind(values, to: Set<Choice>([.a, .c]))
             }.checkingDeadlock(false)
         }
     }

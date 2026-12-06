@@ -38,6 +38,10 @@ public macro spec(_ name: StaticString, @SpecBuilder _ body: () -> [SpecComponen
 @freestanding(expression)
 public macro spec(_ name: StaticString, @SpecBuilder scoped body: (SpecificationScope) -> [SpecComponent]) -> TLASpec = #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro")
 
+/// Sets the published TLA identifier of an authored state field.
+@attached(peer)
+public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAPlugin", type: "StateFieldNameMacro")
+
 @attached(memberAttribute)
 @attached(member, names: named(Label))
 public macro _TLAActionPayloads(_ names: String...) = #externalMacro(module: "SwiftTLAPlugin", type: "ModelMacro")
@@ -59,7 +63,15 @@ public macro spec<S: _AuthoredModelState, A: Hashable & Sendable>(_ state: S.Typ
     #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void
 
 @freestanding(expression)
+public macro spec<S: _AuthoredModelState, A: Hashable & Sendable>(_ state: S.Type, actions: A.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, SpecificationScope) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void
+
+@freestanding(expression)
 public macro spec<S: _AuthoredModelState, A: Hashable & Sendable>(_ state: S.Type, actions: A.Type, named name: StaticString? = nil, initially: S.InitialDomains, @SpecBuilder _ body: (S.Fields) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro")
+
+@freestanding(expression)
+public macro spec<S: _AuthoredModelState, A: Hashable & Sendable>(_ state: S.Type, actions: A.Type, named name: StaticString? = nil, initially: S.InitialDomains, @SpecBuilder _ body: (S.Fields, SpecificationScope) -> [SpecComponent]) -> TLASpec =
     #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro")
 
 @freestanding(expression)

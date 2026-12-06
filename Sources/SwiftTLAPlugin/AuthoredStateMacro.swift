@@ -15,9 +15,10 @@ public struct AuthoredStateMacro: MemberMacro, ExtensionMacro {
         let handles = fields.map { "public let \($0.name): SwiftTLA.SharedVariable<\($0.type)>" }.joined(separator: "\n")
         let bindings = fields.map { field in
             let argument = field.initial.map { "initial: " + $0.trimmedDescription } ?? "initiallyIn: initially." + field.name
-            return "\(field.name): scope.sharedVar(_name: \(String(reflecting: field.name)), \(argument))"
+            let naming = field.tlaName.map { "tlaName: " + String(reflecting: $0) + ", " } ?? ""
+            return "\(field.name): scope.sharedVar(_name: \(String(reflecting: field.name)), \(naming)\(argument))"
         }.joined(separator: ", ")
-        let keys = fields.map { "\\\(state.name.text).\($0.name): .init(swiftName: \(String(reflecting: $0.name)), formalName: \(String(reflecting: $0.name)))" }.joined(separator: ", ")
+        let keys = fields.map { "\\\(state.name.text).\($0.name): .init(swiftName: \(String(reflecting: $0.name)), formalName: \(String(reflecting: $0.tlaName ?? $0.name)))" }.joined(separator: ", ")
         let names = fields.map { "\\\(state.name.text).\($0.name): \(String(reflecting: $0.name))" }.joined(separator: ", ")
         var members: [DeclSyntax] = [
             "public init(\(raw: parameters)) { \(raw: assignments) }",
@@ -41,5 +42,23 @@ public struct AuthoredStateMacro: MemberMacro, ExtensionMacro {
                                  providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo _: [TypeSyntax],
                                  in context: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
         [try ExtensionDeclSyntax("extension \(type): SwiftTLA._AuthoredModelState {}")]
+    }
+}
+
+/// The enclosing authored state macro reads this field's spelling.
+public struct StateFieldNameMacro: PeerMacro {
+    public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
+                                 in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        guard declaration.is(VariableDeclSyntax.self),
+              let containingType = context.lexicalContext.first?.as(StructDeclSyntax.self),
+              context.lexicalContext.dropFirst().contains(where: { $0.is(StructDeclSyntax.self) }) else {
+            throw SourceParseDiagnostic(message: "Use @TLAName on a nested model State field.", source: node)
+        }
+        guard containingType.attributes.contains(where: {
+            $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.hasSuffix("_TLAState") == true
+        }) || containingType.name.text == "State" else {
+            throw SourceParseDiagnostic(message: "Use @TLAName on an authored State field.", source: node)
+        }
+        return []
     }
 }

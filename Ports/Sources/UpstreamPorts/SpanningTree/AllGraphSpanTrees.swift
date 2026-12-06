@@ -18,9 +18,9 @@ package struct AllGraphSpanTreesModel: Sendable {
     package static var spec: TLASpec {
         #spec("SpanTreeTest") { scope in
             Extends(.integers, .finiteSets)
-            let nodes = scope.parameter(tlaName: "Nodes", as: Set<Node>.self, in: Subsets(of: Set<Node>([Node.n1, Node.n2, Node.n3, Node.n4, Node.n5])))
+            let nodes = scope.parameter(tlaName: "Nodes", as: Set<Node>.self, in: Subsets(of: Node.all.assuming(Set<Node>.self)))
             let root = scope.parameter(tlaName: "Root", as: Node.self, in: nodes)
-            let maxCardinality = scope.parameter(tlaName: "MaxCardinality", as: Int.self, in: 5...5)
+            let maxCardinality = scope.parameter(tlaName: "MaxCardinality", as: Int.self, in: Int.all)
             Assume(nodes.contains(root) && maxCardinality >= 0 && maxCardinality >= nodes.count)
             let possibleEdges = Where(Subsets(of: nodes)) { edge in edge.count == 2 }
             let edges = scope.sharedVar(tlaName: "Edges", initiallyIn: Subsets(of: possibleEdges))
@@ -60,6 +60,11 @@ package struct AllGraphSpanTreesModel: Sendable {
                 Bind(nodes, to: Set<Node>([Node.n1, Node.n2, Node.n3, Node.n4]))
                 Bind(root, to: Node.n1)
                 Bind(maxCardinality, to: 5)
+            }.checkingDeadlock(false)
+            Validation("ThreeNodes") {
+                Bind(nodes, to: Set<Node>([Node.n1, Node.n2, Node.n3]))
+                Bind(root, to: Node.n1)
+                Bind(maxCardinality, to: 3)
             }.checkingDeadlock(false)
             Validation("FiveNodes") {
                 Bind(nodes, to: Set<Node>([Node.n1, Node.n2, Node.n3, Node.n4, Node.n5]))

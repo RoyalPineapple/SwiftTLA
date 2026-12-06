@@ -325,6 +325,7 @@ package final class ParserSession {
 
     /// Source bindings visible to the source expression currently being parsed.
     var authoredStateReceiver: String?
+    var authoredScopeReceiver: String?
     var authoredStateFields: [(name: String, type: CompiledValueType, declaration: VariableDeclSyntax)] = []
 
     func authoredField(_ expression: ExprSyntax, scope: TypedFacadeScope) -> (String, CompiledValueType)? {

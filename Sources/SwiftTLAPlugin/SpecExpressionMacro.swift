@@ -83,7 +83,7 @@ public struct SpecExpressionMacro: ExpressionMacro {
         }
 
         let params = ModelSpecificationSyntax.parameterNames(in: closure)
-        let hasSeparateScope = header?.effects != nil && params.count == 3
+        let hasSeparateScope = header?.hasScope(parameterCount: params.count) == true
         let parameterScope = hasSeparateScope ? params[1] : params.first
         let rewriter = DSLRewriter(context: context, parameterScope: parameterScope)
         var rewritten = rewriter.rewrite(closure).as(ClosureExprSyntax.self) ?? closure

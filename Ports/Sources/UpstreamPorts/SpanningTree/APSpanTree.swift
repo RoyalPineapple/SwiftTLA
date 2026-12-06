@@ -19,11 +19,12 @@ package struct APSpanTreeModel: Sendable {
     package static var spec: TLASpec {
         #spec("APSpanTree") { scope in
             Extends(.integers, .finiteSets)
-            let nodes = scope.parameter(tlaName: "Nodes", as: Set<Node>.self, in: Subsets(of: Set<Node>([Node.n1, Node.n2, Node.n3])))
+            let nodes = scope.parameter(tlaName: "Nodes", as: Set<Node>.self, in: Subsets(of: Node.all.assuming(Set<Node>.self)))
             let root = scope.parameter(tlaName: "Root", as: Node.self, in: nodes)
-            let maxCardinality = scope.parameter(tlaName: "MaxCardinality", as: Int.self, in: 3...3)
+            let maxCardinality = scope.parameter(tlaName: "MaxCardinality", as: Int.self, in: Int.all)
             Assume(nodes.contains(root) && maxCardinality >= 0 && maxCardinality >= nodes.count)
-            let edges = scope.parameter(tlaName: "Edges", as: Set<Set<Node>>.self, in: Set<Set<Set<Node>>>([Set<Set<Node>>([[Node.n1, Node.n2], [Node.n2, Node.n3]])]))
+            let possibleEdges = Subsets(of: nodes).filter { edge in edge.count == 2 }
+            let edges = scope.parameter(tlaName: "Edges", as: Set<Set<Node>>.self, in: Subsets(of: possibleEdges))
             Assume(edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 })
             let parent = scope.sharedVar(tlaName: "mom", initial: Dictionary<Node, Node>.mapping(over: nodes) { n in n.expr })
             let distanceFromRoot = scope.sharedVar(tlaName: "dist", initial: Dictionary<Node, Int>.mapping(over: nodes) { n in
@@ -49,6 +50,12 @@ package struct APSpanTreeModel: Sendable {
                 Bind(root, to: Node.n1)
                 Bind(maxCardinality, to: 3)
                 Bind(edges, to: Set<Set<Node>>([[Node.n1, Node.n2], [Node.n2, Node.n3]]))
+            }.checkingDeadlock(false)
+            Validation("TwoNodes") {
+                Bind(nodes, to: Set<Node>([Node.n1, Node.n2]))
+                Bind(root, to: Node.n1)
+                Bind(maxCardinality, to: 2)
+                Bind(edges, to: Set<Set<Node>>([[Node.n1, Node.n2]]))
             }.checkingDeadlock(false)
         }
     }

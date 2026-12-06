@@ -17,7 +17,7 @@ extension ParserSession {
     func bindAuthoredState(_ header: SpecTypeHeader, state: StructDeclSyntax, closure: ClosureExprSyntax) throws {
         let fields = try AuthoredStateField.read(state)
         let parameters = ModelSpecificationSyntax.parameterNames(in: closure)
-        guard (parameters.count == (header.effects == nil ? 1 : 2) || (header.effects != nil && parameters.count == 3)), let receiver = parameters.first else {
+        guard (parameters.count == (header.effects == nil ? 1 : 2) || header.hasScope(parameterCount: parameters.count)), let receiver = parameters.first else {
             throw SourceParseDiagnostic(message: "Name the state argument and, when declared, the effects argument.", source: closure)
         }
         var ranges: [String: ExprSyntax] = [:]
@@ -36,11 +36,13 @@ extension ParserSession {
         guard Set(ranges.keys) == Set(fields.filter { $0.initial == nil }.map(\.name)) else {
             throw SourceParseDiagnostic(message: "Supply exactly one initial domain for each field without an initializer.", source: state)
         }
+        authoredScopeReceiver = header.hasScope(parameterCount: parameters.count) ? parameters[1] : nil
         authoredStateReceiver = receiver
         authoredStateFields = try fields.map { field in
             let argument = field.initial.map { "initial: " + $0.trimmedDescription }
                 ?? "initiallyIn: " + ranges[field.name]!.trimmedDescription
-            let item = Parser.parse(source: "let \(field.name): SharedVariable<\(field.type)> = \(receiver).sharedVar(\(argument))")
+            let naming = field.tlaName.map { "tlaName: " + String(reflecting: $0) + ", " } ?? ""
+            let item = Parser.parse(source: "let \(field.name): SharedVariable<\(field.type)> = \(receiver).sharedVar(\(naming)\(argument))")
             guard let decl = item.statements.first?.item.as(VariableDeclSyntax.self), !decl.hasError else {
                 throw SourceParseDiagnostic(message: "Invalid state field declaration.", source: state)
             }
@@ -66,7 +68,7 @@ extension ParserSession {
         defer { specBindings = outerBindings }
         sourceScope = .empty
         let receivers = closureParameterNames(in: closure)
-        let declarationScope = authoredStateReceiver != nil && receivers.count == 3 ? receivers[1] : receivers.first
+        let declarationScope = authoredScopeReceiver ?? receivers.first
         if let authoredStateReceiver, authoredStateReceiver != declarationScope {
             sourceScope = sourceScope.extendingCheckingScope(authoredStateReceiver)
         }
