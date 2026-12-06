@@ -1667,6 +1667,8 @@ public func If(_ condition: some TypedExpression<Bool>, @DoBuilder _ then: () ->
     ConditionalStep(arms: [(condition.stateExpr, then().map(\.model))])
 }
 
+// Keep explicitly StepStatement-typed callers while inferring the chainable form inside Do.
+@_disfavoredOverload
 public func If(
     _ condition: some TypedExpression<Bool>,
     @DoBuilder _ then: () -> [StepStatement],
