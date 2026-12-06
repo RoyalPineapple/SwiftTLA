@@ -24,6 +24,7 @@ package struct CompiledProgram: Sendable {
     let requiredStandardModules: Set<StandardModule>
     package var moduleName: String { moduleMetadata.name }
     package let layout: CompiledLayout
+    package var expressionOutlining = ExpressionOutlining()
     package let behavior: CompiledBehavior
     package internal(set) var verifiedDefinitions: [ActionID: [StraightLineAssignmentCheck.VerifiedDefinition]] = [:]
     package let refinements: [CompiledRefinementProgram]

@@ -369,7 +369,7 @@ extension CompiledModuleMetadata {
       name: metadata.name,
       extendsModules: metadata.authoredPlusCalExtends + requiredModules.map(\.rawValue).sorted().filter { !metadata.authoredPlusCalExtends.contains($0) },
       constants: constantDeclaration(including: parameterNames).map { [$0] } ?? [],
-      preludeDeclarations: declarations.shapeDefinitions + prelude,
+      preludeDeclarations: declarations.localDefinitions + prelude,
       algorithm: plusCalAlgorithm,
       defineDeclarations: define,
       postTranslationDeclarations: postTranslationDeclarations,

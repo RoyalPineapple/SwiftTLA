@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLACompilerSupport
 import Testing
 
 struct ConfiguredWideIntegerOutcomeTests {
@@ -53,6 +54,24 @@ struct ConfiguredWideIntegerOutcomeTests {
         #expect(abstract.tla.contains("small = 0"))
         #expect(!abstract.tla.contains(ConfiguredInt64.declaration))
         #expect(!linked.tlaBundle.usesConfiguredInt64)
+    }
+
+    @Test("Shared conditional arithmetic evaluates only its selected arm")
+    func selectedArmDeterminesTheFailure() throws {
+        var machine = try ConditionalArithmeticModel.makeMachine()
+        try machine.send(.copy)
+        #expect(machine.state.first == 2 && machine.state.second == 2)
+        try machine.send(.arm)
+        let before = machine.state
+        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 2])) {
+            try machine.send(.copy)
+        }
+        #expect(machine.state == before)
+        let compiled = try compiledFixture(ConditionalArithmeticModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: ConditionalArithmeticModel.spec.compile()))
+        let bindings = program.expressionOutlining.definitions.flatMap(\.bindings)
+        #expect(bindings.contains { $0.value.operation == .add && $0.uses.count == 2 })
+        try retainConfiguredOutput(compiled.render())
     }
 
     private func retainConfiguredOutput(_ rendered: RenderedSpecification) throws {

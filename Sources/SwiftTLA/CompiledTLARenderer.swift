@@ -500,6 +500,36 @@ struct CompiledTLARenderer {
     var shapeOperators: ShapeOperators?
     var configuredInt64: ConfiguredInt64?
 
+    var expressionOutlines = ExpressionOutlining()
+    var outlineValues: [CompiledExpression: String] = [:]
+    var outlinePrefix = ""
+    var outlineParameters: [CompiledOperation: String] = [:]
+    private(set) var outlineDefinitions: [String] = []
+
+    mutating func install(_ plan: ExpressionOutlining, reserving names: Set<String>) throws {
+        guard !plan.definitions.isEmpty else { return }
+        var prefix = "__expr"
+        while names.contains(where: { $0.hasPrefix(prefix) }) { prefix += "_" }
+        let parameters = (0..<(plan.definitions.map { $0.inputs.count }.max() ?? 0)).map { "\(prefix)Arg\($0)" }
+        var bodyRenderer = self
+        for (index, definition) in plan.definitions.enumerated() {
+            let inputs = parameters.prefix(definition.inputs.count)
+            bodyRenderer.outlineParameters = Dictionary(uniqueKeysWithValues: zip(definition.inputs.map(\.operation), inputs))
+            bodyRenderer.outlineValues.removeAll()
+            var locals: [String] = []
+            for (offset, binding) in definition.bindings.enumerated() {
+                let name = "\(prefix)V\(offset)"
+                locals.append("\(name) == \(try bodyRenderer.state(binding.value))")
+                for use in binding.uses { bodyRenderer.outlineValues[use] = name }
+            }
+            var body = try bodyRenderer.state(definition.body)
+            if !locals.isEmpty { body = "(LET \(locals.joined(separator: "\n     ")) IN \(body))" }
+            outlineDefinitions.append("LOCAL \(prefix)\(index)(\(inputs.joined(separator: ", "))) == \(body)")
+        }
+        outlinePrefix = prefix
+        expressionOutlines = plan
+    }
+
     private(set) var guardCalls: [CompiledExpression: String] = [:]
 
     mutating func outlineGuards(for action: CompiledAction) throws -> [String] {
@@ -1980,6 +2010,8 @@ struct CompiledTLARenderer {
     func state(_ expression: CompiledExpression, stateNames: [VariableID: String] = [:]) throws -> String {
         var operand = expression
         while operand.operation == .convert { operand = operand.children[0] }
+        if let local = outlineValues[operand] { return local }
+        if let input = outlineParameters[operand.operation] { return input }
         switch operand.operation {
         case .value(.integer(let value)) where configuredInt64 != nil: return ConfiguredInt64.literal(value)
         case .value(let value): return try literal(value)
@@ -2100,6 +2132,14 @@ struct CompiledTLARenderer {
                     recordInput: groupTotalRecordFields ? sourceType : nil)
                 parts.append("(LET \(name) == \(operand) IN CASE \(predicate) -> \(name))")
             case .expression(let expression):
+                if let local = outlineValues[expression] { parts.append(local); continue }
+                if let index = expressionOutlines.uses[expression] {
+                    let arguments = try expressionOutlines.definitions[index].inputs.map {
+                        try state($0, stateNames: stateNames)
+                    }
+                    parts.append("\(outlinePrefix)\(index)(\(arguments.joined(separator: ", ")))")
+                    continue
+                }
                 switch expression.operation {
                 case .setMap, .unionAll:
                     if let fields = cartesianRecordFields(expression) {

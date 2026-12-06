@@ -102,10 +102,17 @@ private final class ProgramResolver {
                 throw CompiledValueType.unresolvedDiagnostic(function.resultType, at: "function[\(index)].result")
             }
         }
+        var expressionRoots: [CompiledExpression] = []
+        for action in behavior.actions {
+            _ = action.map { expressionRoots.append($0); return $0 }
+        }
+        expressionRoots += (behavior.invariants + behavior.reachabilityProperties).map { $0.predicate.expression }
+        let outlines = ExpressionOutlining(roots: expressionRoots,
+            parameters: Set(checked.layout.parameters.map(\.binder)))
         let program = CompiledProgram(identity: checked.identity, moduleMetadata: checked.moduleMetadata,
             moduleImports: checked.moduleImports, formalModuleReplacements: replacements,
             requiredStandardModules: checked.requiredStandardModules, layout: checked.layout,
-            behavior: behavior, refinements: refinements,
+            expressionOutlining: outlines, behavior: behavior, refinements: refinements,
             generatedRefinements: generatedRefinements, enums: checked.enums,
             projections: projections, variableTypes: checked.variableTypes,
             checkingRegisterTypes: checked.checkingRegisterTypes, bindingTypes: checked.bindingTypes, binderNames: binderNames,

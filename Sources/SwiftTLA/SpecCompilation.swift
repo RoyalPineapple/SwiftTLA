@@ -156,7 +156,7 @@ package struct RenderedModule: Sendable, Equatable {
     let moduleNames: [String: String]
     package let renderedModuleSource: String
     package let constantValues: [ConstantDecl]
-    let shapeDefinitions: [String]
+    let localDefinitions: [String]
     package let evaluationFailureDeclarations: [String]
     package let initialEvaluationFailure: String?
     package let initialEvaluationFailureRecord: String?
@@ -2732,6 +2732,9 @@ extension CompiledProgram {
             while occupied.contains(where: { $0.hasPrefix(prefix) }) { prefix += "_" }
             renderer.configuredInt64 = ConfiguredInt64(prefix: prefix)
         }
+        try renderer.install(expressionOutlining, reserving: reserved.union(modelValues)
+            .union(metadata.modelValueSymbols.values).union(binderNames.values)
+            .union(layout.actions.map(\.renderedName)).union(moduleNames.values))
         if metadata.imports.isEmpty && formalModuleReplacements.isEmpty && renderer.configuredInt64 == nil {
             renderer.shapeOperators = ShapeOperators(reserving: reserved.union(modelValues)
                 .union(metadata.modelValueSymbols.values).union(binderNames.values)
@@ -3047,7 +3050,7 @@ private extension CompiledModuleMetadata {
         return RenderedModule(
             moduleName: name, moduleNames: renderer.moduleNames,
             renderedModuleSource: source, constantValues: constants,
-            shapeDefinitions: renderer.shapeOperators?.definitions ?? [],
+            localDefinitions: renderer.outlineDefinitions + (renderer.shapeOperators?.definitions ?? []),
             evaluationFailureDeclarations: directOutput.evaluationFailureDeclarations,
             initialEvaluationFailure: directOutput.initialFailureAggregate,
             initialEvaluationFailureRecord: directOutput.initialFailureRecord,
@@ -3140,8 +3143,9 @@ private extension CompiledModuleMetadata {
         let stringOrderOffset = lines.count
         func completedSource() -> String {
             var completed = lines
-            if let shapes = renderer.shapeOperators?.definitions, !shapes.isEmpty {
-                completed.insert(contentsOf: shapes + [""], at: stringOrderOffset)
+            let definitions = renderer.outlineDefinitions + (renderer.shapeOperators?.definitions ?? [])
+            if !definitions.isEmpty {
+                completed.insert(contentsOf: definitions + [""], at: stringOrderOffset)
             }
             if let stringOrder = renderer.stringOrderDefinition() {
                 completed.insert(contentsOf: [stringOrder, ""], at: stringOrderOffset)

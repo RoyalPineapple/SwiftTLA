@@ -29,6 +29,7 @@ struct NativeSwiftEmitter {
     private var successorBindings: [BinderID: (value: CompiledExpression, substitutions: [BinderID: String])] = [:]
     private var nativeBinderTypes: [BinderID: CompiledValueType] = [:]
     var expressionFragments: NativeExpressionFragments?
+    private var outlineParameters: [CompiledOperation: String]?
     private var expressionOrdinals: [CompiledExpression: Int] = [:]
     private struct ComparedTypes: Hashable {
         let left: CompiledValueType
@@ -44,6 +45,7 @@ struct NativeSwiftEmitter {
         var pendingOperators: [ResolvedFunctionID] = []
         var inputs: [ResolvedFunctionID: OperatorInputs] = [:]
         var projections: [CompiledValueType: String] = [:]
+        var outlines: [Int: String] = [:]
         var usesDepth = false
         var comparators: [ComparedTypes: String] = [:]
     }
@@ -901,6 +903,12 @@ struct NativeSwiftEmitter {
         activeFunctions: Set<ResolvedFunctionID> = []
     ) throws -> String {
         if let value = expressionValues[id] { return value }
+        if let outlineParameters {
+            if let name = outlineParameters[id.operation] { return name }
+        } else if expressionValues.isEmpty, substitutions.isEmpty,
+                  let index = program.expressionOutlining.uses[id] {
+            return try outlinedExpression(index, state: state)
+        }
         if case .choose = id.operation, isClosedChoice(id) {
             if let ordinal = closedChoices[id] { return "(try Self._closedChoice\(ordinal).get())" }
             let ordinal = closedChoices.count
@@ -1090,6 +1098,36 @@ struct NativeSwiftEmitter {
 
     /// Keep checked arithmetic in evaluation order without nesting Swift calls
     /// according to the depth of the formal expression tree.
+    private mutating func outlinedExpression(_ index: Int, state: String) throws -> String {
+        let definition = program.expressionOutlining.definitions[index]
+        let name: String
+        if let existing = shared.outlines[index] {
+            name = existing
+        } else {
+            var helper = self
+            helper.expressionFragments = nil
+            helper.outlineParameters = Dictionary(uniqueKeysWithValues: definition.inputs.enumerated().map {
+                ($0.element.operation, "input\($0.offset)")
+            })
+            let parameters = try definition.inputs.enumerated().map {
+                "_ input\($0.offset): \(try swiftType($0.element.resultType))"
+            }
+            var statements: [String] = []
+            for (index, binding) in definition.bindings.enumerated() {
+                let name = "value\(index)"
+                let value = try helper.expression(binding.value)
+                statements.append("let \(name) = \(value)")
+                for use in binding.uses { helper.expressionValues[use] = name }
+            }
+            statements.append("return \(try helper.expression(definition.body))")
+            name = try sharedFunction("_nativeExpression", signature:
+                "(\(parameters.joined(separator: ", "))) throws -> \(swiftType(definition.body.resultType)) {\n\(statements.joined(separator: "\n"))\n}")
+            shared.outlines[index] = name
+        }
+        let arguments = try definition.inputs.map { try expression($0, state: state) }
+        return "(try \(name)(\(arguments.joined(separator: ", "))))"
+    }
+
     private mutating func arithmeticExpression(
         _ root: CompiledExpression, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>

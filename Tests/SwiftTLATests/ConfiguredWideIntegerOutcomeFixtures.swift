@@ -45,3 +45,26 @@ struct ConfiguredWideIntegerParameterModel {
         }
     }
 }
+
+@TLAModel
+struct ConditionalArithmeticModel: ParameterlessGeneratedModel {
+    enum Step: String, CaseIterable { case copy, arm }
+
+    static var spec: TLASpec {
+        #spec("ConditionalArithmetic") { scope in
+            let start = scope.sharedVar(initial: 1)
+            let limit = scope.sharedVar(initial: 9_223_372_036_854_775_807)
+            let armed = scope.sharedVar(initial: false)
+            let first = scope.sharedVar(initial: 0)
+            let second = scope.sharedVar(initial: 0)
+            let end = start + 1
+            let clipped = If(limit < end, then: limit, else: end)
+            let selected = If(armed, then: limit + 2, else: clipped)
+            Do(Step.copy) {
+                first.set(selected)
+                second.set(selected)
+            }
+            Do(Step.arm) { armed.set(true) }
+        }
+    }
+}
