@@ -6,41 +6,53 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum BarrierModel {
-    private enum Step: String, CaseIterable {
-        case arrive = "b0"
-        case release = "b1"
+    package enum Location: String, TLAValueType {
+        case arriving = "b0"
+        case waiting = "b1"
+        package static var defaultValue: Self { .arriving }
+    }
+
+    package struct State {
+        @TLAName("pc") package var locations: [Int: Location]
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("b0") case arrive(process: Int)
+        @TLAName("b1") case release
     }
 
     package static var spec: TLASpec {
-        #spec("Barrier") { scope in
+        #spec(State.self, actions: Action.self, named: "Barrier") { (scope: SpecificationScope) in
             Extends(.integers)
-            let N = scope.parameter(as: Int.self, in: Int.all)
-            let processes = IntRange(1, through: N)
-            let pc = scope.sharedVar(initial: Dictionary<Int, String>.mapping(over: processes) { _ in "b0" })
+            let processCount = scope.parameter(tlaName: "N", as: Int.self, in: Int.all)
+            let processes = IntRange(1, through: processCount)
+            let state = State.initially(in: scope, locations: .value(Dictionary<Int, Location>.mapping(over: processes) { _ in Location.arriving }))
 
-            Do(Step.arrive, over: processes) { process in
-                Guard(pc[process] == "b0")
-                pc[process].set("b1")
+            Do(Action.Label.arrive, over: processes) { process in
+                Guard(state.locations[process] == Location.arriving)
+                state.locations[process].set(Location.waiting)
             }
-            Do(Step.release) {
-                Guard(processes.allSatisfy { process in pc[process] == "b1" })
-                pc.set(Dictionary<Int, String>.mapping(over: processes) { _ in "b0" })
+            Do(Action.Label.release) {
+                Guard(processes.allSatisfy { process in state.locations[process] == Location.waiting })
+                state.locations.set(Dictionary<Int, Location>.mapping(over: processes) { _ in Location.arriving })
             }
 
             let typeOK = Invariant("TypeOK") {
-                pc.keys == processes
-                processes.allSatisfy { process in pc[process] == "b0" || pc[process] == "b1" }
+                state.locations.keys == processes
+                processes.allSatisfy { process in state.locations[process] == Location.arriving || state.locations[process] == Location.waiting }
             }
-            let BarrierProperty = Temporal(.alwaysStep(on: pc) { before, after in
+            let releaseTogether = Temporal("BarrierProperty", .alwaysStep(on: state.locations) { before, after in
                 processes.allSatisfy { p in
                     processes.allSatisfy { q in
-                        before[p] != "b0" || before[q] != "b1" || after[q] == "b1"
+                        before[p] != Location.arriving || before[q] != Location.waiting || after[q] == Location.waiting
                     }
                 }
             })
 
-            Validation("APBarrier") { Bind(N, to: 6) }.checking(only: [typeOK])
-            Validation("Barrier") { Bind(N, to: 6) }.checking(only: [typeOK, BarrierProperty])
+            Validation("APBarrier") { Bind(processCount, to: 6) }.checking(only: [typeOK])
+            Validation("TwoProcessSafety") { Bind(processCount, to: 2) }.checking(only: [typeOK])
+            Validation("TwoProcessRelease") { Bind(processCount, to: 2) }.checking(only: [typeOK, releaseTogether])
+            Validation("Barrier") { Bind(processCount, to: 6) }.checking(only: [typeOK, releaseTogether])
         }
     }
 }

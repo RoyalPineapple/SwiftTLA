@@ -165,7 +165,7 @@ package enum BarriersModel {
                     state.secondGatePermits <= 0 || state.secondGatePermits == secondChamber.count
                 }
             }
-            let abstract = Instance(of: BarrierModel.Machine.self) { Bind(\.N, to: config.processCount) }
+            let abstract = Instance(of: BarrierModel.Machine.self) { Bind(\.processCount, to: config.processCount) }
             let translatedPC = Dictionary<Int, String>.mapping(over: processes) { process in
                 If(process.isAt(anyOf:
                     Action.Label.lockForArrival, .countArrival, .checkForLastArrival, .openFirstGate,
@@ -174,7 +174,7 @@ package enum BarriersModel {
                 ), then: "b1", else:
                     If(process.isAt(anyOf: Action.Label.startBarrierRound) || state.secondGatePermits > 0, then: "b0", else: "b1"))
             }
-            Refinement("BSpec", instance: abstract) { Map(\.pc, projecting: translatedPC) }
+            Refinement("BSpec", instance: abstract) { Map(\.locations, projecting: translatedPC) }
             Validation("TwoProcesses", configuration: .init(processCount: 2))
             Validation("published", configuration: .init(processCount: 6))
         }
