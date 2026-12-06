@@ -89,6 +89,7 @@ package struct DiningPhilosophersModel: Sendable {
                         .behavior(.initialAndNext)
                     // Both fork references coincide at a table for one.
                     Validation("OneSeat") { Bind(tableSize, to: 1) }
+                    Validation("SixSeats") { Bind(tableSize, to: 6) }
                 }
             }
         }
