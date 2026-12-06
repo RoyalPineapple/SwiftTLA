@@ -6,7 +6,7 @@ import SwiftTLA
 /// execution, and a typed actor that owns the generated machine.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: StateMachine, ConfiguredGeneratedModel)
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
 public macro TLAModel(refinementTarget: Bool = false) = #externalMacro(module: "SwiftTLAPlugin", type: "ModelMacro")
 
 @attached(member, names: named(defaultValue), named(finiteValues), named(_formalSetIndex), named(equal), named(hash))
