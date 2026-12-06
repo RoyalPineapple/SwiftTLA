@@ -8,7 +8,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct DeviceContract {
+enum DeviceContract {
     enum DeviceID: String, CaseIterable { case east, west }
     enum Label: String, CaseIterable { case advance }
 
@@ -31,7 +31,14 @@ struct DeviceContract {
                 devices.allSatisfy { device in phase[device] >= 0 }
             }
 
-            Validation("twoDevices") { Bind(devices, to: Set<DeviceID>([.east, .west])) }
+        }
+    }
+}
+
+enum DeviceChecks {
+    static var twoDevices: DeviceContract.Machine.ValidationScenario {
+        get throws {
+            try .run("twoDevices", configuration: .init(devices: [.east, .west]), checking: [.NonnegativePhase])
         }
     }
 }
@@ -45,8 +52,8 @@ without storing an app object.
 
 
 ```swift
-let configuration = try DeviceContract.Configuration(devices: [.east, .west])
-var machine = try DeviceContract.makeMachine(configuration: configuration)
+let configuration = try DeviceContract.Machine.Configuration(devices: [.east, .west])
+var machine = try DeviceContract.Machine.makeMachine(configuration: configuration)
 try machine.send(.advance(process: .east))
 let firstPhase: Int? = machine.state.phase[.east]
 ```

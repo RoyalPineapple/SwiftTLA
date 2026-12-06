@@ -62,10 +62,14 @@ package enum RandomAccessFileModel {
             Invariant("TypeOK") {
                 Sequences(of: bytes).contains(content.elems) && content.elems.count <= maxOffset && offsets.contains(pointer)
             }
-            Validation("FileContract") {
-                Bind(maxOffset, to: 3)
-                Bind(symbols, to: Set<Byte>([.a, .b]))
-            }
+        }
+    }
+}
+
+package enum RandomAccessFileChecks {
+    package static var fileContract: RandomAccessFileModel.Machine.ValidationScenario {
+        get throws {
+            try .run("FileContract", configuration: .init(maxOffset: 3, symbols: [.a, .b]), checking: [.TypeOK])
         }
     }
 }
