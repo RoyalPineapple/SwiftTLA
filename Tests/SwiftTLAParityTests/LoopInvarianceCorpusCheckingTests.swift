@@ -7,6 +7,11 @@ import UpstreamParity
 
 @Suite(PublishedPortsScope())
 struct LoopInvarianceCorpusCheckingTests {
+    private func weakNextFrame(in module: String) throws -> [String] {
+        let clause = try #require(module.firstMatch(of: #/WF_<<([^>]+)>>\(Next\)/#))
+        return clause.1.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.sorted()
+    }
+
     @Test("LoopInvariance references resolve model-owned scenarios and preserve pinned inputs")
     func resolvesPinnedReferences() throws {
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
@@ -96,7 +101,7 @@ struct LoopInvarianceCorpusCheckingTests {
         let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == Set(["PCorrect", "TypeOK", "Inv", "Termination"]))
         #expect(rendered.checksDeadlock)
-        #expect(rendered.tlaBundle.tla.contains("WF_<<pc, seq, seq0, U>>(Next)"))
+        #expect(try weakNextFrame(in: rendered.tlaBundle.tla) == ["U", "pc", "seq", "seq0"])
     }
 
     @Test("MCBinarySearch preserves positive sorted inputs and every selected property")
@@ -119,7 +124,7 @@ struct LoopInvarianceCorpusCheckingTests {
         let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == Set(["resultCorrect", "TypeOK", "Inv", "Termination"]))
         #expect(rendered.checksDeadlock)
-        #expect(rendered.tlaBundle.tla.contains("WF_<<pc, seq, val, low, high, result>>(Next)"))
+        #expect(try weakNextFrame(in: rendered.tlaBundle.tla) == ["high", "low", "pc", "result", "seq", "val"])
         #expect(rendered.tlaBundle.cfg.contains("PROPERTY Termination"))
     }
 }
