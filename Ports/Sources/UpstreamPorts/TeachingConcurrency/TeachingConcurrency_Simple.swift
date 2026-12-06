@@ -1,61 +1,57 @@
-// Interleaved processes update their own entries in two shared arrays.
+// Each process raises its flag, then reads its predecessor’s flag. At least one process must see a raised flag.
 // https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/TeachingConcurrency/Simple.tla
 
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/TeachingConcurrency/Simple.tla, Simple.cfg (N = 5).
 @TLAModel
-package struct TeachingSimpleN5Model: Sendable {
-    package enum Process: Int, CaseIterable, FiniteTLAValueDomain {
-        case p0, p1, p2, p3, p4
-
-        package static var defaultValue: Self { .p0 }
-        package static let finiteValues = allCases
-        package var tlaValue: TLAValue { .int(rawValue) }
+package struct TeachingSimpleModel: Sendable {
+    private enum Step: String, CaseIterable {
+        case raiseFlag = "a"
+        case readPredecessor = "b"
     }
 
-    private enum Step: String, CaseIterable { case a, b }
-
     package static var spec: TLASpec {
-        #spec("Simple") {
+        #spec("Simple") { model in
             Extends(.integers)
+            let processCount = model.parameter(tlaName: "N", as: Int.self, in: Int.all)
+            Assume(processCount > 0)
+            let processes = 0..<processCount
+
             Algorithm("Simple") { scope in
-                let x = scope.sharedVar(initial: Function<Process, Int>.mapping { _ in 0 })
-                let y = scope.sharedVar(initial: Function<Process, Int>.mapping { _ in 0 })
-                let predecessor = Function<Process, Process>.literal(
-                    (.p0, .p4), (.p1, .p0), (.p2, .p1), (.p3, .p2), (.p4, .p3)
-                )
+                let zeros = Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }
+                let flags = scope.sharedVar(tlaName: "x", initial: zeros)
+                let observations = scope.sharedVar(tlaName: "y", initial: zeros)
 
-                Each(Process.all) { process in
-                    Do(Step.a) {
-                        x.set(x.updating(process, to: 1))
+                Each(processes) { process in
+                    Do(Step.raiseFlag) {
+                        flags[process].set(1)
                     }
-                    Do(Step.b) {
-                        y.set(y.updating(process, to: x[predecessor[process]]))
+                    Do(Step.readPredecessor) {
+                        let predecessor = If(process == 0, then: processCount - 1, else: process - 1)
+                        observations[process].set(flags[predecessor])
                     }
                 }
 
-                let typeOK = Process.all.allSatisfy { process in
-                    SetExpr<Int>.literal(0, 1).contains(x[process])
-                        && SetExpr<Int>.literal(0, 1).contains(y[process])
-                        && (At(Step.a, process) || At(Step.b, process) || Finished(process))
+                let typeOK = flags.keys == processes && observations.keys == processes && processes.allSatisfy { process in
+                    (0...1).contains(flags[process]) && (0...1).contains(observations[process])
+                        && (At(Step.raiseFlag, process) || At(Step.readPredecessor, process) || Finished(process))
                 }
-                Invariant("PCorrect") {
-                    !Process.all.allSatisfy { process in Finished(process) }
-                        || Process.all.contains { process in y[process] == 1 }
-                }
+                let everyoneFinished = processes.allSatisfy { process in Finished(process) }
+                let someoneSawFlag = processes.contains { process in observations[process] == 1 }
+                Invariant("PCorrect") { !everyoneFinished || someoneSawFlag }
                 Invariant("TypeOK") { typeOK }
                 Invariant("Inv") {
                     typeOK
-                    Process.all.allSatisfy { process in
-                        !(At(Step.b, process) || Finished(process)) || x[process] == 1
+                    processes.allSatisfy { process in
+                        !(At(Step.readPredecessor, process) || Finished(process)) || flags[process] == 1
                     }
-                    !Process.all.allSatisfy { process in Finished(process) }
-                        || Process.all.contains { process in y[process] == 1 }
+                    !everyoneFinished || someoneSawFlag
                 }
             }
-            Validation("simpleValidation", label: "Simple") {}
+
+            Validation("simpleValidation", label: "Simple") { Bind(processCount, to: 5) }
+            Validation("SixProcesses") { Bind(processCount, to: 6) }
         }
     }
 }

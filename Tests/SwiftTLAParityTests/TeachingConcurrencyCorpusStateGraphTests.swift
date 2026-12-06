@@ -8,7 +8,7 @@ import SwiftTLA
 struct TeachingConcurrencyCorpusStateGraphTests {
     @Test("The five-process Simple configuration checks its complete graph and three invariants")
     func configuredSimple() throws {
-        let scenario = try #require(TeachingSimpleN5Model.validationScenarios().first)
+        let scenario = try #require(TeachingSimpleModel.validationScenarios().first)
         #expect(scenario.name == "simpleValidation")
         #expect(scenario.displayName == "Simple")
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
