@@ -1,6 +1,6 @@
 # Upstream example porting rules
 
-This directory is a parity corpus. Each port must preserve the published
+Use the [language design rules](../../../Documentation/DSLDesign.md#language-design-rules) when porting a model. This directory is a parity corpus. Each port must preserve the published
 model's state space and labeled transition relation for its declared finite
 configuration. It is not a place to invent a friendlier algorithm.
 

@@ -49,11 +49,23 @@ consequence the reader can predict. An invariant is a rule that must hold in
 every reachable state. A guard determines whether an action can run. A false
 guard disables that action. A broken invariant reports a failure.
 
+### Language design rules
+
+Apply these rules when designing a feature, authoring a port, or reviewing a generated API.
+
+1. **Declare the machine once.** Use a case-less `@TLAModel` enum with one static `spec: TLASpec`. Its `State` struct contains persistent application values. Its `Action` enum names inputs and their payloads. Instantiate the generated `Machine`. Keep process-local storage with its process and include hidden control in the execution snapshot.
+2. **Carry Swift types through.** The state read from a machine and the actions sent to it have the author's types. Generic APIs should obtain `State`, `Action`, `Configuration`, and `Effects` from the model. Resolve the meaning of an operation once in typed IR. Use a distinct formal collection type where Swift equality would merge values that the model distinguishes.
+3. **Choose defaults by the values they admit.** With no parameters there is exactly one configuration, `EmptyModelConfiguration()`. With no effects there are zero request values, represented by `Never`. Both declarations can be omitted. An assumption-only module needs no invented state or action.
+4. **Show the control flow that changes the graph.** A `Do` is atomic. Later statements see earlier writes. A false `Guard` disables the current path. `If` chooses an arm by its condition. In an `Either`, every enabled arm contributes a possible successor. Preserve action arguments, fairness scope, and trace labels when improving a spelling.
+5. **Put external work on the transition that requests it.** Capture arguments at the authored line. Deliver ordered requests after a successful commit. Checking enabledness, exploring, replaying, or rejecting an action invokes no receiver. A framework callback re-enters as a typed action. See the [camera's cancellation step](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift).
+6. **Let the run choose its question.** A model owns the configuration type and the meaning of its predicates. A peer checks declaration supplies concrete values, selected claims, and expectations. Pass that same run to native checking and TLA+ export. See [the camera's selected checks](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift).
+7. **Preserve observable behavior across representations.** Compare complete initial states, labeled transitions, ordered requests, reached failures with their operands and preceding bindings, and selected checking outcomes. For an upstream port, keep the published configuration and document any representation mapping in the comparator. Report bounded runs with their limits. An exhaustive comparison establishes agreement for that configuration. Proving preservation for every accepted program also requires a checked connection to both compiler outputs.
+
 ## 2. Architecture
 
 ```mermaid
 flowchart TD
-    A[Typed DSL and attached validation scenarios] --> B[Resolve bindings, types and semantics once]
+    A[Typed DSL and selected peer validation] --> B[Resolve bindings, types and semantics once]
     B --> C[Typed model]
     C --> D[Generated Swift transitions and predicates]
     D --> E[Application execution]
@@ -82,7 +94,7 @@ Swift tests do not invoke it.
 
 | Concern | Requirement |
 | --- | --- |
-| Authoring style | Use scoped `#spec`, `Algorithm`, `Each`, `Do`, variables, assignments, and explicit choices |
+| Authoring style | Declare shared state as fields of `State` and register it with `#spec(State.self, …)`. Use `Algorithm` and `Each` when the behavior needs control locations and process scope |
 | Whole-step guard | `Do(label, when: condition)` guards the entire body |
 | Nested guard | `Guard(condition)` guards the enclosing branch where local bindings are available |
 | Removed spelling | `Await` must not exist as an API or compatibility alias |
@@ -133,7 +145,7 @@ Use a declaration's Swift name as its default name in reports and diagnostics.
 Authors must not repeat that name as a required string. For example, a property
 bound as `mutualExclusion` must not also require `"MutualExclusion"`.
 
-For a generated model, `#spec { ... }` uses the enclosing Swift struct name as
+For a generated model, an unnamed `#spec` uses the enclosing Swift model name as
 the TLA+ module name. `#spec("UpstreamModule") { ... }` remains available when
 the formal module must retain a different name; it is an export identity, not
 a second authoring style.
@@ -259,7 +271,7 @@ partial state update.
 
 Direct-TLA models can declare `Do` directly inside scoped `#spec`.
 `Do` returns an `AtomicStep`, which both specification and algorithm builders accept.
-At specification scope, each step declares an independent action over `scope.sharedVar` state.
+At specification scope, each step declares an independent action over the fields of the model’s state.
 No program counter, source-order scheduling, or termination action is added.
 
 ```swift
@@ -921,7 +933,7 @@ independent parity evidence is still required for an explicitly selected reducti
 
 ### Configuration is part of the DSL
 
-The DSL must declare validation configuration beside the algorithm. Native
+The model declares its parameters. A peer checks namespace chooses their values for a run. Native
 validation and TLA+ export must consume the same resolved configuration.
 Authors must not repeat its bindings or check selection in a handwritten
 registry or generated `.cfg` file.

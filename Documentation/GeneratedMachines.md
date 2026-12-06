@@ -15,9 +15,10 @@ formal bundles from the generated export API.
 
 ## Generate a machine
 
-Import `SwiftTLA` and `SwiftTLAMacros`. Apply `@TLAModel` to a struct with a
-`static var spec: TLASpec` declaration. An unnamed `#spec` uses the enclosing
-Swift struct name for the TLA+ module.
+Import `SwiftTLA` and `SwiftTLAMacros`. Declare a case-less `@TLAModel` enum
+with one static `spec: TLASpec`. An unnamed `#spec` uses the enclosing model
+name for the TLA+ module. For an example with authored state and actions, see
+the [first counter](../README.md#write-and-run-your-first-action).
 
 **Example ID:** `generated-machine-bounded-model`
 **Fixture:** `Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/BoundedCounter.swift`

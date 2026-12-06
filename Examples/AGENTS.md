@@ -1,6 +1,6 @@
 # Example architecture
 
-Examples must use SwiftTLA as the behavioral source of truth.
+Examples follow the [language design rules](../Documentation/DSLDesign.md#language-design-rules).
 
 - Put formal state, legal transitions, and properties in the typed `#spec` DSL.
 - Use a generated machine or generated `Actor` for executable state.
