@@ -409,6 +409,7 @@ package enum ValidationEvidenceComparison {
             try? edgeOut.close()
         }
         let footerLength: UInt64 = 1 + 8 * 8 + 1 + 32
+        let referenceRecord = includeSourceNames ? PortCatalog.current.referenceRecords[caseID] : nil
         var reader = try BinaryGraphEvidenceReader(url, checksumFooterLength: footerLength)
         defer { reader.close() }
         guard try reader.bytes(8) == Data("STLAGRF2".utf8),
@@ -500,8 +501,12 @@ package enum ValidationEvidenceComparison {
                     }
                     localID = identity
                 }
-                let key = try reader.bytes(Int(reader.uint32()))
-                do { try CanonicalBinaryState.validate(key) }
+                let input = try reader.bytes(Int(reader.uint32()))
+                let key: Data
+                do {
+                    try CanonicalBinaryState.validate(input)
+                    key = try referenceRecord.map { try CanonicalBinaryState.wrappingIndexedField(in: input, layout: $0) } ?? input
+                }
                 catch { throw ValidationEvidenceComparisonError.invalidEvidence("binary state key") }
                 pendingRepresentative = CanonicalBinaryState.isView(key) ? identity : nil
                 let digest = Crypto.SHA256.hash(data: key)

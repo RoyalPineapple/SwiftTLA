@@ -7,8 +7,10 @@ import UpstreamFormalModules
 package func publishedPorts() -> PortCatalog {
     let source = "Sources/UpstreamPorts"
     let directory = FileManager.default.fileExists(atPath: source) ? source : "Ports/" + source
+    let hunger = PortCatalog.IndexedRecord(field: "hungry", record: "philosopher")
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
-        refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"], formalModules: UpstreamFormalModules.providers)
+        refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"], formalModules: UpstreamFormalModules.providers,
+        referenceRecords: ["dining-philosophers": hunger, "ap-dining-philosophers": hunger])
 }
 
 private let models: [PortModel] = [

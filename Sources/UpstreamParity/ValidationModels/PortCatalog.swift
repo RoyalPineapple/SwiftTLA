@@ -35,14 +35,27 @@ public struct PortCatalog: Sendable {
     package let models: [PortModel]
     package let assumptions: [PortAssumptions]
     package let refinements: [String: String]
+    /// On upstream graph input only, wrap each indexed value in a one-field process record.
+    public struct IndexedRecord: Sendable {
+        package let field: String
+        package let record: String
+        public init(field: String, record: String) {
+            self.field = field
+            self.record = record
+        }
+    }
+
+    package let referenceRecords: [String: IndexedRecord]
     package let formalModules: [String: TLASpec]
 
     public init(modelDirectory: String = "", models: [PortModel] = [], assumptions: [PortAssumptions] = [],
-                refinements: [String: String] = [:], formalModules: [String: TLASpec] = [:]) {
+                refinements: [String: String] = [:], formalModules: [String: TLASpec] = [:],
+                referenceRecords: [String: IndexedRecord] = [:]) {
         self.modelDirectory = modelDirectory
         self.models = models
         self.assumptions = assumptions
         self.refinements = refinements
         self.formalModules = formalModules
+        self.referenceRecords = referenceRecords
     }
 }

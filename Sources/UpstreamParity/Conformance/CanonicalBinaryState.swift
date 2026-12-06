@@ -199,6 +199,51 @@ enum CanonicalBinaryState {
         guard cursor.atEnd else { throw CodingError.malformed }
     }
 
+    /// Re-key the upstream graph without dropping any participant, field, or value.
+    static func wrappingIndexedField(in data: Data, layout: PortCatalog.IndexedRecord) throws -> Data {
+        var cursor = Cursor(data: data)
+        guard try cursor.take(8) == fullVersion else { throw CodingError.malformed }
+        let count = try cursor.count()
+        var fields: [(String, Data)] = []
+        var found = false
+        for _ in 0..<count {
+            let name = String(decoding: try cursor.stringBytes(), as: UTF8.self)
+            if name == layout.field {
+                guard try cursor.byte() == 6 else { throw CodingError.malformed }
+                let length = try cursor.count()
+                let end = cursor.offset + length
+                let members = try cursor.count()
+                var value = Data()
+                var patches: [LengthPatch] = []
+                let sequence = beginValue(tag: 6, to: &value)
+                try appendCount(members, to: &value)
+                for _ in 0..<members {
+                    let record = beginValue(tag: 7, to: &value)
+                    try appendCount(1, to: &value)
+                    try appendString(layout.field, to: &value)
+                    value.append(try cursor.encodedValue())
+                    try finishValue(lengthOffset: record, in: value, patches: &patches)
+                }
+                guard cursor.offset == end else { throw CodingError.malformed }
+                try finishValue(lengthOffset: sequence, in: value, patches: &patches)
+                apply(patches, to: &value)
+                fields.append((layout.record, value))
+                found = true
+            } else {
+                guard name != layout.record else { throw CodingError.malformed }
+                fields.append((name, try cursor.encodedValue()))
+            }
+        }
+        guard found, cursor.atEnd else { throw CodingError.malformed }
+        var result = fullVersion
+        try appendCount(count, to: &result)
+        for (name, value) in fields.sorted(by: { $0.0.utf8.lexicographicallyPrecedes($1.0.utf8) }) {
+            try appendString(name, to: &result)
+            result.append(value)
+        }
+        return result
+    }
+
     private struct Cursor {
         let data: Data
         var offset = 0
@@ -233,6 +278,12 @@ enum CanonicalBinaryState {
                 throw CodingError.malformed
             }
             return bytes
+        }
+
+        mutating func encodedValue() throws -> Data {
+            let start = offset
+            try value()
+            return data[start..<offset]
         }
 
         mutating func value() throws {
