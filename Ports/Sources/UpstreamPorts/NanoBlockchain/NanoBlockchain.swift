@@ -302,15 +302,18 @@ package enum NanoBlockchainModel {
                         && keyPair[distributedLedger[n][h].assuming(SignedBlock.self).signature.signedWith] == FormalCall(as: Atom.self, "PublicKeyOf", distributedLedger[n], h))
                 } }
             }
-            Validation("Small") {
-                Bind(Hash, to: Set<Atom>([.h1, .h2, .h3]))
-            }.viewing(Pair.literal(distributedLedger, received))
-            Validation("Medium") {
-                Bind(Hash, to: Set<Atom>([.h1, .h2, .h3, .h4]))
-            }.viewing(Pair.literal(distributedLedger, received))
-            Validation("Large") {
-                Bind(Hash, to: Set<Atom>([.h1, .h2, .h3, .h4, .h5]))
-            }.viewing(Pair.literal(distributedLedger, received))
+            StateView("ledgerAndMessages", Pair.literal(distributedLedger, received))
         }
     }
+}
+
+package enum NanoBlockchainChecks {
+    package typealias Run = NanoBlockchainModel.Machine.ValidationScenario
+
+    private static func run(_ name: String, _ configuration: NanoBlockchainModel.Machine.Configuration) -> Run {
+        .run(name, configuration: configuration, checking: [.TypeInvariant, .SafetyInvariant], view: .ledgerAndMessages)
+    }
+    package static var small: Run { get throws { try run("Small", .init(Hash: [.h1, .h2, .h3])) } }
+    package static var medium: Run { get throws { try run("Medium", .init(Hash: [.h1, .h2, .h3, .h4])) } }
+    package static var large: Run { get throws { try run("Large", .init(Hash: [.h1, .h2, .h3, .h4, .h5])) } }
 }

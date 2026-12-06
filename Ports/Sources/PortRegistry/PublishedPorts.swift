@@ -82,7 +82,7 @@ private let models: [PortModel] = [
     .init(id: "multipaxos-smr", file: "MultiPaxos-SMR/MultiPaxosSMR.swift", scenarios: { try MultiPaxosSMRChecks.scenarios }),
     .init(id: "buffered-random-access-file", file: "braf/BufferedRandomAccessFile.swift", scenarios: { try BufferedRandomAccessFileChecks.scenarios }),
     .init(id: "tcp", file: "tcp/TCP.swift", scenarios: { try TCPChecks.scenarios }),
-    .init(id: "nano-blockchain", file: "NanoBlockchain/NanoBlockchain.swift", scenarios: { try NanoBlockchainModel.Machine.validationScenarios() }),
+    .init(id: "nano-blockchain", file: "NanoBlockchain/NanoBlockchain.swift", scenarios: { try [NanoBlockchainChecks.small, NanoBlockchainChecks.medium, NanoBlockchainChecks.large] }),
     .init(id: "slush", file: "SlushProtocol/Slush.swift", scenarios: { try SlushChecks.scenarios }),
     .init(id: "tower-of-hanoi", file: "tower_of_hanoi/TowerOfHanoi.swift", scenarios: { try TowerOfHanoiChecks.scenarios }),
     .init(id: "disruptor-spmc", file: "Disruptor/DisruptorSPMC.swift", scenarios: { try DisruptorSPMCChecks.scenarios }),

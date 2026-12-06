@@ -82,6 +82,8 @@ extension TLASpec {
         sourceAtomicSteps.append(step)
       } else if let action = comp as? any PublicActionDeclaration {
         register(publicAction: action)
+      } else if let view = comp as? StateView {
+        stateViews.append(view)
       } else if let scenario = comp as? ValidationDeclaration {
         validationScenarios.append(scenario)
       } else if let profile = comp as? FairnessProfileDecl {

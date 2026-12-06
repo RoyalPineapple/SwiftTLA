@@ -4,7 +4,8 @@ extension CompiledProgram {
         refinementTargets: [String: (program: CompiledProgram, includesControl: Bool)]) throws -> RenderedSpecification {
         let base = try render(validation: nil, configuration: parameters, refinementTargets: refinementTargets)
         var selected = try base.selectingChecks(scenario.checking, formalPropertyNames: Scenario.Machine.formalPropertyNames,
-            behavior: scenario.behavior, symmetry: scenario.selectedSymmetry, fairnessProfile: scenario.selectedFairnessProfileName, publicActions: scenario.formalInteractions())
+            behavior: scenario.behavior, symmetry: scenario.selectedSymmetry, fairnessProfile: scenario.selectedFairnessProfileName,
+            view: scenario.selectedViewOperator, publicActions: scenario.formalInteractions())
         selected.compiledValidation = (scenario.name, identity)
         return selected
     }

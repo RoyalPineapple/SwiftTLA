@@ -1570,8 +1570,8 @@ public extension TLASpec {
             unavailable.formUnion(compiled.semantics.formalModuleReplacements.map(\.definitionName))
             unavailable.formUnion(compiled.semantics.behavior.fairnessProfiles.map(\.operatorName))
             unavailable.formUnion(compiled.generatedRefinements.map(\.instanceName))
-            for (index, scenario) in compiled.semantics.behavior.validationScenarios.enumerated() {
-                if scenario.view != nil { unavailable.insert("__SwiftTLAView\(index)") }
+            for view in compiled.semantics.behavior.validationViews { unavailable.insert("__SwiftTLAView\(view.index)") }
+            for scenario in compiled.semantics.behavior.validationScenarios {
                 if let postcondition = scenario.postconditionName { unavailable.insert(postcondition) }
             }
         }
@@ -1750,8 +1750,8 @@ public extension TLASpec {
         if authoredAlgorithm != nil { operatorReservations.insert("Terminating") }
         if semantics.behavior.constraint != nil { operatorReservations.insert("StateConstraint") }
         if semantics.behavior.actionConstraint != nil { operatorReservations.insert("ActionConstraint") }
-        for (index, scenario) in semantics.behavior.validationScenarios.enumerated() {
-            if scenario.view != nil { operatorReservations.insert("__SwiftTLAView\(index)") }
+        for view in semantics.behavior.validationViews { operatorReservations.insert("__SwiftTLAView\(view.index)") }
+        for scenario in semantics.behavior.validationScenarios {
             if let postcondition = scenario.postconditionName { operatorReservations.insert(postcondition) }
         }
         operatorReservations.formUnion(knownModelValues)
@@ -1772,8 +1772,8 @@ public extension TLASpec {
             .union(incomingModuleParameters.map(\.operatorName))
             .union(generatedModelInstances.map(\.name))
             .union(semantics.behavior.fairnessProfiles.map(\.operatorName))
-        for (index, scenario) in semantics.behavior.validationScenarios.enumerated() {
-            if scenario.view != nil { occupied.insert("__SwiftTLAView\(index)") }
+        for view in semantics.behavior.validationViews { occupied.insert("__SwiftTLAView\(view.index)") }
+        for scenario in semantics.behavior.validationScenarios {
             if let postcondition = scenario.postconditionName { occupied.insert(postcondition) }
         }
         if semantics.behavior.constraint != nil { occupied.insert("StateConstraint") }
@@ -2335,6 +2335,9 @@ private struct CanonicalSpecificationEncoder {
         let formalParameters = spec.formalParameters.map {
             node("formal-parameter", [$0.name, $0.kind.rawValue])
         }
+        if !spec.stateViews.isEmpty {
+            list("views", spec.stateViews) { node("view", [$0.name, canonicalExpression($0.expression)]) }
+        }
         if !spec.validationScenarios.isEmpty {
             let properties = layout.properties
             let scenarios = spec.validationScenarios.map { scenario in
@@ -2641,9 +2644,7 @@ extension CompiledProgram {
             + formalModuleReplacements.map(renderer.formalModuleReplacement) + renderer.assumptions(behavior)
         let selectedAlgorithm = fairnessProfile.map { authoredAlgorithm.selecting($0, layout: layout) }
             ?? authoredAlgorithm
-        let views = try behavior.validationScenarios.enumerated().compactMap { index, scenario in
-            try scenario.view.map { "__SwiftTLAView\(index) == \(try renderer.state($0))" }
-        }
+        let views = try behavior.validationViews.map { "__SwiftTLAView\($0.index) == \(try renderer.state($0.expression))" }
         let postconditions = try behavior.validationScenarios.compactMap { scenario in
             try scenario.postcondition.map {
                 "\(scenario.postconditionName!) == \(try renderer.state($0))"
@@ -3821,15 +3822,15 @@ private extension CompiledModuleMetadata {
             }
             lines.append("")
         }
-        for (index, scenario) in behavior.validationScenarios.enumerated() {
-            if let view = scenario.view {
-                lines.append("__SwiftTLAView\(index) == \(try renderer.state(view))")
-            }
+        for view in behavior.validationViews {
+            lines.append("__SwiftTLAView\(view.index) == \(try renderer.state(view.expression))")
+        }
+        for scenario in behavior.validationScenarios {
             if let postcondition = scenario.postcondition {
                 lines.append("\(scenario.postconditionName!) == \(try renderer.state(postcondition))")
             }
         }
-        if behavior.validationScenarios.contains(where: { $0.view != nil || $0.postcondition != nil }) {
+        if !behavior.validationViews.isEmpty || behavior.validationScenarios.contains(where: { $0.postcondition != nil }) {
             lines.append("")
         }
         lines.append(contentsOf: renderedTemporalProperties)
@@ -3922,9 +3923,7 @@ private extension CompiledModuleMetadata {
             properties: behavior.temporalProperties.map(\.name),
             refinements: refinementNames,
             symmetry: symmetrySets.map { "Symm\($0.variableName)" },
-            viewOperators: behavior.validationScenarios.enumerated().compactMap {
-                $0.element.view == nil ? nil : "__SwiftTLAView\($0.offset)"
-            },
+            viewOperators: behavior.validationViews.map { "__SwiftTLAView\($0.index)" },
             postconditionOperators: behavior.validationScenarios.compactMap(\.postconditionName)
         )
     }

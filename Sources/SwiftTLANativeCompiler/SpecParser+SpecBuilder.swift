@@ -1201,6 +1201,14 @@ extension ParserSession {
             }
             components.actionConstraints.append(.init(predicate,
                 sourceOffset: call.positionAfterSkippingLeadingTrivia.utf8Offset))
+        case "StateView":
+            guard call.arguments.count == 2, call.arguments.allSatisfy({ $0.label == nil }),
+                  let name = call.arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+                  let value = call.arguments.last?.expression, let expression = decodeTypedFacadeValue(value, scope: sourceScope) else {
+                components.diagnostics.append(.init(message: "StateView requires a literal name and a typed state expression.", source: call))
+                return
+            }
+            components.stateViews.append(.init(name: name, expression: expression))
         case "Constant":
             parseConstantDecl(call, into: &components)
         case "Extends":

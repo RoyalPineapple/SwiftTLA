@@ -446,6 +446,13 @@ struct CompiledLowerer {
                 clauseSourceOffsets: spec.actionConstraints.map(\.sourceOffset))
         }
         let scenarios = try lowerValidationScenarios(spec)
+        let viewNames = spec.stateViews.map(\.name)
+        guard Set(viewNames).count == viewNames.count, viewNames.allSatisfy({ !$0.isEmpty }) else {
+            throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: "views",
+                expected: "unique nonempty view names", actual: "unnamed or repeated state view",
+                nextSafeAction: "Give each StateView its own name.")
+        }
+        let namedViews = try spec.stateViews.map { ($0.name, try lower($0.expression, at: "views.\($0.name)", scope: rootScope)) }
         for replacement in formalModuleReplacements {
             let requirements = replacement.expression.stateRequirements(operators: operators)
             guard requirements.variables.isEmpty && !requirements.requiresCompleteState else {
@@ -464,7 +471,7 @@ struct CompiledLowerer {
                 checkDeadlock: spec.checkDeadlock,
                 parameterDomains: parameterDomains,
                 checkingRegisterInitializations: checkingRegisterInitializations,
-                validationScenarios: scenarios,
+                namedViews: namedViews, validationScenarios: scenarios,
                 initializations: orderedInitializations,
                 initialInvariant: initialInvariant,
                 actions: actions,

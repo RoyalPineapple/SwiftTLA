@@ -45,6 +45,46 @@ extension NativeSwiftEmitter {
         var captures: [String] = []
         var viewProjections: [String] = []
         var postconditionCases: [String] = []
+        for (index, view) in program.behavior.validationViews {
+            let previousCheckingLevelName = checkingLevelName
+            checkingLevelName = "level"
+            defer { checkingLevelName = previousCheckingLevelName }
+            let identity = try expression(view, state: "machine.snapshot.")
+            let projected = try expression(view, state: "snapshot.")
+            let slots = view.children.compactMap { child -> Int? in
+                guard case .stateVariable(let id) = child.operation,
+                      program.variableTypes[id] == child.resultType else { return nil }
+                return projectionSlots[id]
+            }
+            let project: String
+            if view.operation == .tupleLiteral, case .tuple(let types) = view.resultType,
+               types.declaration == nil, types.elements == view.children.map(\.resultType), slots.count == types.count {
+                project = "{ _ in .tupleFields(\(slots)) }"
+            } else {
+                let value = try formalValue("identity", type: view.resultType)
+                project = "{ identity in .evaluated(try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: \"View\")!, value: \(value))])) }"
+            }
+            captures.append("""
+            case \(index):
+                return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
+                    checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+                    fairness: fairness, identity: { machine, level in \(identity) },
+                    project: \(project), observe: observe)
+            """)
+            viewRuns.append("""
+            case \(index):
+                return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
+                    checking: checking, stopOnViolation: stopOnViolation,
+                    stopOnReachability: stopOnReachability, fairness: fairness,
+                    identity: { machine, level in \(identity) }, emit: emit)
+            """)
+            viewProjections.append("""
+            case \(index):
+                return try SwiftTLA._nativeFormalProjection([
+                    .init(token: SwiftTLA.TLAStateProjection.Token(validating: "View")!,
+                          value: \(try formalValue(projected, type: view.resultType)))])
+            """)
+        }
         for (index, scenario) in program.behavior.validationScenarios.enumerated() {
             if let postcondition = scenario.postcondition {
                 var pending = [postcondition]
@@ -64,46 +104,6 @@ extension NativeSwiftEmitter {
                 checkingDiameterName = "summary.maximumLevel"
                 defer { checkingDiameterName = previousCheckingDiameterName }
                 postconditionCases.append("case \(index): return \(try expression(postcondition, state: ""))")
-            }
-            if let view = scenario.view {
-                let previousCheckingLevelName = checkingLevelName
-                checkingLevelName = "level"
-                defer { checkingLevelName = previousCheckingLevelName }
-                let identity = try expression(view, state: "machine.snapshot.")
-                let projected = try expression(view, state: "snapshot.")
-                let slots = view.children.compactMap { child -> Int? in
-                    guard case .stateVariable(let id) = child.operation,
-                          program.variableTypes[id] == child.resultType else { return nil }
-                    return projectionSlots[id]
-                }
-                let project: String
-                if view.operation == .tupleLiteral, case .tuple(let types) = view.resultType,
-                   types.declaration == nil, types.elements == view.children.map(\.resultType), slots.count == types.count {
-                    project = "{ _ in .tupleFields(\(slots)) }"
-                } else {
-                    let value = try formalValue("identity", type: view.resultType)
-                    project = "{ identity in .evaluated(try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: \"View\")!, value: \(value))])) }"
-                }
-                captures.append("""
-                case \(index):
-                    return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                        fairness: fairness, identity: { machine, level in \(identity) },
-                        project: \(project), observe: observe)
-                """)
-                viewRuns.append("""
-                case \(index):
-                    return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation,
-                        stopOnReachability: stopOnReachability, fairness: fairness,
-                        identity: { machine, level in \(identity) }, emit: emit)
-                """)
-                viewProjections.append("""
-                case \(index):
-                    return try SwiftTLA._nativeFormalProjection([
-                        .init(token: SwiftTLA.TLAStateProjection.Token(validating: "View")!,
-                              value: \(try formalValue(projected, type: view.resultType)))])
-                """)
             }
             let bindings = try program.layout.parameters.map { parameter in
                 guard let value = scenario.bindings[parameter.binder] else {
@@ -183,6 +183,10 @@ extension NativeSwiftEmitter {
         let peerAPI: String
         if model.namespace {
             let expected = properties.isEmpty ? "[:]" : "Dictionary(uniqueKeysWithValues: selected.map { ($0, expectingViolations.contains($0) ? .violated : .satisfied) })"
+            let viewNames = program.behavior.namedViews.map(\.name)
+            let viewCases = GeneratedMachineAPI.generatedIdentifiers(viewNames, fallback: "view").enumerated().map {
+                "case `" + $0.element + "` = " + String(program.behavior.validationScenarios.count + $0.offset)
+            }.joined(separator: "\n")
             let symmetries = program.symmetryNames
             let cases = GeneratedMachineAPI.generatedIdentifiers(symmetries, fallback: "symmetry")
             let symmetryCases = zip(cases, symmetries).map { "case `" + $0.0 + "` = " + String(reflecting: "Symm" + $0.1) }.joined(separator: "\n")
@@ -192,6 +196,7 @@ extension NativeSwiftEmitter {
             let ordinal = profiles.isEmpty ? "nil" : "fairness.map { Fairness.allCases.firstIndex(of: $0)! }"
             let profileCases = profiles.map { "case `" + $0.name + "` = " + String(reflecting: $0.name) }.joined(separator: "\n")
             peerAPI = """
+            \(viewNames.isEmpty ? "" : "public enum View: Int, Sendable { " + viewCases + " }")
             \(symmetries.isEmpty ? "" : "public enum Symmetry: String, Sendable { " + symmetryCases + " }")
             \(profiles.isEmpty ? "" : "public enum Fairness: String, CaseIterable, Sendable { " + profileCases + " }")
             fileprivate var isExternal = false
@@ -201,13 +206,13 @@ extension NativeSwiftEmitter {
             }
             public static func run(_ name: String, label: String? = nil, \(hasConfiguration ? "configuration: Configuration, " : "")checking: Set<Property>,
                 expectingViolations: Set<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
-                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(symmetries.isEmpty ? "" : ", symmetry: Symmetry? = nil")\(profileParameter)\(model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")) -> Self {
+                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(viewNames.isEmpty ? "" : ", view: View? = nil")\(symmetries.isEmpty ? "" : ", symmetry: Symmetry? = nil")\(profileParameter)\(model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")) -> Self {
                 let selected = checking.union(expectingViolations)
                 return Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")
                     \(model.supportsPublicActions ? "interactions: expectations," : "")
                     checking: .init(properties: selected, checkDeadlock: deadlock != nil), checkingMode: checkingMode,
                     behavior: behavior, selectedSymmetry: \(symmetries.isEmpty ? "nil" : "symmetry?.rawValue"), selectedFairnessProfile: \(ordinal),
-                    selectedFairnessProfileName: \(profile), selectedView: nil, selectedPostcondition: nil, postconditionName: nil,
+                    selectedFairnessProfileName: \(profile), selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue"), selectedPostcondition: nil, postconditionName: nil,
                     postconditionExpectation: nil, expectations: \(expected),
                     deadlockExpectation: deadlock, isExternal: true)
             }
@@ -241,6 +246,7 @@ extension NativeSwiftEmitter {
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
             \(peerAPI)
+            public var selectedViewOperator: String? { selectedView.map { "__SwiftTLAView" + String($0) } }
             public var usesView: \(nativeBoolType) { selectedView != nil }
 
             public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> \(nativeBoolType)? {

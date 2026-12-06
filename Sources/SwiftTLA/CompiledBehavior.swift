@@ -3,6 +3,13 @@ package struct CompiledBehavior: Sendable {
     package let checkDeadlock: Bool
     package let parameterDomains: [BinderID: CompiledExpression]
     package let checkingRegisterInitializations: [CheckingRegisterID: CompiledExpression]
+    package var namedViews: [(name: String, expression: CompiledExpression)] = []
+    package var validationViews: [(index: Int, expression: CompiledExpression)] {
+        let inline = validationScenarios.enumerated().compactMap { index, scenario in
+            scenario.view.map { (index, $0) }
+        }
+        return inline + namedViews.enumerated().map { (validationScenarios.count + $0.offset, $0.element.expression) }
+    }
     package let validationScenarios: [CompiledValidationScenario]
     package let initializations: [(variable: VariableID, initialization: CompiledVariableInitialization)]
     package let initialInvariant: PropertyID?
@@ -41,6 +48,7 @@ package struct CompiledBehavior: Sendable {
             checkDeadlock: checkDeadlock,
             parameterDomains: parameterDomains.mapValues(transform),
             checkingRegisterInitializations: checkingRegisterInitializations.mapValues(transform),
+            namedViews: try namedViews.map { ($0.name, try transform($0.expression)) },
             validationScenarios: try validationScenarios.map { scenario -> CompiledValidationScenario in
                 let bindings = try scenario.bindings.mapValues(transform)
                 let view = try scenario.view.map(transform)

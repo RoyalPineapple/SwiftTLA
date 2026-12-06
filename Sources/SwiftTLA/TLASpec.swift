@@ -287,6 +287,7 @@ public struct TLASpec: Sendable {
   package var parameters: [ModelParameterDeclaration] = []
   package var checkingRegisters: [CheckingRegisterDeclaration] = []
   package var publicActionDeclarations: [(reference: PropertyReference, declaration: any PublicActionDeclaration)] = []
+  package var stateViews: [StateView] = []
   package var validationScenarios: [ValidationDeclaration] = []
   package var fairnessProfiles: [FairnessProfileDecl] = []
   /// Parameters supplied by a named TLA+ `INSTANCE … WITH` declaration.
@@ -386,6 +387,21 @@ public struct TLASpec: Sendable {
   }
 }
 public protocol SpecComponent: Sendable {}
+
+/// A named state projection that a validation can use as its visited-state identity.
+public struct StateView: SpecComponent {
+    package let name: String
+    package let expression: StateExpr
+
+    public init<Value>(_ name: String, _ expression: some TypedExpression<Value>) {
+        self.init(name: name, expression: expression.stateExpr)
+    }
+
+    package init(name: String, expression: StateExpr) {
+        self.name = name
+        self.expression = expression
+    }
+}
 /// The legal source section for a declaration in an authored PlusCal module.
 public enum AuthoredPlusCalDeclarationPhase: Sendable, Hashable {
   case prelude
@@ -741,6 +757,7 @@ public enum SpecBuilder {
   public static func buildExpression(_ expr: InitialStatesDecl) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: ReachableDecl) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: some PublicActionDeclaration) -> [SpecComponent] { [expr] }
+  public static func buildExpression(_ expr: StateView) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: ValidationDeclaration) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: FairnessProfileDecl) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: TemporalDecl) -> [SpecComponent] { [expr] }

@@ -360,14 +360,7 @@ package struct CompiledTypeChecker: Sendable {
                 checks: scenario.checks, checkDeadlock: scenario.checkDeadlock, behavior: scenario.behavior,
                 checkingMode: scenario.checkingMode, symmetry: scenario.symmetry,
                 fairnessProfileIndex: scenario.fairnessProfileIndex,
-                view: try scenario.view.map {
-                    let checked = try checkOperand($0)
-                    guard checked.resultType.resolved else {
-                        throw CompiledValueType.unresolvedDiagnostic(checked.resultType,
-                            at: "validation.\(scenario.name).view")
-                    }
-                    return checked
-                }, postcondition: try scenario.postcondition.map {
+                view: try scenario.view.map { try checkView($0, at: "validation.\(scenario.name).view") }, postcondition: try scenario.postcondition.map {
                     try checkOperand($0, expected: .bool)
                 }, postconditionName: scenario.postconditionName,
                 postconditionExpectation: scenario.postconditionExpectation)
@@ -533,6 +526,7 @@ package struct CompiledTypeChecker: Sendable {
             checkDeadlock: inputs.semantics.behavior.checkDeadlock,
             parameterDomains: parameterDomains,
             checkingRegisterInitializations: checkingRegisterInitializations,
+            namedViews: try inputs.semantics.behavior.namedViews.map { ($0.name, try checkView($0.expression, at: "views.\($0.name)")) },
             validationScenarios: scenarios,
             initializations: initializations,
             initialInvariant: inputs.semantics.behavior.initialInvariant,
@@ -1116,6 +1110,12 @@ package struct CompiledTypeChecker: Sendable {
         let inputs = captured.bindings.merging(Dictionary(uniqueKeysWithValues: zip(parameters, valueTypes))) { _, parameter in parameter }
         return .body(.init(specialization: key, parameters: parameters, inputTypes: inputs, body: body, domain: domain,
             context: context, callbackArguments: callbackArguments))
+    }
+
+    private mutating func checkView(_ expression: CompiledExpression, at path: String) throws -> CompiledExpression {
+        let checked = try checkOperand(expression)
+        guard checked.resultType.resolved else { throw CompiledValueType.unresolvedDiagnostic(checked.resultType, at: path) }
+        return checked
     }
 
     private mutating func checkOperand(_ expression: CompiledExpression, expected: CompiledValueType = .unknown) throws -> CompiledExpression {
