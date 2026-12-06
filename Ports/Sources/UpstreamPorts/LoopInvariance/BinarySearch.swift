@@ -12,70 +12,79 @@ import SwiftTLAMacros
 /// atomic step, including its two scoped `with` bindings.
 @TLAModel
 package enum BinarySearchModel {
-    private enum Step: String, CaseIterable {
+    package struct State {
+        @TLAName("seq") package var sortedValues: [Int]
+        @TLAName("val") package var searchValue: Int
+        package var low: Int = 1
+        package var high: Int
+        package var result: Int = 0
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
         case probeMidpointOrFinish = "a"
+        case Terminating
     }
 
     package static var spec: TLASpec {
-        #spec("BinarySearch") { model in
+        #spec(State.self, actions: Action.self, named: "BinarySearch") { (model: SpecificationScope) in
             Extends(.integers)
             let values = model.parameter(tlaName: "Values", as: Set<Int>.self,
                 in: Subsets(of: Int.all))
             let maximumSequenceLength = model.parameter(tlaName: "MaxSeqLen", as: Int.self, in: Int.all)
             Assume(maximumSequenceLength >= 0)
-            Algorithm("BinarySearch", fairness: .weak) { scope in
-                let sortedValues = scope.sharedVar(tlaName: "seq", initiallyIn: SortedSequences(
+            let state = State.initially(in: model,
+                sortedValues: .oneOf(SortedSequences(
                     of: values,
                     lengths: IntRange(1, through: maximumSequenceLength)
-                ))
-                let searchValue = scope.sharedVar(tlaName: "val", initiallyIn: values)
-                let low = scope.sharedVar(initial: 1)
-                let high: SharedVariable<Int> = scope.sharedVar(initial: sortedValues.count)
-                let result = scope.sharedVar(initial: 0)
+                )),
+                searchValue: .oneOf(values),
+                high: .value(State.initial(\.sortedValues).count))
+            Algorithm("BinarySearch", fairness: .weak) {
 
-                While(Step.probeMidpointOrFinish, low <= high && result == 0) {
-                    Let((low + high).integerDivided(by: 2)) { mid in
-                        Let(sortedValues[mid.expr]) { middleValue in
-                            If(middleValue == searchValue) {
-                                result.set(mid.expr)
-                            }.ElseIf(searchValue < middleValue) {
-                                high.set(mid.expr - 1)
+
+                While(Action.probeMidpointOrFinish, state.low <= state.high && state.result == 0) {
+                    Let((state.low + state.high).integerDivided(by: 2)) { mid in
+                        Let(state.sortedValues[mid.expr]) { middleValue in
+                            If(middleValue == state.searchValue) {
+                                state.result.set(mid.expr)
+                            }.ElseIf(state.searchValue < middleValue) {
+                                state.high.set(mid.expr - 1)
                             } else: {
-                                low.set(mid.expr + 1)
+                                state.low.set(mid.expr + 1)
                             }
                         }
                     }
                 }
 
-                let typeOK = sortedValues.count >= 1 && sortedValues.count <= maximumSequenceLength
-                    && IntRange(1, through: sortedValues.count).allSatisfy { index in
-                        values.contains(sortedValues[index])
-                            && IntRange(index + 1, through: sortedValues.count).allSatisfy { other in
-                                sortedValues[index] <= sortedValues[other]
+                let typeOK = state.sortedValues.count >= 1 && state.sortedValues.count <= maximumSequenceLength
+                    && IntRange(1, through: state.sortedValues.count).allSatisfy { index in
+                        values.contains(state.sortedValues[index])
+                            && IntRange(index + 1, through: state.sortedValues.count).allSatisfy { other in
+                                state.sortedValues[index] <= state.sortedValues[other]
                             }
                     }
-                    && values.contains(searchValue)
-                    && low >= 1 && low <= sortedValues.count + 1
-                    && high >= 0 && high <= sortedValues.count
-                    && result >= 0 && result <= sortedValues.count
+                    && values.contains(state.searchValue)
+                    && state.low >= 1 && state.low <= state.sortedValues.count + 1
+                    && state.high >= 0 && state.high <= state.sortedValues.count
+                    && state.result >= 0 && state.result <= state.sortedValues.count
                 Invariant("TypeOK") { typeOK }
-                let containsValue = sortedValues.contains(searchValue)
+                let containsValue = state.sortedValues.contains(state.searchValue)
                 Invariant("Inv") {
                     typeOK
-                    result == 0 || (sortedValues.count > 0 && sortedValues[result] == searchValue)
+                    state.result == 0 || (state.sortedValues.count > 0 && state.sortedValues[state.result] == state.searchValue)
                     Finished() || If(
                         containsValue,
-                        then: IntRange(low, through: high).contains { index in sortedValues[index] == searchValue },
-                        else: result == 0
+                        then: IntRange(state.low, through: state.high).contains { index in state.sortedValues[index] == state.searchValue },
+                        else: state.result == 0
                     )
-                    !Finished() || result != 0
+                    !Finished() || state.result != 0
                         || !containsValue
                 }
                 Invariant("resultCorrect") {
                     (!Finished()) || If(
                         containsValue,
-                        then: sortedValues[result] == searchValue,
-                        else: result == 0
+                        then: state.sortedValues[state.result] == state.searchValue,
+                        else: state.result == 0
                     )
                 }
                 Eventually("Termination", Finished())

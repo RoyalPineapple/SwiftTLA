@@ -13,40 +13,49 @@ package enum ABCorrectnessModel {
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Step: String, CaseIterable {
-        case send = "CSndNewValue"
-        case receive = "CRcvMsg"
-        case acknowledge = "CRcvAck"
+    package struct State {
+        @TLAName("sBit") package var senderBit: Int
+        @TLAName("sAck") package var acknowledgedBit: Int
+        @TLAName("rBit") package var receiverBit: Int
+        package var sent: Datum
+        @TLAName("rcvd") package var receivedValue: Datum
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("CSndNewValue") case send(value: Datum)
+        @TLAName("CRcvMsg") case receive
+        @TLAName("CRcvAck") case acknowledge
     }
 
     package static var spec: TLASpec {
-        #spec("ABCorrectness") { scope in
+        #spec(State.self, actions: Action.self, named: "ABCorrectness") { (scope: SpecificationScope) in
             Extends(.naturals)
             let dataValues = scope.parameter(tlaName: "Data", as: Set<Datum>.self, in: Set<Set<Datum>>([Set<Datum>([Datum.d1, Datum.d2])]))
-            let senderBit = scope.sharedVar(tlaName: "sBit", initiallyIn: 0...1)
-            let acknowledgedBit = scope.sharedVar(tlaName: "sAck", initial: senderBit)
-            let receiverBit = scope.sharedVar(tlaName: "rBit", initial: senderBit)
-            let sent = scope.sharedVar(initiallyIn: dataValues)
-            let receivedValue = scope.sharedVar(tlaName: "rcvd", initiallyIn: dataValues)
+            let state = State.initially(in: scope,
+                senderBit: .oneOf(0...1),
+                acknowledgedBit: .value(State.initial(\.senderBit)),
+                receiverBit: .value(State.initial(\.senderBit)),
+                sent: .oneOf(dataValues),
+                receivedValue: .oneOf(dataValues))
 
-            Do(Step.send, over: dataValues) { value in
-                Guard(acknowledgedBit == senderBit)
-                sent.set(value)
-                senderBit.set(1 - senderBit)
+            Do(Action.Label.send, over: dataValues) { value in
+                Guard(state.acknowledgedBit == state.senderBit)
+                state.sent.set(value)
+                state.senderBit.set(1 - state.senderBit)
             }
-            let receive = Do(Step.receive, when: receiverBit != senderBit) {
-                receiverBit.set(senderBit)
-                receivedValue.set(sent)
+            let receive = Do(Action.Label.receive, when: state.receiverBit != state.senderBit) {
+                state.receiverBit.set(state.senderBit)
+                state.receivedValue.set(state.sent)
             }
-            let acknowledge = Do(Step.acknowledge, when: receiverBit != acknowledgedBit) {
-                acknowledgedBit.set(receiverBit)
+            let acknowledge = Do(Action.Label.acknowledge, when: state.receiverBit != state.acknowledgedBit) {
+                state.acknowledgedBit.set(state.receiverBit)
             }
             WeakFairness(receive)
             WeakFairness(acknowledge)
 
             Invariant("TypeInv") {
-                (0...1).contains(senderBit) && (0...1).contains(acknowledgedBit) && (0...1).contains(receiverBit)
-                    && dataValues.contains(sent) && dataValues.contains(receivedValue)
+                (0...1).contains(state.senderBit) && (0...1).contains(state.acknowledgedBit) && (0...1).contains(state.receiverBit)
+                    && dataValues.contains(state.sent) && dataValues.contains(state.receivedValue)
             }
         }
     }

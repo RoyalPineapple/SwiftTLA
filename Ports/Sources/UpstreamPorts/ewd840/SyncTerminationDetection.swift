@@ -7,46 +7,52 @@ import SwiftTLAMacros
 // Upstream: specifications/ewd840/SyncTerminationDetection.tla, SyncTerminationDetection.cfg.
 @TLAModel
 package enum SyncTerminationDetectionModel {
-    private enum Step: String, CaseIterable {
-        case terminate = "Terminate"
-        case wakeUp = "Wakeup"
-        case detectTermination = "DetectTermination"
+    package struct State {
+        package var active: [Int: Bool]
+        package var terminationDetected: Bool
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("Terminate") case terminate(node: Int)
+        @TLAName("Wakeup") case wakeUp(node: Int, destination: Int)
+        @TLAName("DetectTermination") case detectTermination
     }
 
     package static var spec: TLASpec {
-        #spec("SyncTerminationDetection") { scope in
+        #spec(State.self, actions: Action.self, named: "SyncTerminationDetection") { (scope: SpecificationScope) in
             Extends(.naturals)
             let N = scope.parameter(as: Int.self, in: Int.all)
             Assume(N > 0)
             let Node = 0..<N
-            let active = scope.sharedVar(initiallyIn: Functions(from: Node, to: Bool.all))
-            let terminated = Node.allSatisfy { node in !active[node] }
-            let terminationDetected = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, terminated))
+            let state = State.initially(in: scope,
+                active: .oneOf(Functions(from: Node, to: Bool.all)),
+                terminationDetected: .oneOf(SetExpr<Bool>.literal(false, Node.allSatisfy { node in !State.initial(\.active)[node] })))
+            let terminated = Node.allSatisfy { node in !state.active[node] }
 
 
-            Do(Step.terminate, over: Node) { node in
-                Guard(active[node])
-                active[node].set(false)
-                With(SetExpr<Bool>.literal(terminationDetected, terminated)) { detected in
-                    terminationDetected.set(detected)
+            Do(Action.Label.terminate, over: Node) { node in
+                Guard(state.active[node])
+                state.active[node].set(false)
+                With(SetExpr<Bool>.literal(state.terminationDetected, terminated)) { detected in
+                    state.terminationDetected.set(detected)
                 }
             }
-            Do(Step.wakeUp, over: Node, Node) { node, destination in
-                Guard(active[node])
-                active[destination].set(true)
+            Do(Action.Label.wakeUp, over: Node, Node) { node, destination in
+                Guard(state.active[node])
+                state.active[destination].set(true)
             }
-            let detectTermination = Do(Step.detectTermination, when: terminated) {
-                terminationDetected.set(true)
+            let detectTermination = Do(Action.Label.detectTermination, when: terminated) {
+                state.terminationDetected.set(true)
             }
             WeakFairness(detectTermination)
 
             Invariant("TypeOK") {
-                Functions(from: Node, to: Bool.all).contains(active)
-                    && Bool.all.contains(terminationDetected)
+                Functions(from: Node, to: Bool.all).contains(state.active)
+                    && Bool.all.contains(state.terminationDetected)
             }
-            Invariant("TDCorrect") { !terminationDetected || terminated }
+            Invariant("TDCorrect") { !state.terminationDetected || terminated }
             Temporal("Quiescence", .alwaysStep(on: terminated) { before, after in !before || after })
-            LeadsTo("Liveness", terminated, terminationDetected)
+            LeadsTo("Liveness", terminated, state.terminationDetected)
 
         }
     }

@@ -14,73 +14,88 @@ package enum AlternatingBitModel {
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    private enum Step: String, CaseIterable {
-        case send = "SndNewValue", resend = "ReSndMsg", receive = "RcvMsg"
-        case sendAck = "SndAck", receiveAck = "RcvAck", loseMsg = "LoseMsg", loseAck = "LoseAck"
+    package struct State {
+        @TLAName("msgQ") package var messageQueue: [Pair<Int, Datum>]
+        @TLAName("ackQ") package var acknowledgementQueue: [Int] = [Int]()
+        @TLAName("sBit") package var senderBit: Int
+        @TLAName("sAck") package var acknowledgedBit: Int
+        @TLAName("rBit") package var receiverBit: Int
+        package var sent: Datum
+        @TLAName("rcvd") package var receivedValue: Datum
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("SndNewValue") case send(value: Datum)
+        @TLAName("ReSndMsg") case resend
+        @TLAName("RcvMsg") case receive
+        @TLAName("SndAck") case sendAck
+        @TLAName("RcvAck") case receiveAck
+        @TLAName("LoseMsg") case loseMsg
+        @TLAName("LoseAck") case loseAck
     }
 
     package static var spec: TLASpec {
-        #spec("MCAlternatingBit") { scope in
+        #spec(State.self, actions: Action.self, named: "MCAlternatingBit") { (scope: SpecificationScope) in
             Extends(.naturals, .sequences)
             let dataValues = scope.parameter(tlaName: "Data", as: Set<Datum>.self, in: Set<Set<Datum>>([Set<Datum>([Datum.d1, Datum.d2])]))
             let messageQueueLimit = scope.parameter(tlaName: "msgQLen", as: Int.self, in: 2...2)
             let acknowledgementQueueLimit = scope.parameter(tlaName: "ackQLen", as: Int.self, in: 2...2)
-            let messageQueue = scope.sharedVar(tlaName: "msgQ", initial: [Pair<Int, Datum>]())
-            let acknowledgementQueue = scope.sharedVar(tlaName: "ackQ", initial: [Int]())
-            let senderBit = scope.sharedVar(tlaName: "sBit", initiallyIn: 0...1)
-            let acknowledgedBit = scope.sharedVar(tlaName: "sAck", initial: senderBit)
-            let receiverBit = scope.sharedVar(tlaName: "rBit", initial: senderBit)
-            let sent = scope.sharedVar(initiallyIn: dataValues)
-            let receivedValue = scope.sharedVar(tlaName: "rcvd", initiallyIn: dataValues)
+            let state = State.initially(in: scope,
+                messageQueue: .value([Pair<Int, Datum>]()),
+                senderBit: .oneOf(0...1),
+                acknowledgedBit: .value(State.initial(\.senderBit)),
+                receiverBit: .value(State.initial(\.senderBit)),
+                sent: .oneOf(dataValues),
+                receivedValue: .oneOf(dataValues))
 
-            Do(Step.send, over: dataValues) { value in
-                Guard(acknowledgedBit == senderBit)
-                messageQueue.append(Pair<Int, Datum>.literal(1 - senderBit, value))
-                sent.set(value)
-                senderBit.set(1 - senderBit)
+            Do(Action.Label.send, over: dataValues) { value in
+                Guard(state.acknowledgedBit == state.senderBit)
+                state.messageQueue.append(Pair<Int, Datum>.literal(1 - state.senderBit, value))
+                state.sent.set(value)
+                state.senderBit.set(1 - state.senderBit)
             }
-            let resend = Do(Step.resend, when: acknowledgedBit != senderBit) {
-                messageQueue.append(Pair<Int, Datum>.literal(senderBit, sent))
+            let resend = Do(Action.Label.resend, when: state.acknowledgedBit != state.senderBit) {
+                state.messageQueue.append(Pair<Int, Datum>.literal(state.senderBit, state.sent))
             }
-            let receive = Do(Step.receive, when: !messageQueue.isEmpty) {
-                receiverBit.set(messageQueue.head().first())
-                receivedValue.set(messageQueue.head().second())
-                messageQueue.set(messageQueue.tail())
+            let receive = Do(Action.Label.receive, when: !state.messageQueue.isEmpty) {
+                state.receiverBit.set(state.messageQueue.head().first())
+                state.receivedValue.set(state.messageQueue.head().second())
+                state.messageQueue.set(state.messageQueue.tail())
             }
-            let sendAck = Do(Step.sendAck) { acknowledgementQueue.append(receiverBit) }
-            let receiveAck = Do(Step.receiveAck, when: !acknowledgementQueue.isEmpty) {
-                acknowledgedBit.set(acknowledgementQueue.head())
-                acknowledgementQueue.set(acknowledgementQueue.tail())
+            let sendAck = Do(Action.Label.sendAck) { state.acknowledgementQueue.append(state.receiverBit) }
+            let receiveAck = Do(Action.Label.receiveAck, when: !state.acknowledgementQueue.isEmpty) {
+                state.acknowledgedBit.set(state.acknowledgementQueue.head())
+                state.acknowledgementQueue.set(state.acknowledgementQueue.tail())
             }
-            Do(Step.loseMsg) {
-                With(IntRange(1, through: messageQueue.count)) { i in messageQueue.set(messageQueue.removing(at: i)) }
+            Do(Action.Label.loseMsg) {
+                With(IntRange(1, through: state.messageQueue.count)) { i in state.messageQueue.set(state.messageQueue.removing(at: i)) }
             }
-            Do(Step.loseAck) {
-                With(IntRange(1, through: acknowledgementQueue.count)) { i in acknowledgementQueue.set(acknowledgementQueue.removing(at: i)) }
+            Do(Action.Label.loseAck) {
+                With(IntRange(1, through: state.acknowledgementQueue.count)) { i in state.acknowledgementQueue.set(state.acknowledgementQueue.removing(at: i)) }
             }
             WeakFairness(resend)
             WeakFairness(sendAck)
             StrongFairness(receive)
             StrongFairness(receiveAck)
-            Constraint(messageQueue.count <= messageQueueLimit && acknowledgementQueue.count <= acknowledgementQueueLimit)
+            Constraint(state.messageQueue.count <= messageQueueLimit && state.acknowledgementQueue.count <= acknowledgementQueueLimit)
             let messages = Set<Int>([0, 1]).flatMapping { bit in
                 dataValues.mapping { value in Pair<Int, Datum>.literal(bit, value) }
             }
             Invariant("ABTypeInv") {
-                Sequences(of: messages).contains(messageQueue) && Sequences(of: Set<Int>([0, 1])).contains(acknowledgementQueue)
-                (0...1).contains(senderBit) && (0...1).contains(acknowledgedBit) && (0...1).contains(receiverBit)
-                dataValues.contains(sent) && dataValues.contains(receivedValue)
+                Sequences(of: messages).contains(state.messageQueue) && Sequences(of: Set<Int>([0, 1])).contains(state.acknowledgementQueue)
+                (0...1).contains(state.senderBit) && (0...1).contains(state.acknowledgedBit) && (0...1).contains(state.receiverBit)
+                dataValues.contains(state.sent) && dataValues.contains(state.receivedValue)
             }
             let abstraction = Instance(of: ABCorrectnessModel.Machine.self) { Bind(\.dataValues, projecting: dataValues) }
             Refinement("ABCSpec", instance: abstraction) {
-                Map(\.senderBit, projecting: senderBit)
-                Map(\.acknowledgedBit, projecting: acknowledgedBit)
-                Map(\.receiverBit, projecting: receiverBit)
-                Map(\.sent, projecting: sent)
-                Map(\.receivedValue, projecting: receivedValue)
+                Map(\.senderBit, projecting: state.senderBit)
+                Map(\.acknowledgedBit, projecting: state.acknowledgedBit)
+                Map(\.receiverBit, projecting: state.receiverBit)
+                Map(\.sent, projecting: state.sent)
+                Map(\.receivedValue, projecting: state.receivedValue)
             }
             Temporal("SentLeadsToRcvd", forEach: dataValues) { d in
-                .leadsTo(sent == d && senderBit != acknowledgedBit, receivedValue == d)
+                .leadsTo(state.sent == d && state.senderBit != state.acknowledgedBit, state.receivedValue == d)
             }
         }
     }

@@ -7,56 +7,62 @@ import SwiftTLAMacros
 // Upstream: specifications/ewd998/AsyncTerminationDetection.tla and its N = 4 configuration.
 @TLAModel
 package enum EWD998TerminationModel {
-    private enum Step: String, CaseIterable {
-        case deactivateNode = "Terminate"
-        case sendMessage = "SendMsg"
-        case receiveMessage = "RcvMsg"
-        case detectTermination = "DetectTermination"
+    package struct State {
+        package var active: [Int: Bool]
+        @TLAName("pending") package var pendingMessages: [Int: Int]
+        package var terminationDetected: Bool
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("Terminate") case deactivateNode(node: Int)
+        @TLAName("SendMsg") case sendMessage(sender: Int, receiver: Int)
+        @TLAName("RcvMsg") case receiveMessage(node: Int)
+        @TLAName("DetectTermination") case detectTermination
     }
 
     package static var spec: TLASpec {
-        #spec("AsyncTerminationDetection") { scope in
+        #spec(State.self, actions: Action.self, named: "AsyncTerminationDetection") { (scope: SpecificationScope) in
             Extends(.naturals)
             let nodeCount = scope.parameter(tlaName: "N", as: Int.self, in: Int.all)
             Assume(nodeCount > 0)
             let nodes = IntRange(0, through: nodeCount - 1)
-            let active: SharedVariable<[Int: Bool]> = scope.sharedVar(
-                initiallyIn: Functions(from: nodes, to: Bool.all))
-            let pendingMessages = scope.sharedVar(tlaName: "pending", initial: Dictionary<Int, Int>.mapping(over: nodes) { _ in 0 })
-            let terminated = nodes.allSatisfy { node in !active[node] && pendingMessages[node] == 0 }
-            let terminationDetected = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, terminated))
+            let state = State.initially(in: scope,
+                active: .oneOf(Functions(from: nodes, to: Bool.all)),
+                pendingMessages: .value(Dictionary<Int, Int>.mapping(over: nodes) { _ in 0 }),
+                terminationDetected: .oneOf(SetExpr<Bool>.literal(false, nodes.allSatisfy { node in !State.initial(\.active)[node] && State.initial(\.pendingMessages)[node] == 0 })))
+            let terminated = nodes.allSatisfy { node in !state.active[node] && state.pendingMessages[node] == 0 }
 
 
-            Do(Step.deactivateNode, over: nodes) { node in
-                Guard(active[node])
-                active[node].set(false)
-                With(SetExpr<Bool>.literal(terminationDetected, terminated)) { detected in
-                    terminationDetected.set(detected)
+            Do(Action.Label.deactivateNode, over: nodes) { node in
+                Guard(state.active[node])
+                state.active[node].set(false)
+                With(SetExpr<Bool>.literal(state.terminationDetected, terminated)) { detected in
+                    state.terminationDetected.set(detected)
                 }
             }
-            Do(Step.sendMessage, over: nodes, nodes) { sender, receiver in
-                Guard(active[sender])
-                pendingMessages[receiver] += 1
+            Do(Action.Label.sendMessage, over: nodes, nodes) { sender, receiver in
+                Guard(state.active[sender])
+                state.pendingMessages[receiver] += 1
             }
-            Do(Step.receiveMessage, over: nodes) { node in
-                Guard(pendingMessages[node] > 0)
-                active[node].set(true)
-                pendingMessages[node].set(pendingMessages[node] - 1)
+            Do(Action.Label.receiveMessage, over: nodes) { node in
+                Guard(state.pendingMessages[node] > 0)
+                state.active[node].set(true)
+                state.pendingMessages[node].set(state.pendingMessages[node] - 1)
             }
-            let detectTermination = Do(Step.detectTermination, when: terminated) {
-                terminationDetected.set(true)
+            let detectTermination = Do(Action.Label.detectTermination, when: terminated) {
+                state.terminationDetected.set(true)
             }
             WeakFairness(detectTermination)
 
             Invariant("TypeOK") {
-                Functions(from: nodes, to: Bool.all).contains(active)
-                    && nodes.allSatisfy { node in pendingMessages[node] >= 0 }
-                    && Bool.all.contains(terminationDetected)
+                Functions(from: nodes, to: Bool.all).contains(state.active)
+                    && nodes.allSatisfy { node in state.pendingMessages[node] >= 0 }
+                    && Bool.all.contains(state.terminationDetected)
             }
-            Invariant("Safe") { !terminationDetected || terminated }
+            Invariant("Safe") { !state.terminationDetected || terminated }
             Temporal("Quiescence", .alwaysStep(on: terminated) { before, after in !before || after })
-            LeadsTo("Live", terminated, terminationDetected)
-            Constraint(nodes.allSatisfy { node in pendingMessages[node] <= 3 })
+            LeadsTo("Live", terminated, state.terminationDetected)
+            Constraint(nodes.allSatisfy { node in state.pendingMessages[node] <= 3 })
         }
     }
 }
