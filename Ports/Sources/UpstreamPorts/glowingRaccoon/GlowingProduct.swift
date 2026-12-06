@@ -7,7 +7,7 @@ import SwiftTLAMacros
 @TLAModel
 package enum GlowingProductModel {
     package struct State {
-        package var tee: FormalString
+        package var tee: FormalString = "Hot"
         package var primer: Int
         package var longTemplate: Int = 0
         package var shortTemplate: Int = 0
@@ -19,7 +19,7 @@ package enum GlowingProductModel {
         package var shortLongDouble: Int = 0
         package var tinyShortDouble: Int = 0
         package var product: Int = 0
-        package var stage: FormalString
+        package var stage: FormalString = "init"
         package var cycle: Int = 0
     }
 
@@ -36,10 +36,8 @@ package enum GlowingProductModel {
             let DNA = scope.parameter(as: Int.self, in: 5...5)
             let PRIMER = scope.parameter(as: Int.self, in: 5...5)
             let state = State.initially(in: scope,
-                tee: .value("Hot"),
                 primer: .value(PRIMER),
-                longLongDouble: .value(DNA),
-                stage: .value("init"))
+                longLongDouble: .value(DNA))
 
             let templates: Expr<Int> = state.longTemplate.expr + state.shortTemplate.expr + state.tinyTemplate
             let hybrids: Expr<Int> = state.longHybrid.expr + state.shortHybrid.expr + state.tinyHybrid

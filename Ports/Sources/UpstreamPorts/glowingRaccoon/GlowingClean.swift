@@ -7,7 +7,7 @@ import SwiftTLAMacros
 @TLAModel
 package enum GlowingCleanModel {
     package struct State {
-        package var tee: FormalString
+        package var tee: FormalString = "Hot"
         package var primer: Int
         package var dna: Int
         package var template: Int = 0
@@ -27,7 +27,6 @@ package enum GlowingCleanModel {
             let DNA = scope.parameter(as: Int.self, in: 5...5)
             let PRIMER = scope.parameter(as: Int.self, in: 5...5)
             let state = State.initially(in: scope,
-                tee: .value("Hot"),
                 primer: .value(PRIMER),
                 dna: .value(DNA))
             let total = state.template + state.primer + 2 * (state.dna + state.hybrid)

@@ -7,12 +7,12 @@ import SwiftTLAMacros
 @TLAModel
 package enum GlowingStagesModel {
     package struct State {
-        package var tee: FormalString
+        package var tee: FormalString = "Hot"
         package var primer: Int
         package var dna: Int
         package var template: Int = 0
         package var hybrid: Int = 0
-        package var stage: FormalString
+        package var stage: FormalString = "init"
         package var cycle: Int = 0
     }
 
@@ -29,10 +29,8 @@ package enum GlowingStagesModel {
             let DNA = scope.parameter(as: Int.self, in: 5...5)
             let PRIMER = scope.parameter(as: Int.self, in: 5...5)
             let state = State.initially(in: scope,
-                tee: .value("Hot"),
                 primer: .value(PRIMER),
-                dna: .value(DNA),
-                stage: .value("init"))
+                dna: .value(DNA))
 
             let heat = Do(Action.heat, when: state.tee == "Hot" && (state.stage == "init" || state.stage == "extended")) {
                 state.stage.set("denatured")
