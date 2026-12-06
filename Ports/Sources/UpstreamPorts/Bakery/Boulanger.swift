@@ -103,7 +103,7 @@ package struct BoulangerModel: Sendable {
                         If(!unchecked.isEmpty) {
                             With(unchecked) { process in
                                 nxt.set(process.expr)
-                                When(!flag[process])
+                                Guard(!flag[process])
                                 previous.set(-1)
                                 Goto(Label.w2)
                             }

@@ -41,7 +41,7 @@ package struct SlidingPuzzlesModel: Sendable {
                     let occupiedSquare = Pair<Int, Int>.literal(
                         emptySquare.first() + offsetToPiece.first(), emptySquare.second() + offsetToPiece.second()
                     )
-                    When(positions.contains(occupiedSquare) && !empty.contains(occupiedSquare))
+                    Guard(positions.contains(occupiedSquare) && !empty.contains(occupiedSquare))
                     let piece = Select(from: board) { candidate in
                         candidate.contains(occupiedSquare) && board.allSatisfy { other in !other.contains(occupiedSquare) || other == candidate }
                     }
@@ -49,7 +49,7 @@ package struct SlidingPuzzlesModel: Sendable {
                         Pair<Int, Int>.literal(point.first() - offsetToPiece.first(), point.second() - offsetToPiece.second())
                     }
                     let others = board.removing(piece)
-                    When(movedPiece.isSubset(of: positions) && others.allSatisfy { other in movedPiece.intersection(other).isEmpty })
+                    Guard(movedPiece.isSubset(of: positions) && others.allSatisfy { other in movedPiece.intersection(other).isEmpty })
                     board.set(others.inserting(movedPiece))
                 }
             }

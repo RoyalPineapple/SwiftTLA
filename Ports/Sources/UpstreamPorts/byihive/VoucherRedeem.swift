@@ -62,20 +62,20 @@ package struct VoucherRedeemModel: Sendable {
             let allLifecyclesAreWorking = Functions(from: vouchers, to: SetExpr<String>.literal("working")).contains(lifecyclePhase)
 
             Do(Step.providerRecordsPreparedPair, over: participants, participants) { h, c in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(transactionProviderState == "init")
-                When(messages.contains(Message.first(HolderPrepared.expression(type: "Prepared", vh: h))))
-                When(messages.contains(Message.second(OtherMessage.first(CollectorPrepared.expression(type: "Prepared", vc: c)))))
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(transactionProviderState == "init")
+                Guard(messages.contains(Message.first(HolderPrepared.expression(type: "Prepared", vh: h))))
+                Guard(messages.contains(Message.second(OtherMessage.first(CollectorPrepared.expression(type: "Prepared", vc: c)))))
                 preparedParticipants.insert(h)
                 preparedParticipants.insert(c)
             }
 
             Do(Step.providerRedeem, over: vouchers) { v in
-                When(voucherStatus[v] == "valid")
-                When(lifecyclePhase[v] == "working")
-                When(transactionProviderState == "init")
-                When(preparedParticipants == participants)
+                Guard(voucherStatus[v] == "valid")
+                Guard(lifecyclePhase[v] == "working")
+                Guard(transactionProviderState == "init")
+                Guard(preparedParticipants == participants)
                 transactionProviderState.set("done")
                 voucherStatus[v].set("redeemed")
                 lifecyclePhase[v].set("done")
@@ -83,72 +83,72 @@ package struct VoucherRedeemModel: Sendable {
             }
 
             Do(Step.providerAbort, over: vouchers) { v in
-                When(voucherStatus[v] == "valid")
-                When(lifecyclePhase[v] == "working")
-                When(transactionProviderState == "init")
+                Guard(voucherStatus[v] == "valid")
+                Guard(lifecyclePhase[v] == "working")
+                Guard(transactionProviderState == "init")
                 transactionProviderState.set("done")
                 messages.insert(abortMessage)
             }
 
             Do(Step.holderPrepare, over: holders) { h in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(holderState[h] == "holding")
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(holderState[h] == "holding")
                 holderState[h].set("prepared")
                 messages.insert(Message.first(HolderPrepared.expression(type: "Prepared", vh: h)))
             }
 
             Do(Step.holderChooseToAbort, over: holders) { h in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(holderState[h] == "holding")
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(holderState[h] == "holding")
                 holderState[h].set("aborted")
             }
 
             Do(Step.holderReceivesRedeem, over: holders) { h in
-                When(Functions(from: vouchers, to: SetExpr<String>.literal("valid", "redeemed")).contains(voucherStatus))
-                When(Functions(from: vouchers, to: SetExpr<String>.literal("working", "done")).contains(lifecyclePhase))
-                When(holderState[h] == "holding")
-                When(messages.contains(redeemMessage))
+                Guard(Functions(from: vouchers, to: SetExpr<String>.literal("valid", "redeemed")).contains(voucherStatus))
+                Guard(Functions(from: vouchers, to: SetExpr<String>.literal("working", "done")).contains(lifecyclePhase))
+                Guard(holderState[h] == "holding")
+                Guard(messages.contains(redeemMessage))
                 holderState[h].set("redeemed")
             }
 
             Do(Step.holderReceivesAbort, over: holders) { h in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(holderState[h] == "holding")
-                When(messages.contains(abortMessage))
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(holderState[h] == "holding")
+                Guard(messages.contains(abortMessage))
                 holderState[h].set("aborted")
             }
 
             Do(Step.collectorPrepare, over: collectors) { c in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(collectorState[c] == "waiting")
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(collectorState[c] == "waiting")
                 collectorState[c].set("prepared")
                 messages.insert(Message.second(OtherMessage.first(CollectorPrepared.expression(type: "Prepared", vc: c))))
             }
 
             Do(Step.collectorChooseToAbort, over: collectors) { c in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(collectorState[c] == "waiting")
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(collectorState[c] == "waiting")
                 collectorState[c].set("aborted")
             }
 
             Do(Step.collectorReceivesRedeem, over: collectors) { c in
-                When(Functions(from: vouchers, to: SetExpr<String>.literal("valid", "redeemed")).contains(voucherStatus))
-                When(Functions(from: vouchers, to: SetExpr<String>.literal("working", "done")).contains(lifecyclePhase))
-                When(collectorState[c] == "waiting")
-                When(messages.contains(redeemMessage))
+                Guard(Functions(from: vouchers, to: SetExpr<String>.literal("valid", "redeemed")).contains(voucherStatus))
+                Guard(Functions(from: vouchers, to: SetExpr<String>.literal("working", "done")).contains(lifecyclePhase))
+                Guard(collectorState[c] == "waiting")
+                Guard(messages.contains(redeemMessage))
                 collectorState[c].set("redeemed")
             }
 
             Do(Step.collectorReceivesAbort, over: collectors) { c in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(collectorState[c] == "waiting")
-                When(messages.contains(abortMessage))
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(collectorState[c] == "waiting")
+                Guard(messages.contains(abortMessage))
                 collectorState[c].set("aborted")
             }
 

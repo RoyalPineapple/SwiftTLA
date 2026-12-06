@@ -106,7 +106,7 @@ package struct SlushModel: Sendable {
                         If(message == finished) { Stop() } else: { Goto(Step.wait) }
                     }
                     Do(Step.wait) {
-                        When(!requests.isEmpty || message == finished)
+                        Guard(!requests.isEmpty || message == finished)
                         If(message == finished) { Goto(Step.queryLoop) } else: { Goto(Step.respond) }
                     }
                     Do(Step.respond) {
@@ -129,7 +129,7 @@ package struct SlushModel: Sendable {
                         m.assuming(Exchange.self).type == MessageKind.reply && m.assuming(Exchange.self).dst == pid && sampleSet.contains(m.assuming(Exchange.self).src)
                     }
                     Do(Step.requireColor) {
-                        When(pick[hostOf[pid]] != NoColor)
+                        Guard(pick[hostOf[pid]] != NoColor)
                     }
                     Do(Step.execute) {
                         If(loopVariant < SlushIterationCount) { Goto(Step.sample) } else: { Goto(Step.terminate) }
@@ -146,13 +146,11 @@ package struct SlushModel: Sendable {
                     Do(Step.tally) {
                         Let(replyEnvelopes) { received in
                             let replies = received.mapping { m in m.assuming(Exchange.self) }
-                            When(sampleSet.allSatisfy { src in replies.contains { m in m.src == src } })
+                            Guard(sampleSet.allSatisfy { src in replies.contains { m in m.src == src } })
                             If(replies.filter { m in m.color == Color.red }.count >= PickFlipThreshold) {
                                 pick[hostOf[pid]].set(Color.red)
-                            } else: {
-                                If(replies.filter { m in m.color == Color.blue }.count >= PickFlipThreshold) {
-                                    pick[hostOf[pid]].set(Color.blue)
-                                }
+                            }.ElseIf(replies.filter { m in m.color == Color.blue }.count >= PickFlipThreshold) {
+                                pick[hostOf[pid]].set(Color.blue)
                             }
                             message.set(message.subtracting(received))
                         }

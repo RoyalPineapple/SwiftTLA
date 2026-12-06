@@ -43,7 +43,7 @@ package struct EWD840Model: Sendable {
             }
 
             let pass = Do(Step.passToken, over: Node) { i in
-                When(i != 0 && tpos == i
+                Guard(i != 0 && tpos == i
                     && (!active[i] || color[i] == Color.black || tcolor == Color.black))
                 tpos.set(i - 1)
                 tcolor.set(If(color[i] == Color.black, then: Color.black, else: tcolor))
@@ -52,9 +52,9 @@ package struct EWD840Model: Sendable {
             WeakFairness(anyOf: [initiate, pass])
 
             Do(Step.sendMessage, over: Node) { i in
-                When(active[i])
+                Guard(active[i])
                 With(Node) { j in
-                    When(j != i)
+                    Guard(j != i)
                     active[j].set(true)
                     If(j > i) {
                         color[i].set(Color.black)
@@ -63,7 +63,7 @@ package struct EWD840Model: Sendable {
             }
 
             Do(Step.deactivate, over: Node) { i in
-                When(active[i])
+                Guard(active[i])
                 active[i].set(false)
             }
 

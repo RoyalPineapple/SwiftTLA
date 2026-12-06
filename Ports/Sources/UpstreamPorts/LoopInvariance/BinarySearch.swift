@@ -38,12 +38,10 @@ package struct BinarySearchModel: Sendable {
                         Let(sortedValues[mid.expr]) { middleValue in
                             If(middleValue == searchValue) {
                                 result.set(mid.expr)
+                            }.ElseIf(searchValue < middleValue) {
+                                high.set(mid.expr - 1)
                             } else: {
-                                If(searchValue < middleValue) {
-                                    high.set(mid.expr - 1)
-                                } else: {
-                                    low.set(mid.expr + 1)
-                                }
+                                low.set(mid.expr + 1)
                             }
                         }
                     }

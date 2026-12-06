@@ -21,7 +21,7 @@ struct SelectedRecordAction {
                 query.set(packet)
             }
             Do(Step.probe) {
-                When(write.isEnabled(for: query))
+                Guard(write.isEnabled(for: query))
                 seen.set(true)
             }
             Invariant("CanWrite") { write.isEnabled(for: query) }

@@ -59,7 +59,7 @@ struct AlgorithmPlusCalRendererTests {
             Each(Node.all, fairness: .strong, scoped: { node, scope in
                 let local = scope.localVar(_name: "local", initial: 0)
                 While(ProcessStep.repeat, count < 2) {
-                    When(count >= 0)
+                    Guard(count >= 0)
                     Assert(count < 3)
                     With(SetExpr<Int>.literal(1, 2)) { picked in
                         Assign(local, to: picked)
@@ -138,7 +138,7 @@ struct AlgorithmPlusCalRendererTests {
         let algorithm = Algorithm("QuantifiedBinder", scoped: { scope in
             let count = scope.sharedVar(_name: "count", initial: 0)
             Do(TestControlLabel.stop) {
-                When(Expr<Bool>(StateExpr.forAll(
+                Guard(Expr<Bool>(StateExpr.forAll(
                     .setLiteral([.int(0), .int(1)]),
                     "item_1",
                     StateExpr.variable("item_1") >= count.stateExpr

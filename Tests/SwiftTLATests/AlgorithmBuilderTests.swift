@@ -53,8 +53,8 @@ struct AlgorithmBuilderTests {
                 Assign(changed, to: true)
                 Either {
                     if disabledAlternative {
-                        When(1.expr / divisor > 0)
-                        When(false.expr)
+                        Guard(1.expr / divisor > 0)
+                        Guard(false.expr)
                     }
                     Assign(value, to: 1)
                 } or: {
@@ -470,7 +470,7 @@ struct AlgorithmBuilderTests {
         let algorithm = Algorithm("MacroLock", scoped: { scope in
             let lock = scope.sharedVar(_name: "lock", initial: 1)
             let acquire = Macro { (value: MacroParameter<Int>) in
-                When(value == 1)
+                Guard(value == 1)
                 Assign(value, to: 0)
             }
             let release = Macro { (value: MacroParameter<Int>) in
@@ -1025,8 +1025,8 @@ struct AlgorithmBuilderTests {
             let value = scope.sharedVar(_name: "value", initial: 0)
             Do(TestControlLabel.advance) {
                 Assign(value, to: value + 1)
-                When(value > 0)
-                if !mayComplete { When(false.expr) }
+                Guard(value > 0)
+                if !mayComplete { Guard(false.expr) }
             }
         })
 

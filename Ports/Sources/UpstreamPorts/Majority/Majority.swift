@@ -31,10 +31,8 @@ package struct MajorityModel: Sendable {
                 If(balance == 0) {
                     candidate.set(votes[nextVote])
                     balance.set(1)
-                } else: {
-                    If(candidate == votes[nextVote]) { balance += 1 }
-                    else: { balance.set(balance - 1) }
-                }
+                }.ElseIf(candidate == votes[nextVote]) { balance += 1 }
+                else: { balance.set(balance - 1) }
                 nextVote += 1
             }
             WeakFairnessNext()

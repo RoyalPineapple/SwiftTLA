@@ -43,7 +43,7 @@ package struct SpanningModel: Sendable {
                             When(node == root || prnt[node] != missing) {
                                 With(Proc) { destination in
                                     let link = Pair<Int, Int>.literal(node, destination)
-                                    When(nbrs.contains(link) && !msg.contains(link))
+                                    Guard(nbrs.contains(link) && !msg.contains(link))
                                     msg.insert(link)
                                 }
                             }

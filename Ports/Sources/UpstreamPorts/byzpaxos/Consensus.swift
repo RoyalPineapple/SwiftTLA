@@ -37,7 +37,7 @@ package struct ConsensusModel: Sendable {
                 let chosen = scope.sharedVar(initial: Set<Choice>())
 
                 let choose = Macro {
-                    When(chosen.isEmpty)
+                    Guard(chosen.isEmpty)
                     With(Value) { value in
                         chosen.insert(value)
                     }

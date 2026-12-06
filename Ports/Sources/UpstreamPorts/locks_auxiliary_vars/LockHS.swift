@@ -32,27 +32,25 @@ package struct LockHSModel: Sendable {
 
             Do(Step.advanceOutsideAcquisition, when: idle) {
                 With(processes) { process in
-                    When(pc[process] == "l0" || pc[process] == "cs" || pc[process] == "l2")
+                    Guard(pc[process] == "l0" || pc[process] == "cs" || pc[process] == "l2")
                     If(pc[process] == "l0") {
                         pc[process].set("l1")
+                    }.ElseIf(pc[process] == "cs") {
+                        pc[process].set("l2")
                     } else: {
-                        If(pc[process] == "cs") {
-                            pc[process].set("l2")
-                        } else: {
-                            lock.set(1)
-                            pc[process].set("l0")
-                        }
+                        lock.set(1)
+                        pc[process].set("l0")
                     }
                 }
             }
             Do(Step.acquireLockOrAdvanceHistory, over: processes) { process in
                 If(idle) {
-                    When(pc[process] == "l1" && lock == 1)
+                    Guard(pc[process] == "l1" && lock == 1)
                     lock.set(0)
                     pc[process].set("cs")
                     Assign(s, to: Stutter.second(Pending.expression(id: "l1", ctxt: process, val: 2)))
                 } else: {
-                    When(pending.id == "l1" && pending.ctxt == process)
+                    Guard(pending.id == "l1" && pending.ctxt == process)
                     If(pending.val == 1) {
                         Assign(s, to: Stutter.first(Idle(top: "top")))
                     } else: {

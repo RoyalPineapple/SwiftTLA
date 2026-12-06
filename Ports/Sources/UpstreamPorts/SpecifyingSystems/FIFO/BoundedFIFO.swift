@@ -48,7 +48,7 @@ package struct BoundedFIFOModel: Sendable {
 
             // Equal bits mean the channel is free. Flipping rdy offers a value, even if it equals the last one sent.
             Do(Step.send, over: Message) { message in
-                When(`in`.ack == `in`.rdy)
+                Guard(`in`.ack == `in`.rdy)
                 `in`.val.set(message)
                 `in`.rdy.set(1 - `in`.rdy)
             }

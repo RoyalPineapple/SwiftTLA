@@ -9,7 +9,7 @@ struct GuardedEndlessLoop {
             let loop = Algorithm(label: "Loop", scoped: { scope in
                 let value = scope.sharedVar(_name: "value", initial: 0)
                 While(Step.advance, true) {
-                    When(value < 1)
+                    Guard(value < 1)
                     Assign(value, to: value + 1)
                 }
             })

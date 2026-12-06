@@ -68,27 +68,27 @@ package struct TuringPaxosModel: Sendable {
             }
             Do(Step.promise, over: acceptors) { a in
                 With(ballots) { b in
-                    When(msgs.contains(Message.first(PhaseOne.first(Prepare.expression(type: "1a", bal: b)))))
-                    When(b > maxBal[a])
+                    Guard(msgs.contains(Message.first(PhaseOne.first(Prepare.expression(type: "1a", bal: b)))))
+                    Guard(b > maxBal[a])
                     msgs.insert(Message.first(PhaseOne.second(Promise.expression(
                         type: "1b", acc: a, bal: b, mbal: maxVBal[a], mval: maxVal[a]))))
                     maxBal[a].set(b)
                 }
             }
             Do(Step.propose, over: ballots, values) { b, v in
-                When(!proposals.contains { m in m.bal == b })
+                Guard(!proposals.contains { m in m.bal == b })
                 With(quorums) { quorum in
                     let replies = promises.filter { m in m.bal == b && quorum.contains(m.acc) }
                     let voted = replies.filter { m in m.mbal >= 0 }
-                    When(quorum.allSatisfy { a in replies.contains { m in m.acc == a } })
-                    When(voted.isEmpty || voted.contains { m in m.mval == v && voted.allSatisfy { other in m.mbal >= other.mbal } })
+                    Guard(quorum.allSatisfy { a in replies.contains { m in m.acc == a } })
+                    Guard(voted.isEmpty || voted.contains { m in m.mval == v && voted.allSatisfy { other in m.mbal >= other.mbal } })
                     msgs.insert(Message.second(PhaseTwo.first(Propose.expression(type: "2a", bal: b, val: v))))
                 }
             }
             Do(Step.accept, over: acceptors) { a in
                 With(ballots, values) { b, v in
-                    When(msgs.contains(Message.second(PhaseTwo.first(Propose.expression(type: "2a", bal: b, val: v)))))
-                    When(b >= maxBal[a])
+                    Guard(msgs.contains(Message.second(PhaseTwo.first(Propose.expression(type: "2a", bal: b, val: v)))))
+                    Guard(b >= maxBal[a])
                     maxBal[a].set(b)
                     maxVBal[a].set(b)
                     maxVal[a].set(v)

@@ -9,7 +9,7 @@ struct CheckingLevelInvariantModel {
         #spec("CheckingLevelInvariantModel") { scope in
             let value = scope.sharedVar(initial: 0)
             Do(Step.advance) {
-                When(value < 2)
+                Guard(value < 2)
                 Assign(value, to: value + 1)
             }
             Invariant("BeforeThirdState") { scope.checkingLevel < 3 }

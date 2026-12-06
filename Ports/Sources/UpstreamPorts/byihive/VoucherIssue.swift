@@ -62,20 +62,20 @@ package struct VoucherIssueModel: Sendable {
             let allLifecyclesAreInitial = Functions(from: vouchers, to: SetExpr<String>.literal("init")).contains(lifecyclePhase)
 
             Do(Step.providerRecordsPreparedPair, over: participants, participants) { h, i in
-                When(allVouchersAreUnissued)
-                When(allLifecyclesAreInitial)
-                When(transactionProviderState == "init")
-                When(messages.contains(Message.first(HolderPrepared.expression(type: "Prepared", vh: h))))
-                When(messages.contains(Message.second(OtherMessage.first(IssuerPrepared.expression(type: "Prepared", vi: i)))))
+                Guard(allVouchersAreUnissued)
+                Guard(allLifecyclesAreInitial)
+                Guard(transactionProviderState == "init")
+                Guard(messages.contains(Message.first(HolderPrepared.expression(type: "Prepared", vh: h))))
+                Guard(messages.contains(Message.second(OtherMessage.first(IssuerPrepared.expression(type: "Prepared", vi: i)))))
                 preparedParticipants.insert(h)
                 preparedParticipants.insert(i)
             }
 
             Do(Step.providerIssue, over: vouchers) { v in
-                When(voucherStatus[v] == "phantom")
-                When(lifecyclePhase[v] == "init")
-                When(transactionProviderState == "init")
-                When(preparedParticipants == participants)
+                Guard(voucherStatus[v] == "phantom")
+                Guard(lifecyclePhase[v] == "init")
+                Guard(transactionProviderState == "init")
+                Guard(preparedParticipants == participants)
                 transactionProviderState.set("done")
                 voucherStatus[v].set("valid")
                 lifecyclePhase[v].set("working")
@@ -83,72 +83,72 @@ package struct VoucherIssueModel: Sendable {
             }
 
             Do(Step.providerAbort, over: vouchers) { v in
-                When(voucherStatus[v] == "phantom")
-                When(lifecyclePhase[v] == "init")
-                When(transactionProviderState == "init")
+                Guard(voucherStatus[v] == "phantom")
+                Guard(lifecyclePhase[v] == "init")
+                Guard(transactionProviderState == "init")
                 transactionProviderState.set("done")
                 messages.insert(abortMessage)
             }
 
             Do(Step.holderPrepare, over: holders) { h in
-                When(allVouchersAreUnissued)
-                When(allLifecyclesAreInitial)
-                When(holderState[h] == "waiting")
+                Guard(allVouchersAreUnissued)
+                Guard(allLifecyclesAreInitial)
+                Guard(holderState[h] == "waiting")
                 holderState[h].set("prepared")
                 messages.insert(Message.first(HolderPrepared.expression(type: "Prepared", vh: h)))
             }
 
             Do(Step.holderChooseToAbort, over: holders) { h in
-                When(allVouchersAreUnissued)
-                When(allLifecyclesAreInitial)
-                When(holderState[h] == "waiting")
+                Guard(allVouchersAreUnissued)
+                Guard(allLifecyclesAreInitial)
+                Guard(holderState[h] == "waiting")
                 holderState[h].set("aborted")
             }
 
             Do(Step.holderReceivesIssue, over: holders) { h in
-                When(Functions(from: vouchers, to: SetExpr<String>.literal("phantom", "valid")).contains(voucherStatus))
-                When(Functions(from: vouchers, to: SetExpr<String>.literal("init", "working")).contains(lifecyclePhase))
-                When(holderState[h] == "waiting")
-                When(messages.contains(issueMessage))
+                Guard(Functions(from: vouchers, to: SetExpr<String>.literal("phantom", "valid")).contains(voucherStatus))
+                Guard(Functions(from: vouchers, to: SetExpr<String>.literal("init", "working")).contains(lifecyclePhase))
+                Guard(holderState[h] == "waiting")
+                Guard(messages.contains(issueMessage))
                 holderState[h].set("holding")
             }
 
             Do(Step.holderReceivesAbort, over: holders) { h in
-                When(allVouchersAreUnissued)
-                When(allLifecyclesAreInitial)
-                When(holderState[h] == "waiting")
-                When(messages.contains(abortMessage))
+                Guard(allVouchersAreUnissued)
+                Guard(allLifecyclesAreInitial)
+                Guard(holderState[h] == "waiting")
+                Guard(messages.contains(abortMessage))
                 holderState[h].set("aborted")
             }
 
             Do(Step.issuerPrepare, over: issuers) { i in
-                When(allVouchersAreUnissued)
-                When(allLifecyclesAreInitial)
-                When(issuerState[i] == "waiting")
+                Guard(allVouchersAreUnissued)
+                Guard(allLifecyclesAreInitial)
+                Guard(issuerState[i] == "waiting")
                 issuerState[i].set("prepared")
                 messages.insert(Message.second(OtherMessage.first(IssuerPrepared.expression(type: "Prepared", vi: i))))
             }
 
             Do(Step.issuerChooseToAbort, over: issuers) { i in
-                When(allVouchersAreUnissued)
-                When(allLifecyclesAreInitial)
-                When(issuerState[i] == "waiting")
+                Guard(allVouchersAreUnissued)
+                Guard(allLifecyclesAreInitial)
+                Guard(issuerState[i] == "waiting")
                 issuerState[i].set("aborted")
             }
 
             Do(Step.issuerReceivesIssue, over: issuers) { i in
-                When(Functions(from: vouchers, to: SetExpr<String>.literal("phantom", "valid")).contains(voucherStatus))
-                When(Functions(from: vouchers, to: SetExpr<String>.literal("init", "working")).contains(lifecyclePhase))
-                When(issuerState[i] == "waiting")
-                When(messages.contains(issueMessage))
+                Guard(Functions(from: vouchers, to: SetExpr<String>.literal("phantom", "valid")).contains(voucherStatus))
+                Guard(Functions(from: vouchers, to: SetExpr<String>.literal("init", "working")).contains(lifecyclePhase))
+                Guard(issuerState[i] == "waiting")
+                Guard(messages.contains(issueMessage))
                 issuerState[i].set("issued")
             }
 
             Do(Step.issuerReceivesAbort, over: issuers) { i in
-                When(allVouchersAreUnissued)
-                When(allLifecyclesAreInitial)
-                When(issuerState[i] == "waiting")
-                When(messages.contains(abortMessage))
+                Guard(allVouchersAreUnissued)
+                Guard(allLifecyclesAreInitial)
+                Guard(issuerState[i] == "waiting")
+                Guard(messages.contains(abortMessage))
                 issuerState[i].set("aborted")
             }
 

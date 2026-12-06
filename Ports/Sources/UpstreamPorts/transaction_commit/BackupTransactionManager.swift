@@ -83,7 +83,7 @@ package struct BackupTransactionManagerModel: Sendable {
 
                 Process(id: 10, fairness: .weak) {
                     Do(Step.recoverHiddenDecision) {
-                        When(coordinatorDecision == Decision.hidden)
+                        Guard(coordinatorDecision == Decision.hidden)
                         Either {
                             When(canCommit) { Goto(Step.recordBackupCommit) }
                             When(canAbort) { Goto(Step.recordBackupAbort) }

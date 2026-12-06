@@ -52,11 +52,11 @@ package struct MissionariesAndCannibalsModel: Sendable {
                     let other = If(bank_of_boat == Bank.E, then: Bank.W, else: Bank.E)
                     let departing = who_is_on_bank[bank_of_boat].subtracting(passengers)
                     let arriving = who_is_on_bank[other].union(passengers)
-                    When(SetExpr<Int>.literal(1, 2).contains(passengers.expr.count))
-                    When(departing.isSubset(of: Cannibals)
+                    Guard(SetExpr<Int>.literal(1, 2).contains(passengers.expr.count))
+                    Guard(departing.isSubset(of: Cannibals)
                         || departing.intersection(Cannibals).count
                             <= departing.intersection(Missionaries).count)
-                    When(arriving.isSubset(of: Cannibals)
+                    Guard(arriving.isSubset(of: Cannibals)
                         || arriving.intersection(Cannibals).count
                             <= arriving.intersection(Missionaries).count)
                     who_is_on_bank.set(

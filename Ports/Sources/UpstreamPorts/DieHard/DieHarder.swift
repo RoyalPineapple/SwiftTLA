@@ -27,7 +27,7 @@ package struct DieHarderModel: Sendable {
             Do(Step.fillJug, over: Jug) { j in contents[j].set(Capacity[j]) }
             Do(Step.emptyJug, over: Jug) { j in contents[j].set(0) }
             Do(Step.jugToJug, over: Jug, Jug) { j, k in
-                When(j != k)
+                Guard(j != k)
                 If(contents[j] < Capacity[k] - contents[k]) {
                     let amountPoured = contents[j]
                     contents[j].set(0)

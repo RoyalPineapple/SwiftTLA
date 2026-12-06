@@ -43,7 +43,7 @@ package struct TransactionCommitModel: Sendable {
             let noManagerHasCommitted = !resourceManagers.contains { manager in resourceManagerStates[manager] == Phase.committed }
 
             Do(Step.prepare, over: resourceManagers) { manager in
-                When(resourceManagerStates[manager] == Phase.working)
+                Guard(resourceManagerStates[manager] == Phase.working)
                 resourceManagerStates[manager].set(Phase.prepared)
             }
             Do(Step.commitOrAbort, over: resourceManagers) { manager in

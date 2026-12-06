@@ -50,7 +50,7 @@ struct GeneratedAlgorithmCounter {
                 let count = scope.sharedVar(_name: "count", initial: 0)
                 Each(Node.all, fairness: .weak) { _ in
                     While(Step.increment, count < 2) {
-                        When(count < 2)
+                        Guard(count < 2)
                         Assert(count >= 0)
                         Assign(count, to: count + 1)
                     }
@@ -72,10 +72,10 @@ struct SeededCounterMachine {
 
                 While(Step.advance, true) {
                     Either {
-                        When(value < 2)
+                        Guard(value < 2)
                         Assign(value, to: value + 1)
                     } or: {
-                        When(value == 2)
+                        Guard(value == 2)
                         Assign(value, to: 0)
                     }
                 }

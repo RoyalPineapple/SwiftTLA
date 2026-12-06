@@ -15,7 +15,7 @@ struct SymbolicConfigurationModel: Sendable {
                 let sequence: SharedVariable<[Int]> = scope.sharedVar(initial: input)
                 Invariant("Elements") { Sequences(of: members).contains(sequence) }
                 Do(Step.append) {
-                    When(sequence.count < limit && members.contains(1))
+                    Guard(sequence.count < limit && members.contains(1))
                     Assign(sequence, to: sequence.appending(1))
                 }
             })

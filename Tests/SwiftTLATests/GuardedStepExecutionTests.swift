@@ -9,6 +9,20 @@ import SwiftSyntax
 @testable import SwiftTLANativeCompiler
 
 struct GuardedStepExecutionTests {
+    @Test("The first matching arm wins, unreached predicates stay lazy, and a trailing guard can reject the write")
+    func prioritizedBranches() throws {
+        for var machine in try PrioritizedStep.initialMachines() {
+            let before = machine.snapshot
+            if machine.state.input == 3 {
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.select) }
+                #expect(machine.snapshot == before)
+            } else {
+                try machine.send(.select)
+                #expect(machine.state.value == (machine.state.input == 0 ? 10 : 20))
+            }
+        }
+    }
+
     @Test("Process and procedure guards suppress failing bodies and discard only blocked choice updates",
         arguments: [0, 1], [0, 1])
     func guardsProcessAndProcedure(entryReady: Int, bodyReady: Int) throws {

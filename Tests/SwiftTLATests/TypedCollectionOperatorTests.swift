@@ -81,7 +81,7 @@ private struct TypedCollectionGeneratedModel {
                     )
                 }
                 Do(Step.emptyMembership) {
-                    When(empty.contains(1 / empty.count))
+                    Guard(empty.contains(1 / empty.count))
                 }
             })
             typedCollectionGeneratedModel

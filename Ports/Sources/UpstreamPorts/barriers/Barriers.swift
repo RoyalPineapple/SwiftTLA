@@ -46,7 +46,7 @@ package struct BarriersModel: Sendable {
                 Each(processes) { process in
                     Do(Action.Label.startBarrierRound) { Skip() }
                     Do(Action.Label.lockForArrival) {
-                        When(state.lock == 1)
+                        Guard(state.lock == 1)
                         state.lock.set(0)
                     }
                     Do(Action.Label.countArrival) { state.arrivalCount += 1 }
@@ -56,11 +56,11 @@ package struct BarriersModel: Sendable {
                     Do(Action.Label.openFirstGate) { state.firstGatePermits += processCount }
                     Do(Action.Label.unlockAfterArrival) { state.lock.set(1) }
                     Do(Action.Label.passFirstGate) {
-                        When(state.firstGatePermits > 0)
+                        Guard(state.firstGatePermits > 0)
                         state.firstGatePermits.set(state.firstGatePermits - 1)
                     }
                     Do(Action.Label.lockForDeparture) {
-                        When(state.lock == 1)
+                        Guard(state.lock == 1)
                         state.lock.set(0)
                     }
                     Do(Action.Label.countDeparture) { state.arrivalCount.set(state.arrivalCount - 1) }
@@ -70,7 +70,7 @@ package struct BarriersModel: Sendable {
                     Do(Action.Label.openSecondGate) { state.secondGatePermits += processCount }
                     Do(Action.Label.unlockAfterDeparture) { state.lock.set(1) }
                     Do(Action.Label.passSecondGate) {
-                        When(state.secondGatePermits > 0)
+                        Guard(state.secondGatePermits > 0)
                         state.secondGatePermits.set(state.secondGatePermits - 1)
                         Goto(Action.Label.startBarrierRound)
                     }

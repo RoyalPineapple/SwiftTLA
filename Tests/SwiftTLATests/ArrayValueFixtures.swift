@@ -19,7 +19,7 @@ struct ArrayValueMachine {
             let choices = scope.sharedVar(initial: Array<Choice>([.one, .two, .one]))
             Do(Step.adopt) { Assign(row, to: input.appending(3)) }
             Do(Step.remove) {
-                When(row.count > 0)
+                Guard(row.count > 0)
                 Assign(row, to: row.removing(at: 1.expr))
             }
             Do(Step.select) { Assign(row, to: row.selecting { element in element != 2 }) }
@@ -41,11 +41,11 @@ struct ArrayAppendReadMachine {
             let sequence = scope.sharedVar(initial: [Int]())
             let result = scope.sharedVar(initial: 0)
             Do(Step.push) {
-                When(sequence.count == 0)
+                Guard(sequence.count == 0)
                 Assign(sequence, to: sequence.appending(42))
             }
             Do(Step.pop) {
-                When(sequence.count > 0)
+                Guard(sequence.count > 0)
                 Assign(result, to: sequence[1.expr])
             }
         }

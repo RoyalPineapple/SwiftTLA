@@ -24,7 +24,7 @@ package struct SymmetryConformanceScope2: Sendable {
       memberSymmetry
       let chosen = scope.sharedVar(initial: Function<Member, Int>.mapping { _ in 0 })
       Do(Step.choose, over: Member.all) { member in
-        When(chosen[member] == 0)
+        Guard(chosen[member] == 0)
         Assign(chosen[member], to: 1)
       }
     }
@@ -55,7 +55,7 @@ package struct SymmetryConformanceScope3: Sendable {
       memberSymmetry
       let chosen = scope.sharedVar(initial: Function<Member, Int>.mapping { _ in 0 })
       Do(Step.choose, over: Member.all) { member in
-        When(chosen[member] == 0)
+        Guard(chosen[member] == 0)
         Assign(chosen[member], to: 1)
       }
     }
@@ -87,7 +87,7 @@ package struct SymmetryConformanceScope4: Sendable {
       memberSymmetry
       let chosen = scope.sharedVar(initial: Function<Member, Int>.mapping { _ in 0 })
       Do(Step.choose, over: Member.all) { member in
-        When(chosen[member] == 0)
+        Guard(chosen[member] == 0)
         Assign(chosen[member], to: 1)
       }
     }
@@ -120,7 +120,7 @@ package struct SymmetryConformanceScope5: Sendable {
       memberSymmetry
       let chosen = scope.sharedVar(initial: Function<Member, Int>.mapping { _ in 0 })
       Do(Step.choose, over: Member.all) { member in
-        When(chosen[member] == 0)
+        Guard(chosen[member] == 0)
         Assign(chosen[member], to: 1)
       }
     }

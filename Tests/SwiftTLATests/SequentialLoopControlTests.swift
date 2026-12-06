@@ -165,7 +165,7 @@ struct SequentialLoopControlTests {
         let loop = "While(Step.advance, value < 1) {\n                    Assign(value, to: value + 1)"
         try #require(source.components(separatedBy: loop).count == 2)
         let assignment = "Assign(value, to: value + 9_223_372_036_854_775_807)"
-        let disabled = "When(false)"
+        let disabled = "Guard(false)"
 
         for captureFirst in [true, false] {
             let first = captureFirst ? assignment : disabled

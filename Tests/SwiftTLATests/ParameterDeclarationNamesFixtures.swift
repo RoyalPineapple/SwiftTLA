@@ -36,7 +36,7 @@ struct UpstreamDeclarationNames {
             let published = scope.sharedVar(initial: -1)
             let nextSequence = scope.sharedVar(tlaName: "next_sequence", initial: 0)
             Do(Step.publish) {
-                When(writers.contains(1) && nextSequence == 0)
+                Guard(writers.contains(1) && nextSequence == 0)
                 published.set(nextSequence)
                 nextSequence.set(nextSequence + 1)
             }

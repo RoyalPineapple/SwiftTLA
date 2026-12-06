@@ -42,6 +42,7 @@ private enum AlgorithmSourceConstruct: Equatable {
     case assume
     case stateConstraint
     case actionConstraint
+    case choiceArm
     case whenCondition
     case assert
     case assign
@@ -74,6 +75,10 @@ private enum AlgorithmSourceConstruct: Equatable {
         }
         guard let member = expression.as(MemberAccessExprSyntax.self) else { return nil }
         let name = member.declName.baseName.sourceIdentifierName
+        if name == "ElseIf", member.base?.is(FunctionCallExprSyntax.self) == true {
+            self = .ifElse
+            return
+        }
         if member.declName.argumentNames == nil, member.base != nil,
            name == "set" || Self.collectionUpdateExpressions[name] != nil {
             self = .assign
@@ -120,7 +125,8 @@ private enum AlgorithmSourceConstruct: Equatable {
         case "Assume": self = .assume
         case "StateConstraint": self = .stateConstraint
         case "ActionConstraint": self = .actionConstraint
-        case "When": self = .whenCondition
+        case "When": self = .choiceArm
+        case "Guard": self = .whenCondition
         case "Assert": self = .assert
         case "Assign": self = .assign
         case "Goto": self = .goto
@@ -1639,7 +1645,8 @@ extension ParserSession {
     ) -> AlgorithmStatementModel? {
         switch construct {
         case .whenCondition:
-            guard let expression = call.arguments.first?.expression,
+            guard call.arguments.count == 1, call.arguments.first?.label == nil, call.trailingClosure == nil,
+                  call.additionalTrailingClosures.isEmpty, let expression = call.arguments.first?.expression,
                   let condition = decodeAlgorithmStateExpression(expression, scope: scope)
             else { return nil }
             return .when(condition)
@@ -1707,44 +1714,45 @@ extension ParserSession {
         case .skip:
             return .skip
         case .ifElse:
-            guard let conditionSyntax = call.arguments.first?.expression,
-                  let condition = decodeAlgorithmStateExpression(conditionSyntax, scope: scope),
-                  let thenClosure = call.trailingClosure,
-                  let then = parseAlgorithmStatements(
-                      thenClosure.statements,
-                      processParameter: processParameter,
-                      macros: macros,
-                      scope: scope
-                  )
-            else { return nil }
-            let elseArguments: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "else" }
-            guard call.additionalTrailingClosures.count + elseArguments.count <= 1,
-                  call.additionalTrailingClosures.allSatisfy({ $0.label.text == "else" })
-            else { return nil }
-            let elseSyntax = call.additionalTrailingClosures.first.map { ExprSyntax($0.closure) }
-                ?? elseArguments.first?.expression
-            let otherwise: [AlgorithmStatementModel]
-            if let elseSyntax {
-                guard let closure = elseSyntax.as(ClosureExprSyntax.self),
-                      let statements = parseAlgorithmStatements(
-                          closure.statements,
-                          processParameter: processParameter,
-                          macros: macros,
-                          scope: scope
-                      )
-                else { return nil }
-                otherwise = statements
-            } else {
-                otherwise = []
+            var calls = [call]
+            var first = call
+            while let member = first.calledExpression.as(MemberAccessExprSyntax.self),
+                  member.declName.baseName.text == "ElseIf",
+                  let previous = member.base?.as(FunctionCallExprSyntax.self) {
+                calls.append(previous)
+                first = previous
             }
-            return .ifElse(condition, then, otherwise)
+            guard AlgorithmSourceConstruct.referenceName(in: first.calledExpression) == "If" else { return nil }
+
+            var arms: [(StateExpr, [AlgorithmStatementModel])] = []
+            var fallback: [AlgorithmStatementModel] = []
+            for arm in calls.reversed() {
+                guard let argument = arm.arguments.first, argument.label == nil,
+                      let condition = decodeAlgorithmStateExpression(argument.expression, scope: scope),
+                      let closure = arm.trailingClosure,
+                      let statements = parseAlgorithmStatements(closure.statements, processParameter: processParameter,
+                          macros: macros, scope: scope) else { return nil }
+                arms.append((condition, statements))
+                let extra = arm.arguments.dropFirst()
+                guard extra.allSatisfy({ $0.label?.text == "else" }),
+                      arm.additionalTrailingClosures.allSatisfy({ $0.label.text == "else" }),
+                      extra.count + arm.additionalTrailingClosures.count <= 1 else { return nil }
+                if !extra.isEmpty || !arm.additionalTrailingClosures.isEmpty {
+                    guard arms.count == calls.count,
+                          let closure = arm.additionalTrailingClosures.first?.closure ?? extra.first?.expression.as(ClosureExprSyntax.self),
+                          let statements = parseAlgorithmStatements(closure.statements, processParameter: processParameter,
+                              macros: macros, scope: scope) else { return nil }
+                    fallback = statements
+                }
+            }
+            return .conditional(arms, otherwise: fallback)
         case .either:
             if call.arguments.isEmpty, call.additionalTrailingClosures.isEmpty,
                let alternatives = call.trailingClosure {
                 var branches: [[AlgorithmStatementModel]] = []
                 for item in alternatives.statements {
                     guard let branch = item.item.as(FunctionCallExprSyntax.self),
-                          AlgorithmSourceConstruct(branch.calledExpression) == .whenCondition,
+                          AlgorithmSourceConstruct(branch.calledExpression) == .choiceArm,
                           let body = branch.trailingClosure, body.signature == nil,
                           branch.additionalTrailingClosures.isEmpty, !branch.arguments.isEmpty,
                           branch.arguments.allSatisfy({ $0.label == nil }) else {

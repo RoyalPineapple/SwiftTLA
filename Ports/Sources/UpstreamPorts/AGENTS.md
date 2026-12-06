@@ -47,7 +47,7 @@ fairness. Use familiar Swift spelling where the correspondence stays clear.
 | `variables` | `scope.sharedVar` declarations inside scoped `Algorithm` |
 | `process (p \in S)` | `Each(S) { p in ... }` |
 | labeled atomic code | `Do(Label.foo) { ... }` |
-| `await P` | `When(P)` |
+| `await P` | `Guard(P)` |
 | `x := e` | `x.set(e)`, or `x += amount` for an integer increment |
 | `if` / `either` | `If` / `Either` |
 | `with` / choice | `With` / `Choose` |

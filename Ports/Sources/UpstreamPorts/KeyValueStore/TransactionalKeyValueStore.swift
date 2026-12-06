@@ -40,7 +40,7 @@ package struct TransactionalKeyValueStoreModel: Sendable {
             let missed = scope.sharedVar(initial: emptyLog)
 
             Do(Step.open, over: transactions) { transaction in
-                When(!tx.contains(transaction))
+                Guard(!tx.contains(transaction))
                 tx.insert(transaction)
                 snapshotStore[transaction].set(store)
             }
@@ -53,7 +53,7 @@ package struct TransactionalKeyValueStoreModel: Sendable {
                             With(keys) { key in
                                 With(values) { value in
                                     // Add and Update both write a different value and mark the same key.
-                                    When(snapshotStore[transaction][key] != value)
+                                    Guard(snapshotStore[transaction][key] != value)
                                     snapshotStore[transaction].set(snapshotStore[transaction].updating(key, to: value))
                                     written[transaction].set(written[transaction].inserting(key))
                                 }
@@ -61,7 +61,7 @@ package struct TransactionalKeyValueStoreModel: Sendable {
                         }
                         When(true) {
                             With(keys) { key in
-                                When(snapshotStore[transaction][key] != Value.absent)
+                                Guard(snapshotStore[transaction][key] != Value.absent)
                                 snapshotStore[transaction].set(snapshotStore[transaction].updating(key, to: Value.absent.expr))
                                 written[transaction].set(written[transaction].inserting(key))
                             }

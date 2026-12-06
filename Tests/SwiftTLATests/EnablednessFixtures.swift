@@ -12,10 +12,10 @@ struct GuardedEnabledness {
             let divide = Do(Step.divide) { Assign(count, to: 1 / count) }
             let stay = Do(Step.stay) { Skip() }
             let guardedStay = Do(Step.guardedStay) {
-                When(count == 0 || divide.enabled)
+                Guard(count == 0 || divide.enabled)
             }
             let blocked = Do(Step.blocked) {
-                When(count > 0 && divide.enabled)
+                Guard(count > 0 && divide.enabled)
             }
             divide
             stay
@@ -45,7 +45,7 @@ struct BoundStepEnabledness {
                 in: Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])]))
             let count = scope.sharedVar(initial: 0)
             let advance = Do(Step.advance, over: choices) { amount in
-                When(count < 2)
+                Guard(count < 2)
                 Assign(count, to: count + amount)
             }
             let finish = Do(Step.finish, when: count >= 2) { Skip() }

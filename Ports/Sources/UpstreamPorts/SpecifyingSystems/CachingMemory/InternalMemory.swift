@@ -54,7 +54,7 @@ package struct InternalMemoryModel: Sendable {
             let memoryInterface = scope.sharedVar(tlaName: "memInt", initial: Pair<Atom, Message>.literal(firstProcess, Message.second(noValue)))
 
             Do(Step.acceptRequest, over: processes) { p in
-                When(requestPhase[p] == "rdy")
+                Guard(requestPhase[p] == "rdy")
                 With(requestMessages) { request in
                     memoryInterface.set(Pair<Atom, Message>.literal(p, request))
                     messageBuffer[p].set(request)
@@ -62,7 +62,7 @@ package struct InternalMemoryModel: Sendable {
                 }
             }
             let serviceRequest = Do(Step.serviceRequest, over: processes) { p in
-                When(requestPhase[p] == "busy")
+                Guard(requestPhase[p] == "busy")
                 let isWrite = writeMessages.contains(messageBuffer[p])
                 let reply = If(isWrite, then: Message.second(noValue),
                     else: Message.second(memory[messageBuffer[p].assuming(Read.self).adr]))
@@ -73,7 +73,7 @@ package struct InternalMemoryModel: Sendable {
                 requestPhase[p].set("done")
             }
             let sendReply = Do(Step.sendReply, over: processes) { p in
-                When(requestPhase[p] == "done")
+                Guard(requestPhase[p] == "done")
                 memoryInterface.set(Pair<Atom, Message>.literal(p, messageBuffer[p]))
                 requestPhase[p].set("rdy")
             }

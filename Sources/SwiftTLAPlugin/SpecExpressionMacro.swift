@@ -167,7 +167,7 @@ private final class DSLRewriter: SyntaxRewriter {
     private static let helperNames: Set<String> = [
         "Choose", "Exists", "Fold", "ForAll", "Let", "LetRec", "Select", "Where", "With"
     ]
-    private static let stepBuilders: Set<String> = ["Do", "While", "Loop", "Macro", "If", "Either", "When", "Choose", "With", "Let"]
+    private static let stepBuilders: Set<String> = ["Do", "While", "Loop", "Macro", "If", "ElseIf", "Either", "When", "Choose", "With", "Let"]
     private static let memberHelperNames: Set<String> = ["filtering", "forAll", "mapping", "selecting"]
 
     init(context: some MacroExpansionContext, parameterScope: String?) {

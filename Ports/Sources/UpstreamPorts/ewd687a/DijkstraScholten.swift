@@ -37,10 +37,10 @@ package struct DijkstraScholtenModel: Sendable {
                 }
             }
             let send = Do(Step.send, over: nodes) { p in
-                When(active[p])
+                Guard(active[p])
                 With(nodes) { q in
                     let e = [Node]().appending(p).appending(q)
-                    When(edges.contains(e))
+                    Guard(edges.contains(e))
                     sentUnacked[e].set(sentUnacked[e] + 1)
                     msgs[e].set(msgs[e] + 1)
                 }
@@ -48,12 +48,12 @@ package struct DijkstraScholtenModel: Sendable {
             let acknowledge = Do(Step.acknowledge, over: nodes) { p in
                 With(nodes) { q in
                     let e = [Node]().appending(q).appending(p)
-                    When(edges.contains(e))
-                    When(rcvdUnacked[e] > 0)
+                    Guard(edges.contains(e))
+                    Guard(rcvdUnacked[e] > 0)
                     let neutralAfterAck = rcvdUnacked[e] == 1 && !active[p] && edges.allSatisfy { d in
                         (d.at(2) != p || d == e || rcvdUnacked[d] == 0) && (d.at(1) != p || sentUnacked[d] == 0)
                     }
-                    When(e != upEdge[p] || rcvdUnacked[e] > 1 || neutralAfterAck)
+                    Guard(e != upEdge[p] || rcvdUnacked[e] > 1 || neutralAfterAck)
                     // The predicate computes neutrality after the ack from the old counters.
                     upEdge.set(If(neutralAfterAck, then: upEdge.updating(p, to: [Node]()), else: upEdge))
                     rcvdUnacked[e].set(rcvdUnacked[e] - 1)
@@ -63,8 +63,8 @@ package struct DijkstraScholtenModel: Sendable {
             let receive = Do(Step.receive, over: nodes) { p in
                 With(nodes) { q in
                     let e = [Node]().appending(q).appending(p)
-                    When(edges.contains(e))
-                    When(msgs[e] > 0)
+                    Guard(edges.contains(e))
+                    Guard(msgs[e] > 0)
                     upEdge.set(If(FormalCall(as: Bool.self, "Neutral", p),
                         then: upEdge.updating(p, to: e), else: upEdge))
                     msgs[e].set(msgs[e] - 1)
@@ -75,13 +75,13 @@ package struct DijkstraScholtenModel: Sendable {
             let confirmed = Do(Step.confirmed, over: nodes) { p in
                 With(nodes) { q in
                     let e = [Node]().appending(p).appending(q)
-                    When(edges.contains(e))
-                    When(acks[e] > 0)
+                    Guard(edges.contains(e))
+                    Guard(acks[e] > 0)
                     acks[e].set(acks[e] - 1)
                     sentUnacked[e].set(sentUnacked[e] - 1)
                 }
             }
-            let idle = Do(Step.idle, over: nodes) { p in When(active[p]); active[p].set(false) }
+            let idle = Do(Step.idle, over: nodes) { p in Guard(active[p]); active[p].set(false) }
             WeakFairness(anyOf: [send, acknowledge, receive, confirmed, idle])
             Constraint(edges.allSatisfy { e in
                 msgs[e] < maxCounter && acks[e] < maxCounter && sentUnacked[e] < maxCounter && rcvdUnacked[e] < maxCounter

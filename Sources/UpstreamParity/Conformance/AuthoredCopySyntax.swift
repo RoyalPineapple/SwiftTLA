@@ -2062,9 +2062,9 @@ enum AuthoredCopySyntax {
             switch kind {
             case "Stop" where call.arguments.isEmpty: return .stop
             case "Skip" where call.arguments.isEmpty: return .skip
-            case "When", "Goto":
+            case "Guard", "Goto":
                 guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil else { throw error }
-                if kind == "When" { return .when(try controlExpression(argument.expression, roots: roots)) }
+                if kind == "Guard" { return .when(try controlExpression(argument.expression, roots: roots)) }
                 return .goto(.init(name: try resolve(argument.expression)))
             case "Assign":
                 guard call.arguments.count == 2, let target = call.arguments.first, target.label == nil,

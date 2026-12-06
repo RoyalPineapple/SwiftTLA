@@ -33,7 +33,7 @@ package struct LockModel: ParameterlessGeneratedModel {
             Extends(.integers)
             Algorithm("Lock") {
                 let acquire = Macro { (value: MacroParameter<Int>) in
-                    When(value == 1)
+                    Guard(value == 1)
                     value.set(0)
                 }
                 let release = Macro { (value: MacroParameter<Int>) in

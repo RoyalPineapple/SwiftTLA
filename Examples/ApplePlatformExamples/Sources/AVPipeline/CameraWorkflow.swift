@@ -89,8 +89,8 @@ public struct CameraWorkflow {
                 effects.stopWriter(attempt: state.currentAttempt)
             }
             let writerFinished = Do(Action.Label.writerFinished, over: attempts) { attempt in
-                When(attempt == state.currentAttempt)
-                When(state.phase == .recording || state.phase == .stopping || state.phase == .cancelling)
+                Guard(attempt == state.currentAttempt)
+                Guard(state.phase == .recording || state.phase == .stopping || state.phase == .cancelling)
                 If(state.phase == .cancelling) {
                     state.phase.set(Phase.discarding)
                     effects.discardClip(attempt: attempt)
@@ -100,8 +100,8 @@ public struct CameraWorkflow {
                 }
             }
             let writerFailed = Do(Action.Label.writerFailed, over: attempts) { attempt in
-                When(attempt == state.currentAttempt)
-                When(state.phase == .recording || state.phase == .stopping || state.phase == .cancelling)
+                Guard(attempt == state.currentAttempt)
+                Guard(state.phase == .recording || state.phase == .stopping || state.phase == .cancelling)
                 state.phase.set(Phase.discarding)
                 effects.discardClip(attempt: attempt)
             }
@@ -111,8 +111,8 @@ public struct CameraWorkflow {
                 }
             }
             Do(Action.Label.saveCompleted, over: clipResults) { result in
-                When(result.attempt == state.currentAttempt)
-                When(state.phase == .saving)
+                Guard(result.attempt == state.currentAttempt)
+                Guard(state.phase == .saving)
                 If(result.outcome == Action.Outcome.succeeded) {
                     state.lastSavedAttempt.set(result.attempt)
                 } else: {
@@ -121,8 +121,8 @@ public struct CameraWorkflow {
                 state.phase.set(Phase.live)
             }
             Do(Action.Label.discardCompleted, over: clipResults) { result in
-                When(result.attempt == state.currentAttempt)
-                When(state.phase == .discarding)
+                Guard(result.attempt == state.currentAttempt)
+                Guard(state.phase == .discarding)
                 If(result.outcome == Action.Outcome.failed) {
                     state.lastFailedAttempt.set(result.attempt)
                 }
@@ -130,7 +130,7 @@ public struct CameraWorkflow {
             }
 
             let preview = Do(Action.Label.preview, over: media) { item in
-                When(state.phase == .live)
+                Guard(state.phase == .live)
                 state.previewedItem.set(item)
                 state.phase.set(Phase.reviewing)
                 effects.showPreview(item: item)
@@ -141,7 +141,7 @@ public struct CameraWorkflow {
                 effects.dismissPreview()
             }
             Do(Action.Label.deleteItem, over: media) { item in
-                When(state.phase == .live || state.phase == .reviewing)
+                Guard(state.phase == .live || state.phase == .reviewing)
                 If(state.previewedItem == item) {
                     state.phase.set(Phase.live)
                     state.previewedItem.set(0)

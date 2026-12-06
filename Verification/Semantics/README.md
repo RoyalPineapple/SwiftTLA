@@ -185,7 +185,7 @@ the rendered TLA+/PlusCal guard, operation, and operands. It does not prove
 arbitrary emitter output or TLC execution beyond TLC's integer range.
 `CheckedGuardFailureProof.tla` proves a symbolic simplification of the emitted fast-path addition guard,
 source rule, and modeled native rule have the same complete labeled edge and
-addition-failure sets for a pure `When(count + 1 > 0)` condition; its unguarded
+addition-failure sets for a pure `Guard(count + 1 > 0)` condition; its unguarded
 negative control adds an invalid edge. All 10 obligations passed locally. The focused generated-machine
 test checks the successful native step, exact typed overflow and unchanged
 state, and emitted failure metadata. This proof is a symbolic rule, not yet an
@@ -2242,7 +2242,7 @@ rather than the emitter's read helper. Wrong-target, missing-write, and
 wrong-child mutations are rejected; the unmodified generated visitor passes.
 For an array state variable's length, the verifier reconstructs the native
 `.count` read from the typed compiled node and field mapping. A focused
-regression first showed that a changed `When(values.count < 2)` bound passed
+regression first showed that a changed `Guard(values.count < 2)` bound passed
 the old structural check; the repaired verifier rejects it.
 `ArrayLengthGuardProof.tla` imports the complete generated
 `ArrayStepMachine.tla` module, which a test pins byte-for-byte to the actual
@@ -2382,7 +2382,7 @@ the syntax checker remain trusted; arbitrary nested expressions and other
 accepted value families remain uncovered.
 
 `GeneratedScalarGuardProof.tla` imports a byte-for-byte checked TLA+ module
-for `When(left < right)` followed by a complete-state assignment. It proves
+for `Guard(left < right)` followed by a complete-state assignment. It proves
 the independent source rule and emitted `advance` relation have the same
 initial states, complete labeled steps, and resulting state type. The
 generated Swift verifier now checks every reconstructible scalar guard body

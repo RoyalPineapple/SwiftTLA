@@ -84,7 +84,7 @@ Swift tests do not invoke it.
 | --- | --- |
 | Authoring style | Use scoped `#spec`, `Algorithm`, `Each`, `Do`, variables, assignments, and explicit choices |
 | Whole-step guard | `Do(label, when: condition)` guards the entire body |
-| Nested guard | `When(condition)` guards the enclosing branch where local bindings are available |
+| Nested guard | `Guard(condition)` guards the enclosing branch where local bindings are available |
 | Removed spelling | `Await` must not exist as an API or compatibility alias |
 | Properties | Express safety, positive reachability, and temporal claims without changing transition behavior |
 | Validation | Associate named finite scenarios and expected outcomes with the DSL model |
@@ -235,7 +235,7 @@ Keep a nested guard where it needs a value bound inside the body:
 ```swift
 Do(Step.select) {
     Choose(1...3) { candidate in
-        When(candidate != selected)
+        Guard(candidate != selected)
         selected.set(candidate)
     }
 }
@@ -325,7 +325,7 @@ The compiler retains each argument type and binding identity through native gene
 
 ```swift
 Do(Step.pour, over: jugs, jugs) { source, destination in
-    When(source != destination)
+    Guard(source != destination)
     let amount = contents[source]
     contents[source].set(0)
     contents[destination] += amount
@@ -425,8 +425,12 @@ commits none of its writes. Use the ordinary `Do` body for compound right-hand
 expressions, choices, and control statements.
 
 Repeated assignments are allowed and execute in order. Conditions, nested
-`When` guards, and choice domains read the values available at their position in
+`Guard` statements, and choice domains read the values available at their position in
 the block. The `when:` condition on `Do` reads the entry state.
+
+Write ordered alternatives as `If(a) { … }.ElseIf(b) { … } else: { … }`. Append another
+`.ElseIf` for each alternative. Only the first true arm executes. Without a fallback,
+execution continues after the chain if every condition is false.
 
 Inside `Either`, write each guarded alternative as a sibling `When` block.
 For example, the clock uses `When(second == 59, minute < 59)` for a minute
@@ -1761,7 +1765,7 @@ observable contracts:
 | ID | Required check |
 | --- | --- |
 | AC-01 | A false `Do` guard produces no successor, assignment, control transfer, or body-evaluation failure; a true guard preserves every enabled branch |
-| AC-02 | Nested `When` reads values at its position, including earlier assignments, and filters only its candidate branch; blocked candidates commit no partial updates |
+| AC-02 | Nested `Guard` reads values at its position, including earlier assignments, and filters only its candidate branch; blocked candidates commit no partial updates |
 | AC-03 | With x initially 1, incrementing x then assigning y from x produces x = 2 and y = 2; repeated writes execute in order; explicit saved values support swaps; intermediate states are not observable |
 | AC-04 | Generated application dispatch and Swift exploration produce the same successors, disabled outcomes, ambiguity outcomes, and evaluation failures |
 | AC-05 | A reachability witness establishes existence; absence is reported only after complete exploration; neither result is confused with universal eventual progress |

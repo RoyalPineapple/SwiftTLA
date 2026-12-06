@@ -41,7 +41,7 @@ package struct SafraTerminationDetectionModel: Sendable {
                 color[0].set("white")
             }
             let pass = Do(Step.passToken, over: IntRange(1, through: N - 1)) { node in
-                When(!active[node] && token.pos == node)
+                Guard(!active[node] && token.pos == node)
                 token.set(Token.expression(pos: node - 1, q: token.q + counter[node],
                     color: If(color[node] == "black", then: "black", else: token.color)))
                 color[node].set("white")
@@ -49,22 +49,22 @@ package struct SafraTerminationDetectionModel: Sendable {
             WeakFairness(anyOf: [initiate, pass])
 
             Do(Step.sendMessage, over: nodes) { sender in
-                When(active[sender])
+                Guard(active[sender])
                 With(nodes) { recipient in
-                    When(recipient != sender)
+                    Guard(recipient != sender)
                     counter[sender] += 1
                     pending[recipient] += 1
                 }
             }
             Do(Step.receiveMessage, over: nodes) { recipient in
-                When(pending[recipient] > 0)
+                Guard(pending[recipient] > 0)
                 pending[recipient].set(pending[recipient] - 1)
                 counter[recipient].set(counter[recipient] - 1)
                 color[recipient].set("black")
                 active[recipient].set(true)
             }
             Do(Step.deactivate, over: nodes) { node in
-                When(active[node])
+                Guard(active[node])
                 active[node].set(false)
             }
 

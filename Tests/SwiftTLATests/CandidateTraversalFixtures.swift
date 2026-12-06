@@ -13,7 +13,7 @@ struct OrderedCandidateChoices {
             Do(Step.pick) {
                 With(IntRange(1, through: 2)) { selected in
                     With(IntRange(1, through: 2)) { other in
-                        When(selected != 2 || other != 1)
+                        Guard(selected != 2 || other != 1)
                         Assign(previous, to: first)
                         Assign(first, to: selected)
                         Assign(second, to: other)

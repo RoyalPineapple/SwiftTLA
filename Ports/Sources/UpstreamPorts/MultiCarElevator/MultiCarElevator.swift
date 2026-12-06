@@ -95,14 +95,14 @@ package struct MultiCarElevator: Sendable {
             }
 
             Do(Step.pickNewDestination, over: Person) { p in
-                When(!PersonState[p].waiting && Floor.contains { f in PersonState[p].location == Location.first(f) })
+                Guard(!PersonState[p].waiting && Floor.contains { f in PersonState[p].location == Location.first(f) })
                 With(Floor) { f in
-                    When(PersonState[p].location != Location.first(f))
+                    Guard(PersonState[p].location != Location.first(f))
                     PersonState[p].destination.set(f)
                 }
             }
             let callElevator = Do(Step.callElevator, over: Person) { p in
-                When(!PersonState[p].waiting && PersonState[p].location != Location.first(PersonState[p].destination))
+                Guard(!PersonState[p].waiting && PersonState[p].location != Location.first(PersonState[p].destination))
                 let f = PersonState[p].location.assuming(Int.self)
                 let call = Call.expression(floor: f, direction: FormalCall(as: String.self, "GetDirection", f, PersonState[p].destination))
                 If(!Elevator.contains { e in FormalCall(as: Bool.self, "CanServiceCall", e, call) && ElevatorState[e].doorsOpen }) {
@@ -112,7 +112,7 @@ package struct MultiCarElevator: Sendable {
             }
             let openElevatorDoors = Do(Step.openElevatorDoors, over: Elevator) { e in
                 let car = ElevatorState[e]
-                When(!car.doorsOpen && FormalCall(as: Bool.self, "OpenRequested", e))
+                Guard(!car.doorsOpen && FormalCall(as: Bool.self, "OpenRequested", e))
                 ActiveElevatorCalls.remove(Call.expression(floor: car.floor, direction: car.direction))
                 ElevatorState[e].buttonsPressed.set(car.buttonsPressed.removing(car.floor))
                 ElevatorState[e].doorsOpen.set(true)
@@ -120,7 +120,7 @@ package struct MultiCarElevator: Sendable {
             let enterElevator = Do(Step.enterElevator, over: Elevator) { e in
                 let car = ElevatorState[e]
                 let gettingOn = FormalCall(as: Set<PersonID>.self, "PeopleWaiting", car.floor, car.direction)
-                When(car.doorsOpen && car.direction != "Stationary" && !gettingOn.isEmpty)
+                Guard(car.doorsOpen && car.direction != "Stationary" && !gettingOn.isEmpty)
                 let destinations = gettingOn.mapping { p in PersonState[p].destination }
                 ElevatorState[e].buttonsPressed.set(car.buttonsPressed.union(destinations))
                 PersonState.set(Dictionary<PersonID, Rider>.mapping(over: Person) { p in
@@ -130,40 +130,40 @@ package struct MultiCarElevator: Sendable {
             }
             let exitElevator = Do(Step.exitElevator, over: Elevator) { e in
                 let gettingOff = FormalCall(as: Set<PersonID>.self, "GettingOff", e)
-                When(ElevatorState[e].doorsOpen && !gettingOff.isEmpty)
+                Guard(ElevatorState[e].doorsOpen && !gettingOff.isEmpty)
                 PersonState.set(Dictionary<PersonID, Rider>.mapping(over: Person) { p in
                     If(gettingOff.contains(p), then: Rider.expression(location: Location.first(ElevatorState[e].floor),
                         destination: PersonState[p].destination, waiting: false), else: PersonState[p])
                 })
             }
             let closeElevatorDoors = Do(Step.closeElevatorDoors, over: Elevator) { e in
-                When(ElevatorState[e].doorsOpen)
-                When(!enterElevator.isEnabled(for: e))
-                When(!exitElevator.isEnabled(for: e))
+                Guard(ElevatorState[e].doorsOpen)
+                Guard(!enterElevator.isEnabled(for: e))
+                Guard(!exitElevator.isEnabled(for: e))
                 ElevatorState[e].doorsOpen.set(false)
             }
             let moveElevator = Do(Step.moveElevator, over: Elevator) { e in
                 let car = ElevatorState[e]
                 let next = If(car.direction == "Up", then: car.floor + 1, else: car.floor - 1)
-                When(car.direction != "Stationary" && !car.doorsOpen && !car.buttonsPressed.contains(car.floor))
-                When(ActiveElevatorCalls.allSatisfy { c in !FormalCall(as: Bool.self, "CanServiceCall", e, c)
+                Guard(car.direction != "Stationary" && !car.doorsOpen && !car.buttonsPressed.contains(car.floor))
+                Guard(ActiveElevatorCalls.allSatisfy { c in !FormalCall(as: Bool.self, "CanServiceCall", e, c)
                     || Elevator.contains { other in other != e && FormalCall(as: Bool.self, "CanServiceCall", other, c) } })
-                When(Floor.contains(next))
+                Guard(Floor.contains(next))
                 ElevatorState[e].floor.set(next)
             }
             let stopElevator = Do(Step.stopElevator, over: Elevator) { e in
                 let car = ElevatorState[e]
                 let next = If(car.direction == "Up", then: car.floor + 1, else: car.floor - 1)
-                When(!car.doorsOpen && !openElevatorDoors.isEnabled(for: e) && !Floor.contains(next))
+                Guard(!car.doorsOpen && !openElevatorDoors.isEnabled(for: e) && !Floor.contains(next))
                 ElevatorState[e].direction.set("Stationary")
             }
             let dispatchElevator = Do(Step.dispatchElevator, over: ElevatorCall) { c in
-                When(ActiveElevatorCalls.contains(c))
+                Guard(ActiveElevatorCalls.contains(c))
                 let stationary = Elevator.filter { e in ElevatorState[e].direction == "Stationary" }
                 let approaching = Elevator.filter { e in ElevatorState[e].direction == c.direction
                     && (ElevatorState[e].floor == c.floor || FormalCall(as: String.self, "GetDirection", ElevatorState[e].floor, c.floor) == c.direction) }
                 let eligible = stationary.union(approaching)
-                When(!eligible.isEmpty)
+                Guard(!eligible.isEmpty)
                 let closest = Select(from: eligible) { e in eligible.allSatisfy { other in
                     FormalCall(as: Int.self, "GetDistance", ElevatorState[e].floor, c.floor)
                         <= FormalCall(as: Int.self, "GetDistance", ElevatorState[other].floor, c.floor)

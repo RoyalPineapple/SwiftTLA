@@ -42,24 +42,24 @@ package struct TuringVotingModel: Sendable {
             let maxBal = scope.sharedVar(initial: Dictionary<Member, Int>.mapping(over: acceptors) { _ in -1 })
 
             Do(Step.increase, over: acceptors, ballots) { a, b in
-                When(b > maxBal[a])
+                Guard(b > maxBal[a])
                 maxBal[a].set(b)
             }
             Do(Step.vote, over: acceptors, ballots, values) { a, b, v in
-                When(maxBal[a] <= b)
-                When(!votes[a].contains { vote in vote.first() == b })
-                When(acceptors.allSatisfy { other in
+                Guard(maxBal[a] <= b)
+                Guard(!votes[a].contains { vote in vote.first() == b })
+                Guard(acceptors.allSatisfy { other in
                     other == a || votes[other].allSatisfy { vote in vote.first() != b || vote.second() == v }
                 })
                 With(quorums) { quorum in
-                    When(quorum.allSatisfy { member in maxBal[member] >= b })
+                    Guard(quorum.allSatisfy { member in maxBal[member] >= b })
                     let priorBallots = IntRange(-1, through: b - 1).filter { c in
                         c == -1 || quorum.contains { member in votes[member].contains(Pair<Int, Choice>.literal(c, v)) }
                     }
                     let observedBallots = quorum.flatMapping { (member: WithValue<Member>) in
                         votes[member].mapping { (vote: WithValue<Pair<Int, Choice>>) in vote.first() }
                     }
-                    When(priorBallots.contains { (c: WithValue<Int>) in
+                    Guard(priorBallots.contains { (c: WithValue<Int>) in
                         !observedBallots.contains { (prior: WithValue<Int>) in c < prior && prior < b }
                     })
                     votes[a].set(votes[a].inserting(Pair<Int, Choice>.literal(b, v)))

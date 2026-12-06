@@ -11,10 +11,10 @@ struct OrderedCheckingEffects {
             let observedLevel = scope.checkingRegister(as: Int.self, initial: 0)
             let value = scope.sharedVar(initial: 0)
             Do(Step.advance) {
-                When(observedLevel.set(scope.checkingLevel))
+                Guard(observedLevel.set(scope.checkingLevel))
                 With(IntRange(1, through: 2)) { selected in
-                    When(visits.set(visits * 10 + selected))
-                    When(selected == 2)
+                    Guard(visits.set(visits * 10 + selected))
+                    Guard(selected == 2)
                     Assign(value, to: visits)
                 }
             }
@@ -39,8 +39,8 @@ struct BranchCheckingEffects {
                     left.set(3)
                     right.set(2)
                 }
-                When(visits.set(visits * 100 + left * 10 + right))
-                When(left == 3)
+                Guard(visits.set(visits * 100 + left * 10 + right))
+                Guard(left == 3)
             }
         }
     }

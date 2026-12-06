@@ -50,54 +50,54 @@ package struct KeyValueStoreModel: Sendable {
             let argv = args.assuming(Array<Atom>.self)
 
             Do(Step.getRequest, over: Keys) { key in
-                When(state == Phase.ready)
+                Guard(state == Phase.ready)
                 op.set(Atom.get)
                 args.set(Arguments.second(empty.expr.appending(key)))
                 ret.set(NIL)
                 state.set(Phase.working)
             }
             Do(Step.getResponse) {
-                When(op == Atom.get)
+                Guard(op == Atom.get)
                 ret.set(dict[argv[1]])
                 state.set(Phase.ready)
             }
             Do(Step.insertRequest, over: Keys, Vals) { key, val in
-                When(state == Phase.ready)
+                Guard(state == Phase.ready)
                 op.set(Atom.insert)
                 args.set(Arguments.second(empty.expr.appending(key).appending(val)))
                 ret.set(NIL)
                 state.set(Phase.working)
             }
             Do(Step.insertResponse) {
-                When(op == Atom.insert && state == Phase.working)
+                Guard(op == Atom.insert && state == Phase.working)
                 let absent = dict[argv[1]] == MISSING
                 ret.set(If(absent, then: Atom.ok, else: Atom.error))
                 dict[argv[1]].set(If(absent, then: argv[2], else: dict[argv[1]]))
                 state.set(Phase.ready)
             }
             Do(Step.updateRequest, over: Keys, Vals) { key, val in
-                When(state == Phase.ready)
+                Guard(state == Phase.ready)
                 op.set(Atom.update)
                 args.set(Arguments.second(empty.expr.appending(key).appending(val)))
                 ret.set(NIL)
                 state.set(Phase.working)
             }
             Do(Step.updateResponse) {
-                When(op == Atom.update)
+                Guard(op == Atom.update)
                 let present = Vals.contains(dict[argv[1]])
                 ret.set(If(present, then: Atom.ok, else: Atom.error))
                 dict[argv[1]].set(If(present, then: argv[2], else: dict[argv[1]]))
                 state.set(Phase.ready)
             }
             let deleteRequest = Do(Step.deleteRequest, over: Keys) { key in
-                When(state == Phase.ready)
+                Guard(state == Phase.ready)
                 op.set(Atom.delete)
                 args.set(Arguments.second(empty.expr.appending(key)))
                 ret.set(NIL)
                 state.set(Phase.working)
             }
             Do(Step.deleteResponse) {
-                When(op == Atom.delete)
+                Guard(op == Atom.delete)
                 ret.set(Atom.ok)
                 state.set(Phase.ready)
                 dict[argv[1]].set(MISSING)

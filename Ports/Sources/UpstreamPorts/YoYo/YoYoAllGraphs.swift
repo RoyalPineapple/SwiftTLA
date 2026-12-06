@@ -47,8 +47,8 @@ package struct YoYoAllGraphsModel: Sendable {
                 Select(from: values) { x in values.allSatisfy { y in x <= y } }
             }
             let downSource = Do(Step.downSource, over: nodes) { n in
-                When(active[n] && phase[n] == "down")
-                When(incoming[n].isEmpty && !outgoing[n].isEmpty)
+                Guard(active[n] && phase[n] == "down")
+                Guard(incoming[n].isEmpty && !outgoing[n].isEmpty)
                 let msg = Message.first(Down.expression(phase: "down", sndr: n, val: n))
                 mailbox.set(Dictionary<Int, Set<Message>>.mapping(over: nodes) { m in
                     If(outgoing[n].contains(m), then: mailbox[m].inserting(msg), else: mailbox[m])
@@ -56,10 +56,10 @@ package struct YoYoAllGraphsModel: Sendable {
                 phase[n].set("up")
             }
             let downOther = Do(Step.downOther, over: nodes) { n in
-                When(active[n] && phase[n] == "down")
-                When(!incoming[n].isEmpty)
+                Guard(active[n] && phase[n] == "down")
+                Guard(!incoming[n].isEmpty)
                 let downMsgs = mailbox[n].filter { msg in msg.recordFields.contains("val") }
-                When(downMsgs.mapping { msg in msg.assuming(Down.self).sndr } == incoming[n])
+                Guard(downMsgs.mapping { msg in msg.assuming(Down.self).sndr } == incoming[n])
                 let value = FormalCall(as: Int.self, "Minimum", downMsgs.mapping { msg in msg.assuming(Down.self).val })
                 let msg = Message.first(Down.expression(phase: "down", sndr: n, val: value))
                 mailbox.set(Dictionary<Int, Set<Message>>.mapping(over: nodes) { m in
@@ -68,11 +68,11 @@ package struct YoYoAllGraphsModel: Sendable {
                 phase[n].set("up")
             }
             let upSource = Do(Step.upSource, over: nodes) { n in
-                When(active[n] && phase[n] == "up")
-                When(incoming[n].isEmpty && !outgoing[n].isEmpty)
+                Guard(active[n] && phase[n] == "up")
+                Guard(incoming[n].isEmpty && !outgoing[n].isEmpty)
                 let upMsgs = mailbox[n].filter { msg in msg.recordFields.contains("reply") }
                 let rejected = upMsgs.filter { msg in msg.assuming(Up.self).reply == "no" }.mapping { msg in msg.assuming(Up.self).sndr }
-                When(upMsgs.mapping { msg in msg.assuming(Up.self).sndr } == outgoing[n])
+                Guard(upMsgs.mapping { msg in msg.assuming(Up.self).sndr } == outgoing[n])
                 let pruned = upMsgs.filter { msg in msg.assuming(Up.self).prune }.mapping { msg in msg.assuming(Up.self).sndr }
                 Let(rejected) { no in
                     outgoing[n].set(outgoing[n].subtracting(no.union(pruned)))
@@ -82,11 +82,11 @@ package struct YoYoAllGraphsModel: Sendable {
                 phase[n].set("down")
             }
             let upOther = Do(Step.upOther, over: nodes) { n in
-                When(active[n] && phase[n] == "up")
-                When(!incoming[n].isEmpty)
+                Guard(active[n] && phase[n] == "up")
+                Guard(!incoming[n].isEmpty)
                 let upMsgs = mailbox[n].filter { msg in msg.recordFields.contains("reply") }
                 let rejected = upMsgs.filter { msg in msg.assuming(Up.self).reply == "no" }.mapping { msg in msg.assuming(Up.self).sndr }
-                When(upMsgs.mapping { msg in msg.assuming(Up.self).sndr } == outgoing[n])
+                Guard(upMsgs.mapping { msg in msg.assuming(Up.self).sndr } == outgoing[n])
                 let pruned = upMsgs.filter { msg in msg.assuming(Up.self).prune }.mapping { msg in msg.assuming(Up.self).sndr }
                 let downMsgs = mailbox[n].filter { msg in
                     msg.recordFields.contains("val") && incoming[n].contains(FormalCall(as: Int.self, "Sender", msg))

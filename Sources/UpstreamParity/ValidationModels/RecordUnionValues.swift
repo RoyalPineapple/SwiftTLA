@@ -26,9 +26,9 @@ package struct RecordUnionSentinelModel {
                     block: Block(account: "NoBlock", balance: 0), signature: "NoBlock")))
             }
             Do(Step.advance) {
-                When(value != Value.second(Sentinel.noBlock))
+                Guard(value != Value.second(Sentinel.noBlock))
                 let signed = value.assuming(SignedBlock.self)
-                When(signed.block.balance < 3)
+                Guard(signed.block.balance < 3)
                 Assign(value, to: Value.first(SignedBlock.expression(
                     block: Block.expression(account: signed.block.account, balance: signed.block.balance + 1),
                     signature: signed.signature)))

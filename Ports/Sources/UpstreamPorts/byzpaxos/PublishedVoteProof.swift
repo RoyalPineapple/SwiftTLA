@@ -128,11 +128,11 @@ package struct PublishedVoteProofModel: Sendable {
             }
 
             let increaseMaxBal = Macro { (ballot: MacroParameter<Int>, acceptor: MacroParameter<Voter>) in
-                When(ballot.expr > maxBal[acceptor])
+                Guard(ballot.expr > maxBal[acceptor])
                 maxBal.set(maxBal.updating(acceptor, to: ballot.expr))
             }
             let voteFor = Macro { (vote: MacroParameter<Pair<Int, Proposal>>, acceptor: MacroParameter<Voter>) in
-                When(
+                Guard(
                     maxBal[acceptor] <= vote.expr.first()
                         && Value.allSatisfy { candidate in
                             !votes[acceptor].contains(Pair<Int, Proposal>.literal(vote.expr.first(), candidate.expr))

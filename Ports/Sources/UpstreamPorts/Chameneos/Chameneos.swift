@@ -56,7 +56,7 @@ package struct ChameneosModel: Sendable {
 
             Do(Step.next) {
                 With(creatureIDs) { cid in
-                    When(chameneoses[cid].first() != fadedColor)
+                    Guard(chameneoses[cid].first() != fadedColor)
                     // The first creature leaves its ID here. A later Next must choose a different creature to complete the meeting.
                     If(meetingPlace == empty) {
                         If(numMeetings < N) {
@@ -66,7 +66,7 @@ package struct ChameneosModel: Sendable {
                                 fadedColor, chameneoses[cid].second()))
                         }
                     } else: {
-                        When(meetingPlace != WaitingPlace.first(cid))
+                        Guard(meetingPlace != WaitingPlace.first(cid))
                         Let(meetingPlace.assuming(Int.self)) { waiting in
                             let myColor = chameneoses[cid].first().assuming(Hue.self)
                             let otherColor = chameneoses[waiting].first().assuming(Hue.self)

@@ -28,18 +28,18 @@ package struct EWD998TerminationModel: Sendable {
 
 
             Do(Step.deactivateNode, over: nodes) { node in
-                When(active[node])
+                Guard(active[node])
                 active[node].set(false)
                 With(SetExpr<Bool>.literal(terminationDetected, terminated)) { detected in
                     terminationDetected.set(detected)
                 }
             }
             Do(Step.sendMessage, over: nodes, nodes) { sender, receiver in
-                When(active[sender])
+                Guard(active[sender])
                 pendingMessages[receiver] += 1
             }
             Do(Step.receiveMessage, over: nodes) { node in
-                When(pendingMessages[node] > 0)
+                Guard(pendingMessages[node] > 0)
                 active[node].set(true)
                 pendingMessages[node].set(pendingMessages[node] - 1)
             }

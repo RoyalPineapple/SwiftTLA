@@ -103,7 +103,7 @@ package struct MultiPaxosSMRModel: Sendable {
                 let commitNextSlot = Macro { (replica: MacroParameter<Atom>, current: MacroParameter<Node>) in
                     Let(current.commitUpTo + 1) { index in
                         let slot = current.insts[index]
-                        When(slot.status == "Accepting")
+                        Guard(slot.status == "Accepting")
                         let notice = Message.second(PhaseTwo.second(Confirmation.second(
                             CommitNotice.expression(type: "CommitNotice", upto: index))))
                         Either {
@@ -112,7 +112,7 @@ package struct MultiPaxosSMRModel: Sendable {
                                     messages.contains(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(
                                         type: "AcceptReply", src: source, bal: current.balPrepared, slot: index)))))
                                 }
-                                When(replies.count >= replicas.count / 2 + 1)
+                                Guard(replies.count >= replicas.count / 2 + 1)
                                 let ack = Event.second(Ack.expression(type: "Ack", cmd: slot.cmd.assuming(Atom.self),
                                     val: current.kvalue))
                                 If(!observed.contains(ack)) { observed.set(observed.appending(ack)) }
@@ -120,7 +120,7 @@ package struct MultiPaxosSMRModel: Sendable {
                                 messages.insert(notice)
                             }
                             When(current.leader != Value.second(replica)) {
-                                When(messages.contains(notice))
+                                Guard(messages.contains(notice))
                             }
                         }
                         let committed = Slot.expression(status: "Committed", cmd: slot.cmd, voted: slot.voted)
@@ -142,8 +142,8 @@ package struct MultiPaxosSMRModel: Sendable {
                     Either {
                         When(current.leader != Value.second(replica)) {
                             With(ballots) { ballot in
-                                When(ballot > current.balMaxKnown)
-                                When(!replicas.contains { source in
+                                Guard(ballot > current.balMaxKnown)
+                                Guard(!replicas.contains { source in
                                     messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: "Prepare", src: source, bal: ballot))))
                                 })
                                 node[replica].set(Node.expression(leader: Value.second(replica), kvalue: current.kvalue,
@@ -154,8 +154,8 @@ package struct MultiPaxosSMRModel: Sendable {
                         }
                         When(true) {
                             With(replicas, ballots) { source, ballot in
-                                When(messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: "Prepare", src: source, bal: ballot)))))
-                                When(ballot > current.balMaxKnown)
+                                Guard(messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: "Prepare", src: source, bal: ballot)))))
+                                Guard(ballot > current.balMaxKnown)
                                 node[replica].set(Node.expression(leader: Value.second(source), kvalue: current.kvalue,
                                     commitUpTo: current.commitUpTo, balPrepared: current.balPrepared, balMaxKnown: ballot, insts: resetSlots))
                                 messages.insert(Message.first(PhaseOne.second(PrepareReply.expression(type: "PrepareReply", src: replica, bal: ballot, votes: votes))))
@@ -167,7 +167,7 @@ package struct MultiPaxosSMRModel: Sendable {
                             }.mapping { m in m.assuming(PrepareReply.self) }.filter { reply in
                                 reply.bal == current.balMaxKnown
                             }
-                            When(replies.count >= replicas.count / 2 + 1)
+                            Guard(replies.count >= replicas.count / 2 + 1)
                             Let(SequenceMapping(length: slots) { i in
                                 If(replies.allSatisfy { reply in reply.votes[i].bal == 0 }, then: noValue,
                                    else: Select(from: replies) { candidate in
@@ -197,7 +197,7 @@ package struct MultiPaxosSMRModel: Sendable {
                             let unseen = IntRange(1, through: pending.count).filter { i in
                                 current.insts.allSatisfy { slot in slot.cmd != Value.second(pending[i]) }
                             }
-                            When(!emptySlots.isEmpty && !unseen.isEmpty)
+                            Guard(!emptySlots.isEmpty && !unseen.isEmpty)
                             Let(Select(from: emptySlots) { i in emptySlots.allSatisfy { j in i <= j } }) { index in
                                 Let(Select(from: unseen) { i in unseen.allSatisfy { j in i <= j } }) { first in
                                     let command = pending[first]
@@ -220,7 +220,7 @@ package struct MultiPaxosSMRModel: Sendable {
                                 m.recordFields == Set<String>(["type", "src", "bal", "slot", "cmd"])
                             }.mapping { m in m.assuming(Accept.self) }
                             With(accepts) { accept in
-                                When(accept.bal >= current.balMaxKnown && accept.bal > current.insts[accept.slot].voted.bal)
+                                Guard(accept.bal >= current.balMaxKnown && accept.bal > current.insts[accept.slot].voted.bal)
                                 let vote = Vote.expression(bal: accept.bal, cmd: accept.cmd)
                                 node[replica].set(Node.expression(leader: Value.second(accept.src), kvalue: current.kvalue,
                                     commitUpTo: current.commitUpTo, balPrepared: current.balPrepared, balMaxKnown: accept.bal,

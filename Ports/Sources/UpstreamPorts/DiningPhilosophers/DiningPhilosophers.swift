@@ -48,17 +48,13 @@ package struct DiningPhilosophersModel: Sendable {
                         // Offer at most one dirty fork per turn, with the left fork taking priority.
                         If(leftFork.holder == seat && !leftFork.clean) {
                             forks[seat].set(Fork.expression(holder: left, clean: true))
-                        } else: {
-                            If(rightFork.holder == seat && !rightFork.clean) {
-                                forks[right].set(Fork.expression(holder: right, clean: true))
-                            }
+                        }.ElseIf(rightFork.holder == seat && !rightFork.clean) {
+                            forks[right].set(Fork.expression(holder: right, clean: true))
                         }
 
                         If(!philosopher.hungry) {
                             Goto(Step.think)
-                        } else: {
-                            If(canEatAtStart) { Goto(Step.eat) } else: { Goto(Step.takeTurn) }
-                        }
+                        }.ElseIf(canEatAtStart) { Goto(Step.eat) } else: { Goto(Step.takeTurn) }
                     }
 
                     Do(Step.think) {

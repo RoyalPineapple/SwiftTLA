@@ -28,9 +28,9 @@ package struct TowerOfHanoiModel: Sendable {
             Do(Step.moveTopDisk) {
                 With(diskRanks, pegs, pegs) { rank, sourcePeg, destinationPeg in
                     let diskBit = diskBits.at(rank)
-                    When(sourcePeg != destinationPeg)
+                    Guard(sourcePeg != destinationPeg)
                     // Each disk is a single bit. A legal move leaves all smaller bits clear on both pegs.
-                    When(towers.at(sourcePeg) % (2 * diskBit) == diskBit && towers.at(destinationPeg) % diskBit == 0)
+                    Guard(towers.at(sourcePeg) % (2 * diskBit) == diskBit && towers.at(destinationPeg) % diskBit == 0)
                     towers.set(SequenceMapping(length: pegCount) { peg in
                         If(peg == sourcePeg, then: towers.at(peg) - diskBit,
                            else: If(peg == destinationPeg, then: towers.at(peg) + diskBit, else: towers.at(peg)))

@@ -11,9 +11,9 @@ package struct OrderedIntTraversalPass: Sendable {
             let leftChild = scope.sharedVar(initial: 0)
             let rightChild = scope.sharedVar(initial: 0)
             Do(Step.expand) {
-                When(pending.count > 0)
+                Guard(pending.count > 0)
                 Let(pending[pending.count]) { frame in
-                    When(!frame.second())
+                    Guard(!frame.second())
                     Assign(pending, to: pending.prefix(length: pending.count - 1)
                         .appending(Pair<Int, Bool>.literal(frame.first(), true.expr))
                         .appending(Pair<Int, Bool>.literal(rightChild, false.expr))
@@ -50,13 +50,13 @@ package struct OrderedIntCertificatePass: Sendable {
             let phase = scope.sharedVar(initial: 0)
 
             Do(Step.allocateLeaf) {
-                When(phase == 0 && source.count < terms.count)
-                When(kinds.count == first.count && kinds.count == second.count)
-                When(kinds.count == high.count && kinds.count == middleHigh.count)
-                When(kinds.count == middleLow.count && kinds.count == low.count)
+                Guard(phase == 0 && source.count < terms.count)
+                Guard(kinds.count == first.count && kinds.count == second.count)
+                Guard(kinds.count == high.count && kinds.count == middleHigh.count)
+                Guard(kinds.count == middleLow.count && kinds.count == low.count)
                 Let(terms[source.count + 1]) { term in
                     Let(kinds[term]) { kind in
-                        When(kind == 1 || kind == 2)
+                        Guard(kind == 1 || kind == 2)
                         Assign(source, to: source.appending(If(kind == 1,
                             then: Quintuple<Int, Int, Int, Int, Int>.literal(
                                 kind, high[term], middleHigh[term], middleLow[term], low[term]),
@@ -66,10 +66,10 @@ package struct OrderedIntCertificatePass: Sendable {
                 }
             }
             Do(Step.allocateAdd) {
-                When(phase == 0 && source.count < terms.count)
+                Guard(phase == 0 && source.count < terms.count)
                 Let(terms[source.count + 1]) { term in
-                    When(kinds[term] == 3)
-                    When(first[term] > term && second[term] > term)
+                    Guard(kinds[term] == 3)
+                    Guard(first[term] > term && second[term] > term)
                     Let(terms.count + 1) { left in
                         Assign(terms, to: terms.appending(first[term]).appending(second[term]))
                         Assign(source, to: source.appending(
@@ -79,16 +79,16 @@ package struct OrderedIntCertificatePass: Sendable {
                 }
             }
             Do(Step.beginTraversal) {
-                When(phase == 0 && source.count == terms.count)
+                Guard(phase == 0 && source.count == terms.count)
                 Assign(pending, to: TupleExpr<Pair<Int, Bool>>.literal(Pair(first: 1, second: false)))
                 Assign(phase, to: 1)
             }
             Do(Step.expand) {
-                When(phase == 1 && pending.count > 0)
+                Guard(phase == 1 && pending.count > 0)
                 Let(pending[pending.count]) { frame in
-                    When(!frame.second())
+                    Guard(!frame.second())
                     Let(source[frame.first()]) { node in
-                        When(node.first() == 3)
+                        Guard(node.first() == 3)
                         Assign(pending, to: pending.prefix(length: pending.count - 1)
                             .appending(Pair<Int, Bool>.literal(frame.first(), true.expr))
                             .appending(Pair<Int, Bool>.literal(node.third(), false.expr))
@@ -97,13 +97,13 @@ package struct OrderedIntCertificatePass: Sendable {
                 }
             }
             Do(Step.emitLeaf) {
-                When(phase == 1 && pending.count > 0)
+                Guard(phase == 1 && pending.count > 0)
                 Let(pending[pending.count]) { frame in
-                    When(!frame.second())
+                    Guard(!frame.second())
                     Let(frame.first()) { origin in
                         Let(source[origin]) { node in
-                            When(node.first() == 1 || node.first() == 2)
-                            When(indices[origin] == 0)
+                            Guard(node.first() == 1 || node.first() == 2)
+                            Guard(indices[origin] == 0)
                             Let(nodes.count + 1) { index in
                                 Assign(pending, to: pending.prefix(length: pending.count - 1))
                                 Assign(indices, to: SequenceMapping(length: indices.count) { slot in
@@ -118,17 +118,17 @@ package struct OrderedIntCertificatePass: Sendable {
                 }
             }
             Do(Step.emitAdd) {
-                When(phase == 1 && pending.count > 0)
+                Guard(phase == 1 && pending.count > 0)
                 Let(pending[pending.count]) { frame in
-                    When(frame.second() && completed.count >= 2)
+                    Guard(frame.second() && completed.count >= 2)
                     Let(frame.first()) { origin in
                         Let(source[origin]) { node in
-                            When(node.first() == 3 && indices[origin] == 0)
-                            When(completed[completed.count - 1] == node.second())
-                            When(completed[completed.count] == node.third())
+                            Guard(node.first() == 3 && indices[origin] == 0)
+                            Guard(completed[completed.count - 1] == node.second())
+                            Guard(completed[completed.count] == node.third())
                             Let(indices[node.second()]) { left in
                                 Let(indices[node.third()]) { right in
-                                    When(left > 0 && right > 0)
+                                    Guard(left > 0 && right > 0)
                                     Let(nodes.count + 1) { index in
                                         Assign(pending, to: pending.prefix(length: pending.count - 1))
                                         Assign(indices, to: SequenceMapping(length: indices.count) { slot in
@@ -147,10 +147,10 @@ package struct OrderedIntCertificatePass: Sendable {
                 }
             }
             Do(Step.finish) {
-                When(phase == 1 && pending.count == 0)
-                When(completed == [1])
-                When(origins.count == source.count && indices.count == source.count)
-                When(!indices.contains(0))
+                Guard(phase == 1 && pending.count == 0)
+                Guard(completed == [1])
+                Guard(origins.count == source.count && indices.count == source.count)
+                Guard(!indices.contains(0))
                 Assign(phase, to: 2)
             }
         }

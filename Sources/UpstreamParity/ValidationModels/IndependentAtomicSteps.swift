@@ -29,7 +29,7 @@ package struct IndependentAtomicSteps {
             }
             Do(Step.rollback) {
                 Assign(value, to: 42)
-                When(value == 0)
+                Guard(value == 0)
                 Assign(copied, to: value)
             }
             Invariant("ordered") { value == copied && value >= 0 && value <= 2 }

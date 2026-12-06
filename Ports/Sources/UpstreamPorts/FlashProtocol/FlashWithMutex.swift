@@ -124,20 +124,20 @@ package struct FlashWithMutexModel: Sendable {
             let invalidOrShared = Set<String>(["CACHE_I", "CACHE_S"])
 
             Do(Step.store, over: nodes, data) { src, value in
-                When(Proc[src].CacheState == "CACHE_E")
+                Guard(Proc[src].CacheState == "CACHE_E")
                 Proc[src].CacheData.set(value)
                 CurrData.set(value)
             }
 
             Do(Step.piRemote, over: nodes, requests) { src, kind in
-                When(src != Home && Proc[src].ProcCmd == "NODE_None" && Proc[src].CacheState == "CACHE_I")
+                Guard(src != Home && Proc[src].ProcCmd == "NODE_None" && Proc[src].CacheState == "CACHE_I")
                 Proc[src].ProcCmd.set(If(kind == "Get", then: "NODE_Get", else: "NODE_GetX"))
                 UniMsg[src].set(Message.expression(Cmd: If(kind == "Get", then: "UNI_Get", else: "UNI_GetX"), Proc: Home, Data: undefined))
             }
 
             Do(Step.piLocalGetGet) {
-                When(Proc[Home].ProcCmd == "NODE_None" && Proc[Home].CacheState == "CACHE_I")
-                When(!Dir.Pending && Dir.Dirty)
+                Guard(Proc[Home].ProcCmd == "NODE_None" && Proc[Home].CacheState == "CACHE_I")
+                Guard(!Dir.Pending && Dir.Dirty)
                 Proc[Home].ProcCmd.set("NODE_Get")
                 Dir.Pending.set(true)
                 UniMsg[Home].set(Message.expression(Cmd: "UNI_Get", Proc: Dir.HeadPtr, Data: undefined))
@@ -148,8 +148,8 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.piLocalGetXGetX) {
-                When(Proc[Home].ProcCmd == "NODE_None" && invalidOrShared.contains(Proc[Home].CacheState))
-                When(!Dir.Pending && Dir.Dirty)
+                Guard(Proc[Home].ProcCmd == "NODE_None" && invalidOrShared.contains(Proc[Home].CacheState))
+                Guard(!Dir.Pending && Dir.Dirty)
                 Proc[Home].ProcCmd.set("NODE_GetX")
                 Dir.Pending.set(true)
                 UniMsg[Home].set(Message.expression(Cmd: "UNI_GetX", Proc: Dir.HeadPtr, Data: undefined))
@@ -160,15 +160,15 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.piLocalGetPut) {
-                When(Proc[Home].ProcCmd == "NODE_None" && Proc[Home].CacheState == "CACHE_I")
-                When(!Dir.Pending && !Dir.Dirty)
+                Guard(Proc[Home].ProcCmd == "NODE_None" && Proc[Home].CacheState == "CACHE_I")
+                Guard(!Dir.Pending && !Dir.Dirty)
                 Dir.Local.set(true)
                 Proc[Home].set(Processor.expression(ProcCmd: "NODE_None", InvMarked: false, CacheState: If(Proc[Home].InvMarked, then: "CACHE_I", else: "CACHE_S"), CacheData: If(Proc[Home].InvMarked, then: undefined, else: MemData)))
             }
 
             Do(Step.piLocalGetXPutX) {
-                When(Proc[Home].ProcCmd == "NODE_None" && invalidOrShared.contains(Proc[Home].CacheState))
-                When(!Dir.Pending && !Dir.Dirty)
+                Guard(Proc[Home].ProcCmd == "NODE_None" && invalidOrShared.contains(Proc[Home].CacheState))
+                Guard(!Dir.Pending && !Dir.Dirty)
                 Proc[Home].set(Processor.expression(ProcCmd: "NODE_None", InvMarked: false, CacheState: "CACHE_E", CacheData: MemData))
                 If(Dir.HeadVld) {
                     let invalidate = nodes.filter { p in p != Home && ((Dir.ShrVld && Dir.ShrSet.contains(p)) || Dir.HeadPtr == p) }
@@ -184,14 +184,14 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.piRemotePutX, over: nodes) { dst in
-                When(dst != Home && Proc[dst].ProcCmd == "NODE_None" && Proc[dst].CacheState == "CACHE_E")
+                Guard(dst != Home && Proc[dst].ProcCmd == "NODE_None" && Proc[dst].CacheState == "CACHE_E")
                 WbMsg.set(Message.expression(Cmd: "WB_Wb", Proc: dst, Data: Proc[dst].CacheData))
                 Proc[dst].CacheState.set("CACHE_I")
                 Proc[dst].CacheData.set(undefined)
             }
 
             Do(Step.piLocalPutX) {
-                When(Proc[Home].ProcCmd == "NODE_None" && Proc[Home].CacheState == "CACHE_E")
+                Guard(Proc[Home].ProcCmd == "NODE_None" && Proc[Home].CacheState == "CACHE_E")
                 MemData.set(Proc[Home].CacheData)
                 Proc[Home].CacheState.set("CACHE_I")
                 Proc[Home].CacheData.set(undefined)
@@ -200,43 +200,43 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.piRemoteReplace, over: nodes) { src in
-                When(src != Home && Proc[src].ProcCmd == "NODE_None" && Proc[src].CacheState == "CACHE_S")
+                Guard(src != Home && Proc[src].ProcCmd == "NODE_None" && Proc[src].CacheState == "CACHE_S")
                 Proc[src].CacheState.set("CACHE_I")
                 Proc[src].CacheData.set(undefined)
                 RpMsg[src].Cmd.set("RP_Replace")
             }
 
             Do(Step.piLocalReplace) {
-                When(Proc[Home].ProcCmd == "NODE_None" && Proc[Home].CacheState == "CACHE_S")
+                Guard(Proc[Home].ProcCmd == "NODE_None" && Proc[Home].CacheState == "CACHE_S")
                 Dir.Local.set(false)
                 Proc[Home].CacheState.set("CACHE_I")
                 Proc[Home].CacheData.set(undefined)
             }
 
             Do(Step.niNak, over: nodes) { dst in
-                When(UniMsg[dst].Cmd == "UNI_Nak")
+                Guard(UniMsg[dst].Cmd == "UNI_Nak")
                 UniMsg[dst].set(Message.expression(Cmd: "UNI_None", Proc: undefined, Data: undefined))
                 Proc[dst].ProcCmd.set("NODE_None")
                 Proc[dst].InvMarked.set(false)
             }
 
             Do(Step.niNakClear) {
-                When(NakcMsg.Cmd == "NAKC_Nakc")
+                Guard(NakcMsg.Cmd == "NAKC_Nakc")
                 NakcMsg.Cmd.set("NAKC_None")
                 Dir.Pending.set(false)
             }
 
             Do(Step.niLocalGetNak, over: nodes) { src in
-                When(src != Home && UniMsg[src].Cmd == "UNI_Get" && UniMsg[src].Proc == Home)
-                When(RpMsg[src].Cmd != "RP_Replace")
-                When(Dir.Pending || (Dir.Dirty && Dir.Local && Proc[Home].CacheState != "CACHE_E") || (Dir.Dirty && !Dir.Local && Dir.HeadPtr == src))
+                Guard(src != Home && UniMsg[src].Cmd == "UNI_Get" && UniMsg[src].Proc == Home)
+                Guard(RpMsg[src].Cmd != "RP_Replace")
+                Guard(Dir.Pending || (Dir.Dirty && Dir.Local && Proc[Home].CacheState != "CACHE_E") || (Dir.Dirty && !Dir.Local && Dir.HeadPtr == src))
                 UniMsg[src].set(Message.expression(Cmd: "UNI_Nak", Proc: Home, Data: undefined))
             }
 
             Do(Step.niLocalGetGet, over: nodes) { src in
-                When(src != Home && UniMsg[src].Cmd == "UNI_Get" && UniMsg[src].Proc == Home)
-                When(RpMsg[src].Cmd != "RP_Replace")
-                When(!Dir.Pending && Dir.Dirty && !Dir.Local && Dir.HeadPtr != src)
+                Guard(src != Home && UniMsg[src].Cmd == "UNI_Get" && UniMsg[src].Proc == Home)
+                Guard(RpMsg[src].Cmd != "RP_Replace")
+                Guard(!Dir.Pending && Dir.Dirty && !Dir.Local && Dir.HeadPtr != src)
                 Dir.Pending.set(true)
                 UniMsg[src].set(Message.expression(Cmd: "UNI_Get", Proc: Dir.HeadPtr, Data: undefined))
                 FwdCmd.set(If(Dir.HeadPtr != Home, then: "UNI_Get", else: FwdCmd))
@@ -246,14 +246,14 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.niLocalGetXNak, over: nodes) { src in
-                When(src != Home && UniMsg[src].Cmd == "UNI_GetX" && UniMsg[src].Proc == Home)
-                When(Dir.Pending || (Dir.Dirty && Dir.Local && Proc[Home].CacheState != "CACHE_E") || (Dir.Dirty && !Dir.Local && Dir.HeadPtr == src))
+                Guard(src != Home && UniMsg[src].Cmd == "UNI_GetX" && UniMsg[src].Proc == Home)
+                Guard(Dir.Pending || (Dir.Dirty && Dir.Local && Proc[Home].CacheState != "CACHE_E") || (Dir.Dirty && !Dir.Local && Dir.HeadPtr == src))
                 UniMsg[src].set(Message.expression(Cmd: "UNI_Nak", Proc: Home, Data: undefined))
             }
 
             Do(Step.niLocalGetXGetX, over: nodes) { src in
-                When(src != Home && UniMsg[src].Cmd == "UNI_GetX" && UniMsg[src].Proc == Home)
-                When(!Dir.Pending && Dir.Dirty && !Dir.Local && Dir.HeadPtr != src)
+                Guard(src != Home && UniMsg[src].Cmd == "UNI_GetX" && UniMsg[src].Proc == Home)
+                Guard(!Dir.Pending && Dir.Dirty && !Dir.Local && Dir.HeadPtr != src)
                 Dir.Pending.set(true)
                 UniMsg[src].set(Message.expression(Cmd: "UNI_GetX", Proc: Dir.HeadPtr, Data: undefined))
                 FwdCmd.set(If(Dir.HeadPtr != Home, then: "UNI_GetX", else: FwdCmd))
@@ -264,9 +264,9 @@ package struct FlashWithMutexModel: Sendable {
 
 
             Do(Step.niLocalGetPut, over: nodes) { src in
-                When(src != Home && UniMsg[src].Cmd == "UNI_Get" && UniMsg[src].Proc == Home)
-                When(RpMsg[src].Cmd != "RP_Replace" && !Dir.Pending)
-                When(!Dir.Dirty || (Dir.Local && Proc[Home].CacheState == "CACHE_E"))
+                Guard(src != Home && UniMsg[src].Cmd == "UNI_Get" && UniMsg[src].Proc == Home)
+                Guard(RpMsg[src].Cmd != "RP_Replace" && !Dir.Pending)
+                Guard(!Dir.Dirty || (Dir.Local && Proc[Home].CacheState == "CACHE_E"))
                 If(Dir.Dirty) {
                     MemData.set(Proc[Home].CacheData)
                     Proc[Home].CacheState.set("CACHE_S")
@@ -288,8 +288,8 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.niRemoteNak, over: nodes, nodes) { src, dst in
-                When(src != dst && dst != Home && unicastRequests.contains(UniMsg[src].Cmd))
-                When(UniMsg[src].Proc == dst && Proc[dst].CacheState != "CACHE_E")
+                Guard(src != dst && dst != Home && unicastRequests.contains(UniMsg[src].Cmd))
+                Guard(UniMsg[src].Proc == dst && Proc[dst].CacheState != "CACHE_E")
                 UniMsg[src].set(Message.expression(Cmd: "UNI_Nak", Proc: dst, Data: undefined))
                 NakcMsg.Cmd.set("NAKC_Nakc")
                 FwdCmd.set("UNI_None")
@@ -297,8 +297,8 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.niRemoteGetPut, over: nodes, nodes) { src, dst in
-                When(src != dst && dst != Home && UniMsg[src].Cmd == "UNI_Get")
-                When(UniMsg[src].Proc == dst && Proc[dst].CacheState == "CACHE_E")
+                Guard(src != dst && dst != Home && UniMsg[src].Cmd == "UNI_Get")
+                Guard(UniMsg[src].Proc == dst && Proc[dst].CacheState == "CACHE_E")
                 UniMsg[src].set(Message.expression(Cmd: "UNI_Put", Proc: dst, Data: Proc[dst].CacheData))
                 If(src != Home) {
                     ShWbMsg.set(Message.expression(Cmd: "SHWB_ShWb", Proc: src, Data: Proc[dst].CacheData))
@@ -309,8 +309,8 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.niRemoteGetXPutX, over: nodes, nodes) { src, dst in
-                When(src != dst && dst != Home && UniMsg[src].Cmd == "UNI_GetX")
-                When(UniMsg[src].Proc == dst && Proc[dst].CacheState == "CACHE_E")
+                Guard(src != dst && dst != Home && UniMsg[src].Cmd == "UNI_GetX")
+                Guard(UniMsg[src].Proc == dst && Proc[dst].CacheState == "CACHE_E")
                 UniMsg[src].set(Message.expression(Cmd: "UNI_PutX", Proc: dst, Data: Proc[dst].CacheData))
                 If(src != Home) {
                     ShWbMsg.set(Message.expression(Cmd: "SHWB_FAck", Proc: src, Data: undefined))
@@ -322,8 +322,8 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.niLocalGetXPutX, over: nodes) { src in
-                When(src != Home && UniMsg[src].Cmd == "UNI_GetX" && UniMsg[src].Proc == Home)
-                When(!Dir.Pending && (!Dir.Dirty || (Dir.Local && Proc[Home].CacheState == "CACHE_E")))
+                Guard(src != Home && UniMsg[src].Cmd == "UNI_GetX" && UniMsg[src].Proc == Home)
+                Guard(!Dir.Pending && (!Dir.Dirty || (Dir.Local && Proc[Home].CacheState == "CACHE_E")))
                 If(Dir.Dirty) {
                     UniMsg[src].set(Message.expression(Cmd: "UNI_PutX", Proc: Home, Data: Proc[Home].CacheData))
                     Proc[Home].CacheState.set("CACHE_I")
@@ -363,7 +363,7 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.niLocalPut) {
-                When(UniMsg[Home].Cmd == "UNI_Put")
+                Guard(UniMsg[Home].Cmd == "UNI_Put")
                 Proc[Home].set(Processor.expression(ProcCmd: "NODE_None", InvMarked: false, CacheState: If(Proc[Home].InvMarked, then: "CACHE_I", else: "CACHE_S"), CacheData: If(Proc[Home].InvMarked, then: undefined, else: UniMsg[Home].Data)))
                 Dir.Dirty.set(false)
                 MemData.set(UniMsg[Home].Data)
@@ -373,14 +373,14 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.niRemotePut, over: nodes) { dst in
-                When(dst != Home)
-                When(UniMsg[dst].Cmd == "UNI_Put")
+                Guard(dst != Home)
+                Guard(UniMsg[dst].Cmd == "UNI_Put")
                 Proc[dst].set(Processor.expression(ProcCmd: "NODE_None", InvMarked: false, CacheState: If(Proc[dst].InvMarked, then: "CACHE_I", else: "CACHE_S"), CacheData: If(Proc[dst].InvMarked, then: undefined, else: UniMsg[dst].Data)))
                 UniMsg[dst].set(Message.expression(Cmd: "UNI_None", Proc: undefined, Data: undefined))
             }
 
             Do(Step.niLocalPutXAcksDone) {
-                When(UniMsg[Home].Cmd == "UNI_PutX")
+                Guard(UniMsg[Home].Cmd == "UNI_PutX")
                 Proc[Home].set(Processor.expression(ProcCmd: "NODE_None", InvMarked: false, CacheState: "CACHE_E", CacheData: UniMsg[Home].Data))
                 Dir.HeadVld.set(false)
                 Dir.HeadPtr.set(undefined)
@@ -390,15 +390,15 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.niRemotePutX, over: nodes) { dst in
-                When(dst != Home)
-                When(UniMsg[dst].Cmd == "UNI_PutX")
-                When(Proc[dst].ProcCmd == "NODE_GetX")
+                Guard(dst != Home)
+                Guard(UniMsg[dst].Cmd == "UNI_PutX")
+                Guard(Proc[dst].ProcCmd == "NODE_GetX")
                 Proc[dst].set(Processor.expression(ProcCmd: "NODE_None", InvMarked: false, CacheState: "CACHE_E", CacheData: UniMsg[dst].Data))
                 UniMsg[dst].set(Message.expression(Cmd: "UNI_None", Proc: undefined, Data: undefined))
             }
 
             Do(Step.niInv, over: nodes) { dst in
-                When(dst != Home && InvMsg[dst].Cmd == "INV_Inv")
+                Guard(dst != Home && InvMsg[dst].Cmd == "INV_Inv")
                 InvMsg[dst].Cmd.set("INV_InvAck")
                 Proc[dst].CacheState.set("CACHE_I")
                 Proc[dst].CacheData.set(undefined)
@@ -406,8 +406,8 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.niInvAck, over: nodes) { src in
-                When(src != Home && InvMsg[src].Cmd == "INV_InvAck")
-                When(Dir.Pending && Dir.InvSet.contains(src))
+                Guard(src != Home && InvMsg[src].Cmd == "INV_InvAck")
+                Guard(Dir.Pending && Dir.InvSet.contains(src))
                 If(Dir.InvSet.removing(src).isEmpty) {
                     Dir.Pending.set(false)
                     Dir.Local.set(Dir.Local && Dir.Dirty)
@@ -418,7 +418,7 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.niWb) {
-                When(WbMsg.Cmd == "WB_Wb")
+                Guard(WbMsg.Cmd == "WB_Wb")
                 MemData.set(WbMsg.Data)
                 WbMsg.set(Message.expression(Cmd: "WB_None", Proc: undefined, Data: undefined))
                 Dir.Dirty.set(false)
@@ -427,14 +427,14 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.niFAck) {
-                When(ShWbMsg.Cmd == "SHWB_FAck")
+                Guard(ShWbMsg.Cmd == "SHWB_FAck")
                 Dir.Pending.set(false)
                 Dir.HeadPtr.set(If(Dir.Dirty, then: ShWbMsg.Proc, else: Dir.HeadPtr))
                 ShWbMsg.set(Message.expression(Cmd: "SHWB_None", Proc: undefined, Data: undefined))
             }
 
             Do(Step.niShWb) {
-                When(ShWbMsg.Cmd == "SHWB_ShWb")
+                Guard(ShWbMsg.Cmd == "SHWB_ShWb")
                 Dir.Pending.set(false)
                 Dir.Dirty.set(false)
                 Dir.ShrVld.set(true)
@@ -445,7 +445,7 @@ package struct FlashWithMutexModel: Sendable {
             }
 
             Do(Step.niReplace, over: nodes) { src in
-                When(RpMsg[src].Cmd == "RP_Replace")
+                Guard(RpMsg[src].Cmd == "RP_Replace")
                 RpMsg[src].Cmd.set("RP_None")
                 If(Dir.ShrVld) {
                     Dir.ShrSet.remove(src)

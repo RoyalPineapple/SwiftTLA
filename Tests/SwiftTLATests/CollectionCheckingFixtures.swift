@@ -10,7 +10,7 @@ struct SetStepMachine {
             let seen = scope.sharedVar(initial: Set<Int>())
             Do(Step.add) { Assign(seen, to: seen.inserting(1)) }
             Do(Step.remove) {
-                When(seen.contains(1))
+                Guard(seen.contains(1))
                 Assign(seen, to: seen.removing(1))
             }
             Invariant("bounded") { seen.isEmpty || seen.contains(1) }
@@ -26,7 +26,7 @@ struct ArrayStepMachine {
         #spec("ArrayStepMachine") { scope in
             let values = scope.sharedVar(initial: [Int]())
             Do(Step.append) {
-                When(values.count < 2)
+                Guard(values.count < 2)
                 Assign(values, to: values.appending(1))
             }
             Invariant("bounded") { values.count <= 2 }
@@ -43,7 +43,7 @@ struct SequenceConcatenationMachine {
             let front = scope.sharedVar(initial: [Int]([1]))
             let back = scope.sharedVar(initial: [Int]([2, 2]))
             Do(Step.combine) {
-                When(front.count == 1)
+                Guard(front.count == 1)
                 Assign(front, to: front.concatenating(back))
             }
             Invariant("bounded") { front.count <= 3 && back.count == 2 }
@@ -124,7 +124,7 @@ struct FiniteInitialStepMachine {
         #spec("FiniteInitialStepMachine") { scope in
             let phase = scope.sharedVar(initiallyIn: Set<Int>([1, 2]))
             Do(Step.prepare) {
-                When(phase == 1)
+                Guard(phase == 1)
                 Assign(phase, to: 2)
             }
             Invariant("knownPhase") { phase == 1 || phase == 2 }

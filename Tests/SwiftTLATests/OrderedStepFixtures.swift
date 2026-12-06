@@ -113,7 +113,7 @@ struct OrderedGuardModel {
                 Do(Step.choose) {
                     Assign(value, to: 1)
                     Choose(1...2) { candidate in
-                        When(candidate > value)
+                        Guard(candidate > value)
                         Assign(value, to: candidate)
                     }
                     Assign(copied, to: value)
@@ -134,7 +134,7 @@ struct OrderedBlockedModel {
                 let value = scope.sharedVar(_name: "value", initial: 0)
                 Do(Step.advance) {
                     Assign(value, to: 1)
-                    When(value == 0)
+                    Guard(value == 0)
                     Assign(value, to: 2)
                 }
             })

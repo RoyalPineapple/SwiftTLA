@@ -56,8 +56,8 @@ package struct TwoPhaseCommitModel: Sendable {
             let abortMessage: Message = Message.second(Broadcast(type: "Abort"))
 
             Do(Step.recordPreparedManager, over: resourceManagers) { manager in
-                When(coordinatorState == Coordinator.undecided)
-                When(messages.contains(Message.first(Prepared.expression(type: "Prepared", rm: manager))))
+                Guard(coordinatorState == Coordinator.undecided)
+                Guard(messages.contains(Message.first(Prepared.expression(type: "Prepared", rm: manager))))
                 preparedManagers.insert(manager)
             }
             Do(Step.broadcastCommit, when: coordinatorState == Coordinator.undecided && preparedManagers == resourceManagers) {
@@ -69,20 +69,20 @@ package struct TwoPhaseCommitModel: Sendable {
                 messages.insert(abortMessage)
             }
             Do(Step.prepareAndNotifyCoordinator, over: resourceManagers) { manager in
-                When(resourceManagerStates[manager] == Phase.working)
+                Guard(resourceManagerStates[manager] == Phase.working)
                 resourceManagerStates[manager].set(Phase.prepared)
                 messages.insert(Message.first(Prepared.expression(type: "Prepared", rm: manager)))
             }
             Do(Step.abortLocally, over: resourceManagers) { manager in
-                When(resourceManagerStates[manager] == Phase.working)
+                Guard(resourceManagerStates[manager] == Phase.working)
                 resourceManagerStates[manager].set(Phase.aborted)
             }
             Do(Step.applyCommitMessage, over: resourceManagers) { manager in
-                When(messages.contains(commitMessage))
+                Guard(messages.contains(commitMessage))
                 resourceManagerStates[manager].set(Phase.committed)
             }
             Do(Step.applyAbortMessage, over: resourceManagers) { manager in
-                When(messages.contains(abortMessage))
+                Guard(messages.contains(abortMessage))
                 resourceManagerStates[manager].set(Phase.aborted)
             }
 

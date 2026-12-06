@@ -69,7 +69,7 @@ package struct WriteThroughCacheModel: Sendable {
             let memoryInterface = scope.sharedVar(tlaName: "memInt", initial: Pair<Atom, Message>.literal(firstProcess, Message.second(noValue)))
 
             Do(Step.request, over: processes) { p in
-                When(phase[p] == "rdy")
+                Guard(phase[p] == "rdy")
                 With(requestMessages) { request in
                     memoryInterface.set(Pair<Atom, Message>.literal(p, request))
                     buffer[p].set(request)
@@ -77,21 +77,21 @@ package struct WriteThroughCacheModel: Sendable {
                 }
             }
             Do(Step.miss, over: processes) { p in
-                When(phase[p] == "busy" && !writeMessages.contains(buffer[p]))
+                Guard(phase[p] == "busy" && !writeMessages.contains(buffer[p]))
                 let address = buffer[p].assuming(Read.self).adr
-                When(cache[p][address] == noValue && queue.count < queueLimit)
+                Guard(cache[p][address] == noValue && queue.count < queueLimit)
                 queue.append(Pair<Atom, Request>.literal(p, Request.first(buffer[p].assuming(Read.self))))
                 phase[p].set("waiting")
             }
             Do(Step.read, over: processes) { p in
-                When((phase[p] == "busy" || phase[p] == "waiting") && !writeMessages.contains(buffer[p]))
+                Guard((phase[p] == "busy" || phase[p] == "waiting") && !writeMessages.contains(buffer[p]))
                 let cached = cache[p][buffer[p].assuming(Read.self).adr]
-                When(cached != noValue)
+                Guard(cached != noValue)
                 buffer[p].set(Message.second(cached))
                 phase[p].set("done")
             }
             Do(Step.write, over: processes) { p in
-                When(phase[p] == "busy" && writeMessages.contains(buffer[p]) && queue.count < queueLimit)
+                Guard(phase[p] == "busy" && writeMessages.contains(buffer[p]) && queue.count < queueLimit)
                 let r = buffer[p].assuming(Write.self)
                 cache.set(Dictionary<Atom, [Atom: Atom]>.mapping(over: processes) { q in
                     If(p == q || cache[q][r.adr] != noValue, then: cache[q].updating(r.adr, to: r.val), else: cache[q])
@@ -101,24 +101,24 @@ package struct WriteThroughCacheModel: Sendable {
                 phase[p].set("done")
             }
             Do(Step.flush) {
-                When(!queue.isEmpty && writes.contains(queue.head().second()))
+                Guard(!queue.isEmpty && writes.contains(queue.head().second()))
                 let r = queue.head().second().assuming(Write.self)
                 memory[r.adr].set(r.val)
                 queue.set(queue.tail())
             }
             Do(Step.fill) {
-                When(!queue.isEmpty && !writes.contains(queue.head().second()))
+                Guard(!queue.isEmpty && !writes.contains(queue.head().second()))
                 let p = queue.head().first()
                 let a = queue.head().second().assuming(Read.self).adr
                 cache[p][a].set(omem[a])
                 queue.set(queue.tail())
             }
             Do(Step.evict, over: processes, addresses) { p, a in
-                When(phase[p] != "waiting" || buffer[p].assuming(Read.self).adr != a)
+                Guard(phase[p] != "waiting" || buffer[p].assuming(Read.self).adr != a)
                 cache[p][a].set(noValue)
             }
             Do(Step.respond, over: processes) { p in
-                When(phase[p] == "done")
+                Guard(phase[p] == "done")
                 memoryInterface.set(Pair<Atom, Message>.literal(p, buffer[p]))
                 phase[p].set("rdy")
             }

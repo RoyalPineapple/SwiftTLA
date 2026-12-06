@@ -86,12 +86,12 @@ package struct SailfishConsensus: Sendable {
                             let prev = FormalCall(as: Vertex.self, "LeaderVertex", r-1)
                             let earlier = FormalCall(as: Vertex.self, "LeaderVertex", r-2)
                             let v = Pair<Member, Int>.literal(node, r).assuming(Vertex.self)
-                            When(FormalCall(as: Bool.self, "Quorum", ids) && (r < gst || correct.isSubset(of: ids)))
-                            When(!delivered.contains(prev) || FormalCall(as: Set<Vertex>.self, "Children", prev).contains(earlier)
+                            Guard(FormalCall(as: Bool.self, "Quorum", ids) && (r < gst || correct.isSubset(of: ids)))
+                            Guard(!delivered.contains(prev) || FormalCall(as: Set<Vertex>.self, "Children", prev).contains(earlier)
                                 || FormalCall(as: Bool.self, "Quorum", delivered.filter { x in
                                     !FormalCall(as: Set<Vertex>.self, "Children", x).contains(earlier)
                                 }.mapping { x in x[1].assuming(Member.self) }))
-                            When(v != FormalCall(as: Vertex.self, "LeaderVertex", r) || delivered.contains(prev)
+                            Guard(v != FormalCall(as: Vertex.self, "LeaderVertex", r) || delivered.contains(prev)
                                 || FormalCall(as: Bool.self, "Quorum", vs.filter { x in
                                     FormalCall(as: Int.self, "Round", x) == r && !FormalCall(as: Set<Vertex>.self, "Children", x).contains(prev)
                                 }.mapping { x in x[1].assuming(Member.self) }.inserting(node)))
@@ -109,12 +109,12 @@ package struct SailfishConsensus: Sendable {
             Do(Step.byzantineNode, over: Set<Member>([.n1])) { node in
                 With(rounds) { r in
                     let v = Pair<Member, Int>.literal(node, r).assuming(Vertex.self)
-                    When(!vs.contains(v))
+                    Guard(!vs.contains(v))
                     If(r == 1) {
                         vs.insert(v); es.insert(Pair<Vertex,Vertex>.literal(v,genesis))
                     } else: {
                         With(Subsets(of: vs.filter { x in FormalCall(as: Int.self,"Round",x) == r-1 })) { delivered in
-                            When(FormalCall(as: Bool.self,"Quorum",delivered.mapping { x in x[1].assuming(Member.self) }))
+                            Guard(FormalCall(as: Bool.self,"Quorum",delivered.mapping { x in x[1].assuming(Member.self) }))
                             vs.insert(v); es.set(es.union(delivered.mapping { x in Pair<Vertex,Vertex>.literal(v,x) }))
                         }
                     }

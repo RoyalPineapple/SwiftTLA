@@ -63,7 +63,7 @@ private struct FunctionUpdateMachine {
             let phases: SharedVariable<[Process: Phase]> = scope.sharedVar(
                 initial: [.first: .initial, .second: .initial])
             Do(Step.advance, over: Process.all) { process in
-                When(phases[process] == Phase.initial)
+                Guard(phases[process] == Phase.initial)
                 Assign(phases[process], to: Phase.done)
             }
         }

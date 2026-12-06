@@ -38,28 +38,28 @@ package struct SchedulingAllocatorModel: Sendable {
             let waiting = clients.filter { c in !unsat[c].isEmpty && !sched.contains(c) }
 
             Do(Step.request, over: clients, choices) { client, requested in
-                When(unsat[client].isEmpty && alloc[client].isEmpty && !requested.isEmpty)
+                Guard(unsat[client].isEmpty && alloc[client].isEmpty && !requested.isEmpty)
                 unsat[client].set(requested)
             }
             let allocate = Do(Step.allocate, over: clients, choices) { client, granted in
-                When(!granted.isEmpty && granted.isSubset(of: unsat[client]))
-                When(clients.allSatisfy { other in alloc[other].intersection(granted).isEmpty })
+                Guard(!granted.isEmpty && granted.isSubset(of: unsat[client]))
+                Guard(clients.allSatisfy { other in alloc[other].intersection(granted).isEmpty })
                 With(positions) { i in
-                    When(sched[i] == client)
+                    Guard(sched[i] == client)
                     let earlierRequests = sched.prefix(length: i - 1).map { queued in unsat[queued] }
-                    When(earlierRequests.allSatisfy { request in request.intersection(granted).isEmpty })
+                    Guard(earlierRequests.allSatisfy { request in request.intersection(granted).isEmpty })
                     sched.set(If(granted == unsat[client], then: sched.removing(at: i), else: sched))
                     alloc[client].set(alloc[client].union(granted))
                     unsat[client].set(unsat[client].subtracting(granted))
                 }
             }
             let giveBack = Do(Step.giveBack, over: clients, choices) { client, returned in
-                When(!returned.isEmpty && returned.isSubset(of: alloc[client]))
+                Guard(!returned.isEmpty && returned.isSubset(of: alloc[client]))
                 alloc[client].set(alloc[client].subtracting(returned))
             }
 
             let schedule = Do(Step.schedule) {
-                When(!waiting.isEmpty)
+                Guard(!waiting.isEmpty)
                 With(Sequences(of: waiting, lengths: IntRange(waiting.count, through: waiting.count)).filter { order in
                     waiting.allSatisfy { client in order.contains(client) }
                 }) { order in

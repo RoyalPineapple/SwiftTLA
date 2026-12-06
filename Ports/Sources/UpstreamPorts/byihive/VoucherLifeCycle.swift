@@ -26,21 +26,21 @@ package struct VoucherLifeCycleModel: Sendable {
             let lifecyclePhase = scope.sharedVar(tlaName: "vlcState", initial: Dictionary<Voucher, Phase>.mapping(over: vouchers) { _ in Phase.initial })
 
             Do(Step.issue, over: vouchers) { v in
-                When(voucherStatus[v] == Status.phantom && lifecyclePhase[v] == Phase.initial)
+                Guard(voucherStatus[v] == Status.phantom && lifecyclePhase[v] == Phase.initial)
                 voucherStatus[v].set(Status.valid)
                 lifecyclePhase[v].set(Phase.working)
             }
             Do(Step.transfer, over: vouchers) { v in
-                When(voucherStatus[v] == Status.valid)
+                Guard(voucherStatus[v] == Status.valid)
                 Skip()
             }
             Do(Step.redeem, over: vouchers) { v in
-                When(voucherStatus[v] == Status.valid && lifecyclePhase[v] == Phase.working)
+                Guard(voucherStatus[v] == Status.valid && lifecyclePhase[v] == Phase.working)
                 voucherStatus[v].set(Status.redeemed)
                 lifecyclePhase[v].set(Phase.done)
             }
             Do(Step.cancel, over: vouchers) { v in
-                When(voucherStatus[v] == Status.valid && lifecyclePhase[v] == Phase.working)
+                Guard(voucherStatus[v] == Status.valid && lifecyclePhase[v] == Phase.working)
                 voucherStatus[v].set(Status.cancelled)
                 lifecyclePhase[v].set(Phase.done)
             }

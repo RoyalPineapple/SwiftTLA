@@ -35,7 +35,7 @@ struct GeneratedSwiftRecord {
                     let localPacket = process.localVar(initial: Packet(count: 0, ready: false))
                     Do(Step.advance) {
                         let saved = packet
-                        When(saved.count == 0)
+                        Guard(saved.count == 0)
                         With(IntRange(1, through: 2)) { input in
                             Assign(packet, to: Packet.expression(count: input, ready: true))
                             Assign(history, to: SequenceMapping(length: 1) { _ in

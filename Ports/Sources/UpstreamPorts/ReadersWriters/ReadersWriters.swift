@@ -40,12 +40,12 @@ package struct ReadersWritersModel {
             // TryRead puts the actor in line. Look for ReadOrWrite later in the trace to see when access begins.
             let enqueueReadRequest = Do(Action.Label.enqueueReadRequest, over: actors) { actor in
                 let request = Request.expression(kind: RequestKind.read, actor: actor)
-                When(!state.requestQueue.contains(request))
+                Guard(!state.requestQueue.contains(request))
                 state.requestQueue.append(request)
             }
             let enqueueWriteRequest = Do(Action.Label.enqueueWriteRequest, over: actors) { actor in
                 let request = Request.expression(kind: RequestKind.write, actor: actor)
-                When(!state.requestQueue.contains(request))
+                Guard(!state.requestQueue.contains(request))
                 state.requestQueue.append(request)
             }
             // Only the head can advance. A writer waiting for the last reader also blocks readers queued behind it.
@@ -54,7 +54,7 @@ package struct ReadersWritersModel {
                 If(request.kind == RequestKind.read) {
                     state.readers.insert(request.actor)
                 } else: {
-                    When(request.kind == RequestKind.write && state.readers.isEmpty)
+                    Guard(request.kind == RequestKind.write && state.readers.isEmpty)
                     state.writers.insert(request.actor)
                 }
                 state.requestQueue.set(state.requestQueue.tail())
@@ -72,7 +72,7 @@ package struct ReadersWritersModel {
                 }
             }
             Do(Action.Label.releaseActor, over: actors) { actor in
-                When(exposeStoppingActor && (state.readers.contains(actor) || state.writers.contains(actor)))
+                Guard(exposeStoppingActor && (state.readers.contains(actor) || state.writers.contains(actor)))
                 finishActivity(actor)
             }
 

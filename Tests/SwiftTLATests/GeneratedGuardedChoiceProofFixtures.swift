@@ -9,7 +9,7 @@ struct GeneratedGuardedChoiceProofModel {
         #spec("GeneratedGuardedChoiceProofModel") { scope in
             let selected = scope.sharedVar(initial: 0)
             let choose = Do(Step.choose) {
-                When(selected == 0)
+                Guard(selected == 0)
                 Choose(1...2) { value in
                     Assign(selected, to: value.expr)
                 }

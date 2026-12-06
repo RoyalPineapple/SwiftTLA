@@ -10,7 +10,7 @@ struct ActionConstrainedCounter {
             let counter = Algorithm(label: "ActionConstrainedCounter", scoped: { scope in
                 let count = scope.sharedVar(initial: 0)
                 While(Step.advance, true) {
-                    When(count < 3)
+                    Guard(count < 3)
                     Assign(count, to: count + 1)
                 }
                 ActionConstraint(on: count) { before, after in after <= 1 }
@@ -31,7 +31,7 @@ struct ActionConstrainedRegisterCounter {
             let counter = Algorithm(label: "ActionConstrainedRegisterCounter", scoped: { scope in
                 let count = scope.sharedVar(initial: 0)
                 While(Step.advance, true) {
-                    When(count < 3)
+                    Guard(count < 3)
                     Assign(count, to: count + 1)
                 }
                 ActionConstraint(on: count) { before, after in

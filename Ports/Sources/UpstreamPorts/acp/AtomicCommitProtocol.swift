@@ -96,20 +96,20 @@ package struct AtomicCommitProtocolModel: Sendable {
             let allRequested = participants.allSatisfy { member in coordinator.request[member] }
 
             let requestVote = Do(Step.requestVote, over: participants) { member in
-                When(coordinator.alive && !coordinator.request[member])
+                Guard(coordinator.alive && !coordinator.request[member])
                 coordinator.request[member].set(true)
             }
             let recordVote = Do(Step.recordVote, over: participants) { member in
-                When(collecting && allRequested && coordinator.vote[member] == waiting && participant[member].voteSent)
+                Guard(collecting && allRequested && coordinator.vote[member] == waiting && participant[member].voteSent)
                 coordinator.vote[member].set(participant[member].vote)
             }
             let abortOnMissingVoteFromFailedParticipant = Do(Step.abortOnMissingVoteFromFailedParticipant, over: participants) { member in
-                When(collecting && allRequested && coordinator.vote[member] == waiting)
-                When(!participant[member].alive && !participant[member].voteSent)
+                Guard(collecting && allRequested && coordinator.vote[member] == waiting)
+                Guard(!participant[member].alive && !participant[member].voteSent)
                 coordinator.decision.set(abort)
             }
             let decideFromVotes = Do(Step.decideFromVotes, when: collecting) {
-                When(participants.allSatisfy { member in coordinator.vote[member] != waiting })
+                Guard(participants.allSatisfy { member in coordinator.vote[member] != waiting })
                 If(participants.allSatisfy { member in coordinator.vote[member] == yes }) {
                     coordinator.decision.set(commit)
                 } else: {
@@ -117,8 +117,8 @@ package struct AtomicCommitProtocolModel: Sendable {
                 }
             }
             let sendDecisionToParticipant = Do(Step.sendDecisionToParticipant, over: participants) { member in
-                When(coordinator.alive && coordinator.decision != undecided)
-                When(coordinator.broadcast[member] == notsent)
+                Guard(coordinator.alive && coordinator.decision != undecided)
+                Guard(coordinator.broadcast[member] == notsent)
                 coordinator.broadcast[member].set(coordinator.decision)
             }
             Do(Step.failCoordinator, when: coordinator.alive) {
@@ -127,26 +127,26 @@ package struct AtomicCommitProtocolModel: Sendable {
             }
 
             let sendVote = Do(Step.sendVote, over: participants) { member in
-                When(participant[member].alive && coordinator.request[member])
+                Guard(participant[member].alive && coordinator.request[member])
                 participant[member].voteSent.set(true)
             }
             let abortAfterNoVote = Do(Step.abortAfterNoVote, over: participants) { member in
-                When(participant[member].alive && participant[member].decision == undecided)
-                When(participant[member].voteSent && participant[member].vote == no)
+                Guard(participant[member].alive && participant[member].decision == undecided)
+                Guard(participant[member].voteSent && participant[member].vote == no)
                 participant[member].decision.set(abort)
             }
             let abortIfCoordinatorFailedBeforeRequest = Do(Step.abortIfCoordinatorFailedBeforeRequest, over: participants) { member in
-                When(participant[member].alive && participant[member].decision == undecided)
-                When(!coordinator.alive && !coordinator.request[member])
+                Guard(participant[member].alive && participant[member].decision == undecided)
+                Guard(!coordinator.alive && !coordinator.request[member])
                 participant[member].decision.set(abort)
             }
             let applyCoordinatorDecision = Do(Step.applyCoordinatorDecision, over: participants) { member in
-                When(participant[member].alive && participant[member].decision == undecided)
-                When(coordinator.broadcast[member] != notsent)
+                Guard(participant[member].alive && participant[member].decision == undecided)
+                Guard(coordinator.broadcast[member] != notsent)
                 participant[member].decision.set(coordinator.broadcast[member])
             }
             Do(Step.failParticipant, over: participants) { member in
-                When(participant[member].alive)
+                Guard(participant[member].alive)
                 participant[member].alive.set(false)
                 participant[member].faulty.set(true)
             }

@@ -281,12 +281,12 @@ struct GeneratedAtomicUpdateProofTests {
                 Either {
                     Assign(selected, to: true)
                     Assign(left, to: 7)
-                    When(increment == 1)
+                    Guard(increment == 1)
                     Assign(right, to: 9223372036854775807 + increment)
                 } or: {
                     Assign(left, to: 9)
                     Assign(selected, to: false)
-                    When(increment == 1)
+                    Guard(increment == 1)
                     Assign(right, to: 9223372036854775807 + increment)
                 }
                 """)

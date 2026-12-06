@@ -60,7 +60,7 @@ package struct SingleLaneBridgeModel: Sendable {
                 let next = If(CarsRight.contains(car),
                     then: If(Location[car] > StartPos, then: Location[car] - 1, else: EndPos),
                     else: If(Location[car] < EndPos, then: Location[car] + 1, else: StartPos))
-                When(!Bridge.contains(next))
+                Guard(!Bridge.contains(next))
                 If(CarsRight.contains(car) && next == EndBridge + 1
                     || CarsLeft.contains(car) && next == StartBridge - 1) {
                     WaitingBeforeBridge.append(car)
@@ -72,7 +72,7 @@ package struct SingleLaneBridgeModel: Sendable {
                 let next = If(CarsRight.contains(car),
                     then: If(Location[car] > StartPos, then: Location[car] - 1, else: EndPos),
                     else: If(Location[car] < EndPos, then: Location[car] + 1, else: StartPos))
-                When(CarsInBridge.contains(car)
+                Guard(CarsInBridge.contains(car)
                     && Cars.allSatisfy { other in Location[other] != next })
                 If(CarsRight.contains(car) && next == EndBridge + 1
                     || CarsLeft.contains(car) && next == StartBridge - 1) {
@@ -91,7 +91,7 @@ package struct SingleLaneBridgeModel: Sendable {
                         CarsRight.contains(other) == CarsRight.contains(car)
                     }
                     && Cars.allSatisfy { other in Location[other] != next }
-                When(CarsInBridge.isEmpty || canFollow)
+                Guard(CarsInBridge.isEmpty || canFollow)
                 Location[car].set(next)
                 WaitingBeforeBridge.set(WaitingBeforeBridge.tail())
             }

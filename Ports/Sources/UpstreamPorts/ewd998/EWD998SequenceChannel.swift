@@ -29,18 +29,18 @@ package struct EWD998SequenceChannel: Sendable {
             })
             let initiate = Do(Step.initiate) {
                 With(IntRange(1, through: inbox[0].count)) { j in
-                    When(inbox[0][j].recordFields.contains("q"))
+                    Guard(inbox[0][j].recordFields.contains("q"))
                     let tok = inbox[0][j].assuming(Token.self)
-                    When(tok.color == "black" || color[0] == "black" || counter[0] + tok.q != 0)
+                    Guard(tok.color == "black" || color[0] == "black" || counter[0] + tok.q != 0)
                     inbox[n - 1].set(inbox[n - 1].appending(Message.second(Token.expression(type: "tok", q: 0, color: "white"))))
                     inbox[0].set(inbox[0].removing(at: j))
                     color[0].set("white")
                 }
             }
             let pass = Do(Step.pass, over: 1..<n) { i in
-                When(!active[i])
+                Guard(!active[i])
                 With(IntRange(1, through: inbox[i].count)) { j in
-                    When(inbox[i][j].recordFields.contains("q"))
+                    Guard(inbox[i][j].recordFields.contains("q"))
                     let tok = inbox[i][j].assuming(Token.self)
                     inbox[i - 1].set(inbox[i - 1].appending(Message.second(Token.expression(type: "tok", q: tok.q + counter[i],
                         color: If(color[i] == "black", then: "black", else: tok.color)))))
@@ -50,7 +50,7 @@ package struct EWD998SequenceChannel: Sendable {
             }
             WeakFairness(anyOf: [initiate, pass])
             Do(Step.send, over: nodes) { i in
-                When(active[i])
+                Guard(active[i])
                 With(nodes.removing(i)) { j in
                     counter[i] += 1
                     inbox[j].set(inbox[j].appending(Message.first(Payload.expression(type: "pl"))))
@@ -58,14 +58,14 @@ package struct EWD998SequenceChannel: Sendable {
             }
             Do(Step.receive, over: nodes) { i in
                 With(IntRange(1, through: inbox[i].count)) { j in
-                    When(!inbox[i][j].recordFields.contains("q"))
+                    Guard(!inbox[i][j].recordFields.contains("q"))
                     counter[i].set(counter[i] - 1)
                     color[i].set("black")
                     active[i].set(true)
                     inbox[i].set(inbox[i].removing(at: j))
                 }
             }
-            Do(Step.deactivate, over: nodes) { i in When(active[i]); active[i].set(false) }
+            Do(Step.deactivate, over: nodes) { i in Guard(active[i]); active[i].set(false) }
             let pending = Dictionary<Int, Int>.mapping(over: nodes) { i in
                 IntRange(1, through: inbox[i].count).filter { j in !inbox[i][j].recordFields.contains("q") }.count
             }

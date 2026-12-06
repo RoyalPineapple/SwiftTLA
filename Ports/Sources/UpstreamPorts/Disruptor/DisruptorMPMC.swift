@@ -63,8 +63,8 @@ package struct DisruptorMPMCModel: Sendable {
             Do(Step.beginWrite, over: writers) { writer in
                 let sequence = nextSequence
                 let slotIndex = sequence % bufferSize
-                When(readers.allSatisfy { reader in read[reader] >= sequence - bufferSize })
-                When(pc[writer] == "Advance")
+                Guard(readers.allSatisfy { reader in read[reader] >= sequence - bufferSize })
+                Guard(pc[writer] == "Advance")
                 claimedSequence[writer].set(sequence)
                 pc[writer].set("Access")
                 ringBuffer.writers[slotIndex].insert(writer)
@@ -74,7 +74,7 @@ package struct DisruptorMPMCModel: Sendable {
             Do(Step.endWrite, over: writers) { writer in
                 let sequence = claimedSequence[writer]
                 let slotIndex = sequence % bufferSize
-                When(pc[writer] == "Access")
+                Guard(pc[writer] == "Access")
                 pc[writer].set("Advance")
                 ringBuffer.writers[slotIndex].remove(writer)
                 published[slotIndex].set(!published[slotIndex])
@@ -82,7 +82,7 @@ package struct DisruptorMPMCModel: Sendable {
             let beginRead = Do(Step.beginRead, over: readers) { reader in
                 let sequence = read[reader] + 1
                 let slotIndex = sequence % bufferSize
-                When(pc[reader] == "Advance" && FormalCall(as: Bool.self, "IsPublished", sequence))
+                Guard(pc[reader] == "Advance" && FormalCall(as: Bool.self, "IsPublished", sequence))
                 pc[reader].set("Access")
                 ringBuffer.readers[slotIndex].insert(reader)
                 consumed[reader].append(ringBuffer.slots[slotIndex].assuming(Int.self))
@@ -90,7 +90,7 @@ package struct DisruptorMPMCModel: Sendable {
             let endRead = Do(Step.endRead, over: readers) { reader in
                 let sequence = read[reader] + 1
                 let slotIndex = sequence % bufferSize
-                When(pc[reader] == "Access")
+                Guard(pc[reader] == "Access")
                 pc[reader].set("Advance")
                 ringBuffer.readers[slotIndex].remove(reader)
                 read[reader].set(sequence)

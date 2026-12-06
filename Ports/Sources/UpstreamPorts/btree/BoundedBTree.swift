@@ -66,18 +66,18 @@ package struct BoundedBTree: Sendable {
                 Select(from:nodes) { p in lastOf[p] == Node.first(n) || keys.contains { k in childOf[Pair.literal(p,k)] == Node.first(n) } }
             }
             let get = Do(Step.get,over:keys) { k in
-                When(state == Atom.ready)
+                Guard(state == Atom.ready)
                 op.set(Reply.first("get")); args.set(Argument.first([Entry]().appending(Entry.first(k))))
                 ret.set(noReply); state.set(Atom.get)
             }
             WeakFairness(get,on:op)
             Do(Step.insert, over: keys, values) { k, v in
-                When(state == Atom.ready)
+                Guard(state == Atom.ready)
                 op.set(Reply.first("insert")); args.set(Argument.first(Pair<Int, Atom>.literal(k, v).assuming(Arguments.self)))
                 ret.set(noReply); state.set(Atom.find)
             }
             Do(Step.update, over: keys, values) { k, v in
-                When(state == Atom.ready)
+                Guard(state == Atom.ready)
                 op.set(Reply.first("update")); args.set(Argument.first(Pair<Int, Atom>.literal(k, v).assuming(Arguments.self)))
                 ret.set(noReply); focus.set(Node.first(FormalCall(as:Int.self,"FindLeafNode",k))); state.set(Atom.update)
             }
