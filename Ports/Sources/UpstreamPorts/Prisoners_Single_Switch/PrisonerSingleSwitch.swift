@@ -14,13 +14,23 @@ package enum PrisonerSingleSwitchModel {
         package static let finiteValues = allCases
     }
 
-    private enum Step: String, CaseIterable { case visitSwitchRoom = "WardenAction" }
+    package struct State {
+        package var count: Int = 1
+        package var announced: Bool = false
+        package var signalled: [FormalString: Int]
+        package var light: Light
+        @TLAName("has_visited") package var visitedPrisoners: Set<FormalString> = Set<FormalString>()
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("WardenAction") case visitSwitchRoom(prisoner: FormalString)
+    }
 
     package static var spec: TLASpec {
-        #spec("Prisoner") { scope in
+        #spec(State.self, actions: Action.self, named: "Prisoner") { (scope: SpecificationScope) in
             Extends(.finiteSets, .naturals)
-            let prisoners = scope.parameter(tlaName: "Prisoner", as: Set<String>.self,
-                in: Set<Set<String>>([Set(["Alice"]), Set(["Alice", "Bob", "Eve"])]))
+            let prisoners = scope.parameter(tlaName: "Prisoner", as: Set<FormalString>.self,
+                in: Set<Set<FormalString>>([Set(["Alice"]), Set(["Alice", "Bob", "Eve"])]))
             let initialLightIsUnknown = scope.parameter(tlaName: "Light_Unknown", as: Bool.self)
             let designatedCounter = Select(from: prisoners) { _ in true }
             let otherPrisoners = prisoners.removing(designatedCounter)
@@ -28,39 +38,36 @@ package enum PrisonerSingleSwitchModel {
             let victoryThreshold = If(initialLightIsUnknown,
                 then: 2 * prisoners.count - 1, else: prisoners.count)
 
-            let count = scope.sharedVar(initial: 1)
-            let announced = scope.sharedVar(initial: false)
-            let signalled = scope.sharedVar(initial:
-                Dictionary<String, Int>.mapping(over: otherPrisoners) { _ in 0 })
-            let light = scope.sharedVar(initiallyIn: If(initialLightIsUnknown,
+            let state = State.initially(in: scope,
+                signalled: .value(Dictionary<FormalString, Int>.mapping(over: otherPrisoners) { _ in 0 }),
+                light: .oneOf(If(initialLightIsUnknown,
                 then: SetExpr<Light>.literal(.off, .on),
-                else: SetExpr<Light>.literal(.off)))
-            let visitedPrisoners = scope.sharedVar(tlaName: "has_visited", initial: Set<String>())
+                else: SetExpr<Light>.literal(.off))))
 
-            let visitSwitchRoom = Do(Step.visitSwitchRoom, over: prisoners) { prisoner in
+            let visitSwitchRoom = Do(Action.Label.visitSwitchRoom, over: prisoners) { prisoner in
                 If(prisoner == designatedCounter) {
-                    If(light == Light.on) {
-                        light.set(Light.off)
-                        count += 1
+                    If(state.light == Light.on) {
+                        state.light.set(Light.off)
+                        state.count += 1
                     }
-                    announced.set(count >= victoryThreshold)
-                }.ElseIf(light == Light.off && signalled[prisoner] < signalLimit) {
-                    light.set(Light.on)
-                    signalled[prisoner] += 1
+                    state.announced.set(state.count >= victoryThreshold)
+                }.ElseIf(state.light == Light.off && state.signalled[prisoner] < signalLimit) {
+                    state.light.set(Light.on)
+                    state.signalled[prisoner] += 1
                 }
-                visitedPrisoners.insert(prisoner)
+                state.visitedPrisoners.insert(prisoner)
             }
             WeakFairness(each: visitSwitchRoom)
 
             Invariant("TypeOK") {
-                IntRange(1, through: victoryThreshold + 1).contains(count)
-                    && Bool.all.contains(announced)
-                    && Functions(from: otherPrisoners, to: IntRange(0, through: 2)).contains(signalled)
-                    && SetExpr<Light>.literal(.off, .on).contains(light)
-                    && visitedPrisoners.isSubset(of: prisoners)
+                IntRange(1, through: victoryThreshold + 1).contains(state.count)
+                    && Bool.all.contains(state.announced)
+                    && Functions(from: otherPrisoners, to: IntRange(0, through: 2)).contains(state.signalled)
+                    && SetExpr<Light>.literal(.off, .on).contains(state.light)
+                    && state.visitedPrisoners.isSubset(of: prisoners)
             }
-            Invariant("VictoryOK") { !announced || visitedPrisoners == prisoners }
-            Eventually("Terminating", announced)
+            Invariant("VictoryOK") { !state.announced || state.visitedPrisoners == prisoners }
+            Eventually("Terminating", state.announced)
         }
     }
 }
