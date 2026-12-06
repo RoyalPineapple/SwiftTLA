@@ -99,9 +99,9 @@ struct GeneratedMachineDocumentationTests {
         #expect(machine.state.value == 1)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.advance) }
 
-        let explicit = #spec("SequentialCounter") {
-            let counter = Algorithm(scoped: { scope in
-                let value = scope.sharedVar(initial: 0)
+        let explicit = #spec("SequentialCounter") { scope in
+            let value = scope.sharedVar(initial: 0)
+            let counter = Algorithm(scoped: { _ in
                 Do(SequentialCounter.Action.advance, when: value < 5) {
                     Assign(value, to: value + 1)
                     Stop()
