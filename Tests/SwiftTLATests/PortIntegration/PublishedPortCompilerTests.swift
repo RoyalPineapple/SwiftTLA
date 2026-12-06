@@ -1,5 +1,6 @@
 import Foundation
 import PortTestScope
+import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
 import Testing
@@ -36,11 +37,19 @@ struct PublishedPortCompilerTests {
     ])
     func portNativeMembers(_ path: String, _ declaration: String) throws {
         let source = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/\(path)")
-        let compiled = try CompiledModel(contentsOf: source, declarationNamed: declaration,
-            modules: UpstreamFormalModules.providers)
+        let file = Parser.parse(source: try String(contentsOf: source, encoding: .utf8))
+        let model = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+            .first { $0.name.text == declaration })
+        let spec = try #require(try ModelSpecificationSyntax.find(in: model.memberBlock.members, defaultName: declaration))
+        let compiled = try CompiledModel(declaration: model, fileName: source.path, modules: UpstreamFormalModules.providers)
         let machine = try #require(try compiled.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
         let members = machine.memberBlock.members.map(\.decl)
-        #expect(members.contains { $0.as(EnumDeclSyntax.self)?.name.text == "Action" })
+        if let action = spec.header?.actions {
+            let alias = try #require(members.compactMap { $0.as(TypeAliasDeclSyntax.self) }.first { $0.name.text == "Action" })
+            #expect(alias.initializer.value.trimmedDescription == "\(declaration).\(action)")
+        } else {
+            #expect(members.contains { $0.as(EnumDeclSyntax.self)?.name.text == "Action" })
+        }
     }
 
     @Test("HourClock preserves all twelve initial states and labeled transitions without control state")
