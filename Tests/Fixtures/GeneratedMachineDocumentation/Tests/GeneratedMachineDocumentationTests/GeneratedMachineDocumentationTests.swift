@@ -102,7 +102,7 @@ struct GeneratedMachineDocumentationTests {
         let explicit = #spec("SequentialCounter") {
             let counter = Algorithm(scoped: { scope in
                 let value = scope.sharedVar(initial: 0)
-                Do(SequentialCounter.Step.advance, when: value < 5) {
+                Do(SequentialCounter.Action.advance, when: value < 5) {
                     Assign(value, to: value + 1)
                     Stop()
                 }
