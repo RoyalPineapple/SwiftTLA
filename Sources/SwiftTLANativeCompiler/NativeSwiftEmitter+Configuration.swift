@@ -53,9 +53,6 @@ extension NativeSwiftEmitter {
             fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
                 try SwiftTLA._nativeFormalProjection([\(formalParameters)])
             }
-            static func Validation(_ name: String, label: String? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-                configuration._validation(name, label: label)
-            }
             \(storedConfiguration)
             """)
         }

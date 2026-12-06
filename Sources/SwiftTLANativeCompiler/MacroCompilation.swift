@@ -11,7 +11,7 @@ package final class MacroCompilation: Sendable {
     let effectsType: String?
     let typeName: String
     let namespace: Bool
-    var machineTypeName: String { namespace && !program.layout.variables.isEmpty ? typeName + ".Machine" : typeName }
+    var machineTypeName: String { namespace && !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) ? typeName + ".Machine" : typeName }
     let api: GeneratedMachineAPI
     package let program: CompiledProgram
     let directCopySource: DirectCopySource?
@@ -55,7 +55,15 @@ package enum SwiftNativeCompiler {
         }
         var members = try emitter.machineMembers()
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
-        guard compilation.namespace else { return members }
+        var declarations: [DeclSyntax] = []
+        if compilation.authoredHeader?.configuration != nil {
+            declarations.append("""
+                static func Validation(_ name: String, label: String? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
+                    configuration._validation(name, label: label)
+                }
+                """)
+        }
+        guard compilation.namespace else { return members + declarations }
         let owner = compilation.typeName
         var aliases: [DeclSyntax] = []
         if let header = compilation.authoredHeader {
@@ -70,8 +78,8 @@ package enum SwiftNativeCompiler {
             for member in members { member }
         }
         if compilation.hasPublicActionDeclarations {
-            return [DeclSyntax(machine), "typealias Expect = Machine.Expect"]
+            declarations.append("typealias Expect = Machine.Expect")
         }
-        return [DeclSyntax(machine)]
+        return [DeclSyntax(machine)] + declarations
     }
 }

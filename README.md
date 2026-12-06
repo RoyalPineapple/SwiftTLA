@@ -15,16 +15,15 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct SequentialCounter {
-    enum Step: String, CaseIterable { case advance }
-    static var spec: TLASpec {
-        #spec {
-            Algorithm("counter") { scope in
-                let value = scope.sharedVar(initial: 0)
-                Do(Step.advance, when: value < 5) {
-                    value += 1
-                    Stop()
-                }
+enum SequentialCounter {
+    struct State { var value: Int = 0 }
+    enum Action: String, CaseIterable, Sendable { case advance }
+
+    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
+        Algorithm("counter") {
+            Do(Action.advance, when: state.value < 5) {
+                state.value += 1
+                Stop()
             }
         }
     }
@@ -56,7 +55,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-public struct ClockModel: Sendable {
+public enum ClockModel {
     public struct State {
         public var hour: Int
         public var minute: Int
@@ -172,7 +171,7 @@ typed actions. The machine keeps each transition atomic.
 import SwiftUI
 
 struct ClockView: View {
-    @State private var machine: ClockModel?
+    @State private var machine: ClockModel.Machine?
     @State private var diagnostic = ""
 
     var body: some View {

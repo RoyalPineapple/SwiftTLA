@@ -68,7 +68,7 @@ extension ModelExpansion {
         let cache = Thread.current.threadDictionary
         let key = "SwiftTLA.ModelMacro.lastDeclaration.\(String(reflecting: Self.self))"
         let source = Array(declaration.description.utf8)
-        let owner = Array(host.name.text.utf8)
+        let owner = Array(SourceTypeResolver.qualifiedName(of: host).utf8)
         if let prior = cache[key] as? LastDeclaration, prior.source == source, prior.owner == owner {
             return prior.facts
         }
@@ -136,7 +136,7 @@ extension ModelExpansion {
             let usedAsState = facts.records.contains(SourceTypeResolver.qualifiedName(of: source))
             if !usedAsState {
                 guard let specification = try? TLASpecVerifier.findSpec(in: declaration.memberBlock.members,
-                    defaultName: declaration.as(StructDeclSyntax.self)?.name.sourceIdentifierName) else { return [] }
+                    defaultName: declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName) else { return [] }
                 let use = AssumedRecordTypeUse(name: source.name.sourceIdentifierName)
                 use.walk(Syntax(specification.closure))
                 guard use.found else { return [] }

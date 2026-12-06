@@ -9,7 +9,7 @@ import Testing
 struct CoffeeCanCorpusStateGraphTests {
     @Test("CoffeeCan preserves its typed record, every action edge, and all temporal claims")
     func completeDiagnosticGraph() throws {
-        let configuration = try CoffeeCanModel.Machine.Configuration(MaxBeanCount: 5)
+        let configuration = try CoffeeCanModel.Machine.Configuration(maximumBeans: 5)
         let initial = try CoffeeCanModel.Machine.initialMachines(configuration: configuration)
         #expect(initial.count == 20)
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 100)
@@ -50,8 +50,8 @@ struct CoffeeCanCorpusStateGraphTests {
     @Test("CoffeeCan retains every published configuration and independent source pin")
     func allPublishedConfigurations() throws {
         let scenarios = try CoffeeCanModel.Machine.validationScenarios()
-        #expect(scenarios.map(\.name) == ["CoffeeCan100Beans", "CoffeeCan1000Beans", "CoffeeCan3000Beans", "APCoffeeCan"])
-        #expect(scenarios.map { $0.configuration.MaxBeanCount } == [100, 1000, 3000, 5])
+        #expect(scenarios.map(\.name) == ["CoffeeCan100Beans", "CoffeeCan1000Beans", "CoffeeCan3000Beans", "TwoBeans", "APCoffeeCan"])
+        #expect(scenarios.map { $0.configuration.maximumBeans } == [100, 1000, 3000, 2, 5])
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
             from: Data(contentsOf: projectURL("Verification/FiniteGraph/cases.json")))
         let cases = manifest.cases.filter { $0.sourceModel.rawValue == "coffee-can" }
@@ -63,17 +63,18 @@ struct CoffeeCanCorpusStateGraphTests {
             #expect(rendered.tlaBundle.tla.contains("[black: 0..MaxBeanCount, white: 0..MaxBeanCount]"))
             #expect(!rendered.tlaBundle.tla.contains("UNION"))
             #expect(rendered.checksDeadlock)
-            #expect(rendered.tlaBundle.cfg.contains("CONSTANT MaxBeanCount = \(scenario.configuration.MaxBeanCount)"))
-            #expect(rendered.checkNames == (scenario.name == "APCoffeeCan"
+            #expect(rendered.tlaBundle.cfg.contains("CONSTANT MaxBeanCount = \(scenario.configuration.maximumBeans)"))
+            #expect(rendered.checkNames == (["APCoffeeCan", "TwoBeans"].contains(scenario.name)
                 ? ["TypeInvariant"]
                 : ["TypeInvariant", "MonotonicDecrease", "EventuallyTerminates", "LoopInvariant", "TerminationHypothesis"]))
+            if scenario.name == "TwoBeans" { continue }
             let reference = try #require(cases.first { $0.scenario == scenario.name })
             #expect(try reference.resolveScenario()?.name == scenario.name)
             let module = try Data(contentsOf: projectURL("Verification/FiniteGraph/fixtures/" + reference.module))
             let configuration = try Data(contentsOf: projectURL("Verification/FiniteGraph/fixtures/" + reference.configuration))
             #expect(SHA256.hex(module) == reference.moduleSHA256)
             #expect(SHA256.hex(configuration) == reference.cfgSHA256)
-            let count = scenario.configuration.MaxBeanCount
+            let count = scenario.configuration.maximumBeans
             #expect(reference.exploration.maximumStateLimit >= count * (count + 3) / 2)
         }
         #expect(modules.count == 1)

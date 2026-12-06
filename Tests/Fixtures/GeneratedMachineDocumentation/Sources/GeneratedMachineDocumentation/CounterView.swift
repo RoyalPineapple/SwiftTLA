@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftUI
 
 struct CounterView: View {
-    @State private var machine: CounterScreenModel?
+    @State private var machine: CounterScreenModel.Machine?
     @State private var diagnostic = ""
 
     var body: some View {

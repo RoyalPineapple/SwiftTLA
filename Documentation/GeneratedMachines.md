@@ -29,7 +29,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct BoundedCounter {
+enum BoundedCounter {
     enum Process: String, FiniteTLAValueDomain {
         case only
     }
@@ -148,7 +148,7 @@ import SwiftTLA
 import SwiftUI
 
 struct CounterView: View {
-    @State private var machine: CounterScreenModel?
+    @State private var machine: CounterScreenModel.Machine?
     @State private var diagnostic = ""
 
     var body: some View {
@@ -215,7 +215,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct CounterHost {
+enum CounterHost {
     enum Process: String, FiniteTLAValueDomain {
         case only
     }

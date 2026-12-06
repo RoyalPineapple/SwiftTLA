@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ClockView: View {
-    @State private var machine: ClockModel?
+    @State private var machine: ClockModel.Machine?
     @State private var diagnostic = ""
 
     var body: some View {
