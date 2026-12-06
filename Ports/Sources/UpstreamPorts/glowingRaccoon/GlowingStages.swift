@@ -6,6 +6,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum GlowingStagesModel {
+    package struct Configuration: Sendable {
+        @TLAName("DNA") package let initialDNA: Int
+        @TLAName("PRIMER") package let initialPrimer: Int
+    }
+
     package struct State {
         package var tee: FormalString = "Hot"
         package var primer: Int
@@ -24,13 +29,11 @@ package enum GlowingStagesModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "stages") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "stages") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let DNA = scope.parameter(as: Int.self, in: 5...5)
-            let PRIMER = scope.parameter(as: Int.self, in: 5...5)
             let state = State.initially(in: scope,
-                primer: .value(PRIMER),
-                dna: .value(DNA))
+                primer: .value(config.initialPrimer),
+                dna: .value(config.initialDNA))
 
             let heat = Do(Action.heat, when: state.tee == "Hot" && (state.stage == "init" || state.stage == "extended")) {
                 state.stage.set("denatured")
@@ -72,8 +75,8 @@ package enum GlowingStagesModel {
                 Set<FormalString>(["init", "ready", "annealed", "extended", "denatured"]).contains(state.stage)
             }
             let cleanInstance = Instance(of: GlowingCleanModel.Machine.self) {
-                Bind(\.DNA, to: DNA)
-                Bind(\.PRIMER, to: PRIMER)
+                Bind(\.initialDNA, to: config.initialDNA)
+                Bind(\.initialPrimer, to: config.initialPrimer)
             }
             Refinement("cleanSpec", instance: cleanInstance) {
                 Map(\.tee, projecting: state.tee)
@@ -90,23 +93,19 @@ package enum GlowingStagesModel {
 package enum GlowingStagesChecks {
     package typealias Run = GlowingStagesModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(DNA: 5, PRIMER: 5),
-                     checking: [.TypeOK, .primerDepleted, .cleanSpec],
-                     deadlock: nil)
-        }
+    package static let upstream = publishedChecks("Upstream", .init(initialDNA: 5, initialPrimer: 5))
+    package static let upstreamSmallStock = publishedChecks("UpstreamSmallStock", .init(initialDNA: 1, initialPrimer: 2))
+
+    private static func publishedChecks(_ name: String, _ stock: GlowingStagesModel.Configuration) -> Run {
+        .run(name, configuration: stock, checking: [.TypeOK, .primerDepleted, .cleanSpec], deadlock: nil)
     }
 
-    package static var aPstages: Run {
-        get throws {
-            try .run("APstages",
-                     configuration: .init(DNA: 5, PRIMER: 5),
-                     checking: [.TypeOK],
-                     deadlock: nil)
-        }
+    package static let aPstages = apChecks("APstages", .init(initialDNA: 5, initialPrimer: 5))
+    package static let aPstagesSmallStock = apChecks("APstagesSmallStock", .init(initialDNA: 1, initialPrimer: 2))
+
+    private static func apChecks(_ name: String, _ stock: GlowingStagesModel.Configuration) -> Run {
+        .run(name, configuration: stock, checking: [.TypeOK], deadlock: nil)
     }
 
-    package static var scenarios: [Run] { get throws { try [upstream, aPstages] } }
+    package static let scenarios = [upstream, upstreamSmallStock, aPstages, aPstagesSmallStock]
 }

@@ -6,6 +6,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum GlowingProductModel {
+    package struct Configuration: Sendable {
+        @TLAName("DNA") package let initialDNA: Int
+        @TLAName("PRIMER") package let initialPrimer: Int
+    }
+
     package struct State {
         package var tee: FormalString = "Hot"
         package var primer: Int
@@ -31,13 +36,11 @@ package enum GlowingProductModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "product") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "product") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let DNA = scope.parameter(as: Int.self, in: 5...5)
-            let PRIMER = scope.parameter(as: Int.self, in: 5...5)
             let state = State.initially(in: scope,
-                primer: .value(PRIMER),
-                longLongDouble: .value(DNA))
+                primer: .value(config.initialPrimer),
+                longLongDouble: .value(config.initialDNA))
 
             let templates: Expr<Int> = state.longTemplate.expr + state.shortTemplate.expr + state.tinyTemplate
             let hybrids: Expr<Int> = state.longHybrid.expr + state.shortHybrid.expr + state.tinyHybrid
@@ -109,8 +112,8 @@ package enum GlowingProductModel {
             }
             Invariant("thirdCycleProduct") { state.cycle >= 3 || state.product == 0 }
             let stagesInstance = Instance(of: GlowingStagesModel.Machine.self) {
-                Bind(\.DNA, to: DNA)
-                Bind(\.PRIMER, to: PRIMER)
+                Bind(\.initialDNA, to: config.initialDNA)
+                Bind(\.initialPrimer, to: config.initialPrimer)
             }
             Refinement("stagesSpec", instance: stagesInstance) {
                 Map(\.tee, projecting: state.tee)
@@ -129,12 +132,12 @@ package enum GlowingProductModel {
 package enum GlowingProductChecks {
     package typealias Run = GlowingProductModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(DNA: 5, PRIMER: 5),
-                     checking: [.TypeOK, .thirdCycleProduct, .primerDepleted, .stagesSpec],
-                     deadlock: nil)
-        }
+    package static let upstream = publishedChecks("Upstream", .init(initialDNA: 5, initialPrimer: 5))
+    package static let upstreamSmallStock = publishedChecks("UpstreamSmallStock", .init(initialDNA: 1, initialPrimer: 2))
+
+    private static func publishedChecks(_ name: String, _ stock: GlowingProductModel.Configuration) -> Run {
+        .run(name, configuration: stock, checking: [.TypeOK, .thirdCycleProduct, .primerDepleted, .stagesSpec], deadlock: nil)
     }
+
+    package static let scenarios = [upstream, upstreamSmallStock]
 }
