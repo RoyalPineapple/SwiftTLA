@@ -176,12 +176,15 @@ extension NativeSwiftEmitter {
                 """)
                 checks.append("""
                 if checking.contains(.\(property)) {
-                    let abstractConfiguration = \(parameters.isEmpty ? "" : "try ")\(target).Configuration(\(parameters))
-                    let failure = try graph.refinementFailure(
-                        initialMachines: \(target).initialMachines(configuration: abstractConfiguration),
-                        abstractBehavior: .\(refinement.behavior.rawValue)
-                    ) { try \(mapping)($0, configuration: abstractConfiguration) }
-                    if let failure { failures[.\(property)] = failure }
+                    func check(_ configuration: \(target).Configuration) throws -> RefinementFailure<Snapshot, Action>? {
+                        try graph.refinementFailure(
+                            initialMachines: \(target).initialMachines(configuration: configuration),
+                            abstractBehavior: .\(refinement.behavior.rawValue)
+                        ) { try \(mapping)($0, configuration: configuration) }
+                    }
+                    if let failure = try check(\(target).Configuration(\(parameters))) {
+                        failures[.\(property)] = failure
+                    }
                 }
                 """)
             }
