@@ -160,7 +160,7 @@ extension ModelExpansion {
             }
             return nil
         })
-        if inheritedNames.contains("FormalSetElement") { return ["@_TLAFiniteEnum"] }
+        if inheritedNames.contains("FormalCollectionElement") { return ["@_TLAFiniteEnum"] }
         if inheritedNames.contains("FiniteTLAValueDomain"),
            !memberNames.contains("defaultValue"),
            !memberNames.contains("finiteValues") {

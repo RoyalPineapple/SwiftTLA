@@ -6,57 +6,64 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum BackupTransactionManagerModel {
-    package enum Manager: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Manager: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case rm1, rm2, rm3
         package static var defaultValue: Self { .rm1 }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum Phase: String, CaseIterable {
+    package enum Phase: String, CaseIterable, FormalCollectionElement {
         case working, prepared, committed, aborted, failed
     }
     package enum Decision: String, CaseIterable {
         case undecided = "init"
         case commit, abort, hidden
     }
-    private enum Step: String, CaseIterable {
-        case prepareDecideOrFail = "RS"
-        case choosePrimaryDecision = "TS"
-        case recordPrimaryCommit = "TC"
-        case recordPrimaryAbort = "TA"
-        case finishAfterCommit = "F1"
-        case finishAfterAbort = "F2"
-        case recoverHiddenDecision = "BTS"
-        case recordBackupCommit = "BTC"
-        case recordBackupAbort = "BTA"
+    package struct State {
+        @TLAName("rmState") package var resourceManagerStates: FormalDictionary<Manager, Phase>
+        @TLAName("tmState") package var coordinatorDecision: Decision
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("RS") case prepareDecideOrFail(process: Manager)
+        @TLAName("TS") case choosePrimaryDecision
+        @TLAName("TC") case recordPrimaryCommit
+        @TLAName("F1") case finishAfterCommit
+        @TLAName("TA") case recordPrimaryAbort
+        @TLAName("F2") case finishAfterAbort
+        @TLAName("BTS") case recoverHiddenDecision
+        @TLAName("BTC") case recordBackupCommit
+        @TLAName("BTA") case recordBackupAbort
+        case Terminating
     }
 
     package static var spec: TLASpec {
-        #spec("BackupTransactionManager") { scope in
+        #spec(State.self, actions: Action.self, named: "BackupTransactionManager") { (scope: SpecificationScope) in
             let resourceManagers = scope.parameter(tlaName: "RM", as: Set<Manager>.self, in: Subsets(of: Manager.all.assuming(Set<Manager>.self)))
             let resourceManagersMayFail = scope.parameter(tlaName: "RMMAYFAIL", as: Bool.self)
             let transactionManagerMayFail = scope.parameter(tlaName: "TMMAYFAIL", as: Bool.self)
 
-            Algorithm("protocolSteps") { scope in
-                let resourceManagerStates = scope.sharedVar(tlaName: "rmState", initial: Dictionary<Manager, Phase>.mapping(over: resourceManagers) { _ in Phase.working })
-                let coordinatorDecision = scope.sharedVar(tlaName: "tmState", initial: Decision.undecided)
-                let anyCommitted = resourceManagers.contains { manager in resourceManagerStates[manager] == Phase.committed }
-                let canCommit = resourceManagers.allSatisfy { manager in resourceManagerStates[manager] == Phase.prepared } || anyCommitted
+            let state = State.initially(in: scope,
+                resourceManagerStates: .value(FormalDictionary<Manager, Phase>.mapping(over: resourceManagers) { _ in Phase.working }),
+                coordinatorDecision: .value(Decision.undecided))
+            Algorithm("protocolSteps") {
+                let anyCommitted = resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.committed }
+                let canCommit = resourceManagers.allSatisfy { manager in state.resourceManagerStates[manager] == Phase.prepared } || anyCommitted
                 let canAbort = resourceManagers.contains { manager in
-                    resourceManagerStates[manager] == Phase.aborted || resourceManagerStates[manager] == Phase.failed
+                    state.resourceManagerStates[manager] == Phase.aborted || state.resourceManagerStates[manager] == Phase.failed
                 } && !anyCommitted
 
                 Each(resourceManagers, fairness: .weak) { manager in
-                    While(Step.prepareDecideOrFail, resourceManagerStates[manager] == Phase.working || resourceManagerStates[manager] == Phase.prepared) {
+                    While(Action.Label.prepareDecideOrFail, state.resourceManagerStates[manager] == Phase.working || state.resourceManagerStates[manager] == Phase.prepared) {
                         Either {
-                            When(resourceManagerStates[manager] == Phase.working) { resourceManagerStates[manager].set(Phase.prepared) }
-                            When(coordinatorDecision == Decision.commit) { resourceManagerStates[manager].set(Phase.committed) }
-                            When(resourceManagerStates[manager] == Phase.working || coordinatorDecision == Decision.abort) {
-                                resourceManagerStates[manager].set(Phase.aborted)
+                            When(state.resourceManagerStates[manager] == Phase.working) { state.resourceManagerStates[manager].set(Phase.prepared) }
+                            When(state.coordinatorDecision == Decision.commit) { state.resourceManagerStates[manager].set(Phase.committed) }
+                            When(state.resourceManagerStates[manager] == Phase.working || state.coordinatorDecision == Decision.abort) {
+                                state.resourceManagerStates[manager].set(Phase.aborted)
                             }
                             When(true) {
-                                If(resourceManagersMayFail && !resourceManagers.contains { other in resourceManagerStates[other] == Phase.failed }) {
-                                    resourceManagerStates[manager].set(Phase.failed)
+                                If(resourceManagersMayFail && !resourceManagers.contains { other in state.resourceManagerStates[other] == Phase.failed }) {
+                                    state.resourceManagerStates[manager].set(Phase.failed)
                                 }
                             }
                         }
@@ -64,43 +71,43 @@ package enum BackupTransactionManagerModel {
                 }
 
                 Process(id: 0, fairness: .weak) {
-                    Do(Step.choosePrimaryDecision) {
+                    Do(Action.Label.choosePrimaryDecision) {
                         Either {
-                            When(canCommit) { Goto(Step.recordPrimaryCommit) }
-                            When(canAbort) { Goto(Step.recordPrimaryAbort) }
+                            When(canCommit) { Goto(Action.Label.recordPrimaryCommit) }
+                            When(canAbort) { Goto(Action.Label.recordPrimaryAbort) }
                         }
                     }
-                    Do(Step.recordPrimaryCommit) { coordinatorDecision.set(Decision.commit) }
-                    Do(Step.finishAfterCommit) {
-                        If(transactionManagerMayFail) { coordinatorDecision.set(Decision.hidden) }
+                    Do(Action.Label.recordPrimaryCommit) { state.coordinatorDecision.set(Decision.commit) }
+                    Do(Action.Label.finishAfterCommit) {
+                        If(transactionManagerMayFail) { state.coordinatorDecision.set(Decision.hidden) }
                         Stop()
                     }
-                    Do(Step.recordPrimaryAbort) { coordinatorDecision.set(Decision.abort) }
-                    Do(Step.finishAfterAbort) {
-                        If(transactionManagerMayFail) { coordinatorDecision.set(Decision.hidden) }
+                    Do(Action.Label.recordPrimaryAbort) { state.coordinatorDecision.set(Decision.abort) }
+                    Do(Action.Label.finishAfterAbort) {
+                        If(transactionManagerMayFail) { state.coordinatorDecision.set(Decision.hidden) }
                     }
                 }
 
                 Process(id: 10, fairness: .weak) {
-                    Do(Step.recoverHiddenDecision) {
-                        Guard(coordinatorDecision == Decision.hidden)
+                    Do(Action.Label.recoverHiddenDecision) {
+                        Guard(state.coordinatorDecision == Decision.hidden)
                         Either {
-                            When(canCommit) { Goto(Step.recordBackupCommit) }
-                            When(canAbort) { Goto(Step.recordBackupAbort) }
+                            When(canCommit) { Goto(Action.Label.recordBackupCommit) }
+                            When(canAbort) { Goto(Action.Label.recordBackupAbort) }
                         }
                     }
-                    Do(Step.recordBackupCommit) {
-                        coordinatorDecision.set(Decision.commit)
+                    Do(Action.Label.recordBackupCommit) {
+                        state.coordinatorDecision.set(Decision.commit)
                         Stop()
                     }
-                    Do(Step.recordBackupAbort) { coordinatorDecision.set(Decision.abort) }
+                    Do(Action.Label.recordBackupAbort) { state.coordinatorDecision.set(Decision.abort) }
                 }
 
                 Invariant("TypeOK") {
-                    Functions(from: resourceManagers, to: SetExpr<Phase>.literal(.working, .prepared, .committed, .aborted, .failed)).contains(resourceManagerStates)
-                    SetExpr<Decision>.literal(.undecided, .commit, .abort, .hidden).contains(coordinatorDecision)
+                    Functions(from: resourceManagers, to: SetExpr<Phase>.literal(.working, .prepared, .committed, .aborted, .failed)).contains(state.resourceManagerStates)
+                    SetExpr<Decision>.literal(.undecided, .commit, .abort, .hidden).contains(state.coordinatorDecision)
                 }
-                Invariant("Consistency") { !anyCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager] == Phase.aborted } }
+                Invariant("Consistency") { !anyCommitted || !resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.aborted } }
                 Eventually("Termination", resourceManagers.allSatisfy { manager in Finished(manager) } && Finished(0) && Finished(10))
             }
         }

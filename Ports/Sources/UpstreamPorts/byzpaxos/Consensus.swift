@@ -12,7 +12,7 @@ import SwiftTLAMacros
 /// scoped `with`.
 @TLAModel
 package enum ConsensusModel {
-    package enum Choice: String, CaseIterable, FiniteTLAValueDomain, FormalSetElement {
+    package enum Choice: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case one = "v1"
         case two = "v2"
         case three = "v3"

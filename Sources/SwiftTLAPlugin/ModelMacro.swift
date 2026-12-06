@@ -37,7 +37,7 @@ public struct FiniteEnumMacro: MemberMacro, ExtensionMacro {
             } ?? []
         })
         var members: [DeclSyntax] = []
-        if SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause).contains("FormalSetElement") {
+        if SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause).contains("FormalCollectionElement") {
             let branches = cases.enumerated().map { "case .\($0.element): return \($0.offset)" }.joined(separator: "\n")
             members += [
                 "private var _formalSetIndex: Swift.Int { switch self { \(raw: branches) } }",

@@ -1048,7 +1048,7 @@ extension ParserSession {
                  ("Quintuple", "literal"),
                  ("Record", "literal"), ("Function", "literal"), ("PartialFunction", "literal"),
                  ("ZeroBasedSequence", "literal"), ("ZeroBasedSequence", "filled"), ("Function", "mapping"),
-                 ("Dictionary", "mapping"):
+                 ("Dictionary", "mapping"), ("FormalDictionary", "mapping"):
                 return type.renderedSourceName
             default: break
             }

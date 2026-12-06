@@ -86,7 +86,7 @@ public struct WithValue<Value: TLAValueType>: TypedExpression {
 
 }
 
-extension Dictionary where Key: TLAValueType, Value: TLAValueType {
+extension FormalDictionaryValue {
     public static func mapping<Domain: FormalSetValue>(
         over domain: some TypedExpression<Domain>,
         file: StaticString = #fileID, line: UInt = #line, column: UInt = #column,
@@ -1571,15 +1571,15 @@ extension AssignmentTarget {
         Assign(self, to: expression)
     }
 
-    public subscript<Key: TLAValueType & Hashable, Element: TLAValueType>(
-        _ index: Key
-    ) -> AlgorithmLValue<Element> where Value == Dictionary<Key, Element> {
+    public subscript(
+        _ index: Value.Key
+    ) -> AlgorithmLValue<Value.Value> where Value: FormalDictionaryValue {
         self[index.expr]
     }
 
-    public subscript<Key: TLAValueType & Hashable, Element: TLAValueType>(
-        _ index: some TypedExpression<Key>
-    ) -> AlgorithmLValue<Element> where Value == Dictionary<Key, Element> {
+    public subscript(
+        _ index: some TypedExpression<Value.Key>
+    ) -> AlgorithmLValue<Value.Value> where Value: FormalDictionaryValue {
         let base = algorithmLValue
         return AlgorithmLValue(model: .function(base: base.model, key: index.stateExpr), sourceIssue: base.sourceIssue)
     }

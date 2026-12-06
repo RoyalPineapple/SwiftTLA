@@ -204,7 +204,7 @@ package enum SourceDeclarationTypes {
                 isFiniteDomain: inheritedNames.contains("FiniteTLAValueDomain") || inferredFiniteDomain || supportsOptional,
                 supportsOptional: supportsOptional
             )
-            sourceEnum.ownsSetIdentity = inheritedNames.contains("FormalSetElement")
+            sourceEnum.ownsSetIdentity = inheritedNames.contains("FormalCollectionElement")
             enums.append(sourceEnum)
         }
         return enums

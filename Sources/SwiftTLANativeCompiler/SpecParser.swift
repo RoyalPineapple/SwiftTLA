@@ -1495,13 +1495,13 @@ package final class ParserSession {
 
         if access.declName.baseName.sourceIdentifierName == "mapping",
            let literalType = typedFacadeType(access.base),
-           ["Function", "Dictionary"].contains(literalType.name),
+           ["Function", "Dictionary", "FormalDictionary"].contains(literalType.name),
            let domainType = literalType.terminalArgumentName(at: 0),
            let closure = call.trailingClosure,
            closureParameterNames(in: closure).count == 1,
            let parameter = closureParameterNames(in: closure).first {
             let domain: StateExpr
-            if literalType.name == "Dictionary" {
+            if literalType.name != "Function" {
                 guard call.arguments.map({ $0.label?.text }) == ["over"],
                       let syntax = call.arguments.first?.expression,
                       let decoded = decodeTypedFacadeValue(syntax, scope: scope)

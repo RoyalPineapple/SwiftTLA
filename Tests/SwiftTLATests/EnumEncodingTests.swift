@@ -36,6 +36,14 @@ struct EnumEncodingTests {
         #expect(members.tlaValue == .set(expected))
         #expect(FormalSet<Datum>(formalValue: members.tlaValue) == members)
         #expect(Set([members, FormalSet<Datum>(Datum.allCases.reversed())]).count == 1)
+        var mapping: FormalDictionary<Datum, Datum> = [.first: .second, .second: .text]
+        #expect(mapping.count == 2)
+        #expect(mapping[.first]?.tlaValue == .constant("d2"))
+        #expect(mapping[.second]?.tlaValue == .string("e\u{301}"))
+        let before = mapping
+        mapping[.second] = .first
+        #expect(mapping != before)
+        #expect(FormalDictionary<Datum, Datum>(formalValue: mapping.tlaValue) == mapping)
         #expect(machines.count == 3)
         #expect(try Set(machines.compactMap { try $0.formalProjection(of: $0.snapshot).value(for: token) }) == expected)
         let initial = try #require(machines.first)

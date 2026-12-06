@@ -5,6 +5,14 @@ public protocol FormalDictionaryValue: TLAValueType {
 
 extension Dictionary: FormalDictionaryValue where Key: TLAValueType, Value: TLAValueType {}
 
+extension TypedExpression where ExpressionValue: FormalSetValue, ExpressionValue.Element: FormalDictionaryValue {
+    @_disfavoredOverload
+    public func contains<Mapping: FormalDictionaryValue>(_ mapping: some TypedExpression<Mapping>) -> Expr<Bool>
+    where Mapping.Key == ExpressionValue.Element.Key, Mapping.Value == ExpressionValue.Element.Value {
+        Expr(.in(mapping.stateExpr, stateExpr))
+    }
+}
+
 extension TypedExpression where ExpressionValue: FormalDictionaryValue {
     public var keys: Expr<Set<ExpressionValue.Key>> { Expr(.domain(stateExpr)) }
 

@@ -1010,16 +1010,16 @@ extension TypedExpression where ExpressionValue: FormalSequenceValue {
 
 extension TypedExpression {
   @_disfavoredOverload
-  public subscript<Key: TLAValueType & Hashable, Value: TLAValueType>(
-    _ index: Key
-  ) -> Expr<Value> where ExpressionValue == Dictionary<Key, Value> {
+  public subscript(
+    _ index: ExpressionValue.Key
+  ) -> Expr<ExpressionValue.Value> where ExpressionValue: FormalDictionaryValue {
     self[index.expr]
   }
 
   @_disfavoredOverload
-  public subscript<Key: TLAValueType & Hashable, Value: TLAValueType>(
-    _ index: some TypedExpression<Key>
-  ) -> Expr<Value> where ExpressionValue == Dictionary<Key, Value> {
+  public subscript(
+    _ index: some TypedExpression<ExpressionValue.Key>
+  ) -> Expr<ExpressionValue.Value> where ExpressionValue: FormalDictionaryValue {
     Expr(.functionApply(stateExpr, index.stateExpr))
   }
 

@@ -255,7 +255,7 @@ package final class SourceTypeResolver {
         case "ZeroBasedSequence":
             let element = try resolveArguments(expecting: 1)[0]
             return .init(type: .dictionary(.int, element.type), view: .unsupported(source))
-        case "Function", "Dictionary", "FunctionExpr", "PartialFunction":
+        case "Function", "Dictionary", "FormalDictionary", "FunctionExpr", "PartialFunction":
             let parts = try resolveArguments(expecting: 2)
             let view: FormalValueShape = name == "Function"
                 ? .unsupported("total Function view")
