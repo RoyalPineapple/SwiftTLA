@@ -7,14 +7,7 @@ private static func _visitUpdates2(from state: Snapshot, checking context: inout
     }
     guard (try { () throws -> Bool in
         let _recordLeft: Level = (try { (value: CheckedRecordConversion.IntegerRecord) throws -> NativeRecord0 in
-                    NativeRecord0(count: (try { (value: Int) throws -> Level in
-                                switch value {
-                                case 0:
-                                    return Level.`zero`
-                                default:
-                                    throw NativeMachineEvaluationError.noMatchingCase
-                                }
-                            }(value.`count`)))
+                    NativeRecord0(count: (try CheckedRecordConversion.__PROOF_CONVERT__(value.`count`)))
                 }(state.state.record)).`count`
         let _recordRight: Level = Level.`zero`
         let _recordOrder = { (lhs: Level, rhs: Level) -> Bool in
@@ -33,3 +26,10 @@ private static func _visitUpdates2(from state: Snapshot, checking context: inout
 }
 
 private static func __PROOF_RANK__(_ value: Level) -> Int { switch value { case .`zero`: return 0 } }
+
+private static func __PROOF_CONVERT__(_ value: Int) throws -> Level {
+    switch value {
+    case 0: return Level.`zero`
+    default: throw NativeMachineEvaluationError.noMatchingCase
+    }
+}

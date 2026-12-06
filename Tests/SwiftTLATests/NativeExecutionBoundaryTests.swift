@@ -979,22 +979,28 @@ extension NativeExecutionBoundaryTests {
         let visitor = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates2"
         })
-        let referencedRanks = Set(visitor.tokens(viewMode: .sourceAccurate).map(\.text).filter { $0.hasPrefix("_nativeValueRank") })
-        try #require(referencedRanks.count == 1)
-        let rankName = try #require(referencedRanks.first)
-        let rank = try #require(members.first { $0.as(FunctionDeclSyntax.self)?.name.text == rankName })
-        let emittedSwift = visitor.description + "\n" + rank.description
+        let functions = members.compactMap { $0.as(FunctionDeclSyntax.self) }
+        func referencedHelper(_ prefix: String) throws -> FunctionDeclSyntax {
+            let names = Set(visitor.tokens(viewMode: .sourceAccurate).map(\.text).filter { $0.hasPrefix(prefix) })
+            try #require(names.count == 1)
+            return try #require(functions.first { names.contains($0.name.text) })
+        }
+        let rank = try referencedHelper("_nativeValueRank")
+        let conversion = try referencedHelper("_nativeConvert")
+        let emittedSwift = [visitor.description, rank.description, conversion.description].joined(separator: "\n")
         let swiftInput = proofInput.deletingLastPathComponent()
             .appendingPathComponent("CheckedRecordConversionSwiftVisitor.txt")
         let expectedSwift = nativeWitnessSource(try String(contentsOf: swiftInput, encoding: .utf8))
-            .replacingOccurrences(of: "__PROOF_RANK__", with: rankName)
+            .replacingOccurrences(of: "__PROOF_RANK__", with: rank.name.text)
+            .replacingOccurrences(of: "__PROOF_CONVERT__", with: conversion.name.text)
         func tokens(_ source: String) -> [String] {
             Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text)
         }
         #expect(tokens(emittedSwift) == tokens(expectedSwift))
-        let wrongCase = emittedSwift.replacingOccurrences(
-            of: "case 0: return Level.`zero`", with: "case 1: return Level.`zero`")
-        #expect(wrongCase != emittedSwift)
+        let acceptedCase = "case 0: return Level.`zero`"
+        try #require(conversion.description.components(separatedBy: acceptedCase).count == 2)
+        let wrongCase = emittedSwift.replacingOccurrences(of: acceptedCase, with: "case 1: return Level.`zero`")
+        try #require(wrongCase != emittedSwift)
         #expect(tokens(wrongCase) != tokens(expectedSwift))
     }
 }
