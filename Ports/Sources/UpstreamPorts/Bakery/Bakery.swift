@@ -24,13 +24,18 @@ package enum BakeryModel {
         case Terminating
     }
 
+    package struct Configuration {
+        @TLAName("N") package let processCount: Int
+        @TLAName("MaxNat") package let maximumNatural: Int
+    }
+
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Bakery") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Bakery") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let N = scope.parameter(as: Int.self, in: 1...2)
-            let MaxNat = scope.parameter(as: Int.self, in: 0...2)
-            let Procs: Expr<Set<Int>> = IntRange(1, through: N)
-            let Nat: Expr<Set<Int>> = IntRange(0, through: MaxNat)
+            Assume(config.maximumNatural >= 0)
+            Assume(IntRange(0, through: config.maximumNatural).contains(config.processCount))
+            let Procs: Expr<Set<Int>> = IntRange(1, through: config.processCount)
+            let Nat: Expr<Set<Int>> = IntRange(0, through: config.maximumNatural)
 
             let state = State.initially(in: scope,
                 num: .oneOf(Functions(from: Procs, to: Nat)),
@@ -179,13 +184,13 @@ package enum BakeryModel {
 package enum BakeryChecks {
     package typealias Run = BakeryModel.Machine.ValidationScenario
 
-    package static var mcBakery: Run {
-        get throws {
-            try .run("MCBakery",
-                     configuration: .init(N: 2, MaxNat: 2),
-                     checking: [.MutualExclusion, .TypeOK, .Inv],
-                     deadlock: nil,
-                     behavior: .initialAndNext)
-        }
+    package static let mcBakery = run("MCBakery", .init(processCount: 2, maximumNatural: 2))
+    package static let oneProcess = run("OneProcess", .init(processCount: 1, maximumNatural: 1))
+
+    private static func run(_ name: String, _ configuration: BakeryModel.Configuration) -> Run {
+        .run(name, configuration: configuration,
+             checking: [.MutualExclusion, .TypeOK, .Inv],
+             deadlock: nil,
+             behavior: .initialAndNext)
     }
 }
