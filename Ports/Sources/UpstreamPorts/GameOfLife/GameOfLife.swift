@@ -8,24 +8,31 @@ import SwiftTLAMacros
 @TLAModel
 package enum GameOfLifeModel {
     package typealias Position = Pair<Int, Int>
-    package enum Step: String, CaseIterable { case advanceGeneration = "Next" }
+    package struct Configuration: Sendable {
+        @TLAName("N") package let gridSize: Int
+    }
+
+    package struct State {
+        package var grid: [Position: Bool]
+    }
+
+    package enum Action: String, CaseIterable, Sendable { case advanceGeneration = "Next" }
 
     package static var spec: TLASpec {
-        #spec("GameOfLife") { scope in
-            let gridSize = scope.parameter(tlaName: "N", as: Int.self, in: Int.all)
-            Assume(gridSize >= 0)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "GameOfLife") { (scope: SpecificationScope, config: Configuration.Fields) in
+            Assume(config.gridSize >= 0)
 
-            let positions = IntRange(1, through: gridSize).flatMapping { column in
-                IntRange(1, through: gridSize).mapping { row in
+            let positions = IntRange(1, through: config.gridSize).flatMapping { column in
+                IntRange(1, through: config.gridSize).mapping { row in
                     Pair<Int, Int>.literal(column.expr, row.expr)
                 }
             }
             let grids = Functions(from: positions, to: Bool.all)
 
-            let grid: SharedVariable<[Position: Bool]> = scope.sharedVar(initiallyIn: grids)
+            let state = State.initially(in: scope, grid: .oneOf(grids))
 
-            Do(Step.advanceGeneration) {
-                grid.set(
+            Do(Action.advanceGeneration) {
+                state.grid.set(
                     Dictionary<Position, Bool>.mapping(over: positions) { cell in
                         let liveNeighborCount = positions.filter { neighbor in
                             IntRange(cell.expr.first() - 1, through: cell.expr.first() + 1)
@@ -34,14 +41,14 @@ package enum GameOfLifeModel {
                                     .contains(neighbor.expr.second())
                                 && (neighbor.expr.first() != cell.expr.first()
                                     || neighbor.expr.second() != cell.expr.second())
-                                && grid[neighbor.expr]
+                                && state.grid[neighbor.expr]
                         }.count
-                        return liveNeighborCount == 3 || (grid[cell.expr] && liveNeighborCount == 2)
+                        return liveNeighborCount == 3 || (state.grid[cell.expr] && liveNeighborCount == 2)
                     }
                 )
             }
 
-            Invariant("TypeOK") { grids.contains(grid) }
+            Invariant("TypeOK") { grids.contains(state.grid) }
         }
     }
 }

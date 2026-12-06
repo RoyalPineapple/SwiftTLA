@@ -14,43 +14,50 @@ package enum CatModel {
         package static var defaultValue: Self { .left }
     }
 
-    private enum Step: String, CaseIterable { case next = "Next" }
+    package struct State {
+        @TLAName("cat_box") package var catBox: Int
+        @TLAName("observed_box") package var observedBox: Int
+        package var direction: Direction
+    }
+
+    package enum Action: String, CaseIterable, Sendable { case next = "Next" }
 
     package static var spec: TLASpec {
-        #spec("Cat") { scope in
+        #spec(State.self, actions: Action.self, named: "Cat") { (scope: SpecificationScope) in
             Extends(.naturals)
             let Number_Of_Boxes = scope.parameter(as: Int.self, in: 4...6)
             Assume(Number_Of_Boxes >= 2)
             let Boxes = IntRange(1, through: Number_Of_Boxes)
             let Observed_Boxes = IntRange(2, through: Number_Of_Boxes - 1)
-            let cat_box = scope.sharedVar(initiallyIn: Boxes)
-            let observed_box = scope.sharedVar(initiallyIn: Observed_Boxes)
-            let direction = scope.sharedVar(initiallyIn: SetExpr<Direction>.literal(.left, .right))
+            let state = State.initially(in: scope,
+                catBox: .oneOf(Boxes),
+                observedBox: .oneOf(Observed_Boxes),
+                direction: .oneOf(SetExpr<Direction>.literal(.left, .right)))
 
-            Do(Step.next) {
+            Do(Action.next) {
                 With(Boxes) { next in
-                    Guard(next == cat_box + 1 || next == cat_box - 1)
-                    cat_box.set(next)
+                    Guard(next == state.catBox + 1 || next == state.catBox - 1)
+                    state.catBox.set(next)
                 }
-                let next_box = If(direction == Direction.right,
-                    then: observed_box + 1, else: observed_box - 1)
-                If(Observed_Boxes.contains(next_box)) {
-                    observed_box.set(next_box)
+                let nextBox = If(state.direction == Direction.right,
+                    then: state.observedBox + 1, else: state.observedBox - 1)
+                If(Observed_Boxes.contains(nextBox)) {
+                    state.observedBox.set(nextBox)
                 } else: {
-                    direction.set(If(direction == Direction.right,
+                    state.direction.set(If(state.direction == Direction.right,
                         then: Direction.left, else: Direction.right))
                 }
             }
             // Observe_Box is total and deterministic, so Next projected onto
             // cat_box has exactly the Move_Cat relation used by upstream fairness.
-            WeakFairnessNext(on: cat_box)
+            WeakFairnessNext(on: state.catBox)
 
             Invariant("TypeOK") {
-                Boxes.contains(cat_box)
-                    && Observed_Boxes.contains(observed_box)
-                    && SetExpr<Direction>.literal(.left, .right).contains(direction)
+                Boxes.contains(state.catBox)
+                    && Observed_Boxes.contains(state.observedBox)
+                    && SetExpr<Direction>.literal(.left, .right).contains(state.direction)
             }
-            Temporal("Victory", .eventually(observed_box == cat_box))
+            Temporal("Victory", .eventually(state.observedBox == state.catBox))
         }
     }
 }

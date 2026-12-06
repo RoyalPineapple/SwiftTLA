@@ -6,44 +6,51 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum FindHighestModel {
-    private enum Step: String, CaseIterable {
+    package struct Configuration: Sendable {
+        @TLAName("MaxLength") package let maxLength: Int
+        @TLAName("MaxNat") package let maxNat: Int
+    }
+
+    package struct State {
+        @TLAName("f") package var values: [Int]
+        @TLAName("h") package var highest: Int = -1
+        @TLAName("i") package var nextIndex: Int = 1
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
         case scanNextValue = "lb"
+        case Terminating
     }
 
     package static var spec: TLASpec {
-        #spec("Highest") { model in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Highest") { (model: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let maxLength = model.parameter(tlaName: "MaxLength", as: Int.self, in: Int.all)
-            let maxNat = model.parameter(tlaName: "MaxNat", as: Int.self, in: Int.all)
-            Assume(maxLength >= 0 && maxNat >= 0)
-            Algorithm("Highest") { scope in
-                let values = scope.sharedVar(tlaName: "f", initiallyIn: Sequences(
-                    of: IntRange(0, through: maxNat),
-                    lengths: IntRange(0, through: maxNat)
-                ))
-                let highest = scope.sharedVar(tlaName: "h", initial: -1)
-                let nextIndex = scope.sharedVar(tlaName: "i", initial: 1)
-
-                While(Step.scanNextValue, nextIndex <= values.count) {
-                    highest.set(If(highest >= values[nextIndex], then: highest, else: values[nextIndex]))
-                    nextIndex += 1
+            Assume(config.maxLength >= 0 && config.maxNat >= 0)
+            let state = State.initially(in: model, values: .oneOf(Sequences(
+                of: IntRange(0, through: config.maxNat),
+                lengths: IntRange(0, through: config.maxNat)
+            )))
+            Algorithm("Highest") {
+                While(Action.scanNextValue, state.nextIndex <= state.values.count) {
+                    state.highest.set(If(state.highest >= state.values[state.nextIndex], then: state.highest, else: state.values[state.nextIndex]))
+                    state.nextIndex += 1
                 }
 
-                StateConstraint(values.count <= maxLength)
+                StateConstraint(state.values.count <= config.maxLength)
                 Invariant("TypeOK") {
-                    values.count <= maxNat
-                    values.allSatisfy { value in value >= 0 && value <= maxNat }
-                    nextIndex >= 1 && nextIndex <= values.count + 1 && nextIndex <= maxNat
-                    highest >= -1 && highest <= maxNat
+                    state.values.count <= config.maxNat
+                    state.values.allSatisfy { value in value >= 0 && value <= config.maxNat }
+                    state.nextIndex >= 1 && state.nextIndex <= state.values.count + 1 && state.nextIndex <= config.maxNat
+                    state.highest >= -1 && state.highest <= config.maxNat
                 }
                 Invariant("InductiveInvariant") {
-                    values.prefix(length: nextIndex - 1).allSatisfy { value in value <= highest }
+                    state.values.prefix(length: state.nextIndex - 1).allSatisfy { value in value <= state.highest }
                 }
                 Invariant("DoneIndexValue") {
-                    (!Finished()) || nextIndex == values.count + 1
+                    (!Finished()) || state.nextIndex == state.values.count + 1
                 }
                 Invariant("Correctness") {
-                    (!Finished()) || !values.contains { value in value > highest }
+                    (!Finished()) || !state.values.contains { value in value > state.highest }
                 }
             }
         }

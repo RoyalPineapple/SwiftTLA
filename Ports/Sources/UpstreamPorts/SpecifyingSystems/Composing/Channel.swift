@@ -26,35 +26,39 @@ package enum ChannelModel {
         package let val: Datum
     }
 
-    package enum Step: String, CaseIterable {
-        case send = "Send"
-        case receive = "Rcv"
+    package struct State {
+        package var chan: Channel
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("Send") case send(d: Datum)
+        @TLAName("Rcv") case receive
     }
 
     package static var spec: TLASpec {
-        #spec("Channel") { scope in
+        #spec(State.self, actions: Action.self, named: "Channel") { (scope: SpecificationScope) in
             Extends(.naturals)
             let Data = scope.parameter(as: Set<Datum>.self, in: Set<Set<Datum>>([
                 Set<Datum>([Datum.d1, Datum.d2, Datum.d3]), Set<Datum>([Datum.ap1, Datum.ap2])
             ]))
-            let chan = scope.sharedVar(initiallyIn: Data.flatMapping { value in
+            let state = State.initially(in: scope, chan: .oneOf(Data.flatMapping { value in
                 Set<Int>([0, 1]).mapping { bit in
                     Channel.expression(ack: bit, rdy: bit, val: value)
                 }
-            })
+            }))
 
-            Do(Step.send, over: Data) { d in
-                Guard(chan.rdy == chan.ack)
-                chan.val.set(d)
-                chan.rdy.set(1 - chan.rdy)
+            Do(Action.Label.send, over: Data) { d in
+                Guard(state.chan.rdy == state.chan.ack)
+                state.chan.val.set(d)
+                state.chan.rdy.set(1 - state.chan.rdy)
             }
-            Do(Step.receive, when: chan.rdy != chan.ack) {
-                chan.ack.set(1 - chan.ack)
+            Do(Action.Label.receive, when: state.chan.rdy != state.chan.ack) {
+                state.chan.ack.set(1 - state.chan.ack)
             }
             Invariant("TypeInvariant") {
-                Data.contains(chan.val)
-                    && (0...1).contains(chan.rdy)
-                    && (0...1).contains(chan.ack)
+                Data.contains(state.chan.val)
+                    && (0...1).contains(state.chan.rdy)
+                    && (0...1).contains(state.chan.ack)
             }
         }
     }

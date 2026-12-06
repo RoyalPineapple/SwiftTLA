@@ -25,12 +25,21 @@ package enum BoundedFIFOModel {
         package let ack: Int
     }
 
-    package enum Step: String, CaseIterable {
-        case send = "SSend", enqueue = "BufRcv", dequeue = "BufSend", receive = "RRcv"
+    package struct State {
+        @TLAName("in") package var input: Channel
+        @TLAName("out") package var output: Channel
+        @TLAName("q") package var queue: [Datum] = Array<Datum>()
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("SSend") case send(message: Datum)
+        @TLAName("BufRcv") case enqueue
+        @TLAName("BufSend") case dequeue
+        @TLAName("RRcv") case receive
     }
 
     package static var spec: TLASpec {
-        #spec("MCInnerFIFO") { scope in
+        #spec(State.self, actions: Action.self, named: "MCInnerFIFO") { (scope: SpecificationScope) in
             Extends(.naturals, .sequences)
             let Message = scope.parameter(as: Set<Datum>.self, in: Set<Set<Datum>>([
                 Set<Datum>([Datum.m1, Datum.m2, Datum.m3]), Set<Datum>([Datum.ap1, Datum.ap2, Datum.ap3])
@@ -42,34 +51,32 @@ package enum BoundedFIFOModel {
                     Channel.expression(val: value, rdy: bit, ack: bit)
                 }
             }
-            let `in` = scope.sharedVar(initiallyIn: initialChannels)
-            let out = scope.sharedVar(initiallyIn: initialChannels)
-            let q = scope.sharedVar(initial: [Datum]())
+            let state = State.initially(in: scope, input: .oneOf(initialChannels), output: .oneOf(initialChannels))
 
             // Equal bits mean the channel is free. Flipping rdy offers a value, even if it equals the last one sent.
-            Do(Step.send, over: Message) { message in
-                Guard(`in`.ack == `in`.rdy)
-                `in`.val.set(message)
-                `in`.rdy.set(1 - `in`.rdy)
+            Do(Action.Label.send, over: Message) { message in
+                Guard(state.input.ack == state.input.rdy)
+                state.input.val.set(message)
+                state.input.rdy.set(1 - state.input.rdy)
             }
-            Do(Step.enqueue, when: `in`.rdy != `in`.ack) {
-                `in`.ack.set(1 - `in`.ack)
-                q.append(`in`.val)
+            Do(Action.Label.enqueue, when: state.input.rdy != state.input.ack) {
+                state.input.ack.set(1 - state.input.ack)
+                state.queue.append(state.input.val)
             }
             // The head leaves the queue here. It stays on the output channel until the receiver acknowledges it.
-            Do(Step.dequeue, when: !q.isEmpty && out.rdy == out.ack) {
-                out.val.set(q.head())
-                out.rdy.set(1 - out.rdy)
-                q.set(q.tail())
+            Do(Action.Label.dequeue, when: !state.queue.isEmpty && state.output.rdy == state.output.ack) {
+                state.output.val.set(state.queue.head())
+                state.output.rdy.set(1 - state.output.rdy)
+                state.queue.set(state.queue.tail())
             }
-            Do(Step.receive, when: out.rdy != out.ack) {
-                out.ack.set(1 - out.ack)
+            Do(Action.Label.receive, when: state.output.rdy != state.output.ack) {
+                state.output.ack.set(1 - state.output.ack)
             }
-            Constraint(!constrainQueue || q.count <= qLen)
-            let channelsAreValid = Message.contains(`in`.val) && (0...1).contains(`in`.rdy) && (0...1).contains(`in`.ack)
-                && Message.contains(out.val) && (0...1).contains(out.rdy) && (0...1).contains(out.ack)
-            Invariant("TypeInvariant") { channelsAreValid && Sequences(of: Message).contains(q) }
-            Invariant("ChannelTypeInvariants") { channelsAreValid && q.count <= qLen }
+            Constraint(!constrainQueue || state.queue.count <= qLen)
+            let channelsAreValid = Message.contains(state.input.val) && (0...1).contains(state.input.rdy) && (0...1).contains(state.input.ack)
+                && Message.contains(state.output.val) && (0...1).contains(state.output.rdy) && (0...1).contains(state.output.ack)
+            Invariant("TypeInvariant") { channelsAreValid && Sequences(of: Message).contains(state.queue) }
+            Invariant("ChannelTypeInvariants") { channelsAreValid && state.queue.count <= qLen }
         }
     }
 }

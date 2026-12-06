@@ -12,7 +12,7 @@ struct SumSequenceSourceContractTests {
                 .init(seq: input, sum: 0, n: 1), configuration: configuration)
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             for _ in 0...input.count {
-                try machine.send(.a)
+                try machine.send(.accumulate)
                 #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             }
             #expect(machine.state.seq == input)

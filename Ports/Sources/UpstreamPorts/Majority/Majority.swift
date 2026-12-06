@@ -13,47 +13,53 @@ package enum MajorityModel {
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum Step: String, CaseIterable { case next = "Next" }
+    package struct State {
+        @TLAName("seq") package var votes: [Element]
+        @TLAName("i") package var nextVote: Int = 1
+        @TLAName("cand") package var candidate: Element
+        @TLAName("cnt") package var balance: Int = 0
+    }
+
+    package enum Action: String, CaseIterable, Sendable { case next = "Next" }
 
     package static var spec: TLASpec {
-        #spec("Majority") { scope in
+        #spec(State.self, actions: Action.self, named: "Majority") { (scope: SpecificationScope) in
             Extends(.integers, .sequences, .finiteSets)
             let choices = scope.parameter(tlaName: "Value", as: Set<Element>.self,
                 in: Set<Set<Element>>([Set<Element>([Element.A, Element.B, Element.C])]))
             let bound = scope.parameter(as: Int.self, in: 0...5)
             Assume(choices.count > 0 && bound >= 0)
-            let votes = scope.sharedVar(tlaName: "seq", initiallyIn: Sequences(of: choices, lengths: IntRange(0, through: bound)))
-            let nextVote = scope.sharedVar(tlaName: "i", initial: 1)
-            let candidate = scope.sharedVar(tlaName: "cand", initiallyIn: choices)
-            let balance = scope.sharedVar(tlaName: "cnt", initial: 0)
+            let state = State.initially(in: scope,
+                votes: .oneOf(Sequences(of: choices, lengths: IntRange(0, through: bound))),
+                candidate: .oneOf(choices))
 
-            Do(Step.next, when: nextVote <= votes.count) {
-                If(balance == 0) {
-                    candidate.set(votes[nextVote])
-                    balance.set(1)
-                }.ElseIf(candidate == votes[nextVote]) { balance += 1 }
-                else: { balance.set(balance - 1) }
-                nextVote += 1
+            Do(Action.next, when: state.nextVote <= state.votes.count) {
+                If(state.balance == 0) {
+                    state.candidate.set(state.votes[state.nextVote])
+                    state.balance.set(1)
+                }.ElseIf(state.candidate == state.votes[state.nextVote]) { state.balance += 1 }
+                else: { state.balance.set(state.balance - 1) }
+                state.nextVote += 1
             }
             WeakFairnessNext()
 
             Invariant("TypeOK") {
-                votes.count <= bound && nextVote >= 1 && nextVote <= votes.count + 1 && balance >= 0
-                    && choices.contains(candidate)
-                    && votes.allSatisfy { vote in choices.contains(vote) }
+                state.votes.count <= bound && state.nextVote >= 1 && state.nextVote <= state.votes.count + 1 && state.balance >= 0
+                    && choices.contains(state.candidate)
+                    && state.votes.allSatisfy { vote in choices.contains(vote) }
             }
             Invariant("Correct") {
-                nextVote <= votes.count || choices.allSatisfy { value in
-                    2 * votes.count(where: { $0 == value }) <= votes.count || value == candidate
+                state.nextVote <= state.votes.count || choices.allSatisfy { value in
+                    2 * state.votes.count(where: { $0 == value }) <= state.votes.count || value == state.candidate
                 }
             }
-            let countedVotes = votes.prefix(length: nextVote - 1)
-            let candidateOccurrences = countedVotes.count(where: { $0 == candidate })
+            let countedVotes = state.votes.prefix(length: state.nextVote - 1)
+            let candidateOccurrences = countedVotes.count(where: { $0 == state.candidate })
             Invariant("Inv") {
-                balance <= candidateOccurrences
-                    && 2 * (candidateOccurrences - balance) <= nextVote - 1 - balance
+                state.balance <= candidateOccurrences
+                    && 2 * (candidateOccurrences - state.balance) <= state.nextVote - 1 - state.balance
                     && choices.allSatisfy { value in
-                        value == candidate || 2 * countedVotes.count(where: { $0 == value }) <= nextVote - 1 - balance
+                        value == state.candidate || 2 * countedVotes.count(where: { $0 == value }) <= state.nextVote - 1 - state.balance
                     }
             }
         }

@@ -15,67 +15,74 @@ package enum DiningPhilosophersModel {
         var clean: Bool
     }
 
-    package enum Step: String, CaseIterable {
-        case takeTurn = "Loop"
-        case think = "Think"
-        case eat = "Eat"
+    package struct Configuration: Sendable {
+        @TLAName("NP") package let tableSize: Int
+    }
+
+    package struct State {
+        package var forks: [Int: Fork]
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("Loop") case takeTurn(process: Int)
+        @TLAName("Think") case think(process: Int)
+        @TLAName("Eat") case eat(process: Int)
+        case Terminating
     }
 
     package static var spec: TLASpec {
-        #spec("DiningPhilosophers") { model in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DiningPhilosophers") { (model: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let tableSize = model.parameter(tlaName: "NP", as: Int.self, in: Int.all)
-            Assume(tableSize > 0)
-            let seats = IntRange(1, through: tableSize)
+            Assume(config.tableSize > 0)
+            let seats = IntRange(1, through: config.tableSize)
+            // Each fork starts dirty with its own seat, except fork 2 starts with seat 1.
+            let state = State.initially(in: model, forks: .value(Dictionary<Int, Fork>.mapping(over: seats) { seat in
+                Fork.expression(holder: If(seat == 2, then: 1, else: seat), clean: false)
+            }))
 
-            Algorithm("DiningPhilosophers") { scope in
-                // Each fork starts dirty with its own seat, except fork 2 starts with seat 1.
-                let forks = scope.sharedVar(initial: Dictionary<Int, Fork>.mapping(over: seats) { seat in
-                    Fork.expression(holder: If(seat == 2, then: 1, else: seat), clean: false)
-                })
-
+            Algorithm("DiningPhilosophers") {
                 Each(seats, fairness: .weak) { seat, scope in
                     let philosopher = scope.localVar(initial: PhilosopherState(hungry: true))
-                    let left = If(seat == 1, then: tableSize, else: seat - 1)
-                    let right = If(seat == tableSize, then: 1, else: seat + 1)
+                    let left = If(seat == 1, then: config.tableSize, else: seat - 1)
+                    let right = If(seat == config.tableSize, then: 1, else: seat + 1)
 
-                    Do(Step.takeTurn) {
-                        let leftFork = forks[seat]
-                        let rightFork = forks[right]
+                    Do(Action.Label.takeTurn) {
+                        let leftFork = state.forks[seat]
+                        let rightFork = state.forks[right]
                         let canEatAtStart = leftFork.holder == seat && rightFork.holder == seat
                             && leftFork.clean && rightFork.clean
 
                         // Offer at most one dirty fork per turn, with the left fork taking priority.
                         If(leftFork.holder == seat && !leftFork.clean) {
-                            forks[seat].set(Fork.expression(holder: left, clean: true))
+                            state.forks[seat].set(Fork.expression(holder: left, clean: true))
                         }.ElseIf(rightFork.holder == seat && !rightFork.clean) {
-                            forks[right].set(Fork.expression(holder: right, clean: true))
+                            state.forks[right].set(Fork.expression(holder: right, clean: true))
                         }
 
                         If(!philosopher.hungry) {
-                            Goto(Step.think)
-                        }.ElseIf(canEatAtStart) { Goto(Step.eat) } else: { Goto(Step.takeTurn) }
+                            Goto(Action.Label.think)
+                        }.ElseIf(canEatAtStart) { Goto(Action.Label.eat) } else: { Goto(Action.Label.takeTurn) }
                     }
 
-                    Do(Step.think) {
+                    Do(Action.Label.think) {
                         philosopher.hungry.set(true)
-                        Goto(Step.takeTurn)
+                        Goto(Action.Label.takeTurn)
                     }
 
-                    Do(Step.eat) {
+                    Do(Action.Label.eat) {
                         philosopher.hungry.set(false)
-                        forks[seat].clean.set(false)
-                        forks[right].clean.set(false)
-                        Goto(Step.takeTurn)
+                        state.forks[seat].clean.set(false)
+                        state.forks[right].clean.set(false)
+                        Goto(Action.Label.takeTurn)
                     }
 
                     Invariant("TypeOK") {
-                        forks.keys == seats && seats.contains(forks[seat].holder)
-                            && Bool.all.contains(forks[seat].clean) && Bool.all.contains(philosopher.hungry)
-                            && seat.isAt(anyOf: Step.takeTurn, .think, .eat)
+                        state.forks.keys == seats && seats.contains(state.forks[seat].holder)
+                            && Bool.all.contains(state.forks[seat].clean) && Bool.all.contains(philosopher.hungry)
+                            && seat.isAt(anyOf: Action.Label.takeTurn, .think, .eat)
                     }
                     Invariant("ExclusiveAccess") {
-                        seat == right || !(At(Step.eat, seat) && At(Step.eat, right))
+                        seat == right || !(At(Action.Label.eat, seat) && At(Action.Label.eat, right))
                     }
                     AlwaysEventually("NobodyStarves", !philosopher.hungry)
                 }

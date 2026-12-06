@@ -8,22 +8,26 @@ import SwiftTLAMacros
 /// The upstream proof example's unbounded sequence-summing algorithm.
 @TLAModel
 package enum SumSequenceModel {
-    private enum Step: String, CaseIterable {
-        case a
+    package struct State {
+        package var seq: [Int]
+        package var sum: Int = 0
+        package var n: Int = 1
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case accumulate = "a"
+        case Terminating
     }
 
     package static var spec: TLASpec {
-        #spec("SumSequence") { model in
+        #spec(State.self, actions: Action.self, named: "SumSequence") { (model: SpecificationScope) in
             Extends(.integers)
             let Values = model.parameter(as: Set<Int>.self, in: Subsets(of: Int.all))
-            Algorithm("SumSequence", fairness: .weak) { scope in
-                let seq = scope.sharedVar(initiallyIn: Sequences(of: Values))
-                let sum = scope.sharedVar(initial: 0)
-                let n = scope.sharedVar(initial: 1)
-
-                While(Step.a, n <= seq.count) {
-                    sum += seq[n]
-                    n += 1
+            let state = State.initially(in: model, seq: .oneOf(Sequences(of: Values)))
+            Algorithm("SumSequence", fairness: .weak) {
+                While(Action.accumulate, state.n <= state.seq.count) {
+                    state.sum += state.seq[state.n]
+                    state.n += 1
                 }
 
                 let sums = LetRec("SeqSum", over: Sequences(of: Int.all), taking: [Int].self,
@@ -32,23 +36,23 @@ package enum SumSequenceModel {
                             else: current.head() + recursion(current.tail()))
                     }, in: { recursion in
                         Pair.literal(
-                            recursion(seq.prefix(length: n - 1)),
-                            recursion(seq.expr)
+                            recursion(state.seq.prefix(length: state.n - 1)),
+                            recursion(state.seq.expr)
                         )
                     })
-                let typeOK = Sequences(of: Values).contains(seq)
-                    && Int.all.contains(sum)
-                    && n >= 1 && n <= seq.count + 1
+                let typeOK = Sequences(of: Values).contains(state.seq)
+                    && Int.all.contains(state.sum)
+                    && state.n >= 1 && state.n <= state.seq.count + 1
                 Invariant("TypeOK") {
                     typeOK
                 }
                 Invariant("Inv") {
                     typeOK
-                    sum == sums.first()
-                    !Finished() || n == seq.count + 1
+                    state.sum == sums.first()
+                    !Finished() || state.n == state.seq.count + 1
                 }
                 Invariant("PCorrect") {
-                    !Finished() || sum == sums.second()
+                    !Finished() || state.sum == sums.second()
                 }
                 Eventually("Termination", Finished())
             }
