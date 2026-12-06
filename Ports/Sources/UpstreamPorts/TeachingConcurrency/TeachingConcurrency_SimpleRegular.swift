@@ -6,6 +6,10 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TeachingSimpleRegularModel {
+    package struct Configuration: Sendable {
+        @TLAName("N") package let processCount: Int
+    }
+
     package struct State {
         @TLAName("x") package var flags: [Int: Set<Int>]
         @TLAName("y") package var observations: [Int: Int]
@@ -19,11 +23,10 @@ package enum TeachingSimpleRegularModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SimpleRegular") { (model: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SimpleRegular") { (model: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let processCount = model.parameter(tlaName: "N", as: Int.self, in: Int.all)
-            Assume(processCount > 0)
-            let processes = 0..<processCount
+            Assume(config.processCount > 0)
+            let processes = 0..<config.processCount
 
             let state = State.initially(in: model,
                 flags: .value(Dictionary<Int, Set<Int>>.mapping(over: processes) { _ in Set<Int>([0]) }),
@@ -37,7 +40,7 @@ package enum TeachingSimpleRegularModel {
                         state.flags[process].set(Set<Int>([1]))
                     }
                     Do(Action.Label.readPredecessor) {
-                        let predecessor = If(process == 0, then: processCount - 1, else: process - 1)
+                        let predecessor = If(process == 0, then: config.processCount - 1, else: process - 1)
                         With(state.flags[predecessor]) { value in
                             state.observations[process].set(value.expr)
                         }
@@ -69,11 +72,7 @@ package enum TeachingSimpleRegularModel {
 package enum TeachingSimpleRegularChecks {
     package typealias Run = TeachingSimpleRegularModel.Machine.ValidationScenario
 
-    package static var published: Run {
-        get throws { try .run("simpleRegularValidation", label: "SimpleRegular", configuration: .init(processCount: 8), checking: [.Inv, .PCorrect, .TypeOK]) }
-    }
+    package static let published = Run.run("simpleRegularValidation", label: "SimpleRegular", configuration: .init(processCount: 8), checking: [.Inv, .PCorrect, .TypeOK])
 
-    package static var fourProcesses: Run {
-        get throws { try .run("FourProcesses", configuration: .init(processCount: 4), checking: [.Inv, .PCorrect, .TypeOK]) }
-    }
+    package static let fourProcesses = Run.run("FourProcesses", configuration: .init(processCount: 4), checking: [.Inv, .PCorrect, .TypeOK])
 }

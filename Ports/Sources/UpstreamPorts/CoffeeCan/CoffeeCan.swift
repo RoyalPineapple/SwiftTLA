@@ -11,6 +11,10 @@ package enum CoffeeCanModel {
         package let black: Int
         package let white: Int
     }
+    package struct Configuration: Sendable {
+        @TLAName("MaxBeanCount") package let maximumBeans: Int
+    }
+
     package struct State { package var can: Can }
 
     package enum Action: String, CaseIterable, Sendable {
@@ -21,17 +25,16 @@ package enum CoffeeCanModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "CoffeeCan") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "CoffeeCan") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let maximumBeans = scope.parameter(tlaName: "MaxBeanCount", as: Int.self, in: Int.all)
-            Assume(maximumBeans >= 1)
-            let cans = IntRange(0, through: maximumBeans).flatMapping { black in
-                IntRange(0, through: maximumBeans).mapping { white in
+            Assume(config.maximumBeans >= 1)
+            let cans = IntRange(0, through: config.maximumBeans).flatMapping { black in
+                IntRange(0, through: config.maximumBeans).mapping { white in
                     Can.expression(black: black, white: white)
                 }
             }
             let validCans = cans.filter { value in
-                IntRange(1, through: maximumBeans).contains(value.black + value.white)
+                IntRange(1, through: config.maximumBeans).contains(value.black + value.white)
             }
             let state = State.initially(in: scope, can: .oneOf(validCans))
             let beanCount = state.can.black + state.can.white
@@ -50,8 +53,8 @@ package enum CoffeeCanModel {
             WeakFairnessNext()
 
             Invariant("TypeInvariant") {
-                state.can.black >= 0 && state.can.black <= maximumBeans
-                    && state.can.white >= 0 && state.can.white <= maximumBeans
+                state.can.black >= 0 && state.can.black <= config.maximumBeans
+                    && state.can.white >= 0 && state.can.white <= config.maximumBeans
             }
             Temporal("MonotonicDecrease", .alwaysStep(on: state.can) { before, after in
                 after.black + after.white < before.black + before.white
@@ -70,20 +73,14 @@ package enum CoffeeCanModel {
 package enum CoffeeCanChecks {
     package typealias Run = CoffeeCanModel.Machine.ValidationScenario
 
-    package static func fair(maximumBeans: Int) throws -> Run {
-        try .run("CoffeeCan\(maximumBeans)Beans", configuration: .init(maximumBeans: maximumBeans),
+    package static func fair(maximumBeans: Int) -> Run {
+        .run("CoffeeCan\(maximumBeans)Beans", configuration: .init(maximumBeans: maximumBeans),
                  checking: [.TypeInvariant, .MonotonicDecrease, .EventuallyTerminates, .LoopInvariant, .TerminationHypothesis])
     }
 
-    package static var twoBeans: Run {
-        get throws { try .run("TwoBeans", configuration: .init(maximumBeans: 2), checking: [.TypeInvariant]) }
-    }
+    package static let twoBeans = Run.run("TwoBeans", configuration: .init(maximumBeans: 2), checking: [.TypeInvariant])
 
-    package static var ap: Run {
-        get throws { try .run("APCoffeeCan", configuration: .init(maximumBeans: 5), checking: [.TypeInvariant]) }
-    }
+    package static let ap = Run.run("APCoffeeCan", configuration: .init(maximumBeans: 5), checking: [.TypeInvariant])
 
-    package static var scenarios: [Run] {
-        get throws { try [fair(maximumBeans: 100), fair(maximumBeans: 1000), fair(maximumBeans: 3000), twoBeans, ap] }
-    }
+    package static let scenarios = [fair(maximumBeans: 100), fair(maximumBeans: 1000), fair(maximumBeans: 3000), twoBeans, ap]
 }

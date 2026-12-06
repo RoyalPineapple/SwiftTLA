@@ -9,7 +9,7 @@ import Testing
 struct CoffeeCanCorpusStateGraphTests {
     @Test("CoffeeCan preserves its typed record, every action edge, and all temporal claims")
     func completeDiagnosticGraph() throws {
-        let configuration = try CoffeeCanModel.Machine.Configuration(maximumBeans: 5)
+        let configuration = CoffeeCanModel.Configuration(maximumBeans: 5)
         let initial = try CoffeeCanModel.Machine.initialMachines(configuration: configuration)
         #expect(initial.count == 20)
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 100)
@@ -40,7 +40,7 @@ struct CoffeeCanCorpusStateGraphTests {
                 }
             }
         }
-        let ap = try CoffeeCanChecks.ap
+        let ap = CoffeeCanChecks.ap
         let run = try NativeScenarioRun(ap, maximumStates: 100)
         try run.validateExpectations()
         #expect(run.native.checks.properties == ["TypeInvariant": .satisfied])
@@ -49,7 +49,7 @@ struct CoffeeCanCorpusStateGraphTests {
 
     @Test("CoffeeCan retains every published configuration and independent source pin")
     func allPublishedConfigurations() throws {
-        let scenarios = try CoffeeCanChecks.scenarios
+        let scenarios = CoffeeCanChecks.scenarios
         #expect(scenarios.map(\.name) == ["CoffeeCan100Beans", "CoffeeCan1000Beans", "CoffeeCan3000Beans", "TwoBeans", "APCoffeeCan"])
         #expect(scenarios.map { $0.configuration.maximumBeans } == [100, 1000, 3000, 2, 5])
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,

@@ -106,6 +106,11 @@ public macro _TLAConfiguration(_ owner: Any.Type) = #externalMacro(module: "Swif
 public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, C: _AuthoredConfiguration>(_ state: S.Type, actions: A.Type, configuration: C.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, C.Fields) -> [SpecComponent]) -> TLASpec =
     #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void
 
+/// Initializes state after the configuration's parameter domains are in scope.
+@freestanding(expression)
+public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, C: _AuthoredConfiguration>(_ state: S.Type, actions: A.Type, configuration: C.Type, named name: StaticString? = nil, @SpecBuilder scoped body: (SpecificationScope, C.Fields) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro")
+
 @freestanding(expression)
 public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, C: _AuthoredConfiguration, E>(_ state: S.Type, actions: A.Type, configuration: C.Type, effects: E.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, C.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
     #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void, S.Effects.Declaration == E, S.Effects: TransitionEffects

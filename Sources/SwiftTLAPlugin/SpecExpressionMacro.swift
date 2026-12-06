@@ -100,7 +100,12 @@ public struct SpecExpressionMacro: ExpressionMacro {
         }
         if let header {
             if try header.scopedFields(in: closure) != nil {
-                guard header.effects == nil, params.count == 1 else { throw ModelMacroError.nonLiteralSpecification }
+                guard header.effects == nil else { throw ModelMacroError.nonLiteralSpecification }
+                if let config = header.configuration {
+                    guard params.count == 2 else { throw ModelMacroError.nonLiteralSpecification }
+                    return ".init(\(name), scoped: { let \(raw: params[0]) = $0; let \(raw: params[1]) = \(raw: config)._parameters.register(in: $0); \(rewritten.statements) })"
+                }
+                guard params.count == 1 else { throw ModelMacroError.nonLiteralSpecification }
                 return ".init(\(name), scoped: \(rewritten))"
             }
             guard let receiver = params.first, params.count == (header.effects == nil ? 1 : 2) || hasSeparateScope else {

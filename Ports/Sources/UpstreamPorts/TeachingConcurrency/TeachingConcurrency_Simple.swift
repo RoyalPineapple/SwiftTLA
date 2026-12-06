@@ -6,6 +6,10 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TeachingSimpleModel {
+    package struct Configuration: Sendable {
+        @TLAName("N") package let processCount: Int
+    }
+
     package struct State {
         @TLAName("x") package var flags: [Int: Int]
         @TLAName("y") package var observations: [Int: Int]
@@ -18,11 +22,10 @@ package enum TeachingSimpleModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Simple") { (model: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Simple") { (model: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let processCount = model.parameter(tlaName: "N", as: Int.self, in: Int.all)
-            Assume(processCount > 0)
-            let processes = 0..<processCount
+            Assume(config.processCount > 0)
+            let processes = 0..<config.processCount
 
             let zeros = Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }
             let state = State.initially(in: model, flags: .value(zeros), observations: .value(zeros))
@@ -33,7 +36,7 @@ package enum TeachingSimpleModel {
                         state.flags[process].set(1)
                     }
                     Do(Action.Label.readPredecessor) {
-                        let predecessor = If(process == 0, then: processCount - 1, else: process - 1)
+                        let predecessor = If(process == 0, then: config.processCount - 1, else: process - 1)
                         state.observations[process].set(state.flags[predecessor])
                     }
                 }
@@ -62,11 +65,7 @@ package enum TeachingSimpleModel {
 package enum TeachingSimpleChecks {
     package typealias Run = TeachingSimpleModel.Machine.ValidationScenario
 
-    package static var published: Run {
-        get throws { try .run("simpleValidation", label: "Simple", configuration: .init(processCount: 5), checking: [.Inv, .PCorrect, .TypeOK]) }
-    }
+    package static let published = Run.run("simpleValidation", label: "Simple", configuration: .init(processCount: 5), checking: [.Inv, .PCorrect, .TypeOK])
 
-    package static var threeProcesses: Run {
-        get throws { try .run("ThreeProcesses", configuration: .init(processCount: 3), checking: [.Inv, .PCorrect, .TypeOK]) }
-    }
+    package static let threeProcesses = Run.run("ThreeProcesses", configuration: .init(processCount: 3), checking: [.Inv, .PCorrect, .TypeOK])
 }

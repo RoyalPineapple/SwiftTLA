@@ -21,6 +21,12 @@ extension ParserSession {
             throw SourceParseDiagnostic(message: "Name the state argument and, when declared, the effects argument.", source: closure)
         }
         let scoped = try header.scopedFields(in: closure)
+        if header.configuration != nil {
+            guard parameters.count >= 2 else {
+                throw SourceParseDiagnostic(message: "Name the configuration argument.", source: closure)
+            }
+            configurationReceiver = parameters[1]
+        }
         var arguments = scoped?.arguments ?? []
         if let domains = header.domains {
             guard let call = domains.as(FunctionCallExprSyntax.self),
@@ -88,6 +94,9 @@ extension ParserSession {
         let declarationScope = authoredScopeReceiver ?? receivers.first
         if let authoredStateReceiver, authoredStateReceiver != declarationScope {
             sourceScope = sourceScope.extendingCheckingScope(authoredStateReceiver)
+        }
+        if let configurationReceiver, configurationReceiver != declarationScope {
+            sourceScope = sourceScope.extendingCheckingScope(configurationReceiver)
         }
         if let declarationScope { sourceScope = sourceScope.extendingCheckingScope(declarationScope) }
         for field in configurationFields {

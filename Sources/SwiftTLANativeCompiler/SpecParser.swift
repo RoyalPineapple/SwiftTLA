@@ -324,13 +324,14 @@ package final class ParserSession {
     }
 
     /// Source bindings visible to the source expression currently being parsed.
+    var configurationReceiver: String?
     var configurationFields: [AuthoredStateField] = []
     var configurationParameters: [String: (reference: ParameterReference, type: CompiledValueType)] = [:]
 
     private func configurationParameter(_ expression: ExprSyntax, in scope: TypedFacadeScope) -> (reference: ParameterReference, type: CompiledValueType)? {
         guard let member = expression.as(MemberAccessExprSyntax.self),
               let receiver = member.base?.as(DeclReferenceExprSyntax.self),
-              receiver.baseName.text == authoredScopeReceiver, scope.isCheckingScope(receiver) else { return nil }
+              receiver.baseName.text == configurationReceiver, scope.isCheckingScope(receiver) else { return nil }
         return configurationParameters[member.declName.baseName.sourceIdentifierName]
     }
 
