@@ -49,7 +49,7 @@ fairness. Use familiar Swift spelling where the correspondence stays clear.
 
 | Upstream form | SwiftTLA form |
 |---|---|
-| `variables` | `scope.sharedVar` declarations inside scoped `Algorithm` |
+| shared `variables` | Fields of the model’s `State` struct |
 | `process (p \in S)` | `Each(S) { p in ... }` |
 | labeled atomic code | `Do(Label.foo) { ... }` |
 | `await P` | `Guard(P)` |
@@ -77,7 +77,7 @@ For each port:
 
 1. Read the pinned family inventory in `Verification/UpstreamExamples/inventory.json`.
 2. Preserve every applicable upstream module, variant, configuration, property, and expected outcome.
-3. Declare typed validation scenarios with the model.
+3. Declare typed validation scenarios in the model’s peer checks namespace.
 4. Derive implementation registration from those scenarios, not from duplicate scenario bindings.
 5. Run focused local diagnostics only through `scripts/local-validation.sh`, as specified by the repository safety rules.
 6. Compare complete native initial states and labeled graphs against independently pinned upstream inputs through hosted TLC.

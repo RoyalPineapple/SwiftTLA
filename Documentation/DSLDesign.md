@@ -516,60 +516,40 @@ that step executes the assertion.
 
 ### Name a property in Swift and in the model
 
-Declare a claim where you can write its whole predicate. Give it a Swift
-binding when another declaration needs to refer to it. Put the choice of
-checks on the `Validation` that runs them.
+Declare a claim where its state, action and process references are in scope.
+Its name becomes a typed selection on the generated machine. Put named runs
+in a peer checks namespace so callers can pass the same selection to native
+checking and formal export.
 
 | Spelling inside `#spec` | Effect |
 | --- | --- |
-| `Invariant("TypeOK") { count >= 0 }` | Registers `TypeOK` here. |
-| `let validTime = Invariant { … }` | Registers one invariant named `validTime` here. |
-| `let solution = Reachable("Solution") { … }` | Registers `Solution`. Use `solution` in Swift. |
-| `let progress = LeadsTo("Progress", waiting, served)` | Registers the temporal claim `Progress`. |
-| A later standalone `validTime` in the same builder | Places the bound declaration at that position, once. Use this when preserving an existing declaration order. |
-| `Validation("clockSafety") {}.checking(only: [validTime])` | Selects that invariant for this run. The empty closure supplies no parameter bindings. |
-
-For an action label, use a Swift enum raw value such as `case produce = "ProducerStep"`
-and write `Do(Step.produce)`. The exported transition still carries `ProducerStep`.
+| `Invariant("TypeOK") { count >= 0 }` | Registers the formal name `TypeOK`. |
+| `let validTime = Invariant { … }` | Uses the Swift binding as its formal name. |
+| `Reachable("Solution") { … }` | Makes `.Solution` available for selection. |
+| `LeadsTo("Progress", waiting, served)` | Makes `.Progress` available for temporal checking. |
 
 ### Declaring and selecting an invariant
 
-Supply the predicate where its variables are in scope. Use a string when the invariant needs a published name, such as `Invariant("TypeOK") { count >= 0 }`. Bind the completed declaration when a validation selects it.
+In the [clock](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift),
+the predicate reads the three clock fields inside `#spec`. Its peer selects the
+property without repeating the predicate:
 
 ```swift
-Algorithm("worker") { scope in
-    let value = scope.sharedVar(initial: 0)
-    Do(Step.wait) { Goto(Step.wait) }
-
-    let safe = Invariant { value == 0 }
-    Validation("safety") {}.checking(only: [safe])
+public enum ClockChecks {
+    public static let clockSafety = ClockModel.Machine.ValidationScenario.run(
+        "clockSafety", checking: [.validTime]
+    )
 }
 ```
 
-The predicate describes every reached state. Its Swift scope determines which
-names it can use. A validation inside `Each` still configures the whole model.
-
-In [Dijkstra mutex](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift),
-`MutualExclusion` is a complete invariant bound inside `Algorithm`.
-Inside `Each(Proc, fairness: .weak)`, `DeadlockFreedom` can use the current
-process. Both names are in scope for the following validations:
-
-```swift
-Validation("Safety4Processors") {
-    Bind(Proc, to: Set<Process>([.one, .two, .three, .four]))
-}.checking(only: [MutualExclusion])
-Validation("Liveness3Processors") {
-    Bind(Proc, to: Set<Process>([.one, .two, .three]))
-}.usingFairness(NonCriticalMayStutter).checking(only: [MutualExclusion, DeadlockFreedom])
-```
-
-The standalone `MutualExclusion` after `Each` preserves the model's explicit
-registration position. The validations can refer to the completed declaration
-earlier. If a predicate needs inner state, declare it in that scope and place
-its validation where the binding is visible. A bare `Invariant()` has no
-predicate and is rejected. The weak fairness on `Each` describes the process;
-only the three-process run selects the profile allowing the noncritical step
-to stutter.
+[Dijkstra mutex](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift)
+declares `MutualExclusion` over all processes inside `Algorithm`. It declares
+`DeadlockFreedom` inside `Each`, where the predicate can refer to the current
+process. Both are available to the [peer checks](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutexChecks.swift).
+The four-process safety run selects mutual exclusion and checks for deadlock.
+The three-process liveness run also selects the temporal property
+`DeadlockFreedom` and applies `NonCriticalMayStutter`. The two runs bind their
+own process populations.
 
 ### Property display labels
 
