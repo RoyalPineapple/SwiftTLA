@@ -16,7 +16,8 @@ expect_failure() {
     grep -F "$expected" "$TMP/stderr" >/dev/null
 }
 
-mkdir -p "$TMP/project/Verification/FiniteGraph/fixtures/local" "$TMP/tool-root"
+mkdir -p "$TMP/project/Ports/Verification/FiniteGraph/fixtures/local" "$TMP/project/Verification" "$TMP/tool-root"
+ln -s ../Ports/Verification/FiniteGraph "$TMP/project/Verification/FiniteGraph"
 printf '%s\n' '---- MODULE LocalFixture ----' '====' >"$TMP/project/Verification/FiniteGraph/fixtures/local/LocalFixture.tla"
 printf '%s\n' 'SPECIFICATION Spec' >"$TMP/project/Verification/FiniteGraph/fixtures/local/LocalFixture.cfg"
 printf '%s\n' '---- MODULE LocalImport ----' '====' >"$TMP/project/Verification/FiniteGraph/fixtures/local/LocalImport.tla"

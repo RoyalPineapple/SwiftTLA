@@ -44,7 +44,7 @@ import shutil
 import sys
 
 cases_path, project_root, input_root = map(os.path.realpath, sys.argv[1:])
-fixtures_root = os.path.join(project_root, "Verification", "FiniteGraph", "fixtures")
+fixtures_root = os.path.realpath(os.path.join(project_root, "Verification", "FiniteGraph", "fixtures"))
 
 with open(cases_path, encoding="utf-8") as source:
     manifest = json.load(source)
