@@ -210,7 +210,7 @@ try _actionPart2(updates, { candidate in try _actionPart1(candidate, emit) })
 try _actionPart4(updates, { candidate in try _actionPart3(candidate, emit) })
 }
     func _actionPart4(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-try _actionPart6(updates, { candidate in try _actionPart5(candidate, emit) })
+try _actionPart6(updates, { candidate in try _actionPart1(candidate, emit) })
 }
     func _actionPart6(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 do {
@@ -220,13 +220,7 @@ do {
     failures.append(failure)
 }
 }
-    func _actionPart5(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
-do {
-        if let merged = updates.merging(_Updates(_value_pc_0: state._value_pc_0)) { try emit(merged) }
-    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-    failures.append(failure)
-}
-}
+
     func _actionPart3(_ updates: _Updates, _ emit: (_Updates) throws -> Void) throws {
 try _actionPart8(updates, { candidate in try _actionPart7(candidate, emit) })
 }
