@@ -78,20 +78,20 @@ struct LoopInvarianceCorpusCheckingTests {
         #expect(initial.count == 120)
         #expect(initial.allSatisfy { machine in
             let state = machine.state
-            return (1...4).contains(state.seq.count) && state.seq == state.seq0
-                && state.U == Set([Set(1...state.seq.count)])
-                && state.seq.allSatisfy { (1...3).contains($0) }
+            return (1...4).contains(state.sequence.count) && state.sequence == state.originalSequence
+                && state.pendingRanges == Set([Set(1...state.sequence.count)])
+                && state.sequence.allSatisfy { (1...3).contains($0) }
         })
-        let machine = try #require(initial.first { $0.state.seq == [2, 1, 2] })
+        let machine = try #require(initial.first { $0.state.sequence == [2, 1, 2] })
         let successors = try machine.successors()
         #expect(successors.count == 3)
-        #expect(successors.allSatisfy { $0.machine.state.seq0 == [2, 1, 2] })
+        #expect(successors.allSatisfy { $0.machine.state.originalSequence == [2, 1, 2] })
         for (sequence, intervals) in [
             ([1, 2, 2], Set([Set([1]), Set([2, 3])])),
             ([1, 2, 2], Set([Set([1, 2]), Set([3])])),
             ([2, 1, 2], Set([Set([1, 2]), Set([3])]))
         ] {
-            #expect(successors.contains { $0.machine.state.seq == sequence && $0.machine.state.U == intervals })
+            #expect(successors.contains { $0.machine.state.sequence == sequence && $0.machine.state.pendingRanges == intervals })
         }
         let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == Set(["PCorrect", "TypeOK", "Inv", "Termination"]))

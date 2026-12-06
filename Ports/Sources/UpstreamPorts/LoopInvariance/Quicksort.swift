@@ -6,44 +6,52 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum QuicksortModel {
-    private enum Step: String, CaseIterable { case a }
+    package struct State {
+        @TLAName("seq") package var sequence: [Int]
+        @TLAName("seq0") package var originalSequence: [Int]
+        @TLAName("U") package var pendingRanges: Set<Set<Int>>
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case partitionOrRemoveSingleton = "a"
+        case Terminating
+    }
 
     package static var spec: TLASpec {
-        #spec("Quicksort") { model in
+        #spec(State.self, actions: Action.self, named: "Quicksort") { (model: SpecificationScope) in
             Extends(.integers)
             let values = model.parameter(tlaName: "Values", as: Set<Int>.self,
                 in: Subsets(of: Int.all))
             let maximumSequenceLength = model.parameter(tlaName: "MaxSeqLen", as: Int.self, in: Int.all)
             Assume(maximumSequenceLength >= 0)
-            Algorithm("Quicksort", fairness: .weak) { scope in
-                let seq = scope.sharedVar(initiallyIn: Sequences(
-                    of: values, lengths: IntRange(1, through: maximumSequenceLength)))
-                let seq0 = scope.sharedVar(initial: seq)
-                let U = scope.sharedVar(initial:
-                    Set<Set<Int>>([]).inserting(IntRange(1, through: seq.count)))
-
-                While(Step.a, !U.isEmpty) {
-                    With(U) { I in
+            let state = State.initially(in: model,
+                sequence: .oneOf(Sequences(
+                    of: values, lengths: IntRange(1, through: maximumSequenceLength))),
+                originalSequence: .value(State.initial(\.sequence)),
+                pendingRanges: .value(Set<Set<Int>>([]).inserting(IntRange(1, through: State.initial(\.sequence).count))))
+            Algorithm("Quicksort", fairness: .weak) {
+                While(Action.partitionOrRemoveSingleton, !state.pendingRanges.isEmpty) {
+                    With(state.pendingRanges) { I in
                         If(I.count == 1) {
-                            U.remove(I)
+                            state.pendingRanges.remove(I)
                         } else: {
                             Let(Select(from: I) { x in I.allSatisfy { y in x <= y } }) { minimum in
                                 Let(Select(from: I) { x in I.allSatisfy { y in x >= y } }) { maximum in
                                     With(IntRange(minimum, through: maximum - 1)) { p in
                                         With(Sequences(of: values,
-                                            lengths: IntRange(seq.count, through: seq.count)).filter { t in
+                                            lengths: IntRange(state.sequence.count, through: state.sequence.count)).filter { t in
                                             values.allSatisfy { value in
-                                                IntRange(1, through: seq.count).filter { i in
+                                                IntRange(1, through: state.sequence.count).filter { i in
                                                     t.expr[i] == value
-                                                }.count == IntRange(1, through: seq.count).filter { i in
-                                                    seq[i] == value
+                                                }.count == IntRange(1, through: state.sequence.count).filter { i in
+                                                    state.sequence[i] == value
                                                 }.count
                                             }
-                                            && IntRange(1, through: seq.count).subtracting(I).allSatisfy { i in
-                                                t.expr[i] == seq[i]
+                                            && IntRange(1, through: state.sequence.count).subtracting(I).allSatisfy { i in
+                                                t.expr[i] == state.sequence[i]
                                             }
                                             && I.allSatisfy { i in
-                                                I.contains { j in t.expr[i] == seq[j] }
+                                                I.contains { j in t.expr[i] == state.sequence[j] }
                                             }
                                             && I.allSatisfy { i in
                                                 I.allSatisfy { j in
@@ -51,8 +59,8 @@ package enum QuicksortModel {
                                                 }
                                             }
                                         }) { newseq in
-                                            seq.set(newseq)
-                                            U.set(U.removing(I)
+                                            state.sequence.set(newseq)
+                                            state.pendingRanges.set(state.pendingRanges.removing(I)
                                                 .inserting(IntRange(minimum, through: p))
                                                 .inserting(IntRange(p + 1, through: maximum)))
                                         }
@@ -63,40 +71,40 @@ package enum QuicksortModel {
                     }
                 }
 
-                let typeOK = seq.count >= 1 && seq.count <= maximumSequenceLength
-                    && seq0.count >= 1 && seq0.count <= maximumSequenceLength
-                    && IntRange(1, through: seq.count).allSatisfy { i in values.contains(seq[i]) }
-                    && IntRange(1, through: seq0.count).allSatisfy { i in values.contains(seq0[i]) }
-                    && U.allSatisfy { I in
-                        !I.isEmpty && I.isSubset(of: IntRange(1, through: seq0.count))
+                let typeOK = state.sequence.count >= 1 && state.sequence.count <= maximumSequenceLength
+                    && state.originalSequence.count >= 1 && state.originalSequence.count <= maximumSequenceLength
+                    && IntRange(1, through: state.sequence.count).allSatisfy { i in values.contains(state.sequence[i]) }
+                    && IntRange(1, through: state.originalSequence.count).allSatisfy { i in values.contains(state.originalSequence[i]) }
+                    && state.pendingRanges.allSatisfy { I in
+                        !I.isEmpty && I.isSubset(of: IntRange(1, through: state.originalSequence.count))
                     }
-                let permutation = seq.count == seq0.count && IntRange(1, through: seq0.count).allSatisfy { original in
-                    IntRange(1, through: seq.count).filter { i in seq[i] == seq0[original] }.count
-                        == IntRange(1, through: seq0.count).filter { i in seq0[i] == seq0[original] }.count
+                let permutation = state.sequence.count == state.originalSequence.count && IntRange(1, through: state.originalSequence.count).allSatisfy { original in
+                    IntRange(1, through: state.sequence.count).filter { i in state.sequence[i] == state.originalSequence[original] }.count
+                        == IntRange(1, through: state.originalSequence.count).filter { i in state.originalSequence[i] == state.originalSequence[original] }.count
                 }
-                let UV = U.union(IntRange(1, through: seq.count)
-                    .subtracting(U.flatMapping { I in I.expr })
+                let UV = state.pendingRanges.union(IntRange(1, through: state.sequence.count)
+                    .subtracting(state.pendingRanges.flatMapping { I in I.expr })
                     .mapping { i in Set<Int>([]).inserting(i) })
                 Invariant("TypeOK") { typeOK }
                 Invariant("PCorrect") {
-                    !Finished() || (permutation && IntRange(1, through: seq.count).allSatisfy { p in
-                        IntRange(p + 1, through: seq.count).allSatisfy { q in seq[p] <= seq[q] }
+                    !Finished() || (permutation && IntRange(1, through: state.sequence.count).allSatisfy { p in
+                        IntRange(p + 1, through: state.sequence.count).allSatisfy { q in state.sequence[p] <= state.sequence[q] }
                     })
                 }
                 Invariant("Inv") {
                     typeOK
-                    !Finished() || U.isEmpty
+                    !Finished() || state.pendingRanges.isEmpty
                     permutation
-                    UV.flatMapping { I in I.expr } == IntRange(1, through: seq0.count)
+                    UV.flatMapping { I in I.expr } == IntRange(1, through: state.originalSequence.count)
                     UV.allSatisfy { I in
-                        IntRange(1, through: seq0.count).contains { minimum in
-                            IntRange(1, through: seq0.count).contains { maximum in
+                        IntRange(1, through: state.originalSequence.count).contains { minimum in
+                            IntRange(1, through: state.originalSequence.count).contains { maximum in
                                 I == IntRange(minimum, through: maximum)
                             }
                         }
                         && UV.allSatisfy { J in
                             I == J || (I.intersection(J).isEmpty && I.allSatisfy { i in
-                                J.allSatisfy { j in i >= j || seq[i] <= seq[j] }
+                                J.allSatisfy { j in i >= j || state.sequence[i] <= state.sequence[j] }
                             })
                         }
                     }
