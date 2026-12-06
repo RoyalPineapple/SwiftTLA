@@ -41,21 +41,25 @@ public enum ClockModel {
                 }
             }
 
-            let validTime = Invariant {
+            Invariant("validTime") {
                 (0...23).contains(state.hour)
                 (0...59).contains(state.minute)
                 (0...59).contains(state.second)
             }
-
-            let midnightRollover = Expect(
-                sending: .tick,
-                from: .init(hour: 23, minute: 59, second: 59),
-                toProduce: .init(hour: 0, minute: 0, second: 0)
-            )
-            Validation("clockCorrectness") {}.checking(only: [validTime, midnightRollover])
-
-            Validation("clockSafety") {}
-                .checking(only: [validTime])
         }
     }
+}
+
+public enum ClockChecks {
+    public static let clockSafety = ClockModel.Machine.ValidationScenario.run(
+        "clockSafety", checking: [.validTime]
+    )
+    public static let midnightRollover = ClockModel.Machine.Expect(
+        "midnightRollover", sending: .tick,
+        from: .init(hour: 23, minute: 59, second: 59),
+        toProduce: .init(hour: 0, minute: 0, second: 0)
+    )
+    public static let clockCorrectness = ClockModel.Machine.ValidationScenario.run(
+        "clockCorrectness", checking: [.validTime], expectations: [midnightRollover]
+    )
 }

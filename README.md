@@ -93,23 +93,27 @@ public enum ClockModel {
                 }
             }
 
-            let validTime = Invariant {
+            Invariant("validTime") {
                 (0...23).contains(state.hour)
                 (0...59).contains(state.minute)
                 (0...59).contains(state.second)
             }
-
-            let midnightRollover = Expect(
-                sending: .tick,
-                from: .init(hour: 23, minute: 59, second: 59),
-                toProduce: .init(hour: 0, minute: 0, second: 0)
-            )
-            Validation("clockCorrectness") {}.checking(only: [validTime, midnightRollover])
-
-            Validation("clockSafety") {}
-                .checking(only: [validTime])
         }
     }
+}
+
+public enum ClockChecks {
+    public static let clockSafety = ClockModel.Machine.ValidationScenario.run(
+        "clockSafety", checking: [.validTime]
+    )
+    public static let midnightRollover = ClockModel.Machine.Expect(
+        "midnightRollover", sending: .tick,
+        from: .init(hour: 23, minute: 59, second: 59),
+        toProduce: .init(hour: 0, minute: 0, second: 0)
+    )
+    public static let clockCorrectness = ClockModel.Machine.ValidationScenario.run(
+        "clockCorrectness", checking: [.validTime], expectations: [midnightRollover]
+    )
 }
 ```
 
@@ -117,7 +121,7 @@ public enum ClockModel {
 
 For a machine that requests work from the app, add one `effects:` argument, such as `effects: CameraEffects.self`. Declare it as an `@TLAEffects` protocol for method dispatch or an `@TLAEffects` enum for a closure that switches over requests. The clock needs neither.
 
-The `validTime` claim describes every legal clock state. The `clockSafety` validation selects that claim for a run. Its empty closure supplies no parameter bindings. Below, `makeMachine` chooses a particular starting time.
+The `validTime` claim describes every legal clock state. The `clockSafety` validation selects that claim for a run. Pass the same `ClockChecks.clockSafety` value to native checking and formal export. Below, `makeMachine` chooses a particular starting time.
 
 The ranges in `initially: .init(hour:minute:second:)` describe the allowed **starting values**.
 `validTime` asks a separate question about **reached values**. For example,

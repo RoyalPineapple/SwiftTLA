@@ -195,11 +195,11 @@ extension NativeSwiftEmitter {
                 return try \(hasConfiguration ? "configuration.formalParameters()" : "SwiftTLA._nativeFormalProjection([])")
             }
             public static func run(_ name: String, \(hasConfiguration ? "configuration: Configuration, " : "")checking: Set<Property>,
-                checkDeadlock: Bool = true\(profileParameter)\(model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")) -> Self {
+                checkDeadlock: Bool = true, behavior: SwiftTLA.ModelBehavior = .specification\(profileParameter)\(model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")) -> Self {
                 Self(name: name, displayName: name, \(hasConfiguration ? "configuration: configuration," : "")
                     \(model.supportsPublicActions ? "interactions: expectations," : "")
                     checking: .init(properties: checking, checkDeadlock: checkDeadlock), checkingMode: .exhaustive,
-                    behavior: .specification, selectedSymmetry: nil, selectedFairnessProfile: \(ordinal),
+                    behavior: behavior, selectedSymmetry: nil, selectedFairnessProfile: \(ordinal),
                     selectedFairnessProfileName: \(profile), selectedView: nil, selectedPostcondition: nil, postconditionName: nil,
                     postconditionExpectation: nil, expectations: Dictionary(uniqueKeysWithValues: checking.map { ($0, .satisfied) }),
                     deadlockExpectation: checkDeadlock ? .satisfied : nil, isExternal: true)

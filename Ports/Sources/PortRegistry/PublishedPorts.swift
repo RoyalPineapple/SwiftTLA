@@ -126,7 +126,10 @@ private let models: [PortModel] = [
     .init(id: "prisoners", file: "Prisoners/Prisoners.swift", scenarios: { try PrisonersModel.Machine.validationScenarios() }),
     .init(id: "prisoners-single-switch", file: "Prisoners_Single_Switch/PrisonerSingleSwitch.swift", scenarios: { try PrisonerSingleSwitchModel.Machine.validationScenarios() }),
     .init(id: "barrier", file: "barriers/Barrier.swift", scenarios: { try BarrierModel.Machine.validationScenarios() }),
-    .init(id: "readers-writers", file: "ReadersWriters/ReadersWriters.swift", scenarios: { try ReadersWritersModel.Machine.validationScenarios() }),
+    .init(id: "readers-writers", file: "ReadersWriters/ReadersWriters.swift", scenarios: {
+        [ReadersWritersChecks.publishedSafety, ReadersWritersChecks.safety(actorCount: 2, name: "APReadersWritersTwoActors"),
+         ReadersWritersChecks.publishedFair, ReadersWritersChecks.fair(actorCount: 2, name: "MCTwoActors")]
+    }),
     .init(id: "single-lane-bridge", file: "SingleLaneBridge/SingleLaneBridge.swift", scenarios: { try SingleLaneBridgeModel.Machine.validationScenarios() }),
     .init(id: "game-of-life", file: "GameOfLife/GameOfLife.swift", scenarios: { try GameOfLifeModel.Machine.validationScenarios() }),
     .init(id: "two-phase", file: "TwoPhase/TwoPhase.swift", scenarios: { try TwoPhaseModel.Machine.validationScenarios() }),

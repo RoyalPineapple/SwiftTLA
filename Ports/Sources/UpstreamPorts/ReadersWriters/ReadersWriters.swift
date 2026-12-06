@@ -84,7 +84,7 @@ package enum ReadersWritersModel {
             WeakFairness(grantNextRequest)
             WeakFairness(releaseAnyActiveActor)
 
-            let typeOK = Invariant("TypeOK") {
+            Invariant("TypeOK") {
                 state.readers.isSubset(of: actors)
                 state.writers.isSubset(of: actors)
                 state.requestQueue.allSatisfy { request in
@@ -92,19 +92,31 @@ package enum ReadersWritersModel {
                         && actors.contains(request.actor)
                 }
             }
-            let safety = Invariant("Safety") {
+            Invariant("Safety") {
                 state.readers.isEmpty || state.writers.isEmpty
                 state.writers.count <= 1
             }
-            let Liveness = Temporal(forEach: actors) { actor in .all([
+            Temporal("Liveness", forEach: actors) { actor in .all([
                 .alwaysEventually(state.readers.contains(actor)), .alwaysEventually(state.writers.contains(actor)),
                 .alwaysEventually(!state.readers.contains(actor)), .alwaysEventually(!state.writers.contains(actor)),
             ]) }
-
-            Validation("APReadersWriters", configuration: .init(actorCount: 3, exposeStoppingActor: true)).behavior(.initialAndNext).checking(only: [safety])
-            Validation("APReadersWritersTwoActors", configuration: .init(actorCount: 2, exposeStoppingActor: true)).behavior(.initialAndNext).checking(only: [safety])
-            Validation("MC", configuration: .init(actorCount: 3, exposeStoppingActor: false)).checking(only: [typeOK, safety, Liveness])
-            Validation("MCTwoActors", configuration: .init(actorCount: 2, exposeStoppingActor: false)).checking(only: [typeOK, safety, Liveness])
         }
     }
+}
+
+package enum ReadersWritersChecks {
+    package typealias Run = ReadersWritersModel.Machine.ValidationScenario
+
+    package static func safety(actorCount: Int, name: String) -> Run {
+        .run(name, configuration: .init(actorCount: actorCount, exposeStoppingActor: true),
+             checking: [.Safety], behavior: .initialAndNext)
+    }
+
+    package static func fair(actorCount: Int, name: String) -> Run {
+        .run(name, configuration: .init(actorCount: actorCount, exposeStoppingActor: false),
+             checking: [.TypeOK, .Safety, .Liveness])
+    }
+
+    package static let publishedSafety = safety(actorCount: 3, name: "APReadersWriters")
+    package static let publishedFair = fair(actorCount: 3, name: "MC")
 }

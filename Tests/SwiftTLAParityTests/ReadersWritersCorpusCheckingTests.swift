@@ -8,7 +8,7 @@ import Testing
 struct ReadersWritersCorpusCheckingTests {
     @Test("a generated queue element retains its Swift request type and named record fields")
     func typedRequest() throws {
-        let scenario = try #require(try ReadersWritersModel.Machine.validationScenarios().first)
+        let scenario = ReadersWritersChecks.publishedSafety
         var machine = try #require(try scenario.initialMachines().first)
         let action = ReadersWritersModel.Action.enqueueReadRequest(actor: 1)
         #expect(try machine.formalCall(for: action) == FormalActionCall(name: "TryRead", arguments: [.int(1)]))
@@ -20,7 +20,7 @@ struct ReadersWritersCorpusCheckingTests {
 
     @Test("the same request queue satisfies the published safety and fair scenarios")
     func publishedScenarios() throws {
-        let scenarios = try ReadersWritersModel.Machine.validationScenarios().filter { ["APReadersWriters", "MC"].contains($0.name) }
+        let scenarios = [ReadersWritersChecks.publishedSafety, ReadersWritersChecks.publishedFair]
         #expect(scenarios.map(\.name) == ["APReadersWriters", "MC"])
         for scenario in scenarios {
             let run = try NativeScenarioRun(scenario, maximumStates: 25_000)

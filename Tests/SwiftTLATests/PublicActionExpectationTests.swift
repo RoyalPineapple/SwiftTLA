@@ -98,7 +98,7 @@ struct PublicActionExpectationTests {
                 let code = correct ? source : source.replacingOccurrences(of: original, with: wrong)
                 let output = work.appendingPathComponent("\(model)-\(correct)")
                 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
-                let selected = model == "CameraWorkflow" ? "CameraChecks.cameraStart" : "try \(model).validationScenarios().first { $0.name == \(String(reflecting: scenario)) }!"
+                let selected = model == "CameraWorkflow" ? "CameraChecks.cameraStart" : model == "ClockModel" ? "ClockChecks.clockCorrectness" : "try \(model).validationScenarios().first { $0.name == \(String(reflecting: scenario)) }!"
                 let client = try runExternalGeneratedConsumer(code + "\n" + #"""
                 import SwiftTLANativeCompiler
                 import Foundation
@@ -181,18 +181,19 @@ struct PublicActionExpectationTests {
     func clockMutations() throws {
         let url = packageRoot().appendingPathComponent("Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
         var clock = try String(contentsOf: url, encoding: .utf8)
-        for (before, after) in [("initiallyIn: 0...23", "initial: 23"), ("initiallyIn: 0...59", "initial: 59"),
-                               ("[validTime, midnightRollover])", "[validTime, midnightRollover]).checkingDeadlock(false)")] {
-            try #require(clock.contains(before))
+        for (before, after) in [("hour: 0...23, minute: 0...59, second: 0...59", "hour: 23...23, minute: 59...59, second: 59...59"),
+                                ("expectations: [midnightRollover]", "checkDeadlock: false, expectations: [midnightRollover]")] {
+            try #require(clock.components(separatedBy: before).count == 2)
             clock = clock.replacingOccurrences(of: before, with: after)
         }
-        let reset = "hour.set(0)"
-        let midnight = "Guard(second == 59, minute == 59, hour == 23)"
+        let reset = "state.hour.set(0)"
+        let midnight = "When(state.second == 59, state.minute == 59, state.hour == 23)"
         try #require(clock.components(separatedBy: reset).count == 2)
         try #require(clock.components(separatedBy: midnight).count == 2)
-        let wrong = clock.replacingOccurrences(of: reset, with: "hour.set(23)")
-        let disabled = clock.replacingOccurrences(of: "struct ClockModel", with: "struct DisabledClock")
-            .replacingOccurrences(of: midnight, with: "Guard(second == 59, minute == 59, hour == 24)")
+        let wrong = clock.replacingOccurrences(of: reset, with: "state.hour.set(23)")
+        let disabled = clock.replacingOccurrences(of: "ClockModel", with: "DisabledClock")
+            .replacingOccurrences(of: "ClockChecks", with: "DisabledClockChecks")
+            .replacingOccurrences(of: midnight, with: "When(state.second == 59, state.minute == 59, state.hour == 24)")
         let client = try runExternalGeneratedConsumer([wrong, disabled, #"""
         @main struct Client {
             static func verify<S: ModelValidationScenario>(_ scenario: S, observed: String) throws {
@@ -204,8 +205,8 @@ struct PublicActionExpectationTests {
                 else { fatalError(report.description) }
             }
             static func main() throws {
-                let wrong = try ClockModel.Machine.validationScenarios().first { $0.name == "clockCorrectness" }!
-                let disabled = try DisabledClock.validationScenarios().first { $0.name == "clockCorrectness" }!
+                let wrong = ClockChecks.clockCorrectness
+                let disabled = DisabledClockChecks.clockCorrectness
                 try verify(wrong, observed: "hour: 23, minute: 0, second: 0")
                 try verify(disabled, observed: "noMatchingSuccessor")
             }

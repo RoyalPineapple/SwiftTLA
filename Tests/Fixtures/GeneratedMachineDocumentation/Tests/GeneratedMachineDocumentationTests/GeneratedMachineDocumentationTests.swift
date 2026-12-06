@@ -148,14 +148,12 @@ struct GeneratedMachineDocumentationTests {
         #expect(ClockModel.Machine.Property.allCases == [.validTime])
         #expect(ClockModel.Machine.formalPropertyNames == [.validTime: "validTime"])
 
-        let scenarios = try ClockModel.Machine.validationScenarios()
-        let selected = try #require(scenarios.first { $0.name == "clockSafety" })
+        let selected = ClockChecks.clockSafety
         let clockSource = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
         let compiledClock = try CompiledModel(source: String(contentsOf: clockSource, encoding: .utf8), declarationNamed: "ClockModel")
-        let formal = try compiledClock.render(validation: "clockSafety")
-        #expect(try formal.tlaBundle.root == compiledClock.render(validation: selected).tlaBundle.root)
-        let interaction = try #require(scenarios.first { $0.name == "clockCorrectness" })
+        #expect(throws: CompilationDiagnostic.self) { try compiledClock.render(validation: "clockSafety") }
+        let interaction = ClockChecks.clockCorrectness
         let results = try interaction.checkPublicActions()
         #expect(results.map(\.name) == ["midnightRollover"])
         #expect(results.map(\.verdict) == [.passed])
@@ -201,7 +199,7 @@ struct GeneratedMachineDocumentationTests {
         let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
         let rendered = try CompiledModel(source: String(contentsOf: path, encoding: .utf8), declarationNamed: "ClockModel")
-            .render(validation: "clockSafety")
+            .render(validation: ClockChecks.clockSafety)
         for file in rendered.tlaBundle.files {
             Attachment.record(Array(file.tla.utf8), named: file.name + ".tla")
         }

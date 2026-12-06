@@ -205,7 +205,11 @@ public struct CompiledModel: Sendable {
         try SwiftNativeCompiler.members(for: compilation)
     }
 
-    fileprivate var declarationName: String { compilation.typeName }
+    fileprivate var machineName: String { compilation.machineTypeName }
+
+    fileprivate func emitsMachine<M>(_ machine: M.Type) -> Bool {
+        String(reflecting: machine).hasSuffix("." + compilation.machineTypeName)
+    }
 
     public var refinementTargetNames: [String] {
         compilation.program.generatedRefinements.map(\.targetModelType)
@@ -220,7 +224,7 @@ public struct CompiledModel: Sendable {
     /// Projects the authored typed expectations from the compiled Swift scenario.
     public func render<Scenario: ModelValidationScenario>(validation scenario: Scenario, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
         guard scenario.compilationIdentity == compilation.program.identity.value,
-              String(reflecting: Scenario.Machine.self).hasSuffix("." + compilation.machineTypeName) else {
+              emitsMachine(Scenario.Machine.self) else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering, path: scenario.name,
                 expected: compilation.typeName, actual: String(describing: Scenario.Machine.self),
                 nextSafeAction: "Supply a scenario generated from the same model declaration.")
@@ -270,9 +274,9 @@ extension RenderedSpecification {
         parameters: [(PartialKeyPath<Abstract.Configuration>, String)],
         state: [(PartialKeyPath<Abstract.RefinementState>, String)]
     ) throws -> Self {
-        guard compiler.declarationName == String(describing: abstract) else {
+        guard compiler.emitsMachine(abstract) else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering, path: name,
-                expected: String(describing: abstract), actual: compiler.declarationName,
+                expected: String(describing: abstract), actual: compiler.machineName,
                 nextSafeAction: "Supply the source for the referenced abstract model.")
         }
         func substitutions<Root>(
