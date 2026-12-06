@@ -23,19 +23,11 @@ package struct ReadersWritersModel {
     }
 
     package enum Action: Hashable, Sendable {
-        case enqueueReadRequest(actor: Int)
-        case enqueueWriteRequest(actor: Int)
-        case grantNextRequest
-        case releaseAnyActiveActor
-        case releaseActor(actor: Int)
-    }
-
-    package enum Step: String, CaseIterable {
-        case enqueueReadRequest = "TryRead"
-        case enqueueWriteRequest = "TryWrite"
-        case grantNextRequest = "ReadOrWrite"
-        case releaseAnyActiveActor = "Stop"
-        case releaseActor = "StopActivity"
+        @TLAName("TryRead") case enqueueReadRequest(actor: Int)
+        @TLAName("TryWrite") case enqueueWriteRequest(actor: Int)
+        @TLAName("ReadOrWrite") case grantNextRequest
+        @TLAName("Stop") case releaseAnyActiveActor
+        @TLAName("StopActivity") case releaseActor(actor: Int)
     }
 
     package static var spec: TLASpec {
@@ -46,18 +38,18 @@ package struct ReadersWritersModel {
             let exposeStoppingActor = scope.parameter(as: Bool.self)
             let actors = IntRange(1, through: actorCount)
             // TryRead puts the actor in line. Look for ReadOrWrite later in the trace to see when access begins.
-            let enqueueReadRequest = Do(Step.enqueueReadRequest, over: actors) { actor in
+            let enqueueReadRequest = Do(Action.Label.enqueueReadRequest, over: actors) { actor in
                 let request = Request.expression(kind: RequestKind.read, actor: actor)
                 When(!state.requestQueue.contains(request))
                 state.requestQueue.append(request)
             }
-            let enqueueWriteRequest = Do(Step.enqueueWriteRequest, over: actors) { actor in
+            let enqueueWriteRequest = Do(Action.Label.enqueueWriteRequest, over: actors) { actor in
                 let request = Request.expression(kind: RequestKind.write, actor: actor)
                 When(!state.requestQueue.contains(request))
                 state.requestQueue.append(request)
             }
             // Only the head can advance. A writer waiting for the last reader also blocks readers queued behind it.
-            let grantNextRequest = Do(Step.grantNextRequest, when: !state.requestQueue.isEmpty && state.writers.isEmpty) {
+            let grantNextRequest = Do(Action.Label.grantNextRequest, when: !state.requestQueue.isEmpty && state.writers.isEmpty) {
                 let request = state.requestQueue.head()
                 If(request.kind == RequestKind.read) {
                     state.readers.insert(request.actor)
@@ -74,12 +66,12 @@ package struct ReadersWritersModel {
                     state.writers.remove(actor)
                 }
             }
-            let releaseAnyActiveActor = Do(Step.releaseAnyActiveActor, when: !exposeStoppingActor) {
+            let releaseAnyActiveActor = Do(Action.Label.releaseAnyActiveActor, when: !exposeStoppingActor) {
                 With(state.readers.union(state.writers)) { actor in
                     finishActivity(actor)
                 }
             }
-            Do(Step.releaseActor, over: actors) { actor in
+            Do(Action.Label.releaseActor, over: actors) { actor in
                 When(exposeStoppingActor && (state.readers.contains(actor) || state.writers.contains(actor)))
                 finishActivity(actor)
             }

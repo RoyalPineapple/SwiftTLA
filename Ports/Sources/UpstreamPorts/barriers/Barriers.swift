@@ -6,76 +6,84 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct BarriersModel: Sendable {
-    private enum Step: String, CaseIterable {
-        case startBarrierRound = "a0"
-        case lockForArrival = "a1"
-        case countArrival = "a2"
-        case checkForLastArrival = "a3"
-        case openFirstGate = "a4"
-        case unlockAfterArrival = "a5"
-        case passFirstGate = "a6"
-        case lockForDeparture = "a7"
-        case countDeparture = "a8"
-        case checkForLastDeparture = "a9"
-        case openSecondGate = "a10"
-        case unlockAfterDeparture = "a11"
-        case passSecondGate = "a12"
+    package struct State {
+        @TLAName("gate_2") package var secondGatePermits = 0
+        package var lock = 1
+        @TLAName("gate_1") package var firstGatePermits = 0
+        @TLAName("rdv") package var arrivalCount = 0
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("a0") case startBarrierRound(process: Int)
+        @TLAName("a1") case lockForArrival(process: Int)
+        @TLAName("a2") case countArrival(process: Int)
+        @TLAName("a3") case checkForLastArrival(process: Int)
+        @TLAName("a4") case openFirstGate(process: Int)
+        @TLAName("a5") case unlockAfterArrival(process: Int)
+        @TLAName("a6") case passFirstGate(process: Int)
+        @TLAName("a7") case lockForDeparture(process: Int)
+        @TLAName("a8") case countDeparture(process: Int)
+        @TLAName("a9") case checkForLastDeparture(process: Int)
+        @TLAName("a10") case openSecondGate(process: Int)
+        @TLAName("a11") case unlockAfterDeparture(process: Int)
+        @TLAName("a12") case passSecondGate(process: Int)
+        case Terminating
     }
 
     package static var spec: TLASpec {
-        #spec("Barriers") { scope in
+        #spec(State.self, actions: Action.self, named: "Barriers") { state, scope in
             Extends(.integers, .finiteSets)
             let processCount = scope.parameter(tlaName: "N", as: Int.self, in: Int.all)
             Assume(processCount > 0)
             let processes = IntRange(1, through: processCount)
-            let secondGatePermits = scope.sharedVar(tlaName: "gate_2", initial: 0)
 
-            Algorithm("barriers") { scope in
-                let lock = scope.sharedVar(initial: 1)
-                let firstGatePermits = scope.sharedVar(tlaName: "gate_1", initial: 0)
-                let arrivalCount = scope.sharedVar(tlaName: "rdv", initial: 0)
+
+            Algorithm("barriers") {
+
+
+
 
                 Each(processes) { process in
-                    Do(Step.startBarrierRound) { Skip() }
-                    Do(Step.lockForArrival) {
-                        When(lock == 1)
-                        lock.set(0)
+                    Do(Action.Label.startBarrierRound) { Skip() }
+                    Do(Action.Label.lockForArrival) {
+                        When(state.lock == 1)
+                        state.lock.set(0)
                     }
-                    Do(Step.countArrival) { arrivalCount += 1 }
-                    Do(Step.checkForLastArrival) {
-                        If(arrivalCount == processCount) { Goto(Step.openFirstGate) } else: { Goto(Step.unlockAfterArrival) }
+                    Do(Action.Label.countArrival) { state.arrivalCount += 1 }
+                    Do(Action.Label.checkForLastArrival) {
+                        If(state.arrivalCount == processCount) { Goto(Action.Label.openFirstGate) } else: { Goto(Action.Label.unlockAfterArrival) }
                     }
-                    Do(Step.openFirstGate) { firstGatePermits += processCount }
-                    Do(Step.unlockAfterArrival) { lock.set(1) }
-                    Do(Step.passFirstGate) {
-                        When(firstGatePermits > 0)
-                        firstGatePermits.set(firstGatePermits - 1)
+                    Do(Action.Label.openFirstGate) { state.firstGatePermits += processCount }
+                    Do(Action.Label.unlockAfterArrival) { state.lock.set(1) }
+                    Do(Action.Label.passFirstGate) {
+                        When(state.firstGatePermits > 0)
+                        state.firstGatePermits.set(state.firstGatePermits - 1)
                     }
-                    Do(Step.lockForDeparture) {
-                        When(lock == 1)
-                        lock.set(0)
+                    Do(Action.Label.lockForDeparture) {
+                        When(state.lock == 1)
+                        state.lock.set(0)
                     }
-                    Do(Step.countDeparture) { arrivalCount.set(arrivalCount - 1) }
-                    Do(Step.checkForLastDeparture) {
-                        If(arrivalCount == 0) { Goto(Step.openSecondGate) } else: { Goto(Step.unlockAfterDeparture) }
+                    Do(Action.Label.countDeparture) { state.arrivalCount.set(state.arrivalCount - 1) }
+                    Do(Action.Label.checkForLastDeparture) {
+                        If(state.arrivalCount == 0) { Goto(Action.Label.openSecondGate) } else: { Goto(Action.Label.unlockAfterDeparture) }
                     }
-                    Do(Step.openSecondGate) { secondGatePermits += processCount }
-                    Do(Step.unlockAfterDeparture) { lock.set(1) }
-                    Do(Step.passSecondGate) {
-                        When(secondGatePermits > 0)
-                        secondGatePermits.set(secondGatePermits - 1)
-                        Goto(Step.startBarrierRound)
+                    Do(Action.Label.openSecondGate) { state.secondGatePermits += processCount }
+                    Do(Action.Label.unlockAfterDeparture) { state.lock.set(1) }
+                    Do(Action.Label.passSecondGate) {
+                        When(state.secondGatePermits > 0)
+                        state.secondGatePermits.set(state.secondGatePermits - 1)
+                        Goto(Action.Label.startBarrierRound)
                     }
                 }
 
                 Invariant("TypeOK") {
-                    (0...1).contains(lock)
-                    firstGatePermits >= 0
-                    secondGatePermits >= 0
-                    Int.all.contains(arrivalCount)
+                    (0...1).contains(state.lock)
+                    state.firstGatePermits >= 0
+                    state.secondGatePermits >= 0
+                    Int.all.contains(state.arrivalCount)
                     processes.allSatisfy { process in
                         process.isAt(anyOf:
-                            Step.startBarrierRound, .lockForArrival, .countArrival,
+                            Action.Label.startBarrierRound, .lockForArrival, .countArrival,
                             .checkForLastArrival, .openFirstGate, .unlockAfterArrival,
                             .passFirstGate, .lockForDeparture, .countDeparture,
                             .checkForLastDeparture, .openSecondGate, .unlockAfterDeparture,
@@ -85,89 +93,90 @@ package struct BarriersModel: Sendable {
                 }
                 let lockHolders = processes.filter { process in
                     process.isAt(anyOf:
-                        Step.countArrival, .checkForLastArrival, .openFirstGate,
+                        Action.Label.countArrival, .checkForLastArrival, .openFirstGate,
                         .unlockAfterArrival, .countDeparture, .checkForLastDeparture,
                         .openSecondGate, .unlockAfterDeparture
                     )
                 }
                 Invariant("LockInv") {
                     lockHolders.count <= 1
-                    lockHolders.isEmpty || lock == 0
+                    lockHolders.isEmpty || state.lock == 0
                 }
                 let firstChamber = processes.filter { process in
                     process.isAt(anyOf:
-                        Step.startBarrierRound, .lockForArrival, .countArrival,
+                        Action.Label.startBarrierRound, .lockForArrival, .countArrival,
                         .checkForLastArrival, .openFirstGate, .unlockAfterArrival, .passFirstGate
                     )
                 }
                 let secondChamber = processes.filter { process in
                     process.isAt(anyOf:
-                        Step.lockForDeparture, .countDeparture, .checkForLastDeparture,
+                        Action.Label.lockForDeparture, .countDeparture, .checkForLastDeparture,
                         .openSecondGate, .unlockAfterDeparture, .passSecondGate
                     )
                 }
                 let enteringFirst = processes.contains { process in
                     process.isAt(anyOf:
-                        Step.startBarrierRound, .lockForArrival, .countArrival,
+                        Action.Label.startBarrierRound, .lockForArrival, .countArrival,
                         .checkForLastArrival, .openFirstGate
                     )
                 }
                 let enteringSecond = processes.contains { process in
                     process.isAt(anyOf:
-                        Step.lockForDeparture, .countDeparture, .checkForLastDeparture,
+                        Action.Label.lockForDeparture, .countDeparture, .checkForLastDeparture,
                         .openSecondGate
                     )
                 }
                 let arrivedProcesses = processes.filter { process in
                     process.isAt(anyOf:
-                        Step.checkForLastArrival, .openFirstGate, .unlockAfterArrival,
+                        Action.Label.checkForLastArrival, .openFirstGate, .unlockAfterArrival,
                         .passFirstGate, .lockForDeparture, .countDeparture
                     )
                 }
                 Invariant("Inv") {
-                    IntRange(0, through: processCount).contains(firstGatePermits)
-                    IntRange(0, through: processCount).contains(secondGatePermits)
-                    arrivalCount == arrivedProcesses.count
-                    firstGatePermits <= 0 || processes.contains { process in
-                        process.isAt(anyOf: Step.unlockAfterArrival, .passFirstGate)
+                    IntRange(0, through: processCount).contains(state.firstGatePermits)
+                    IntRange(0, through: processCount).contains(state.secondGatePermits)
+                    state.arrivalCount == arrivedProcesses.count
+                    state.firstGatePermits <= 0 || processes.contains { process in
+                        process.isAt(anyOf: Action.Label.unlockAfterArrival, .passFirstGate)
                     }
-                    secondGatePermits <= 0 || processes.contains { process in
-                        process.isAt(anyOf: Step.unlockAfterDeparture, .passSecondGate)
+                    state.secondGatePermits <= 0 || processes.contains { process in
+                        process.isAt(anyOf: Action.Label.unlockAfterDeparture, .passSecondGate)
                     }
-                    firstGatePermits == 0 || secondGatePermits == 0
+                    state.firstGatePermits == 0 || state.secondGatePermits == 0
                     !enteringFirst || !enteringSecond
-                    firstGatePermits <= firstChamber.count
-                    !enteringFirst || firstGatePermits == 0
+                    state.firstGatePermits <= firstChamber.count
+                    !enteringFirst || state.firstGatePermits == 0
                     processes.allSatisfy { process in
-                        !process.isAt(anyOf: Step.openFirstGate)
-                            || (arrivalCount == processCount && processes.allSatisfy { other in
-                                process == other || other.isAt(anyOf: Step.passFirstGate)
+                        !process.isAt(anyOf: Action.Label.openFirstGate)
+                            || (state.arrivalCount == processCount && processes.allSatisfy { other in
+                                process == other || other.isAt(anyOf: Action.Label.passFirstGate)
                             })
                     }
-                    secondGatePermits <= secondChamber.count
-                    !enteringSecond || secondGatePermits == 0
+                    state.secondGatePermits <= secondChamber.count
+                    !enteringSecond || state.secondGatePermits == 0
                     processes.allSatisfy { process in
-                        !process.isAt(anyOf: Step.openSecondGate)
-                            || (arrivalCount == 0 && processes.allSatisfy { other in
-                                process == other || other.isAt(anyOf: Step.passSecondGate)
+                        !process.isAt(anyOf: Action.Label.openSecondGate)
+                            || (state.arrivalCount == 0 && processes.allSatisfy { other in
+                                process == other || other.isAt(anyOf: Action.Label.passSecondGate)
                             })
                     }
                 }
                 Invariant("FlushInv") {
-                    firstGatePermits <= 0 || firstGatePermits == firstChamber.count
-                    secondGatePermits <= 0 || secondGatePermits == secondChamber.count
+                    state.firstGatePermits <= 0 || state.firstGatePermits == firstChamber.count
+                    state.secondGatePermits <= 0 || state.secondGatePermits == secondChamber.count
                 }
             }
             let abstract = Instance(of: BarrierModel.self) { Bind(\.N, to: processCount) }
             let translatedPC = Dictionary<Int, String>.mapping(over: processes) { process in
                 If(process.isAt(anyOf:
-                    Step.lockForArrival, .countArrival, .checkForLastArrival, .openFirstGate,
+                    Action.Label.lockForArrival, .countArrival, .checkForLastArrival, .openFirstGate,
                     .unlockAfterArrival, .passFirstGate, .lockForDeparture, .countDeparture,
                     .checkForLastDeparture, .openSecondGate
                 ), then: "b1", else:
-                    If(process.isAt(anyOf: Step.startBarrierRound) || secondGatePermits > 0, then: "b0", else: "b1"))
+                    If(process.isAt(anyOf: Action.Label.startBarrierRound) || state.secondGatePermits > 0, then: "b0", else: "b1"))
             }
             Refinement("BSpec", instance: abstract) { Map(\.pc, projecting: translatedPC) }
+            Validation("TwoProcesses") { Bind(processCount, to: 2) }
             Validation("published") { Bind(processCount, to: 6) }
         }
     }

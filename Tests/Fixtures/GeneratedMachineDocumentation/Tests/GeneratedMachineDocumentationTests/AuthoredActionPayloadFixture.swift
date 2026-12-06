@@ -13,7 +13,7 @@ struct SubmissionModel {
             var attempt: Int
         }
 
-        case submit(request: Request)
+        @TLAName("Submit") case submit(request: Request)
     }
 
     static var spec: TLASpec {

@@ -22,7 +22,7 @@ struct AuthoredActionPayloadTests {
                 #expect(successor.machine.snapshot == live.snapshot)
                 #expect(live.state.lastAttempt == 7)
                 let call = try live.formalCall(for: action)
-                #expect(call == FormalActionCall(name: "submit", arguments: [
+                #expect(call == FormalActionCall(name: "Submit", arguments: [
                     .record(["kind": .string(kind.rawValue), "attempt": .int(7)])
                 ]))
                 edges.insert("\(source)\t\(call)\t\(live.state.lastAttempt)")

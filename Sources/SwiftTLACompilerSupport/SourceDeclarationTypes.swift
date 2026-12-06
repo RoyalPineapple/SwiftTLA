@@ -17,6 +17,32 @@ package enum SourceDeclarationTypes {
         return cases.map(\.name).filter { seen.insert($0.sourceIdentifierName).inserted }
     }
 
+    package static func actionLabels(in action: EnumDeclSyntax) throws -> SourceEnum? {
+        let cases = actionLabelCases(in: action)
+        guard !cases.isEmpty else { return nil }
+        var names: [String: String] = [:]
+        for member in action.memberBlock.members {
+            guard let declaration = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
+            let attributes = declaration.attributes.compactMap { $0.as(AttributeSyntax.self) }
+                .filter { $0.attributeName.trimmedDescription == "TLAName" }
+            guard !attributes.isEmpty else { continue }
+            guard attributes.count == 1, declaration.elements.count == 1, let element = declaration.elements.first,
+                  let args = attributes[0].arguments?.as(LabeledExprListSyntax.self), args.count == 1,
+                  let raw = args.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+                  !raw.isEmpty, names.updateValue(raw, forKey: element.name.sourceIdentifierName) == nil else {
+                throw SourceParseDiagnostic(message: "Give one action case one literal TLA name.", source: declaration.trimmedDescription)
+            }
+        }
+        let entries = cases.map { token -> (name: String, value: TLAValue) in
+            let name = token.sourceIdentifierName
+            return (name, .string(names[name] ?? name))
+        }
+        guard Set(entries.map(\.value)).count == entries.count else {
+            throw SourceParseDiagnostic(message: "Use a different TLA label for each action.", source: action.name.text)
+        }
+        return SourceEnum(typeName: action.name.text + ".Label", cases: entries)
+    }
+
     package static func metadata(
         in members: MemberBlockItemListSyntax,
         enums: [SourceEnum]? = nil, actionNamespace: String? = nil
@@ -40,7 +66,6 @@ package enum SourceDeclarationTypes {
         var structs = Dictionary(uniqueKeysWithValues: members.compactMap { member in
             member.decl.as(StructDeclSyntax.self).map { ($0.name.text, $0) }
         })
-        var actionLabels = Set<String>()
         var allEnums = enums
         if let actionNamespace, let action = members.compactMap({ $0.decl.as(EnumDeclSyntax.self) })
             .first(where: { $0.name.text == actionNamespace }) {
@@ -49,10 +74,10 @@ package enum SourceDeclarationTypes {
                     structs[actionNamespace + "." + record.name.text] = record
                 }
             }
-            actionLabels = Set(actionLabelCases(in: action).map(\.sourceIdentifierName))
+            if let labels = try actionLabels(in: action) { allEnums.append(labels) }
             allEnums += try collectEnumVariables(from: action.memberBlock.members, prefix: actionNamespace + ".")
         }
-        return SourceTypeMetadata(aliases: aliases, structs: structs, enums: allEnums, actionNamespace: actionNamespace, actionLabels: actionLabels)
+        return SourceTypeMetadata(aliases: aliases, structs: structs, enums: allEnums, actionNamespace: actionNamespace)
     }
 
     /// Qualified spellings must name the module that owns the recognized type.

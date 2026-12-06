@@ -40,14 +40,12 @@ package struct SourceTypeMetadata: Sendable {
     package let aliases: [String: TypeSyntax]
     package let structs: [String: StructDeclSyntax]
     package let enums: [SourceEnum]
-    package let actionLabels: Set<String>
     package let actionNamespace: String?
     package init(aliases: [String: TypeSyntax] = [:],
-                 structs: [String: StructDeclSyntax] = [:], enums: [SourceEnum] = [], actionNamespace: String? = nil, actionLabels: Set<String> = []) {
+                 structs: [String: StructDeclSyntax] = [:], enums: [SourceEnum] = [], actionNamespace: String? = nil) {
         self.aliases = aliases
         self.structs = structs
         self.enums = enums
-        self.actionLabels = actionLabels
         self.actionNamespace = actionNamespace
     }
 }

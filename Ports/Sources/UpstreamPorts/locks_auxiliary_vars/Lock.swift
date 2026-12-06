@@ -18,18 +18,20 @@ package struct LockModel: ParameterlessGeneratedModel {
         package var tlaValue: TLAValue { .int(rawValue) }
     }
 
-    private enum Step: String, CaseIterable {
-        case l0
-        case l1
-        case cs
-        case l2
+    package struct State { package var lock = 1 }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("l0") case waitOutside(process: Process)
+        @TLAName("l1") case acquireLock(process: Process)
+        @TLAName("cs") case useCriticalSection(process: Process)
+        @TLAName("l2") case releaseLock(process: Process)
+        case Terminating
     }
 
     package static var spec: TLASpec {
-        #spec("Lock") {
+        #spec(State.self, actions: Action.self, named: "Lock") { state in
             Extends(.integers)
-            Algorithm("Lock") { scope in
-                let lock = scope.sharedVar(initial: 1)
+            Algorithm("Lock") {
                 let acquire = Macro { (value: MacroParameter<Int>) in
                     When(value == 1)
                     value.set(0)
@@ -39,31 +41,31 @@ package struct LockModel: ParameterlessGeneratedModel {
                 }
 
                 Each(Process.all) { _ in
-                    Do(Step.l0) {
+                    Do(Action.Label.waitOutside) {
                         Skip()
                     }
-                    Do(Step.l1) {
-                        acquire(lock)
+                    Do(Action.Label.acquireLock) {
+                        acquire(state.lock)
                     }
-                    Do(Step.cs) {
+                    Do(Action.Label.useCriticalSection) {
                         Skip()
                     }
-                    Do(Step.l2) {
-                        release(lock)
-                        Goto(Step.l0)
+                    Do(Action.Label.releaseLock) {
+                        release(state.lock)
+                        Goto(Action.Label.waitOutside)
                     }
                 }
 
                 Invariant("TypeOK") {
-                    (0...1).contains(lock)
+                    (0...1).contains(state.lock)
                     Process.all.allSatisfy { process in
-                        process.isAt(anyOf: Step.l0, .l1, .cs, .l2)
+                        process.isAt(anyOf: Action.Label.waitOutside, .acquireLock, .useCriticalSection, .releaseLock)
                     }
                 }
-                let holders = Process.all.filter { process in process.isAt(anyOf: Step.cs, .l2) }
+                let holders = Process.all.filter { process in process.isAt(anyOf: Action.Label.useCriticalSection, .releaseLock) }
                 Invariant("LockInv") {
                     holders.count <= 1
-                    holders.isEmpty || lock == 0
+                    holders.isEmpty || state.lock == 0
                 }
             }
             Validation("twoProcess", label: "Lock") {}

@@ -6,7 +6,7 @@ struct SwiftTLAPlugin: CompilerPlugin {
     let providingMacros: [Macro.Type] = [
         ModelMacro.self,
         AuthoredStateMacro.self,
-        StateFieldNameMacro.self,
+        FormalNameMacro.self,
         FiniteEnumMacro.self,
         ValueEnumMacro.self,
         RecordValueMacro.self,

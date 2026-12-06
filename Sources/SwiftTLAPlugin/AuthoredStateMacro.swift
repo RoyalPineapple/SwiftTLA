@@ -50,9 +50,14 @@ public struct AuthoredStateMacro: MemberMacro, ExtensionMacro {
 }
 
 /// The enclosing authored state macro reads this field's spelling.
-public struct StateFieldNameMacro: PeerMacro {
+public struct FormalNameMacro: PeerMacro {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        if declaration.is(EnumCaseDeclSyntax.self),
+           let action = context.lexicalContext.first?.as(EnumDeclSyntax.self),
+           action.name.text == "Action" || action.attributes.contains(where: {
+               $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.hasSuffix("_TLAActionPayloads") == true
+           }) { return [] }
         guard declaration.is(VariableDeclSyntax.self),
               let containingType = context.lexicalContext.first?.as(StructDeclSyntax.self),
               context.lexicalContext.dropFirst().contains(where: { $0.is(StructDeclSyntax.self) }) else {

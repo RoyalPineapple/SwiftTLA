@@ -38,9 +38,9 @@ public macro spec(_ name: StaticString, @SpecBuilder _ body: () -> [SpecComponen
 @freestanding(expression)
 public macro spec(_ name: StaticString, @SpecBuilder scoped body: (SpecificationScope) -> [SpecComponent]) -> TLASpec = #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro")
 
-/// Sets the published TLA identifier of an authored state field.
+/// Sets the published TLA identifier of an authored state field or action case.
 @attached(peer)
-public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAPlugin", type: "StateFieldNameMacro")
+public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAPlugin", type: "FormalNameMacro")
 
 @attached(memberAttribute)
 @attached(member, names: named(Label))

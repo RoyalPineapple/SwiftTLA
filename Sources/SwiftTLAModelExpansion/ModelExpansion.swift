@@ -167,10 +167,12 @@ extension ModelExpansion {
 
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         if let action = declaration.as(EnumDeclSyntax.self), node.attributeName.trimmedDescription == "_TLAActionPayloads" {
-            let cases = SourceDeclarationTypes.actionLabelCases(in: action)
-            guard !cases.isEmpty else { return [] }
-            let names = cases.map(\.text).joined(separator: ", ")
-            return [DeclSyntax("public enum Label: String, CaseIterable, Sendable { case \(raw: names) }")]
+            guard let labels = try SourceDeclarationTypes.actionLabels(in: action) else { return [] }
+            let cases = labels.cases.compactMap { entry -> String? in
+                guard case .string(let value) = entry.value else { return nil }
+                return "case `" + entry.name + "` = " + String(reflecting: value)
+            }.joined(separator: "\n")
+            return [DeclSyntax("public enum Label: String, CaseIterable, Sendable { \(raw: cases) }")]
         }
         if let binding = TLASpecVerifier.storedInstanceBinding(in: declaration) {
             context.diagnose(Diagnostic(node: Syntax(binding.pattern),

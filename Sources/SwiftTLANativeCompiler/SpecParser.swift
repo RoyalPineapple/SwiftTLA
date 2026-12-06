@@ -632,7 +632,7 @@ package final class ParserSession {
             guard let receiver = method.base,
                   let first = call.arguments.first, first.label?.text == "anyOf",
                   let labelType = first.expression.as(MemberAccessExprSyntax.self)?.base,
-                  let type = terminalTypeName(in: labelType),
+                  let type = Self.sourceTypePath(labelType)?.joined(separator: "."),
                   let labels = enumDefinition(named: type),
                   let process = decodeTypedFacadeValue(receiver, scope: scope),
                   call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty
@@ -642,7 +642,7 @@ package final class ParserSession {
             for (index, argument) in call.arguments.enumerated() {
                 guard index == 0 || argument.label == nil,
                       let member = argument.expression.as(MemberAccessExprSyntax.self),
-                      member.base == nil || terminalTypeName(in: member.base) == type,
+                      member.base == nil || member.base.flatMap(Self.sourceTypePath)?.joined(separator: ".") == type,
                       case .string(let raw) = labels.value(named: member.declName.baseName.sourceIdentifierName)
                 else { return nil }
                 let at = StateExpr.equal(pc, .controlLocation(.init(raw)))
@@ -689,9 +689,6 @@ package final class ParserSession {
         guard let access = expression?.as(MemberAccessExprSyntax.self), let base = access.base,
               let path = Self.sourceTypePath(base) else { return nil }
         let name = access.declName.baseName.sourceIdentifierName
-        if let action = sourceTypes.actionNamespace, path == [action, "Label"], sourceTypes.actionLabels.contains(name) {
-            return name
-        }
         guard case .string(let label) = enumDefinition(named: path.joined(separator: "."))?.value(named: name)
         else { return nil }
         return label
