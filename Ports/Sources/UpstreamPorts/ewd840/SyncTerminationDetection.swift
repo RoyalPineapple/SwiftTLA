@@ -7,6 +7,10 @@ import SwiftTLAMacros
 // Upstream: specifications/ewd840/SyncTerminationDetection.tla, SyncTerminationDetection.cfg.
 @TLAModel
 package enum SyncTerminationDetectionModel {
+    package struct Configuration: Sendable {
+        @TLAName("N") package let nodeCount: Int
+    }
+
     package struct State {
         package var active: [Int: Bool]
         package var terminationDetected: Bool
@@ -19,11 +23,10 @@ package enum SyncTerminationDetectionModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SyncTerminationDetection") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SyncTerminationDetection") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let N = scope.parameter(as: Int.self, in: Int.all)
-            Assume(N > 0)
-            let Node = 0..<N
+            Assume(config.nodeCount > 0)
+            let Node = 0..<config.nodeCount
             let state = State.initially(in: scope,
                 active: .oneOf(Functions(from: Node, to: Bool.all)),
                 terminationDetected: .oneOf(SetExpr<Bool>.literal(false, Node.allSatisfy { node in !State.initial(\.active)[node] })))
@@ -62,16 +65,14 @@ package enum SyncTerminationDetectionChecks {
     package typealias Run = SyncTerminationDetectionModel.Machine.ValidationScenario
 
     package static var syncTerminationDetection: Run {
-        get throws {
-            try .run("SyncTerminationDetection",
-                     configuration: .init(N: 7),
-                     checking: [.TypeOK, .TDCorrect, .Quiescence, .Liveness])
-        }
+        .run("SyncTerminationDetection",
+                 configuration: .init(nodeCount: 7),
+                 checking: [.TypeOK, .TDCorrect, .Quiescence, .Liveness])
     }
 
     package static var apSyncTerminationDetection: Run {
-        get throws { try .run("APSyncTerminationDetection", configuration: .init(N: 7), checking: [.TypeOK, .TDCorrect]) }
+        .run("APSyncTerminationDetection", configuration: .init(nodeCount: 7), checking: [.TypeOK, .TDCorrect])
     }
 
-    package static var scenarios: [Run] { get throws { try [syncTerminationDetection, apSyncTerminationDetection] } }
+    package static var scenarios: [Run] { [syncTerminationDetection, apSyncTerminationDetection] }
 }

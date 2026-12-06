@@ -7,6 +7,10 @@ import SwiftTLAMacros
 // Upstream: specifications/ewd998/AsyncTerminationDetection.tla and its N = 4 configuration.
 @TLAModel
 package enum EWD998TerminationModel {
+    package struct Configuration: Sendable {
+        @TLAName("N") package let nodeCount: Int
+    }
+
     package struct State {
         package var active: [Int: Bool]
         @TLAName("pending") package var pendingMessages: [Int: Int]
@@ -21,11 +25,10 @@ package enum EWD998TerminationModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "AsyncTerminationDetection") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "AsyncTerminationDetection") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let nodeCount = scope.parameter(tlaName: "N", as: Int.self, in: Int.all)
-            Assume(nodeCount > 0)
-            let nodes = IntRange(0, through: nodeCount - 1)
+            Assume(config.nodeCount > 0)
+            let nodes = IntRange(0, through: config.nodeCount - 1)
             let state = State.initially(in: scope,
                 active: .oneOf(Functions(from: nodes, to: Bool.all)),
                 pendingMessages: .value(Dictionary<Int, Int>.mapping(over: nodes) { _ in 0 }),
@@ -71,10 +74,8 @@ package enum EWD998TerminationChecks {
     package typealias Run = EWD998TerminationModel.Machine.ValidationScenario
 
     package static var asyncTerminationDetection: Run {
-        get throws {
-            try .run("AsyncTerminationDetection",
-                     configuration: .init(nodeCount: 4),
-                     checking: [.TypeOK, .Safe, .Quiescence, .Live])
-        }
+        .run("AsyncTerminationDetection",
+                 configuration: .init(nodeCount: 4),
+                 checking: [.TypeOK, .Safe, .Quiescence, .Live])
     }
 }

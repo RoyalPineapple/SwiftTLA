@@ -47,9 +47,9 @@ struct EWD840AnimationCorpusExecutionTests {
 
     @Test("animated upstream configuration remains model-owned and bounded")
     func simulationConfiguration() throws {
-        let scenario = try EWD840AnimationChecks.ewd840_anim
+        let scenario = EWD840AnimationChecks.ewd840_anim
         #expect(scenario.name == "EWD840_anim")
-        #expect(scenario.configuration.N == 9)
+        #expect(scenario.configuration.nodeCount == 9)
         #expect(scenario.checkingMode == .simulation(traces: 100, maximumDepth: 100))
         #expect(scenario.checking.properties == [.AnimInv])
         #expect(!scenario.checking.checkDeadlock)
@@ -61,7 +61,7 @@ struct EWD840AnimationCorpusExecutionTests {
 
     @Test("the published nine-node simulation finds its selected safety witness")
     func sampledExpectedFailure() throws {
-        let scenario = try EWD840AnimationChecks.ewd840_anim
+        let scenario = EWD840AnimationChecks.ewd840_anim
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let result = try NativeValidationRunner.run(scenario: scenario,
@@ -75,7 +75,7 @@ struct EWD840AnimationCorpusExecutionTests {
 
     @Test("animated steps preserve typed history and render the level check")
     func generatedHistoryAndCheck() throws {
-        let configuration = try EWD840AnimationModel.Machine.Configuration(N: 2)
+        let configuration = EWD840AnimationModel.Machine.Configuration(nodeCount: 2)
         let initial = try EWD840AnimationModel.Machine.initialMachines(configuration: configuration)
         #expect(initial.count == 16)
         var machine = try #require(initial.first {

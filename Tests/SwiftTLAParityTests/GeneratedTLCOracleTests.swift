@@ -91,7 +91,7 @@ struct GeneratedTLCOracleTests {
 
     @Test("sampled TLC evidence keys include trace count and maximum depth")
     func simulationLimitsChangeCacheIdentity() throws {
-        let configured = try EWD840AnimationChecks.ewd840_anim
+        let configured = EWD840AnimationChecks.ewd840_anim
         let pin = try testReferencePin()
         let base = try GeneratedTLCOracle.cacheKey(
             scenario: configured, id: "ewd840-anim-0", maximumStates: 1_000_000, pin: pin)

@@ -15,6 +15,10 @@ package enum EWD840Model {
         package static var defaultValue: Self { .white }
     }
 
+    package struct Configuration: Sendable {
+        @TLAName("N") package let nodeCount: Int
+    }
+
     package struct State {
         package var active: [Int: Bool]
         package var color: [Int: Color]
@@ -30,11 +34,10 @@ package enum EWD840Model {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "EWD840") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "EWD840") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let N = scope.parameter(as: Int.self, in: Int.all)
-            Assume(N > 0)
-            let Node = 0..<N
+            Assume(config.nodeCount > 0)
+            let Node = 0..<config.nodeCount
             let colors = SetExpr<Color>.literal(.white, .black)
             let state = State.initially(in: scope,
                 active: .oneOf(Functions(from: Node, to: Bool.all)),
@@ -44,7 +47,7 @@ package enum EWD840Model {
 
             let initiate = Do(Action.Label.initiateProbe, when: state.tpos == 0
                 && (state.tcolor == Color.black || state.color[0] == Color.black)) {
-                state.tpos.set(N - 1)
+                state.tpos.set(config.nodeCount - 1)
                 state.tcolor.set(Color.white)
                 state.color[0].set(Color.white)
             }
@@ -92,7 +95,7 @@ package enum EWD840Model {
             Temporal("Liveness", .leadsTo(terminated, terminationDetected))
 
             let TD = Instance(of: SyncTerminationDetectionModel.Machine.self) {
-                Bind(\.N, to: N)
+                Bind(\.nodeCount, to: config.nodeCount)
             }
             Refinement("TDSpec", instance: TD) {
                 Map(\.active, from: state.active)
@@ -106,31 +109,25 @@ package enum EWD840Checks {
     package typealias Run = EWD840Model.Machine.ValidationScenario
 
     package static var ewd840: Run {
-        get throws {
-            try .run("EWD840",
-                     configuration: .init(N: 3),
-                     checking: [.TypeOK, .TerminationDetection, .Inv, .Liveness, .TDSpec],
-                     deadlock: nil)
-        }
+        .run("EWD840",
+                 configuration: .init(nodeCount: 3),
+                 checking: [.TypeOK, .TerminationDetection, .Inv, .Liveness, .TDSpec],
+                 deadlock: nil)
     }
 
     package static var apewd840: Run {
-        get throws {
-            try .run("APEWD840",
-                     configuration: .init(N: 3),
-                     checking: [.TypeOK, .TerminationDetection],
-                     deadlock: nil)
-        }
+        .run("APEWD840",
+                 configuration: .init(nodeCount: 3),
+                 checking: [.TypeOK, .TerminationDetection],
+                 deadlock: nil)
     }
 
     package static var ewd840_json: Run {
-        get throws {
-            try .run("EWD840_json",
-                     configuration: .init(N: 4),
-                     checking: [.JsonInv],
-                     deadlock: nil)
-        }
+        .run("EWD840_json",
+                 configuration: .init(nodeCount: 4),
+                 checking: [.JsonInv],
+                 deadlock: nil)
     }
 
-    package static var scenarios: [Run] { get throws { try [ewd840, apewd840, ewd840_json] } }
+    package static var scenarios: [Run] { [ewd840, apewd840, ewd840_json] }
 }

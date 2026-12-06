@@ -30,6 +30,10 @@ package enum EWD840AnimationModel {
         package let action: AnimationAction
     }
 
+    package struct Configuration: Sendable {
+        @TLAName("N") package let nodeCount: Int
+    }
+
     package struct State {
         package var active: [Int: Bool]
         package var color: [Int: Color]
@@ -46,22 +50,21 @@ package enum EWD840AnimationModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "EWD840_anim") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "EWD840_anim") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals, .tlc)
-            let N = scope.parameter(as: Int.self, in: Int.all)
-            Assume(N > 0)
-            let Node = IntRange(0, through: N - 1)
+            Assume(config.nodeCount > 0)
+            let Node = IntRange(0, through: config.nodeCount - 1)
             let colors = SetExpr<Color>.literal(.white, .black)
             let state = State.initially(in: scope,
                 active: .oneOf(Functions(from: Node, to: Bool.all)),
                 color: .oneOf(Functions(from: Node, to: colors)),
-                tpos: .value(N - 1),
+                tpos: .value(config.nodeCount - 1),
                 tcolor: .value(Color.black),
                 history: .value(AnimationHistory(lastSender: 0, lastRecipient: 0, action: AnimationAction.initial)))
 
             let initiate = Do(Action.Label.animInitiateProbe, when: state.tpos == 0
                 && (state.tcolor == Color.black || state.color[0] == Color.black)) {
-                state.tpos.set(N - 1)
+                state.tpos.set(config.nodeCount - 1)
                 state.tcolor.set(Color.white)
                 state.color[0].set(Color.white)
                 state.history.action.set(.initiateProbe)
@@ -106,13 +109,11 @@ package enum EWD840AnimationChecks {
     package typealias Run = EWD840AnimationModel.Machine.ValidationScenario
 
     package static var ewd840_anim: Run {
-        get throws {
-            try .run("EWD840_anim",
-                     configuration: .init(N: 9),
-                     checking: [],
-                     expectingViolations: [.AnimInv],
-                     deadlock: nil,
-                     checkingMode: .simulation(traces: 100, maximumDepth: 100))
-        }
+        .run("EWD840_anim",
+                 configuration: .init(nodeCount: 9),
+                 checking: [],
+                 expectingViolations: [.AnimInv],
+                 deadlock: nil,
+                 checkingMode: .simulation(traces: 100, maximumDepth: 100))
     }
 }
