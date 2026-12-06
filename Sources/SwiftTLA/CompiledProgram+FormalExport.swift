@@ -1,5 +1,14 @@
 extension CompiledProgram {
     /// Specializes the resolved formal output for one authored validation.
+    package func render<Scenario: ModelValidationScenario>(external scenario: Scenario, parameters: TLAStateProjection,
+        refinementTargets: [String: (program: CompiledProgram, includesControl: Bool)]) throws -> RenderedSpecification {
+        let base = try render(validation: nil, configuration: parameters, refinementTargets: refinementTargets)
+        var selected = try base.selectingChecks(scenario.checking, formalPropertyNames: Scenario.Machine.formalPropertyNames,
+            behavior: scenario.behavior, fairnessProfile: scenario.selectedFairnessProfileName, publicActions: scenario.formalInteractions())
+        selected.compiledValidation = (scenario.name, identity)
+        return selected
+    }
+
     package func render(validation name: String?, configuration: TLAStateProjection? = nil,
         publicActions: [FormalPublicActionContract] = [],
         refinementTargets: [String: (program: CompiledProgram, includesControl: Bool)] = [:]) throws -> RenderedSpecification {

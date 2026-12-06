@@ -84,7 +84,7 @@ struct PublishedPortCompilerTests {
         let source = packageRoot()
             .appendingPathComponent("Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift")
         let compiled = try CompiledModel(source: String(contentsOf: source, encoding: .utf8), declarationNamed: "DijkstraMutexModel")
-        let scenarios = try DijkstraMutexModel.validationScenarios()
+        let scenarios = try [DijkstraMutexChecks.fourProcessSafety, DijkstraMutexChecks.threeProcessLiveness]
         try #require(Set(scenarios.map(\.name)) == ["Safety4Processors", "Liveness3Processors"])
         // Original machine-owned root TLA and CFG bytes, captured before export moved into the compiler.
         let configurations = [

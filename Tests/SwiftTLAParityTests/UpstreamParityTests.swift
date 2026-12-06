@@ -175,8 +175,8 @@ struct UpstreamParityTests {
             Set<DijkstraMutexModel.Process>([.one, .two, .three]),
             Set<DijkstraMutexModel.Process>([.one, .two, .three, .four]),
         ] {
-            let initial = try DijkstraMutexModel.initialMachines(
-                configuration: DijkstraMutexModel.Configuration(Proc: .init(population)))
+            let initial = try DijkstraMutexModel.Machine.initialMachines(
+                configuration: DijkstraMutexModel.Machine.Configuration(Proc: .init(population)))
             let members = Set(population.map(\.tlaValue))
             let flags = TLAValue.function(Dictionary(uniqueKeysWithValues: members.map { ($0, TLAValue.bool(true)) }))
             let controls = TLAValue.function(Dictionary(uniqueKeysWithValues: members.map { ($0, TLAValue.string("Li0")) }))
@@ -193,8 +193,8 @@ struct UpstreamParityTests {
                 #expect(state.value(for: temporary) == initialTemporary)
             }
         }
-        let initial = try DijkstraMutexModel.initialMachines(
-            configuration: DijkstraMutexModel.Configuration(Proc: [.one, .two, .three]))
+        let initial = try DijkstraMutexModel.Machine.initialMachines(
+            configuration: DijkstraMutexModel.Machine.Configuration(Proc: [.one, .two, .three]))
         let graph = try ReachabilityGraph(
             initialMachines: initial,
             maximumStates: 100_000,
@@ -209,13 +209,13 @@ struct UpstreamParityTests {
         #expect(try modelValidationScenarios().contains {
             $0.id == "dijkstra-mutex-0" && $0.scenario.name == "Safety4Processors"
         })
-        let scenario = try #require(DijkstraMutexModel.validationScenarios().first)
+        let scenario = try DijkstraMutexChecks.fourProcessSafety
         #expect(scenario.name == "Safety4Processors")
         #expect(scenario.configuration.Proc == [.one, .two, .three, .four])
         #expect(scenario.behavior == .specification)
         #expect(scenario.checking.properties == [.MutualExclusion])
         #expect(scenario.checking.checkDeadlock)
-        #expect(Set(DijkstraMutexModel.Property.allCases) ==
+        #expect(Set(DijkstraMutexModel.Machine.Property.allCases) ==
             [.MutualExclusion, .DeadlockFree, .StarvationFree, .DeadlockFreedom])
 
         let rendered = try renderCorpusValidation(scenario)
@@ -243,9 +243,7 @@ struct UpstreamParityTests {
         #expect(try modelValidationScenarios().contains {
             $0.id == "dijkstra-mutex-1" && $0.scenario.name == "Liveness3Processors"
         })
-        let scenario = try #require(DijkstraMutexModel.validationScenarios().first {
-            $0.name == "Liveness3Processors"
-        })
+        let scenario = try DijkstraMutexChecks.threeProcessLiveness
         #expect(scenario.configuration.Proc == [.one, .two, .three])
         #expect(scenario.behavior == .specification)
         #expect(scenario.checking.properties == [.MutualExclusion, .DeadlockFreedom])
@@ -269,9 +267,7 @@ struct UpstreamParityTests {
 
     @Test("three-process Dijkstra generated checker completes its selected liveness")
     func dijkstraGeneratedLivenessCompletes() throws {
-        let scenario = try #require(DijkstraMutexModel.validationScenarios().first {
-            $0.name == "Liveness3Processors"
-        })
+        let scenario = try DijkstraMutexChecks.threeProcessLiveness
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let report = try NativeValidationRunner.run(

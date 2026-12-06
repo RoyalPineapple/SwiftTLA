@@ -324,6 +324,16 @@ package final class ParserSession {
     }
 
     /// Source bindings visible to the source expression currently being parsed.
+    var configurationFields: [AuthoredStateField] = []
+    var configurationParameters: [String: (reference: ParameterReference, type: CompiledValueType)] = [:]
+
+    private func configurationParameter(_ expression: ExprSyntax, in scope: TypedFacadeScope) -> (reference: ParameterReference, type: CompiledValueType)? {
+        guard let member = expression.as(MemberAccessExprSyntax.self),
+              let receiver = member.base?.as(DeclReferenceExprSyntax.self),
+              receiver.baseName.text == authoredScopeReceiver, scope.isCheckingScope(receiver) else { return nil }
+        return configurationParameters[member.declName.baseName.sourceIdentifierName]
+    }
+
     var authoredFieldsAreScoped = false
     var authoredStateReceiver: String?
     var authoredScopeReceiver: String?
@@ -460,6 +470,7 @@ package final class ParserSession {
     }
 
     func decodeStateExpr(_ expression: ExprSyntax) -> StateExpr? {
+        if let input = configurationParameter(expression, in: sourceScope) { return .parameter(input.reference) }
         if let field = authoredField(expression, scope: sourceScope) { return .variable(field.0) }
         if let domain = builtinDomain(expression, scope: sourceScope) { return domain.value }
         if let enabled = decodeStepEnabledness(expression, scope: sourceScope) { return enabled }
@@ -1694,6 +1705,7 @@ package final class ParserSession {
         expectedType: CompiledValueType? = nil,
         requiresFormalResult: Bool = false
     ) -> StateExpr? {
+        if let input = configurationParameter(expression, in: scope) { return .parameter(input.reference) }
         if let field = authoredField(expression, scope: scope) { return .variable(field.0) }
         let expectedType = expectedType ?? expectedEnumType.flatMap { try? sourceTypeResolver.resolve($0) }
         let expectedEnumType = expectedType?.enumerationType ?? expectedEnumType
@@ -2159,6 +2171,7 @@ package final class ParserSession {
         _ expression: ExprSyntax,
         scope: TypedFacadeScope
     ) -> CompiledValueType? {
+        if let input = configurationParameter(expression, in: scope) { return input.type }
         if let field = authoredField(expression, scope: scope) { return field.1 }
         if effectObservation(expression, scope: scope) != nil { return .bool }
         if let domain = builtinDomain(expression, scope: scope) { return domain.type }

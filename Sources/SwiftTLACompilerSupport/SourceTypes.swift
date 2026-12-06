@@ -85,7 +85,7 @@ package final class SourceTypeResolver {
         self.nominalNames = nominalNames
     }
 
-    package static func qualifiedName(of declaration: StructDeclSyntax) -> String {
+    package static func qualifiedName(of declaration: some NamedDeclSyntax) -> String {
         var names = [declaration.name.text]
         var ancestor = declaration.parent
         while let node = ancestor {

@@ -36,11 +36,29 @@ extension NativeSwiftEmitter {
             }
             return "\\Configuration.`\(parameter.reference.name)`: .init(swiftName: \(String(reflecting: parameter.reference.name)), formalName: \(String(reflecting: formalName)))"
         }.joined(separator: ",\n")
+        let isAuthored = model.authoredHeader?.configuration != nil
+        let owner = isAuthored ? "input" : "self"
         let formalParameters = try parameters.map { parameter in
             let name = String(reflecting: parameter.reference.name)
-            let value = try formalValue("self.`" + parameter.reference.name + "`", type: program.bindingTypes[parameter.binder]!)
+            let value = try formalValue(owner + ".`" + parameter.reference.name + "`", type: program.bindingTypes[parameter.binder]!)
             return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(name))!, value: \(value))"
         }.joined(separator: ",\n")
+        let storedConfiguration = includeStoredConfiguration ? "public let configuration: Configuration\npublic var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }" : ""
+        if isAuthored {
+            return try fragments.declarations("""
+            fileprivate static var _configurationIdentity: String { \(String(reflecting: program.identity.value)) }
+            fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
+                [\(formalNames)]
+            }
+            fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
+                try SwiftTLA._nativeFormalProjection([\(formalParameters)])
+            }
+            static func Validation(_ name: String, label: String? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
+                configuration._validation(name, label: label)
+            }
+            \(storedConfiguration)
+            """)
+        }
         var body: [String] = []
         for parameter in parameters {
             guard let domain = program.behavior.parameterDomains[parameter.binder] else {
@@ -78,7 +96,7 @@ extension NativeSwiftEmitter {
                 \(body.joined(separator: "\n"))
             }
         }
-        \(includeStoredConfiguration ? "public let configuration: Configuration\npublic var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }" : "")
+        \(storedConfiguration)
         """)
         try addStructuralIdentity(to: &declarations, fields: parameters.map {
             (name: $0.reference.name, type: program.bindingTypes[$0.binder]!)

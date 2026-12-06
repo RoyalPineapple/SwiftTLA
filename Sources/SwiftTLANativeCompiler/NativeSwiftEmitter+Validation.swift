@@ -30,7 +30,7 @@ extension NativeSwiftEmitter {
     }
 
     mutating func validationDeclarations() throws -> [DeclSyntax] {
-        guard !program.behavior.validationScenarios.isEmpty else { return [] }
+        guard model.namespace || !program.behavior.validationScenarios.isEmpty else { return [] }
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }
@@ -129,17 +129,18 @@ extension NativeSwiftEmitter {
             }
             let actionNames = scenario.publicActionNames.map(String.init(reflecting:)).joined(separator: ", ")
             let interactionArgument: String
-            if !model.hasPublicActionDeclarations {
+            if !model.supportsPublicActions {
                 interactionArgument = ""
             } else if scenario.publicActionNames.isEmpty {
                 interactionArgument = "interactions: [],"
             } else {
-                interactionArgument = "interactions: try Self.spec._publicActions(for: \(String(reflecting: scenario.name)), names: [\(actionNames)], as: Self.Expect.self),"
+                let owner = model.namespace ? model.typeName : "Self"
+                interactionArgument = "interactions: try \(owner).spec._publicActions(for: \(String(reflecting: scenario.name)), names: [\(actionNames)], as: Self.Expect.self),"
             }
             scenarios.append("""
             ValidationScenario(name: \(String(reflecting: scenario.name)),
                 displayName: \(String(reflecting: scenario.displayLabel ?? scenario.name)),
-                \(hasConfiguration ? "configuration: try Configuration(\(bindings))," : "")
+                \(hasConfiguration ? "configuration: \(model.authoredHeader?.configuration == nil ? "try " : "")Configuration(\(bindings))," : "")
                 \(interactionArgument)
                 checking: ModelChecks(properties: [\(selected.map { ".\($0.1)" }.joined(separator: ", "))], checkDeadlock: \(scenario.checkDeadlock)),
                 checkingMode: \(checkingMode),
@@ -157,12 +158,12 @@ extension NativeSwiftEmitter {
         }
         let arguments = hasConfiguration ? "configuration: configuration" : ""
         let hasRandomSubset = hasRandomSubsetInitializer
-        let publicFields = try (model.hasPublicActionDeclarations ? model.api.variables : []).map { field in
+        let publicFields = try (model.supportsPublicActions ? model.api.variables : []).map { field in
             let name = program.layout.variables[field.id.ordinal].formalName
             let value = try formalValue("state." + field.swiftIdentifier, type: program.variableTypes[field.id]!)
             return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
         }.joined(separator: ",\n")
-        let interactions = model.hasPublicActionDeclarations ? """
+        let interactions = model.supportsPublicActions ? """
             let interactions: [Machine.Expect]
             private static func interactionProjection(_ state: Machine.State) throws -> SwiftTLA.TLAStateProjection {
                 try SwiftTLA._nativeFormalProjection([\(publicFields)])
@@ -179,10 +180,42 @@ extension NativeSwiftEmitter {
                 }
             }
         """ : ""
+        let peerAPI: String
+        if model.namespace {
+            let profiles = program.behavior.fairnessProfiles
+            let profileParameter = profiles.isEmpty ? "" : ", fairness: Fairness? = nil"
+            let profile = profiles.isEmpty ? "nil" : "fairness?.rawValue"
+            let ordinal = profiles.isEmpty ? "nil" : "fairness.map { Fairness.allCases.firstIndex(of: $0)! }"
+            let profileCases = profiles.map { "case `" + $0.name + "` = " + String(reflecting: $0.name) }.joined(separator: "\n")
+            peerAPI = """
+            \(profiles.isEmpty ? "" : "public enum Fairness: String, CaseIterable, Sendable { " + profileCases + " }")
+            fileprivate var isExternal = false
+            public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
+                guard isExternal else { return nil }
+                return try \(hasConfiguration ? "configuration.formalParameters()" : "SwiftTLA._nativeFormalProjection([])")
+            }
+            public static func run(_ name: String, \(hasConfiguration ? "configuration: Configuration, " : "")checking: Set<Property>,
+                checkDeadlock: Bool = true\(profileParameter)\(model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")) -> Self {
+                Self(name: name, displayName: name, \(hasConfiguration ? "configuration: configuration," : "")
+                    \(model.supportsPublicActions ? "interactions: expectations," : "")
+                    checking: .init(properties: checking, checkDeadlock: checkDeadlock), checkingMode: .exhaustive,
+                    behavior: .specification, selectedSymmetry: nil, selectedFairnessProfile: \(ordinal),
+                    selectedFairnessProfileName: \(profile), selectedView: nil, selectedPostcondition: nil, postconditionName: nil,
+                    postconditionExpectation: nil, expectations: Dictionary(uniqueKeysWithValues: checking.map { ($0, .satisfied) }),
+                    deadlockExpectation: checkDeadlock ? .satisfied : nil, isExternal: true)
+            }
+            """
+        } else { peerAPI = "" }
+        let registry = scenarios.isEmpty ? "" : """
+        public static func validationScenarios() throws -> [ValidationScenario] {
+            [\(scenarios.joined(separator: ",\n"))]
+        }
+        """
         let declarations = try fragments.declarations("""
         public struct ValidationScenario: ModelValidationScenario {
-            public typealias Machine = \(model.typeName)
-            public typealias Property = \(model.typeName).Property
+            public typealias Machine = \(model.machineTypeName)
+            public static var modelDeclarationName: String { \(String(reflecting: model.typeName)) }
+            public typealias Property = \(model.machineTypeName).Property
             public var compilationIdentity: \(nativeStringType) { \(String(reflecting: program.identity.value)) }
             public let name: \(nativeStringType)
             public let displayName: \(nativeStringType)
@@ -200,6 +233,7 @@ extension NativeSwiftEmitter {
             public let postconditionExpectation: ValidationExpectation?
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
+            \(peerAPI)
             public var usesView: \(nativeBoolType) { selectedView != nil }
 
             public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> \(nativeBoolType)? {
@@ -212,10 +246,10 @@ extension NativeSwiftEmitter {
             }
 
             public func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Machine> {
-                \(hasRandomSubset ? "if case .simulation = checkingMode { return try .init(states: \(model.typeName).sampledInitialMachines(\(arguments)), failures: []) }" : "")
-                return try \(model.typeName).initialOutcomes(\(arguments))
+                \(hasRandomSubset ? "if case .simulation = checkingMode { return try .init(states: \(model.machineTypeName).sampledInitialMachines(\(arguments)), failures: []) }" : "")
+                return try \(model.machineTypeName).initialOutcomes(\(arguments))
             }
-            public func initialMachines() throws -> [\(model.typeName)] {
+            public func initialMachines() throws -> [\(model.machineTypeName)] {
                 let outcome = try initialOutcomes()
                 return try SwiftTLA._completeNativeInitialOutcomes(outcome)
             }
@@ -275,9 +309,7 @@ extension NativeSwiftEmitter {
                 }
             }
         }
-        public static func validationScenarios() throws -> [ValidationScenario] {
-            [\(scenarios.joined(separator: ",\n"))]
-        }
+        \(registry)
         """)
         if program.requiresSourceDefaultDeadlockOutput && viewRuns.isEmpty && !hasRandomSubset {
             try verifyOrderedIntValidationOutput(declarations, model: model, arguments: arguments)
@@ -288,7 +320,7 @@ extension NativeSwiftEmitter {
 
 func verifyOrderedIntValidationOutput(_ declarations: [DeclSyntax], model: MacroCompilation,
                                       arguments: String) throws {
-    let modelName = model.typeName
+    let modelName = model.machineTypeName
     func mismatch() -> CompilationDiagnostic {
         CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
             path: "native.validation.initialOutcome",
@@ -358,7 +390,7 @@ func verifyOrderedIntValidationOutput(_ declarations: [DeclSyntax], model: Macro
               constructor.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "ValidationScenario"
         else { throw selectionMismatch() }
         let interactionSelections: [LabeledExprSyntax] = constructor.arguments.filter { $0.label?.text == "interactions" }
-        if model.hasPublicActionDeclarations {
+        if model.supportsPublicActions {
             let names = scenario.publicActionNames.map(String.init(reflecting:)).joined(separator: ", ")
             let expected = scenario.publicActionNames.isEmpty ? "[]" :
                 "try Self.spec._publicActions(for: \(String(reflecting: scenario.name)), names: [\(names)], as: Self.Expect.self)"

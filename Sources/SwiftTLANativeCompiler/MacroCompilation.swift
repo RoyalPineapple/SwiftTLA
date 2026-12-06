@@ -4,11 +4,14 @@ import SwiftTLACompilerSupport
 
 package final class MacroCompilation: Sendable {
     let branchLocations: [Int: String]
+    var supportsPublicActions: Bool { hasPublicActionDeclarations || (namespace && authoredHeader?.actions != nil) }
     let hasPublicActionDeclarations: Bool
     package let isParameterlessRefinementTarget: Bool
     let authoredHeader: SpecTypeHeader?
     let effectsType: String?
     let typeName: String
+    let namespace: Bool
+    var machineTypeName: String { namespace ? typeName + ".Machine" : typeName }
     let api: GeneratedMachineAPI
     package let program: CompiledProgram
     let directCopySource: DirectCopySource?
@@ -16,7 +19,7 @@ package final class MacroCompilation: Sendable {
     let stackSeedSource: OrderedIntStackSeedSource?
     let procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource]
 
-    package init(typeName: String, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:],
+    package init(typeName: String, namespace: Bool = false, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:],
          isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil, authoredHeader: SpecTypeHeader? = nil, directCopySource: DirectCopySource? = nil,
          directCopyLexicalSource: DirectCopyLexicalSource? = nil,
          stackSeedSource: OrderedIntStackSeedSource? = nil,
@@ -26,6 +29,7 @@ package final class MacroCompilation: Sendable {
         self.isParameterlessRefinementTarget = isParameterlessRefinementTarget
         self.branchLocations = branchLocations
         self.hasPublicActionDeclarations = hasPublicActionDeclarations
+        self.namespace = namespace
         self.typeName = typeName
         self.program = program
         self.directCopySource = directCopySource
@@ -51,6 +55,19 @@ package enum SwiftNativeCompiler {
         }
         var members = try emitter.machineMembers()
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
-        return members
+        guard compilation.namespace else { return members }
+        let owner = compilation.typeName
+        var aliases: [DeclSyntax] = []
+        if let header = compilation.authoredHeader {
+            for name in [Optional(header.state), header.actions, header.configuration].compactMap({ $0 }) {
+                aliases.append("public typealias \(raw: name) = \(raw: owner).\(raw: name)")
+            }
+        }
+        let conformance = compilation.program.layout.parameters.isEmpty ? "SwiftTLA.StateMachine" : "SwiftTLA.ConfiguredGeneratedModel"
+        let machine = try StructDeclSyntax("public struct Machine: \(raw: conformance)") {
+            for alias in aliases { alias }
+            for member in members { member }
+        }
+        return [DeclSyntax(machine)]
     }
 }

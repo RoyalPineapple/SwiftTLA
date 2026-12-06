@@ -90,6 +90,14 @@ extension ParserSession {
             sourceScope = sourceScope.extendingCheckingScope(authoredStateReceiver)
         }
         if let declarationScope { sourceScope = sourceScope.extendingCheckingScope(declarationScope) }
+        for field in configurationFields {
+            let reference = ParameterReference(name: field.name, tlaName: field.tlaName,
+                sourceOffset: field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset, sourceLength: field.identifier.trimmedLength.utf8Length)
+            let isInt = field.type == "Int"
+            let domain: StateExpr = isInt ? .integerSet : Bool.all.stateExpr
+            components.parameters.append(.init(reference: reference, swiftType: field.type, domain: domain))
+            configurationParameters[field.name] = (reference, isInt ? .int : .bool)
+        }
         func registerFields() {
             for field in authoredStateFields {
                 parseLocalDeclaration(field.declaration, into: &components, declarationScope: authoredStateReceiver)

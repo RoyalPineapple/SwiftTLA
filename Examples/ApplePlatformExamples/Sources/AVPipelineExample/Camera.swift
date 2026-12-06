@@ -6,12 +6,12 @@ import SwiftTLA
 @MainActor
 final class Camera {
     let media: CameraMedia
-    private let workflow: TransitionEffectSession<CameraWorkflow, CameraWorkflow.Action, CameraEffectsRequests>
+    private let workflow: TransitionEffectSession<CameraWorkflow.Machine, CameraWorkflow.Action, CameraEffectsRequests>
 
     init() throws {
         let media = try CameraMedia()
         self.media = media
-        workflow = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: .max, mediaLimit: .max))
+        workflow = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: .max, mediaLimit: .max))
             .connect { send in CameraDriver(media: media, send: send) }
     }
 

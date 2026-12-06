@@ -74,7 +74,7 @@ struct NativeSwiftEmitter {
     }
 
     private func sharedFunction(_ prefix: String, signature: String) -> String {
-        "\(model.typeName).\(sharedFunctionName(prefix, signature: signature))"
+        "\(model.machineTypeName).\(sharedFunctionName(prefix, signature: signature))"
     }
 
     private func sharedFunctionName(_ prefix: String, signature: String) -> String {
@@ -101,11 +101,11 @@ struct NativeSwiftEmitter {
                 "(_ value: \(swiftType(type))) throws -> SwiftTLA.TLAValue { return \(body) }")
             shared.projections[type] = project
         }
-        return "try \(receiver ?? model.typeName).\(project)(\(value))"
+        return "try \(receiver ?? model.machineTypeName).\(project)(\(value))"
     }
 
     func sharedComparator(_ left: CompiledValueType, _ right: CompiledValueType) -> String? {
-        shared.comparators[ComparedTypes(left: left, right: right)].map { "\(model.typeName).\($0)" }
+        shared.comparators[ComparedTypes(left: left, right: right)].map { "\(model.machineTypeName).\($0)" }
     }
 
     func crossOrdering(_ left: CompiledValueType, _ right: CompiledValueType) throws -> String {
@@ -124,7 +124,7 @@ struct NativeSwiftEmitter {
             (\(order))(lhs, rhs)
         }
         """)
-        return "\(model.typeName).\(name)"
+        return "\(model.machineTypeName).\(name)"
     }
 
     private var closedChoices: [CompiledExpression: Int] = [:]
@@ -568,7 +568,7 @@ struct NativeSwiftEmitter {
             let rank = rankFunction(type: name, cases: cases)
             body = "return \(rank)(lhs) < \(rank)(rhs)"
         case .named(let name):
-            let rank = "\(model.typeName).\(try enumRankName(name))"
+            let rank = "\(model.machineTypeName).\(try enumRankName(name))"
             body = "return \(rank)(lhs) < \(rank)(rhs)"
         case .array(let element):
             body = "return lhs.lexicographicallyPrecedes(rhs, by: \(try ordering(element)))"
@@ -683,7 +683,7 @@ struct NativeSwiftEmitter {
             var arguments = arguments + ["_nativeDepth"]
             arguments += inputs.variables.sorted { $0.ordinal < $1.ordinal }.map { stateValue($0, prefix: callerState) }
             if inputs.configuration { arguments.append("configuration") }
-            return "(try \(model.typeName)._nativeOperatorBody\(id.ordinal)(\(arguments.joined(separator: ", "))))"
+            return "(try \(model.machineTypeName)._nativeOperatorBody\(id.ordinal)(\(arguments.joined(separator: ", "))))"
         }
         let functionName = "_operator\(id.ordinal)"
         let call = "try \(functionName)(\(arguments.joined(separator: ", ")))"

@@ -6,6 +6,10 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct BarriersModel: Sendable {
+    package struct Configuration: Sendable {
+        @TLAName("N") package let processCount: Int
+    }
+
     package struct State {
         @TLAName("gate_2") package var secondGatePermits = 0
         package var lock = 1
@@ -31,17 +35,12 @@ package struct BarriersModel: Sendable {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Barriers") { state, scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Barriers") { state, config in
             Extends(.integers, .finiteSets)
-            let processCount = scope.parameter(tlaName: "N", as: Int.self, in: Int.all)
-            Assume(processCount > 0)
-            let processes = IntRange(1, through: processCount)
-
+            Assume(config.processCount > 0)
+            let processes = IntRange(1, through: config.processCount)
 
             Algorithm("barriers") {
-
-
-
 
                 Each(processes) { process in
                     Do(Action.Label.startBarrierRound) { Skip() }
@@ -51,9 +50,9 @@ package struct BarriersModel: Sendable {
                     }
                     Do(Action.Label.countArrival) { state.arrivalCount += 1 }
                     Do(Action.Label.checkForLastArrival) {
-                        If(state.arrivalCount == processCount) { Goto(Action.Label.openFirstGate) } else: { Goto(Action.Label.unlockAfterArrival) }
+                        If(state.arrivalCount == config.processCount) { Goto(Action.Label.openFirstGate) } else: { Goto(Action.Label.unlockAfterArrival) }
                     }
-                    Do(Action.Label.openFirstGate) { state.firstGatePermits += processCount }
+                    Do(Action.Label.openFirstGate) { state.firstGatePermits += config.processCount }
                     Do(Action.Label.unlockAfterArrival) { state.lock.set(1) }
                     Do(Action.Label.passFirstGate) {
                         Guard(state.firstGatePermits > 0)
@@ -67,7 +66,7 @@ package struct BarriersModel: Sendable {
                     Do(Action.Label.checkForLastDeparture) {
                         If(state.arrivalCount == 0) { Goto(Action.Label.openSecondGate) } else: { Goto(Action.Label.unlockAfterDeparture) }
                     }
-                    Do(Action.Label.openSecondGate) { state.secondGatePermits += processCount }
+                    Do(Action.Label.openSecondGate) { state.secondGatePermits += config.processCount }
                     Do(Action.Label.unlockAfterDeparture) { state.lock.set(1) }
                     Do(Action.Label.passSecondGate) {
                         Guard(state.secondGatePermits > 0)
@@ -133,8 +132,8 @@ package struct BarriersModel: Sendable {
                     )
                 }
                 Invariant("Inv") {
-                    IntRange(0, through: processCount).contains(state.firstGatePermits)
-                    IntRange(0, through: processCount).contains(state.secondGatePermits)
+                    IntRange(0, through: config.processCount).contains(state.firstGatePermits)
+                    IntRange(0, through: config.processCount).contains(state.secondGatePermits)
                     state.arrivalCount == arrivedProcesses.count
                     state.firstGatePermits <= 0 || processes.contains { process in
                         process.isAt(anyOf: Action.Label.unlockAfterArrival, .passFirstGate)
@@ -148,7 +147,7 @@ package struct BarriersModel: Sendable {
                     !enteringFirst || state.firstGatePermits == 0
                     processes.allSatisfy { process in
                         !process.isAt(anyOf: Action.Label.openFirstGate)
-                            || (state.arrivalCount == processCount && processes.allSatisfy { other in
+                            || (state.arrivalCount == config.processCount && processes.allSatisfy { other in
                                 process == other || other.isAt(anyOf: Action.Label.passFirstGate)
                             })
                     }
@@ -166,7 +165,7 @@ package struct BarriersModel: Sendable {
                     state.secondGatePermits <= 0 || state.secondGatePermits == secondChamber.count
                 }
             }
-            let abstract = Instance(of: BarrierModel.self) { Bind(\.N, to: processCount) }
+            let abstract = Instance(of: BarrierModel.self) { Bind(\.N, to: config.processCount) }
             let translatedPC = Dictionary<Int, String>.mapping(over: processes) { process in
                 If(process.isAt(anyOf:
                     Action.Label.lockForArrival, .countArrival, .checkForLastArrival, .openFirstGate,
@@ -176,8 +175,8 @@ package struct BarriersModel: Sendable {
                     If(process.isAt(anyOf: Action.Label.startBarrierRound) || state.secondGatePermits > 0, then: "b0", else: "b1"))
             }
             Refinement("BSpec", instance: abstract) { Map(\.pc, projecting: translatedPC) }
-            Validation("TwoProcesses") { Bind(processCount, to: 2) }
-            Validation("published") { Bind(processCount, to: 6) }
+            Validation("TwoProcesses", configuration: .init(processCount: 2))
+            Validation("published", configuration: .init(processCount: 6))
         }
     }
 }

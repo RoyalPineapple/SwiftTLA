@@ -41,3 +41,25 @@ package struct ModelParameterDeclaration: Sendable {
         self.domain = domain
     }
 }
+
+/// Immutable handles for one model declaration, shared by its builder and typed validations.
+public struct _ConfigurationParameters<Fields: Sendable>: Sendable {
+    public let fields: Fields
+    private let declarations: [ModelParameterDeclaration]
+
+    public init(_ declare: (SpecificationScope) -> Fields) {
+        let scope = SpecificationScope()
+        fields = declare(scope)
+        declarations = scope.parameters
+    }
+
+    public func register(in scope: SpecificationScope) -> Fields {
+        scope.parameters.append(contentsOf: declarations)
+        return fields
+    }
+}
+
+public protocol _AuthoredConfiguration: GeneratedModelConfiguration {
+    associatedtype Fields: Sendable
+    static var _parameters: _ConfigurationParameters<Fields> { get }
+}

@@ -16,10 +16,11 @@ struct NativeCodeGenerationTests {
     func cameraTransitionBodies() throws {
         let source = packageRoot().appendingPathComponent("Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift")
         let file = Parser.parse(source: try String(contentsOf: source, encoding: .utf8))
-        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        let declaration = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "CameraWorkflow" })
         let model = try TLASpecVerifier.parseAndVerify(declaration)
-        let methods = try SwiftNativeCompiler.members(for: model).compactMap { $0.as(FunctionDeclSyntax.self) }
+        let runtime = try #require(try SwiftNativeCompiler.members(for: model).compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
+        let methods = runtime.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         for name in ["record", "cancelRecording"] {
             let action = try #require(model.api.actions.first { $0.swiftIdentifier == name })
             let method = try #require(methods.first { $0.name.text == "_visitUpdates\(action.compiledAction.ordinal)" })

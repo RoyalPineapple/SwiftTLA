@@ -16,6 +16,12 @@ package struct ReadersWritersModel {
         package let actor: Int
     }
 
+    package struct Configuration: Sendable {
+        @TLAName("NumActors") package let actorCount: Int
+        // The AP instance exposes StopActivity(actor); MC observes the enclosing Stop action.
+        package let exposeStoppingActor: Bool
+    }
+
     package struct State {
         package var readers: Set<Int> = Set<Int>()
         package var writers: Set<Int> = Set<Int>()
@@ -31,12 +37,9 @@ package struct ReadersWritersModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ReadersWriters") { state, scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ReadersWriters") { state, config in
             Extends(.finiteSets, .naturals, .sequences)
-            let actorCount = scope.parameter(tlaName: "NumActors", as: Int.self, in: Int.all)
-            // The AP instance exposes StopActivity(actor); MC observes the enclosing Stop action.
-            let exposeStoppingActor = scope.parameter(as: Bool.self)
-            let actors = IntRange(1, through: actorCount)
+            let actors = IntRange(1, through: config.actorCount)
             // TryRead puts the actor in line. Look for ReadOrWrite later in the trace to see when access begins.
             let enqueueReadRequest = Do(Action.Label.enqueueReadRequest, over: actors) { actor in
                 let request = Request.expression(kind: RequestKind.read, actor: actor)
@@ -66,13 +69,13 @@ package struct ReadersWritersModel {
                     state.writers.remove(actor)
                 }
             }
-            let releaseAnyActiveActor = Do(Action.Label.releaseAnyActiveActor, when: !exposeStoppingActor) {
+            let releaseAnyActiveActor = Do(Action.Label.releaseAnyActiveActor, when: !config.exposeStoppingActor) {
                 With(state.readers.union(state.writers)) { actor in
                     finishActivity(actor)
                 }
             }
             Do(Action.Label.releaseActor, over: actors) { actor in
-                Guard(exposeStoppingActor && (state.readers.contains(actor) || state.writers.contains(actor)))
+                Guard(config.exposeStoppingActor && (state.readers.contains(actor) || state.writers.contains(actor)))
                 finishActivity(actor)
             }
 
@@ -98,22 +101,10 @@ package struct ReadersWritersModel {
                 .alwaysEventually(!state.readers.contains(actor)), .alwaysEventually(!state.writers.contains(actor)),
             ]) }
 
-            Validation("APReadersWriters") {
-                Bind(actorCount, to: 3)
-                Bind(exposeStoppingActor, to: true)
-            }.behavior(.initialAndNext).checking(only: [safety])
-            Validation("APReadersWritersTwoActors") {
-                Bind(actorCount, to: 2)
-                Bind(exposeStoppingActor, to: true)
-            }.behavior(.initialAndNext).checking(only: [safety])
-            Validation("MC") {
-                Bind(actorCount, to: 3)
-                Bind(exposeStoppingActor, to: false)
-            }.checking(only: [typeOK, safety, Liveness])
-            Validation("MCTwoActors") {
-                Bind(actorCount, to: 2)
-                Bind(exposeStoppingActor, to: false)
-            }.checking(only: [typeOK, safety, Liveness])
+            Validation("APReadersWriters", configuration: .init(actorCount: 3, exposeStoppingActor: true)).behavior(.initialAndNext).checking(only: [safety])
+            Validation("APReadersWritersTwoActors", configuration: .init(actorCount: 2, exposeStoppingActor: true)).behavior(.initialAndNext).checking(only: [safety])
+            Validation("MC", configuration: .init(actorCount: 3, exposeStoppingActor: false)).checking(only: [typeOK, safety, Liveness])
+            Validation("MCTwoActors", configuration: .init(actorCount: 2, exposeStoppingActor: false)).checking(only: [typeOK, safety, Liveness])
         }
     }
 }

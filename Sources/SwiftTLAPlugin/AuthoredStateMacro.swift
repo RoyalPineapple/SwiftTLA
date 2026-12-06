@@ -65,7 +65,7 @@ public struct FormalNameMacro: PeerMacro {
         }
         guard containingType.attributes.contains(where: {
             $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.hasSuffix("_TLAState") == true
-        }) || containingType.name.text == "State" else {
+        }) || ["State", "Configuration"].contains(containingType.name.text) else {
             throw SourceParseDiagnostic(message: "Use @TLAName on an authored State field.", source: node.trimmedDescription)
         }
         return []

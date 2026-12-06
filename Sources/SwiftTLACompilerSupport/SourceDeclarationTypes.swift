@@ -345,12 +345,12 @@ package enum ModelMacroError: Error, CustomStringConvertible, Equatable {
 
     package var description: String {
         switch self {
-        case .invalidHost: "@TLAModel requires a struct"
+        case .invalidHost: "@TLAModel requires a struct or a case-less enum"
         case .missingSpecification(let typeName): "\(typeName) must declare a static spec"
         case .emptyState: "The specification must declare at least one state variable"
         case .dynamicFiniteDomain(let typeName): "Enum \(typeName).finiteValues must be an array of its declared cases or synthesized allCases; dynamic or computed domains are not supported"
         case .multipleEffectDeclarations: "#spec accepts at most one effects declaration"
-        case .nonLiteralSpecification: "The static spec getter must contain only a direct #spec declaration, optionally preceded by return, with an inline builder closure and an optional literal module name"
+        case .nonLiteralSpecification: "Use a direct #spec declaration in a static let initializer or a static getter with an inline builder closure and an optional literal module name"
         case .dynamicModuleName: "#spec requires a literal module name"
         case .unsupportedEnumEncoding(let typeName): "Enum \(typeName).tlaValue must encode rawValue as .string, .constant, or .int matching its raw type, directly or through an exhaustive switch self; dynamic encodings are not supported"
         case .duplicateTypeDeclaration(let typeName): "Type '\(typeName)' is declared more than once in the model"

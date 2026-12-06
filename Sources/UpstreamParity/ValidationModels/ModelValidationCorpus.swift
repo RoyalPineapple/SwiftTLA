@@ -92,7 +92,7 @@ package struct CorpusRenderBatch {
     }
 
     package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> RenderedSpecification {
-        let owner = String(describing: Scenario.Machine.self)
+        let owner = Scenario.modelDeclarationName
         let compiled = try loadRegisteredModel(owner)
         var pending = compiled.refinementTargetNames
         var targets: [String: CompiledModel] = [:]

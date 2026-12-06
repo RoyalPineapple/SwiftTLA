@@ -32,7 +32,7 @@ public struct SpecExpressionMacro: ExpressionMacro {
         guard effectArguments.count <= 1 else { throw ModelMacroError.multipleEffectDeclarations }
         let effects = effectArguments.first
         if let header {
-            guard let module = header.name ?? context.lexicalContext.compactMap({ $0.as(StructDeclSyntax.self)?.name.text }).first else {
+            guard let module = header.name ?? context.lexicalContext.compactMap({ $0.as(StructDeclSyntax.self)?.name.text ?? $0.as(EnumDeclSyntax.self)?.name.text }).first else {
                 throw ModelMacroError.nonLiteralSpecification
             }
             name = StringLiteralExprSyntax(content: module)
@@ -107,7 +107,8 @@ public struct SpecExpressionMacro: ExpressionMacro {
             let binding: CodeBlockItemSyntax = "let \(raw: receiver) = \(raw: header.state)._fields(in: $0, initially: \(raw: domains))\n"
             rewritten.statements.insert(binding, at: rewritten.statements.startIndex)
             if hasSeparateScope {
-                let scopeBinding: CodeBlockItemSyntax = "let \(raw: params[1]) = $0\n"
+                let config = header.configuration.map { $0 + "._parameters.register(in: $0)" } ?? "$0"
+                let scopeBinding: CodeBlockItemSyntax = "let \(raw: params[1]) = \(raw: config)\n"
                 rewritten.statements.insert(scopeBinding, at: rewritten.statements.startIndex)
             }
             if let effects = header.effects {

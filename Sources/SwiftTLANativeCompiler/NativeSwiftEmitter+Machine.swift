@@ -298,8 +298,8 @@ extension NativeSwiftEmitter {
             }
             """)
         }
-        if model.hasPublicActionDeclarations {
-            declarations.append("typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>")
+        if model.supportsPublicActions {
+            declarations.append("public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>")
         }
     }
 
@@ -1644,7 +1644,7 @@ extension NativeSwiftEmitter {
             let actionValue = ".\(api.swiftIdentifier)" + (actionArguments.isEmpty ? "" : "(\(actionArguments.joined(separator: ", ")))")
             candidateEnumeration.append("do {\n" + loops + "try visit(\(actionValue))\n" + closing + "}\n")
         }
-        let formalForwarder = model.hasPublicActionDeclarations ? """
+        let formalForwarder = model.supportsPublicActions ? """
             try Self._formalCall(for: action)
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
@@ -1804,7 +1804,7 @@ extension NativeSwiftEmitter {
             },
             configurationArguments: configurationArguments,
             boundRoutes: scalarBoundRoutes(program: program, actions: model.api.actions),
-            sharedFormalCall: model.hasPublicActionDeclarations)
+            sharedFormalCall: model.supportsPublicActions)
         return declarations + domainDeclarations
     }
 

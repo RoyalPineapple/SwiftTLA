@@ -9,7 +9,7 @@ public struct PortModel: Sendable {
     public init<Scenario: ModelValidationScenario>(id: String, file: String, scenarios: @escaping @Sendable () throws -> [Scenario]) {
         self.id = id
         self.file = file
-        declaration = String(describing: Scenario.Machine.self)
+        declaration = Scenario.modelDeclarationName
         self.scenarios = { try scenarios() }
     }
 }

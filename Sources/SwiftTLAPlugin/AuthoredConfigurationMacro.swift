@@ -1,0 +1,37 @@
+import SwiftTLACompilerSupport
+import SwiftSyntax
+import SwiftSyntaxBuilder
+import SwiftSyntaxMacros
+
+public struct AuthoredConfigurationMacro: MemberMacro, ExtensionMacro {
+    public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax,
+                                conformingTo _: [TypeSyntax], in _: some MacroExpansionContext) throws -> [DeclSyntax] {
+        guard let config = declaration.as(StructDeclSyntax.self),
+              let owner = node.arguments?.as(LabeledExprListSyntax.self)?.first?.expression.as(MemberAccessExprSyntax.self)?.base else { return [] }
+        let fields = try AuthoredStateField.read(config, configuration: true)
+        let arguments = fields.map { "`\($0.name)`: \($0.type)" }.joined(separator: ", ")
+        let assignments = fields.map { "self.`\($0.name)` = `\($0.name)`" }.joined(separator: "\n")
+        let handles = fields.map { "public let `\($0.name)`: SwiftTLA.ModelParameter<\($0.type)>" }.joined(separator: "\n")
+        let register = fields.map { field in
+            let formal = field.tlaName.map { "tlaName: " + String(reflecting: $0) + ", " } ?? ""
+            let domain = field.type == "Int" ? ", in: Swift.Int.all" : ""
+            return "\(field.name): scope.parameter(\(formal)as: Swift.\(field.type).self\(domain), _name: \(String(reflecting: field.name)))"
+        }.joined(separator: ", ")
+        let bindings = fields.map { "SwiftTLA.Bind(Self._parameters.fields.`\($0.name)`, to: self.`\($0.name)`)" }.joined(separator: "\n")
+        return [
+            "public init(\(raw: arguments)) { \(raw: assignments) }",
+            "public struct Fields: Sendable { \(raw: handles) }",
+            "public static let _parameters = SwiftTLA._ConfigurationParameters { scope in Fields(\(raw: register)) }",
+            "public static var modelCompilationIdentity: String? { \(owner)._configurationIdentity }",
+            "public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] { \(owner)._configurationFields }",
+            "public func formalParameters() throws -> SwiftTLA.TLAStateProjection { try \(owner)._projectConfiguration(self) }",
+            "fileprivate func _validation(_ name: String, label: String?) -> SwiftTLA.ValidationDeclaration { SwiftTLA.Validation(name, label: label) { \(raw: bindings) } }",
+        ]
+    }
+
+    public static func expansion(of _: AttributeSyntax, attachedTo _: some DeclGroupSyntax,
+                                providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo _: [TypeSyntax],
+                                in _: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
+        [try ExtensionDeclSyntax("extension \(type): SwiftTLA._AuthoredConfiguration {}")]
+    }
+}

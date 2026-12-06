@@ -8,15 +8,16 @@ package struct AuthoredStateField {
     package let tlaName: String?
     package let type: String
     package let initial: ExprSyntax?
+    package let identifier: TokenSyntax
 
-    package static func read(_ state: StructDeclSyntax) throws -> [Self] {
+    package static func read(_ state: StructDeclSyntax, configuration: Bool = false) throws -> [Self] {
         try state.memberBlock.members.map { member in
             guard let variable = member.decl.as(VariableDeclSyntax.self),
                   variable.modifiers.allSatisfy({ ["public", "package", "internal"].contains($0.name.text) }),
-                  variable.bindingSpecifier.text == "var", variable.bindings.count == 1,
+                  variable.bindingSpecifier.text == (configuration ? "let" : "var"), variable.bindings.count == 1,
                   let binding = variable.bindings.first, binding.accessorBlock == nil,
-                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else {
-                throw SourceParseDiagnostic(message: "Declare each persistent State field as a stored var.", source: member.trimmedDescription)
+                  let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else {
+                throw SourceParseDiagnostic(message: configuration ? "Declare each Configuration input as a stored let." : "Declare each persistent State field as a stored var.", source: member.trimmedDescription)
             }
             let tlaName: String?
             if variable.attributes.isEmpty {
@@ -39,7 +40,10 @@ package struct AuthoredStateField {
             guard let type else {
                 throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type.", source: binding.trimmedDescription)
             }
-            return Self(name: name, tlaName: tlaName, type: type, initial: initial)
+            if configuration, initial != nil || !["Int", "Bool"].contains(type) {
+                throw SourceParseDiagnostic(message: "Use an explicitly typed Int or Bool Configuration input.", source: binding.trimmedDescription)
+            }
+            return Self(name: identifier.text, tlaName: tlaName, type: type, initial: initial, identifier: identifier)
         }
     }
 }
@@ -47,6 +51,7 @@ package struct AuthoredStateField {
 package struct SpecTypeHeader {
     package let state: String
     package let actions: String?
+    package let configuration: String?
     package let effects: String?
     package let name: String?
     package let domains: ExprSyntax?
@@ -83,18 +88,19 @@ package struct SpecTypeHeader {
         guard let first = arguments.first, first.label == nil, let state = metatype(first.expression) else { return nil }
         var values: [String: ExprSyntax] = [:]
         for arg in arguments.dropFirst() {
-            guard let label = arg.label?.text, ["actions", "effects", "named", "initially"].contains(label),
+            guard let label = arg.label?.text, ["actions", "configuration", "effects", "named", "initially"].contains(label),
                   values.updateValue(arg.expression, forKey: label) == nil else {
                 throw SourceParseDiagnostic(message: "Supply each #spec header argument once.", source: arg.trimmedDescription)
             }
         }
         let name = values["named"]?.as(StringLiteralExprSyntax.self)?.representedLiteralValue
         let actions = metatype(values["actions"])
+        let configuration = metatype(values["configuration"])
         let effects = metatype(values["effects"])
         guard (values["named"] == nil || name != nil), (values["actions"] == nil || actions != nil),
-              (values["effects"] == nil || effects != nil) else {
+              (values["configuration"] == nil || configuration == "Configuration"), (values["effects"] == nil || effects != nil) else {
             throw SourceParseDiagnostic(message: "Use a literal module name and explicit declaration metatypes.", source: first.trimmedDescription)
         }
-        return Self(state: state, actions: actions, effects: effects, name: name, domains: values["initially"])
+        return Self(state: state, actions: actions, configuration: configuration, effects: effects, name: name, domains: values["initially"])
     }
 }

@@ -5,8 +5,8 @@ import SwiftTLA
 package func inlineValidationName(in call: FunctionCallExprSyntax) -> String? {
     guard let first = call.arguments.first, first.label == nil,
           let name = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !name.isEmpty,
-          call.trailingClosure != nil else { return nil }
-    let remaining = call.arguments.dropFirst()
+          call.trailingClosure != nil || call.arguments.contains(where: { $0.label?.text == "configuration" }) else { return nil }
+    let remaining = call.arguments.dropFirst().filter { $0.label?.text != "configuration" }
     guard remaining.isEmpty || (remaining.count == 1 && remaining.first?.label?.text == "label"
         && remaining.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue?.isEmpty == false)
     else { return nil }
@@ -38,7 +38,7 @@ extension ParserSession {
         func declaration() throws(SourceParseDiagnostic) -> ValidationDeclaration {
             guard let name = boundName ?? inlineValidationName(in: root),
                   boundName == nil || root.arguments.allSatisfy({ $0.label?.text == "label" }),
-                  let body = root.trailingClosure else {
+                  root.trailingClosure != nil || !configurationFields.isEmpty else {
                 throw SourceParseDiagnostic(message: "Validation requires a nonempty inline name literal or an immutable let binding, followed by typed parameter bindings.", source: root)
             }
             if boundName == nil, let argument = root.arguments.first {
@@ -47,7 +47,26 @@ extension ParserSession {
             }
             let displayLabel = try declarationDisplayLabel(root, kind: "validation")
             var bindings: [ValidationBinding] = []
-            for statement in body.statements {
+            if let argument = root.arguments.first(where: { $0.label?.text == "configuration" }) {
+                guard root.arguments.filter({ $0.label?.text == "configuration" }).count == 1, root.trailingClosure == nil,
+                      !configurationFields.isEmpty, let initCall = argument.expression.as(FunctionCallExprSyntax.self),
+                      initCall.trailingClosure == nil, initCall.additionalTrailingClosures.isEmpty,
+                      [".init", "Configuration", "Configuration.init"].contains(initCall.calledExpression.trimmedDescription),
+                      initCall.arguments.map({ $0.label?.text }) == configurationFields.map({ Optional($0.name) }) else {
+                    throw SourceParseDiagnostic(message: "Supply this model's Configuration with all its labeled fields.", source: argument)
+                }
+                for value in initCall.arguments {
+                    guard let key = value.label?.text, let parameter = configurationParameters[key],
+                          let expression = decodeTypedFacadeValue(value.expression, scope: sourceScope, expectedType: parameter.type) else {
+                        throw SourceParseDiagnostic(message: "Invalid configuration value.", source: value)
+                    }
+                    recordValidationBinding(named: name, parameter: key, at: value.expression)
+                    bindings.append(.init(parameter: parameter.reference, value: expression))
+                }
+            } else if root.trailingClosure == nil {
+                throw SourceParseDiagnostic(message: "Supply a configuration or validation bindings.", source: root)
+            }
+            for statement in root.trailingClosure?.statements ?? [] {
                 guard case .expr(let expression) = statement.item,
                       let binding = expression.as(FunctionCallExprSyntax.self),
                       compilerGrammarName(in: binding.calledExpression) == "Bind",

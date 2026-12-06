@@ -63,8 +63,7 @@ struct PublicActionExpectationTests {
 
         let clock = try String(contentsOf: root.appendingPathComponent(
             "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift"), encoding: .utf8)
-        let camera = try String(contentsOf: root.appendingPathComponent(
-            "Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
+        let camera = try cameraSource(in: root)
         let branch = """
         import SwiftTLA
         import SwiftTLAMacros
@@ -91,7 +90,7 @@ struct PublicActionExpectationTests {
         let cases = [
             (clock, "ClockModel", "clockCorrectness", "toProduce: .init(hour: 0", "toProduce: .init(hour: 23"),
             (camera, "CameraWorkflow", "cameraStart", "toFailWith: .noMatchingSuccessor", "toProduce: .init(phase: .recording, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0)"),
-            (branch, "Branch", "selfLoop", "Guard(value == 1)", "Guard(value == 0)")
+            (branch, "Branch", "selfLoop", "When(value == 1)", "When(value == 0)")
         ]
         for (source, model, scenario, original, wrong) in cases {
             try #require(source.components(separatedBy: original).count == 2)
@@ -99,13 +98,14 @@ struct PublicActionExpectationTests {
                 let code = correct ? source : source.replacingOccurrences(of: original, with: wrong)
                 let output = work.appendingPathComponent("\(model)-\(correct)")
                 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
+                let selected = model == "CameraWorkflow" ? "CameraChecks.cameraStart" : "try \(model).validationScenarios().first { $0.name == \(String(reflecting: scenario)) }!"
                 let client = try runExternalGeneratedConsumer(code + "\n" + #"""
                 import SwiftTLANativeCompiler
                 import Foundation
                 import Foundation
                 @main struct Client {
                     static func main() throws {
-                        let scenario = try \#(model).validationScenarios().first { $0.name == "\#(scenario)" }!
+                        let scenario = \#(selected)
                         let native = try scenario.checkPublicActions()
                         let checks = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "\#(model)").render(validation: scenario).publicActionChecks
                         precondition(checks.count == 1 && native.map(\.name) == checks.map(\.name))
@@ -429,22 +429,21 @@ struct PublicActionExpectationTests {
 
     @Test("camera rejection checks its exact error and complete snapshot after one public send")
     func cameraRejection() throws {
-        let url = packageRoot().appendingPathComponent("Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift")
-        let camera = try String(contentsOf: url, encoding: .utf8)
+        let camera = try cameraSource(in: packageRoot())
         let client = try runExternalGeneratedConsumer(camera + "\n" + #"""
         @main struct Client {
             static func main() throws {
-                let scenario = try CameraWorkflow.validationScenarios().first!
+                let scenario = CameraChecks.cameraStart
                 let results = try scenario.checkPublicActions()
                 precondition(results.map(\.verdict) == [.passed])
-                let valid = CameraWorkflow.Expect("record", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .noMatchingSuccessor)
-                let wrong = CameraWorkflow.Expect("wrong", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .ambiguousAction)
-                var live = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+                let valid = CameraWorkflow.Machine.Expect("record", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .noMatchingSuccessor)
+                let wrong = CameraWorkflow.Machine.Expect("wrong", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .ambiguousAction)
+                var live = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
                 try live.send(.start)
                 try live.send(.ready)
                 var calls = 0
-                func observe(_ expectation: CameraWorkflow.Expect, changeAfterRejection: Bool) -> PublicActionResult {
-                    expectation._check(make: { try CameraWorkflow.makeMachine($0, configuration: .init(attemptLimit: 8, mediaLimit: 2)) }, send: { machine, action in
+                func observe(_ expectation: CameraWorkflow.Machine.Expect, changeAfterRejection: Bool) -> PublicActionResult {
+                    expectation._check(make: { try CameraWorkflow.Machine.makeMachine($0, configuration: .init(attemptLimit: 8, mediaLimit: 2)) }, send: { machine, action in
                         calls += 1
                         do { try machine.send(action) } catch {
                             if changeAfterRejection { machine = live }
@@ -454,11 +453,19 @@ struct PublicActionExpectationTests {
                 }
                 precondition(observe(wrong, changeAfterRejection: false).verdict == .failed && calls == 1)
                 precondition(observe(valid, changeAfterRejection: true).verdict == .failed && calls == 2)
-                let invalid = CameraWorkflow.Expect("invalid", sending: .record, from: .init(phase: .live, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .invalidInitialState)
+                let invalid = CameraWorkflow.Machine.Expect("invalid", sending: .record, from: .init(phase: .live, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .invalidInitialState)
                 precondition(observe(invalid, changeAfterRejection: false).verdict == .invalidStart && calls == 2)
             }
         }
         """#)
         try #require(client.status == 0, "\(client.output)")
     }
+}
+
+
+private func cameraSource(in root: URL) throws -> String {
+    let source = root.appendingPathComponent("Examples/ApplePlatformExamples/Sources/AVPipeline")
+    return try ["CameraWorkflow.swift", "CameraChecks.swift"].map {
+        try String(contentsOf: source.appendingPathComponent($0), encoding: .utf8)
+    }.joined(separator: "\n")
 }

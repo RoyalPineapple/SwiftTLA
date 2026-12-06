@@ -59,7 +59,7 @@ extension NativeSwiftEmitter {
             public let displayName: \(nativeStringType)
             \(configured ? "public let configuration: Configuration" : "")
             public func evaluateAssumptions() throws -> AssumptionEvaluation {
-                try \(model.typeName).evaluateAssumptions(\(parameterCall))
+                try \(model.machineTypeName).evaluateAssumptions(\(parameterCall))
             }
         }
         public static func validationScenarios() throws -> [ValidationScenario] {

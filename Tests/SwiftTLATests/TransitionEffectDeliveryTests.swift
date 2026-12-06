@@ -36,6 +36,7 @@ struct TransitionEffectDeliveryTests {
         let tools = try ResolvedTLCToolchain(toolRoot: root, projectRoot: project, pin: pin)
         var source = try String(contentsOf: project.appendingPathComponent(
             "Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
+        source += try "\n" + String(contentsOf: project.appendingPathComponent("Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift"), encoding: .utf8)
         if receiver == "enum" {
             let start = try #require(source.range(of: "@TLAEffects")).lowerBound
             let end = try #require(source.range(of: "@TLAModel", range: start..<source.endIndex)).lowerBound
@@ -53,7 +54,7 @@ struct TransitionEffectDeliveryTests {
 
             """ + "\n")
         }
-        let original = "phase.set(Phase.discarding)\n                    effects.discardClip(attempt: attempt)"
+        let original = "phase.set(Phase.discarding)\n                effects.discardClip(attempt: attempt)"
         try #require(source.components(separatedBy: original).count == 2)
         for corrupt in [false, true] {
             let code = corrupt ? source.replacingOccurrences(of: original, with:
@@ -66,12 +67,12 @@ struct TransitionEffectDeliveryTests {
             import Foundation
             @main struct Client {
                 static func main() throws {
-                    let scenario = try CameraWorkflow.validationScenarios().first!
-                    let machine = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 2, mediaLimit: 2))
-                    let property = CameraWorkflow.Property.cancellingDiscardsTheClip
-                    let name = CameraWorkflow.formalPropertyNames[property]!
-                    let properties: Set<CameraWorkflow.Property> = [property, .savingRequestsTheClip]
-                    let names = Set(properties.map { CameraWorkflow.formalPropertyNames[$0]! })
+                    let scenario = CameraChecks.cameraStart
+                    let machine = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 2, mediaLimit: 2))
+                    let property = CameraWorkflow.Machine.Property.cancellingDiscardsTheClip
+                    let name = CameraWorkflow.Machine.formalPropertyNames[property]!
+                    let properties: Set<CameraWorkflow.Machine.Property> = [property, .savingRequestsTheClip]
+                    let names = Set(properties.map { CameraWorkflow.Machine.formalPropertyNames[$0]! })
                     let report = try machine.checkReport(properties: properties, checkDeadlock: false, maximumStates: 256)
                     switch report.outcome {
                     case .counterexample(let witness):

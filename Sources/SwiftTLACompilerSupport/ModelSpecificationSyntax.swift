@@ -29,11 +29,14 @@ package enum ModelSpecificationSyntax {
         guard declarations.count == 1,
               declaration.modifiers.contains(where: { $0.name.text == "static" }),
               declaration.bindings.count == 1,
-              let binding = declaration.bindings.first,
-              binding.initializer == nil,
-              let accessors = binding.accessorBlock?.accessors
-        else { throw Failure.nonLiteralSpecification }
-
+              let binding = declaration.bindings.first else { throw Failure.nonLiteralSpecification }
+        if let initializer = binding.initializer {
+            guard declaration.bindingSpecifier.tokenKind == .keyword(.let), binding.accessorBlock == nil,
+                  let source = try specMacroSource(from: initializer.value, defaultName: defaultName)
+            else { throw Failure.nonLiteralSpecification }
+            return source
+        }
+        guard let accessors = binding.accessorBlock?.accessors else { throw Failure.nonLiteralSpecification }
         let statements: CodeBlockItemListSyntax
         if let body = accessors.as(CodeBlockItemListSyntax.self) {
             statements = body

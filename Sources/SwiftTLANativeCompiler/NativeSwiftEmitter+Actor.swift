@@ -3,7 +3,7 @@ import SwiftTLA
 
 extension NativeSwiftEmitter {
     func actorMembers() -> [DeclSyntax] {
-        let typeName = model.typeName
+        let typeName = model.machineTypeName
         let configurationParameters = machineParameters
         let appendedConfigurationParameters = configurationParameters.isEmpty
             ? ""

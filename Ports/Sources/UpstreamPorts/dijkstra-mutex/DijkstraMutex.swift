@@ -11,7 +11,7 @@ import SwiftTLAMacros
 /// inspect. `OneOf` keeps that source-level TLA+ union explicit in Swift and
 /// preserves its formal representation.
 @TLAModel
-package struct DijkstraMutexModel: Sendable {
+package enum DijkstraMutexModel {
     package enum Process: String, CaseIterable, FiniteTLAValueDomain {
         case one = "p1"
         case two = "p2"
@@ -152,16 +152,11 @@ package struct DijkstraMutexModel: Sendable {
                         Proc.contains { member in At(Label.critical, member) }
                     )
                     LeadsTo("StarvationFree", At(Label.li0, selfID), At(Label.critical, selfID))
-                    let DeadlockFreedom = LeadsTo("DeadlockFreedom",
+                    LeadsTo("DeadlockFreedom",
                         !At(Label.li5, selfID) && !At(Label.li6, selfID) && !At(Label.nonCritical, selfID),
                         Proc.contains { member in At(Label.critical, member) }
                     )
-                    Validation("Safety4Processors") {
-                        Bind(Proc, to: Set<Process>([.one, .two, .three, .four]))
-                    }.checking(only: [MutualExclusion])
-                    Validation("Liveness3Processors") {
-                        Bind(Proc, to: Set<Process>([.one, .two, .three]))
-                    }.usingFairness(NonCriticalMayStutter).checking(only: [MutualExclusion, DeadlockFreedom])
+
                 }
 
                 MutualExclusion

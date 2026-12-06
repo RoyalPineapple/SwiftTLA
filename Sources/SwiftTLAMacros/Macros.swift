@@ -98,6 +98,18 @@ public macro spec<S: _AuthoredModelState, E>(_ state: S.Type, effects: E.Type, n
 public macro spec<S: _AuthoredModelState, E>(_ state: S.Type, effects: E.Type, named name: StaticString? = nil, initially: S.InitialDomains, @SpecBuilder _ body: (S.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
     #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.Effects: TransitionEffects, S.Effects.Declaration == E
 
+@attached(member, names: arbitrary)
+@attached(extension, conformances: _AuthoredConfiguration)
+public macro _TLAConfiguration(_ owner: Any.Type) = #externalMacro(module: "SwiftTLAPlugin", type: "AuthoredConfigurationMacro")
+
+@freestanding(expression)
+public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, C: _AuthoredConfiguration>(_ state: S.Type, actions: A.Type, configuration: C.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, C.Fields) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void
+
+@freestanding(expression)
+public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, C: _AuthoredConfiguration, E>(_ state: S.Type, actions: A.Type, configuration: C.Type, effects: E.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, C.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void, S.Effects.Declaration == E, S.Effects: TransitionEffects
+
 /// Represents the stored properties of a Swift struct as a TLA+ tuple, in declaration order.
 @attached(member, names: named(expression))
 @attached(extension, conformances: _GeneratedTupleValue, names: named(defaultValue), named(formalValueShape), named(tlaValue), named(init), named(_formalTupleIndex), named(sourceIssue))

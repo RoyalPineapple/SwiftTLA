@@ -64,15 +64,15 @@ private struct LastDeclaration {
 
 extension ModelExpansion {
     fileprivate static func declarationFacts(_ declaration: some DeclGroupSyntax, compiled: MacroCompilation? = nil, sharedTypes: NativeTypeDeclarations? = nil) -> DeclarationFacts? {
-        guard let host = declaration.as(StructDeclSyntax.self) else { return nil }
+        guard let host = declaration.asProtocol(NamedDeclSyntax.self) else { return nil }
         let cache = Thread.current.threadDictionary
         let key = "SwiftTLA.ModelMacro.lastDeclaration.\(String(reflecting: Self.self))"
-        let source = Array(host.description.utf8)
-        let owner = Array(SourceTypeResolver.qualifiedName(of: host).utf8)
+        let source = Array(declaration.description.utf8)
+        let owner = Array(host.name.text.utf8)
         if let prior = cache[key] as? LastDeclaration, prior.source == source, prior.owner == owner {
             return prior.facts
         }
-        guard let model = compiled ?? (try? TLASpecVerifier.parseAndVerify(host, modules: formalModules)) else { return nil }
+        guard let model = compiled ?? (try? TLASpecVerifier.parseAndVerify(declaration, modules: formalModules)) else { return nil }
         let facts = DeclarationFacts(model, types: sharedTypes ?? NativeTypeDeclarations(program: model.program))
         cache[key] = LastDeclaration(source: source, owner: owner, facts: facts)
         return facts
@@ -84,7 +84,7 @@ extension ModelExpansion {
         providingAttributesFor member: some DeclSyntaxProtocol,
         in context: some MacroExpansionContext
     ) throws -> [AttributeSyntax] {
-        if declaration.is(EnumDeclSyntax.self) {
+        if declaration.is(EnumDeclSyntax.self), node.attributeName.trimmedDescription.hasSuffix("_TLAActionPayloads") {
             let selected = node.arguments?.as(LabeledExprListSyntax.self)?.compactMap {
                 $0.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
             } ?? []
@@ -100,9 +100,9 @@ extension ModelExpansion {
         }
         if let action = member.as(EnumDeclSyntax.self),
            (!SourceDeclarationTypes.actionLabelCases(in: action).isEmpty || action.memberBlock.members.contains(where: { $0.decl.is(StructDeclSyntax.self) || $0.decl.is(EnumDeclSyntax.self) })),
-           let host = declaration.as(StructDeclSyntax.self),
-           let specification = try? ModelSpecificationSyntax.find(in: host.memberBlock.members, defaultName: host.name.text),
-           specification.header?.actions == action.name.text, let facts = declarationFacts(host) {
+           let host = declaration.asProtocol(NamedDeclSyntax.self),
+           let specification = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text),
+           specification.header?.actions == action.name.text, let facts = declarationFacts(declaration) {
             let selected = action.memberBlock.members.compactMap { member -> String? in
                 if let record = member.decl.as(StructDeclSyntax.self),
                    facts.records.contains(SourceTypeResolver.qualifiedName(of: host) + "." + action.name.text + "." + record.name.text) { return record.name.text }
@@ -116,8 +116,14 @@ extension ModelExpansion {
             }
         }
         if let record = member.as(StructDeclSyntax.self) {
-            if let host = declaration.as(StructDeclSyntax.self),
-               let header = try? ModelSpecificationSyntax.find(in: host.memberBlock.members, defaultName: host.name.text)?.header,
+            if let host = declaration.asProtocol(NamedDeclSyntax.self),
+               let header = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text)?.header,
+               record.name.text == header.configuration {
+                let owner = host.name.text + (declaration.is(EnumDeclSyntax.self) ? ".Machine" : "")
+                return [AttributeSyntax(stringLiteral: "@_TLAConfiguration(" + owner + ".self)")]
+            }
+            if let host = declaration.asProtocol(NamedDeclSyntax.self),
+               let header = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text)?.header,
                record.name.text == header.state {
                 if let effects = header.effects { return [AttributeSyntax(stringLiteral: "@_TLAState(\(effects)Requests.self)")] }
                 return ["@_TLAState"]

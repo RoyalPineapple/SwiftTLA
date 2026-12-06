@@ -51,10 +51,12 @@ package enum TLASpecVerifier {
     private static func verifiedModel<Evidence>(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
         armLocation: ((FunctionCallExprSyntax) -> String?)?,
         compile: (TLASpec) throws -> (CompiledSpecification, Evidence)) throws -> (model: MacroCompilation, evidence: Evidence) {
-        guard let declaration = declaration.as(StructDeclSyntax.self) else {
-            throw ModelMacroError.invalidHost
-        }
-        let typeName = declaration.name.text
+        let typeName: String
+        if let model = declaration.as(StructDeclSyntax.self) { typeName = model.name.text }
+        else if let model = declaration.as(EnumDeclSyntax.self),
+                !model.memberBlock.members.contains(where: { $0.decl.is(EnumCaseDeclSyntax.self) }) {
+            typeName = model.name.text
+        } else { throw ModelMacroError.invalidHost }
         let memberList = declaration.memberBlock.members
 
         guard let source = try Self.findSpec(in: memberList, defaultName: typeName) else {
@@ -73,6 +75,15 @@ package enum TLASpecVerifier {
                 throw SourceParseDiagnostic(message: "#spec actions must name a nested Swift enum.", source: source.closure)
             }
             try parser.bindAuthoredState(header, state: state, closure: source.closure)
+            if let name = header.configuration {
+                guard let configuration = sourceMetadata.structs[name] else {
+                    throw SourceParseDiagnostic(message: "Declare the registered Configuration as a nested struct.", source: source.closure)
+                }
+                parser.configurationFields = try AuthoredStateField.read(configuration, configuration: true)
+                guard !parser.configurationFields.isEmpty else {
+                    throw SourceParseDiagnostic(message: "Omit Configuration for a parameterless model.", source: configuration)
+                }
+            }
         }
         var branchLocations: [Int: String] = [:]
         if let armLocation {
@@ -101,7 +112,7 @@ package enum TLASpecVerifier {
             let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
             let stackSeedSource = OrderedIntStackSeedSource.check(source.closure, program: program)
             let model = try MacroCompilation(
-                typeName: typeName, program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
+                typeName: typeName, namespace: declaration.is(EnumDeclSyntax.self), program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
                 authoredActionNames: parser.authoredActionNames,
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
                 branchLocations: branchLocations,
@@ -143,7 +154,7 @@ package enum TLASpecVerifier {
 public struct CompiledModel: Sendable {
     private let compilation: MacroCompilation
 
-    public init(declaration: StructDeclSyntax, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
+    public init<D: DeclGroupSyntax & NamedDeclSyntax>(declaration: D, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
         if TLASpecVerifier.storedInstanceBinding(in: declaration) != nil {
             throw CompiledValueType.diagnostic(declaration.name.text, TLASpecVerifier.storedInstanceMessage)
         }
@@ -161,14 +172,20 @@ public struct CompiledModel: Sendable {
     /// Selects one top-level model by its Swift declaration name.
     public init(source: String, declarationNamed name: String, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
         let file = Parser.parse(source: source)
-        let matches = file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.filter { $0.name.text == name }
+        let matches = file.statements.filter {
+            $0.item.as(StructDeclSyntax.self)?.name.text == name || $0.item.as(EnumDeclSyntax.self)?.name.text == name
+        }
         guard !file.hasError, matches.count == 1, let declaration = matches.first else {
             throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: name,
                 expected: "one model declaration in a valid Swift source file",
                 actual: "found \(matches.count) matching declarations",
                 nextSafeAction: "Supply the model's source and Swift declaration name.")
         }
-        try self.init(declaration: declaration, fileName: fileName, modules: modules)
+        if let model = declaration.item.as(EnumDeclSyntax.self) {
+            try self.init(declaration: model, fileName: fileName, modules: modules)
+        } else if let model = declaration.item.as(StructDeclSyntax.self) {
+            try self.init(declaration: model, fileName: fileName, modules: modules)
+        } else { throw ModelMacroError.invalidHost }
     }
 
     public init(contentsOf file: URL, declarationNamed name: String, modules: [String: TLASpec] = [:]) throws {
@@ -195,10 +212,13 @@ public struct CompiledModel: Sendable {
     /// Projects the authored typed expectations from the compiled Swift scenario.
     public func render<Scenario: ModelValidationScenario>(validation scenario: Scenario, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
         guard scenario.compilationIdentity == compilation.program.identity.value,
-              String(describing: Scenario.Machine.self) == compilation.typeName else {
+              String(reflecting: Scenario.Machine.self).hasSuffix("." + compilation.machineTypeName) else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering, path: scenario.name,
                 expected: compilation.typeName, actual: String(describing: Scenario.Machine.self),
                 nextSafeAction: "Supply a scenario generated from the same model declaration.")
+        }
+        if let parameters = try scenario.externalRunParameters() {
+            return try compilation.program.render(external: scenario, parameters: parameters, refinementTargets: linkedPrograms(targets))
         }
         return try compilation.program.render(validation: scenario.name, publicActions: scenario.formalInteractions(),
             refinementTargets: linkedPrograms(targets))

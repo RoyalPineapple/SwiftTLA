@@ -88,7 +88,9 @@ public protocol ModelValidationScenario: Sendable {
     var formalPropertyNames: [Property: String] { get }
     var usesView: Bool { get }
     var selectedFairnessProfileName: String? { get }
+    static var modelDeclarationName: String { get }
     var compilationIdentity: String { get }
+    func externalRunParameters() throws -> TLAStateProjection?
     func formalInteractions() throws -> [FormalPublicActionContract]
     func checkPublicActions() throws -> [PublicActionResult]
     /// Custom implementations must forward the supplied fairness scopes to native traversal.
@@ -150,6 +152,9 @@ public protocol AssumptionValidationScenario: Sendable {
 }
 
 extension ModelValidationScenario {
+    public static var modelDeclarationName: String { String(describing: Machine.self) }
+    public func externalRunParameters() throws -> TLAStateProjection? { nil }
+
     public func initialOutcomes() throws -> InitialEvaluationOutcomes<Machine> {
         try .init(states: initialMachines(), failures: [])
     }

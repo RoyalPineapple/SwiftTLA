@@ -39,7 +39,7 @@ package enum OrderedIntSourceSyntaxCheck {
             enums.contains { $0.typeName == name }
                 || sourceTypes?.structs[name] != nil || sourceTypes?.aliases[name] != nil
         }
-        let fields = try authoredState.map(AuthoredStateField.read) ?? []
+        let fields = try authoredState.map { try AuthoredStateField.read($0) } ?? []
         let actual = parsed.variables
         guard actual.prefix(fields.count).map(\.name) == fields.map(\.name) else {
             throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,

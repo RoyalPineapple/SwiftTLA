@@ -113,7 +113,7 @@ final class GeneratedAppleModelTests: XCTestCase {
     }
 
     func testSaveFailureAndLateCallbackCannotSaveAnotherRecording() throws {
-        var camera = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        var camera = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
         try camera.send(.start)
         try camera.send(.ready)
         try camera.send(.record)
