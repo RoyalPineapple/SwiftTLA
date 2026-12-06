@@ -7,7 +7,7 @@ import SwiftTLAMacros
 // Upstream: specifications/SingleLaneBridge/SingleLaneBridge.tla, MC.tla, MC.cfg.
 @TLAModel
 package enum SingleLaneBridgeModel {
-    package enum Car: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Car: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case rightOne = "r1"
         case rightTwo = "r2"
         case leftOne = "l1"
@@ -18,14 +18,19 @@ package enum SingleLaneBridgeModel {
         package var tlaValue: TLAValue { .string(rawValue) }
     }
 
-    private enum Step: String, CaseIterable {
-        case moveOutsideBridge = "MoveOutsideBridge"
-        case moveInsideBridge = "MoveInsideBridge"
-        case enterBridge = "EnterBridge"
+    package struct State {
+        package var Location: FormalDictionary<Car, Int>
+        package var WaitingBeforeBridge: [Car]
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("MoveOutsideBridge") case moveOutsideBridge(car: Car)
+        @TLAName("MoveInsideBridge") case moveInsideBridge(car: Car)
+        @TLAName("EnterBridge") case enterBridge
     }
 
     package static var spec: TLASpec {
-        #spec("SingleLaneBridge") { scope in
+        #spec(State.self, actions: Action.self, named: "SingleLaneBridge") { (scope: SpecificationScope) in
             Extends(.naturals, .finiteSets, .sequences)
             let CarsRight = scope.parameter(as: Set<Car>.self,
                 in: Set<Set<Car>>([Set([.rightOne, .rightTwo])]))
@@ -49,51 +54,51 @@ package enum SingleLaneBridgeModel {
                 Bridge.allSatisfy { position in candidate >= position }
             }
 
-            let Location = scope.sharedVar(initial:
-                Dictionary<Car, Int>.mapping(over: Cars) { car in
+            let state = State.initially(in: scope,
+                Location: .value(FormalDictionary<Car, Int>.mapping(over: Cars) { car in
                     If(CarsRight.contains(car), then: EndPos, else: StartPos)
-                })
-            let WaitingBeforeBridge = scope.sharedVar(initial: Array<Car>([]))
-            let CarsInBridge = Cars.filter { car in Bridge.contains(Location[car]) }
+                }),
+                WaitingBeforeBridge: .value(Array<Car>([])))
+            let CarsInBridge = Cars.filter { car in Bridge.contains(state.Location[car]) }
 
-            let moveOutside = Do(Step.moveOutsideBridge, over: Cars) { car in
+            let moveOutside = Do(Action.Label.moveOutsideBridge, over: Cars) { car in
                 let next = If(CarsRight.contains(car),
-                    then: If(Location[car] > StartPos, then: Location[car] - 1, else: EndPos),
-                    else: If(Location[car] < EndPos, then: Location[car] + 1, else: StartPos))
+                    then: If(state.Location[car] > StartPos, then: state.Location[car] - 1, else: EndPos),
+                    else: If(state.Location[car] < EndPos, then: state.Location[car] + 1, else: StartPos))
                 Guard(!Bridge.contains(next))
                 If(CarsRight.contains(car) && next == EndBridge + 1
                     || CarsLeft.contains(car) && next == StartBridge - 1) {
-                    WaitingBeforeBridge.append(car)
+                    state.WaitingBeforeBridge.append(car)
                 }
-                Location[car].set(next)
+                state.Location[car].set(next)
             }
 
-            let moveInside = Do(Step.moveInsideBridge, over: Cars) { car in
+            let moveInside = Do(Action.Label.moveInsideBridge, over: Cars) { car in
                 let next = If(CarsRight.contains(car),
-                    then: If(Location[car] > StartPos, then: Location[car] - 1, else: EndPos),
-                    else: If(Location[car] < EndPos, then: Location[car] + 1, else: StartPos))
+                    then: If(state.Location[car] > StartPos, then: state.Location[car] - 1, else: EndPos),
+                    else: If(state.Location[car] < EndPos, then: state.Location[car] + 1, else: StartPos))
                 Guard(CarsInBridge.contains(car)
-                    && Cars.allSatisfy { other in Location[other] != next })
+                    && Cars.allSatisfy { other in state.Location[other] != next })
                 If(CarsRight.contains(car) && next == EndBridge + 1
                     || CarsLeft.contains(car) && next == StartBridge - 1) {
-                    WaitingBeforeBridge.append(car)
+                    state.WaitingBeforeBridge.append(car)
                 }
-                Location[car].set(next)
+                state.Location[car].set(next)
             }
 
-            let enterBridge = Do(Step.enterBridge, when: WaitingBeforeBridge.count > 0) {
-                let car = WaitingBeforeBridge.head()
+            let enterBridge = Do(Action.Label.enterBridge, when: state.WaitingBeforeBridge.count > 0) {
+                let car = state.WaitingBeforeBridge.head()
                 let next = If(CarsRight.contains(car),
-                    then: If(Location[car] > StartPos, then: Location[car] - 1, else: EndPos),
-                    else: If(Location[car] < EndPos, then: Location[car] + 1, else: StartPos))
+                    then: If(state.Location[car] > StartPos, then: state.Location[car] - 1, else: EndPos),
+                    else: If(state.Location[car] < EndPos, then: state.Location[car] + 1, else: StartPos))
                 let canFollow = !CarsInBridge.contains(car)
                     && CarsInBridge.allSatisfy { other in
                         CarsRight.contains(other) == CarsRight.contains(car)
                     }
-                    && Cars.allSatisfy { other in Location[other] != next }
+                    && Cars.allSatisfy { other in state.Location[other] != next }
                 Guard(CarsInBridge.isEmpty || canFollow)
-                Location[car].set(next)
-                WaitingBeforeBridge.set(WaitingBeforeBridge.tail())
+                state.Location[car].set(next)
+                state.WaitingBeforeBridge.set(state.WaitingBeforeBridge.tail())
             }
 
             WeakFairness(each: moveOutside)
@@ -103,33 +108,33 @@ package enum SingleLaneBridgeModel {
             Invariant("Invariants") {
                 Cars.allSatisfy { first in
                     Cars.allSatisfy { second in
-                        !(Bridge.contains(Location[first])
-                            && Location[first] == Location[second]) || first == second
+                        !(Bridge.contains(state.Location[first])
+                            && state.Location[first] == state.Location[second]) || first == second
                     }
                 }
                 CarsInBridge.count < Bridge.count + 1
                 CarsRight.allSatisfy { right in
                     CarsLeft.allSatisfy { left in
-                        !(Bridge.contains(Location[right]) && Bridge.contains(Location[left]))
+                        !(Bridge.contains(state.Location[right]) && Bridge.contains(state.Location[left]))
                     }
                 }
             }
             Invariant("TypeOK") {
-                Functions(from: Cars, to: Positions).contains(Location)
-                    && WaitingBeforeBridge.count <= Cars.count
+                Functions(from: Cars, to: Positions).contains(state.Location)
+                    && state.WaitingBeforeBridge.count <= Cars.count
             }
 
             Temporal("CarsInBridgeExitBridge", .all([
-                Bridge.contains(Location[Car.rightOne]).leadsTo(!Bridge.contains(Location[Car.rightOne])),
-                Bridge.contains(Location[Car.rightTwo]).leadsTo(!Bridge.contains(Location[Car.rightTwo])),
-                Bridge.contains(Location[Car.leftOne]).leadsTo(!Bridge.contains(Location[Car.leftOne])),
-                Bridge.contains(Location[Car.leftTwo]).leadsTo(!Bridge.contains(Location[Car.leftTwo])),
+                Bridge.contains(state.Location[Car.rightOne]).leadsTo(!Bridge.contains(state.Location[Car.rightOne])),
+                Bridge.contains(state.Location[Car.rightTwo]).leadsTo(!Bridge.contains(state.Location[Car.rightTwo])),
+                Bridge.contains(state.Location[Car.leftOne]).leadsTo(!Bridge.contains(state.Location[Car.leftOne])),
+                Bridge.contains(state.Location[Car.leftTwo]).leadsTo(!Bridge.contains(state.Location[Car.leftTwo])),
             ]))
             Temporal("CarsEnterBridge", .all([
-                (!Bridge.contains(Location[Car.rightOne])).leadsTo(Bridge.contains(Location[Car.rightOne])),
-                (!Bridge.contains(Location[Car.rightTwo])).leadsTo(Bridge.contains(Location[Car.rightTwo])),
-                (!Bridge.contains(Location[Car.leftOne])).leadsTo(Bridge.contains(Location[Car.leftOne])),
-                (!Bridge.contains(Location[Car.leftTwo])).leadsTo(Bridge.contains(Location[Car.leftTwo])),
+                (!Bridge.contains(state.Location[Car.rightOne])).leadsTo(Bridge.contains(state.Location[Car.rightOne])),
+                (!Bridge.contains(state.Location[Car.rightTwo])).leadsTo(Bridge.contains(state.Location[Car.rightTwo])),
+                (!Bridge.contains(state.Location[Car.leftOne])).leadsTo(Bridge.contains(state.Location[Car.leftOne])),
+                (!Bridge.contains(state.Location[Car.leftTwo])).leadsTo(Bridge.contains(state.Location[Car.leftTwo])),
             ]))
         }
     }

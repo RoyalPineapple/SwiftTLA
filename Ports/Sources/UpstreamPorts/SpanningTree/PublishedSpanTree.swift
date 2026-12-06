@@ -6,17 +6,24 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum PublishedSpanTreeModel {
-    package enum Node: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, n3, n4, n5
         package static var defaultValue: Self { .n1 }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    private enum Step: String, CaseIterable { case relax = "Next" }
+    package struct State {
+        @TLAName("mom") package var parent: FormalDictionary<Node, Node>
+        @TLAName("dist") package var distanceFromRoot: FormalDictionary<Node, Int>
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case relax = "Next"
+    }
 
     package static var spec: TLASpec {
-        #spec("SpanTree") { scope in
+        #spec(State.self, actions: Action.self, named: "SpanTree") { (scope: SpecificationScope) in
             Extends(.integers, .finiteSets)
             let nodes = scope.parameter(tlaName: "Nodes", as: Set<Node>.self, in: Subsets(of: Node.all.assuming(Set<Node>.self)))
             let root = scope.parameter(tlaName: "Root", as: Node.self, in: nodes)
@@ -25,33 +32,34 @@ package enum PublishedSpanTreeModel {
             let possibleEdges = Subsets(of: nodes).filter { edge in edge.count == 2 }
             let edges = scope.parameter(tlaName: "Edges", as: Set<Set<Node>>.self, in: Subsets(of: possibleEdges.assuming(Set<Set<Node>>.self)))
             Assume(edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 })
-            let parent = scope.sharedVar(tlaName: "mom", initial: Dictionary<Node, Node>.mapping(over: nodes) { n in n.expr })
-            let distanceFromRoot = scope.sharedVar(tlaName: "dist", initial: Dictionary<Node, Int>.mapping(over: nodes) { n in
+            let state = State.initially(in: scope,
+                parent: .value(FormalDictionary<Node, Node>.mapping(over: nodes) { n in n.expr }),
+                distanceFromRoot: .value(FormalDictionary<Node, Int>.mapping(over: nodes) { n in
                 If(n == root, then: 0, else: maxCardinality)
-            })
+            }))
 
-            let relax = Do(Step.relax) {
+            let relax = Do(Action.relax) {
                 With(nodes, nodes) { n, m in
-                    Guard(edges.contains(Set<Node>().inserting(n).inserting(m)) && distanceFromRoot[m] < 1 + distanceFromRoot[n])
-                    With(IntRange(distanceFromRoot[m] + 1, through: distanceFromRoot[n] - 1)) { distance in
-                        distanceFromRoot[n].set(distance)
-                        parent[n].set(m)
+                    Guard(edges.contains(Set<Node>().inserting(n).inserting(m)) && state.distanceFromRoot[m] < 1 + state.distanceFromRoot[n])
+                    With(IntRange(state.distanceFromRoot[m] + 1, through: state.distanceFromRoot[n] - 1)) { distance in
+                        state.distanceFromRoot[n].set(distance)
+                        state.parent[n].set(m)
                     }
                 }
             }
             WeakFairnessNext()
             Invariant("TypeOK") {
-                Functions(from: nodes, to: nodes).contains(parent)
-                distanceFromRoot.keys == nodes && nodes.allSatisfy { n in distanceFromRoot[n] >= 0 }
+                Functions(from: nodes, to: nodes).contains(state.parent)
+                state.distanceFromRoot.keys == nodes && nodes.allSatisfy { n in state.distanceFromRoot[n] >= 0 }
             }
 
             let postCondition = nodes.allSatisfy { n in
-                let rootIsCorrect = n == root && distanceFromRoot[n] == 0 && parent[n] == n
-                let unreachable = distanceFromRoot[n] == maxCardinality && parent[n] == n && nodes.allSatisfy { m in
-                    !edges.contains(Set<Node>().inserting(n).inserting(m)) || distanceFromRoot[m] == maxCardinality
+                let rootIsCorrect = n == root && state.distanceFromRoot[n] == 0 && state.parent[n] == n
+                let unreachable = state.distanceFromRoot[n] == maxCardinality && state.parent[n] == n && nodes.allSatisfy { m in
+                    !edges.contains(Set<Node>().inserting(n).inserting(m)) || state.distanceFromRoot[m] == maxCardinality
                 }
-                let linked = distanceFromRoot[n] >= 1 && distanceFromRoot[n] < maxCardinality
-                    && edges.contains(Set<Node>().inserting(n).inserting(parent[n])) && distanceFromRoot[n] == distanceFromRoot[parent[n]] + 1
+                let linked = state.distanceFromRoot[n] >= 1 && state.distanceFromRoot[n] < maxCardinality
+                    && edges.contains(Set<Node>().inserting(n).inserting(state.parent[n])) && state.distanceFromRoot[n] == state.distanceFromRoot[state.parent[n]] + 1
                 return rootIsCorrect || unreachable || linked
             }
             Always("Safety", relax.enabled || postCondition)

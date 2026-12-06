@@ -572,7 +572,13 @@ extension NativeSwiftEmitter {
             var identityEmitter = self
             // The policy's Element alias must not capture a source enum named Element.
             identityEmitter.sourceNominalPrefix = model.typeName
-            if case .named(let name) = element, model.sourceSetIdentities.contains(name) {
+            let hasSharedIdentity: Bool
+            switch element {
+            case .int: hasSharedIdentity = true
+            case .named(let name): hasSharedIdentity = model.sourceSetIdentities.contains(name)
+            default: hasSharedIdentity = false
+            }
+            if hasSharedIdentity {
                 declarations += try nativeDeclarations("\(access(element))typealias _SetIdentity\(index) = \(try identityEmitter.swiftType(element))")
                 continue
             }
