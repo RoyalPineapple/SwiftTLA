@@ -221,6 +221,16 @@ public struct CompiledModel: Sendable {
         try compilation.program.render(validation: name, refinementTargets: linkedPrograms(targets))
     }
 
+    public func render(validation scenario: any AssumptionValidationScenario) throws -> RenderedSpecification {
+        guard scenario.compilationIdentity == compilation.program.identity.value,
+              scenario.modelDeclarationName == compilation.typeName else {
+            throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering, path: scenario.name,
+                expected: compilation.typeName, actual: scenario.modelDeclarationName,
+                nextSafeAction: "Supply an assumption run from this model declaration.")
+        }
+        return try compilation.program.render(assumptions: scenario)
+    }
+
     /// Projects the authored typed expectations from the compiled Swift scenario.
     public func render<Scenario: ModelValidationScenario>(validation scenario: Scenario, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
         guard scenario.compilationIdentity == compilation.program.identity.value,

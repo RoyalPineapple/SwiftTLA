@@ -1,4 +1,11 @@
 extension CompiledProgram {
+    package func render(assumptions scenario: any AssumptionValidationScenario) throws -> RenderedSpecification {
+        var result = try render(validation: nil, configuration: scenario.formalParameters())
+        guard result.isAssumptionsOnly else { throw CompiledValueType.diagnostic("assumptions", "expected a stateless assumption module") }
+        result.compiledValidation = (scenario.name, identity)
+        return result
+    }
+
     /// Specializes the resolved formal output for one authored validation.
     package func render<Scenario: ModelValidationScenario>(external scenario: Scenario, parameters: TLAStateProjection,
         refinementTargets: [String: (program: CompiledProgram, includesControl: Bool)]) throws -> RenderedSpecification {

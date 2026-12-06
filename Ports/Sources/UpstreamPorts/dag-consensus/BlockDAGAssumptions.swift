@@ -91,7 +91,12 @@ package enum BlockDAGAssumptions {
             Assume(FormalCall(as: Vertex.self, "PreviousLeader", vertices, 1) == genesis)
             let linear = FormalCall(as: [Vertex].self, "Linearize", e)
             Assume(linear == [Vertex]([a,d]).concatenating(FormalCall(as: [Vertex].self, "OrderSet", Set<Vertex>([b,c]))).appending(e))
-            Validation("Upstream") {}.checkingDeadlock(false)
         }
     }
+}
+
+package enum BlockDAGAssumptionsChecks {
+    package typealias Run = BlockDAGAssumptions.ValidationScenario
+
+    package static let published: Run = .init(name: "Upstream")
 }

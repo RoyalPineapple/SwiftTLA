@@ -15,9 +15,12 @@ package enum SumsEvenModel {
             Assume(MaxNat >= 0 && IntRange(0, through: MaxNat).allSatisfy { x in
                 (x.expr + x.expr) % 2 == 0
             })
-            Validation("MC_sums_even") {
-                Bind(MaxNat, to: 1_000_000)
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum SumsEvenChecks {
+    package typealias Run = SumsEvenModel.ValidationScenario
+
+    package static var published: Run { get throws { try .init(name: "MC_sums_even", configuration: .init(MaxNat: 1_000_000)) } }
 }

@@ -89,7 +89,11 @@ package struct CorpusRenderBatch {
             throw EvidenceFormatError.invalidField(record: id, field: "assumption model source")
         }
         let file = root.appendingPathComponent(catalog.modelDirectory).appendingPathComponent(entry.file)
-        return try compile(file, declaration: entry.declaration, withImports: false).render(validation: validation)
+        let matches = try entry.scenarios().filter { $0.name == validation }
+        guard matches.count == 1, let scenario = matches.first else {
+            throw EvidenceFormatError.invalidField(record: id, field: "assumption validation selection")
+        }
+        return try compile(file, declaration: entry.declaration, withImports: false).render(validation: scenario)
     }
 
     package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> RenderedSpecification {

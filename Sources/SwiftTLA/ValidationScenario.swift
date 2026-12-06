@@ -148,6 +148,9 @@ public struct AssumptionEvaluation: Sendable {
 
 /// A configured module that evaluates assumptions but declares no state machine.
 public protocol AssumptionValidationScenario: Sendable {
+    var modelDeclarationName: String { get }
+    var compilationIdentity: String { get }
+    func formalParameters() throws -> TLAStateProjection
     var name: String { get }
     var displayName: String { get }
     func evaluateAssumptions() throws -> AssumptionEvaluation

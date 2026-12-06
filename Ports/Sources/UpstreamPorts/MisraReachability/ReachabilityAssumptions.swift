@@ -54,14 +54,14 @@ package enum ReachabilityAssumptions {
             }, else: sampledGraphs.allSatisfy { graph in
                 FormalCall(as: Bool.self, "CheckGraph", graph)
             }))
-            Validation("AllGraphs") {
-                Bind(nodes, to: Set<Node>([.n1, .n2, .n3]))
-                Bind(samples, to: 0)
-            }.checkingDeadlock(false)
-            Validation("RandomGraphs") {
-                Bind(nodes, to: Set<Node>([.n1, .n2, .n3, .n4]))
-                Bind(samples, to: 5)
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum ReachabilityAssumptionsChecks {
+    package typealias Run = ReachabilityAssumptions.ValidationScenario
+
+    package static var allGraphs: Run { get throws { try .init(name: "AllGraphs", configuration: .init(nodes: [.n1, .n2, .n3], samples: 0)) } }
+
+    package static var randomGraphs: Run { get throws { try .init(name: "RandomGraphs", configuration: .init(nodes: [.n1, .n2, .n3, .n4], samples: 5)) } }
 }

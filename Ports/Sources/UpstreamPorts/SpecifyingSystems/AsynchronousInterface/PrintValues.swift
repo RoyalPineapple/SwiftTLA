@@ -25,7 +25,12 @@ package enum PrintValuesModel {
             let updated = Player.expression(game: original.game, player: "McGuire", homers: original.homers + 9)
             Assume(Print(Pair<String, Int>.literal("Three more cats: ", pets.cat + 3), returning: true)
                 && Print(Pair.literal("Here's a record: ", updated), returning: true))
-            Validation("Upstream") {}.checkingDeadlock(false)
         }
     }
+}
+
+package enum PrintValuesChecks {
+    package typealias Run = PrintValuesModel.ValidationScenario
+
+    package static let published: Run = .init(name: "Upstream")
 }

@@ -35,21 +35,16 @@ package enum CarTalkPuzzleModel {
             let threeToTheFourth = 3 * 3 * 3 * 3
             Assume(If(findSolutions, then: PrintT(Pair.literal(marker, solutions)),
                 else: PrintT(Pair.literal(marker, Pair<Int, Int>.literal(threeToTheFourth * 3 - 1, 40 + threeToTheFourth)))))
-            Validation("Arithmetic") {
-                Bind(N, to: 40)
-                Bind(P, to: 4)
-                Bind(findSolutions, to: false)
-            }.checkingDeadlock(false)
-            Validation("AllSolutions") {
-                Bind(N, to: 15)
-                Bind(P, to: 4)
-                Bind(findSolutions, to: true)
-            }.checkingDeadlock(false)
-            Validation("FivePieceSolutions") {
-                Bind(N, to: 121)
-                Bind(P, to: 5)
-                Bind(findSolutions, to: true)
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum CarTalkPuzzleChecks {
+    package typealias Run = CarTalkPuzzleModel.ValidationScenario
+
+    package static var arithmetic: Run { get throws { try .init(name: "Arithmetic", configuration: .init(N: 40, P: 4, findSolutions: false)) } }
+
+    package static var allSolutions: Run { get throws { try .init(name: "AllSolutions", configuration: .init(N: 15, P: 4, findSolutions: true)) } }
+
+    package static var fivePieceSolutions: Run { get throws { try .init(name: "FivePieceSolutions", configuration: .init(N: 121, P: 5, findSolutions: true)) } }
 }

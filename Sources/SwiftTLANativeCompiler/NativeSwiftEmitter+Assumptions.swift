@@ -53,8 +53,23 @@ extension NativeSwiftEmitter {
             }.joined(separator: ", ")
             return "ValidationScenario(name: \(String(reflecting: scenario.name)), displayName: \(String(reflecting: scenario.displayLabel ?? scenario.name))\(configured ? ", configuration: try Configuration(\(bindings))" : ""))"
         }
+        let catalog = scenarios.isEmpty ? "" : """
+        public static func validationScenarios() throws -> [ValidationScenario] {
+            [\(scenarios.joined(separator: ",\n"))]
+        }
+        """
         declarations += try fragments.declarations("""
         public struct ValidationScenario: AssumptionValidationScenario {
+            public var modelDeclarationName: String { \(String(reflecting: model.typeName)) }
+            public var compilationIdentity: String { \(String(reflecting: program.identity.value)) }
+            public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
+                try \(configured ? "configuration.formalParameters()" : "SwiftTLA._nativeFormalProjection([])")
+            }
+            public init(name: String, displayName: String? = nil\(configured ? ", configuration: Configuration" : "")) {
+                self.name = name
+                self.displayName = displayName ?? name
+                \(configured ? "self.configuration = configuration" : "")
+            }
             public let name: \(nativeStringType)
             public let displayName: \(nativeStringType)
             \(configured ? "public let configuration: Configuration" : "")
@@ -62,9 +77,7 @@ extension NativeSwiftEmitter {
                 try \(model.machineTypeName).evaluateAssumptions(\(parameterCall))
             }
         }
-        public static func validationScenarios() throws -> [ValidationScenario] {
-            [\(scenarios.joined(separator: ",\n"))]
-        }
+        \(catalog)
         """)
         declarations += try sharedHelperDeclarations()
         return declarations

@@ -23,7 +23,9 @@ package enum SimpleMathModel {
             let d = scope.parameter(as: Atom.self, in: Set<Atom>([.d]))
             let e = scope.parameter(as: Atom.self, in: Set<Atom>([.e]))
             let f = scope.parameter(as: Atom.self, in: Set<Atom>([.f]))
+            let _ = f
             let g = scope.parameter(as: Atom.self, in: Set<Atom>([.g]))
+            let _ = g
             let truth = SetExpr<Bool>.literal(true, false)
             Assume(truth.allSatisfy { p in truth.allSatisfy { q in
                 If(p, then: q, else: true) == (!p || q)
@@ -45,15 +47,12 @@ package enum SimpleMathModel {
             Assume(someSets.allSatisfy { s in someSets.allSatisfy { t in
                 s.isSubset(of: t) == (s == s.intersection(t))
             } })
-            Validation("Upstream") {
-                Bind(a, to: Atom.a)
-                Bind(b, to: Atom.b)
-                Bind(c, to: Atom.c)
-                Bind(d, to: Atom.d)
-                Bind(e, to: Atom.e)
-                Bind(f, to: Atom.f)
-                Bind(g, to: Atom.g)
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum SimpleMathChecks {
+    package typealias Run = SimpleMathModel.ValidationScenario
+
+    package static var published: Run { get throws { try .init(name: "Upstream", configuration: .init(a: .a, b: .b, c: .c, d: .d, e: .e, f: .f, g: .g)) } }
 }

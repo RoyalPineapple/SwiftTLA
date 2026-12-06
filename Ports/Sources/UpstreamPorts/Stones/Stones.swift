@@ -47,10 +47,12 @@ package enum StonesModel {
                                 } || PrintT("No solution")
                             })
                     }))
-            Validation("Stones") {
-                Bind(W, to: 40)
-                Bind(N, to: 4)
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum StonesChecks {
+    package typealias Run = StonesModel.ValidationScenario
+
+    package static var published: Run { get throws { try .init(name: "Stones", configuration: .init(W: 40, N: 4)) } }
 }

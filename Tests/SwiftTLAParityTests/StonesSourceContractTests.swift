@@ -9,7 +9,7 @@ import SwiftTLA
 struct StonesSourceContractTests {
     @Test("the published configuration prints the complete ordered solution")
     func publishedSolution() throws {
-        let scenario = try #require(StonesModel.validationScenarios().first)
+        let scenario = try StonesChecks.published
         #expect(scenario.configuration.W == 40)
         #expect(scenario.configuration.N == 4)
         let result = try scenario.evaluateAssumptions()
@@ -17,7 +17,7 @@ struct StonesSourceContractTests {
         #expect(result.evaluatedValues == [
             .tuple([.int(1), .int(3), .int(9), .int(27)])
         ])
-        let rendered = try compiledFixture(StonesModel.self, in: "../../Ports/Sources/UpstreamPorts/Stones/Stones.swift").render(validation: scenario.name)
+        let rendered = try compiledFixture(StonesModel.self, in: "../../Ports/Sources/UpstreamPorts/Stones/Stones.swift").render(validation: scenario)
         #expect(rendered.isAssumptionsOnly)
         #expect(!rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("W = 40"))
