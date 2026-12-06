@@ -55,3 +55,9 @@ public enum PeripheralModel {
         }
     }
 }
+
+public enum PeripheralChecks {
+    public static let serviceDiscovery = PeripheralModel.Machine.ValidationScenario.run(
+        "serviceDiscovery", checking: [.canBrowseServices]
+    )
+}

@@ -56,3 +56,9 @@ public enum BluetoothModel {
         }
     }
 }
+
+public enum BluetoothChecks {
+    public static let scanning = BluetoothModel.Machine.ValidationScenario.run(
+        "scanning", checking: [.canScan]
+    )
+}
