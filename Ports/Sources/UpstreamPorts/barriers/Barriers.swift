@@ -37,11 +37,7 @@ package struct BarriersModel: Sendable {
             Assume(processCount > 0)
             let processes = IntRange(1, through: processCount)
 
-
             Algorithm("barriers") {
-
-
-
 
                 Each(processes) { process in
                     Do(Action.Label.startBarrierRound) { Skip() }
@@ -166,7 +162,7 @@ package struct BarriersModel: Sendable {
                     state.secondGatePermits <= 0 || state.secondGatePermits == secondChamber.count
                 }
             }
-            let abstract = Instance(of: BarrierModel.self) { Bind(\.N, to: processCount) }
+            let abstract = Instance(of: BarrierModel.self) { Bind(\.processCount, to: processCount) }
             let translatedPC = Dictionary<Int, String>.mapping(over: processes) { process in
                 If(process.isAt(anyOf:
                     Action.Label.lockForArrival, .countArrival, .checkForLastArrival, .openFirstGate,
@@ -175,7 +171,7 @@ package struct BarriersModel: Sendable {
                 ), then: "b1", else:
                     If(process.isAt(anyOf: Action.Label.startBarrierRound) || state.secondGatePermits > 0, then: "b0", else: "b1"))
             }
-            Refinement("BSpec", instance: abstract) { Map(\.pc, projecting: translatedPC) }
+            Refinement("BSpec", instance: abstract) { Map(\.locations, projecting: translatedPC) }
             Validation("TwoProcesses") { Bind(processCount, to: 2) }
             Validation("published") { Bind(processCount, to: 6) }
         }
