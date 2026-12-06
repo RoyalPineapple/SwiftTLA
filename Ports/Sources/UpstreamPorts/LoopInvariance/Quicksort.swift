@@ -11,12 +11,13 @@ package struct QuicksortModel: Sendable {
     package static var spec: TLASpec {
         #spec("Quicksort") { model in
             Extends(.integers)
-            let Values = model.parameter(as: Set<Int>.self,
-                in: Set<Set<Int>>([Set<Int>([1, 2, 3])]))
-            let MaxSeqLen = model.parameter(as: Int.self, in: 4...4)
+            let values = model.parameter(tlaName: "Values", as: Set<Int>.self,
+                in: Subsets(of: Int.all))
+            let maximumSequenceLength = model.parameter(tlaName: "MaxSeqLen", as: Int.self, in: Int.all)
+            Assume(maximumSequenceLength >= 0)
             Algorithm("Quicksort", fairness: .weak) { scope in
                 let seq = scope.sharedVar(initiallyIn: Sequences(
-                    of: Values, lengths: IntRange(1, through: MaxSeqLen)))
+                    of: values, lengths: IntRange(1, through: maximumSequenceLength)))
                 let seq0 = scope.sharedVar(initial: seq)
                 let U = scope.sharedVar(initial:
                     Set<Set<Int>>([]).inserting(IntRange(1, through: seq.count)))
@@ -29,9 +30,9 @@ package struct QuicksortModel: Sendable {
                             Let(Select(from: I) { x in I.allSatisfy { y in x <= y } }) { minimum in
                                 Let(Select(from: I) { x in I.allSatisfy { y in x >= y } }) { maximum in
                                     With(IntRange(minimum, through: maximum - 1)) { p in
-                                        With(Sequences(of: Values,
+                                        With(Sequences(of: values,
                                             lengths: IntRange(seq.count, through: seq.count)).filter { t in
-                                            Values.allSatisfy { value in
+                                            values.allSatisfy { value in
                                                 IntRange(1, through: seq.count).filter { i in
                                                     t.expr[i] == value
                                                 }.count == IntRange(1, through: seq.count).filter { i in
@@ -62,10 +63,10 @@ package struct QuicksortModel: Sendable {
                     }
                 }
 
-                let typeOK = seq.count >= 1 && seq.count <= MaxSeqLen
-                    && seq0.count >= 1 && seq0.count <= MaxSeqLen
-                    && IntRange(1, through: seq.count).allSatisfy { i in Values.contains(seq[i]) }
-                    && IntRange(1, through: seq0.count).allSatisfy { i in Values.contains(seq0[i]) }
+                let typeOK = seq.count >= 1 && seq.count <= maximumSequenceLength
+                    && seq0.count >= 1 && seq0.count <= maximumSequenceLength
+                    && IntRange(1, through: seq.count).allSatisfy { i in values.contains(seq[i]) }
+                    && IntRange(1, through: seq0.count).allSatisfy { i in values.contains(seq0[i]) }
                     && U.allSatisfy { I in
                         !I.isEmpty && I.isSubset(of: IntRange(1, through: seq0.count))
                     }
@@ -103,8 +104,12 @@ package struct QuicksortModel: Sendable {
                 Eventually("Termination", Finished())
             }
             Validation("MCQuicksort") {
-                Bind(Values, to: Set<Int>([1, 2, 3]))
-                Bind(MaxSeqLen, to: 4)
+                Bind(values, to: Set<Int>([1, 2, 3]))
+                Bind(maximumSequenceLength, to: 4)
+            }
+            Validation("ShortSequences") {
+                Bind(values, to: Set<Int>([-1, 2]))
+                Bind(maximumSequenceLength, to: 3)
             }
         }
     }

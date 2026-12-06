@@ -20,8 +20,9 @@ package struct BinarySearchModel: Sendable {
         #spec("BinarySearch") { model in
             Extends(.integers)
             let values = model.parameter(tlaName: "Values", as: Set<Int>.self,
-                in: Set<Set<Int>>([Set<Int>([1, 2, 3, 4, 5])]))
-            let maximumSequenceLength = model.parameter(tlaName: "MaxSeqLen", as: Int.self, in: 8...8)
+                in: Subsets(of: Int.all))
+            let maximumSequenceLength = model.parameter(tlaName: "MaxSeqLen", as: Int.self, in: Int.all)
+            Assume(maximumSequenceLength >= 0)
             Algorithm("BinarySearch", fairness: .weak) { scope in
                 let sortedValues = scope.sharedVar(tlaName: "seq", initiallyIn: SortedSequences(
                     of: values,
@@ -84,6 +85,10 @@ package struct BinarySearchModel: Sendable {
             Validation("MCBinarySearch") {
                 Bind(values, to: Set<Int>([1, 2, 3, 4, 5]))
                 Bind(maximumSequenceLength, to: 8)
+            }
+            Validation("ShortSequences") {
+                Bind(values, to: Set<Int>([-1, 2, 5]))
+                Bind(maximumSequenceLength, to: 3)
             }
         }
     }

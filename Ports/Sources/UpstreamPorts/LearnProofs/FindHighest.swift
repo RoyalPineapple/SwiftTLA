@@ -13,8 +13,9 @@ package struct FindHighestModel: Sendable {
     package static var spec: TLASpec {
         #spec("Highest") { model in
             Extends(.integers)
-            let maxLength = model.parameter(tlaName: "MaxLength", as: Int.self, in: 3...3)
-            let maxNat = model.parameter(tlaName: "MaxNat", as: Int.self, in: 4...4)
+            let maxLength = model.parameter(tlaName: "MaxLength", as: Int.self, in: Int.all)
+            let maxNat = model.parameter(tlaName: "MaxNat", as: Int.self, in: Int.all)
+            Assume(maxLength >= 0 && maxNat >= 0)
             Algorithm("Highest") { scope in
                 let values = scope.sharedVar(tlaName: "f", initiallyIn: Sequences(
                     of: IntRange(0, through: maxNat),
@@ -48,6 +49,10 @@ package struct FindHighestModel: Sendable {
             Validation("MCFindHighest") {
                 Bind(maxLength, to: 3)
                 Bind(maxNat, to: 4)
+            }
+            Validation("ShortSequences") {
+                Bind(maxLength, to: 2)
+                Bind(maxNat, to: 3)
             }
         }
     }
