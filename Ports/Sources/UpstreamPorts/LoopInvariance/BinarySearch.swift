@@ -87,7 +87,7 @@ package struct BinarySearchModel: Sendable {
                 Bind(maximumSequenceLength, to: 8)
             }
             Validation("ShortSequences") {
-                Bind(values, to: Set<Int>([-1, 2, 5]))
+                Bind(values, to: Set<Int>([0, 2, 5]))
                 Bind(maximumSequenceLength, to: 3)
             }
         }

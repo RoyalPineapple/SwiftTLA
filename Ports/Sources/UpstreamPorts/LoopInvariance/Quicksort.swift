@@ -108,7 +108,7 @@ package struct QuicksortModel: Sendable {
                 Bind(maximumSequenceLength, to: 4)
             }
             Validation("ShortSequences") {
-                Bind(values, to: Set<Int>([-1, 2]))
+                Bind(values, to: Set<Int>([0, 2]))
                 Bind(maximumSequenceLength, to: 3)
             }
         }
