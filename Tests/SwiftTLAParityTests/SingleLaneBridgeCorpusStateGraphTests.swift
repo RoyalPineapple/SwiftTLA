@@ -8,9 +8,7 @@ import SwiftTLA
 struct SingleLaneBridgeCorpusStateGraphTests {
     @Test("published bridge configuration checks the complete native graph and selected properties")
     func publishedConfiguration() throws {
-        let scenarios = try SingleLaneBridgeChecks.scenarios
-        #expect(scenarios.count == 1)
-        let scenario = try #require(scenarios.first)
+        let scenario = try SingleLaneBridgeChecks.mc
         #expect(scenario.name == "MC")
 
         let run = try NativeScenarioRun(scenario, maximumStates: 5_000)

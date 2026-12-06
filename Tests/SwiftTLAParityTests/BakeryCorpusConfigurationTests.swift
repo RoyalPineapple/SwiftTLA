@@ -14,13 +14,13 @@ struct BakeryCorpusConfigurationTests {
 
     @Test("MCBakery enumerates the pinned ISpec initial-state population")
     func publishedInitialPopulation() throws {
-        let scenario = try #require(BakeryChecks.scenarios.first)
+        let scenario = try BakeryChecks.mcBakery
         #expect(try scenario.initialMachines().count == 655_200)
     }
 
     @Test("MCBakery selects invariant-defined initial states and its published checks")
     func publishedConfiguration() throws {
-        let scenario = try #require(BakeryChecks.scenarios.first)
+        let scenario = try BakeryChecks.mcBakery
         #expect(scenario.name == "MCBakery")
         #expect(scenario.configuration.N == 2)
         #expect(scenario.configuration.MaxNat == 2)

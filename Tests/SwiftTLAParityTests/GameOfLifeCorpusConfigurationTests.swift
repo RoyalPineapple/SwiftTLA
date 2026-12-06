@@ -15,7 +15,7 @@ struct GameOfLifeCorpusConfigurationTests {
 
     @Test("Game of Life admits every configured grid and keeps upstream checks")
     func completeInitialFunctionSpace() throws {
-        let scenario = try #require(GameOfLifeChecks.scenarios.first)
+        let scenario = try GameOfLifeChecks.gameOfLife
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["TypeOK"])
         #expect(rendered.checksDeadlock)
@@ -38,7 +38,7 @@ struct GameOfLifeCorpusConfigurationTests {
         func grid(_ alive: Set<Position>) -> [Position: Bool] {
             Dictionary(uniqueKeysWithValues: positions.map { ($0, alive.contains($0)) })
         }
-        let scenario = try #require(GameOfLifeChecks.scenarios.first)
+        let scenario = try GameOfLifeChecks.gameOfLife
         var machine = try GameOfLifeModel.Machine.makeMachine(
             .init(grid: grid(vertical)), configuration: scenario.configuration)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)

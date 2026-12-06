@@ -9,7 +9,7 @@ import Testing
 struct MajorityCorpusStateGraphTests {
     @Test("Majority preserves all bounded initial choices, transitions, and invariants")
     func completeBoundedGraph() throws {
-        let scenario = try #require(MajorityChecks.scenarios.first)
+        let scenario = try MajorityChecks.mcMajority
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1092)
         let native = try scenario.explore(maximumStates: 10_000)

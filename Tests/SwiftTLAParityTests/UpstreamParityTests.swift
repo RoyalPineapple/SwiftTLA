@@ -306,7 +306,7 @@ struct UpstreamParityTests {
 
     @Test("Parallel Reachable bounded source port checks its generated machine")
     func parallelReachableBoundedPort() throws {
-        let scenario = try #require(ParallelReachableChecks.scenarios.first)
+        let scenario = try ParallelReachableChecks.upstream
         let graph = try ReachabilityGraph(
             initialMachines: scenario.initialMachines(),
             maximumStates: 50_000

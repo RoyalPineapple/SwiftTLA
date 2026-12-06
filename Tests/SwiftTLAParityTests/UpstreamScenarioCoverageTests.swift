@@ -34,7 +34,7 @@ struct UpstreamScenarioCoverageTests {
 
     @Test("Echo's complete selected checks annotate exact upstream evidence")
     func annotatesEchoChecks() throws {
-        let scenario = try #require(EchoChecks.scenarios.first { $0.name == "MCEcho" })
+        let scenario = try EchoChecks.mcEcho
         let url = try retainedReport(properties: [
             "AncestorProperties": .satisfied, "TypeOK": .satisfied
         ], deadlockSelected: true)

@@ -6,7 +6,7 @@ import UpstreamParity
 struct SimpleAllocatorCorpusFairnessTests {
     @Test("returning one of two held resources leaves the client's fair return outstanding")
     func returnAllHeldResources() throws {
-        let scenario = try #require(SimpleAllocatorChecks.scenarios.first)
+        let scenario = try SimpleAllocatorChecks.published
         var machine = try #require(scenario.initialMachines().first)
         try machine.send(.request(client: .c1, requested: [.r1, .r2]))
         try machine.send(.allocate(client: .c1, granted: [.r1, .r2]))

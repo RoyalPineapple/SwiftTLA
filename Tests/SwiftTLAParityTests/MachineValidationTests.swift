@@ -236,7 +236,7 @@ struct MachineValidationTests {
 
     @Test("a decisive generated scenario reports its witness without exhausting an unbounded graph")
     func retainsDecisiveDieHardestResult() throws {
-        let scenario = try #require(DieHardestChecks.scenarios.first)
+        let scenario = try DieHardestChecks.mcDieHardest
         #expect(scenario.checkingMode == .decisiveCounterexample)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

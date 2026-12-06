@@ -75,7 +75,7 @@ struct GeneratedTLCOracleTests {
 
     @Test("decisive stopping changes oracle cache identity without changing model semantics")
     func decisiveModeChangesCacheIdentity() throws {
-        let decisive = try #require(DieHardestChecks.scenarios.first)
+        let decisive = try DieHardestChecks.mcDieHardest
         let exhaustive = DieHardestChecks.Run.run(decisive.name, configuration: decisive.configuration,
             checking: [], expectingViolations: [.NotSolved])
         let pin = try testReferencePin()
@@ -91,7 +91,7 @@ struct GeneratedTLCOracleTests {
 
     @Test("sampled TLC evidence keys include trace count and maximum depth")
     func simulationLimitsChangeCacheIdentity() throws {
-        let configured = try #require(EWD840AnimationChecks.scenarios.first)
+        let configured = try EWD840AnimationChecks.ewd840_anim
         let pin = try testReferencePin()
         let base = try GeneratedTLCOracle.cacheKey(
             scenario: configured, id: "ewd840-anim-0", maximumStates: 1_000_000, pin: pin)
