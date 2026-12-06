@@ -29,15 +29,18 @@ package enum ChangRobertsModel {
         case Terminating
     }
 
+    package struct Configuration {
+        @TLAName("N") package let nodeCount: Int
+        @TLAName("Id") package let nodeIDs: [Int]
+    }
+
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ChangRoberts") { (model: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ChangRoberts") { (model: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals, .sequences)
-            let nodeCount = model.parameter(tlaName: "N", as: Int.self, in: Int.all)
-            let nodeIDs = model.parameter(tlaName: "Id", as: [Int].self, in: Sequences(of: Int.all))
-            let nodes = IntRange(1, through: nodeCount)
-            Assume(nodeCount > 0 && nodeIDs.count == nodeCount
-                && nodes.allSatisfy { node in nodeIDs[node] >= 0
-                    && nodes.allSatisfy { other in node == other || nodeIDs[node] != nodeIDs[other] }
+            let nodes = IntRange(1, through: config.nodeCount)
+            Assume(config.nodeCount > 0 && config.nodeIDs.count == config.nodeCount
+                && nodes.allSatisfy { node in config.nodeIDs[node] >= 0
+                    && nodes.allSatisfy { other in node == other || config.nodeIDs[node] != config.nodeIDs[other] }
                 })
 
             let ring = State.initially(in: model,
@@ -48,24 +51,24 @@ package enum ChangRobertsModel {
                 }))
             Algorithm("ChangRoberts") {
                 Each(nodes, fairness: .weak) { node in
-                    let successor = If(node == nodeCount, then: 1, else: node + 1)
+                    let successor = If(node == config.nodeCount, then: 1, else: node + 1)
                     Do(Action.Label.sendIDIfInitiator) {
                         If(ring.initiator[node]) {
-                            ring.messages[successor].set(ring.messages[successor].inserting(nodeIDs[node]))
+                            ring.messages[successor].set(ring.messages[successor].inserting(config.nodeIDs[node]))
                         }
                     }
                     Loop(Action.Label.processIncomingID) {
                         With(ring.messages[node]) { candidate in
                             ring.messages[node].set(ring.messages[node].removing(candidate))
                             // The smaller ID survives a contest. A node that has already lost relays every ID it receives.
-                            If(ring.state[node] == ProcessState.lost || candidate < nodeIDs[node]) {
+                            If(ring.state[node] == ProcessState.lost || candidate < config.nodeIDs[node]) {
                                 ring.messages[successor].set(ring.messages[successor].inserting(candidate))
                                 If(ring.state[node] != ProcessState.lost) {
                                     ring.state[node].set(ProcessState.lost)
                                 }
                             } else: {
                                 // Seeing its own ID again tells this contender that the ID made it all the way around the ring.
-                                If(candidate == nodeIDs[node]) {
+                                If(candidate == config.nodeIDs[node]) {
                                     ring.state[node].set(ProcessState.won)
                                 }
                             }
@@ -78,7 +81,7 @@ package enum ChangRobertsModel {
                     nodes.allSatisfy { node in
                         Set<ProcessState>([.candidate, .lost, .won]).contains(ring.state[node])
                             && ring.messages[node].allSatisfy { message in
-                                nodes.contains { owner in message == nodeIDs[owner] }
+                                nodes.contains { owner in message == config.nodeIDs[owner] }
                             }
                     }
                 }
@@ -87,7 +90,7 @@ package enum ChangRobertsModel {
                         ring.state[node] != ProcessState.won || (ring.initiator[node]
                             && nodes.allSatisfy { other in
                                 other == node || (ring.state[other] == ProcessState.lost
-                                    && (!ring.initiator[other] || nodeIDs[other] > nodeIDs[node]))
+                                    && (!ring.initiator[other] || config.nodeIDs[other] > config.nodeIDs[node]))
                             })
                     }
                 }
@@ -102,24 +105,17 @@ package enum ChangRobertsModel {
 package enum ChangRobertsChecks {
     package typealias Run = ChangRobertsModel.Machine.ValidationScenario
 
-    package static var mcChangRoberts: Run {
-        get throws {
-            try .run("MCChangRoberts",
-                     configuration: .init(nodeCount: 3, nodeIDs: [1, 2, 3]),
-                     checking: [.TypeOK, .Correctness, .Liveness],
-                     deadlock: nil)
-        }
+    package static let mcChangRoberts = ring("MCChangRoberts", [1, 2, 3])
+    package static let twoNodes = ring("TwoNodes", [1, 2])
+
+    private static func ring(_ name: String, _ nodeIDs: [Int]) -> Run {
+        .run(name, configuration: .init(nodeCount: nodeIDs.count, nodeIDs: nodeIDs),
+             checking: [.TypeOK, .Correctness, .Liveness], deadlock: nil)
     }
 
-    package static var apChangRoberts: Run {
-        get throws {
-            try .run("APChangRoberts",
-                     configuration: .init(nodeCount: 3, nodeIDs: [3, 1, 2]),
-                     checking: [.TypeOK, .Correctness],
-                     deadlock: nil,
-                     behavior: .initialAndNext)
-        }
-    }
+    package static let apChangRoberts = Run.run("APChangRoberts",
+        configuration: .init(nodeCount: 3, nodeIDs: [3, 1, 2]),
+        checking: [.TypeOK, .Correctness], deadlock: nil, behavior: .initialAndNext)
 
-    package static var scenarios: [Run] { get throws { try [mcChangRoberts, apChangRoberts] } }
+    package static let scenarios = [mcChangRoberts, apChangRoberts, twoNodes]
 }

@@ -142,7 +142,7 @@ private let models: [PortModel] = [
     .init(id: "find-highest", file: "LearnProofs/FindHighest.swift", scenarios: { FindHighestChecks.scenarios }),
     .init(id: "binary-search", file: "LoopInvariance/BinarySearch.swift", scenarios: { try BinarySearchChecks.scenarios }),
     .init(id: "quicksort", file: "LoopInvariance/Quicksort.swift", scenarios: { try QuicksortChecks.scenarios }),
-    .init(id: "chang-roberts", file: "chang_roberts/ChangRoberts.swift", scenarios: { try ChangRobertsChecks.scenarios })
+    .init(id: "chang-roberts", file: "chang_roberts/ChangRoberts.swift", scenarios: { ChangRobertsChecks.scenarios })
 ]
 
 
