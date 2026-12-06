@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct EncodedEnumDomain {
-    enum Datum: String, CaseIterable, FiniteTLAValueDomain {
+    enum Datum: String, CaseIterable, FiniteTLAValueDomain, FormalSetElement {
         case first = "d1", second = "d2", text = "e\u{301}"
         static func == (lhs: Self, rhs: Self) -> Bool { true }
         func hash(into hasher: inout Hasher) { hasher.combine(0) }

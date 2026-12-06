@@ -12,7 +12,7 @@ import SwiftTLAMacros
 /// scoped `with`.
 @TLAModel
 package enum ConsensusModel {
-    package enum Choice: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Choice: String, CaseIterable, FiniteTLAValueDomain, FormalSetElement {
         case one = "v1"
         case two = "v2"
         case three = "v3"
@@ -23,37 +23,40 @@ package enum ConsensusModel {
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    private enum Step: String, CaseIterable {
+    package struct State {
+        package var chosen: FormalSet<Choice> = []
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
         // TLC exposes the translated single loop body as Next.
         case choose = "Next"
     }
 
     package static var spec: TLASpec {
-        #spec("Consensus") { configuration in
+        #spec(State.self, actions: Action.self, named: "Consensus") { state, scope in
             Extends(.finiteSets)
             Extends(.integers)
-            let Value = configuration.parameter(as: Set<Choice>.self, in: Subsets(of: Choice.all.assuming(Set<Choice>.self)))
-            Algorithm("Consensus", fairness: .weak) { scope in
-                let chosen = scope.sharedVar(initial: Set<Choice>())
+            let Value = scope.parameter(as: Set<Choice>.self, in: Subsets(of: Choice.all.assuming(Set<Choice>.self)))
+            Algorithm("Consensus", fairness: .weak) {
 
                 let choose = Macro {
-                    Guard(chosen.isEmpty)
+                    Guard(state.chosen.isEmpty)
                     With(Value) { value in
-                        chosen.insert(value)
+                        state.chosen.insert(value)
                     }
                 }
 
-                Loop(Step.choose) {
+                Loop(Action.choose) {
                     choose()
                 }
 
-                let wellTyped = chosen.isSubset(of: Value)
+                let wellTyped = state.chosen.isSubset(of: Value)
                 Invariant("TypeOK") { wellTyped }
                 Invariant("Inv") {
                     wellTyped
-                    chosen.count <= 1
+                    state.chosen.count <= 1
                 }
-                Eventually("Success", !chosen.isEmpty)
+                Eventually("Success", !state.chosen.isEmpty)
             }
         }
     }

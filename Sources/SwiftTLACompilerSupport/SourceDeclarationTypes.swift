@@ -197,13 +197,15 @@ package enum SourceDeclarationTypes {
                 throw CompiledValueType.diagnostic("types." + enumDecl.name.text,
                     "the formal string \"none\" is reserved for nil")
             }
-            enums.append(SourceEnum(
+            var sourceEnum = SourceEnum(
                 typeName: prefix + enumDecl.name.text,
                 cases: cases,
                 finiteValues: try finiteValues(in: enumDecl, cases: cases),
                 isFiniteDomain: inheritedNames.contains("FiniteTLAValueDomain") || inferredFiniteDomain || supportsOptional,
                 supportsOptional: supportsOptional
-            ))
+            )
+            sourceEnum.ownsSetIdentity = inheritedNames.contains("FormalSetElement")
+            enums.append(sourceEnum)
         }
         return enums
     }

@@ -37,6 +37,14 @@ public struct FiniteEnumMacro: MemberMacro, ExtensionMacro {
             } ?? []
         })
         var members: [DeclSyntax] = []
+        if SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause).contains("FormalSetElement") {
+            let branches = cases.enumerated().map { "case .\($0.element): return \($0.offset)" }.joined(separator: "\n")
+            members += [
+                "private var _formalSetIndex: Swift.Int { switch self { \(raw: branches) } }",
+                "public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool { lhs._formalSetIndex == rhs._formalSetIndex }",
+                "public static func hash(_ value: Self, into hasher: inout Swift.Hasher) { hasher.combine(value._formalSetIndex) }"
+            ]
+        }
         if !memberNames.contains("defaultValue") {
             members.append("public static var defaultValue: Self { .\(raw: firstCase) }")
         }

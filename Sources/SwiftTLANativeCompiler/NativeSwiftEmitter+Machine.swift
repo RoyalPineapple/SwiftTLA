@@ -572,6 +572,10 @@ extension NativeSwiftEmitter {
             var identityEmitter = self
             // The policy's Element alias must not capture a source enum named Element.
             identityEmitter.sourceNominalPrefix = model.typeName
+            if case .named(let name) = element, model.sourceSetIdentities.contains(name) {
+                declarations += try nativeDeclarations("\(access(element))typealias _SetIdentity\(index) = \(try identityEmitter.swiftType(element))")
+                continue
+            }
             let bodies = try identityEmitter.structuralIdentityBodies(fields: [], cases: [], includingPublicState: false, value: element)
             let exposed = publicTypes.contains(element)
             let typeAccess = access(element)

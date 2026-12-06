@@ -9,6 +9,7 @@ package struct SourceEnum: Sendable {
     package let cases: [(name: String, value: TLAValue)]
     package let finiteValues: [TLAValue]
     package let isFiniteDomain: Bool
+    package var ownsSetIdentity = false
     package let supportsOptional: Bool
 
     package init(typeName: String, cases: [(name: String, value: TLAValue)] = [],
@@ -245,7 +246,7 @@ package final class SourceTypeResolver {
             default: return .init(type: .string, view: .string)
             }
         case "Optional": return try optional(resolveArguments(expecting: 1)[0])
-        case "Set", "SetExpr":
+        case "Set", "SetExpr", "FormalSet":
             let element = try resolveArguments(expecting: 1)[0]
             return .init(type: .set(element.type), view: .set(element.view))
         case "Array", "TupleExpr":

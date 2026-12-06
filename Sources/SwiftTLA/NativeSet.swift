@@ -6,6 +6,12 @@ public protocol _NativeSetIdentity: Sendable {
     static func hash(_ value: Element, into hasher: inout Hasher)
 }
 
+/// A finite model enum whose case identity is generated from its declaration.
+public protocol FormalSetElement: TLAValueType, _NativeSetIdentity where Element == Self {}
+
+/// A set keyed by the model's declared identity, including when Swift equality groups distinct cases.
+public typealias FormalSet<Member: FormalSetElement> = _NativeSet<Member>
+
 struct _NativeIdentityKey<Identity: _NativeSetIdentity>: Hashable, Sendable {
     let value: Identity.Element
 
@@ -85,6 +91,8 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     }
     // shortcut: membership scans resolved values; use compiler-keyed buckets if profiling warrants them.
 }
+
+extension _NativeSet: FormalSetValue where Identity.Element: TLAValueType {}
 
 extension _NativeSet: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible where Identity.Element: TLAValueType {
     public static var defaultValue: Self { [] }

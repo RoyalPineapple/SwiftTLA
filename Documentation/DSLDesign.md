@@ -121,6 +121,10 @@ declaration when that is sufficient.
 Retain typed, scoped variable handles. References between declarations must use
 handles rather than another string lookup.
 
+### Sets of modeled enum cases
+
+Use `Set<Int>` for ordinary integer sets. When a state field holds cases of a finite model enum, declare the enum as a `FormalSetElement` and write the field as `FormalSet<Choice>`. The generated machine exposes the same field type. Inserting a case twice keeps one member. Two distinct cases remain separate even if the enum supplies a custom Swift `==` that treats them as equal. Both consensus ports use this spelling for `state.chosen`.
+
 ### Names and display labels
 
 Use a declaration's Swift name as its default name in reports and diagnostics.

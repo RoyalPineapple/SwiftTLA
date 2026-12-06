@@ -122,6 +122,7 @@ package enum TLASpecVerifier {
             let model = try MacroCompilation(
                 typeName: typeName, namespace: declaration.is(EnumDeclSyntax.self), program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
                 authoredActionNames: parser.authoredActionNames,
+                sourceSetIdentities: Set(enumInfos.filter(\.ownsSetIdentity).map(\.typeName)),
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
                 branchLocations: branchLocations,
                 effectsType: source.effects, authoredHeader: source.header, directCopySource: directCopySource,
