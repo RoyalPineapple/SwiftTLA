@@ -108,13 +108,13 @@ struct NestedComposableMacroConformanceTests {
         #expect(build.output.contains("requires a literal module name"))
     }
 
-    @Test("@TLAModel requires a value-semantic struct host")
+    @Test("@TLAModel rejects class and actor declarations")
     func modelMacroRejectsReferenceAndActorHosts() throws {
         for fixture in ["InvalidModelClassHost", "InvalidModelActorHost"] {
             let build = try buildExternalConsumer(fixture)
 
             #expect(build.status != 0)
-            #expect(build.output.contains("@TLAModel requires a struct"))
+            #expect(build.output.contains("@TLAModel requires a struct or a case-less enum"))
         }
     }
 
