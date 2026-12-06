@@ -12,19 +12,19 @@ struct QueensCorpusStateGraphTests {
         let scenario = try QueensChecks.fourQueens
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1)
-        #expect(initial[0].state.todo == [[]])
-        #expect(initial[0].state.sols.isEmpty)
+        #expect(initial[0].state.pending == [[]])
+        #expect(initial[0].state.solutions.isEmpty)
         let graph = try scenario.explore(maximumStates: 5_000)
         #expect(graph.transitions.count == 785)
         #expect(graph.temporalResults.isEmpty)
-        let terminal = try #require(graph.transitions.keys.first { $0.state.todo.isEmpty })
-        #expect(graph.transitions.keys.filter { $0.state.todo.isEmpty }.count == 1)
-        #expect(terminal.state.sols == [[2, 4, 1, 3], [3, 1, 4, 2]])
+        let terminal = try #require(graph.transitions.keys.first { $0.state.pending.isEmpty })
+        #expect(graph.transitions.keys.filter { $0.state.pending.isEmpty }.count == 1)
+        #expect(terminal.state.solutions == [[2, 4, 1, 3], [3, 1, 4, 2]])
         #expect(graph.transitions[terminal]?.isEmpty == true)
         #expect(!graph.safetyViolations.isEmpty)
         for (snapshot, violations) in graph.safetyViolations {
             #expect(violations == [.invariant(.NoSolutions)])
-            #expect(!snapshot.state.sols.isEmpty)
+            #expect(!snapshot.state.solutions.isEmpty)
         }
 
         struct Edge: Hashable {
@@ -44,7 +44,7 @@ struct QueensCorpusStateGraphTests {
             let successors = try machine.successors(for: .placeQueen)
             var sent = machine
             if successors.isEmpty {
-                #expect(machine.state.todo.isEmpty)
+                #expect(machine.state.pending.isEmpty)
                 #expect(try machine.enabledActions().isEmpty)
                 #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.send(.placeQueen) }
                 #expect(sent.snapshot == machine.snapshot)

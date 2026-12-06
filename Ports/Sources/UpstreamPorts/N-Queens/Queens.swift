@@ -7,18 +7,21 @@ import SwiftTLAMacros
 /// The upstream direct-TLA Queens model with its published FourQueens scenario.
 @TLAModel
 package enum QueensModel {
-    package enum Step: String, CaseIterable { case placeQueen = "PlaceQueen" }
+    package struct State {
+        @TLAName("todo") package var pending: Set<[Int]> = Set<[Int]>([Array<Int>([])])
+        @TLAName("sols") package var solutions: Set<[Int]> = Set<[Int]>()
+    }
+
+    package enum Action: String, CaseIterable, Sendable { case placeQueen = "PlaceQueen" }
 
     package static var spec: TLASpec {
-        #spec("Queens") { scope in
+        #spec(State.self, actions: Action.self, named: "Queens") { state, scope in
             Extends(.naturals, .sequences)
             let N = scope.parameter(as: Int.self, in: 1...4)
             Assume(N > 0)
-            let todo = scope.sharedVar(initial: Set<[Int]>([Array<Int>([])]))
-            let sols = scope.sharedVar(initial: Set<[Int]>([]))
 
-            Do(Step.placeQueen) {
-                With(todo) { queens in
+            Do(Action.placeQueen) {
+                With(state.pending) { queens in
                     let nextQueen = queens.count + 1
                     let columns = IntRange(1, through: N).filter { column in
                         !IntRange(1, through: queens.count).contains { row in
@@ -31,10 +34,10 @@ package enum QueensModel {
                     }
                     let extensions = columns.mapping { column in queens.appending(column) }
                     If(nextQueen == N) {
-                        todo.remove(queens)
-                        sols.formUnion(extensions)
+                        state.pending.remove(queens)
+                        state.solutions.formUnion(extensions)
                     } else: {
-                        todo.set(todo.removing(queens).union(extensions))
+                        state.pending.set(state.pending.removing(queens).union(extensions))
                     }
                 }
             }
@@ -54,23 +57,23 @@ package enum QueensModel {
                     }
                 }
             Invariant("TypeInvariant") {
-                todo.allSatisfy { placement in
+                state.pending.allSatisfy { placement in
                     placement.count < N && IntRange(1, through: placement.count).allSatisfy { row in
                         IntRange(1, through: N).contains(placement[row])
                     }
                 }
-                sols.allSatisfy { placement in
+                state.solutions.allSatisfy { placement in
                     placement.count == N && IntRange(1, through: placement.count).allSatisfy { row in
                         IntRange(1, through: N).contains(placement[row])
                     }
                 }
             }
             Invariant("Invariant") {
-                sols.isSubset(of: solutions)
-                !todo.isEmpty || solutions.isSubset(of: sols)
+                state.solutions.isSubset(of: solutions)
+                !state.pending.isEmpty || solutions.isSubset(of: state.solutions)
             }
-            Invariant("NoSolutions") { sols.isEmpty }
-            Eventually("Termination", todo.isEmpty)
+            Invariant("NoSolutions") { state.solutions.isEmpty }
+            Eventually("Termination", state.pending.isEmpty)
         }
     }
 }

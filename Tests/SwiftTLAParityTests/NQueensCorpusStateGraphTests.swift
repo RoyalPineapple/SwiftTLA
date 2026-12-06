@@ -32,7 +32,7 @@ struct NQueensCorpusStateGraphTests {
         #expect(!native.safetyViolations.isEmpty)
         for (snapshot, violations) in native.safetyViolations {
             #expect(violations == [.invariant(.NoSolutions)])
-            #expect(!snapshot.state.sols.isEmpty)
+            #expect(!snapshot.state.solutions.isEmpty)
         }
         #expect(native.temporalResults[.Termination]?.status == .satisfied)
         let exported = try CanonicalGraph(native)
@@ -84,8 +84,8 @@ struct NQueensCorpusStateGraphTests {
             return
         }
         #expect(try Set(native.transitions.keys.filter { try isDone($0, $0) }) == [terminal])
-        #expect(terminal.state.todo.isEmpty)
-        #expect(terminal.state.sols == [[2, 4, 1, 3], [3, 1, 4, 2]])
+        #expect(terminal.state.pending.isEmpty)
+        #expect(terminal.state.solutions == [[2, 4, 1, 3], [3, 1, 4, 2]])
     }
 
     @Test("FourQueens stops at NoSolutions without claiming its unevaluated properties passed")

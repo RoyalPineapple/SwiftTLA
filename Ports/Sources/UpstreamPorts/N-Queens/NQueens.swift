@@ -7,22 +7,26 @@ import SwiftTLAMacros
 /// The upstream N-Queens PlusCal algorithm with its published FourQueens scenario.
 @TLAModel
 package enum NQueensModel {
-    private enum Step: String, CaseIterable {
+    package struct State {
+        @TLAName("todo") package var pending: Set<[Int]> = Set<[Int]>([Array<Int>([])])
+        @TLAName("sols") package var solutions: Set<[Int]> = Set<[Int]>()
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
         case nextQueen = "nxtQ"
+        case Terminating
     }
 
     package static var spec: TLASpec {
-        #spec("QueensPluscal") { model in
+        #spec(State.self, actions: Action.self, named: "QueensPluscal") { state, model in
             Extends(.naturals)
             let N = model.parameter(as: Int.self, in: 1...4)
             Assume(N > 0)
 
-            Algorithm("Queens", fairness: .weak) { scope in
-                let todo = scope.sharedVar(initial: Set<[Int]>([Array<Int>([])]))
-                let sols = scope.sharedVar(initial: Set<[Int]>([]))
+            Algorithm("Queens", fairness: .weak) {
 
-                While(Step.nextQueen, !todo.expr.isEmpty) {
-                    With(todo) { queens in
+                While(Action.nextQueen, !state.pending.expr.isEmpty) {
+                    With(state.pending) { queens in
                         Let(queens.expr.count + 1) { nextQueen in
                             Let(
                                 IntRange(1, through: N).filter { column in
@@ -41,10 +45,10 @@ package enum NQueensModel {
                                     queens.expr.appending(column.expr)
                                 }) { extensions in
                                     If(nextQueen.expr == N) {
-                                        todo.remove(queens)
-                                        sols.formUnion(extensions.expr)
+                                        state.pending.remove(queens)
+                                        state.solutions.formUnion(extensions.expr)
                                     } else: {
-                                        todo.set(todo.expr.removing(queens).union(extensions.expr))
+                                        state.pending.set(state.pending.expr.removing(queens).union(extensions.expr))
                                     }
                                 }
                             }
@@ -67,19 +71,19 @@ package enum NQueensModel {
                     }
                 }
                 Invariant("Invariant") {
-                    sols.expr.isSubset(of: validSolutions)
-                        && (!todo.expr.isEmpty || validSolutions.isSubset(of: sols.expr))
+                    state.solutions.expr.isSubset(of: validSolutions)
+                        && (!state.pending.expr.isEmpty || validSolutions.isSubset(of: state.solutions.expr))
                 }
-                Invariant("NoSolutions") { sols.expr.isEmpty }
+                Invariant("NoSolutions") { state.solutions.expr.isEmpty }
                 Eventually("Termination", Finished())
 
                 Invariant("TypeInvariant") {
-                    todo.allSatisfy { placement in
+                    state.pending.allSatisfy { placement in
                         placement.count < N && IntRange(1, through: placement.count).allSatisfy { row in
                             IntRange(1, through: N).contains(placement[row])
                         }
                     }
-                    sols.allSatisfy { placement in
+                    state.solutions.allSatisfy { placement in
                         placement.count == N && IntRange(1, through: placement.count).allSatisfy { row in
                             IntRange(1, through: N).contains(placement[row])
                         }
