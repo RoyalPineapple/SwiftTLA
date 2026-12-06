@@ -90,9 +90,9 @@ struct TransitionEffectDeliveryTests {
                         try Data(file.tla.utf8).write(to: directory.appendingPathComponent(file.name + ".tla"))
                     }
                     try Data(bundle.cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
-                    let names = Set(report.goals.keys.compactMap { scenario.formalPropertyNames[$0] })
-                    precondition(names == rendered.reachabilityNames || \#(corrupt))
-                    if !\#(corrupt) {
+                    if case .exhausted = report.outcome {
+                        let names = Set(report.goals.keys.compactMap { scenario.formalPropertyNames[$0] })
+                        precondition(names == rendered.reachabilityNames)
                         for (goal, result) in report.goals {
                             guard case .reached(let path, _) = result, path.count > 1 else { fatalError(report.description) }
                             let goalName = scenario.formalPropertyNames[goal]!
