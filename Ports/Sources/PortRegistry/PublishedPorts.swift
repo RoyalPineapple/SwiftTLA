@@ -102,7 +102,7 @@ private let models: [PortModel] = [
     .init(id: "voucher-cancel", file: "byihive/VoucherCancel.swift", scenarios: { try VoucherCancelModel.Machine.validationScenarios() }),
     .init(id: "voucher-redeem", file: "byihive/VoucherRedeem.swift", scenarios: { try VoucherRedeemModel.Machine.validationScenarios() }),
     .init(id: "voucher-transfer", file: "byihive/VoucherTransfer.swift", scenarios: { try VoucherTransferModel.Machine.validationScenarios() }),
-    .init(id: "barriers", file: "barriers/Barriers.swift", scenarios: { try BarriersModel.Machine.validationScenarios() }),
+    .init(id: "barriers", file: "barriers/Barriers.swift", scenarios: { [BarriersChecks.twoProcesses, BarriersChecks.published] }),
     .init(id: "scheduling-allocator", file: "allocator/SchedulingAllocator.swift", scenarios: { try SchedulingAllocatorModel.Machine.validationScenarios() }),
     .init(id: "voucher-life-cycle", file: "byihive/VoucherLifeCycle.swift", scenarios: { try VoucherLifeCycleModel.Machine.validationScenarios() }),
     .init(id: "btree-kvstore", file: "btree/KeyValueStore.swift", scenarios: { try KeyValueStoreModel.Machine.validationScenarios() }),
@@ -125,7 +125,7 @@ private let models: [PortModel] = [
     .init(id: "chameneos", file: "Chameneos/Chameneos.swift", scenarios: { try ChameneosModel.Machine.validationScenarios() }),
     .init(id: "prisoners", file: "Prisoners/Prisoners.swift", scenarios: { try PrisonersModel.Machine.validationScenarios() }),
     .init(id: "prisoners-single-switch", file: "Prisoners_Single_Switch/PrisonerSingleSwitch.swift", scenarios: { try PrisonerSingleSwitchModel.Machine.validationScenarios() }),
-    .init(id: "barrier", file: "barriers/Barrier.swift", scenarios: { try BarrierModel.Machine.validationScenarios() }),
+    .init(id: "barrier", file: "barriers/Barrier.swift", scenarios: { try [BarrierChecks.safety, BarrierChecks.twoProcessSafety, BarrierChecks.twoProcessRelease, BarrierChecks.release] }),
     .init(id: "readers-writers", file: "ReadersWriters/ReadersWriters.swift", scenarios: {
         [ReadersWritersChecks.publishedSafety, ReadersWritersChecks.safety(actorCount: 2, name: "APReadersWritersTwoActors"),
          ReadersWritersChecks.publishedFair, ReadersWritersChecks.fair(actorCount: 2, name: "MCTwoActors")]
@@ -133,7 +133,7 @@ private let models: [PortModel] = [
     .init(id: "single-lane-bridge", file: "SingleLaneBridge/SingleLaneBridge.swift", scenarios: { try SingleLaneBridgeModel.Machine.validationScenarios() }),
     .init(id: "game-of-life", file: "GameOfLife/GameOfLife.swift", scenarios: { try GameOfLifeModel.Machine.validationScenarios() }),
     .init(id: "two-phase", file: "TwoPhase/TwoPhase.swift", scenarios: { try TwoPhaseModel.Machine.validationScenarios() }),
-    .init(id: "teaching-simple", file: "TeachingConcurrency/TeachingConcurrency_Simple.swift", scenarios: { try TeachingSimpleModel.Machine.validationScenarios() }),
+    .init(id: "teaching-simple", file: "TeachingConcurrency/TeachingConcurrency_Simple.swift", scenarios: { try [TeachingSimpleChecks.published, TeachingSimpleChecks.threeProcesses] }),
     .init(id: "teaching-simple-regular", file: "TeachingConcurrency/TeachingConcurrency_SimpleRegular.swift", scenarios: { try TeachingSimpleRegularModel.Machine.validationScenarios() }),
     .init(id: "hour-clock", file: "SpecifyingSystems/HourClock/HourClock.swift", scenarios: { try HourClockModel.Machine.validationScenarios() }),
     .init(id: "published-hour-clock-2", file: "SpecifyingSystems/HourClock/PublishedHourClock2.swift", scenarios: { try PublishedHourClock2Model.Machine.validationScenarios() }),

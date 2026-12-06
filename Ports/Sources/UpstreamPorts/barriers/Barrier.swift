@@ -37,11 +37,11 @@ package enum BarrierModel {
                 state.locations.set(Dictionary<Int, Location>.mapping(over: processes) { _ in Location.arriving })
             }
 
-            let typeOK = Invariant("TypeOK") {
+            Invariant("TypeOK") {
                 state.locations.keys == processes
                 processes.allSatisfy { process in state.locations[process] == Location.arriving || state.locations[process] == Location.waiting }
             }
-            let releaseTogether = Temporal("BarrierProperty", .alwaysStep(on: state.locations) { before, after in
+            Temporal("BarrierProperty", .alwaysStep(on: state.locations) { before, after in
                 processes.allSatisfy { p in
                     processes.allSatisfy { q in
                         before[p] != Location.arriving || before[q] != Location.waiting || after[q] == Location.waiting
@@ -49,10 +49,19 @@ package enum BarrierModel {
                 }
             })
 
-            Validation("APBarrier") { Bind(processCount, to: 6) }.checking(only: [typeOK])
-            Validation("TwoProcessSafety") { Bind(processCount, to: 2) }.checking(only: [typeOK])
-            Validation("TwoProcessRelease") { Bind(processCount, to: 2) }.checking(only: [typeOK, releaseTogether])
-            Validation("Barrier") { Bind(processCount, to: 6) }.checking(only: [typeOK, releaseTogether])
         }
+    }
+}
+
+package enum BarrierChecks {
+    package typealias Run = BarrierModel.Machine.ValidationScenario
+
+    package static var safety: Run { get throws { try run("APBarrier", processCount: 6, checking: [.TypeOK]) } }
+    package static var twoProcessSafety: Run { get throws { try run("TwoProcessSafety", processCount: 2, checking: [.TypeOK]) } }
+    package static var twoProcessRelease: Run { get throws { try run("TwoProcessRelease", processCount: 2, checking: [.TypeOK, .BarrierProperty]) } }
+    package static var release: Run { get throws { try run("Barrier", processCount: 6, checking: [.TypeOK, .BarrierProperty]) } }
+
+    private static func run(_ name: String, processCount: Int, checking: Set<BarrierModel.Machine.Property>) throws -> Run {
+        try .run(name, configuration: .init(processCount: processCount), checking: checking)
     }
 }

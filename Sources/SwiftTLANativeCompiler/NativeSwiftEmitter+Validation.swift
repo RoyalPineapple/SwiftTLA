@@ -195,9 +195,9 @@ extension NativeSwiftEmitter {
                 guard isExternal else { return nil }
                 return try \(hasConfiguration ? "configuration.formalParameters()" : "SwiftTLA._nativeFormalProjection([])")
             }
-            public static func run(_ name: String, \(hasConfiguration ? "configuration: Configuration, " : "")checking: Set<Property>,
+            public static func run(_ name: String, label: String? = nil, \(hasConfiguration ? "configuration: Configuration, " : "")checking: Set<Property>,
                 checkDeadlock: Bool = true, behavior: SwiftTLA.ModelBehavior = .specification\(profileParameter)\(model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")) -> Self {
-                Self(name: name, displayName: name, \(hasConfiguration ? "configuration: configuration," : "")
+                Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")
                     \(model.supportsPublicActions ? "interactions: expectations," : "")
                     checking: .init(properties: checking, checkDeadlock: checkDeadlock), checkingMode: .exhaustive,
                     behavior: behavior, selectedSymmetry: nil, selectedFairnessProfile: \(ordinal),

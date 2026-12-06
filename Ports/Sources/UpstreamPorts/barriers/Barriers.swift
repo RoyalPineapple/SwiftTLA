@@ -175,8 +175,15 @@ package enum BarriersModel {
                     If(process.isAt(anyOf: Action.Label.startBarrierRound) || state.secondGatePermits > 0, then: "b0", else: "b1"))
             }
             Refinement("BSpec", instance: abstract) { Map(\.locations, projecting: translatedPC) }
-            Validation("TwoProcesses", configuration: .init(processCount: 2))
-            Validation("published", configuration: .init(processCount: 6))
         }
     }
+}
+
+package enum BarriersChecks {
+    package typealias Run = BarriersModel.Machine.ValidationScenario
+
+    package static let twoProcesses = Run.run("TwoProcesses", configuration: .init(processCount: 2),
+                                              checking: Set(BarriersModel.Machine.Property.allCases))
+    package static let published = Run.run("published", configuration: .init(processCount: 6),
+                                          checking: Set(BarriersModel.Machine.Property.allCases))
 }

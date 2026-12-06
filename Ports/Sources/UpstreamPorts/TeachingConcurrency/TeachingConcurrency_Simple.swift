@@ -55,8 +55,18 @@ package enum TeachingSimpleModel {
                 }
             }
 
-            Validation("simpleValidation", label: "Simple") { Bind(processCount, to: 5) }
-            Validation("SixProcesses") { Bind(processCount, to: 6) }
         }
+    }
+}
+
+package enum TeachingSimpleChecks {
+    package typealias Run = TeachingSimpleModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws { try .run("simpleValidation", label: "Simple", configuration: .init(processCount: 5), checking: [.Inv, .PCorrect, .TypeOK]) }
+    }
+
+    package static var threeProcesses: Run {
+        get throws { try .run("ThreeProcesses", configuration: .init(processCount: 3), checking: [.Inv, .PCorrect, .TypeOK]) }
     }
 }

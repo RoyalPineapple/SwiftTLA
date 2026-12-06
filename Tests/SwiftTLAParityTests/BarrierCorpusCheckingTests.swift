@@ -8,7 +8,7 @@ import Testing
 struct BarrierCorpusCheckingTests {
     @Test("Six processes enter independently and leave the barrier together")
     func publishedScenarios() throws {
-        let scenarios = try BarrierModel.Machine.validationScenarios()
+        let scenarios = try [BarrierChecks.safety, BarrierChecks.release]
         #expect(scenarios.map(\.name) == ["APBarrier", "Barrier"])
         for scenario in scenarios {
             let run = try NativeScenarioRun(scenario, maximumStates: 100)
