@@ -182,6 +182,7 @@ extension NativeSwiftEmitter {
         """ : ""
         let peerAPI: String
         if model.namespace {
+            let expected = properties.isEmpty ? "[:]" : "Dictionary(uniqueKeysWithValues: checking.map { ($0, .satisfied) })"
             let profiles = program.behavior.fairnessProfiles
             let profileParameter = profiles.isEmpty ? "" : ", fairness: Fairness? = nil"
             let profile = profiles.isEmpty ? "nil" : "fairness?.rawValue"
@@ -201,7 +202,7 @@ extension NativeSwiftEmitter {
                     checking: .init(properties: checking, checkDeadlock: checkDeadlock), checkingMode: .exhaustive,
                     behavior: behavior, selectedSymmetry: nil, selectedFairnessProfile: \(ordinal),
                     selectedFairnessProfileName: \(profile), selectedView: nil, selectedPostcondition: nil, postconditionName: nil,
-                    postconditionExpectation: nil, expectations: Dictionary(uniqueKeysWithValues: checking.map { ($0, .satisfied) }),
+                    postconditionExpectation: nil, expectations: \(expected),
                     deadlockExpectation: checkDeadlock ? .satisfied : nil, isExternal: true)
             }
             """
