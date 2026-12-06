@@ -23,44 +23,43 @@ package struct ConsensusModel: Sendable {
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package struct State { package var chosen: Set<Choice> = Set<Choice>() }
-
-    package enum Action: String, CaseIterable, Sendable {
+    private enum Step: String, CaseIterable {
         // TLC exposes the translated single loop body as Next.
         case choose = "Next"
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Consensus") { state, configuration in
+        #spec("Consensus") { configuration in
             Extends(.finiteSets)
             Extends(.integers)
-            let values = configuration.parameter(tlaName: "Value", as: Set<Choice>.self, in: Subsets(of: Choice.all.assuming(Set<Choice>.self)))
-            Algorithm("Consensus", fairness: .weak) {
+            let Value = configuration.parameter(as: Set<Choice>.self, in: Subsets(of: Choice.all.assuming(Set<Choice>.self)))
+            Algorithm("Consensus", fairness: .weak) { scope in
+                let chosen = scope.sharedVar(initial: Set<Choice>())
 
                 let choose = Macro {
-                    When(state.chosen.isEmpty)
-                    With(values) { value in
-                        state.chosen.insert(value)
+                    When(chosen.isEmpty)
+                    With(Value) { value in
+                        chosen.insert(value)
                     }
                 }
 
-                Loop(Action.choose) {
+                Loop(Step.choose) {
                     choose()
                 }
 
-                let wellTyped = state.chosen.isSubset(of: values)
+                let wellTyped = chosen.isSubset(of: Value)
                 Invariant("TypeOK") { wellTyped }
                 Invariant("Inv") {
                     wellTyped
-                    state.chosen.count <= 1
+                    chosen.count <= 1
                 }
-                Eventually("Success", !state.chosen.isEmpty)
+                Eventually("Success", !chosen.isEmpty)
             }
             Validation("published", label: "Consensus") {
-                Bind(values, to: Set<Choice>([.one, .two, .three]))
+                Bind(Value, to: Set<Choice>([.one, .two, .three]))
             }.checkingDeadlock(false)
             Validation("TwoChoices") {
-                Bind(values, to: Set<Choice>([.one, .three]))
+                Bind(Value, to: Set<Choice>([.one, .three]))
             }.checkingDeadlock(false)
         }
     }
