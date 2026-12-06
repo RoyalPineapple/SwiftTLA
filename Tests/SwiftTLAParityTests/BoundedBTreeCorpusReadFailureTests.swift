@@ -17,7 +17,7 @@ struct BoundedBTreeCorpusReadFailureTests {
                 childOf: initial.childOf, lastOf: initial.lastOf, valOf: initial.valOf,
                 root: initial.root, focus: initial.focus, toSplit: initial.toSplit,
                 op: initial.op, args: arguments, ret: initial.ret, state: .get)
-            var machine = BoundedBTree._machineForRefinement(state, configuration: config)
+            var machine = BoundedBTree.Machine._machineForRefinement(state, configuration: config)
             let before = machine.snapshot
             #expect(throws: failure) { try machine.send(.read) }
             #expect(machine.snapshot == before)

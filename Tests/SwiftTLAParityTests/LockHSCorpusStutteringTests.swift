@@ -16,12 +16,12 @@ struct LockHSCorpusStutteringTests {
         #expect(rendered.checkNames == ["LockInv", "TypeOKHS", "InvHS", "Spec", "PSpec"])
         #expect(Set(rendered.tlaBundle.imports.map(\.name)).isSuperset(of: ["Lock", "Peterson"]))
         let initial = try LockModel.Machine.makeMachine()
-        let advanced = try LockModel._machineForRefinement(.init(lock: 1, pc: [1: "l1", 2: "l0"]), configuration: .init())
+        let advanced = try LockModel.Machine._machineForRefinement(.init(lock: 1, pc: [1: "l1", 2: "l0"]), configuration: .init())
         #expect(advanced.state == initial.state)
         #expect(advanced.snapshot != initial.snapshot)
         #expect(try initial.successors().contains { $0.machine.snapshot == advanced.snapshot })
         #expect(throws: TLAStateProjectionDiagnostic.self) {
-            try LockModel._machineForRefinement(.init(lock: 1, pc: [1: "a0", 2: "l0"]), configuration: .init())
+            try LockModel.Machine._machineForRefinement(.init(lock: 1, pc: [1: "a0", 2: "l0"]), configuration: .init())
         }
     }
 

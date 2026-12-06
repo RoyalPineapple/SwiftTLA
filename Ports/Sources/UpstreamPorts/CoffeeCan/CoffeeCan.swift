@@ -49,7 +49,7 @@ package enum CoffeeCanModel {
             let Termination = Do(Action.termination, when: beanCount == 1) { Skip() }
             WeakFairnessNext()
 
-            let typeInvariant = Invariant("TypeInvariant") {
+            Invariant("TypeInvariant") {
                 state.can.black >= 0 && state.can.black <= maximumBeans
                     && state.can.white >= 0 && state.can.white <= maximumBeans
             }
@@ -63,12 +63,27 @@ package enum CoffeeCanModel {
             Temporal("TerminationHypothesis", .conditional(state.can.white % 2 == 0,
                 then: .eventually(state.can.black == 1 && state.can.white == 0),
                 else: .eventually(state.can.black == 0 && state.can.white == 1)))
-
-            Validation("CoffeeCan100Beans") { Bind(maximumBeans, to: 100) }
-            Validation("CoffeeCan1000Beans") { Bind(maximumBeans, to: 1000) }
-            Validation("CoffeeCan3000Beans") { Bind(maximumBeans, to: 3000) }
-            Validation("TwoBeans") { Bind(maximumBeans, to: 2) }.checking(only: [typeInvariant])
-            Validation("APCoffeeCan") { Bind(maximumBeans, to: 5) }.checking(only: [typeInvariant])
         }
+    }
+}
+
+package enum CoffeeCanChecks {
+    package typealias Run = CoffeeCanModel.Machine.ValidationScenario
+
+    package static func fair(maximumBeans: Int) throws -> Run {
+        try .run("CoffeeCan\(maximumBeans)Beans", configuration: .init(maximumBeans: maximumBeans),
+                 checking: [.TypeInvariant, .MonotonicDecrease, .EventuallyTerminates, .LoopInvariant, .TerminationHypothesis])
+    }
+
+    package static var twoBeans: Run {
+        get throws { try .run("TwoBeans", configuration: .init(maximumBeans: 2), checking: [.TypeInvariant]) }
+    }
+
+    package static var ap: Run {
+        get throws { try .run("APCoffeeCan", configuration: .init(maximumBeans: 5), checking: [.TypeInvariant]) }
+    }
+
+    package static var scenarios: [Run] {
+        get throws { try [fair(maximumBeans: 100), fair(maximumBeans: 1000), fair(maximumBeans: 3000), twoBeans, ap] }
     }
 }

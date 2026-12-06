@@ -9,7 +9,7 @@ import Testing
 struct DiningPhilosophersCorpusConfigurationTests {
     @Test("Spec and INIT/NEXT configurations share the complete Dining graph")
     func preservesBothConfigurations() throws {
-        let scenarios = try DiningPhilosophersModel.Machine.validationScenarios()
+        let scenarios = try [DiningPhilosophersChecks.fiveSeats, DiningPhilosophersChecks.safety]
         #expect(scenarios.map(\.name) == ["NP5", "apNP5"])
         #expect(scenarios.map(\.displayName) == ["NP5", "AP NP5"])
         let runs = try scenarios.map { try NativeScenarioRun($0, maximumStates: 67) }

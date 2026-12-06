@@ -25,7 +25,7 @@ struct TeachingConcurrencyCorpusStateGraphTests {
 
     @Test("The eight-process SimpleRegular configuration checks its complete graph and three invariants")
     func configuredSimpleRegular() throws {
-        let scenario = try #require(TeachingSimpleRegularModel.Machine.validationScenarios().first)
+        let scenario = try TeachingSimpleRegularChecks.published
         #expect(scenario.name == "simpleRegularValidation")
         #expect(scenario.displayName == "SimpleRegular")
         let run = try NativeScenarioRun(scenario, maximumStates: 300_000)

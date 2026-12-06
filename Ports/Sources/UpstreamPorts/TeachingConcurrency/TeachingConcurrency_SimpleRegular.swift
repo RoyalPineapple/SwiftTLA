@@ -62,9 +62,18 @@ package enum TeachingSimpleRegularModel {
                     !everyoneFinished || someoneSawFlag
                 }
             }
-
-            Validation("simpleRegularValidation", label: "SimpleRegular") { Bind(processCount, to: 8) }
-            Validation("FourProcesses") { Bind(processCount, to: 4) }
         }
+    }
+}
+
+package enum TeachingSimpleRegularChecks {
+    package typealias Run = TeachingSimpleRegularModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws { try .run("simpleRegularValidation", label: "SimpleRegular", configuration: .init(processCount: 8), checking: [.Inv, .PCorrect, .TypeOK]) }
+    }
+
+    package static var fourProcesses: Run {
+        get throws { try .run("FourProcesses", configuration: .init(processCount: 4), checking: [.Inv, .PCorrect, .TypeOK]) }
     }
 }

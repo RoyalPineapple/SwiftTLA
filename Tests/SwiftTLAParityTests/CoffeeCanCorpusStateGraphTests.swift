@@ -40,7 +40,7 @@ struct CoffeeCanCorpusStateGraphTests {
                 }
             }
         }
-        let ap = try #require(CoffeeCanModel.Machine.validationScenarios().first { $0.name == "APCoffeeCan" })
+        let ap = try CoffeeCanChecks.ap
         let run = try NativeScenarioRun(ap, maximumStates: 100)
         try run.validateExpectations()
         #expect(run.native.checks.properties == ["TypeInvariant": .satisfied])
@@ -49,7 +49,7 @@ struct CoffeeCanCorpusStateGraphTests {
 
     @Test("CoffeeCan retains every published configuration and independent source pin")
     func allPublishedConfigurations() throws {
-        let scenarios = try CoffeeCanModel.Machine.validationScenarios()
+        let scenarios = try CoffeeCanChecks.scenarios
         #expect(scenarios.map(\.name) == ["CoffeeCan100Beans", "CoffeeCan1000Beans", "CoffeeCan3000Beans", "TwoBeans", "APCoffeeCan"])
         #expect(scenarios.map { $0.configuration.maximumBeans } == [100, 1000, 3000, 2, 5])
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,

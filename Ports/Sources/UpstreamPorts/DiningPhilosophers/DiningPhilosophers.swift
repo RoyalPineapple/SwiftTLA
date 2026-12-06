@@ -69,25 +69,38 @@ package enum DiningPhilosophersModel {
                         Goto(Step.takeTurn)
                     }
 
-                    let typeOK = Invariant("TypeOK") {
+                    Invariant("TypeOK") {
                         forks.keys == seats && seats.contains(forks[seat].holder)
                             && Bool.all.contains(forks[seat].clean) && Bool.all.contains(philosopher.hungry)
                             && seat.isAt(anyOf: Step.takeTurn, .think, .eat)
                     }
-                    let exclusiveAccess = Invariant("ExclusiveAccess") {
+                    Invariant("ExclusiveAccess") {
                         seat == right || !(At(Step.eat, seat) && At(Step.eat, right))
                     }
                     AlwaysEventually("NobodyStarves", !philosopher.hungry)
-
-                    Validation("NP5") { Bind(tableSize, to: 5) }
-                    Validation("apNP5", label: "AP NP5") { Bind(tableSize, to: 5) }
-                        .checking(only: [typeOK, exclusiveAccess])
-                        .behavior(.initialAndNext)
-                    // Both fork references coincide at a table for one.
-                    Validation("OneSeat") { Bind(tableSize, to: 1) }
-                    Validation("SixSeats") { Bind(tableSize, to: 6) }
                 }
             }
         }
     }
+}
+
+package enum DiningPhilosophersChecks {
+    package typealias Run = DiningPhilosophersModel.Machine.ValidationScenario
+
+    package static func fair(_ name: String, seats: Int) throws -> Run {
+        try .run(name, configuration: .init(tableSize: seats), checking: [.TypeOK, .ExclusiveAccess, .NobodyStarves])
+    }
+
+    package static var fiveSeats: Run { get throws { try fair("NP5", seats: 5) } }
+
+    package static var safety: Run {
+        get throws {
+            try .run("apNP5", label: "AP NP5", configuration: .init(tableSize: 5),
+                     checking: [.TypeOK, .ExclusiveAccess], behavior: .initialAndNext)
+        }
+    }
+
+    // Both fork references coincide at a table for one.
+    package static var oneSeat: Run { get throws { try fair("OneSeat", seats: 1) } }
+    package static var sixSeats: Run { get throws { try fair("SixSeats", seats: 6) } }
 }
