@@ -6,7 +6,6 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct BoscoModel: Sendable {
-    @TLATuple
     package struct Vote: Hashable, Sendable {
         package let sender: Int
         package let echo: String

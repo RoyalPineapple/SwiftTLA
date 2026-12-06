@@ -6,9 +6,13 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct ReadersWritersModel {
-    @TLATuple
+    package enum RequestKind: String, TLAValueType {
+        case read, write
+        package static var defaultValue: Self { .read }
+    }
+
     package struct Request: Hashable, Sendable {
-        package let kind: String
+        package let kind: RequestKind
         package let actor: Int
     }
 
@@ -43,22 +47,22 @@ package struct ReadersWritersModel {
             let actors = IntRange(1, through: actorCount)
             // TryRead puts the actor in line. Look for ReadOrWrite later in the trace to see when access begins.
             let enqueueReadRequest = Do(Step.enqueueReadRequest, over: actors) { actor in
-                let request = Request.expression(kind: "read", actor: actor)
+                let request = Request.expression(kind: RequestKind.read, actor: actor)
                 When(!state.requestQueue.contains(request))
                 state.requestQueue.append(request)
             }
             let enqueueWriteRequest = Do(Step.enqueueWriteRequest, over: actors) { actor in
-                let request = Request.expression(kind: "write", actor: actor)
+                let request = Request.expression(kind: RequestKind.write, actor: actor)
                 When(!state.requestQueue.contains(request))
                 state.requestQueue.append(request)
             }
             // Only the head can advance. A writer waiting for the last reader also blocks readers queued behind it.
             let grantNextRequest = Do(Step.grantNextRequest, when: !state.requestQueue.isEmpty && state.writers.isEmpty) {
                 let request = state.requestQueue.head()
-                If(request.kind == "read") {
+                If(request.kind == RequestKind.read) {
                     state.readers.insert(request.actor)
                 } else: {
-                    When(request.kind == "write" && state.readers.isEmpty)
+                    When(request.kind == RequestKind.write && state.readers.isEmpty)
                     state.writers.insert(request.actor)
                 }
                 state.requestQueue.set(state.requestQueue.tail())
@@ -89,7 +93,7 @@ package struct ReadersWritersModel {
                 state.readers.isSubset(of: actors)
                 state.writers.isSubset(of: actors)
                 state.requestQueue.allSatisfy { request in
-                    (request.kind == "read" || request.kind == "write")
+                    (request.kind == RequestKind.read || request.kind == RequestKind.write)
                         && actors.contains(request.actor)
                 }
             }

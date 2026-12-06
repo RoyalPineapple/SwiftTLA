@@ -8,9 +8,17 @@ package func publishedPorts() -> PortCatalog {
     let source = "Sources/UpstreamPorts"
     let directory = FileManager.default.fileExists(atPath: source) ? source : "Ports/" + source
     let hunger = PortCatalog.IndexedRecord(field: "hungry", record: "philosopher")
+    let request: [String: PortCatalog.TupleRecord] = ["waiting": .init(in: [.sequence], fields: ["kind", "actor"])]
+    let vote = ["sender", "echo"]
+    let votes: [String: PortCatalog.TupleRecord] = [
+        "sent": .init(in: [.set], fields: vote), "rcvd": .init(in: [.sequence, .set], fields: vote)
+    ]
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
         refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"], formalModules: UpstreamFormalModules.providers,
-        referenceRecords: ["dining-philosophers": hunger, "ap-dining-philosophers": hunger])
+        referenceRecords: ["dining-philosophers": hunger, "ap-dining-philosophers": hunger],
+        referenceTuples: ["ap-readers-writers": request, "readers-writers": request,
+                          "bosco-bosco": votes, "bosco-apbosco": votes,
+                          "ewd840-anim-0": ["history": .init(fields: ["lastSender", "lastRecipient", "action"])]])
 }
 
 private let models: [PortModel] = [

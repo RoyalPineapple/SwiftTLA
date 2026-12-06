@@ -33,6 +33,36 @@ struct ValidationEvidenceComparisonTests {
         }
     }
 
+    @Test("A positional vote matches its declared fields and rejects reversed field order")
+    func referenceRecordFieldsPreserveGraphIdentity() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let token = try #require(TLAStateProjection.Token(validating: "inboxes"))
+        func snapshot(_ votes: Set<TLAValue>) throws -> Data {
+            try CanonicalBinaryState.encode(TLAStateProjection(validating: [
+                .init(token: token, value: .tuple([.set(votes)]))
+            ]))
+        }
+        let empty = try snapshot([])
+        let published = try snapshot([.tuple([.int(1), .string("yes")]), .tuple([.int(2), .string("no")])])
+        let port = try snapshot([.record(["sender": .int(1), "echo": .string("yes")]),
+                                 .record(["sender": .int(2), "echo": .string("no")])])
+        let reference = root.appendingPathComponent("reference.bin.gz")
+        let generated = root.appendingPathComponent("generated.bin.gz")
+        try writeGzip(tlcGraph(edgeCount: 1, stateKeys: [empty, published]), to: reference)
+        try writeGzip(tlcGraph(edgeCount: 1, stateKeys: [empty, port]), to: generated)
+        for (fields, matches) in [(["sender", "echo"], true), (["echo", "sender"], false)] {
+            let catalog = PortCatalog(referenceTuples: ["fixture": ["inboxes": .init(in: [.sequence, .set], fields: fields)]])
+            let difference = try PortCatalog.$current.withValue(catalog) {
+                try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+                    generated: generated, reference: reference, actions: [actions[0]], in: root)
+            }
+            #expect((difference == nil) == matches)
+        }
+    }
+
     @Test("binary producers compare the complete labeled graph")
     func completeGraphMatches() throws {
         let root = try fixture()
@@ -748,7 +778,7 @@ struct ValidationEvidenceComparisonTests {
     private func tlcGraph(edgeCount: Int, source: UInt64 = 101, target: UInt64 = 202,
         actionName: String = "advance", actionLocation: String = "", reverseEdge: Bool = false,
         stateCount: Int = 2, lastEdgeTarget: Int? = nil, reverseStates: Bool = false,
-        viewRepresentativeOffset: Int? = nil, omitViewRepresentative: Bool = false) -> Data {
+        viewRepresentativeOffset: Int? = nil, omitViewRepresentative: Bool = false, stateKeys: [Data]? = nil) -> Data {
         var body = Data("STLAGRF2".utf8)
         body.append(1)
         append("fixture", to: &body)
@@ -759,7 +789,7 @@ struct ValidationEvidenceComparisonTests {
             body.append(2)
             append(fingerprint, to: &body)
             body.append(initial ? 1 : 0)
-            let key = viewRepresentativeOffset == nil ? tlcKey(value) : tlcViewKey(value)
+            let key = stateKeys?[value] ?? (viewRepresentativeOffset == nil ? tlcKey(value) : tlcViewKey(value))
             append(UInt32(key.count), to: &body)
             body.append(key)
             if let viewRepresentativeOffset, !omitViewRepresentative {

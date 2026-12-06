@@ -6,7 +6,7 @@ import Testing
 
 @Suite(PublishedPortsScope())
 struct ReadersWritersCorpusCheckingTests {
-    @Test("a generated queue element retains its Swift request type and positional trace value")
+    @Test("a generated queue element retains its Swift request type and named record fields")
     func typedRequest() throws {
         let scenario = try #require(try ReadersWritersModel.validationScenarios().first)
         var machine = try #require(try scenario.initialMachines().first)
@@ -14,8 +14,8 @@ struct ReadersWritersCorpusCheckingTests {
         #expect(try machine.formalCall(for: action) == FormalActionCall(name: "TryRead", arguments: [.int(1)]))
         try machine.send(action)
         let request: ReadersWritersModel.Request = try #require(machine.state.requestQueue.first)
-        #expect(request.actor == 1 && request.kind == "read")
-        #expect(request.tlaValue == .tuple([.string("read"), .int(1)]))
+        #expect(request.actor == 1 && request.kind == .read)
+        #expect(request.tlaValue == .record(["kind": .string("read"), "actor": .int(1)]))
     }
 
     @Test("the same request queue satisfies the published safety and fair scenarios")

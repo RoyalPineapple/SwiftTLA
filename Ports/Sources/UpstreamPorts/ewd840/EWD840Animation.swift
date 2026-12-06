@@ -24,7 +24,6 @@ package struct EWD840AnimationModel: Sendable {
         package static var defaultValue: Self { .initial }
     }
 
-    @TLATuple
     package struct AnimationHistory: Hashable, Sendable {
         package let lastSender: Int
         package let lastRecipient: Int

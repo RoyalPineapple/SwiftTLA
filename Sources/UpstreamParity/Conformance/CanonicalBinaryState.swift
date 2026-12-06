@@ -244,6 +244,31 @@ enum CanonicalBinaryState {
         return result
     }
 
+    /// Compare complete reference states in the port's representation. Every tuple slot becomes
+    /// exactly one named field. Preserve sequence order and restore canonical set order.
+    static func mappingUpstreamTuples(_ data: Data, layouts: [String: PortCatalog.TupleRecord]) throws -> Data {
+        guard !layouts.isEmpty else { return data }
+        var cursor = Cursor(data: data)
+        guard try cursor.take(8) == fullVersion else { throw CodingError.malformed }
+        let count = try cursor.count()
+        var output = fullVersion
+        try appendCount(count, to: &output)
+        var used = 0
+        for _ in 0..<count {
+            let field = try cursor.stringBytes()
+            try appendCount(field.count, to: &output)
+            output.append(field)
+            if let layout = layouts[String(decoding: field, as: UTF8.self)] {
+                try cursor.mapTuple(containers: layout.containers[...], fields: layout.fields, to: &output)
+                used += 1
+            } else {
+                output.append(try cursor.encodedValue())
+            }
+        }
+        guard used == layouts.count, cursor.atEnd else { throw CodingError.malformed }
+        return output
+    }
+
     private struct Cursor {
         let data: Data
         var offset = 0
@@ -284,6 +309,44 @@ enum CanonicalBinaryState {
             let start = offset
             try value()
             return data[start..<offset]
+        }
+
+        mutating func mapTuple(containers: ArraySlice<PortCatalog.TupleRecord.Container>,
+                               fields: [String], to output: inout Data) throws {
+            let container = containers.first
+            let expected: UInt8 = container == .set ? 5 : 6
+            guard try byte() == expected else { throw CodingError.malformed }
+            let length = try count()
+            guard length <= data.count - offset else { throw CodingError.malformed }
+            let end = offset + length
+            let members = try count()
+            var payload = Data()
+            try CanonicalBinaryState.appendCount(members, to: &payload)
+            if let container {
+                var set = [Data]()
+                for _ in 0..<members {
+                    if container == .sequence {
+                        try mapTuple(containers: containers.dropFirst(), fields: fields, to: &payload)
+                    } else {
+                        var element = Data()
+                        try mapTuple(containers: containers.dropFirst(), fields: fields, to: &element)
+                        set.append(element)
+                    }
+                }
+                for value in set.sorted(by: { $0.lexicographicallyPrecedes($1) }) { payload.append(value) }
+                output.append(expected)
+            } else {
+                guard members == fields.count, !fields.isEmpty, fields.allSatisfy({ !$0.isEmpty }), Set(fields).count == fields.count else { throw CodingError.malformed }
+                let values = try fields.map { _ in try encodedValue() }
+                for i in fields.indices.sorted(by: { fields[$0].utf8.lexicographicallyPrecedes(fields[$1].utf8) }) {
+                    try CanonicalBinaryState.appendString(fields[i], to: &payload)
+                    payload.append(values[i])
+                }
+                output.append(7)
+            }
+            guard offset == end else { throw CodingError.malformed }
+            try CanonicalBinaryState.appendCount(payload.count, to: &output)
+            output.append(payload)
         }
 
         mutating func value() throws {

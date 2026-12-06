@@ -45,17 +45,30 @@ public struct PortCatalog: Sendable {
         }
     }
 
+    /// Each published tuple position maps to one field of a port's record.
+    public struct TupleRecord: Sendable {
+        public enum Container: Sendable { case sequence, set }
+        package let containers: [Container]
+        package let fields: [String]
+        public init(in containers: [Container] = [], fields: [String]) {
+            self.containers = containers
+            self.fields = fields
+        }
+    }
+
+    package let referenceTuples: [String: [String: TupleRecord]]
     package let referenceRecords: [String: IndexedRecord]
     package let formalModules: [String: TLASpec]
 
     public init(modelDirectory: String = "", models: [PortModel] = [], assumptions: [PortAssumptions] = [],
                 refinements: [String: String] = [:], formalModules: [String: TLASpec] = [:],
-                referenceRecords: [String: IndexedRecord] = [:]) {
+                referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:]) {
         self.modelDirectory = modelDirectory
         self.models = models
         self.assumptions = assumptions
         self.refinements = refinements
         self.formalModules = formalModules
         self.referenceRecords = referenceRecords
+        self.referenceTuples = referenceTuples
     }
 }
