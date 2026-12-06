@@ -65,8 +65,8 @@ extension CompiledProgram {
             && supportsConfiguredExpression($0.predicate.expression, allowsAdd: false, needsWide: &needsWide) }) else { return nil }
 
         let predicateIDs = Set(predicates.map(\.id))
-        guard behavior.validationScenarios.allSatisfy({ scenario in
-            scenario.bindings.keys.allSatisfy { parameterIDs.contains($0) } && scenario.view == nil && scenario.postcondition == nil
+        guard behavior.validationViews.isEmpty, behavior.validationScenarios.allSatisfy({ scenario in
+            scenario.bindings.keys.allSatisfy { parameterIDs.contains($0) } && scenario.postcondition == nil
                 && scenario.symmetry == nil && scenario.fairnessProfileIndex == nil
                 && scenario.checks.isSubset(of: predicateIDs)
         }) else { return nil }

@@ -70,31 +70,21 @@ A property from another model cannot identify a result in this model.
 
 ## Model-owned validation scenarios
 
-A validation call inside `#spec` names the scenario and supplies its parameters.
-The optional label appears in reports.
+A peer declaration gives a configuration and its selected properties a Swift name.
+For example, the clock exposes its safety run as a static value:
 
 ```swift
-Validation("completesAtTwo", label: "Completes at two") {
-    Bind(limit, to: 2)
-    Bind(stopAtLimit, to: true)
+enum ClockChecks {
+    static let clockSafety = ClockModel.Machine.ValidationScenario.run(
+        "clockSafety", checking: [.validTime])
 }
 ```
 
-`.expectDeadlock(.violated)` changes the expected deadlock outcome
-without disabling its check.
-
-`Model.validationScenarios()` returns immutable generated scenario values.
-Each scenario provides `initialMachines()`, `explore(maximumStates:)`, and `render()`.
-Generated scenarios conform to `ModelValidationScenario`, which supplies shared
-exploration through the generated machine.
-By default, typed `expectations` include every property, with `.satisfied` as the
-expected outcome. `.expect(propertyHandle, .violated)` overrides one expectation.
-A complete bound claim registers at its declaration. Use the binding to select it in a validation.
-
-`.checking(only: [propertyHandle])` selects specific registered properties.
-An empty array selects no properties. `.checkingDeadlock(false)` disables the
-deadlock check without asserting an expected outcome. Duplicate selections and
-expectations for unselected checks fail compilation.
+Pass `ClockChecks.clockSafety` to native checking and to
+`compiledClock.render(validation:)`. Each run provides `initialMachines()` and
+`explore(maximumStates:)`. The generated machine owns its property cases.
+Use `expectingViolations:` when a selected property should fail, `deadlock: nil`
+to disable the deadlock check, and `deadlock: .violated` to require a deadlock.
 
 The generated `checking` value has type `ModelChecks<Property>`.
 Native exploration and formal export consume this same selection.

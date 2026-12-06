@@ -284,6 +284,7 @@ extension TLASpec {
     lowered.parameters = parameters
     lowered.checkingRegisters = checkingRegisters
     lowered.publicActionDeclarations = publicActionDeclarations
+    lowered.stateViews = stateViews
     lowered.validationScenarios = validationScenarios
     lowered.generatedModelInstances = generatedModelInstances
     lowered.generatedRefinements = generatedRefinements
