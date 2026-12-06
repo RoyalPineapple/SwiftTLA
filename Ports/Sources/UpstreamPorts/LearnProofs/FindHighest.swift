@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct FindHighestModel: Sendable {
+package enum FindHighestModel {
     private enum Step: String, CaseIterable {
         case scanNextValue = "lb"
     }

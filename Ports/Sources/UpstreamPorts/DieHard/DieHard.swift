@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct DieHardModel: Sendable {
+package enum DieHardModel {
     package struct State {
         package var big = 0
         package var small = 0

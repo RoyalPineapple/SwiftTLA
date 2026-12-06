@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 // Upstream: specifications/CigaretteSmokers/CigaretteSmokers.tla.
 @TLAModel
-package struct CigaretteSmokersModel: Sendable {
+package enum CigaretteSmokersModel {
     package enum Ingredient: String, CaseIterable, FiniteTLAValueDomain {
         case matches, paper, tobacco
         case apMatches = "matches_OF_INGREDIENT"

@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 // Upstream: specifications/ewd998/AsyncTerminationDetection.tla and its N = 4 configuration.
 @TLAModel
-package struct EWD998TerminationModel: Sendable {
+package enum EWD998TerminationModel {
     private enum Step: String, CaseIterable {
         case deactivateNode = "Terminate"
         case sendMessage = "SendMsg"

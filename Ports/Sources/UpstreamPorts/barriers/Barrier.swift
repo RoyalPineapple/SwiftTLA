@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct BarrierModel {
+package enum BarrierModel {
     private enum Step: String, CaseIterable {
         case arrive = "b0"
         case release = "b1"

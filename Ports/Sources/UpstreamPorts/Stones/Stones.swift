@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 /// The published stone-scale puzzle, evaluated as a configured assumption.
 @TLAModel
-package struct StonesModel: Sendable {
+package enum StonesModel {
     package static var spec: TLASpec {
         #spec("Stones") { scope in
             Extends(.integers, .sequences, .finiteSets, .tlc)

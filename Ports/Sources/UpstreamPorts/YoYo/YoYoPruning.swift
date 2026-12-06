@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct YoYoPruningModel: Sendable {
+package enum YoYoPruningModel {
     package struct Down: Hashable, Sendable {
         package let phase: String
         package let sndr: Int

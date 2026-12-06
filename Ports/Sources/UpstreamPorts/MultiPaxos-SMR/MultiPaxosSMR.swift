@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct MultiPaxosSMRModel: Sendable {
+package enum MultiPaxosSMRModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain {
         case s1, s2, s3, w1, r1
         package static let finiteValues = allCases

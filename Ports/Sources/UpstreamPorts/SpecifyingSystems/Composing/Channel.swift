@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct ChannelModel: Sendable {
+package enum ChannelModel {
     package enum Datum: String, CaseIterable, FiniteTLAValueDomain {
         case d1, d2, d3
         case ap1 = "d1_OF_DATUM", ap2 = "d2_OF_DATUM"

@@ -7,13 +7,13 @@ struct BluetoothCLI {
     @MainActor static func main() async throws {
         let arguments = Array(CommandLine.arguments.dropFirst())
         if arguments.contains("--exercise") {
-            var central = try BluetoothModel.makeMachine()
+            var central = try BluetoothModel.Machine.makeMachine()
             for action: BluetoothModel.Action in [.poweredOn, .startScan, .stopScan] {
                 try central.send(action)
                 let requests = try central.describeEffects(arrivingAt: central.snapshot)
                 print("\(action) → \(central.state.phase.rawValue)" + (requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")))
             }
-            var device = try PeripheralModel.makeMachine()
+            var device = try PeripheralModel.Machine.makeMachine()
             for action: PeripheralModel.Action in [.connect, .connected, .beginDiscovery, .finishDiscovery, .disconnect] {
                 try device.send(action)
                 let requests = try device.describeEffects(arrivingAt: device.snapshot)

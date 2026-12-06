@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct DieHarderModel: Sendable {
+package enum DieHarderModel {
     package enum Step: String, CaseIterable {
         case fillJug = "FillJug"
         case emptyJug = "EmptyJug"

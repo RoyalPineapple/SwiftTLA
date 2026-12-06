@@ -6,8 +6,8 @@ import SwiftTLAMacros
 
 /// The two-process lock example from the PlusCal auxiliary-variables
 /// collection. `l2` explicitly returns to `l0`, mirroring the source loop.
-@TLAModel
-package struct LockModel: ParameterlessGeneratedModel {
+@TLAModel(refinementTarget: true)
+package enum LockModel {
     package enum Process: Int, CaseIterable, FiniteTLAValueDomain {
         case one = 1
         case two = 2

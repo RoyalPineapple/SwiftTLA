@@ -4,8 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package struct HourClock2Model: ParameterlessGeneratedModel {
+@TLAModel(refinementTarget: true)
+package enum HourClock2Model {
     package struct State {
         package var hr: Int
     }

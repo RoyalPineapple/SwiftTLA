@@ -18,13 +18,13 @@ extension BluetoothModel.Action {
 
 @MainActor
 public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCentralManagerDelegate {
-    private let session: TransitionEffectSession<BluetoothModel, BluetoothModel.Action, ScanEffectRequests>
+    private let session: TransitionEffectSession<BluetoothModel.Machine, BluetoothModel.Action, ScanEffectRequests>
     private let radioUpdates = CurrentValueSubject<Void, Never>(())
     @Published public private(set) var devices: [Device] = []
     @Published public private(set) var diagnostic: String?
     private let central: CBCentralManager
 
-    private init(machine: BluetoothModel) {
+    private init(machine: BluetoothModel.Machine) {
         let manager = CBCentralManager(delegate: nil, queue: .main)
         central = manager
         session = machine.connect { _ in
@@ -40,7 +40,7 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
     }
 
     public static func open() throws -> Bluetooth {
-        try Bluetooth(machine: BluetoothModel.makeMachine())
+        try Bluetooth(machine: BluetoothModel.Machine.makeMachine())
     }
 
     public var phase: BluetoothModel.Phase { session.machine.state.phase }

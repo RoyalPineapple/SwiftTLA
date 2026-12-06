@@ -34,7 +34,7 @@ struct SequentialCounter {
 In a throwing function, create the machine and send the action.
 
 ```swift
-var counter = try SequentialCounter.makeMachine()
+var counter = try SequentialCounter.Machine.makeMachine()
 try counter.send(.advance)
 print(counter.state.value)  // 1
 ```
@@ -131,7 +131,7 @@ how [Dijkstra selects safety and liveness separately](Documentation/DSLDesign.md
 The generated API gives your application typed state and action cases.
 
 ```swift
-var clock = try ClockModel.makeMachine(
+var clock = try ClockModel.Machine.makeMachine(
     .init(hour: 16, minute: 19, second: 59)
 )
 try clock.send(.tick)
@@ -147,7 +147,7 @@ initial snapshot and the action and snapshot for each step that follows.
 Replay follows those steps and returns a clock at the failure. The starting clock stays at 23:59:59.
 
 ```swift
-let start = try ClockModel.makeMachine(.init(hour: 23, minute: 59, second: 59))
+let start = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
 let report = try start.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
 print(report)
 if case .counterexample(let witness) = report.outcome {
@@ -200,7 +200,7 @@ struct ClockView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try ClockModel.makeMachine(
+                machine = try ClockModel.Machine.makeMachine(
                     .init(hour: 16, minute: 19, second: 59)
                 )
             } catch {

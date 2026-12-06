@@ -5,13 +5,13 @@ import UpstreamParity
 struct AtomicCommitCorpusDecisionTests {
     @Test("the published failure trace needs a decision before forwarding")
     func earlyDecisionSplitsParticipants() throws {
-        let scenarios = try NonBlockingAtomicCommitModel.validationScenarios()
+        let scenarios = try NonBlockingAtomicCommitModel.Machine.validationScenarios()
         for name in ["twoParticipants", "earlyDecision"] {
             let scenario = try #require(scenarios.first { $0.name == name })
             var machine = try #require(scenario.initialMachines().first {
                 $0.state.participant[.p0]?.vote == .yes && $0.state.participant[.p1]?.vote == .yes
             })
-            let prefix: [NonBlockingAtomicCommitModel.Action] = [
+            let prefix: [NonBlockingAtomicCommitModel.Machine.Action] = [
                 .request(member: .p0), .sendVote(member: .p0), .request(member: .p1), .sendVote(member: .p1),
                 .getVote(member: .p0), .getVote(member: .p1), .makeDecision, .coordBroadcast(member: .p0),
             ]

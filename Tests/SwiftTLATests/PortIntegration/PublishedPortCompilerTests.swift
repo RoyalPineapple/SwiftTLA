@@ -43,7 +43,7 @@ struct PublishedPortCompilerTests {
 
     @Test("HourClock preserves all twelve initial states and labeled transitions without control state")
     func preservesHourClockGraph() throws {
-        let scenario = try #require(try HourClockModel.validationScenarios().first)
+        let scenario = try #require(try HourClockModel.Machine.validationScenarios().first)
         let graph = try scenario.explore(maximumStates: 12)
         #expect(graph.initialStates.count == 12)
         #expect(graph.transitions.count == 12)
@@ -57,7 +57,7 @@ struct PublishedPortCompilerTests {
         let run = try NativeScenarioRun(scenario, maximumStates: 12)
         try run.validateExpectations()
         let rendered = try renderCorpusValidation(scenario)
-        let channel = try #require(try ChannelModel.validationScenarios().first { $0.name == scenario.name })
+        let channel = try #require(try ChannelModel.Machine.validationScenarios().first { $0.name == scenario.name })
         #expect(throws: EvidenceFormatError.invalidField(record: channel.name, field: "compiled validation identity")) {
             try renderCorpusValidation(channel, rendered: rendered)
         }
@@ -68,7 +68,7 @@ struct PublishedPortCompilerTests {
 
     @Test("A linked Paxos export can be reused by its concrete validation")
     func reusesLinkedValidation() throws {
-        let scenario = try #require(try TuringPaxosModel.validationScenarios().first { $0.name == "MCPaxos" })
+        let scenario = try #require(try TuringPaxosModel.Machine.validationScenarios().first { $0.name == "MCPaxos" })
         let rendered = try renderCorpusValidation(scenario)
         guard case .compiled(let linked, _, _) = rendered.tlaBundle.provenance else {
             Issue.record("Expected a compiled Paxos bundle")
@@ -107,7 +107,7 @@ struct PublishedPortCompilerTests {
     @Test("refinement mappings preserve nested resource sets and reject values from the wrong domain")
     func projectsAllocatedResources() throws {
         func project<Source: TLAValueType, Target: TLAValueType>(
-            _ source: Source, into _: KeyPath<SimpleAllocatorModel.State, Target>
+            _ source: Source, into _: KeyPath<SimpleAllocatorModel.Machine.State, Target>
         ) throws -> Target {
             try _NativeMachineOperations.checkedProjection(source)
         }

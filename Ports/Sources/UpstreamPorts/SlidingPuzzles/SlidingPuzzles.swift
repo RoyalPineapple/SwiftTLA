@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct SlidingPuzzlesModel: Sendable {
+package enum SlidingPuzzlesModel {
     package typealias Position = Pair<Int, Int>
     package typealias Piece = Set<Position>
     private enum Step: String, CaseIterable { case slidePieceOneCell = "Next" }

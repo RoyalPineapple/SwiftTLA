@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct APParallelReachabilityModel: Sendable {
+package enum APParallelReachabilityModel {
     private enum Step: String, CaseIterable {
         case takeFrontierNode = "a", inspectNode = "b", publishSuccessor = "c"
     }

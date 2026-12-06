@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct PublishedHourClock2Model: Sendable {
+package enum PublishedHourClock2Model {
     package struct State {
         package var hr: Int
     }
@@ -18,7 +18,7 @@ package struct PublishedHourClock2Model: Sendable {
                 state.hr.set(If(state.hr != 12, then: state.hr + 1, else: 1))
             }
 
-            let moduloClock = Instance(of: HourClock2Model.self) {}
+            let moduloClock = Instance(of: HourClock2Model.Machine.self) {}
             let HC2 = Refinement(instance: moduloClock, behavior: .initialAndNext) {
                 Map(\.hr, from: state.hr)
             }

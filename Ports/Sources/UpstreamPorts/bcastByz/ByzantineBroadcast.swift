@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct ByzantineBroadcastModel: Sendable {
+package enum ByzantineBroadcastModel {
     package typealias Message = Pair<Int, String>
     private enum Step: String, CaseIterable {
         case next = "Next"

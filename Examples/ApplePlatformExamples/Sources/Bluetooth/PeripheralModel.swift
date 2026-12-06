@@ -10,7 +10,7 @@ public protocol PeripheralEffects: Sendable {
 }
 
 @TLAModel
-public struct PeripheralModel {
+public enum PeripheralModel {
     public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
         case disconnected, connecting, connected, discovering, ready, disconnecting
         public static var defaultValue: Self { .disconnected }

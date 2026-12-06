@@ -8,7 +8,7 @@ import SwiftTLA
 struct TwoPhaseCorpusStateGraphTests {
     @Test("TwoPhase's configured machine alternates both steps and retains its invariant")
     func configuredHandshake() throws {
-        let scenario = try #require(TwoPhaseModel.validationScenarios().first)
+        let scenario = try #require(TwoPhaseModel.Machine.validationScenarios().first)
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1)
         var machine = try #require(initial.first)

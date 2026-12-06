@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct PublishedVoteProofModel: Sendable {
+package enum PublishedVoteProofModel {
     package enum Proposal: String, CaseIterable, FiniteTLAValueDomain {
         case one = "v1", two = "v2"
         package static var defaultValue: Self { .one }
@@ -163,7 +163,7 @@ package struct PublishedVoteProofModel: Sendable {
                     }
                 }
             }
-            let C = Instance(of: ConsensusModel.self) {
+            let C = Instance(of: ConsensusModel.Machine.self) {
                 Bind(\.Value, projecting: Value)
             }
             // Consensus sees only chosen values. Raising a ballot or casting a vote short of a quorum can leave that view unchanged.

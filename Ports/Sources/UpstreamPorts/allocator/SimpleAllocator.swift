@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct SimpleAllocatorModel: Sendable {
+package enum SimpleAllocatorModel {
     package enum Client: String, CaseIterable, FiniteTLAValueDomain {
         case c1, c2, c3
         package static var defaultValue: Self { .c1 }

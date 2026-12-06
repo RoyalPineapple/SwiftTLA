@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct SpanningModel: Sendable {
+package enum SpanningModel {
     package enum MissingParent: String, CaseIterable, FiniteTLAValueDomain {
         case none = "NoPrnt"
         package static var defaultValue: Self { .none }

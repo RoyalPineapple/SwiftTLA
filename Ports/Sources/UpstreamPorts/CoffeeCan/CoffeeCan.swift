@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct CoffeeCanModel: Sendable {
+package enum CoffeeCanModel {
     package struct Can: Hashable, Sendable {
         package let black: Int
         package let white: Int

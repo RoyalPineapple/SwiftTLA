@@ -9,7 +9,7 @@ import SwiftTLA
 struct SyncTerminationDetectionCorpusExecutionTests {
     @Test("termination may detect quiescence using the updated active state")
     func terminateUsesUpdatedState() throws {
-        let initial = try SyncTerminationDetectionModel.initialMachines(configuration: .init(N: 2))
+        let initial = try SyncTerminationDetectionModel.Machine.initialMachines(configuration: .init(N: 2))
         let source = try #require(initial.first {
             $0.state.active[0] == true && $0.state.active[1] == false
                 && $0.state.terminationDetected == false
@@ -27,7 +27,7 @@ struct SyncTerminationDetectionCorpusExecutionTests {
 
     @Test("wakeup retains both source and destination as action parameters")
     func wakeupActionIdentity() throws {
-        let initial = try SyncTerminationDetectionModel.initialMachines(configuration: .init(N: 2))
+        let initial = try SyncTerminationDetectionModel.Machine.initialMachines(configuration: .init(N: 2))
         let source = try #require(initial.first {
             $0.state.active[0] == true && $0.state.active[1] == false
         })
@@ -37,13 +37,13 @@ struct SyncTerminationDetectionCorpusExecutionTests {
         #expect(outcomes.count == 1)
         #expect(outcomes[0].target.state.active[1] == true)
 
-        let rendered = try compiledFixture(SyncTerminationDetectionModel.self, in: "../../Ports/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift").render(configuration: SyncTerminationDetectionModel.Configuration(N: 2))
+        let rendered = try compiledFixture(SyncTerminationDetectionModel.self, in: "../../Ports/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift").render(configuration: SyncTerminationDetectionModel.Machine.Configuration(N: 2))
         #expect(rendered.tlaBundle.root.tla.contains("Wakeup(node, destination) =="))
     }
 
     @Test("the published seven-node scenario checks the complete graph and all selected properties")
     func publishedScenario() throws {
-        let scenario = try #require(SyncTerminationDetectionModel.validationScenarios().first)
+        let scenario = try #require(SyncTerminationDetectionModel.Machine.validationScenarios().first)
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
         try run.validateExpectations()
         #expect(run.coverage.coversCompleteScenario)
@@ -64,7 +64,7 @@ struct SyncTerminationDetectionCorpusExecutionTests {
 
     @Test("the annotation wrapper reuses the seven-node machine with its selected invariants")
     func annotationWrapperConfiguration() throws {
-        let scenarios = try SyncTerminationDetectionModel.validationScenarios()
+        let scenarios = try SyncTerminationDetectionModel.Machine.validationScenarios()
         let scenario = try #require(scenarios.first { $0.name == "APSyncTerminationDetection" })
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
         try run.validateExpectations()

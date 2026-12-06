@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct LamportDistributedMutexModel: Sendable {
+package enum LamportDistributedMutexModel {
     package struct Message: Hashable, Sendable {
         package let type: String
         package let clock: Int

@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct APSpanTreeModel: Sendable {
+package enum APSpanTreeModel {
     package enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case n1 = "n1_OF_NODE", n2 = "n2_OF_NODE", n3 = "n3_OF_NODE"
         package static var defaultValue: Self { .n1 }

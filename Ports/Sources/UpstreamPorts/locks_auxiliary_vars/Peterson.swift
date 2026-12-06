@@ -6,8 +6,8 @@ import SwiftTLAMacros
 
 /// Peterson's two-process mutual-exclusion algorithm from the upstream
 /// PlusCal auxiliary-variables collection.
-@TLAModel
-package struct PetersonModel: ParameterlessGeneratedModel {
+@TLAModel(refinementTarget: true)
+package enum PetersonModel {
     package enum Process: Int, CaseIterable, FiniteTLAValueDomain {
         case one = 1
         case two = 2
@@ -92,7 +92,7 @@ package struct PetersonModel: ParameterlessGeneratedModel {
                 Validation("safety", label: "PetersonSafety") {}.checking(only: [TypeOK, Inv])
                 Validation("published", label: "Peterson") {}
             }
-            let L = Instance(of: LockModel.self) {}
+            let L = Instance(of: LockModel.Machine.self) {}
             let lockPC = Dictionary<Process, String>.mapping(over: Process.all) { process in
                 If(process.isAt(anyOf: Step.noncriticalSection), then: "l0", else:
                     If(process.isAt(anyOf: Step.raiseInterestFlag, .giveOtherProcessPriority, .awaitPermissionToEnter), then: "l1", else:

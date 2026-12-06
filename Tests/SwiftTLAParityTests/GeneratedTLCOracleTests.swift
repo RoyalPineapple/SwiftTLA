@@ -75,8 +75,8 @@ struct GeneratedTLCOracleTests {
 
     @Test("decisive stopping changes oracle cache identity without changing model semantics")
     func decisiveModeChangesCacheIdentity() throws {
-        let decisive = try #require(DieHardestModel.validationScenarios().first)
-        let exhaustive = DieHardestModel.ValidationScenario(
+        let decisive = try #require(DieHardestModel.Machine.validationScenarios().first)
+        let exhaustive = DieHardestModel.Machine.ValidationScenario(
             name: decisive.name, displayName: decisive.displayName, configuration: decisive.configuration,
             checking: decisive.checking, checkingMode: .exhaustive, behavior: decisive.behavior,
             selectedSymmetry: decisive.selectedSymmetry,
@@ -100,11 +100,11 @@ struct GeneratedTLCOracleTests {
 
     @Test("sampled TLC evidence keys include trace count and maximum depth")
     func simulationLimitsChangeCacheIdentity() throws {
-        let configured = try #require(EWD840AnimationModel.validationScenarios().first)
+        let configured = try #require(EWD840AnimationModel.Machine.validationScenarios().first)
         let pin = try testReferencePin()
         let base = try GeneratedTLCOracle.cacheKey(
             scenario: configured, id: "ewd840-anim-0", maximumStates: 1_000_000, pin: pin)
-        let moreTraces = EWD840AnimationModel.ValidationScenario(
+        let moreTraces = EWD840AnimationModel.Machine.ValidationScenario(
             name: configured.name, displayName: configured.displayName,
             configuration: configured.configuration, checking: configured.checking,
             checkingMode: .simulation(traces: 101, maximumDepth: 100),
@@ -116,7 +116,7 @@ struct GeneratedTLCOracleTests {
             postconditionName: configured.postconditionName,
             postconditionExpectation: configured.postconditionExpectation,
             expectations: configured.expectations, deadlockExpectation: configured.deadlockExpectation)
-        let deeper = EWD840AnimationModel.ValidationScenario(
+        let deeper = EWD840AnimationModel.Machine.ValidationScenario(
             name: configured.name, displayName: configured.displayName,
             configuration: configured.configuration, checking: configured.checking,
             checkingMode: .simulation(traces: 100, maximumDepth: 101),

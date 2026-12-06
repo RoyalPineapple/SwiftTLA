@@ -11,7 +11,7 @@ package final class MacroCompilation: Sendable {
     let effectsType: String?
     let typeName: String
     let namespace: Bool
-    var machineTypeName: String { namespace ? typeName + ".Machine" : typeName }
+    var machineTypeName: String { namespace && !program.layout.variables.isEmpty ? typeName + ".Machine" : typeName }
     let api: GeneratedMachineAPI
     package let program: CompiledProgram
     let directCopySource: DirectCopySource?
@@ -63,10 +63,14 @@ package enum SwiftNativeCompiler {
                 aliases.append("public typealias \(raw: name) = \(raw: owner).\(raw: name)")
             }
         }
-        let conformance = compilation.program.layout.parameters.isEmpty ? "SwiftTLA.StateMachine" : "SwiftTLA.ConfiguredGeneratedModel"
+        let conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel" :
+            (compilation.program.layout.parameters.isEmpty ? "SwiftTLA.StateMachine" : "SwiftTLA.ConfiguredGeneratedModel")
         let machine = try StructDeclSyntax("public struct Machine: \(raw: conformance)") {
             for alias in aliases { alias }
             for member in members { member }
+        }
+        if compilation.hasPublicActionDeclarations {
+            return [DeclSyntax(machine), "typealias Expect = Machine.Expect"]
         }
         return [DeclSyntax(machine)]
     }

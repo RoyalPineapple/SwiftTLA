@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct HourClockModel: Sendable {
+package enum HourClockModel {
     package struct State {
         package var hr: Int
     }

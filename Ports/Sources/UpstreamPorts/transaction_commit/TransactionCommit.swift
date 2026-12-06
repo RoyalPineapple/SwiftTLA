@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct TransactionCommitModel: Sendable {
+package enum TransactionCommitModel {
     package enum Manager: String, CaseIterable, FiniteTLAValueDomain {
         case r1, r2, r3
         case ap1 = "r1_OF_RM", ap2 = "r2_OF_RM", ap3 = "r3_OF_RM"

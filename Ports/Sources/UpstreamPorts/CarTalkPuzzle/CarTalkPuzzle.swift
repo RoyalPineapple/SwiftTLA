@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct CarTalkPuzzleModel: Sendable {
+package enum CarTalkPuzzleModel {
     package static var spec: TLASpec {
         #spec("CarTalkPuzzle") { scope in
             Extends(.integers, .sequences, .finiteSets, .tlc)

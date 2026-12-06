@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct FlashWithMutexModel: Sendable {
+package enum FlashWithMutexModel {
     package enum Symbol: String, CaseIterable, FiniteTLAValueDomain {
         case n1, n2, d1, d2, undefined = "Undefined"
         package static let finiteValues = allCases

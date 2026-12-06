@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct BoscoModel: Sendable {
+package enum BoscoModel {
     package struct Vote: Hashable, Sendable {
         package let sender: Int
         package let echo: String

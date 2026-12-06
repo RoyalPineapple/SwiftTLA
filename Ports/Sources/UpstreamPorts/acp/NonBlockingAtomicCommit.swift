@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct NonBlockingAtomicCommitModel: Sendable {
+package enum NonBlockingAtomicCommitModel {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain {
         case p0, p1
         package static var defaultValue: Self { .p0 }

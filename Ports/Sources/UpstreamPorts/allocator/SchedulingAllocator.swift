@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct SchedulingAllocatorModel: Sendable {
+package enum SchedulingAllocatorModel {
     package enum Client: String, CaseIterable, FiniteTLAValueDomain {
         case c1, c2, c3
         package static var defaultValue: Self { .c1 }
@@ -109,7 +109,7 @@ package struct SchedulingAllocatorModel: Sendable {
                 .leadsTo(unsat[client].contains(Resource.r2), alloc[client].contains(Resource.r2)),
             ]) }
             let InfOftenSatisfied = Temporal(forEach: clients) { client in .alwaysEventually(unsat[client].isEmpty) }
-            let simple = Instance(of: SimpleAllocatorModel.self) {
+            let simple = Instance(of: SimpleAllocatorModel.Machine.self) {
                 Bind(\.clients, projecting: clients)
                 Bind(\.resources, projecting: resources)
             }

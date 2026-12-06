@@ -11,7 +11,7 @@ import SwiftTLAMacros
 /// every node its own set of messages, while each `Each(Node)` body is an
 /// independently scheduled PlusCal process.
 @TLAModel
-package struct EchoModel: Sendable {
+package enum EchoModel {
     package enum NodeID: String, CaseIterable {
         case a, b, c
     }

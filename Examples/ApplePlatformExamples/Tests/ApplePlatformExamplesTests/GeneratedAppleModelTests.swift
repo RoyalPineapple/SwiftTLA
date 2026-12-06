@@ -37,7 +37,7 @@ final class GeneratedAppleModelTests: XCTestCase {
     @MainActor
     func testBluetoothGeneratedLifecycleExposesScanActions() async throws {
         var requests: [ScanEffect] = []
-        let session = try BluetoothModel.makeMachine().connect { _ in
+        let session = try BluetoothModel.Machine.makeMachine().connect { _ in
             { requests.append($0) }
         }
         try session.send(.unauthorized)
@@ -74,7 +74,7 @@ final class GeneratedAppleModelTests: XCTestCase {
         }
         let radio = Radio()
         var event: (@Sendable (PeripheralModel.Action) async throws -> Void)?
-        let session = try PeripheralModel.makeMachine().connect { send in
+        let session = try PeripheralModel.Machine.makeMachine().connect { send in
             event = send
             return radio
         }
@@ -88,7 +88,7 @@ final class GeneratedAppleModelTests: XCTestCase {
     }
 
     func testPeripheralGeneratedLifecycle() async throws {
-        var machine = try PeripheralModel.makeMachine()
+        var machine = try PeripheralModel.Machine.makeMachine()
         try machine.send(.connect)
         try machine.send(.connected)
         try machine.send(.beginDiscovery)
@@ -99,7 +99,7 @@ final class GeneratedAppleModelTests: XCTestCase {
         let disconnected = machine.state
         XCTAssertEqual(disconnected.phase, .disconnected)
 
-        var failedDiscovery = try PeripheralModel.makeMachine()
+        var failedDiscovery = try PeripheralModel.Machine.makeMachine()
         try failedDiscovery.send(.connect)
         try failedDiscovery.send(.connected)
         try failedDiscovery.send(.beginDiscovery)

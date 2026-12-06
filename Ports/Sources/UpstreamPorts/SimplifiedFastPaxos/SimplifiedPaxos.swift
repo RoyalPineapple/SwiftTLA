@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct SimplifiedPaxosModel: Sendable {
+package enum SimplifiedPaxosModel {
     package enum Replica: String, CaseIterable, FiniteTLAValueDomain {
         case r1, r2, r3, r4
         package static let defaultValue = Self.r1

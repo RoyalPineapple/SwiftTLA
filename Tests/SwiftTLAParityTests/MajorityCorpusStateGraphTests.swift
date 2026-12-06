@@ -9,7 +9,7 @@ import Testing
 struct MajorityCorpusStateGraphTests {
     @Test("Majority preserves all bounded initial choices, transitions, and invariants")
     func completeBoundedGraph() throws {
-        let scenario = try #require(MajorityModel.validationScenarios().first)
+        let scenario = try #require(MajorityModel.Machine.validationScenarios().first)
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1092)
         let native = try scenario.explore(maximumStates: 10_000)
@@ -30,15 +30,15 @@ struct MajorityCorpusStateGraphTests {
         #expect(rendered.tlaBundle.cfg.contains("CONSTANT Value = {A, B, C}"))
 
         struct Edge: Hashable {
-            let source: MajorityModel.Snapshot
-            let action: MajorityModel.Action
-            let target: MajorityModel.Snapshot
+            let source: MajorityModel.Machine.Snapshot
+            let action: MajorityModel.Machine.Action
+            let target: MajorityModel.Machine.Snapshot
         }
         let checkedEdges = Set(native.transitions.flatMap { source, transitions in
             transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
         })
         var pending = initial
-        var states: Set<MajorityModel.Snapshot> = []
+        var states: Set<MajorityModel.Machine.Snapshot> = []
         var edges: Set<Edge> = []
         while let machine = pending.popLast() {
             guard states.insert(machine.snapshot).inserted else { continue }

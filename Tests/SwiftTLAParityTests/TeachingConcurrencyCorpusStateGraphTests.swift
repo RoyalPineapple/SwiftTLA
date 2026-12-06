@@ -8,7 +8,7 @@ import SwiftTLA
 struct TeachingConcurrencyCorpusStateGraphTests {
     @Test("The five-process Simple configuration checks its complete graph and three invariants")
     func configuredSimple() throws {
-        let scenario = try #require(TeachingSimpleModel.validationScenarios().first)
+        let scenario = try #require(TeachingSimpleModel.Machine.validationScenarios().first)
         #expect(scenario.name == "simpleValidation")
         #expect(scenario.displayName == "Simple")
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
@@ -25,7 +25,7 @@ struct TeachingConcurrencyCorpusStateGraphTests {
 
     @Test("The eight-process SimpleRegular configuration checks its complete graph and three invariants")
     func configuredSimpleRegular() throws {
-        let scenario = try #require(TeachingSimpleRegularModel.validationScenarios().first)
+        let scenario = try #require(TeachingSimpleRegularModel.Machine.validationScenarios().first)
         #expect(scenario.name == "simpleRegularValidation")
         #expect(scenario.displayName == "SimpleRegular")
         let run = try NativeScenarioRun(scenario, maximumStates: 300_000)

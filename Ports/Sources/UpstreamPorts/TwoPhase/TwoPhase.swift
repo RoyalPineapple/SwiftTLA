@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 // Upstream: specifications/TwoPhase/MCTwoPhase.tla
 @TLAModel
-package struct TwoPhaseModel: Sendable {
+package enum TwoPhaseModel {
     package struct State {
         package var p = 0
         package var c = 0

@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct TuringConsensusModel: Sendable {
+package enum TuringConsensusModel {
     package enum Choice: String, CaseIterable, FiniteTLAValueDomain {
         case a, b, c, v1, v2
         package static var defaultValue: Self { .a }

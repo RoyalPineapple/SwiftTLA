@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct BlockDAGAssumptions: Sendable {
+package enum BlockDAGAssumptions {
     package typealias Vertex = [Int]
     package typealias Edge = Pair<Vertex,Vertex>
     package static var spec: TLASpec {

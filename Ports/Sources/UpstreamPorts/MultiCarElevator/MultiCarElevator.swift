@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct MultiCarElevator: Sendable {
+package enum MultiCarElevator {
     package enum PersonID: String, CaseIterable, FiniteTLAValueDomain {
         case p1, p2, p3
         package static var defaultValue: Self { .p1 }

@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct GlowingCleanModel: Sendable {
+package enum GlowingCleanModel {
     private enum Step: String, CaseIterable { case heat, cool, anneal, extend }
 
     package static var spec: TLASpec {

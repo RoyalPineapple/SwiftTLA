@@ -16,14 +16,14 @@ private struct PeripheralDriver: PeripheralEffects {
 public final class Device: NSObject, ObservableObject, Identifiable, @preconcurrency CBPeripheralDelegate {
     public nonisolated let id: UUID
     let peripheral: CBPeripheral
-    private let session: TransitionEffectSession<PeripheralModel, PeripheralModel.Action, PeripheralEffectsRequests>
+    private let session: TransitionEffectSession<PeripheralModel.Machine, PeripheralModel.Action, PeripheralEffectsRequests>
     @Published public private(set) var services: [CBUUID] = []
     @Published public private(set) var diagnostic: String?
 
     init(peripheral: CBPeripheral, central: CBCentralManager) throws {
         id = peripheral.identifier
         self.peripheral = peripheral
-        session = try PeripheralModel.makeMachine().connect { _ in
+        session = try PeripheralModel.Machine.makeMachine().connect { _ in
             PeripheralDriver(central: central, peripheral: peripheral)
         }
         super.init()

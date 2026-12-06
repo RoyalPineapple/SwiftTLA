@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct OrderedGraphChecker: Sendable {
+package enum OrderedGraphChecker {
     package enum Null: String, TLAValueType {
         case null
         package static var defaultValue: Self { .null }
@@ -80,7 +80,7 @@ package struct OrderedGraphChecker: Sendable {
             Eventually("Termination",pc == "Done")
             Temporal("Live", .conditional(!violations.isEmpty,then:.eventuallyAlways(witnesses.contains(counterexample)
                 && (workers != 1 || witnesses.allSatisfy { path in counterexample.count <= path.count })),else:.always(true)))
-            let abstract = Instance(of:AbstractGraphChecker.self) {
+            let abstract = Instance(of:AbstractGraphChecker.Machine.self) {
                 Bind(\.initials,to:initials); Bind(\.violations,to:violations); Bind(\.graph,to:graph)
             }
             let frontier = IntRange(1,through:s.count).mapping { j in s[j] }

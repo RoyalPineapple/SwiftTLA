@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 // Upstream: specifications/ewd840/SyncTerminationDetection.tla, SyncTerminationDetection.cfg.
 @TLAModel
-package struct SyncTerminationDetectionModel: Sendable {
+package enum SyncTerminationDetectionModel {
     private enum Step: String, CaseIterable {
         case terminate = "Terminate"
         case wakeUp = "Wakeup"

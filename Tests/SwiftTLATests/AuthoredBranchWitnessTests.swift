@@ -106,7 +106,7 @@ struct AuthoredBranchWitnessTests {
                 let oldLine = try verify(broken, property: .validTime)
                 let newLine = try verify(moved, property: .validTime)
                 precondition(newLine > oldLine)
-                let clock = try ClockModel.makeMachine(.init(hour: 23, minute: 59, second: 59))
+                let clock = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
                 let report = try clock.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
                 guard case .incomplete = report.outcome else { fatalError(report.description) }
                 print(report)

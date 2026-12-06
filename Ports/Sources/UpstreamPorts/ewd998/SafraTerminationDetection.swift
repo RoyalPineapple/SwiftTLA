@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct SafraTerminationDetectionModel: Sendable {
+package enum SafraTerminationDetectionModel {
     package struct Token: Hashable, Sendable {
         package let pos: Int
         package let q: Int

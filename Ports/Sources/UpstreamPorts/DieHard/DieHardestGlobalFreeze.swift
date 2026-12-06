@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct DieHardestGlobalFreezeModel: Sendable {
+package enum DieHardestGlobalFreezeModel {
     package enum Step: String, CaseIterable { case nextParallelGlobalFreeze = "NextParallelGlobalFreeze" }
 
     package static var spec: TLASpec {

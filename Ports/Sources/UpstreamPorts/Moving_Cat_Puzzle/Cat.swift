@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 // Upstream: specifications/Moving_Cat_Puzzle/Cat.tla and APCat.tla.
 @TLAModel
-package struct CatModel: Sendable {
+package enum CatModel {
     package enum Direction: String, TLAValueType {
         case left
         case right

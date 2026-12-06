@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct ParallelReachableModel: Sendable {
+package enum ParallelReachableModel {
     package enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case n1, n2, n3, n4
         package static var defaultValue: Self { .n1 }
@@ -83,7 +83,7 @@ package struct ParallelReachableModel: Sendable {
                         && (!q.isAt(anyOf: Step.markOrRemoveNode) || vroot.union(marked).contains(u[q]))
                 }
             }
-            let sequential = Instance(of: ReachableModel.self) {
+            let sequential = Instance(of: ReachableModel.Machine.self) {
                 Bind(\.nodes, projecting: nodes)
                 Bind(\.start, projecting: start)
             }

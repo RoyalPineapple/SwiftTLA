@@ -34,7 +34,7 @@ struct LearnProofsCorpusCheckingTests {
 
     @Test("AddTwo preserves the unbounded upstream transition without control state")
     func preservesAddTwo() throws {
-        var machine = try AddTwoModel.makeMachine()
+        var machine = try AddTwoModel.Machine.makeMachine()
         #expect(machine.state.x == 0)
         for step in 1...100 {
             let successors = try machine.successors()
@@ -53,7 +53,7 @@ struct LearnProofsCorpusCheckingTests {
 
     @Test("MCFindHighest separates its substituted sequence domain from the state constraint")
     func preservesConfiguredDomain() throws {
-        let scenario = try #require(FindHighestModel.validationScenarios().first)
+        let scenario = try #require(FindHighestModel.Machine.validationScenarios().first)
         let initial = try scenario.initialMachines()
         #expect(initial.count == 781)
         #expect(initial.contains { $0.state.values.count == 4 })

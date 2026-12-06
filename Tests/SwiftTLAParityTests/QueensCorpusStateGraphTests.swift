@@ -9,7 +9,7 @@ import Testing
 struct QueensCorpusStateGraphTests {
     @Test("direct Queens preserves its complete graph without PlusCal control or termination steps")
     func completeConfiguredGraph() throws {
-        let scenario = try #require(QueensModel.validationScenarios().first)
+        let scenario = try #require(QueensModel.Machine.validationScenarios().first)
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1)
         #expect(initial[0].state.todo == [[]])
@@ -28,15 +28,15 @@ struct QueensCorpusStateGraphTests {
         }
 
         struct Edge: Hashable {
-            let source: QueensModel.Snapshot
-            let action: QueensModel.Action
-            let target: QueensModel.Snapshot
+            let source: QueensModel.Machine.Snapshot
+            let action: QueensModel.Machine.Action
+            let target: QueensModel.Machine.Snapshot
         }
         let checkedEdges = Set(graph.transitions.flatMap { source, transitions in
             transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
         })
         var pending = initial
-        var states: Set<QueensModel.Snapshot> = []
+        var states: Set<QueensModel.Machine.Snapshot> = []
         var edges: Set<Edge> = []
         while let machine = pending.popLast() {
             guard states.insert(machine.snapshot).inserted else { continue }

@@ -27,7 +27,7 @@ struct CounterView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try CounterScreenModel.makeMachine()
+                machine = try CounterScreenModel.Machine.makeMachine()
             } catch {
                 diagnostic = String(describing: error)
             }

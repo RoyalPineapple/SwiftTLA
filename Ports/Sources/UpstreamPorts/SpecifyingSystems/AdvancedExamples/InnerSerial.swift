@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct InnerSerialModel: Sendable {
+package enum InnerSerialModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain {
         case p1, p2, r1, a1, v1, v2, done = "Done", initWr = "InitWr"
         package static var defaultValue: Self { .p1 }

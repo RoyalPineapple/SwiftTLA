@@ -8,14 +8,14 @@ import UpstreamParity
 struct LockHSCorpusStutteringTests {
     @Test("both published refinements observe the complete target state, including the program counters")
     func publishedRefinements() throws {
-        let scenario = try #require(try LockHSModel.validationScenarios().first)
+        let scenario = try #require(try LockHSModel.Machine.validationScenarios().first)
         let graph = try scenario.explore(maximumStates: 100)
         #expect(graph.refinementFailures.isEmpty)
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.refinementNames == ["Spec", "PSpec"])
         #expect(rendered.checkNames == ["LockInv", "TypeOKHS", "InvHS", "Spec", "PSpec"])
         #expect(Set(rendered.tlaBundle.imports.map(\.name)).isSuperset(of: ["Lock", "Peterson"]))
-        let initial = try LockModel.makeMachine()
+        let initial = try LockModel.Machine.makeMachine()
         let advanced = try LockModel._machineForRefinement(.init(lock: 1, pc: [1: "l1", 2: "l0"]), configuration: .init())
         #expect(advanced.state == initial.state)
         #expect(advanced.snapshot != initial.snapshot)
@@ -27,7 +27,7 @@ struct LockHSCorpusStutteringTests {
 
     @Test("only the acquiring process can advance the two stutters, and only the first changes turn")
     func acquisitionHistory() throws {
-        let initial = try LockHSModel.makeMachine()
+        let initial = try LockHSModel.Machine.makeMachine()
         var machine = try #require(initial.successors(for: .advanceOutsideAcquisition).first { $0.state.pc[1] == "l1" })
         try machine.send(.acquireLockOrAdvanceHistory(process: 1))
         let acquired = machine.state

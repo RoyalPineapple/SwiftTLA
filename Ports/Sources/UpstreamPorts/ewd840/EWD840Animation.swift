@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct EWD840AnimationModel: Sendable {
+package enum EWD840AnimationModel {
     package enum Color: String, TLAValueType {
         case white
         case black

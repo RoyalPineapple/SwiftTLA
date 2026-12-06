@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct DijkstraScholtenModel: Sendable {
+package enum DijkstraScholtenModel {
     package enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case leader = "Leader", p1 = "P1", p2 = "P2", p3 = "P3"
         package static let finiteValues = allCases

@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct BackupTransactionManagerModel: Sendable {
+package enum BackupTransactionManagerModel {
     package enum Manager: String, CaseIterable, FiniteTLAValueDomain {
         case rm1, rm2, rm3
         package static var defaultValue: Self { .rm1 }

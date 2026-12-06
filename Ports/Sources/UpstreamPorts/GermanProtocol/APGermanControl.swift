@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct APGermanControlModel: Sendable {
+package enum APGermanControlModel {
     package enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case n1, n2, noNode, other
         case ap1 = "n1_OF_NODE", ap2 = "n2_OF_NODE"
@@ -107,7 +107,7 @@ package struct APGermanControlModel: Sendable {
                             (cache[i] != "S" || cache[j] == "I" || cache[j] == "S"))
                 } }
             }
-            let abstract = Instance(of: GermanCMPWithMutexModel.self) {
+            let abstract = Instance(of: GermanCMPWithMutexModel.Machine.self) {
                 Bind(\.nodes, projecting: nodes)
                 Bind(\.noNode, projecting: noNode)
                 Bind(\.other, projecting: other)

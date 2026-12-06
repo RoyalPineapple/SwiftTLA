@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct SlushModel: Sendable {
+package enum SlushModel {
     package enum ID: String, CaseIterable, FiniteTLAValueDomain {
         case n1, n2, n3, n4, l1, l2, l3, l4, q1, q2, q3, q4
         case client = "ClientRequest"

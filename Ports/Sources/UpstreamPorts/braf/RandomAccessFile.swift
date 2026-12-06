@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct RandomAccessFileModel: Sendable {
+package enum RandomAccessFileModel {
     package enum Byte: String, CaseIterable, FiniteTLAValueDomain {
         case a = "A", b = "B", arbitrary = "ArbitrarySymbol"
         package static let finiteValues = allCases

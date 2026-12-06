@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct TwoPhaseCommitModel: Sendable {
+package enum TwoPhaseCommitModel {
     package enum Manager: String, CaseIterable, FiniteTLAValueDomain {
         case r1, r2, r3
         package static var defaultValue: Self { .r1 }

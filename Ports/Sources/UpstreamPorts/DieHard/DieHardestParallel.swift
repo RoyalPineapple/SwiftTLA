@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct DieHardestParallelModel: Sendable {
+package enum DieHardestParallelModel {
     package enum Step: String, CaseIterable {
         case nextParallel = "NextParallel"
         case nextParallelFreeze = "NextParallelFreeze"

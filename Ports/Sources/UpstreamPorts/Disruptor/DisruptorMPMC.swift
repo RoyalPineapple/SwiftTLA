@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct DisruptorMPMCModel: Sendable {
+package enum DisruptorMPMCModel {
     package enum ThreadID: String, CaseIterable, FiniteTLAValueDomain {
         case w1, w2, r1, r2, r3
         package static let finiteValues = allCases

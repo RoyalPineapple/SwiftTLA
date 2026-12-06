@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct TransactionalKeyValueStoreModel: Sendable {
+package enum TransactionalKeyValueStoreModel {
     package enum Key: String, CaseIterable, FiniteTLAValueDomain {
         case k1, k2
         package var tlaValue: TLAValue { .constant(rawValue) }

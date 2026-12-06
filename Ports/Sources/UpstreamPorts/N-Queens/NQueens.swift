@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 /// The upstream N-Queens PlusCal algorithm with its published FourQueens scenario.
 @TLAModel
-package struct NQueensModel: Sendable {
+package enum NQueensModel {
     private enum Step: String, CaseIterable {
         case nextQueen = "nxtQ"
     }

@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct VoucherIssueModel: Sendable {
+package enum VoucherIssueModel {
     package enum Voucher: String, CaseIterable, FiniteTLAValueDomain {
         case v1, v2, v3
         package static let finiteValues = allCases
@@ -173,7 +173,7 @@ package struct VoucherIssueModel: Sendable {
                     }
                 }
             }
-            let lifeCycle = Instance(of: VoucherLifeCycleModel.self) {
+            let lifeCycle = Instance(of: VoucherLifeCycleModel.Machine.self) {
                 Bind(\.vouchers, projecting: vouchers)
             }
             Refinement("VSpec", instance: lifeCycle) {

@@ -8,6 +8,14 @@ import SwiftTLACompilerSupport
 
 package enum TLASpecVerifier {
     static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
+        if let model = declaration.as(EnumDeclSyntax.self) {
+            return model.attributes.contains {
+                guard let attribute = $0.as(AttributeSyntax.self), attribute.attributeName.trimmedDescription == "TLAModel",
+                      let arguments = attribute.arguments?.as(LabeledExprListSyntax.self), let flag = arguments.first,
+                      flag.label?.text == "refinementTarget" else { return false }
+                return flag.expression.as(BooleanLiteralExprSyntax.self)?.literal.text == "true"
+            }
+        }
         let parents = declaration.as(StructDeclSyntax.self)?.inheritanceClause?.inheritedTypes
         return parents?.contains { $0.type.trimmedDescription.split(separator: ".").last == "ParameterlessGeneratedModel" } == true
     }
@@ -243,7 +251,7 @@ public struct CompiledModel: Sendable {
     private func linkedPrograms(_ targets: [CompiledModel]) throws -> [String: (program: CompiledProgram, includesControl: Bool)] {
         var result: [String: (program: CompiledProgram, includesControl: Bool)] = [:]
         for target in targets.map(\.compilation) {
-            guard result.updateValue((target.program, target.isParameterlessRefinementTarget), forKey: target.typeName) == nil else {
+            guard result.updateValue((target.program, target.isParameterlessRefinementTarget), forKey: target.machineTypeName) == nil else {
                 throw CompiledValueType.diagnostic("refinements", "duplicate target " + target.typeName)
             }
         }

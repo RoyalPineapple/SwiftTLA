@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct SimpleMathModel: Sendable {
+package enum SimpleMathModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain {
         case a, b, c, d, e, f, g
         package static var defaultValue: Self { .a }

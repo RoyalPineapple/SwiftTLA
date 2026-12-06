@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct TuringPaxosModel: Sendable {
+package enum TuringPaxosModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain {
         case a1, a2, a3, v1, v2, none = "None"
         package static var defaultValue: Self { .none }
@@ -170,7 +170,7 @@ package struct TuringPaxosModel: Sendable {
             let Inv3 = Invariant { validPromises && safeProposals && consistentProposals }
             let Inv4 = Invariant { votingTypes && votesSafe && oneValuePerBallot }
             let Inv = Invariant { typeOK && consistentMax && validPromises && safeProposals && consistentProposals && acceptedProposals }
-            let voting = Instance(of: TuringVotingModel.self) {
+            let voting = Instance(of: TuringVotingModel.Machine.self) {
                 Bind(\.MaxBallot, to: MaxBallot)
                 Bind(\.acceptors, projecting: acceptors)
                 Bind(\.values, projecting: values)

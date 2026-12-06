@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct TCPModel: Sendable {
+package enum TCPModel {
     package enum Peer: String, CaseIterable, FiniteTLAValueDomain {
         case a = "A", b = "B"
         package static let finiteValues = allCases

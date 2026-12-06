@@ -69,8 +69,9 @@ package struct CorpusRenderBatch {
     }
 
     private mutating func loadRegisteredModel(_ name: String) throws -> CompiledModel {
-        let file = registrations.first { $0.declaration == name }?.file
-            ?? catalog.refinements[name]
+        let declaration = name.hasSuffix(".Machine") ? String(name.dropLast(".Machine".count)) : name
+        let file = registrations.first { $0.declaration == declaration }?.file
+            ?? catalog.refinements[declaration]
         guard let file else { throw EvidenceFormatError.invalidField(record: name, field: "authored model source") }
         let directory: URL
         if file.hasPrefix("ValidationModels/") {
@@ -80,7 +81,7 @@ package struct CorpusRenderBatch {
         } else {
             directory = root.appendingPathComponent(catalog.modelDirectory)
         }
-        return try compile(directory.appendingPathComponent(file), declaration: name, withImports: true)
+        return try compile(directory.appendingPathComponent(file), declaration: declaration, withImports: true)
     }
 
     mutating func renderAssumptions(model id: String, validation: String) throws -> RenderedSpecification {

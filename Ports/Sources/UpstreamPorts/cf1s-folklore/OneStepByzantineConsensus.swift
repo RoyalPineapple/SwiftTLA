@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct OneStepByzantineConsensusModel: Sendable {
+package enum OneStepByzantineConsensusModel {
     private enum Step: String, CaseIterable { case next = "Next" }
 
     package static var spec: TLASpec {

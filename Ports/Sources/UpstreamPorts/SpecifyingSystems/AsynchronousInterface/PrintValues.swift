@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct PrintValuesModel: Sendable {
+package enum PrintValuesModel {
     package struct Pets: Hashable, Sendable {
         package let cat: Int
         package let dog: String

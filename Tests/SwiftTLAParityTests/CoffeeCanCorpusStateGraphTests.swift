@@ -9,8 +9,8 @@ import Testing
 struct CoffeeCanCorpusStateGraphTests {
     @Test("CoffeeCan preserves its typed record, every action edge, and all temporal claims")
     func completeDiagnosticGraph() throws {
-        let configuration = try CoffeeCanModel.Configuration(MaxBeanCount: 5)
-        let initial = try CoffeeCanModel.initialMachines(configuration: configuration)
+        let configuration = try CoffeeCanModel.Machine.Configuration(MaxBeanCount: 5)
+        let initial = try CoffeeCanModel.Machine.initialMachines(configuration: configuration)
         #expect(initial.count == 20)
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 100)
         #expect(graph.transitions.count == 20)
@@ -40,7 +40,7 @@ struct CoffeeCanCorpusStateGraphTests {
                 }
             }
         }
-        let ap = try #require(CoffeeCanModel.validationScenarios().first { $0.name == "APCoffeeCan" })
+        let ap = try #require(CoffeeCanModel.Machine.validationScenarios().first { $0.name == "APCoffeeCan" })
         let run = try NativeScenarioRun(ap, maximumStates: 100)
         try run.validateExpectations()
         #expect(run.native.checks.properties == ["TypeInvariant": .satisfied])
@@ -49,7 +49,7 @@ struct CoffeeCanCorpusStateGraphTests {
 
     @Test("CoffeeCan retains every published configuration and independent source pin")
     func allPublishedConfigurations() throws {
-        let scenarios = try CoffeeCanModel.validationScenarios()
+        let scenarios = try CoffeeCanModel.Machine.validationScenarios()
         #expect(scenarios.map(\.name) == ["CoffeeCan100Beans", "CoffeeCan1000Beans", "CoffeeCan3000Beans", "APCoffeeCan"])
         #expect(scenarios.map { $0.configuration.MaxBeanCount } == [100, 1000, 3000, 5])
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,

@@ -7,7 +7,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct TuringVotingModel: Sendable {
+package enum TuringVotingModel {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain {
         case a1, a2, a3
         package static var defaultValue: Self { .a1 }
@@ -96,7 +96,7 @@ package struct TuringVotingModel: Sendable {
                     }
                 }
             }
-            let consensus = Instance(of: TuringConsensusModel.self) { Bind(\.Value, projecting: values) }
+            let consensus = Instance(of: TuringConsensusModel.Machine.self) { Bind(\.Value, projecting: values) }
             let prop_156180051387248000 = Refinement(instance: consensus) { Map(\.chosen, projecting: chosen) }
             let ConsensusSpecBar = Refinement(instance: consensus, behavior: .initialAndNext) {
                 Map(\.chosen, projecting: chosen)

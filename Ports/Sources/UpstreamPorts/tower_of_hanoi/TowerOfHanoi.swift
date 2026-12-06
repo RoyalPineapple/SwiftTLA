@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct TowerOfHanoiModel: Sendable {
+package enum TowerOfHanoiModel {
     package struct State { package var towers: [Int] }
 
     package enum Action: String, CaseIterable, Sendable { case moveTopDisk = "Next" }

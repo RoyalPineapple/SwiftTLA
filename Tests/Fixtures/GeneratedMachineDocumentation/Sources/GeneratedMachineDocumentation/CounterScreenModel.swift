@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct CounterScreenModel {
+enum CounterScreenModel {
     enum Process: String, FiniteTLAValueDomain {
         case only
     }

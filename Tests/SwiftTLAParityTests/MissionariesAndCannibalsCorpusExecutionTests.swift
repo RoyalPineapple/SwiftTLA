@@ -26,7 +26,7 @@ struct MissionariesAndCannibalsCorpusExecutionTests {
 
     @Test("a crossing moves one or two people and leaves both banks safe")
     func crossingRelation() throws {
-        for scenario in try MissionariesAndCannibalsModel.validationScenarios() {
+        for scenario in try MissionariesAndCannibalsModel.Machine.validationScenarios() {
             let initial = try #require(scenario.initialMachines().first)
             let people: Set<MissionariesAndCannibalsModel.Person> = scenario.name == "MissionariesAndCannibals"
                 ? [.m1, .m2, .m3, .c1, .c2, .c3]
@@ -58,7 +58,7 @@ struct MissionariesAndCannibalsCorpusExecutionTests {
 
     @Test("the model selects the published deliberate solution violation")
     func solutionSelection() throws {
-        let scenarios = try MissionariesAndCannibalsModel.validationScenarios()
+        let scenarios = try MissionariesAndCannibalsModel.Machine.validationScenarios()
         #expect(scenarios.map(\.name) == ["MissionariesAndCannibals", "APMissionariesAndCannibals"])
         for scenario in scenarios {
             let rendered = try renderCorpusValidation(scenario)

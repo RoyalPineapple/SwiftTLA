@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct CheckpointCoordinationModel: Sendable {
+package enum CheckpointCoordinationModel {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain {
         case n1, n2, n3, noNode = "NoNode"
         package static var defaultValue: Self { .noNode }

@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct TokenRingModel: Sendable {
+package enum TokenRingModel {
     private enum Step: String, CaseIterable {
         case createToken = "CreateToken"
         case passToken = "PassToken"

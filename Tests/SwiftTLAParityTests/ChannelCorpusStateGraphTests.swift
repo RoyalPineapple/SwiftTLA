@@ -29,7 +29,7 @@ struct ChannelCorpusStateGraphTests {
 
     @Test("Channel configurations retain complete graphs, invariants, deadlock checks, and formal value tags")
     func preservesConfiguredGraphs() throws {
-        let scenarios = try ChannelModel.validationScenarios()
+        let scenarios = try ChannelModel.Machine.validationScenarios()
         #expect(scenarios.map(\.name) == ["Upstream", "APChannel"])
         for scenario in scenarios {
             let count = scenario.configuration.Data.count
@@ -54,7 +54,7 @@ struct ChannelCorpusStateGraphTests {
             }
         }
         #expect(throws: GeneratedMachineStateDiagnostic.self) {
-            try ChannelModel.Configuration(Data: [.d1, .ap1])
+            try ChannelModel.Machine.Configuration(Data: [.d1, .ap1])
         }
     }
 }

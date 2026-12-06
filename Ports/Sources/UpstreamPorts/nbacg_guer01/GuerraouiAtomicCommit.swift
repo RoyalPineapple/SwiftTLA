@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct GuerraouiAtomicCommitModel: Sendable {
+package enum GuerraouiAtomicCommitModel {
     private enum Step: String, CaseIterable { case next = "Next" }
 
     package static var spec: TLASpec {

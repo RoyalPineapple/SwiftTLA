@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct VoucherLifeCycleModel: Sendable {
+package enum VoucherLifeCycleModel {
     package enum Voucher: String, CaseIterable, FiniteTLAValueDomain {
         case v1, v2, v3
         package static var defaultValue: Self { .v1 }

@@ -51,10 +51,10 @@ struct HourClockCorpusStateGraphTests {
 
     @Test("HourClock generated initial-state selection rejects ambiguity and out-of-domain hours")
     func rejectsInvalidInitialSelection() throws {
-        #expect(throws: GeneratedMachineError.ambiguousInitialState) { try HourClockModel.makeMachine() }
+        #expect(throws: GeneratedMachineError.ambiguousInitialState) { try HourClockModel.Machine.makeMachine() }
         for invalid in [0, 13] {
             #expect(throws: GeneratedMachineError.invalidInitialState) {
-                try HourClockModel.makeMachine(.init(hr: invalid))
+                try HourClockModel.Machine.makeMachine(.init(hr: invalid))
             }
         }
     }

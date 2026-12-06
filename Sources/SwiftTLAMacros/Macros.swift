@@ -7,7 +7,7 @@ import SwiftTLA
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: StateMachine, ConfiguredGeneratedModel)
-public macro TLAModel() = #externalMacro(module: "SwiftTLAPlugin", type: "ModelMacro")
+public macro TLAModel(refinementTarget: Bool = false) = #externalMacro(module: "SwiftTLAPlugin", type: "ModelMacro")
 
 @attached(member, names: named(defaultValue), named(finiteValues))
 @attached(extension, conformances: FiniteTLAValueDomain)

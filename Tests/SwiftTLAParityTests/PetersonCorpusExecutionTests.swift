@@ -6,7 +6,7 @@ import UpstreamParity
 struct PetersonCorpusExecutionTests {
     @Test("the turn holder advances when both Peterson processes are waiting")
     func turnBreaksContention() throws {
-        var machine = try PetersonModel.makeMachine()
+        var machine = try PetersonModel.Machine.makeMachine()
         for process in PetersonModel.Process.allCases {
             try machine.send(.noncriticalSection(process: process))
             try machine.send(.raiseInterestFlag(process: process))
@@ -21,7 +21,7 @@ struct PetersonCorpusExecutionTests {
 
     @Test("Peterson native exploration preserves the complete formal graph without deadlock")
     func nativeGraphMatchesFormalGraph() throws {
-        let scenarios = try PetersonModel.validationScenarios()
+        let scenarios = try PetersonModel.Machine.validationScenarios()
         let published = try #require(scenarios.first { $0.name == "published" })
         let safety = try #require(scenarios.first { $0.name == "safety" })
         #expect(safety.checking.properties == [.TypeOK, .Inv])

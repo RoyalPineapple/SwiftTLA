@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct LeastCircularSubstringModel: Sendable {
+package enum LeastCircularSubstringModel {
     package enum Step: String, CaseIterable {
         case l3 = "L3"
         case l5 = "L5"

@@ -7,7 +7,7 @@ import SwiftTLAMacros
 
 /// Lock acquisition takes two extra steps so observers can also see Peterson's intermediate states.
 @TLAModel
-package struct LockHSModel: Sendable {
+package enum LockHSModel {
     package struct Idle: Hashable, Sendable { package let top: String }
     package struct Pending: Hashable, Sendable {
         package let id: String
@@ -79,7 +79,7 @@ package struct LockHSModel: Sendable {
                     return (!waiting || pc[process] == "cs") && (!mustYield || h_turn == 3 - process)
                 }
             }
-            let L = Instance(of: LockModel.self) {}
+            let L = Instance(of: LockModel.Machine.self) {}
             Refinement("Spec", instance: L) {
                 Map(\.lock, from: lock)
                 Map(\.pc, projecting: pc)
@@ -95,7 +95,7 @@ package struct LockHSModel: Sendable {
             let flags = Dictionary<Int, Bool>.mapping(over: processes) { process in
                 Set<String>(["a2", "a3", "cs", "a4"]).contains(translatedPC[process])
             }
-            let P = Instance(of: PetersonModel.self) {}
+            let P = Instance(of: PetersonModel.Machine.self) {}
             Refinement("PSpec", instance: P) {
                 Map(\.c, projecting: flags)
                 Map(\.turn, projecting: h_turn)

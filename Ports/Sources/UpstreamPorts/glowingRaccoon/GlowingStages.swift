@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct GlowingStagesModel: Sendable {
+package enum GlowingStagesModel {
     private enum Step: String, CaseIterable { case heat, cool, anneal, extend }
 
     package static var spec: TLASpec {
@@ -60,7 +60,7 @@ package struct GlowingStagesModel: Sendable {
                 primer >= 0 && dna >= 0 && template >= 0 && hybrid >= 0 && cycle >= 0
                 Set<String>(["init", "ready", "annealed", "extended", "denatured"]).contains(stage)
             }
-            let cleanInstance = Instance(of: GlowingCleanModel.self) {
+            let cleanInstance = Instance(of: GlowingCleanModel.Machine.self) {
                 Bind(\.DNA, to: DNA)
                 Bind(\.PRIMER, to: PRIMER)
             }

@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct ABCorrectnessModel: Sendable {
+package enum ABCorrectnessModel {
     package enum Datum: String, CaseIterable, FiniteTLAValueDomain {
         case d1, d2
         package static var defaultValue: Self { .d1 }

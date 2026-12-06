@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct SailfishConsensus: Sendable {
+package enum SailfishConsensus {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain {
         case n1, n2, n3, n4
         package static let finiteValues = allCases

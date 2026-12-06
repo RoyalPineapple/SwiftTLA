@@ -60,7 +60,7 @@ public struct FormalNameMacro: PeerMacro {
            }) { return [] }
         guard declaration.is(VariableDeclSyntax.self),
               let containingType = context.lexicalContext.first?.as(StructDeclSyntax.self),
-              context.lexicalContext.dropFirst().contains(where: { $0.is(StructDeclSyntax.self) }) else {
+              context.lexicalContext.dropFirst().contains(where: { $0.is(StructDeclSyntax.self) || $0.is(EnumDeclSyntax.self) }) else {
             throw SourceParseDiagnostic(message: "Use @TLAName on a nested model State field.", source: node.trimmedDescription)
         }
         guard containingType.attributes.contains(where: {

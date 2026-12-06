@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct NanoBlockchainModel: Sendable {
+package enum NanoBlockchainModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain {
         case h1, h2, h3, h4, h5, prv1, prv2, pub1, pub2, n1, n2
         case noHash = "NoHashVal", noBlock = "NoBlockVal"

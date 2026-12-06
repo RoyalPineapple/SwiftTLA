@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct APGermanDataModel: Sendable {
+package enum APGermanDataModel {
     package enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case n1, n2, noNode, other
         case ap1 = "n1_OF_NODE", ap2 = "n2_OF_NODE"
@@ -180,7 +180,7 @@ package struct APGermanDataModel: Sendable {
                         })
                 }
             }
-            let abstract = Instance(of: APGermanControlModel.self) {
+            let abstract = Instance(of: APGermanControlModel.Machine.self) {
                 Bind(\.nodes, projecting: nodes)
                 Bind(\.noNode, projecting: noNode)
                 Bind(\.other, projecting: Node.other)

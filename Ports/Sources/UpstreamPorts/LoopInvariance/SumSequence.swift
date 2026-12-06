@@ -7,7 +7,7 @@ import SwiftTLAMacros
 
 /// The upstream proof example's unbounded sequence-summing algorithm.
 @TLAModel
-package struct SumSequenceModel: Sendable {
+package enum SumSequenceModel {
     private enum Step: String, CaseIterable {
         case a
     }

@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct DisruptorSPMCModel: Sendable {
+package enum DisruptorSPMCModel {
     package enum ThreadID: String, CaseIterable, FiniteTLAValueDomain {
         case w, r1, r2, r3
         package static let finiteValues = allCases

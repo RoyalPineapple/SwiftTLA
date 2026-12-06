@@ -158,9 +158,9 @@ func operation(_ name: String, _ size: Int) throws -> Operation {
             return m.state.value
         }
     case "nano.initial", "nano.successors", "nano.invariants", "nano.project":
-        let config = try NanoBlockchainModel.Configuration(Hash: [.h1,.h2,.h3,.h4])
-        if name == "nano.initial" { return { try NanoBlockchainModel.makeMachine(configuration: config).state.distributedLedger.count } }
-        let initial = try NanoBlockchainModel.makeMachine(configuration: config)
+        let config = try NanoBlockchainModel.Machine.Configuration(Hash: [.h1,.h2,.h3,.h4])
+        if name == "nano.initial" { return { try NanoBlockchainModel.Machine.makeMachine(configuration: config).state.distributedLedger.count } }
+        let initial = try NanoBlockchainModel.Machine.makeMachine(configuration: config)
         let action = try initial.actionCandidates().first!
         let next = try initial.successors(for: action)
         precondition(!next.isEmpty)
@@ -169,16 +169,16 @@ func operation(_ name: String, _ size: Int) throws -> Operation {
         if name == "nano.invariants" { return { try m.violatedInvariants(atLevel: 1).count } }
         return { try m.formalProjection(of: m.snapshot).entries.count }
     case "coffee.send", "coffee.graph":
-        let config = try CoffeeCanModel.Configuration(MaxBeanCount: size)
+        let config = try CoffeeCanModel.Machine.Configuration(MaxBeanCount: size)
         if name == "coffee.graph" {
-            let initials = try CoffeeCanModel.initialMachines(configuration: config)
+            let initials = try CoffeeCanModel.Machine.initialMachines(configuration: config)
             return {
                 let g = try ReachabilityGraph(initialMachines: initials, maximumStates: initials.count + 1)
                 precondition(g.transitions.count == initials.count && g.temporalResults.count == 4)
                 return g.transitions.count
             }
         }
-        let initial = try CoffeeCanModel.initialMachines(configuration: config).first { $0.state.can.black == size && $0.state.can.white == 0 }!
+        let initial = try CoffeeCanModel.Machine.initialMachines(configuration: config).first { $0.state.can.black == size && $0.state.can.white == 0 }!
         let action = try initial.actionCandidates().first { try initial.formalCall(for: $0).name == "PickSameColorBlack" }!
         return {
             var m = initial
@@ -187,8 +187,8 @@ func operation(_ name: String, _ size: Int) throws -> Operation {
             return m.state.can.black
         }
     case "fifo.cycle":
-        let config = try BoundedFIFOModel.Configuration(Message: [.m1,.m2,.m3], constrainQueue: true, qLen: 3)
-        var m = try BoundedFIFOModel.initialMachines(configuration: config).first!
+        let config = try BoundedFIFOModel.Machine.Configuration(Message: [.m1,.m2,.m3], constrainQueue: true, qLen: 3)
+        var m = try BoundedFIFOModel.Machine.initialMachines(configuration: config).first!
         let candidates = try m.actionCandidates()
         let actions = try ["SSend","BufRcv","BufSend","RRcv"].map { name in
             try candidates.first { try m.formalCall(for: $0).name == name }!
@@ -223,9 +223,9 @@ if arguments.count == 2 && arguments[1] == "layout" {
         layout("Pulse.Snapshot",Pulse.Snapshot.self),
         layout("Inventory.State",Inventory.State.self), layout("Inventory.Snapshot",Inventory.Snapshot.self),
         layout("ConfiguredCounter.State",ConfiguredCounter.State.self),
-        layout("ConfiguredCounter.Snapshot",ConfiguredCounter.Snapshot.self), layout("BoundedFIFO.State",BoundedFIFOModel.State.self),
-        layout("CoffeeCan.State",CoffeeCanModel.State.self), layout("Nano.State",NanoBlockchainModel.State.self),
-        layout("Nano.Snapshot",NanoBlockchainModel.Snapshot.self)
+        layout("ConfiguredCounter.Snapshot",ConfiguredCounter.Snapshot.self), layout("BoundedFIFO.State",BoundedFIFOModel.Machine.State.self),
+        layout("CoffeeCan.State",CoffeeCanModel.State.self), layout("Nano.State",NanoBlockchainModel.Machine.State.self),
+        layout("Nano.Snapshot",NanoBlockchainModel.Machine.Snapshot.self)
     ]
     print(String(decoding: try JSONSerialization.data(withJSONObject: rows), as: UTF8.self))
     exit(0)

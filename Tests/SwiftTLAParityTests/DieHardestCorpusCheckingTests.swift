@@ -9,7 +9,7 @@ import UpstreamParity
 struct DieHardestCorpusCheckingTests {
     @Test("Global freeze keeps the faster instance at its shortest solution while the slower finishes")
     func checksGlobalFreeze() throws {
-        let scenario = try #require(DieHardestGlobalFreezeModel.validationScenarios().first)
+        let scenario = try #require(DieHardestGlobalFreezeModel.Machine.validationScenarios().first)
         guard case .counterexample(let result) = try scenario.check(maximumStates: 100_000) else {
             Issue.record("Global freeze must find the upstream running example's solution")
             return
@@ -21,7 +21,7 @@ struct DieHardestCorpusCheckingTests {
         #expect(states[2].c2.values.contains(2))
         #expect(states.dropFirst(2).allSatisfy { $0.c2 == states[2].c2 })
         #expect(try #require(states.last).c1.values.contains(2))
-        var machine = try DieHardestGlobalFreezeModel.makeMachine(configuration: scenario.configuration)
+        var machine = try DieHardestGlobalFreezeModel.Machine.makeMachine(configuration: scenario.configuration)
         var context = CheckingContext(registers: try machine.initialCheckingRegisters())
         var registerChanges = [[context.registers.firstFreeze, context.registers.secondFreeze]]
         for step in result.trace.dropFirst() {
@@ -39,14 +39,14 @@ struct DieHardestCorpusCheckingTests {
 
     @Test("Global-freeze trace replay includes register writes outside the reported path")
     func replaysGlobalExploration() throws {
-        let scenario = try #require(DieHardestGlobalFreezeModel.validationScenarios().first)
+        let scenario = try #require(DieHardestGlobalFreezeModel.Machine.validationScenarios().first)
         guard case .counterexample(let result) = try scenario.check(maximumStates: 100_000) else {
             Issue.record("Expected global-freeze counterexample")
             return
         }
         let rendered = try renderCorpusValidation(scenario)
-        let initial = try DieHardestGlobalFreezeModel.initialMachines(configuration: scenario.configuration)
-        func data(_ states: [DieHardestGlobalFreezeModel.State]) throws -> Data {
+        let initial = try DieHardestGlobalFreezeModel.Machine.initialMachines(configuration: scenario.configuration)
+        func data(_ states: [DieHardestGlobalFreezeModel.Machine.State]) throws -> Data {
             let encoded: [[Any]] = states.enumerated().map { index, state in
                 [index + 1, [
                     "c1": Dictionary(uniqueKeysWithValues: state.c1.map { ($0.key.formalString, $0.value) }),
@@ -69,7 +69,7 @@ struct DieHardestCorpusCheckingTests {
         #expect(replay.final.state == states.last)
         let fastCopy = [[0, 0], [1, 0], [1, 0], [0, 0], [0, 3], [1, 2], [1, 2]]
         let delayed = states.enumerated().map { index, state in
-            DieHardestGlobalFreezeModel.State(c1: state.c1,
+            DieHardestGlobalFreezeModel.Machine.State(c1: state.c1,
                 c2: ["j1": fastCopy[index][0], "j2": fastCopy[index][1]], s1: state.s1, s2: state.s2)
         }
         #expect(throws: TLCTraceError.self) {
@@ -120,8 +120,8 @@ struct DieHardestCorpusCheckingTests {
 
     @Test("MCDieHardest retains unbounded counters and finds the shortest combined solution")
     func preservesInterleavedChecking() throws {
-        let scenario = try #require(DieHardestModel.validationScenarios().first)
-        let initial = try DieHardestModel.makeMachine(configuration: scenario.configuration)
+        let scenario = try #require(DieHardestModel.Machine.validationScenarios().first)
+        let initial = try DieHardestModel.Machine.makeMachine(configuration: scenario.configuration)
         #expect(initial.state.c1 == ["j1": 0, "j2": 0])
         #expect(initial.state.c2 == ["j1": 0, "j2": 0, "j3": 0])
         var stutteringJugs = initial

@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct TeachingSimpleRegularModel: Sendable {
+package enum TeachingSimpleRegularModel {
     package struct State {
         @TLAName("x") package var flags: [Int: Set<Int>]
         @TLAName("y") package var observations: [Int: Int]

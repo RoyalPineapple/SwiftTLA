@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct SequentialCounter {
+enum SequentialCounter {
     enum Step: String, CaseIterable { case advance }
     static var spec: TLASpec {
         #spec {

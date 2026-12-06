@@ -8,7 +8,7 @@ import Testing
 struct LeastCircularSubstringCorpusModuleContractTests {
   @Test("emits the upstream dependency as a separate module with its scoped finite configuration")
   func emitsModuleBundle() throws {
-    let scenarios = try LeastCircularSubstringModel.validationScenarios()
+    let scenarios = try LeastCircularSubstringModel.Machine.validationScenarios()
     let scenario = try #require(scenarios.first)
     let bundle = try renderCorpusValidation(scenario).tlaBundle
     guard let config = bundle.root.cfg else {
@@ -26,7 +26,7 @@ struct LeastCircularSubstringCorpusModuleContractTests {
 
   @Test("preserves both upstream configurations and typed initial values")
   func retainsUpstreamConfigurations() throws {
-    let scenarios = try LeastCircularSubstringModel.validationScenarios()
+    let scenarios = try LeastCircularSubstringModel.Machine.validationScenarios()
     #expect(scenarios.count == 2)
     for (scenario, expected) in zip(scenarios, [(2, 6, 127), (3, 8, 9_841)]) {
       let machines = try scenario.initialMachines()

@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct BufferedRandomAccessFileModel: Sendable {
+package enum BufferedRandomAccessFileModel {
     package enum Byte: String, CaseIterable, FiniteTLAValueDomain {
         case a = "A", b = "B", arbitrary = "ArbitrarySymbol"
         package static let finiteValues = allCases
@@ -130,7 +130,7 @@ package struct BufferedRandomAccessFileModel: Sendable {
             Invariant("Inv5") { dirty || bufferedOffsets.allSatisfy { i in
                 buffer.elems[i - bufferStart + 1] == If(i < file.elems.count, then: file.elems[i + 1], else: Byte.arbitrary)
             } }
-            let abstraction = Instance(of: RandomAccessFileModel.self) {
+            let abstraction = Instance(of: RandomAccessFileModel.Machine.self) {
                 Bind(\.maxOffset, projecting: maxOffset)
                 Bind(\.symbols, projecting: symbols)
             }

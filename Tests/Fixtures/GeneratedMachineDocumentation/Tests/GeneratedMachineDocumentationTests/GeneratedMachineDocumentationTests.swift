@@ -94,7 +94,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("integer += runs the same update that explicit assignment exports")
     func integerAdditionAssignment() throws {
-        var machine = try SequentialCounter.makeMachine()
+        var machine = try SequentialCounter.Machine.makeMachine()
         try machine.send(.advance)
         #expect(machine.state.value == 1)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.advance) }
@@ -145,10 +145,10 @@ struct GeneratedMachineDocumentationTests {
     func clockSafetySelection() throws {
         let built = try ClockModel.spec.compile()
         #expect(built.description.invariants == ["validTime"])
-        #expect(ClockModel.Property.allCases == [.validTime])
-        #expect(ClockModel.formalPropertyNames == [.validTime: "validTime"])
+        #expect(ClockModel.Machine.Property.allCases == [.validTime])
+        #expect(ClockModel.Machine.formalPropertyNames == [.validTime: "validTime"])
 
-        let scenarios = try ClockModel.validationScenarios()
+        let scenarios = try ClockModel.Machine.validationScenarios()
         let selected = try #require(scenarios.first { $0.name == "clockSafety" })
         let clockSource = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
@@ -181,7 +181,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("the authored clock exposes a complete labeled tick from every initial time")
     func authoredClockGraph() throws {
-        let initials = try ClockModel.initialMachines()
+        let initials = try ClockModel.Machine.initialMachines()
         let snapshots = Set(initials.map(\.snapshot))
         try #require(initials.count == 86_400 && snapshots.count == initials.count)
         var rows = ""
@@ -213,7 +213,7 @@ struct GeneratedMachineDocumentationTests {
                       (12, 59, 59, 13, 0, 0)])
     func readmeClockRollovers(_ time: (Int, Int, Int, Int, Int, Int)) throws {
         let initial = ClockModel.State(hour: time.0, minute: time.1, second: time.2)
-        var machine = try ClockModel.makeMachine(initial)
+        var machine = try ClockModel.Machine.makeMachine(initial)
         let transitionBefore = machine.state
         try machine.send(.tick)
         #expect(transitionBefore == initial)
@@ -261,7 +261,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("the README clock report identifies the midnight start and the ten-state limit")
     func clockReport() throws {
-        let clock = try ClockModel.makeMachine(.init(hour: 23, minute: 59, second: 59))
+        let clock = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
         let report = try clock.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
         #expect(report.description.contains("INCOMPLETE"))
         #expect(report.description.contains("validTime  UNDETERMINED"))
@@ -271,7 +271,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("two tick sends cross midnight and advance one more second")
     func ticksAcrossMidnight() throws {
-        var clock = try ClockModel.makeMachine(.init(hour: 23, minute: 59, second: 59))
+        var clock = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
         try clock.send(.tick)
         let midnightAfter = clock.state
         #expect(midnightAfter == .init(hour: 0, minute: 0, second: 0))
@@ -296,7 +296,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("bounded machine preserves state when a disabled action is rejected")
     func disabledActionRetainsSnapshot() throws {
-        var machine = try BoundedCounter.makeMachine()
+        var machine = try BoundedCounter.Machine.makeMachine()
         let transitionBefore = machine.state
         try machine.send(.advance)
         let beforeFailure = machine.state
@@ -313,7 +313,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("checking a completed counter explores from its current snapshot")
     func checksFromCurrentSnapshot() throws {
-        var counter = try SequentialCounter.makeMachine()
+        var counter = try SequentialCounter.Machine.makeMachine()
         try counter.send(.advance)
         let completed = counter.snapshot
         let result = try counter.check(properties: [], checkDeadlock: false, maximumStates: 1)
@@ -329,7 +329,7 @@ struct GeneratedMachineDocumentationTests {
     func checksGeneratedMachineWithoutTLC() throws {
         var sawAdvance = false
         let result = try MachineValidator.run(
-            initialMachines: [BoundedCounter.makeMachine()], maximumStates: 10,
+            initialMachines: [BoundedCounter.Machine.makeMachine()], maximumStates: 10,
             checking: ModelChecks(properties: [], checkDeadlock: false),
             stopOnViolation: false) { event in
                 if case .edge(_, .advance, _) = event { sawAdvance = true }
@@ -344,7 +344,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("generated actor owns the generated machine")
     func generatedActorExposesDocumentedBehavior() async throws {
-        let actor = try CounterHost.Actor()
+        let actor = try CounterHost.Machine.Actor()
 
         try await actor.send(.advance)
         #expect(await actor.state.value == 1)

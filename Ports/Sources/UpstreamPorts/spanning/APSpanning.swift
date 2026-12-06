@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct APSpanningModel: Sendable {
+package enum APSpanningModel {
     package enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case p1 = "p1_OF_PROC", p2 = "p2_OF_PROC", p3 = "p3_OF_PROC", noParent = "noprnt_OF_PROC"
         package static var defaultValue: Self { .noParent }

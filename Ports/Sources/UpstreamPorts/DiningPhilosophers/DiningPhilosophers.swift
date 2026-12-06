@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct DiningPhilosophersModel: Sendable {
+package enum DiningPhilosophersModel {
     package struct PhilosopherState: Hashable, Sendable {
         var hungry: Bool
     }

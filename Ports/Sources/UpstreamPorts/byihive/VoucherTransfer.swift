@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct VoucherTransferModel: Sendable {
+package enum VoucherTransferModel {
     package enum Voucher: String, CaseIterable, FiniteTLAValueDomain {
         case v1, v2, v3
         package static let finiteValues = allCases

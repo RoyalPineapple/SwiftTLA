@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct DieHardestModel: Sendable {
+package enum DieHardestModel {
     package enum Step: String, CaseIterable { case nextInterleaved = "NextInterleaved" }
 
     package static var spec: TLASpec {

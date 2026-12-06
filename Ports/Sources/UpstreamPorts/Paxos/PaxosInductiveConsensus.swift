@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct PaxosInductiveConsensusModel: Sendable {
+package enum PaxosInductiveConsensusModel {
     private enum Step: String, CaseIterable { case choose = "Next" }
 
     package static var spec: TLASpec {

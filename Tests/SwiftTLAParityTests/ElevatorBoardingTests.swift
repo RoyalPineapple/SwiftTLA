@@ -6,9 +6,9 @@ import Testing
 struct ElevatorBoardingTests {
     @Test("Boarding at one car leaves the other car free to close its doors")
     func independentDoors() throws {
-        let configuration = try MultiCarElevator.Configuration(
+        let configuration = try MultiCarElevator.Machine.Configuration(
             Person: [.p1, .p2], Elevator: [.e1, .e2], FloorCount: 2)
-        let initial = try MultiCarElevator.initialMachines(configuration: configuration)
+        let initial = try MultiCarElevator.Machine.initialMachines(configuration: configuration)
         var machine = try #require(initial.first { machine in
             machine.state.PersonState[.p1]?.location == .first(1)
                 && machine.state.PersonState[.p1]?.destination == 2
@@ -34,9 +34,9 @@ struct ElevatorBoardingTests {
 
     @Test("One EnterElevator action boards everyone waiting at the floor in that direction")
     func boardsBothRiders() throws {
-        let configuration = try MultiCarElevator.Configuration(
+        let configuration = try MultiCarElevator.Machine.Configuration(
             Person: [.p1, .p2], Elevator: [.e1, .e2], FloorCount: 2)
-        let initial = try MultiCarElevator.initialMachines(configuration: configuration)
+        let initial = try MultiCarElevator.Machine.initialMachines(configuration: configuration)
         #expect(initial.count == 64)
         var machine = try #require(initial.first { machine in
             machine.state.PersonState.values.allSatisfy { $0.location == .first(1) && $0.destination == 2 }

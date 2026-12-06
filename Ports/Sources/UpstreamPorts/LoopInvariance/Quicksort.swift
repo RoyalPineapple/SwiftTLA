@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct QuicksortModel: Sendable {
+package enum QuicksortModel {
     private enum Step: String, CaseIterable { case a }
 
     package static var spec: TLASpec {

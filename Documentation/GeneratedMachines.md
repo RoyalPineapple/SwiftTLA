@@ -5,7 +5,7 @@ The machine holds its execution state and exposes declared variables through
 an immutable `State`. Sending a typed action updates the machine in place.
 
 ```swift
-var machine = try BoundedCounter.makeMachine()
+var machine = try BoundedCounter.Machine.makeMachine()
 try machine.send(.advance)
 let state = machine.state
 ```
@@ -118,7 +118,7 @@ actions; `makeMachine()` likewise requires exactly one initial state.
 import SwiftTLA
 
 func runDirectAction() throws {
-    var machine = try BoundedCounter.makeMachine()
+    var machine = try BoundedCounter.Machine.makeMachine()
     let actions = try machine.enabledActions()
     let transitionBefore = machine.state
     try machine.send(.advance)
@@ -171,7 +171,7 @@ struct CounterView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try CounterScreenModel.makeMachine()
+                machine = try CounterScreenModel.Machine.makeMachine()
             } catch {
                 diagnostic = String(describing: error)
             }
@@ -241,9 +241,9 @@ struct CounterHost {
 }
 
 func runActorAccess() async throws {
-    let actor = try CounterHost.Actor()
+    let actor = try CounterHost.Machine.Actor()
     try await actor.send(.advance)
-    let seeded = try CounterHost.Actor(.init(value: 0))
+    let seeded = try CounterHost.Machine.Actor(.init(value: 0))
 
     let actorState = await actor.state
     let seededState = await seeded.state
@@ -266,7 +266,7 @@ condition and a rejected action. These tests exercise the generated Swift API.
 import SwiftTLA
 
 func runGeneratedMachineTesting() throws {
-    var machine = try BoundedCounter.makeMachine()
+    var machine = try BoundedCounter.Machine.makeMachine()
     let transitionBefore = machine.state
     try machine.send(.advance)
     let beforeFailure = machine.state

@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct RaynalAtomicCommitModel: Sendable {
+package enum RaynalAtomicCommitModel {
     package typealias Message = Pair<Int, String>
     private enum Step: String, CaseIterable { case advance = "Step" }
 

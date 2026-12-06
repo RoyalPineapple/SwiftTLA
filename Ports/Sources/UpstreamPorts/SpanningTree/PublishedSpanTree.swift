@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct PublishedSpanTreeModel: Sendable {
+package enum PublishedSpanTreeModel {
     package enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case n1, n2, n3, n4, n5
         package static var defaultValue: Self { .n1 }

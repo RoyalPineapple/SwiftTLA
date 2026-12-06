@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct CounterHost {
+enum CounterHost {
     enum Process: String, FiniteTLAValueDomain {
         case only
     }
@@ -30,9 +30,9 @@ struct CounterHost {
 }
 
 func runActorAccess() async throws {
-    let actor = try CounterHost.Actor()
+    let actor = try CounterHost.Machine.Actor()
     try await actor.send(.advance)
-    let seeded = try CounterHost.Actor(.init(value: 0))
+    let seeded = try CounterHost.Machine.Actor(.init(value: 0))
 
     let actorState = await actor.state
     let seededState = await seeded.state

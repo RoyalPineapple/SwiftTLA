@@ -8,7 +8,7 @@ struct BoulangerCorpusRenderingTests {
     @Test("Boulanger preserves its Algorithm source through parser and builder")
     func parserBuilderFidelity() throws {
 
-        let scenarios = try BoulangerModel.validationScenarios()
+        let scenarios = try BoulangerModel.Machine.validationScenarios()
         #expect(scenarios.map(\.name) == ["MCBoulanger"])
         let scenario = try #require(scenarios.first)
         #expect(scenario.configuration.N == 3)

@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct AddTwoModel: Sendable {
+package enum AddTwoModel {
     package struct State {
         package var x = 0
     }

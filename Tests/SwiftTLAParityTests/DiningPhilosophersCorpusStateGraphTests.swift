@@ -8,7 +8,7 @@ import SwiftTLA
 struct DiningPhilosophersCorpusStateGraphTests {
     @Test("native Dining Philosophers checks every upstream NP=5 claim with explicit fairness")
     func checksNativeClaims() throws {
-        let scenario = try #require(DiningPhilosophersModel.validationScenarios().first)
+        let scenario = try #require(DiningPhilosophersModel.Machine.validationScenarios().first)
         let graph = try scenario.explore(maximumStates: 50_000)
         #expect(graph.transitions.count == 67)
         #expect(graph.safetyViolations.isEmpty)
@@ -22,7 +22,7 @@ struct DiningPhilosophersCorpusStateGraphTests {
 
     @Test("every Dining Philosophers graph edge replays through application dispatch")
     func dispatchMatchesCompleteGraph() throws {
-        let scenario = try #require(DiningPhilosophersModel.validationScenarios().first)
+        let scenario = try #require(DiningPhilosophersModel.Machine.validationScenarios().first)
         let initialMachines = try scenario.initialMachines()
         try #require(initialMachines.count == 1)
         let initial = try #require(initialMachines.first)

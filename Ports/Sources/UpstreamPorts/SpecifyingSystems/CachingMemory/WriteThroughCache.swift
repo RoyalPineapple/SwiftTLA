@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct WriteThroughCacheModel: Sendable {
+package enum WriteThroughCacheModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain {
         case p1, p2, a1, a2, a3, v1, v2, noVal = "NoVal"
         package static var defaultValue: Self { .p1 }
@@ -140,7 +140,7 @@ package struct WriteThroughCacheModel: Sendable {
                     && octl.keys == processes && bufferOK
                     && processes.allSatisfy { p in Set<String>(["rdy","busy","done"]).contains(octl[p]) }
             }
-            let inner = Instance(of: InternalMemoryModel.self) {
+            let inner = Instance(of: InternalMemoryModel.Machine.self) {
                 Bind(\.processes, projecting: processes)
                 Bind(\.addresses, projecting: addresses)
                 Bind(\.values, projecting: values)

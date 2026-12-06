@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 /// The asynchronous handshake from *Specifying Systems*.
 @TLAModel
-package struct AsynchInterfaceModel: Sendable {
+package enum AsynchInterfaceModel {
     package enum Datum: String, CaseIterable, FiniteTLAValueDomain {
         case d1, d2, d3
         case ap1 = "d1_OF_DATUM", ap2 = "d2_OF_DATUM"

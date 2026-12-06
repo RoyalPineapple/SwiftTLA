@@ -17,7 +17,7 @@ The generated machine runs the transitions that the model declares. It does
 not compile the source model at runtime or use an expression interpreter.
 
 ```swift
-var machine = try BoundedCounter.makeMachine()
+var machine = try BoundedCounter.Machine.makeMachine()
 try machine.send(.advance)
 ```
 
@@ -26,7 +26,7 @@ The native check does not need TLC.
 
 ```swift
 let graph = try ReachabilityGraph(
-    initialMachines: BoundedCounter.initialMachines(),
+    initialMachines: BoundedCounter.Machine.initialMachines(),
     maximumStates: 100
 )
 let violations = graph.safetyViolations

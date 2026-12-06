@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 // Upstream: specifications/Prisoners/Prisoners.tla, Prisoners.cfg.
 @TLAModel
-package struct PrisonersModel: Sendable {
+package enum PrisonersModel {
     package enum PrisonerID: String, CaseIterable, FiniteTLAValueDomain {
         case p1, p2, p3, p4
 

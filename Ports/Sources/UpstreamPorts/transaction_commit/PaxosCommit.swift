@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct PaxosCommitModel: Sendable {
+package enum PaxosCommitModel {
     package enum Manager: String, CaseIterable, FiniteTLAValueDomain {
         case r1, r2
         package static let defaultValue = Self.r1

@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct ReachabilityAssumptions: Sendable {
+package enum ReachabilityAssumptions {
     package enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case n1, n2, n3, n4
         package static var defaultValue: Self { .n1 }

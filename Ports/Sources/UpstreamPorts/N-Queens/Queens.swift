@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 /// The upstream direct-TLA Queens model with its published FourQueens scenario.
 @TLAModel
-package struct QueensModel: Sendable {
+package enum QueensModel {
     package enum Step: String, CaseIterable { case placeQueen = "PlaceQueen" }
 
     package static var spec: TLASpec {

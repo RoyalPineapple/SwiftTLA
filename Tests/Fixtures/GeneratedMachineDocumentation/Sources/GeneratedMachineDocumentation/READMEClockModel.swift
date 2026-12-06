@@ -3,7 +3,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-public struct ClockModel: Sendable {
+public enum ClockModel {
     public struct State {
         public var hour: Int
         public var minute: Int

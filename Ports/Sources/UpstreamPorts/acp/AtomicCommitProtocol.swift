@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct AtomicCommitProtocolModel: Sendable {
+package enum AtomicCommitProtocolModel {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain {
         case p0, p1, p2
         case ap1 = "p1_OF_PARTICIPANT", ap2 = "p2_OF_PARTICIPANT", ap3 = "p3_OF_PARTICIPANT"

@@ -7,7 +7,7 @@ import SwiftTLAMacros
 
 /// Dijkstra's termination detector from EWD 840.
 @TLAModel
-package struct EWD840Model: Sendable {
+package enum EWD840Model {
     package enum Color: String, TLAValueType {
         case white
         case black
@@ -84,7 +84,7 @@ package struct EWD840Model: Sendable {
             let jsonInv = Invariant("JsonInv") { inductiveInvariant }
             let Liveness = Temporal(.leadsTo(terminated, terminationDetected))
 
-            let TD = Instance(of: SyncTerminationDetectionModel.self) {
+            let TD = Instance(of: SyncTerminationDetectionModel.Machine.self) {
                 Bind(\.N, to: N)
             }
             let TDSpec = Refinement(instance: TD) {

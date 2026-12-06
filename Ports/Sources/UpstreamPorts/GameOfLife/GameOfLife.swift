@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 // Upstream: specifications/GameOfLife/GameOfLife.tla
 @TLAModel
-package struct GameOfLifeModel: Sendable {
+package enum GameOfLifeModel {
     package typealias Position = Pair<Int, Int>
     package enum Step: String, CaseIterable { case advanceGeneration = "Next" }
 

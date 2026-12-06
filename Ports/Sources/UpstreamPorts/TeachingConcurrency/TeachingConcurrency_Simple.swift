@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct TeachingSimpleModel: Sendable {
+package enum TeachingSimpleModel {
     private enum Step: String, CaseIterable {
         case raiseFlag = "a"
         case readPredecessor = "b"

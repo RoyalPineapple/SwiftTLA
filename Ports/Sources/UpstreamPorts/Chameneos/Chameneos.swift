@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 // Upstream: specifications/Chameneos/Chameneos.tla
 @TLAModel
-package struct ChameneosModel: Sendable {
+package enum ChameneosModel {
     package enum Hue: String, CaseIterable, FiniteTLAValueDomain {
         case blue, red, yellow
         package static var defaultValue: Self { .blue }

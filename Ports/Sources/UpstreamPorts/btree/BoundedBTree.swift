@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct BoundedBTree: Sendable {
+package enum BoundedBTree {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain {
         case absent = "nil", missing, x, y, z, ready
         case get = "get_value", find = "find_leaf_to_add", which = "which_to_split", add = "add_to_leaf"

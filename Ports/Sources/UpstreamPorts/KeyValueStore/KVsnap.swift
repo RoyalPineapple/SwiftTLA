@@ -17,7 +17,7 @@ private macro ImportedModel() = #externalMacro(module: "UpstreamModelPlugin", ty
 /// the published cross-transaction invariant, where the upstream model reads
 /// the complete generated local function through `Range(ops)`.
 @ImportedModel
-package struct KVsnapModel: Sendable {
+package enum KVsnapModel {
     package enum Key: String, CaseIterable, FiniteTLAValueDomain {
         case k1, k2
 

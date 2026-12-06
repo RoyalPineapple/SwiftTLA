@@ -7,7 +7,7 @@ public enum ScanEffect: Sendable {
 }
 
 @TLAModel
-public struct BluetoothModel {
+public enum BluetoothModel {
     public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
         case unknown, resetting, unsupported, unauthorized, poweredOff, poweredOn, scanning
 

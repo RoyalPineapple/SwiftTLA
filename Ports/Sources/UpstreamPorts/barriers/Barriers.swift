@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct BarriersModel: Sendable {
+package enum BarriersModel {
     package struct Configuration: Sendable {
         @TLAName("N") package let processCount: Int
     }
@@ -165,7 +165,7 @@ package struct BarriersModel: Sendable {
                     state.secondGatePermits <= 0 || state.secondGatePermits == secondChamber.count
                 }
             }
-            let abstract = Instance(of: BarrierModel.self) { Bind(\.N, to: config.processCount) }
+            let abstract = Instance(of: BarrierModel.Machine.self) { Bind(\.N, to: config.processCount) }
             let translatedPC = Dictionary<Int, String>.mapping(over: processes) { process in
                 If(process.isAt(anyOf:
                     Action.Label.lockForArrival, .countArrival, .checkForLastArrival, .openFirstGate,

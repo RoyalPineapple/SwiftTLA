@@ -17,7 +17,7 @@ struct DieHardCorpusStateGraphTests {
         let reference = try Data(contentsOf: projectURL("Verification/FiniteGraph/fixtures/die-hard/DieHard.cfg"))
         #expect(SHA256.hex(reference) == declaration.cfgSHA256)
         #expect(String(decoding: reference, as: UTF8.self) == "SPECIFICATION Spec\nINVARIANTS TypeOK NotSolved\n")
-        let scenarios = try DieHardModel.validationScenarios()
+        let scenarios = try DieHardModel.Machine.validationScenarios()
         #expect(scenarios.count == 1)
         let scenario = try #require(scenarios.first)
         let run = try NativeScenarioRun(scenario, maximumStates: 100)

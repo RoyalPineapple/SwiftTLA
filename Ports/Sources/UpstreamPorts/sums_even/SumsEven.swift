@@ -7,7 +7,7 @@ import SwiftTLAMacros
 
 /// The published MC_sums_even configuration checks a theorem as an assumption.
 @TLAModel
-package struct SumsEvenModel: Sendable {
+package enum SumsEvenModel {
     package static var spec: TLASpec {
         #spec("MC_sums_even") { scope in
             Extends(.naturals)

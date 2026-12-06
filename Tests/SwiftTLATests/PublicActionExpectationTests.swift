@@ -204,7 +204,7 @@ struct PublicActionExpectationTests {
                 else { fatalError(report.description) }
             }
             static func main() throws {
-                let wrong = try ClockModel.validationScenarios().first { $0.name == "clockCorrectness" }!
+                let wrong = try ClockModel.Machine.validationScenarios().first { $0.name == "clockCorrectness" }!
                 let disabled = try DisabledClock.validationScenarios().first { $0.name == "clockCorrectness" }!
                 try verify(wrong, observed: "hour: 23, minute: 0, second: 0")
                 try verify(disabled, observed: "noMatchingSuccessor")

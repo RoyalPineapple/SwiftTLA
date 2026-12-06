@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct BoundedFIFOModel: Sendable {
+package enum BoundedFIFOModel {
     package enum Datum: String, CaseIterable, FiniteTLAValueDomain {
         case m1, m2, m3
         case ap1 = "m1_OF_MSG", ap2 = "m2_OF_MSG", ap3 = "m3_OF_MSG"

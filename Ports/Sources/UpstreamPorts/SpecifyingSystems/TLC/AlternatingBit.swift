@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct AlternatingBitModel: Sendable {
+package enum AlternatingBitModel {
     package enum Datum: String, CaseIterable, FiniteTLAValueDomain {
         case d1, d2
         package static var defaultValue: Self { .d1 }
@@ -71,7 +71,7 @@ package struct AlternatingBitModel: Sendable {
                 (0...1).contains(senderBit) && (0...1).contains(acknowledgedBit) && (0...1).contains(receiverBit)
                 dataValues.contains(sent) && dataValues.contains(receivedValue)
             }
-            let abstraction = Instance(of: ABCorrectnessModel.self) { Bind(\.dataValues, projecting: dataValues) }
+            let abstraction = Instance(of: ABCorrectnessModel.Machine.self) { Bind(\.dataValues, projecting: dataValues) }
             Refinement("ABCSpec", instance: abstraction) {
                 Map(\.senderBit, projecting: senderBit)
                 Map(\.acknowledgedBit, projecting: acknowledgedBit)

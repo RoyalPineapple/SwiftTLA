@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct BakeryModel: Sendable {
+package enum BakeryModel {
     private enum Label: String, CaseIterable {
         case ncs, e1, e2, e3, e4, w1, w2, cs, exit
     }

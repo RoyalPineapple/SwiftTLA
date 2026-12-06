@@ -19,7 +19,7 @@ struct KVsnapCorpusExecutionTests {
 
     @Test("Snapshot-isolation generated initialization and transaction choices remain typed")
     func nativeSnapshotIsolationRelation() throws {
-        var native = try KVsnapModel.makeMachine()
+        var native = try KVsnapModel.Machine.makeMachine()
         let projection = try native.formalProjection(of: native.snapshot)
         #expect(Set(projection.entries.map { $0.token.description }) == [
             "pc", "store", "tx", "missed", "snapshotStore", "read_keys", "write_keys", "ops"
@@ -46,7 +46,7 @@ struct KVsnapCorpusExecutionTests {
         } catch GeneratedMachineError.ambiguousAction {}
         #expect(native.state == before)
         var nativeFrontier = nativeAlternatives.map(\.machine)
-        let stages: [KVsnapModel.Action] = [
+        let stages: [KVsnapModel.Machine.Action] = [
             .read(process: .t1), .update(process: .t1), .commit(process: .t1)
         ]
         for action in stages {

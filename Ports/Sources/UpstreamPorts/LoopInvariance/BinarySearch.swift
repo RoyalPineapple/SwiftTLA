@@ -11,7 +11,7 @@ import SwiftTLAMacros
 /// nondecreasing sequences. The `While` body is the source's one labeled
 /// atomic step, including its two scoped `with` bindings.
 @TLAModel
-package struct BinarySearchModel: Sendable {
+package enum BinarySearchModel {
     private enum Step: String, CaseIterable {
         case probeMidpointOrFinish = "a"
     }

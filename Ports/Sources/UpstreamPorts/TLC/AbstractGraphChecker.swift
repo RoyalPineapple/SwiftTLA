@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct AbstractGraphChecker: Sendable {
+package enum AbstractGraphChecker {
     package typealias Edge = Pair<Int,Int>
     package typealias Pending = Triple<Int,Int,Int>
     private enum Step: String, CaseIterable {

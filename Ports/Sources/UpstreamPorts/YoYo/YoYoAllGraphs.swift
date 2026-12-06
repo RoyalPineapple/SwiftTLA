@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct YoYoAllGraphsModel: Sendable {
+package enum YoYoAllGraphsModel {
     package struct Down: Hashable, Sendable {
         package let phase: String
         package let sndr: Int

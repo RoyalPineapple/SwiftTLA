@@ -11,7 +11,7 @@ import SwiftTLAMacros
 /// The source uses a parameterless `Choose()` macro, a guarded `when`, and a
 /// scoped `with`.
 @TLAModel
-package struct ConsensusModel: Sendable {
+package enum ConsensusModel {
     package enum Choice: String, CaseIterable, FiniteTLAValueDomain {
         case one = "v1"
         case two = "v2"

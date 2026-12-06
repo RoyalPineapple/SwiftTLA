@@ -6,7 +6,7 @@ import UpstreamParity
 struct AtomicCommitCorpusFairnessTests {
     @Test("non-blocking progress can use either peer but must belong to the same participant")
     func participantFairness() throws {
-        let scenario = try #require(NonBlockingAtomicCommitModel.validationScenarios().first)
+        let scenario = try #require(NonBlockingAtomicCommitModel.Machine.validationScenarios().first)
         let machine = try #require(scenario.initialMachines().first)
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 3)

@@ -149,7 +149,7 @@ struct CanonicalBinaryStateTests {
 
     @Test("generated field traversal supplies the same complete state and tuple VIEW to both consumers")
     func generatedProjectionConsumers() throws {
-        let scenario = try #require(try NanoBlockchainModel.validationScenarios().first)
+        let scenario = try #require(try NanoBlockchainModel.Machine.validationScenarios().first)
         let machine = try #require(try scenario.initialOutcomes().states.first)
         let projection = try machine.formalProjection(of: machine.snapshot)
         var materialized = false

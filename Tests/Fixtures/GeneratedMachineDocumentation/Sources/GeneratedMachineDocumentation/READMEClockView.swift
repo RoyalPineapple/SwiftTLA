@@ -29,7 +29,7 @@ struct ClockView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try ClockModel.makeMachine(
+                machine = try ClockModel.Machine.makeMachine(
                     .init(hour: 16, minute: 19, second: 59)
                 )
             } catch {

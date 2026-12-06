@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 // Upstream: specifications/MissionariesAndCannibals/MissionariesAndCannibals.tla.
 @TLAModel
-package struct MissionariesAndCannibalsModel: Sendable {
+package enum MissionariesAndCannibalsModel {
     package enum Person: String, CaseIterable, FiniteTLAValueDomain {
         case m1, m2, m3, c1, c2, c3
         case apM1 = "m1_OF_PERSON", apM2 = "m2_OF_PERSON", apM3 = "m3_OF_PERSON"

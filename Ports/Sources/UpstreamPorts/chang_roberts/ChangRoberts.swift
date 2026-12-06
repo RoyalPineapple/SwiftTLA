@@ -7,7 +7,7 @@ import SwiftTLAMacros
 
 // Upstream: specifications/chang_roberts/ChangRoberts.tla.
 @TLAModel
-package struct ChangRobertsModel: Sendable {
+package enum ChangRobertsModel {
     package enum ProcessState: String, CaseIterable, FiniteTLAValueDomain {
         case candidate = "cand"
         case lost

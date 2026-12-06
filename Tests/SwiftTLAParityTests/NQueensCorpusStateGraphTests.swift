@@ -9,7 +9,7 @@ import Testing
 struct NQueensCorpusStateGraphTests {
     @Test("The retained TLC NoSolutions counterexample belongs to the complete native graph")
     func decodesTLCCollectionCounterexample() throws {
-        let scenario = try #require(NQueensModel.validationScenarios().first)
+        let scenario = try #require(NQueensModel.Machine.validationScenarios().first)
         let native = try scenario.explore(maximumStates: 5_000)
         let graph = try CanonicalGraph(native)
         let fixture = URL(fileURLWithPath: #filePath)
@@ -26,8 +26,8 @@ struct NQueensCorpusStateGraphTests {
 
     @Test("FourQueens preserves its complete graph, generated transitions, and selected properties")
     func completeConfiguredGraph() throws {
-        let scenario = try #require(NQueensModel.validationScenarios().first)
-        let machine = try NQueensModel.makeMachine(configuration: scenario.configuration)
+        let scenario = try #require(NQueensModel.Machine.validationScenarios().first)
+        let machine = try NQueensModel.Machine.makeMachine(configuration: scenario.configuration)
         let native = try scenario.explore(maximumStates: 5_000)
         #expect(!native.safetyViolations.isEmpty)
         for (snapshot, violations) in native.safetyViolations {
@@ -42,15 +42,15 @@ struct NQueensCorpusStateGraphTests {
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("CONSTANT N = 4"))
         struct Edge: Hashable {
-            let source: NQueensModel.Snapshot
-            let action: NQueensModel.Action
-            let target: NQueensModel.Snapshot
+            let source: NQueensModel.Machine.Snapshot
+            let action: NQueensModel.Machine.Action
+            let target: NQueensModel.Machine.Snapshot
         }
         let checkedEdges = Set(native.transitions.flatMap { source, transitions in
             transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
         })
         var pending = try scenario.initialMachines()
-        var states: Set<NQueensModel.Snapshot> = []
+        var states: Set<NQueensModel.Machine.Snapshot> = []
         var edges: Set<Edge> = []
         while let current = pending.popLast() {
             guard states.insert(current.snapshot).inserted else { continue }
@@ -90,7 +90,7 @@ struct NQueensCorpusStateGraphTests {
 
     @Test("FourQueens stops at NoSolutions without claiming its unevaluated properties passed")
     func noSolutionsProducesCounterexample() throws {
-        let scenario = try #require(NQueensModel.validationScenarios().first)
+        let scenario = try #require(NQueensModel.Machine.validationScenarios().first)
         let run = try NativeScenarioRun(scenario, maximumStates: 5_000)
         let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 5_000), rendered: renderCorpusValidation(scenario))
         try run.validateExpectations()

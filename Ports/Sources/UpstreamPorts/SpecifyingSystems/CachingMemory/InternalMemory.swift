@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct InternalMemoryModel: Sendable {
+package enum InternalMemoryModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain {
         case p1, p2, a1, a2, a3, v1, v2, noVal = "NoVal"
         package static var defaultValue: Self { .p1 }

@@ -6,9 +6,9 @@ import UpstreamParity
 struct SumSequenceSourceContractTests {
     @Test("Unbounded source model accepts selected sequences without fixture limits")
     func selectedInputsPreserveClaims() throws {
-        let configuration = try SumSequenceModel.Configuration(Values: [-2, 1])
+        let configuration = try SumSequenceModel.Machine.Configuration(Values: [-2, 1])
         for input in [[], [1, -2, 1], [-2, -2, 1]] {
-            var machine = try SumSequenceModel.makeMachine(
+            var machine = try SumSequenceModel.Machine.makeMachine(
                 .init(seq: input, sum: 0, n: 1), configuration: configuration)
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             for _ in 0...input.count {
@@ -20,14 +20,14 @@ struct SumSequenceSourceContractTests {
             #expect(machine.state.n == input.count + 1)
         }
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try SumSequenceModel.makeMachine(
+            try SumSequenceModel.Machine.makeMachine(
                 .init(seq: [3], sum: 0, n: 1), configuration: configuration)
         }
     }
 
     @Test("Source claims and unbounded parameter domain survive formal export")
     func exportsSourceClaims() throws {
-        let configuration = try SumSequenceModel.Configuration(Values: [-2, 1])
+        let configuration = try SumSequenceModel.Machine.Configuration(Values: [-2, 1])
         let bundle = try compiledFixture(SumSequenceModel.self, in: "../../Ports/Sources/UpstreamPorts/LoopInvariance/SumSequence.swift").render(configuration: configuration).tlaBundle
         #expect(bundle.tla.contains("Values \\in SUBSET (Int)"))
         #expect(bundle.tla.contains("Seq(Values)"))

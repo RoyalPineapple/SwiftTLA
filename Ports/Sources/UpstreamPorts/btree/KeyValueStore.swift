@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct KeyValueStoreModel: Sendable {
+package enum KeyValueStoreModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain {
         case a = "A", b = "B", c = "C"
         case x = "X", y = "Y", z = "Z", nilValue = "NIL"

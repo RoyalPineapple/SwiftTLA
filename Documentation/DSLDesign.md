@@ -1458,7 +1458,7 @@ second handwritten formal schema. The selected authoring shape is a bound instan
 followed by a bound, registered refinement:
 
 ```swift
-let TD = Instance(of: SyncTerminationDetectionModel.self) {
+let TD = Instance(of: SyncTerminationDetectionModel.Machine.self) {
     Bind(\.N, to: N)
 }
 let TDSpec = Refinement(instance: TD) {

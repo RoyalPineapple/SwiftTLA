@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct EWD998SequenceChannel: Sendable {
+package enum EWD998SequenceChannel {
     package struct Payload: Hashable, Sendable { package let type: String }
     package struct Token: Hashable, Sendable { package let type: String; package let q: Int; package let color: String }
     package typealias Message = OneOf<Payload, Token>
@@ -85,7 +85,7 @@ package struct EWD998SequenceChannel: Sendable {
             let position = Select(from: tokens) { _ in true }
             let tok = inbox[position.first()][position.second()].assuming(Token.self)
             let projectedToken = RingToken.expression(pos: position.first(), q: tok.q, color: tok.color)
-            let abstract = Instance(of: SafraTerminationDetectionModel.self) { Bind(\.N, to: n) }
+            let abstract = Instance(of: SafraTerminationDetectionModel.Machine.self) { Bind(\.N, to: n) }
             let EWD998Spec = Refinement(instance: abstract) {
                 Map(\.active, from: active)
                 Map(\.color, projecting: color)

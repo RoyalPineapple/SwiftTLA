@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct BoundedCounter {
+enum BoundedCounter {
     enum Process: String, FiniteTLAValueDomain {
         case only
     }
