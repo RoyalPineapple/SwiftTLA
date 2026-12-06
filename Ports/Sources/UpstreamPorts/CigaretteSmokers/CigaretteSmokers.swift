@@ -89,23 +89,28 @@ package enum CigaretteSmokersModel {
             Invariant("AtMostOne") {
                 Ingredients.filter { ingredient in smokers[ingredient].smoking }.count <= 1
             }
-
-            Validation("CigaretteSmokers") {
-                Bind(Ingredients, to: Set<Ingredient>([.matches, .paper, .tobacco]))
-                Bind(Offers, to: Set<Set<Ingredient>>([
-                    Set<Ingredient>([.matches, .paper]),
-                    Set<Ingredient>([.matches, .tobacco]),
-                    Set<Ingredient>([.paper, .tobacco])
-                ]))
-            }
-            Validation("APCigaretteSmokers") {
-                Bind(Ingredients, to: Set<Ingredient>([.apMatches, .apPaper, .apTobacco]))
-                Bind(Offers, to: Set<Set<Ingredient>>([
-                    Set<Ingredient>([.apMatches, .apPaper]),
-                    Set<Ingredient>([.apMatches, .apTobacco]),
-                    Set<Ingredient>([.apPaper, .apTobacco])
-                ]))
-            }
         }
     }
+}
+
+package enum CigaretteSmokersChecks {
+    package typealias Run = CigaretteSmokersModel.Machine.ValidationScenario
+
+    package static var cigaretteSmokers: Run {
+        get throws {
+            try .run("CigaretteSmokers",
+                     configuration: .init(Ingredients: [.matches, .paper, .tobacco], Offers: [[.matches, .paper], [.matches, .tobacco], [.paper, .tobacco]]),
+                     checking: [.TypeOK, .AtMostOne])
+        }
+    }
+
+    package static var apCigaretteSmokers: Run {
+        get throws {
+            try .run("APCigaretteSmokers",
+                     configuration: .init(Ingredients: [.apMatches, .apPaper, .apTobacco], Offers: [[.apMatches, .apPaper], [.apMatches, .apTobacco], [.apPaper, .apTobacco]]),
+                     checking: [.TypeOK, .AtMostOne])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [cigaretteSmokers, apCigaretteSmokers] } }
 }

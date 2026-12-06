@@ -110,13 +110,21 @@ package enum ChameneosModel {
                 }
                 numMeetings != N || total == 2 * N
             }
-
-            Validation("Chameneos") {
-                Bind(N, to: 4)
-                Bind(M, to: 4)
-                Bind(Faded, to: FadedToken.faded)
-                Bind(MeetingPlaceEmpty, to: EmptyMeetingPlace.empty)
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum ChameneosChecks {
+    package typealias Run = ChameneosModel.Machine.ValidationScenario
+
+    package static var chameneos: Run {
+        get throws {
+            try .run("Chameneos",
+                     configuration: .init(N: 4, M: 4, Faded: .faded, MeetingPlaceEmpty: .empty),
+                     checking: [.TypeOK, .SumMet],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [chameneos] } }
 }

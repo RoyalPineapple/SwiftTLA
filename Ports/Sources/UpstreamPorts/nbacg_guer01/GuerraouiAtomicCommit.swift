@@ -61,7 +61,7 @@ package enum GuerraouiAtomicCommitModel {
             WeakFairnessNext(preserving: crashed)
             let counts = IntRange(0, through: N)
             let phases = Set<String>(["YES", "NO", "SENT", "ABORT", "COMMIT", "BYZ"])
-            let TypeOK = Invariant {
+            Invariant("TypeOK") {
                 counts.contains(nSntYes) && counts.contains(nSntNo) && counts.contains(nSntYesF) && counts.contains(nSntNoF)
                 Functions(from: processes, to: IntRange(0, through: nSntYes + nSntYesF)).contains(nRcvdYes)
                 Functions(from: processes, to: IntRange(0, through: nSntNo + nSntNoF)).contains(nRcvdNo)
@@ -77,9 +77,24 @@ package enum GuerraouiAtomicCommitModel {
             // ([] healthy) => (<> decided) is equivalent to <> (!healthy || decided).
             Temporal("TerminationLtl", .eventually(processes.contains { p in pc[p] == "BYZ" || someFail[p] }
                 || processes.allSatisfy { p in pc[p] == "COMMIT" || pc[p] == "ABORT" }))
-
-            Validation("Upstream") { Bind(N, to: 3) }
-            Validation("AP") { Bind(N, to: 3) }.checking(only: [TypeOK])
         }
     }
+}
+
+package enum GuerraouiAtomicCommitChecks {
+    package typealias Run = GuerraouiAtomicCommitModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(N: 3),
+                     checking: [.TypeOK, .AgrrLtl, .AbortValidityLtl, .CommitValidityLtl, .TerminationLtl])
+        }
+    }
+
+    package static var ap: Run {
+        get throws { try .run("AP", configuration: .init(N: 3), checking: [.TypeOK]) }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, ap] } }
 }

@@ -68,7 +68,16 @@ package enum LockModel {
                     holders.isEmpty || state.lock == 0
                 }
             }
-            Validation("twoProcess", label: "Lock") {}
         }
     }
+}
+
+package enum LockChecks {
+    package typealias Run = LockModel.Machine.ValidationScenario
+
+    package static let twoProcess = Run.run("twoProcess",
+        label: "Lock",
+        checking: [.TypeOK, .LockInv])
+
+    package static let scenarios = [twoProcess]
 }

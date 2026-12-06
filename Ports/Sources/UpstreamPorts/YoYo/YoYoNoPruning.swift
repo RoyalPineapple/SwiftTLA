@@ -15,7 +15,6 @@ package enum YoYoNoPruningModel {
         package let phase: String
         package let sndr: Int
         package let reply: String
-
     }
     package typealias Message = OneOf<Down, Up>
     private enum Step: String, CaseIterable { case downSource = "DownSource", downOther = "DownOther", upSource = "UpSource", upOther = "UpOther" }
@@ -140,7 +139,15 @@ package enum YoYoNoPruningModel {
                     then: msg.assuming(Down.self).val == 1, else: msg.assuming(Up.self).reply == "yes") }
             }
             EventuallyAlways("Liveness", stable)
-            Validation("Upstream") {}
         }
     }
+}
+
+package enum YoYoNoPruningChecks {
+    package typealias Run = YoYoNoPruningModel.Machine.ValidationScenario
+
+    package static let upstream = Run.run("Upstream",
+        checking: [.TypeOK, .NeighborInv, .NoNewSource, .Liveness])
+
+    package static let scenarios = [upstream]
 }

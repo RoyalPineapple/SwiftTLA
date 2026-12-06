@@ -220,7 +220,16 @@ package enum TCPModel {
                     return local != remote && remoteUnchanged && after.third()[local] == before.third()[local] && (passive || active)
                 } }
             }
-            Validation("Upstream") { Bind(peers, to: Set<Peer>([.a, .b])) }
         }
     }
+}
+
+package enum TCPChecks {
+    package typealias Run = TCPModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws { try .run("Upstream", configuration: .init(peers: [.a, .b]), checking: [.TypeOK, .Inv, .Prop]) }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

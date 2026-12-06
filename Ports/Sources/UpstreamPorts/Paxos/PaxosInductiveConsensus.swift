@@ -22,9 +22,21 @@ package enum PaxosInductiveConsensusModel {
                 chosen.isSubset(of: values)
                 chosen.count <= 1
             }
-            Validation("published") {
-                Bind(values, to: Set<String>(["a", "b", "c"]))
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum PaxosInductiveConsensusChecks {
+    package typealias Run = PaxosInductiveConsensusModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws {
+            try .run("published",
+                     configuration: .init(values: ["a", "b", "c"]),
+                     checking: [.Inv],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [published] } }
 }

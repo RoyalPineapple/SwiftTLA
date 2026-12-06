@@ -78,10 +78,20 @@ package enum ReachableModel {
             Invariant("Inv3") { reachable == marked.union(remaining) }
             Invariant("PartialCorrectness") { pc != "Done" || marked == reachable }
             Eventually("Termination", pc == "Done")
-            Validation("Upstream") {
-                Bind(nodes, to: population)
-                Bind(start, to: Node.n1)
-            }
         }
     }
+}
+
+package enum ReachableChecks {
+    package typealias Run = ReachableModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(nodes: [.n1, .n2, .n3, .n4], start: .n1),
+                     checking: [.TypeOK, .Inv1, .Inv2, .Inv3, .PartialCorrectness, .Termination])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

@@ -35,7 +35,15 @@ package enum TwoPhaseModel {
                 phases.contains(state.p)
                 phases.contains(state.c)
             }
-            Validation("MCTwoPhase") {}
         }
     }
+}
+
+package enum TwoPhaseChecks {
+    package typealias Run = TwoPhaseModel.Machine.ValidationScenario
+
+    package static let mcTwoPhase = Run.run("MCTwoPhase",
+        checking: [.Inv])
+
+    package static let scenarios = [mcTwoPhase]
 }

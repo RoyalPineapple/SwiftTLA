@@ -42,7 +42,7 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("MCQuicksort exhausts its native graph with every upstream property satisfied")
     func completeQuicksortGraph() throws {
-        let scenario = try #require(QuicksortModel.Machine.validationScenarios().first)
+        let scenario = try #require(QuicksortChecks.scenarios.first)
         let run = try NativeScenarioRun(scenario, maximumStates: 10_000)
         try run.validateExpectations()
         let graph = try #require(run.native.graph)
@@ -57,7 +57,7 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("MCBinarySearch exhausts its native graph with every upstream property satisfied")
     func completeBinarySearchGraph() throws {
-        let scenario = try #require(BinarySearchModel.Machine.validationScenarios().first)
+        let scenario = try #require(BinarySearchChecks.scenarios.first)
         let run = try NativeScenarioRun(scenario, maximumStates: 100_000)
         try run.validateExpectations()
         let graph = try #require(run.native.graph)
@@ -72,7 +72,7 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("MCQuicksort retains every pivot and duplicate-preserving partition")
     func preservesQuicksortChoices() throws {
-        let scenario = try #require(QuicksortModel.Machine.validationScenarios().first)
+        let scenario = try #require(QuicksortChecks.scenarios.first)
         #expect(scenario.name == "MCQuicksort")
         let initial = try scenario.initialMachines()
         #expect(initial.count == 120)
@@ -101,7 +101,7 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("MCBinarySearch preserves positive sorted inputs and every selected property")
     func preservesBinarySearchConfiguration() throws {
-        let scenario = try #require(BinarySearchModel.Machine.validationScenarios().first)
+        let scenario = try #require(BinarySearchChecks.scenarios.first)
         #expect(scenario.name == "MCBinarySearch")
         let initial = try scenario.initialMachines()
         #expect(initial.count == 6_430)

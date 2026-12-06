@@ -86,7 +86,7 @@ package enum DijkstraScholtenModel {
             Constraint(edges.allSatisfy { e in
                 msgs[e] < maxCounter && acks[e] < maxCounter && sentUnacked[e] < maxCounter && rcvdUnacked[e] < maxCounter
             })
-            let typeOK = Invariant("TypeOK") {
+            Invariant("TypeOK") {
                 active.keys == nodes && upEdge.keys == others && msgs.keys == edges && acks.keys == edges
                 sentUnacked.keys == edges && rcvdUnacked.keys == edges
                 edges.allSatisfy { e in msgs[e] >= 0 && acks[e] >= 0 && sentUnacked[e] >= 0 && rcvdUnacked[e] >= 0 }
@@ -94,21 +94,30 @@ package enum DijkstraScholtenModel {
             }
             let counters = Invariant("CountersConsistent") { edges.allSatisfy { e in sentUnacked[e] == rcvdUnacked[e] + acks[e] + msgs[e] } }
             let attached = others.filter { p in !upEdge[p].isEmpty }
-            let tree = Invariant("TreeWithRoot") {
+            Invariant("TreeWithRoot") {
                 attached.allSatisfy { p in !FormalCall(as: Bool.self, "Neutral", p) && (upEdge[p].at(1) == leader || attached.contains(upEdge[p].at(1))) }
                 // Each attached node has one parent. Every nonempty subset needs a parent outside it to reach the root.
                 Subsets(of: attached).allSatisfy { subset in subset.isEmpty || subset.contains { p in !subset.contains(upEdge[p].at(1)) } }
             }
             let rootIdle = FormalCall(as: Bool.self, "Neutral", leader)
-            let safe = Invariant("DT1Inv") { !rootIdle || others.allSatisfy { p in FormalCall(as: Bool.self, "Neutral", p) } }
+            Invariant("DT1Inv") { !rootIdle || others.allSatisfy { p in FormalCall(as: Bool.self, "Neutral", p) } }
             let done = nodes.allSatisfy { p in !active[p] } && edges.allSatisfy { e in msgs[e] == 0 }
             let DT2 = LeadsTo(done, rootIdle)
-            Validation("Counters") {
-                Bind(nodes, to: Set<Node>([.leader, .p1, .p2, .p3]))
-                Bind(leader, to: Node.leader)
-                Bind(edges, to: bounded)
-                Bind(maxCounter, to: 3)
-            }.checking(only: [typeOK, counters, tree, safe, DT2]).checkingDeadlock(false)
         }
     }
+}
+
+package enum DijkstraScholtenChecks {
+    package typealias Run = DijkstraScholtenModel.Machine.ValidationScenario
+
+    package static var counters: Run {
+        get throws {
+            try .run("Counters",
+                     configuration: .init(nodes: [.leader, .p1, .p2, .p3], leader: .leader, edges: [[.leader, .p1], [.p1, .p2], [.p2, .p1], [.p2, .p3]], maxCounter: 3),
+                     checking: [.TypeOK, .CountersConsistent, .TreeWithRoot, .DT1Inv, .DT2],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [counters] } }
 }

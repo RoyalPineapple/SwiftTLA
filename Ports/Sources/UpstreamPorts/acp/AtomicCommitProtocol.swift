@@ -154,7 +154,7 @@ package enum AtomicCommitProtocolModel {
             WeakFairness(eachOf: [sendVote, abortAfterNoVote, abortIfCoordinatorFailedBeforeRequest, applyCoordinatorDecision])
             WeakFairness(anyOf: [decideFromVotes, requestVote, recordVote, abortOnMissingVoteFromFailedParticipant, sendDecisionToParticipant])
 
-            let typeInvariant = Invariant("TypeInv") {
+            Invariant("TypeInv") {
                 participant.keys == participants.assuming(Set<Member>.self)
                 participants.allSatisfy { member in
                     SetExpr<Vote>.literal(yes, no).contains(participant[member].vote)
@@ -170,14 +170,31 @@ package enum AtomicCommitProtocolModel {
                 Bool.all.contains(coordinator.alive)
                 Bool.all.contains(coordinator.faulty)
             }
-            Validation("simpleBroadcast") {
-                Bind(participants, to: Set<Member>([.p0, .p1, .p2]))
-                Bind(stringTags, to: false)
-            }.checking(only: []).checkingDeadlock(false)
-            Validation("APACP_SB") {
-                Bind(participants, to: Set<Member>([.ap1, .ap2, .ap3]))
-                Bind(stringTags, to: true)
-            }.behavior(.initialAndNext).checking(only: [typeInvariant]).checkingDeadlock(false)
         }
     }
+}
+
+package enum AtomicCommitProtocolChecks {
+    package typealias Run = AtomicCommitProtocolModel.Machine.ValidationScenario
+
+    package static var simpleBroadcast: Run {
+        get throws {
+            try .run("simpleBroadcast",
+                     configuration: .init(participants: [.p0, .p1, .p2], stringTags: false),
+                     checking: [],
+                     deadlock: nil)
+        }
+    }
+
+    package static var aPACP_SB: Run {
+        get throws {
+            try .run("APACP_SB",
+                     configuration: .init(participants: [.ap1, .ap2, .ap3], stringTags: true),
+                     checking: [.TypeInv],
+                     deadlock: nil,
+                     behavior: .initialAndNext)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [simpleBroadcast, aPACP_SB] } }
 }

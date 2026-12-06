@@ -9,7 +9,7 @@ import Testing
 struct HourClock2CorpusStateGraphTests {
     @Test("HourClock2 modulo steps retain every initial state and replay through application dispatch")
     func replaysCompleteGraph() throws {
-        let scenario = try #require(try HourClock2Model.Machine.validationScenarios().first)
+        let scenario = try #require(HourClock2Checks.scenarios.first)
         let initial = try scenario.initialMachines()
         let graph = try scenario.explore(maximumStates: 12)
         #expect(Set(initial.map { $0.state.hr }) == Set(1...12))

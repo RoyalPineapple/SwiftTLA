@@ -46,14 +46,28 @@ package enum FindHighestModel {
                     (!Finished()) || !values.contains { value in value > highest }
                 }
             }
-            Validation("MCFindHighest") {
-                Bind(maxLength, to: 3)
-                Bind(maxNat, to: 4)
-            }
-            Validation("ShortSequences") {
-                Bind(maxLength, to: 2)
-                Bind(maxNat, to: 3)
-            }
         }
     }
+}
+
+package enum FindHighestChecks {
+    package typealias Run = FindHighestModel.Machine.ValidationScenario
+
+    package static var mcFindHighest: Run {
+        get throws {
+            try .run("MCFindHighest",
+                     configuration: .init(maxLength: 3, maxNat: 4),
+                     checking: [.TypeOK, .InductiveInvariant, .DoneIndexValue, .Correctness])
+        }
+    }
+
+    package static var shortSequences: Run {
+        get throws {
+            try .run("ShortSequences",
+                     configuration: .init(maxLength: 2, maxNat: 3),
+                     checking: [.TypeOK, .InductiveInvariant, .DoneIndexValue, .Correctness])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [mcFindHighest, shortSequences] } }
 }

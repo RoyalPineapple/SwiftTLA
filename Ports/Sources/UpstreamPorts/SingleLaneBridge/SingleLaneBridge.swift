@@ -100,7 +100,7 @@ package enum SingleLaneBridgeModel {
             WeakFairness(each: moveInside)
             WeakFairness(enterBridge)
 
-            let invariants = Invariant("Invariants") {
+            Invariant("Invariants") {
                 Cars.allSatisfy { first in
                     Cars.allSatisfy { second in
                         !(Bridge.contains(Location[first])
@@ -131,13 +131,20 @@ package enum SingleLaneBridgeModel {
                 (!Bridge.contains(Location[Car.leftOne])).leadsTo(Bridge.contains(Location[Car.leftOne])),
                 (!Bridge.contains(Location[Car.leftTwo])).leadsTo(Bridge.contains(Location[Car.leftTwo])),
             ]))
-
-            Validation("MC") {
-                Bind(CarsRight, to: Set<Car>([.rightOne, .rightTwo]))
-                Bind(CarsLeft, to: Set<Car>([.leftOne, .leftTwo]))
-                Bind(Bridge, to: Set<Int>([4, 5]))
-                Bind(Positions, to: Set<Int>([1, 2, 3, 4, 5, 6, 7, 8]))
-            }.checking(only: [invariants, CarsInBridgeExitBridge, CarsEnterBridge])
         }
     }
+}
+
+package enum SingleLaneBridgeChecks {
+    package typealias Run = SingleLaneBridgeModel.Machine.ValidationScenario
+
+    package static var mc: Run {
+        get throws {
+            try .run("MC",
+                     configuration: .init(CarsRight: [.rightOne, .rightTwo], CarsLeft: [.leftOne, .leftTwo], Bridge: [4, 5], Positions: [1, 2, 3, 4, 5, 6, 7, 8]),
+                     checking: [.Invariants, .CarsInBridgeExitBridge, .CarsEnterBridge])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [mc] } }
 }

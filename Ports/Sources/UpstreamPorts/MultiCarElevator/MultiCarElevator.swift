@@ -183,7 +183,7 @@ package enum MultiCarElevator {
             WeakFairness(each: stopElevator)
             StrongFairness(each: dispatchElevator)
 
-            let TypeInvariant = Invariant {
+            Invariant("TypeInvariant") {
                 PersonState.keys == Person && ElevatorState.keys == Elevator
                 ActiveElevatorCalls.isSubset(of: ElevatorCall)
                 Person.allSatisfy { p in Floor.contains(PersonState[p].destination)
@@ -193,7 +193,7 @@ package enum MultiCarElevator {
                     && Direction.inserting("Stationary").contains(ElevatorState[e].direction)
                     && ElevatorState[e].buttonsPressed.isSubset(of: Floor) }
             }
-            let SafetyInvariant = Invariant {
+            Invariant("SafetyInvariant") {
                 Elevator.allSatisfy { e in ElevatorState[e].buttonsPressed.allSatisfy { f in
                     Person.contains { p in PersonState[p].location == Location.second(e) && PersonState[p].destination == f } } }
                 Person.allSatisfy { p in Elevator.allSatisfy { e in PersonState[p].location != Location.second(e)
@@ -215,31 +215,52 @@ package enum MultiCarElevator {
                     else: .leadsTo(ActiveElevatorCalls.contains { c in c.floor == s.floor && c.direction == s.direction },
                         Elevator.contains { e in ElevatorState[e].floor == s.floor && ElevatorState[e].direction == s.direction }))
             }
-            Validation("ElevatorLivenessLarge") {
-                Bind(Person, to: Set<PersonID>([.p1, .p2]))
-                Bind(Elevator, to: Set<CarID>([.e1, .e2]))
-                Bind(FloorCount, to: 3)
-            }.checking(only: [TypeInvariant, SafetyInvariant, TemporalInvariant])
-            Validation("ElevatorLivenessMedium") {
-                Bind(Person, to: Set<PersonID>([.p1, .p2]))
-                Bind(Elevator, to: Set<CarID>([.e1, .e2]))
-                Bind(FloorCount, to: 2)
-            }.checking(only: [TypeInvariant, SafetyInvariant, TemporalInvariant])
-            Validation("ElevatorSafetyLarge") {
-                Bind(Person, to: Set<PersonID>([.p1, .p2, .p3]))
-                Bind(Elevator, to: Set<CarID>([.e1, .e2]))
-                Bind(FloorCount, to: 5)
-            }.checking(only: [TypeInvariant, SafetyInvariant])
-            Validation("ElevatorSafetyMedium") {
-                Bind(Person, to: Set<PersonID>([.p1, .p2, .p3]))
-                Bind(Elevator, to: Set<CarID>([.e1, .e2, .e3]))
-                Bind(FloorCount, to: 3)
-            }.checking(only: [TypeInvariant, SafetyInvariant])
-            Validation("ElevatorSafetySmall") {
-                Bind(Person, to: Set<PersonID>([.p1, .p2]))
-                Bind(Elevator, to: Set<CarID>([.e1, .e2]))
-                Bind(FloorCount, to: 2)
-            }.checking(only: [TypeInvariant, SafetyInvariant])
         }
     }
+}
+
+package enum MultiCarElevatorChecks {
+    package typealias Run = MultiCarElevator.Machine.ValidationScenario
+
+    package static var elevatorLivenessLarge: Run {
+        get throws {
+            try .run("ElevatorLivenessLarge",
+                     configuration: .init(Person: [.p1, .p2], Elevator: [.e1, .e2], FloorCount: 3),
+                     checking: [.TypeInvariant, .SafetyInvariant, .TemporalInvariant])
+        }
+    }
+
+    package static var elevatorLivenessMedium: Run {
+        get throws {
+            try .run("ElevatorLivenessMedium",
+                     configuration: .init(Person: [.p1, .p2], Elevator: [.e1, .e2], FloorCount: 2),
+                     checking: [.TypeInvariant, .SafetyInvariant, .TemporalInvariant])
+        }
+    }
+
+    package static var elevatorSafetyLarge: Run {
+        get throws {
+            try .run("ElevatorSafetyLarge",
+                     configuration: .init(Person: [.p1, .p2, .p3], Elevator: [.e1, .e2], FloorCount: 5),
+                     checking: [.TypeInvariant, .SafetyInvariant])
+        }
+    }
+
+    package static var elevatorSafetyMedium: Run {
+        get throws {
+            try .run("ElevatorSafetyMedium",
+                     configuration: .init(Person: [.p1, .p2, .p3], Elevator: [.e1, .e2, .e3], FloorCount: 3),
+                     checking: [.TypeInvariant, .SafetyInvariant])
+        }
+    }
+
+    package static var elevatorSafetySmall: Run {
+        get throws {
+            try .run("ElevatorSafetySmall",
+                     configuration: .init(Person: [.p1, .p2], Elevator: [.e1, .e2], FloorCount: 2),
+                     checking: [.TypeInvariant, .SafetyInvariant])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [elevatorLivenessLarge, elevatorLivenessMedium, elevatorSafetyLarge, elevatorSafetyMedium, elevatorSafetySmall] } }
 }

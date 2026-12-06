@@ -66,22 +66,35 @@ package enum MissionariesAndCannibalsModel {
                     bank_of_boat.set(other)
                 }
             }
-            let typeOK = Invariant("TypeOK") {
+            Invariant("TypeOK") {
                 Banks.contains(bank_of_boat)
                     && Functions(from: Banks, to: Subsets(of: People)).contains(who_is_on_bank)
             }
-            let solution = Invariant("Solution") { !who_is_on_bank[Bank.E].isEmpty }
-
-            Validation("MissionariesAndCannibals") {
-                Bind(Missionaries, to: Set<Person>([.m1, .m2, .m3]))
-                Bind(Cannibals, to: Set<Person>([.c1, .c2, .c3]))
-            }.checking(only: [typeOK, solution])
-                .expect(solution, .violated)
-            Validation("APMissionariesAndCannibals") {
-                Bind(Missionaries, to: Set<Person>([.apM1, .apM2, .apM3]))
-                Bind(Cannibals, to: Set<Person>([.apC1, .apC2, .apC3]))
-            }.checking(only: [typeOK, solution])
-                .expect(solution, .violated)
+            Invariant("Solution") { !who_is_on_bank[Bank.E].isEmpty }
         }
     }
+}
+
+package enum MissionariesAndCannibalsChecks {
+    package typealias Run = MissionariesAndCannibalsModel.Machine.ValidationScenario
+
+    package static var missionariesAndCannibals: Run {
+        get throws {
+            try .run("MissionariesAndCannibals",
+                     configuration: .init(Missionaries: [.m1, .m2, .m3], Cannibals: [.c1, .c2, .c3]),
+                     checking: [.TypeOK],
+                     expectingViolations: [.Solution])
+        }
+    }
+
+    package static var apMissionariesAndCannibals: Run {
+        get throws {
+            try .run("APMissionariesAndCannibals",
+                     configuration: .init(Missionaries: [.apM1, .apM2, .apM3], Cannibals: [.apC1, .apC2, .apC3]),
+                     checking: [.TypeOK],
+                     expectingViolations: [.Solution])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [missionariesAndCannibals, apMissionariesAndCannibals] } }
 }

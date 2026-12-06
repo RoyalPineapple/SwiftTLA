@@ -49,7 +49,7 @@ package enum FolkloreBroadcastModel {
             }
             WeakFairnessNext(preserving: crashes)
             let messages = processes.mapping { p in Pair<Int, String>.literal(p, "ECHO") }
-            let typeOK = Invariant("TypeOK") {
+            Invariant("TypeOK") {
                 sent.isSubset(of: messages)
                 pc.keys == processes && processes.allSatisfy { p in Set<String>(["V0", "V1", "AC", "CR"]).contains(pc[p]) }
                 received.keys == processes && processes.allSatisfy { p in received[p].isSubset(of: messages) }
@@ -70,16 +70,28 @@ package enum FolkloreBroadcastModel {
                 correct.allSatisfy { p in received[p].contains(message) }
             }
             LeadsTo("ReliableChan", allSent, oneDeliveredToAll)
-            Validation("Apalache") {
-                Bind(processCount, to: 4)
-                Bind(threshold, to: 1)
-                Bind(faultLimit, to: 1)
-            }.checking(only: [typeOK])
-            Validation("Upstream") {
-                Bind(processCount, to: 4)
-                Bind(threshold, to: 1)
-                Bind(faultLimit, to: 1)
-            }
         }
     }
+}
+
+package enum FolkloreBroadcastChecks {
+    package typealias Run = FolkloreBroadcastModel.Machine.ValidationScenario
+
+    package static var apalache: Run {
+        get throws {
+            try .run("Apalache",
+                     configuration: .init(processCount: 4, threshold: 1, faultLimit: 1),
+                     checking: [.TypeOK])
+        }
+    }
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(processCount: 4, threshold: 1, faultLimit: 1),
+                     checking: [.TypeOK, .UnforgLtl, .CorrLtl, .RelayLtl, .ReliableChan])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [apalache, upstream] } }
 }

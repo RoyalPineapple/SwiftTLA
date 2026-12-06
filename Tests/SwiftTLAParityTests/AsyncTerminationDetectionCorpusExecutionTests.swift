@@ -8,7 +8,7 @@ import SwiftTLA
 struct AsyncTerminationDetectionCorpusExecutionTests {
     @Test("the published four-node configuration retains all initial states and selected checks")
     func publishedConfiguration() throws {
-        let scenario = try #require(EWD998TerminationModel.Machine.validationScenarios().first)
+        let scenario = try #require(EWD998TerminationChecks.scenarios.first)
         let run = try NativeScenarioRun(scenario, maximumStates: 50_000)
         try run.validateExpectations()
         #expect(run.coverage.coversCompleteScenario)

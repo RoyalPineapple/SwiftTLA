@@ -103,11 +103,20 @@ package enum LamportDistributedMutexModel {
                 processes.allSatisfy { sender in processes.allSatisfy { receiver in network[sender][receiver].count <= 3 } }
             }
             Invariant("Mutex") { crit.count <= 1 }
-            Validation("Upstream") {
-                Bind(N, to: 3)
-                Bind(maxClock, to: 6)
-                Bind(MaxNat, to: 7)
-            }
         }
     }
+}
+
+package enum LamportDistributedMutexChecks {
+    package typealias Run = LamportDistributedMutexModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(N: 3, maxClock: 6, MaxNat: 7),
+                     checking: [.TypeOK, .BoundedNetwork, .Mutex])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

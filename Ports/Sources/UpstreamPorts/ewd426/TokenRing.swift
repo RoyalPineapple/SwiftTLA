@@ -33,20 +33,31 @@ package enum TokenRingModel {
             }
             WeakFairness(anyOf: [createToken, passToken])
 
-            let typeOK = Invariant("TypeOK") { Functions(from: nodes, to: values).contains(counters) }
+            Invariant("TypeOK") { Functions(from: nodes, to: values).contains(counters) }
             let uniqueToken = IntRange(0, through: nodeCount).contains { split in
                 (0..<split).allSatisfy { i in counters[i] == counters[0] }
                     && (split..<nodeCount).allSatisfy { i in counters[i] == (counters[0] - 1) % counterModulus }
             }
             EventuallyAlways("Stab", uniqueToken)
-            Validation("sixNodes") {
-                Bind(nodeCount, to: 6)
-                Bind(counterModulus, to: 6)
-            }.checkingDeadlock(false)
-            Validation("APTokenRing") {
-                Bind(nodeCount, to: 6)
-                Bind(counterModulus, to: 6)
-            }.checking(only: [typeOK])
         }
     }
+}
+
+package enum TokenRingChecks {
+    package typealias Run = TokenRingModel.Machine.ValidationScenario
+
+    package static var sixNodes: Run {
+        get throws {
+            try .run("sixNodes",
+                     configuration: .init(nodeCount: 6, counterModulus: 6),
+                     checking: [.TypeOK, .Stab],
+                     deadlock: nil)
+        }
+    }
+
+    package static var apTokenRing: Run {
+        get throws { try .run("APTokenRing", configuration: .init(nodeCount: 6, counterModulus: 6), checking: [.TypeOK]) }
+    }
+
+    package static var scenarios: [Run] { get throws { try [sixNodes, apTokenRing] } }
 }

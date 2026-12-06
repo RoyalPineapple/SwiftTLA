@@ -94,111 +94,132 @@ package enum OrderedGraphChecker {
                 Map(\.done,projecting:!counterexample.isEmpty); Map(\.tree,projecting:predecessors)
                 Map(\.counterexample,from:counterexample); Map(\.levels,from:levels)
             }
-            Validation("Graph1") {
-                Bind(initials,to:Set<Int>([1, 2]))
-                Bind(violations,to:Set<Int>([4]))
-                Bind(graph,to:[Set<Int>([1, 2]), Set<Int>([1, 3]), Set<Int>([4]), Set<Int>([3])])
-                Bind(witnesses,to:SetExpr<[Int]>([2, 3, 4]))
-                Bind(workers,to:1)
-            }
-            Validation("Graph1a") {
-                Bind(initials,to:Set<Int>([3]))
-                Bind(violations,to:Set<Int>([1]))
-                Bind(graph,to:[Set<Int>([1, 2]), Set<Int>([1, 3]), Set<Int>([4]), Set<Int>([3])])
-                Bind(witnesses,to:SetExpr<[Int]>())
-                Bind(workers,to:1)
-            }
-            Validation("Graph2") {
-                Bind(initials,to:Set<Int>([1, 3]))
-                Bind(violations,to:Set<Int>([2, 5]))
-                Bind(graph,to:[Set<Int>([1, 2]), Set<Int>([1]), Set<Int>([4, 5]), Set<Int>([]), Set<Int>([])])
-                Bind(witnesses,to:SetExpr<[Int]>([1, 2], [3, 5]))
-                Bind(workers,to:1)
-            }
-            Validation("Graph3") {
-                Bind(initials,to:Set<Int>([2]))
-                Bind(violations,to:Set<Int>([1]))
-                Bind(graph,to:[Set<Int>([1, 2]), Set<Int>([2, 3]), Set<Int>([3, 4]), Set<Int>([1, 4])])
-                Bind(witnesses,to:SetExpr<[Int]>([2, 3, 4, 1]))
-                Bind(workers,to:1)
-            }
-            Validation("Graph4") {
-                Bind(initials,to:Set<Int>([1, 2, 3]))
-                Bind(violations,to:Set<Int>([8]))
-                Bind(graph,to:[Set<Int>([3]), Set<Int>([4]), Set<Int>([5]), Set<Int>([6]), Set<Int>([7]), Set<Int>([7]), Set<Int>([8, 9]), Set<Int>([]), Set<Int>([4])])
-                Bind(witnesses,to:SetExpr<[Int]>([3, 5, 7, 8], [2, 4, 6, 7, 8]))
-                Bind(workers,to:1)
-            }
-            Validation("Graph5") {
-                Bind(initials,to:Set<Int>([9]))
-                Bind(violations,to:Set<Int>([8]))
-                Bind(graph,to:[Set<Int>([4, 2]), Set<Int>([3]), Set<Int>([4]), Set<Int>([5]), Set<Int>([6]), Set<Int>([7]), Set<Int>([8]), Set<Int>([9]), Set<Int>([2])])
-                Bind(witnesses,to:SetExpr<[Int]>([9, 2, 3, 4, 5, 6, 7, 8]))
-                Bind(workers,to:1)
-            }
-            Validation("Graph6") {
-                Bind(initials,to:Set<Int>([5]))
-                Bind(violations,to:Set<Int>([2]))
-                Bind(graph,to:[Set<Int>([2, 4, 5]), Set<Int>([2]), Set<Int>([1]), Set<Int>([4]), Set<Int>([3])])
-                Bind(witnesses,to:SetExpr<[Int]>([5, 3, 1, 2]))
-                Bind(workers,to:1)
-            }
-            Validation("Upstream") {
-                Bind(initials,to:Set<Int>([1]))
-                Bind(violations,to:Set<Int>([50]))
-                Bind(graph,to:[Set<Int>([8, 35]), Set<Int>([15, 46, 22, 23, 50]), Set<Int>([20, 26, 34]), Set<Int>([5, 18, 28, 37, 43]), Set<Int>([18, 28]), Set<Int>([44]), Set<Int>([14, 29]), Set<Int>([42, 45]), Set<Int>([20, 49]), Set<Int>([10, 12, 31, 47]), Set<Int>([1, 8, 29, 30, 35, 42]), Set<Int>([22, 31]), Set<Int>([10, 12, 22, 27]), Set<Int>([23, 24, 48]), Set<Int>([9, 22, 49]), Set<Int>([9, 35, 50]), Set<Int>([10]), Set<Int>([21, 25, 39]), Set<Int>([7, 29, 33, 43]), Set<Int>([16, 41]), Set<Int>([]), Set<Int>([4, 36, 39, 47]), Set<Int>([7]), Set<Int>([12, 22, 23]), Set<Int>([5, 6, 39, 44]), Set<Int>([3, 35]), Set<Int>([10, 13, 17]), Set<Int>([6, 25, 33, 32, 43]), Set<Int>([23, 30, 40, 45]), Set<Int>([23, 50]), Set<Int>([24, 38]), Set<Int>([19, 33]), Set<Int>([6, 7, 14, 38, 48]), Set<Int>([3, 9, 20]), Set<Int>([3, 20, 41]), Set<Int>([10, 38, 47]), Set<Int>([21, 43]), Set<Int>([6, 10, 36, 48]), Set<Int>([36, 38, 39]), Set<Int>([19, 43]), Set<Int>([16]), Set<Int>([29, 45]), Set<Int>([32]), Set<Int>([38, 39]), Set<Int>([40]), Set<Int>([9, 15, 16, 50]), Set<Int>([17]), Set<Int>([24, 31]), Set<Int>([13, 22, 34]), Set<Int>([35, 23, 50])])
-                Bind(witnesses,to:SetExpr<[Int]>([1, 35, 20, 16, 50], [1, 35, 41, 16, 50], [1, 8, 42, 29, 30, 50], [1, 8, 45, 40, 19, 29, 30, 50]))
-                Bind(workers,to:1)
-            }
-            Validation("Graph8") {
-                Bind(initials,to:Set<Int>([1]))
-                Bind(violations,to:Set<Int>([]))
-                Bind(graph,to:[Set<Int>([1, 2]), Set<Int>([2, 3]), Set<Int>([3, 4]), Set<Int>([4])])
-                Bind(witnesses,to:SetExpr<[Int]>([1, 2, 3, 4]))
-                Bind(workers,to:1)
-            }
-            Validation("Graph9") {
-                Bind(initials,to:Set<Int>([1]))
-                Bind(violations,to:Set<Int>([1]))
-                Bind(graph,to:[Set<Int>([1])])
-                Bind(witnesses,to:SetExpr<[Int]>([1]))
-                Bind(workers,to:1)
-            }
-            Validation("Graph10") {
-                Bind(initials,to:Set<Int>([]))
-                Bind(violations,to:Set<Int>([]))
-                Bind(graph,to:[])
-                Bind(witnesses,to:SetExpr<[Int]>())
-                Bind(workers,to:1)
-            }
-            Validation("Graph11") {
-                Bind(initials,to:Set<Int>([]))
-                Bind(violations,to:Set<Int>([]))
-                Bind(graph,to:[Set<Int>([]), Set<Int>([]), Set<Int>([]), Set<Int>([]), Set<Int>([]), Set<Int>([]), Set<Int>([]), Set<Int>([]), Set<Int>([]), Set<Int>([])])
-                Bind(witnesses,to:SetExpr<[Int]>())
-                Bind(workers,to:1)
-            }
-            Validation("Graph12") {
-                Bind(initials,to:Set<Int>([1, 2, 3]))
-                Bind(violations,to:Set<Int>([1]))
-                Bind(graph,to:[Set<Int>([]), Set<Int>([]), Set<Int>([])])
-                Bind(witnesses,to:SetExpr<[Int]>([1]))
-                Bind(workers,to:1)
-            }
-            Validation("Graph13") {
-                Bind(initials,to:Set<Int>([1]))
-                Bind(violations,to:Set<Int>([]))
-                Bind(graph,to:[Set<Int>([2]), Set<Int>([3]), Set<Int>([])])
-                Bind(witnesses,to:SetExpr<[Int]>([1, 2, 3]))
-                Bind(workers,to:1)
-            }
-            Validation("GraphDH") {
-                Bind(initials,to:Set<Int>([69]))
-                Bind(violations,to:Set<Int>([28, 29, 30, 62, 63, 64, 83, 84, 93, 94]))
-                Bind(graph,to:[Set<Int>([1, 15, 35, 49, 70, 86]), Set<Int>([2, 16, 36, 50, 70, 86]), Set<Int>([3, 17, 37, 51, 70, 86]), Set<Int>([4, 18, 38, 52, 70, 86]), Set<Int>([5, 15, 39, 49, 71, 88]), Set<Int>([6, 16, 40, 50, 71, 88]), Set<Int>([7, 17, 41, 51, 71, 88]), Set<Int>([8, 15, 42, 49, 73, 90]), Set<Int>([9, 16, 43, 50, 73, 90]), Set<Int>([10, 17, 44, 51, 73, 90]), Set<Int>([11, 15, 45, 49, 75, 92]), Set<Int>([12, 16, 46, 50, 75, 92]), Set<Int>([13, 17, 47, 51, 75, 92]), Set<Int>([14, 18, 48, 52, 75, 92]), Set<Int>([1, 15, 35, 49, 70, 86]), Set<Int>([2, 16, 36, 50, 70, 86]), Set<Int>([3, 17, 37, 51, 70, 86]), Set<Int>([4, 18, 38, 52, 70, 86]), Set<Int>([1, 19, 35, 53, 72, 87]), Set<Int>([2, 20, 36, 54, 72, 87]), Set<Int>([4, 21, 38, 55, 72, 87]), Set<Int>([1, 22, 35, 56, 74, 89]), Set<Int>([3, 23, 37, 57, 74, 89]), Set<Int>([4, 24, 38, 58, 74, 89]), Set<Int>([1, 25, 35, 59, 76, 91]), Set<Int>([3, 26, 37, 60, 76, 91]), Set<Int>([4, 27, 38, 61, 76, 91]), Set<Int>([1, 28, 35, 62, 78, 93]), Set<Int>([2, 29, 36, 63, 78, 93]), Set<Int>([4, 30, 38, 64, 78, 93]), Set<Int>([1, 31, 35, 65, 80, 95]), Set<Int>([2, 32, 36, 66, 80, 95]), Set<Int>([3, 33, 37, 67, 80, 95]), Set<Int>([4, 34, 38, 68, 80, 95]), Set<Int>([1, 31, 35, 65, 80, 95]), Set<Int>([2, 32, 36, 66, 80, 95]), Set<Int>([3, 33, 37, 67, 80, 95]), Set<Int>([4, 34, 38, 68, 80, 95]), Set<Int>([5, 31, 39, 65, 82, 97]), Set<Int>([6, 32, 40, 66, 82, 97]), Set<Int>([7, 33, 41, 67, 82, 97]), Set<Int>([8, 31, 42, 65, 84, 99]), Set<Int>([9, 32, 43, 66, 84, 99]), Set<Int>([10, 33, 44, 67, 84, 99]), Set<Int>([11, 31, 45, 65, 85, 101]), Set<Int>([12, 32, 46, 66, 85, 101]), Set<Int>([13, 33, 47, 67, 85, 101]), Set<Int>([14, 34, 48, 68, 85, 101]), Set<Int>([11, 15, 45, 49, 75, 92]), Set<Int>([12, 16, 46, 50, 75, 92]), Set<Int>([13, 17, 47, 51, 75, 92]), Set<Int>([14, 18, 48, 52, 75, 92]), Set<Int>([11, 19, 45, 53, 77, 94]), Set<Int>([12, 20, 46, 54, 77, 94]), Set<Int>([14, 21, 48, 55, 77, 94]), Set<Int>([11, 22, 45, 56, 79, 96]), Set<Int>([13, 23, 47, 57, 79, 96]), Set<Int>([14, 24, 48, 58, 79, 96]), Set<Int>([11, 25, 45, 59, 81, 98]), Set<Int>([13, 26, 47, 60, 81, 98]), Set<Int>([14, 27, 48, 61, 81, 98]), Set<Int>([11, 28, 45, 62, 83, 100]), Set<Int>([12, 29, 46, 63, 83, 100]), Set<Int>([14, 30, 48, 64, 83, 100]), Set<Int>([11, 31, 45, 65, 85, 101]), Set<Int>([12, 32, 46, 66, 85, 101]), Set<Int>([13, 33, 47, 67, 85, 101]), Set<Int>([14, 34, 48, 68, 85, 101]), Set<Int>([1, 15, 35, 49, 70, 86]), Set<Int>([1, 15, 35, 49, 70, 86]), Set<Int>([5, 15, 39, 49, 71, 88]), Set<Int>([6, 16, 40, 50, 71, 88]), Set<Int>([8, 15, 42, 49, 73, 90]), Set<Int>([10, 17, 44, 51, 73, 90]), Set<Int>([11, 15, 45, 49, 75, 92]), Set<Int>([14, 18, 48, 52, 75, 92]), Set<Int>([11, 19, 45, 53, 77, 94]), Set<Int>([14, 21, 48, 55, 77, 94]), Set<Int>([11, 22, 45, 56, 79, 96]), Set<Int>([14, 24, 48, 58, 79, 96]), Set<Int>([11, 25, 45, 59, 81, 98]), Set<Int>([13, 26, 47, 60, 81, 98]), Set<Int>([11, 28, 45, 62, 83, 100]), Set<Int>([12, 29, 46, 63, 83, 100]), Set<Int>([11, 31, 45, 65, 85, 101]), Set<Int>([1, 15, 35, 49, 70, 86]), Set<Int>([1, 19, 35, 53, 72, 87]), Set<Int>([2, 20, 36, 54, 72, 87]), Set<Int>([1, 22, 35, 56, 74, 89]), Set<Int>([3, 23, 37, 57, 74, 89]), Set<Int>([1, 25, 35, 59, 76, 91]), Set<Int>([4, 27, 38, 61, 76, 91]), Set<Int>([1, 28, 35, 62, 78, 93]), Set<Int>([4, 30, 38, 64, 78, 93]), Set<Int>([1, 31, 35, 65, 80, 95]), Set<Int>([4, 34, 38, 68, 80, 95]), Set<Int>([5, 31, 39, 65, 82, 97]), Set<Int>([7, 33, 41, 67, 82, 97]), Set<Int>([8, 31, 42, 65, 84, 99]), Set<Int>([9, 32, 43, 66, 84, 99]), Set<Int>([11, 31, 45, 65, 85, 101])])
-                Bind(witnesses,to:SetExpr<[Int]>([69, 35, 31, 80, 24, 74, 10, 73, 42, 84], [69, 35, 31, 80, 24, 74, 44, 84], [69, 35, 31, 80, 24, 74, 73, 42, 84], [69, 35, 31, 80, 58, 24, 74, 44, 84], [69, 35, 31, 80, 58, 79, 22, 74, 44, 84], [69, 35, 31, 80, 58, 79, 22, 74, 73, 42, 84], [69, 35, 31, 80, 79, 22, 74, 44, 84], [69, 35, 65, 11, 92, 61, 98, 7, 88, 54, 94], [69, 35, 80, 24, 74, 44, 84], [69, 35, 80, 24, 74, 73, 42, 84], [69, 35, 80, 58, 79, 22, 74, 44, 84], [69, 35, 80, 79, 22, 74, 44, 84], [69, 49, 11, 92, 61, 98, 7, 88, 54, 94], [69, 49, 45, 31, 80, 24, 74, 44, 84], [69, 49, 92, 38, 80, 24, 74, 44, 84], [69, 49, 92, 61, 98, 41, 7, 88, 54, 94], [69, 49, 92, 61, 98, 7, 88, 54, 94]))
-                Bind(workers,to:1)
-            }
         }
     }
+}
+
+package enum OrderedGraphCheckerChecks {
+    package typealias Run = OrderedGraphChecker.Machine.ValidationScenario
+
+    package static var graph1: Run {
+        get throws {
+            try .run("Graph1",
+                     configuration: .init(initials: [1, 2], violations: [4], graph: [[1, 2], [1, 3], [4], [3]], witnesses: Set<[Int]>([[2, 3, 4]]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var graph1a: Run {
+        get throws {
+            try .run("Graph1a",
+                     configuration: .init(initials: [3], violations: [1], graph: [[1, 2], [1, 3], [4], [3]], witnesses: Set<[Int]>([]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var graph2: Run {
+        get throws {
+            try .run("Graph2",
+                     configuration: .init(initials: [1, 3], violations: [2, 5], graph: [[1, 2], [1], [4, 5], [], []], witnesses: Set<[Int]>([[1, 2], [3, 5]]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var graph3: Run {
+        get throws {
+            try .run("Graph3",
+                     configuration: .init(initials: [2], violations: [1], graph: [[1, 2], [2, 3], [3, 4], [1, 4]], witnesses: Set<[Int]>([[2, 3, 4, 1]]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var graph4: Run {
+        get throws {
+            try .run("Graph4",
+                     configuration: .init(initials: [1, 2, 3], violations: [8], graph: [[3], [4], [5], [6], [7], [7], [8, 9], [], [4]], witnesses: Set<[Int]>([[2, 4, 6, 7, 8], [3, 5, 7, 8]]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var graph5: Run {
+        get throws {
+            try .run("Graph5",
+                     configuration: .init(initials: [9], violations: [8], graph: [[4, 2], [3], [4], [5], [6], [7], [8], [9], [2]], witnesses: Set<[Int]>([[9, 2, 3, 4, 5, 6, 7, 8]]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var graph6: Run {
+        get throws {
+            try .run("Graph6",
+                     configuration: .init(initials: [5], violations: [2], graph: [[2, 4, 5], [2], [1], [4], [3]], witnesses: Set<[Int]>([[5, 3, 1, 2]]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(initials: [1], violations: [50], graph: [[8, 35], [15, 46, 22, 23, 50], [20, 26, 34], [5, 18, 28, 37, 43], [18, 28], [44], [14, 29], [42, 45], [20, 49], [10, 12, 31, 47], [1, 8, 29, 30, 35, 42], [22, 31], [10, 12, 22, 27], [23, 24, 48], [9, 22, 49], [9, 35, 50], [10], [21, 25, 39], [7, 29, 33, 43], [16, 41], [], [4, 36, 39, 47], [7], [12, 22, 23], [5, 6, 39, 44], [3, 35], [10, 13, 17], [6, 25, 33, 32, 43], [23, 30, 40, 45], [23, 50], [24, 38], [19, 33], [6, 7, 14, 38, 48], [3, 9, 20], [3, 20, 41], [10, 38, 47], [21, 43], [6, 10, 36, 48], [36, 38, 39], [19, 43], [16], [29, 45], [32], [38, 39], [40], [9, 15, 16, 50], [17], [24, 31], [13, 22, 34], [35, 23, 50]], witnesses: Set<[Int]>([[1, 8, 42, 29, 30, 50], [1, 8, 45, 40, 19, 29, 30, 50], [1, 35, 20, 16, 50], [1, 35, 41, 16, 50]]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var graph8: Run {
+        get throws {
+            try .run("Graph8",
+                     configuration: .init(initials: [1], violations: [], graph: [[1, 2], [2, 3], [3, 4], [4]], witnesses: Set<[Int]>([[1, 2, 3, 4]]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var graph9: Run {
+        get throws {
+            try .run("Graph9",
+                     configuration: .init(initials: [1], violations: [1], graph: [[1]], witnesses: Set<[Int]>([[1]]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var graph10: Run {
+        get throws {
+            try .run("Graph10",
+                     configuration: .init(initials: [], violations: [], graph: [], witnesses: Set<[Int]>([]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var graph11: Run {
+        get throws {
+            try .run("Graph11",
+                     configuration: .init(initials: [], violations: [], graph: [[], [], [], [], [], [], [], [], [], []], witnesses: Set<[Int]>([]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var graph12: Run {
+        get throws {
+            try .run("Graph12",
+                     configuration: .init(initials: [1, 2, 3], violations: [1], graph: [[], [], []], witnesses: Set<[Int]>([[1]]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var graph13: Run {
+        get throws {
+            try .run("Graph13",
+                     configuration: .init(initials: [1], violations: [], graph: [[2], [3], []], witnesses: Set<[Int]>([[1, 2, 3]]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var graphDH: Run {
+        get throws {
+            try .run("GraphDH",
+                     configuration: .init(initials: [69], violations: [28, 29, 30, 62, 63, 64, 83, 84, 93, 94], graph: [[1, 15, 35, 49, 70, 86], [2, 16, 36, 50, 70, 86], [3, 17, 37, 51, 70, 86], [4, 18, 38, 52, 70, 86], [5, 15, 39, 49, 71, 88], [6, 16, 40, 50, 71, 88], [7, 17, 41, 51, 71, 88], [8, 15, 42, 49, 73, 90], [9, 16, 43, 50, 73, 90], [10, 17, 44, 51, 73, 90], [11, 15, 45, 49, 75, 92], [12, 16, 46, 50, 75, 92], [13, 17, 47, 51, 75, 92], [14, 18, 48, 52, 75, 92], [1, 15, 35, 49, 70, 86], [2, 16, 36, 50, 70, 86], [3, 17, 37, 51, 70, 86], [4, 18, 38, 52, 70, 86], [1, 19, 35, 53, 72, 87], [2, 20, 36, 54, 72, 87], [4, 21, 38, 55, 72, 87], [1, 22, 35, 56, 74, 89], [3, 23, 37, 57, 74, 89], [4, 24, 38, 58, 74, 89], [1, 25, 35, 59, 76, 91], [3, 26, 37, 60, 76, 91], [4, 27, 38, 61, 76, 91], [1, 28, 35, 62, 78, 93], [2, 29, 36, 63, 78, 93], [4, 30, 38, 64, 78, 93], [1, 31, 35, 65, 80, 95], [2, 32, 36, 66, 80, 95], [3, 33, 37, 67, 80, 95], [4, 34, 38, 68, 80, 95], [1, 31, 35, 65, 80, 95], [2, 32, 36, 66, 80, 95], [3, 33, 37, 67, 80, 95], [4, 34, 38, 68, 80, 95], [5, 31, 39, 65, 82, 97], [6, 32, 40, 66, 82, 97], [7, 33, 41, 67, 82, 97], [8, 31, 42, 65, 84, 99], [9, 32, 43, 66, 84, 99], [10, 33, 44, 67, 84, 99], [11, 31, 45, 65, 85, 101], [12, 32, 46, 66, 85, 101], [13, 33, 47, 67, 85, 101], [14, 34, 48, 68, 85, 101], [11, 15, 45, 49, 75, 92], [12, 16, 46, 50, 75, 92], [13, 17, 47, 51, 75, 92], [14, 18, 48, 52, 75, 92], [11, 19, 45, 53, 77, 94], [12, 20, 46, 54, 77, 94], [14, 21, 48, 55, 77, 94], [11, 22, 45, 56, 79, 96], [13, 23, 47, 57, 79, 96], [14, 24, 48, 58, 79, 96], [11, 25, 45, 59, 81, 98], [13, 26, 47, 60, 81, 98], [14, 27, 48, 61, 81, 98], [11, 28, 45, 62, 83, 100], [12, 29, 46, 63, 83, 100], [14, 30, 48, 64, 83, 100], [11, 31, 45, 65, 85, 101], [12, 32, 46, 66, 85, 101], [13, 33, 47, 67, 85, 101], [14, 34, 48, 68, 85, 101], [1, 15, 35, 49, 70, 86], [1, 15, 35, 49, 70, 86], [5, 15, 39, 49, 71, 88], [6, 16, 40, 50, 71, 88], [8, 15, 42, 49, 73, 90], [10, 17, 44, 51, 73, 90], [11, 15, 45, 49, 75, 92], [14, 18, 48, 52, 75, 92], [11, 19, 45, 53, 77, 94], [14, 21, 48, 55, 77, 94], [11, 22, 45, 56, 79, 96], [14, 24, 48, 58, 79, 96], [11, 25, 45, 59, 81, 98], [13, 26, 47, 60, 81, 98], [11, 28, 45, 62, 83, 100], [12, 29, 46, 63, 83, 100], [11, 31, 45, 65, 85, 101], [1, 15, 35, 49, 70, 86], [1, 19, 35, 53, 72, 87], [2, 20, 36, 54, 72, 87], [1, 22, 35, 56, 74, 89], [3, 23, 37, 57, 74, 89], [1, 25, 35, 59, 76, 91], [4, 27, 38, 61, 76, 91], [1, 28, 35, 62, 78, 93], [4, 30, 38, 64, 78, 93], [1, 31, 35, 65, 80, 95], [4, 34, 38, 68, 80, 95], [5, 31, 39, 65, 82, 97], [7, 33, 41, 67, 82, 97], [8, 31, 42, 65, 84, 99], [9, 32, 43, 66, 84, 99], [11, 31, 45, 65, 85, 101]], witnesses: Set<[Int]>([[69, 35, 31, 80, 24, 74, 10, 73, 42, 84], [69, 35, 31, 80, 24, 74, 44, 84], [69, 35, 31, 80, 24, 74, 73, 42, 84], [69, 35, 31, 80, 58, 24, 74, 44, 84], [69, 35, 31, 80, 58, 79, 22, 74, 44, 84], [69, 35, 31, 80, 58, 79, 22, 74, 73, 42, 84], [69, 35, 31, 80, 79, 22, 74, 44, 84], [69, 35, 65, 11, 92, 61, 98, 7, 88, 54, 94], [69, 35, 80, 24, 74, 44, 84], [69, 35, 80, 24, 74, 73, 42, 84], [69, 35, 80, 58, 79, 22, 74, 44, 84], [69, 35, 80, 79, 22, 74, 44, 84], [69, 49, 11, 92, 61, 98, 7, 88, 54, 94], [69, 49, 45, 31, 80, 24, 74, 44, 84], [69, 49, 92, 38, 80, 24, 74, 44, 84], [69, 49, 92, 61, 98, 7, 88, 54, 94], [69, 49, 92, 61, 98, 41, 7, 88, 54, 94]]), workers: 1),
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [graph1, graph1a, graph2, graph3, graph4, graph5, graph6, upstream, graph8, graph9, graph10, graph11, graph12, graph13, graphDH] } }
 }

@@ -68,19 +68,32 @@ package enum BoundedFIFOModel {
             Constraint(!constrainQueue || q.count <= qLen)
             let channelsAreValid = Message.contains(`in`.val) && (0...1).contains(`in`.rdy) && (0...1).contains(`in`.ack)
                 && Message.contains(out.val) && (0...1).contains(out.rdy) && (0...1).contains(out.ack)
-            let TypeInvariant = Invariant { channelsAreValid && Sequences(of: Message).contains(q) }
-            let ChannelTypeInvariants = Invariant { channelsAreValid && q.count <= qLen }
-            Validation("Upstream") {
-                Bind(Message, to: Set<Datum>([Datum.m1, Datum.m2, Datum.m3]))
-                Bind(qLen, to: 3)
-                Bind(constrainQueue, to: true)
-            }.checking(only: [TypeInvariant])
-            Validation("APMCInnerFIFO") {
-                Bind(Message, to: Set<Datum>([Datum.ap1, Datum.ap2, Datum.ap3]))
-                Bind(qLen, to: 3)
-                Bind(constrainQueue, to: false)
-            }.checking(only: [ChannelTypeInvariants]).checkingMode(.decisiveCounterexample)
-                .expect(ChannelTypeInvariants, .violated)
+            Invariant("TypeInvariant") { channelsAreValid && Sequences(of: Message).contains(q) }
+            Invariant("ChannelTypeInvariants") { channelsAreValid && q.count <= qLen }
         }
     }
+}
+
+package enum BoundedFIFOChecks {
+    package typealias Run = BoundedFIFOModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(Message: [.m1, .m2, .m3], constrainQueue: true, qLen: 3),
+                     checking: [.TypeInvariant])
+        }
+    }
+
+    package static var apmcInnerFIFO: Run {
+        get throws {
+            try .run("APMCInnerFIFO",
+                     configuration: .init(Message: [.ap1, .ap2, .ap3], constrainQueue: false, qLen: 3),
+                     checking: [],
+                     expectingViolations: [.ChannelTypeInvariants],
+                     checkingMode: .decisiveCounterexample)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, apmcInnerFIFO] } }
 }

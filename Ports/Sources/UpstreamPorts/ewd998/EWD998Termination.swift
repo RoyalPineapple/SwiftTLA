@@ -57,8 +57,20 @@ package enum EWD998TerminationModel {
             Temporal("Quiescence", .alwaysStep(on: terminated) { before, after in !before || after })
             LeadsTo("Live", terminated, terminationDetected)
             Constraint(nodes.allSatisfy { node in pendingMessages[node] <= 3 })
-
-            Validation("AsyncTerminationDetection") { Bind(nodeCount, to: 4) }
         }
     }
+}
+
+package enum EWD998TerminationChecks {
+    package typealias Run = EWD998TerminationModel.Machine.ValidationScenario
+
+    package static var asyncTerminationDetection: Run {
+        get throws {
+            try .run("AsyncTerminationDetection",
+                     configuration: .init(nodeCount: 4),
+                     checking: [.TypeOK, .Safe, .Quiescence, .Live])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [asyncTerminationDetection] } }
 }

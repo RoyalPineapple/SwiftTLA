@@ -138,8 +138,28 @@ package enum SailfishConsensus {
                     round[n] < r+2 || IntRange(1, through: log[n].count).contains { i in log[n][i] == FormalCall(as: Vertex.self,"LeaderVertex",r) }
                 } }
             }
-            Validation("ThreeNodes") { Bind(schedule, to: [Member.n1, Member.n2, Member.n3]) }
-            Validation("FourNodes") { Bind(schedule, to: [Member.n1, Member.n2, Member.n3, Member.n4]) }
         }
     }
+}
+
+package enum SailfishConsensusChecks {
+    package typealias Run = SailfishConsensus.Machine.ValidationScenario
+
+    package static var threeNodes: Run {
+        get throws {
+            try .run("ThreeNodes",
+                     configuration: .init(schedule: [.n1, .n2, .n3]),
+                     checking: [.TypeOK, .Agreement, .Liveness])
+        }
+    }
+
+    package static var fourNodes: Run {
+        get throws {
+            try .run("FourNodes",
+                     configuration: .init(schedule: [.n1, .n2, .n3, .n4]),
+                     checking: [.TypeOK, .Agreement, .Liveness])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [threeNodes, fourNodes] } }
 }

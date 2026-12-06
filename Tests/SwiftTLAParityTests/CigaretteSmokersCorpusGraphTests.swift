@@ -8,7 +8,7 @@ import Testing
 struct CigaretteSmokersCorpusGraphTests {
     @Test("both ingredient representations exhaust the same six-state smoking cycle")
     func checksBothConfigurations() throws {
-        let scenarios = try CigaretteSmokersModel.Machine.validationScenarios()
+        let scenarios = try CigaretteSmokersChecks.scenarios
         #expect(Set(scenarios.map(\.name)) == ["CigaretteSmokers", "APCigaretteSmokers"])
         for scenario in scenarios {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

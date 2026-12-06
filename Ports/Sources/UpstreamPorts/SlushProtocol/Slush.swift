@@ -185,28 +185,28 @@ package enum SlushModel {
                     }
                 }
             }
-            Validation("SlushSmall") {
-                Bind(Node, to: Set<ID>([.n1, .n2, .n3]))
-                Bind(SlushLoopProcess, to: Set<ID>([.l1, .l2, .l3]))
-                Bind(SlushQueryProcess, to: Set<ID>([.q1, .q2, .q3]))
-                Bind(HostMapping, to: Set<Set<ID>>([[.n1, .l1, .q1], [.n2, .l2, .q2], [.n3, .l3, .q3]]))
-                Bind(NoColor, to: Color.none)
-                Bind(NoMessage, to: MissingMessage.none)
-                Bind(SlushIterationCount, to: 1)
-                Bind(SampleSetSize, to: 2)
-                Bind(PickFlipThreshold, to: 2)
-            }
-            Validation("SlushMedium") {
-                Bind(Node, to: Set<ID>([.n1, .n2, .n3]))
-                Bind(SlushLoopProcess, to: Set<ID>([.l1, .l2, .l3]))
-                Bind(SlushQueryProcess, to: Set<ID>([.q1, .q2, .q3]))
-                Bind(HostMapping, to: Set<Set<ID>>([[.n1, .l1, .q1], [.n2, .l2, .q2], [.n3, .l3, .q3]]))
-                Bind(NoColor, to: Color.none)
-                Bind(NoMessage, to: MissingMessage.none)
-                Bind(SlushIterationCount, to: 4)
-                Bind(SampleSetSize, to: 1)
-                Bind(PickFlipThreshold, to: 1)
-            }
         }
     }
+}
+
+package enum SlushChecks {
+    package typealias Run = SlushModel.Machine.ValidationScenario
+
+    package static var slushSmall: Run {
+        get throws {
+            try .run("SlushSmall",
+                     configuration: .init(SlushIterationCount: 1, SampleSetSize: 2, PickFlipThreshold: 2, Node: [.n1, .n2, .n3], SlushLoopProcess: [.l1, .l2, .l3], SlushQueryProcess: [.q1, .q2, .q3], HostMapping: [[.n1, .l1, .q1], [.n2, .l2, .q2], [.n3, .l3, .q3]], NoColor: .none, NoMessage: .none),
+                     checking: [.TypeInvariant])
+        }
+    }
+
+    package static var slushMedium: Run {
+        get throws {
+            try .run("SlushMedium",
+                     configuration: .init(SlushIterationCount: 4, SampleSetSize: 1, PickFlipThreshold: 1, Node: [.n1, .n2, .n3], SlushLoopProcess: [.l1, .l2, .l3], SlushQueryProcess: [.q1, .q2, .q3], HostMapping: [[.n1, .l1, .q1], [.n2, .l2, .q2], [.n3, .l3, .q3]], NoColor: .none, NoMessage: .none),
+                     checking: [.TypeInvariant])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [slushSmall, slushMedium] } }
 }

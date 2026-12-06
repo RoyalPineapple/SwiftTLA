@@ -27,12 +27,30 @@ package enum TuringConsensusModel {
                 chosen.isSubset(of: Value)
                 chosen.count <= 1
             }
-            Validation("published") {
-                Bind(Value, to: Set<Choice>([.a, .b, .c]))
-            }.checkingDeadlock(false)
-            Validation("TwoChoices") {
-                Bind(Value, to: Set<Choice>([.a, .c]))
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum TuringConsensusChecks {
+    package typealias Run = TuringConsensusModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws {
+            try .run("published",
+                     configuration: .init(Value: [.a, .b, .c]),
+                     checking: [.Inv],
+                     deadlock: nil)
+        }
+    }
+
+    package static var twoChoices: Run {
+        get throws {
+            try .run("TwoChoices",
+                     configuration: .init(Value: [.a, .c]),
+                     checking: [.Inv],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [published, twoChoices] } }
 }

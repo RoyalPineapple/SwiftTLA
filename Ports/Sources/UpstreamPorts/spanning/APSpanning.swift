@@ -59,15 +59,21 @@ package enum APSpanningModel {
                 Functions(from: Proc, to: Bool.all).contains(rpt)
                 msg.isSubset(of: pairs)
             }
-            Validation("APspanning") {
-                Bind(Proc, to: Set<Node>([Node.p1, Node.p2, Node.p3]))
-                Bind(NoPrnt, to: Node.noParent)
-                Bind(root, to: Node.p1)
-                Bind(nbrs, to: Set<Pair<Node, Node>>([
-                    Pair(first: Node.p1, second: Node.p2), Pair(first: Node.p2, second: Node.p1),
-                    Pair(first: Node.p2, second: Node.p3), Pair(first: Node.p3, second: Node.p2)
-                ]))
-            }.behavior(.initialAndNext)
         }
     }
+}
+
+package enum APSpanningChecks {
+    package typealias Run = APSpanningModel.Machine.ValidationScenario
+
+    package static var aPspanning: Run {
+        get throws {
+            try .run("APspanning",
+                     configuration: .init(Proc: [.p1, .p2, .p3], NoPrnt: .noParent, root: .p1, nbrs: [Pair<Node, Node>(first: .p1, second: .p2), Pair<Node, Node>(first: .p2, second: .p1), Pair<Node, Node>(first: .p2, second: .p3), Pair<Node, Node>(first: .p3, second: .p2)]),
+                     checking: [.TypeOK],
+                     behavior: .initialAndNext)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [aPspanning] } }
 }

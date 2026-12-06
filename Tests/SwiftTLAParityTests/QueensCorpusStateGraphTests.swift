@@ -9,7 +9,7 @@ import Testing
 struct QueensCorpusStateGraphTests {
     @Test("direct Queens preserves its complete graph without PlusCal control or termination steps")
     func completeConfiguredGraph() throws {
-        let scenario = try #require(QueensModel.Machine.validationScenarios().first)
+        let scenario = try #require(QueensChecks.scenarios.first)
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1)
         #expect(initial[0].state.todo == [[]])

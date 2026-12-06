@@ -6,7 +6,7 @@ import UpstreamParity
 struct BoulangerCorpusExecutionTests {
     @Test("configured Boulanger dispatch retains all process and ambiguous successors")
     func nativeProcessControl() throws {
-        let scenario = try #require(try BoulangerModel.Machine.validationScenarios().first)
+        let scenario = try #require(try BoulangerChecks.scenarios.first)
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1)
         var machine = try #require(initial.first)

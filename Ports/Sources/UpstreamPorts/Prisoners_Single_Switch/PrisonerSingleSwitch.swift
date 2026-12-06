@@ -61,23 +61,45 @@ package enum PrisonerSingleSwitchModel {
             }
             Invariant("VictoryOK") { !announced || visitedPrisoners == prisoners }
             Eventually("Terminating", announced)
-
-            Validation("prisonerValidation", label: "Prisoner") {
-                Bind(prisoners, to: ["Alice", "Bob", "Eve"])
-                Bind(initialLightIsUnknown, to: false)
-            }
-            Validation("PrisonerLightUnknown") {
-                Bind(prisoners, to: ["Alice", "Bob", "Eve"])
-                Bind(initialLightIsUnknown, to: true)
-            }
-            Validation("PrisonerSolo") {
-                Bind(prisoners, to: ["Alice"])
-                Bind(initialLightIsUnknown, to: false)
-            }
-            Validation("PrisonerSoloLightUnknown") {
-                Bind(prisoners, to: ["Alice"])
-                Bind(initialLightIsUnknown, to: true)
-            }
         }
     }
+}
+
+package enum PrisonerSingleSwitchChecks {
+    package typealias Run = PrisonerSingleSwitchModel.Machine.ValidationScenario
+
+    package static var prisonerValidation: Run {
+        get throws {
+            try .run("prisonerValidation",
+                     label: "Prisoner",
+                     configuration: .init(prisoners: ["Alice", "Bob", "Eve"], initialLightIsUnknown: false),
+                     checking: [.TypeOK, .VictoryOK, .Terminating])
+        }
+    }
+
+    package static var prisonerLightUnknown: Run {
+        get throws {
+            try .run("PrisonerLightUnknown",
+                     configuration: .init(prisoners: ["Alice", "Bob", "Eve"], initialLightIsUnknown: true),
+                     checking: [.TypeOK, .VictoryOK, .Terminating])
+        }
+    }
+
+    package static var prisonerSolo: Run {
+        get throws {
+            try .run("PrisonerSolo",
+                     configuration: .init(prisoners: ["Alice"], initialLightIsUnknown: false),
+                     checking: [.TypeOK, .VictoryOK, .Terminating])
+        }
+    }
+
+    package static var prisonerSoloLightUnknown: Run {
+        get throws {
+            try .run("PrisonerSoloLightUnknown",
+                     configuration: .init(prisoners: ["Alice"], initialLightIsUnknown: true),
+                     checking: [.TypeOK, .VictoryOK, .Terminating])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [prisonerValidation, prisonerLightUnknown, prisonerSolo, prisonerSoloLightUnknown] } }
 }

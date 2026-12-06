@@ -21,7 +21,7 @@ struct PetersonCorpusExecutionTests {
 
     @Test("Peterson native exploration preserves the complete formal graph without deadlock")
     func nativeGraphMatchesFormalGraph() throws {
-        let scenarios = try PetersonModel.Machine.validationScenarios()
+        let scenarios = PetersonChecks.scenarios
         let published = try #require(scenarios.first { $0.name == "published" })
         let safety = try #require(scenarios.first { $0.name == "safety" })
         #expect(safety.checking.properties == [.TypeOK, .Inv])

@@ -5,7 +5,7 @@ import UpstreamParity
 struct AtomicCommitCorpusDecisionTests {
     @Test("the published failure trace needs a decision before forwarding")
     func earlyDecisionSplitsParticipants() throws {
-        let scenarios = try NonBlockingAtomicCommitModel.Machine.validationScenarios()
+        let scenarios = try NonBlockingAtomicCommitChecks.scenarios
         for name in ["twoParticipants", "earlyDecision"] {
             let scenario = try #require(scenarios.first { $0.name == name })
             var machine = try #require(scenario.initialMachines().first {

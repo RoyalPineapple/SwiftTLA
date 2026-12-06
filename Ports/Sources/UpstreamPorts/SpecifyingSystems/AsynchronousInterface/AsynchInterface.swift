@@ -48,8 +48,20 @@ package enum AsynchInterfaceModel {
             Invariant("TypeInvariant") {
                 Data.contains(val) && (0...1).contains(rdy) && (0...1).contains(ack)
             }
-            Validation("Upstream") { Bind(Data, to: Set<Datum>([Datum.d1, Datum.d2, Datum.d3])) }
-            Validation("APAsynchInterface") { Bind(Data, to: Set<Datum>([Datum.ap1, Datum.ap2])) }
         }
     }
+}
+
+package enum AsynchInterfaceChecks {
+    package typealias Run = AsynchInterfaceModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws { try .run("Upstream", configuration: .init(Data: [.d1, .d2, .d3]), checking: [.TypeInvariant]) }
+    }
+
+    package static var apAsynchInterface: Run {
+        get throws { try .run("APAsynchInterface", configuration: .init(Data: [.ap1, .ap2]), checking: [.TypeInvariant]) }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, apAsynchInterface] } }
 }

@@ -78,11 +78,20 @@ package enum BoscoModel {
             Invariant("Lemma3_1") { !decidedOne || !decidedZero }
             Invariant("Lemma4_0") { !decidedZero || !correct.contains { process in phase[process] == "U1" } }
             Invariant("Lemma4_1") { !decidedOne || !correct.contains { process in phase[process] == "U0" } }
-            Validation("FourProcesses") {
-                Bind(population, to: 4)
-                Bind(tolerance, to: 1)
-                Bind(faultyCount, to: 1)
-            }
         }
     }
+}
+
+package enum BoscoChecks {
+    package typealias Run = BoscoModel.Machine.ValidationScenario
+
+    package static var fourProcesses: Run {
+        get throws {
+            try .run("FourProcesses",
+                     configuration: .init(population: 4, tolerance: 1, faultyCount: 1),
+                     checking: [.TypeOK, .Lemma3_0, .Lemma3_1, .Lemma4_0, .Lemma4_1])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [fourProcesses] } }
 }

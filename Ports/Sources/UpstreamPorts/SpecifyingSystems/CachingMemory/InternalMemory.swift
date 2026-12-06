@@ -78,7 +78,7 @@ package enum InternalMemoryModel {
                 requestPhase[p].set("rdy")
             }
             WeakFairness(eachOf: [serviceRequest, sendReply])
-            let typeInvariant = Invariant("TypeInvariant") {
+            Invariant("TypeInvariant") {
                 memory.keys == addresses && addresses.allSatisfy { a in values.contains(memory[a]) }
                     && requestPhase.keys == processes && messageBuffer.keys == processes
                     && processes.allSatisfy { p in Set<String>(["rdy","busy","done"]).contains(requestPhase[p])
@@ -92,18 +92,29 @@ package enum InternalMemoryModel {
             ]) }
             // ISpec has no fairness clauses. LISpec adds one grouped obligation per processor.
             let ISpec = FairnessProfile(excluding: [Step.serviceRequest, Step.sendReply])
-            Validation("Upstream") {
-                Bind(processes, to: Set<Atom>([Atom.p1, Atom.p2]))
-                Bind(addresses, to: Set<Atom>([Atom.a1, Atom.a2, Atom.a3]))
-                Bind(values, to: Set<Atom>([Atom.v1, Atom.v2]))
-                Bind(noValue, to: Atom.noVal)
-            }.usingFairness(ISpec).checking(only: [typeInvariant])
-            Validation("Live") {
-                Bind(processes, to: Set<Atom>([Atom.p1, Atom.p2]))
-                Bind(addresses, to: Set<Atom>([Atom.a1, Atom.a2, Atom.a3]))
-                Bind(values, to: Set<Atom>([Atom.v1, Atom.v2]))
-                Bind(noValue, to: Atom.noVal)
-            }.checking(only: [LivenessProperty, Liveness])
         }
     }
+}
+
+package enum InternalMemoryChecks {
+    package typealias Run = InternalMemoryModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(processes: [.p1, .p2], addresses: [.a1, .a2, .a3], values: [.v1, .v2], noValue: .noVal),
+                     checking: [.TypeInvariant],
+                     fairness: .ISpec)
+        }
+    }
+
+    package static var live: Run {
+        get throws {
+            try .run("Live",
+                     configuration: .init(processes: [.p1, .p2], addresses: [.a1, .a2, .a3], values: [.v1, .v2], noValue: .noVal),
+                     checking: [.LivenessProperty, .Liveness])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, live] } }
 }

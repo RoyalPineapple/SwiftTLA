@@ -75,11 +75,20 @@ package enum PrisonersModel {
                 timesSwitched[prisoner] > 0
             }))
             Eventually("Liveness", done)
-
-            Validation("Prisoners") {
-                Bind(prisoners, to: Set<PrisonerID>([.p1, .p2, .p3, .p4]))
-                Bind(designatedCounter, to: PrisonerID.p1)
-            }
         }
     }
+}
+
+package enum PrisonersChecks {
+    package typealias Run = PrisonersModel.Machine.ValidationScenario
+
+    package static var prisoners: Run {
+        get throws {
+            try .run("Prisoners",
+                     configuration: .init(prisoners: [.p1, .p2, .p3, .p4], designatedCounter: .p1),
+                     checking: [.TypeOK, .CountInvariant, .Safety, .Liveness])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [prisoners] } }
 }

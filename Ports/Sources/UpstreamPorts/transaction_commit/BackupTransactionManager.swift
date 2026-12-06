@@ -96,19 +96,27 @@ package enum BackupTransactionManagerModel {
                     Do(Step.recordBackupAbort) { coordinatorDecision.set(Decision.abort) }
                 }
 
-                let typeOK = Invariant("TypeOK") {
+                Invariant("TypeOK") {
                     Functions(from: resourceManagers, to: SetExpr<Phase>.literal(.working, .prepared, .committed, .aborted, .failed)).contains(resourceManagerStates)
                     SetExpr<Decision>.literal(.undecided, .commit, .abort, .hidden).contains(coordinatorDecision)
                 }
-                let consistency = Invariant("Consistency") { !anyCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager] == Phase.aborted } }
+                Invariant("Consistency") { !anyCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager] == Phase.aborted } }
                 Eventually("Termination", resourceManagers.allSatisfy { manager in Finished(manager) } && Finished(0) && Finished(10))
-                Validation("threeManagers") {
-                    Bind(resourceManagers, to: Set<Manager>([.rm1, .rm2, .rm3]))
-                    Bind(resourceManagersMayFail, to: true)
-                    Bind(transactionManagerMayFail, to: true)
-                }.checking(only: [typeOK, consistency])
             }
-
         }
     }
+}
+
+package enum BackupTransactionManagerChecks {
+    package typealias Run = BackupTransactionManagerModel.Machine.ValidationScenario
+
+    package static var threeManagers: Run {
+        get throws {
+            try .run("threeManagers",
+                     configuration: .init(resourceManagers: [.rm1, .rm2, .rm3], resourceManagersMayFail: true, transactionManagerMayFail: true),
+                     checking: [.TypeOK, .Consistency])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [threeManagers] } }
 }

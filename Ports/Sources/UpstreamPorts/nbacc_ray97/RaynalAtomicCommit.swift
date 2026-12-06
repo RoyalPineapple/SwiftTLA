@@ -64,7 +64,16 @@ package enum RaynalAtomicCommitModel {
                 Functions(from: processes, to: Subsets(of: messages)).contains(rcvd)
                 Functions(from: processes, to: Bool.all).contains(fd)
             }
-            Validation("Upstream") { Bind(N, to: 2) }
         }
     }
+}
+
+package enum RaynalAtomicCommitChecks {
+    package typealias Run = RaynalAtomicCommitModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws { try .run("Upstream", configuration: .init(N: 2), checking: [.TypeOK]) }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

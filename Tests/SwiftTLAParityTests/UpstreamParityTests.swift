@@ -9,7 +9,7 @@ import Testing
 struct UpstreamParityTests {
     @Test("two-process Lock generated machine explores its complete bounded graph")
     func lockGeneratedGraph() throws {
-        let scenario = try #require(LockModel.Machine.validationScenarios().first)
+        let scenario = try #require(LockChecks.scenarios.first)
         let run = try NativeScenarioRun(scenario, maximumStates: 100)
         try run.validateExpectations()
         let graph = try #require(run.native.graph)
@@ -45,7 +45,7 @@ struct UpstreamParityTests {
             let action: ChannelModel.Machine.Action
             let target: ChannelModel.Machine.Snapshot
         }
-        for scenario in try ChannelModel.Machine.validationScenarios() {
+        for scenario in try ChannelChecks.scenarios {
             let configuration = scenario.configuration
             let exploration = try scenario.explore(maximumStates: 100)
             let count = configuration.Data.count
@@ -105,7 +105,7 @@ struct UpstreamParityTests {
             let action: AsynchInterfaceModel.Machine.Action
             let target: AsynchInterfaceModel.Machine.Snapshot
         }
-        for scenario in try AsynchInterfaceModel.Machine.validationScenarios() {
+        for scenario in try AsynchInterfaceChecks.scenarios {
             let configuration = scenario.configuration
             let exploration = try scenario.explore(maximumStates: 100)
             let count = configuration.Data.count
@@ -283,7 +283,7 @@ struct UpstreamParityTests {
 
     @Test("bounded Consensus fixture retains terminal deadlocks and temporal progress")
     func consensusGeneratedChecking() throws {
-        let scenario = try #require(ConsensusModel.Machine.validationScenarios().first)
+        let scenario = try #require(ConsensusChecks.scenarios.first)
         let published = try scenario.explore(maximumStates: 100)
         #expect(published.safetyViolations.isEmpty)
         #expect(published.temporalResults[.Success]?.status == .satisfied)
@@ -306,7 +306,7 @@ struct UpstreamParityTests {
 
     @Test("Parallel Reachable bounded source port checks its generated machine")
     func parallelReachableBoundedPort() throws {
-        let scenario = try #require(ParallelReachableModel.Machine.validationScenarios().first)
+        let scenario = try #require(ParallelReachableChecks.scenarios.first)
         let graph = try ReachabilityGraph(
             initialMachines: scenario.initialMachines(),
             maximumStates: 50_000

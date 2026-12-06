@@ -55,12 +55,31 @@ package enum ConsensusModel {
                 }
                 Eventually("Success", !chosen.isEmpty)
             }
-            Validation("published", label: "Consensus") {
-                Bind(Value, to: Set<Choice>([.one, .two, .three]))
-            }.checkingDeadlock(false)
-            Validation("TwoChoices") {
-                Bind(Value, to: Set<Choice>([.one, .three]))
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum ConsensusChecks {
+    package typealias Run = ConsensusModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws {
+            try .run("published",
+                     label: "Consensus",
+                     configuration: .init(Value: [.one, .two, .three]),
+                     checking: [.TypeOK, .Inv, .Success],
+                     deadlock: nil)
+        }
+    }
+
+    package static var twoChoices: Run {
+        get throws {
+            try .run("TwoChoices",
+                     configuration: .init(Value: [.one, .three]),
+                     checking: [.TypeOK, .Inv, .Success],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [published, twoChoices] } }
 }

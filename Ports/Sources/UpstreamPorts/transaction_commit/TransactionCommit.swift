@@ -63,12 +63,30 @@ package enum TransactionCommitModel {
             Invariant("TCConsistent") {
                 noManagerHasCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager] == Phase.aborted }
             }
-            Validation("threeManagers") {
-                Bind(resourceManagers, to: Set<Manager>([.r1, .r2, .r3]))
-            }.checkingDeadlock(false)
-            Validation("APTCommit") {
-                Bind(resourceManagers, to: Set<Manager>([.ap1, .ap2, .ap3]))
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum TransactionCommitChecks {
+    package typealias Run = TransactionCommitModel.Machine.ValidationScenario
+
+    package static var threeManagers: Run {
+        get throws {
+            try .run("threeManagers",
+                     configuration: .init(resourceManagers: [.r1, .r2, .r3]),
+                     checking: [.TCTypeOK, .TCConsistent],
+                     deadlock: nil)
+        }
+    }
+
+    package static var aptCommit: Run {
+        get throws {
+            try .run("APTCommit",
+                     configuration: .init(resourceManagers: [.ap1, .ap2, .ap3]),
+                     checking: [.TCTypeOK, .TCConsistent],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [threeManagers, aptCommit] } }
 }

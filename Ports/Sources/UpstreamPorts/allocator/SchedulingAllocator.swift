@@ -74,7 +74,7 @@ package enum SchedulingAllocatorModel {
             WeakFairness(eachOf: [allocate])
             WeakFairness(schedule)
 
-            let typeInvariant = Invariant("TypeInvariant") {
+            Invariant("TypeInvariant") {
                 positions.allSatisfy { i in clients.contains(sched[i]) }
                 unsat.keys == clients
                 alloc.keys == clients
@@ -82,12 +82,12 @@ package enum SchedulingAllocatorModel {
                     unsat[client].isSubset(of: resources) && alloc[client].isSubset(of: resources)
                 }
             }
-            let mutex = Invariant("ResourceMutex") {
+            Invariant("ResourceMutex") {
                 clients.allSatisfy { first in
                     clients.allSatisfy { second in first == second || alloc[first].intersection(alloc[second]).isEmpty }
                 }
             }
-            let allocatorInvariant = Invariant("AllocatorInvariant") {
+            Invariant("AllocatorInvariant") {
                 positions.allSatisfy { i in !unsat[sched[i]].isEmpty }
                 waiting.allSatisfy { client in !unsat[client].isEmpty }
                 positions.allSatisfy { i in
@@ -117,15 +117,30 @@ package enum SchedulingAllocatorModel {
                 Map(\.unsat, projecting: unsat)
                 Map(\.alloc, projecting: alloc)
             }
-
-            Validation("published", label: "SchedulingAllocator") {
-                Bind(clients, to: Set<Client>([.c1, .c2, .c3]))
-                Bind(resources, to: Set<Resource>([.r1, .r2]))
-            }.checking(only: [typeInvariant, mutex, allocatorInvariant, ClientsWillReturn, ClientsWillObtain, InfOftenSatisfied])
-            Validation("refinement", label: "AllocatorRefinement") {
-                Bind(clients, to: Set<Client>([.c1, .c2, .c3]))
-                Bind(resources, to: Set<Resource>([.r1, .r2]))
-            }.checking(only: [SimpleAllocator])
         }
     }
+}
+
+package enum SchedulingAllocatorChecks {
+    package typealias Run = SchedulingAllocatorModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws {
+            try .run("published",
+                     label: "SchedulingAllocator",
+                     configuration: .init(clients: [.c1, .c2, .c3], resources: [.r1, .r2]),
+                     checking: [.TypeInvariant, .ResourceMutex, .AllocatorInvariant, .ClientsWillReturn, .ClientsWillObtain, .InfOftenSatisfied])
+        }
+    }
+
+    package static var refinement: Run {
+        get throws {
+            try .run("refinement",
+                     label: "AllocatorRefinement",
+                     configuration: .init(clients: [.c1, .c2, .c3], resources: [.r1, .r2]),
+                     checking: [.SimpleAllocator])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [published, refinement] } }
 }

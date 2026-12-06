@@ -56,8 +56,20 @@ package enum ChannelModel {
                     && (0...1).contains(chan.rdy)
                     && (0...1).contains(chan.ack)
             }
-            Validation("Upstream") { Bind(Data, to: Set<Datum>([Datum.d1, Datum.d2, Datum.d3])) }
-            Validation("APChannel") { Bind(Data, to: Set<Datum>([Datum.ap1, Datum.ap2])) }
         }
     }
+}
+
+package enum ChannelChecks {
+    package typealias Run = ChannelModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws { try .run("Upstream", configuration: .init(Data: [.d1, .d2, .d3]), checking: [.TypeInvariant]) }
+    }
+
+    package static var apChannel: Run {
+        get throws { try .run("APChannel", configuration: .init(Data: [.ap1, .ap2]), checking: [.TypeInvariant]) }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, apChannel] } }
 }

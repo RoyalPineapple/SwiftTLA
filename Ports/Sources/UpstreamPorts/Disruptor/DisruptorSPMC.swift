@@ -113,13 +113,21 @@ package enum DisruptorSPMCModel {
                 .eventuallyAlways(pair.sequence > published || (consumed[pair.reader].count >= pair.sequence + 1 &&
                     consumed[pair.reader][pair.sequence + 1] == pair.sequence))
             }
-            Validation("Upstream") {
-                Bind(writers, to: Set<ThreadID>([ThreadID.w]))
-                Bind(readers, to: Set<ThreadID>([ThreadID.r1, ThreadID.r2, ThreadID.r3]))
-                Bind(bufferSize, to: 4)
-                Bind(maxPublished, to: 10)
-                Bind(emptySlot, to: Empty.null)
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum DisruptorSPMCChecks {
+    package typealias Run = DisruptorSPMCModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(writers: [.w], readers: [.r1, .r2, .r3], bufferSize: 4, maxPublished: 10, emptySlot: .null),
+                     checking: [.NoDataRaces, .TypeOk, .Liveliness],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

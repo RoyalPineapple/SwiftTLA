@@ -56,10 +56,21 @@ package enum MajorityModel {
                         value == candidate || 2 * countedVotes.count(where: { $0 == value }) <= nextVote - 1 - balance
                     }
             }
-            Validation("MCMajority") {
-                Bind(choices, to: Set<Element>([Element.A, Element.B, Element.C]))
-                Bind(bound, to: 5)
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum MajorityChecks {
+    package typealias Run = MajorityModel.Machine.ValidationScenario
+
+    package static var mcMajority: Run {
+        get throws {
+            try .run("MCMajority",
+                     configuration: .init(choices: [.A, .B, .C], bound: 5),
+                     checking: [.TypeOK, .Correct, .Inv],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [mcMajority] } }
 }

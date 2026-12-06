@@ -147,7 +147,16 @@ package enum YoYoPruningModel {
                     || upSource.isEnabled(for: n) || upOther.isEnabled(for: n) }
             Invariant("FinishIffTerminated") { !enabled == terminated }
             Eventually("Liveness", terminated)
-            Validation("Upstream") {}.checkingDeadlock(false)
         }
     }
+}
+
+package enum YoYoPruningChecks {
+    package typealias Run = YoYoPruningModel.Machine.ValidationScenario
+
+    package static let upstream = Run.run("Upstream",
+        checking: [.TypeOK, .NeighborInv, .FinishIffTerminated, .Liveness],
+        deadlock: nil)
+
+    package static let scenarios = [upstream]
 }

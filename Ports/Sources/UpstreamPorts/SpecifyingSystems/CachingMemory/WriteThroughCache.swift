@@ -152,13 +152,20 @@ package enum WriteThroughCacheModel {
                 Map(\.messageBuffer, projecting: buffer)
                 Map(\.memoryInterface, projecting: memoryInterface)
             }
-            Validation("Upstream") {
-                Bind(queueLimit, to: 1)
-                Bind(processes, to: Set<Atom>([Atom.p1, Atom.p2]))
-                Bind(addresses, to: Set<Atom>([Atom.a1]))
-                Bind(values, to: Set<Atom>([Atom.v1, Atom.v2]))
-                Bind(noValue, to: Atom.noVal)
-            }
         }
     }
+}
+
+package enum WriteThroughCacheChecks {
+    package typealias Run = WriteThroughCacheModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(queueLimit: 1, processes: [.p1, .p2], addresses: [.a1], values: [.v1, .v2], noValue: .noVal),
+                     checking: [.TypeInvariant, .Coherence, .LM_Inner_TypeInvariant, .LM_Inner_ISpec])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

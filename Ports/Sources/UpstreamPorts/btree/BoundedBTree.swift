@@ -234,9 +234,20 @@ package enum BoundedBTree {
                 leaves.allSatisfy { a in leaves.allSatisfy { b in a == b || keysOf[a].intersection(keysOf[b]).isEmpty } }
             }
             Invariant("FreeNodesRemain") { !free.isEmpty }
-            Validation("Upstream") {
-                Bind(maxKey,to:4); Bind(maxNode,to:8); Bind(capacity,to:2); Bind(values,to:Set<Atom>([.x,.y,.z]))
-            }
         }
     }
+}
+
+package enum BoundedBTreeChecks {
+    package typealias Run = BoundedBTree.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(maxKey: 4, maxNode: 8, capacity: 2, values: [.x, .y, .z]),
+                     checking: [.TypeOk, .InnersMustHaveLast, .LeavesCantHaveLast, .KeyOrderPreserved, .KeysInLeavesAreUnique, .FreeNodesRemain])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

@@ -42,10 +42,16 @@ package enum GameOfLifeModel {
             }
 
             Invariant("TypeOK") { grids.contains(grid) }
-
-            Validation("GameOfLife") {
-                Bind(gridSize, to: 4)
-            }
         }
     }
+}
+
+package enum GameOfLifeChecks {
+    package typealias Run = GameOfLifeModel.Machine.ValidationScenario
+
+    package static var gameOfLife: Run {
+        get throws { try .run("GameOfLife", configuration: .init(gridSize: 4), checking: [.TypeOK]) }
+    }
+
+    package static var scenarios: [Run] { get throws { try [gameOfLife] } }
 }

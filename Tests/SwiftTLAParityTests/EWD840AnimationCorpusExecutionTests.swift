@@ -47,7 +47,7 @@ struct EWD840AnimationCorpusExecutionTests {
 
     @Test("animated upstream configuration remains model-owned and bounded")
     func simulationConfiguration() throws {
-        let scenario = try #require(EWD840AnimationModel.Machine.validationScenarios().first)
+        let scenario = try #require(EWD840AnimationChecks.scenarios.first)
         #expect(scenario.name == "EWD840_anim")
         #expect(scenario.configuration.N == 9)
         #expect(scenario.checkingMode == .simulation(traces: 100, maximumDepth: 100))
@@ -61,7 +61,7 @@ struct EWD840AnimationCorpusExecutionTests {
 
     @Test("the published nine-node simulation finds its selected safety witness")
     func sampledExpectedFailure() throws {
-        let scenario = try #require(EWD840AnimationModel.Machine.validationScenarios().first)
+        let scenario = try #require(EWD840AnimationChecks.scenarios.first)
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let result = try NativeValidationRunner.run(scenario: scenario,

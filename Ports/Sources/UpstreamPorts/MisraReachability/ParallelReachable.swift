@@ -95,11 +95,20 @@ package enum ParallelReachableModel {
                 Map(\.vroot, projecting: frontier)
                 Map(\.pc, projecting: control)
             }
-            Validation("Upstream") {
-                Bind(nodes, to: population)
-                Bind(start, to: Node.n1)
-                Bind(workers, to: Set<Worker>([.p1, .p2]))
-            }
         }
     }
+}
+
+package enum ParallelReachableChecks {
+    package typealias Run = ParallelReachableModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(nodes: [.n1, .n2, .n3, .n4], start: .n1, workers: [.p1, .p2]),
+                     checking: [.Inv, .Refines])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

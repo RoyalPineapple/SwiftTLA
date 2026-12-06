@@ -62,11 +62,21 @@ package enum APParallelReachabilityModel {
                     }
                 }
             }
-            Validation("APParReach") {
-                Bind(nodes, to: nodeValues)
-                Bind(workers, to: workerValues)
-                Bind(root, to: "n1_OF_NODE")
-            }.behavior(.initialAndNext)
         }
     }
+}
+
+package enum APParallelReachabilityChecks {
+    package typealias Run = APParallelReachabilityModel.Machine.ValidationScenario
+
+    package static var apParReach: Run {
+        get throws {
+            try .run("APParReach",
+                     configuration: .init(nodes: ["n1_OF_NODE", "n2_OF_NODE", "n3_OF_NODE"], workers: ["p1_OF_PROC", "p2_OF_PROC"], root: "n1_OF_NODE"),
+                     checking: [.Inv],
+                     behavior: .initialAndNext)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [apParReach] } }
 }

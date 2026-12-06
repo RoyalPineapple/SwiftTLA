@@ -42,23 +42,35 @@ package enum GlowingCleanModel {
                 hybrid.set(0)
             }
 
-            let TypeOK = Invariant {
+            Invariant("TypeOK") {
                 Set<String>(["Warm", "Hot", "TooHot"]).contains(tee)
                 primer >= 0 && dna >= 0 && template >= 0 && hybrid >= 0
             }
-            let primerPositive = Invariant { primer >= 0 }
-            let preservationInvariant = Invariant { total == PRIMER + 2 * DNA }
+            Invariant("primerPositive") { primer >= 0 }
+            Invariant("preservationInvariant") { total == PRIMER + 2 * DNA }
             Temporal("preservationProperty", .alwaysStep(on: total) { before, after in before == after })
-
-            Validation("Upstream") {
-                Bind(DNA, to: 5)
-                Bind(PRIMER, to: 5)
-            }
-            Validation("APclean") {
-                Bind(DNA, to: 5)
-                Bind(PRIMER, to: 5)
-            }
-                .checking(only: [TypeOK, primerPositive, preservationInvariant])
         }
     }
+}
+
+package enum GlowingCleanChecks {
+    package typealias Run = GlowingCleanModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(DNA: 5, PRIMER: 5),
+                     checking: [.TypeOK, .primerPositive, .preservationInvariant, .preservationProperty])
+        }
+    }
+
+    package static var aPclean: Run {
+        get throws {
+            try .run("APclean",
+                     configuration: .init(DNA: 5, PRIMER: 5),
+                     checking: [.TypeOK, .primerPositive, .preservationInvariant])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, aPclean] } }
 }

@@ -103,14 +103,28 @@ package enum QuicksortModel {
                 }
                 Eventually("Termination", Finished())
             }
-            Validation("MCQuicksort") {
-                Bind(values, to: Set<Int>([1, 2, 3]))
-                Bind(maximumSequenceLength, to: 4)
-            }
-            Validation("ShortSequences") {
-                Bind(values, to: Set<Int>([0, 2]))
-                Bind(maximumSequenceLength, to: 3)
-            }
         }
     }
+}
+
+package enum QuicksortChecks {
+    package typealias Run = QuicksortModel.Machine.ValidationScenario
+
+    package static var mcQuicksort: Run {
+        get throws {
+            try .run("MCQuicksort",
+                     configuration: .init(values: [1, 2, 3], maximumSequenceLength: 4),
+                     checking: [.TypeOK, .PCorrect, .Inv, .Termination])
+        }
+    }
+
+    package static var shortSequences: Run {
+        get throws {
+            try .run("ShortSequences",
+                     configuration: .init(values: [0, 2], maximumSequenceLength: 3),
+                     checking: [.TypeOK, .PCorrect, .Inv, .Termination])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [mcQuicksort, shortSequences] } }
 }

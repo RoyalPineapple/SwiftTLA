@@ -7,7 +7,7 @@ import Testing
 struct ChangRobertsCorpusContractTests {
     @Test("Both published configurations use complete generated-machine checks")
     func publishedConfigurations() throws {
-        let scenarios = try ChangRobertsModel.Machine.validationScenarios()
+        let scenarios = try ChangRobertsChecks.scenarios
         #expect(scenarios.map(\.name) == ["MCChangRoberts", "APChangRoberts"])
 
         for scenario in scenarios {

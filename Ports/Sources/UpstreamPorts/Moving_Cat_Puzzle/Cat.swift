@@ -45,19 +45,30 @@ package enum CatModel {
             // cat_box has exactly the Move_Cat relation used by upstream fairness.
             WeakFairnessNext(on: cat_box)
 
-            let typeOK = Invariant("TypeOK") {
+            Invariant("TypeOK") {
                 Boxes.contains(cat_box)
                     && Observed_Boxes.contains(observed_box)
                     && SetExpr<Direction>.literal(.left, .right).contains(direction)
             }
             let Victory = Temporal(.eventually(observed_box == cat_box))
-
-            Validation("CatEvenBoxes") { Bind(Number_Of_Boxes, to: 6) }
-                .expect(typeOK, .satisfied).expect(Victory, .satisfied).expectDeadlock(.satisfied)
-            Validation("CatOddBoxes") { Bind(Number_Of_Boxes, to: 5) }
-                .expect(typeOK, .satisfied).expect(Victory, .satisfied).expectDeadlock(.satisfied)
-            Validation("APCat") { Bind(Number_Of_Boxes, to: 4) }
-                .checking(only: [typeOK]).expect(typeOK, .satisfied).expectDeadlock(.satisfied)
         }
     }
+}
+
+package enum CatChecks {
+    package typealias Run = CatModel.Machine.ValidationScenario
+
+    package static var catEvenBoxes: Run {
+        get throws { try .run("CatEvenBoxes", configuration: .init(Number_Of_Boxes: 6), checking: [.TypeOK, .Victory]) }
+    }
+
+    package static var catOddBoxes: Run {
+        get throws { try .run("CatOddBoxes", configuration: .init(Number_Of_Boxes: 5), checking: [.TypeOK, .Victory]) }
+    }
+
+    package static var apCat: Run {
+        get throws { try .run("APCat", configuration: .init(Number_Of_Boxes: 4), checking: [.TypeOK]) }
+    }
+
+    package static var scenarios: [Run] { get throws { try [catEvenBoxes, catOddBoxes, apCat] } }
 }

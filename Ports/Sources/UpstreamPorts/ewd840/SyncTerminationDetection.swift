@@ -40,21 +40,32 @@ package enum SyncTerminationDetectionModel {
             }
             WeakFairness(detectTermination)
 
-            let typeOK = Invariant("TypeOK") {
+            Invariant("TypeOK") {
                 Functions(from: Node, to: Bool.all).contains(active)
                     && Bool.all.contains(terminationDetected)
             }
-            let TDCorrect = Invariant { !terminationDetected || terminated }
+            Invariant("TDCorrect") { !terminationDetected || terminated }
             Temporal("Quiescence", .alwaysStep(on: terminated) { before, after in !before || after })
             LeadsTo("Liveness", terminated, terminationDetected)
 
-            Validation("SyncTerminationDetection") {
-                Bind(N, to: 7)
-            }
-
-            Validation("APSyncTerminationDetection") {
-                Bind(N, to: 7)
-            }.checking(only: [typeOK, TDCorrect])
         }
     }
+}
+
+package enum SyncTerminationDetectionChecks {
+    package typealias Run = SyncTerminationDetectionModel.Machine.ValidationScenario
+
+    package static var syncTerminationDetection: Run {
+        get throws {
+            try .run("SyncTerminationDetection",
+                     configuration: .init(N: 7),
+                     checking: [.TypeOK, .TDCorrect, .Quiescence, .Liveness])
+        }
+    }
+
+    package static var apSyncTerminationDetection: Run {
+        get throws { try .run("APSyncTerminationDetection", configuration: .init(N: 7), checking: [.TypeOK, .TDCorrect]) }
+    }
+
+    package static var scenarios: [Run] { get throws { try [syncTerminationDetection, apSyncTerminationDetection] } }
 }

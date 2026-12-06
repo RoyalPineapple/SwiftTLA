@@ -67,7 +67,7 @@ package enum ChangRobertsModel {
                     }
                 }
 
-                let TypeOK = Invariant {
+                Invariant("TypeOK") {
                     messages.keys == nodes && initiator.keys == nodes && state.keys == nodes
                     nodes.allSatisfy { node in
                         Set<ProcessState>([.candidate, .lost, .won]).contains(state[node])
@@ -76,7 +76,7 @@ package enum ChangRobertsModel {
                             }
                     }
                 }
-                let Correctness = Invariant {
+                Invariant("Correctness") {
                     nodes.allSatisfy { node in
                         state[node] != ProcessState.won || (initiator[node]
                             && nodes.allSatisfy { other in
@@ -88,16 +88,32 @@ package enum ChangRobertsModel {
                 let hasCandidate = nodes.contains { node in state[node] == ProcessState.candidate }
                 let hasWinner = nodes.contains { node in state[node] == ProcessState.won }
                 Temporal("Liveness", .conditional(hasCandidate, then: .eventually(hasWinner), else: .always(true)))
-                Validation("MCChangRoberts") {
-                    Bind(nodeCount, to: 3)
-                    Bind(nodeIDs, to: [1, 2, 3])
-                }.checkingDeadlock(false)
-                Validation("APChangRoberts") {
-                    Bind(nodeCount, to: 3)
-                    Bind(nodeIDs, to: [3, 1, 2])
-                }.behavior(.initialAndNext).checking(only: [TypeOK, Correctness]).checkingDeadlock(false)
             }
-
         }
     }
+}
+
+package enum ChangRobertsChecks {
+    package typealias Run = ChangRobertsModel.Machine.ValidationScenario
+
+    package static var mcChangRoberts: Run {
+        get throws {
+            try .run("MCChangRoberts",
+                     configuration: .init(nodeCount: 3, nodeIDs: [1, 2, 3]),
+                     checking: [.TypeOK, .Correctness, .Liveness],
+                     deadlock: nil)
+        }
+    }
+
+    package static var apChangRoberts: Run {
+        get throws {
+            try .run("APChangRoberts",
+                     configuration: .init(nodeCount: 3, nodeIDs: [3, 1, 2]),
+                     checking: [.TypeOK, .Correctness],
+                     deadlock: nil,
+                     behavior: .initialAndNext)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [mcChangRoberts, apChangRoberts] } }
 }

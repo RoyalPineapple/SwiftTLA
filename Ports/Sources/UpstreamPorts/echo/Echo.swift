@@ -130,7 +130,7 @@ package enum EchoModel {
                         }
                     }
 
-                    let TypeOK = Invariant {
+                    Invariant("TypeOK") {
                         parent == OneOf<NodeID, NoNode>.second(NoNode.value)
                             || Node.contains { node in
                                 parent == OneOf<NodeID, NoNode>.first(node)
@@ -149,7 +149,7 @@ package enum EchoModel {
                     }
 
                     let parents = parent.family(for: NodeID.self)
-                    let AncestorProperties = Invariant {
+                    Invariant("AncestorProperties") {
                         !Node.allSatisfy { node in Finished(node) }
                             || LetRec("ancestor", taking: Triple<NodeID, NodeID, Int>.self,
                                 { (ancestor: LocalRecursion<Triple<NodeID, NodeID, Int>, Bool>,
@@ -172,21 +172,22 @@ package enum EchoModel {
                                         }
                                 })
                     }
-                    Validation("MCEcho") {
-                        Bind(Node, to: Set<NodeID>([.a, .b, .c]))
-                        Bind(initiator, to: NodeID.a)
-                        Bind(R, to: Set<Pair<NodeID, NodeID>>([
-                            Pair(first: .a, second: .b), Pair(first: .b, second: .a),
-                            Pair(first: .a, second: .c), Pair(first: .c, second: .a),
-                            Pair(first: .b, second: .c), Pair(first: .c, second: .b)
-                        ]))
-                    }
-                        .expect(TypeOK, .satisfied)
-                        .expect(AncestorProperties, .satisfied)
-                        .expectDeadlock(.satisfied)
                 }
             }
-
         }
     }
+}
+
+package enum EchoChecks {
+    package typealias Run = EchoModel.Machine.ValidationScenario
+
+    package static var mcEcho: Run {
+        get throws {
+            try .run("MCEcho",
+                     configuration: .init(Node: [.a, .b, .c], initiator: .a, R: [Pair<NodeID, NodeID>(first: .a, second: .b), Pair<NodeID, NodeID>(first: .b, second: .a), Pair<NodeID, NodeID>(first: .a, second: .c), Pair<NodeID, NodeID>(first: .c, second: .a), Pair<NodeID, NodeID>(first: .b, second: .c), Pair<NodeID, NodeID>(first: .c, second: .b)]),
+                     checking: [.TypeOK, .AncestorProperties, .__pcal_assert_0, .__pcal_assert_1])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [mcEcho] } }
 }

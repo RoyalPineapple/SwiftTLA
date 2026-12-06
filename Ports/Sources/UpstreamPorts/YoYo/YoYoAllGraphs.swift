@@ -155,7 +155,21 @@ package enum YoYoAllGraphsModel {
                     || upSource.isEnabled(for: n) || upOther.isEnabled(for: n) }
             Invariant("FinishIffTerminated") { !enabled == terminated }
             Eventually("Liveness", terminated)
-            Validation("Upstream") { Bind(n, to: 5) }.checkingDeadlock(false)
         }
     }
+}
+
+package enum YoYoAllGraphsChecks {
+    package typealias Run = YoYoAllGraphsModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(n: 5),
+                     checking: [.TypeOK, .NeighborInv, .FinishIffTerminated, .Liveness],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

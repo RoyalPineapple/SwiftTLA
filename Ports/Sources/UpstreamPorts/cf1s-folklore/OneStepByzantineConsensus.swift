@@ -81,11 +81,20 @@ package enum OneStepByzantineConsensusModel {
                 then: .always(zeroOnly), else: .always(true)))
             Temporal("OneStep1_Ltl", .conditional(processes.allSatisfy { process in pc[process] == "V1" },
                 then: .eventually(oneOnly), else: .always(true)))
-            Validation("Upstream") {
-                Bind(N, to: 4)
-                Bind(T, to: 1)
-                Bind(F, to: 1)
-            }
         }
     }
+}
+
+package enum OneStepByzantineConsensusChecks {
+    package typealias Run = OneStepByzantineConsensusModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(N: 4, T: 1, F: 1),
+                     checking: [.TypeOK, .OneStep0_Ltl, .OneStep1_Ltl])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

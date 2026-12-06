@@ -70,18 +70,18 @@ package enum EWD840Model {
             let terminated = Node.allSatisfy { i in !active[i] }
             let terminationDetected = tpos == 0 && tcolor == Color.white
                 && color[0] == Color.white && !active[0]
-            let typeOK = Invariant("TypeOK") {
+            Invariant("TypeOK") {
                 Functions(from: Node, to: Bool.all).contains(active)
                     && Functions(from: Node, to: colors).contains(color)
                     && Node.contains(tpos) && colors.contains(tcolor)
             }
-            let terminationDetection = Invariant("TerminationDetection") { !terminationDetected || terminated }
+            Invariant("TerminationDetection") { !terminationDetected || terminated }
             let inductiveInvariant = Node.allSatisfy { i in tpos >= i || !active[i] }
                 || IntRange(0, through: tpos).contains { i in color[i] == Color.black }
                 || tcolor == Color.black
-            let inv = Invariant("Inv") { inductiveInvariant }
+            Invariant("Inv") { inductiveInvariant }
             // The upstream JSON trace/exit effect belongs to validation, not the state predicate.
-            let jsonInv = Invariant("JsonInv") { inductiveInvariant }
+            Invariant("JsonInv") { inductiveInvariant }
             let Liveness = Temporal(.leadsTo(terminated, terminationDetected))
 
             let TD = Instance(of: SyncTerminationDetectionModel.Machine.self) {
@@ -91,16 +91,39 @@ package enum EWD840Model {
                 Map(\.active, from: active)
                 Map(\.terminationDetected, from: terminationDetected)
             }
-
-            Validation("EWD840") { Bind(N, to: 3) }
-                .checking(only: [typeOK, terminationDetection, inv, Liveness, TDSpec])
-                .checkingDeadlock(false)
-            Validation("APEWD840") { Bind(N, to: 3) }
-                .checking(only: [typeOK, terminationDetection])
-                .checkingDeadlock(false)
-            Validation("EWD840_json") { Bind(N, to: 4) }
-                .checking(only: [jsonInv])
-                .checkingDeadlock(false)
         }
     }
+}
+
+package enum EWD840Checks {
+    package typealias Run = EWD840Model.Machine.ValidationScenario
+
+    package static var ewd840: Run {
+        get throws {
+            try .run("EWD840",
+                     configuration: .init(N: 3),
+                     checking: [.TypeOK, .TerminationDetection, .Inv, .Liveness, .TDSpec],
+                     deadlock: nil)
+        }
+    }
+
+    package static var apewd840: Run {
+        get throws {
+            try .run("APEWD840",
+                     configuration: .init(N: 3),
+                     checking: [.TypeOK, .TerminationDetection],
+                     deadlock: nil)
+        }
+    }
+
+    package static var ewd840_json: Run {
+        get throws {
+            try .run("EWD840_json",
+                     configuration: .init(N: 4),
+                     checking: [.JsonInv],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [ewd840, apewd840, ewd840_json] } }
 }

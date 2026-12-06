@@ -171,11 +171,21 @@ package enum VoucherTransferModel {
                     }
                 }
             }
-            Validation("published") {
-                Bind(vouchers, to: Set<Voucher>([.v1, .v2, .v3]))
-                Bind(sourceHolders, to: Set<Participant>([.src1, .src2, .src3]))
-                Bind(destinationHolders, to: Set<Participant>([.dst1, .dst2, .dst3]))
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum VoucherTransferChecks {
+    package typealias Run = VoucherTransferModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws {
+            try .run("published",
+                     configuration: .init(vouchers: [.v1, .v2, .v3], sourceHolders: [.src1, .src2, .src3], destinationHolders: [.dst1, .dst2, .dst3]),
+                     checking: [.VTPTypeOK, .VTPConsistent],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [published] } }
 }

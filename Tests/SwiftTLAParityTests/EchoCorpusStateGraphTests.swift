@@ -8,7 +8,7 @@ import Testing
 struct EchoCorpusStateGraphTests {
     @Test("Echo exports the connected-relation assumption with its generated machine")
     func connectedRelationExport() throws {
-        let scenario = try #require(EchoModel.Machine.validationScenarios().first)
+        let scenario = try #require(EchoChecks.scenarios.first)
         let exported = try compiledFixture(EchoModel.self, in: "../../Ports/Sources/UpstreamPorts/echo/Echo.swift").render(configuration: scenario.configuration).plusCalBundle()
         let assumptions = try #require(exported.root.tla.components(separatedBy: "(*--algorithm").first)
         #expect(assumptions.contains("RECURSIVE"))
@@ -21,7 +21,7 @@ struct EchoCorpusStateGraphTests {
 
     @Test("MCEcho binds its initiator and checks every generated claim over a complete graph")
     func configuredChecking() throws {
-        let scenario = try #require(EchoModel.Machine.validationScenarios().first)
+        let scenario = try #require(EchoChecks.scenarios.first)
         #expect(scenario.name == "MCEcho")
         #expect(scenario.configuration.Node == [.a, .b, .c])
         #expect(scenario.configuration.initiator == .a)
@@ -59,7 +59,7 @@ struct EchoCorpusStateGraphTests {
 
     @Test("Echo initial state preserves the upstream parent sentinel and neighbor domains")
     func initialStateMatchesUpstreamShape() throws {
-        let scenario = try #require(EchoModel.Machine.validationScenarios().first)
+        let scenario = try #require(EchoChecks.scenarios.first)
         let machine = try #require(EchoModel.Machine.initialMachines(configuration: scenario.configuration).first)
         let state = try machine.formalProjection(of: machine.snapshot)
         let parent = try #require(TLAStateProjection.Token(validating: "parent"))
@@ -102,7 +102,7 @@ struct EchoCorpusStateGraphTests {
 
     @Test("Echo rejects self-loop, asymmetric, and disconnected relations")
     func rejectsInvalidRelations() throws {
-        let scenario = try #require(EchoModel.Machine.validationScenarios().first)
+        let scenario = try #require(EchoChecks.scenarios.first)
         let complete = scenario.configuration.R
         let selfLoop = complete.union([Pair<EchoModel.NodeID, EchoModel.NodeID>(first: .a, second: .a)])
         let asymmetric = complete.subtracting([Pair<EchoModel.NodeID, EchoModel.NodeID>(first: .b, second: .a)])

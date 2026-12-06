@@ -22,7 +22,15 @@ package enum PublishedHourClock2Model {
             let HC2 = Refinement(instance: moduloClock, behavior: .initialAndNext) {
                 Map(\.hr, from: state.hr)
             }
-            Validation("Upstream") {}.checking(only: [HC2])
         }
     }
+}
+
+package enum PublishedHourClock2Checks {
+    package typealias Run = PublishedHourClock2Model.Machine.ValidationScenario
+
+    package static let upstream = Run.run("Upstream",
+        checking: [.HC2])
+
+    package static let scenarios = [upstream]
 }

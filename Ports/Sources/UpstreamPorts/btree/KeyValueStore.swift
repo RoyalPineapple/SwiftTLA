@@ -116,12 +116,20 @@ package enum KeyValueStoreModel {
                 Vals.contains(ret) || ret == Atom.ok || ret == Atom.error || ret == MISSING || ret == NIL
                 state == Phase.ready || state == Phase.working
             }
-            Validation("published") {
-                Bind(Keys, to: Set<Atom>([.a, .b, .c]))
-                Bind(Vals, to: Set<Atom>([.x, .y, .z]))
-                Bind(NIL, to: Atom.nilValue)
-                Bind(MISSING, to: Atom.missing)
-            }
         }
     }
+}
+
+package enum KeyValueStoreChecks {
+    package typealias Run = KeyValueStoreModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws {
+            try .run("published",
+                     configuration: .init(Keys: [.a, .b, .c], Vals: [.x, .y, .z], NIL: .nilValue, MISSING: .missing),
+                     checking: [.TypeOK])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [published] } }
 }

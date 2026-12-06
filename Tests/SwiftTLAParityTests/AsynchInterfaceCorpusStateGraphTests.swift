@@ -29,7 +29,7 @@ struct AsynchInterfaceCorpusStateGraphTests {
 
     @Test("AsynchInterface preserves complete configured graphs, invariants, deadlocks, and formal tags")
     func preservesConfiguredGraphs() throws {
-        let scenarios = try AsynchInterfaceModel.Machine.validationScenarios()
+        let scenarios = try AsynchInterfaceChecks.scenarios
         #expect(scenarios.map(\.name) == ["Upstream", "APAsynchInterface"])
         for scenario in scenarios {
             let count = scenario.configuration.Data.count

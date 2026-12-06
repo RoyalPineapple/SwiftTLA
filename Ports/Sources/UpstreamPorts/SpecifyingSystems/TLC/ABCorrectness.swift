@@ -48,7 +48,16 @@ package enum ABCorrectnessModel {
                 (0...1).contains(senderBit) && (0...1).contains(acknowledgedBit) && (0...1).contains(receiverBit)
                     && dataValues.contains(sent) && dataValues.contains(receivedValue)
             }
-            Validation("Upstream") { Bind(dataValues, to: Set<Datum>([Datum.d1, Datum.d2])) }
         }
     }
+}
+
+package enum ABCorrectnessChecks {
+    package typealias Run = ABCorrectnessModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws { try .run("Upstream", configuration: .init(dataValues: [.d1, .d2]), checking: [.TypeInv]) }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

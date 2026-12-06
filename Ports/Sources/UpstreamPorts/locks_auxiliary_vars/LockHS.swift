@@ -101,7 +101,16 @@ package enum LockHSModel {
                 Map(\.turn, projecting: h_turn)
                 Map(\.pc, projecting: translatedPC)
             }
-            Validation("published", label: "LockHS") {}
         }
     }
+}
+
+package enum LockHSChecks {
+    package typealias Run = LockHSModel.Machine.ValidationScenario
+
+    package static let published = Run.run("published",
+        label: "LockHS",
+        checking: [.LockInv, .TypeOKHS, .InvHS, .Spec, .PSpec])
+
+    package static let scenarios = [published]
 }

@@ -56,18 +56,30 @@ package enum PublishedSpanTreeModel {
             }
             Always("Safety", relax.enabled || postCondition)
             Eventually("Liveness", !relax.enabled)
-            Validation("Upstream") {
-                Bind(nodes, to: Set<Node>([Node.n1, Node.n2, Node.n3, Node.n4, Node.n5]))
-                Bind(root, to: Node.n1)
-                Bind(maxCardinality, to: 6)
-                Bind(edges, to: Set<Set<Node>>([[Node.n1, Node.n2], [Node.n1, Node.n3], [Node.n2, Node.n3], [Node.n2, Node.n4], [Node.n3, Node.n4], [Node.n3, Node.n5], [Node.n4, Node.n5]]))
-            }.checkingDeadlock(false)
-            Validation("ThreeNodes") {
-                Bind(nodes, to: Set<Node>([Node.n1, Node.n2, Node.n3]))
-                Bind(root, to: Node.n1)
-                Bind(maxCardinality, to: 3)
-                Bind(edges, to: Set<Set<Node>>([[Node.n1, Node.n2], [Node.n2, Node.n3]]))
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum PublishedSpanTreeChecks {
+    package typealias Run = PublishedSpanTreeModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(nodes: [.n1, .n2, .n3, .n4, .n5], root: .n1, maxCardinality: 6, edges: [[.n1, .n2], [.n1, .n3], [.n2, .n3], [.n2, .n4], [.n3, .n4], [.n3, .n5], [.n4, .n5]]),
+                     checking: [.TypeOK, .Safety, .Liveness],
+                     deadlock: nil)
+        }
+    }
+
+    package static var threeNodes: Run {
+        get throws {
+            try .run("ThreeNodes",
+                     configuration: .init(nodes: [.n1, .n2, .n3], root: .n1, maxCardinality: 3, edges: [[.n1, .n2], [.n2, .n3]]),
+                     checking: [.TypeOK, .Safety, .Liveness],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, threeNodes] } }
 }

@@ -92,14 +92,28 @@ package enum LeastCircularSubstringModel {
                     }
                 }
             }
-            Validation("Small") {
-                Bind(CharSetSize, to: 2)
-                Bind(MaxStringLength, to: 6)
-            }
-            Validation("Medium") {
-                Bind(CharSetSize, to: 3)
-                Bind(MaxStringLength, to: 8)
-            }
         }
     }
+}
+
+package enum LeastCircularSubstringChecks {
+    package typealias Run = LeastCircularSubstringModel.Machine.ValidationScenario
+
+    package static var small: Run {
+        get throws {
+            try .run("Small",
+                     configuration: .init(CharSetSize: 2, MaxStringLength: 6),
+                     checking: [.TypeInvariant, .Correctness])
+        }
+    }
+
+    package static var medium: Run {
+        get throws {
+            try .run("Medium",
+                     configuration: .init(CharSetSize: 3, MaxStringLength: 8),
+                     checking: [.TypeInvariant, .Correctness])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [small, medium] } }
 }

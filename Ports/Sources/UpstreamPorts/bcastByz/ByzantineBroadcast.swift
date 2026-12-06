@@ -61,12 +61,12 @@ package enum ByzantineBroadcastModel {
             }
             WeakFairnessNext(preserving: receivedFromFaulty)
             let messages = processes.mapping { p in Pair<Int, String>.literal(p, "ECHO") }
-            let TypeOK = Invariant {
+            Invariant("TypeOK") {
                 pc.keys == processes && processes.allSatisfy { p in Set<String>(["V0", "V1", "SE", "AC"]).contains(pc[p]) }
                 Corr.isSubset(of: processes) && Faulty.isSubset(of: processes) && sent.isSubset(of: messages)
                 rcvd.keys == processes && processes.allSatisfy { p in rcvd[p].isSubset(of: sent.union(byzantineMessages)) }
             }
-            let FCConstraints = Invariant {
+            Invariant("FCConstraints") {
                 Corr.isSubset(of: processes) && Faulty.isSubset(of: processes)
                 Corr.union(Faulty) == processes && Faulty == processes.subtracting(Corr)
                 Corr.count >= N - T && Faulty.count <= T
@@ -77,19 +77,30 @@ package enum ByzantineBroadcastModel {
             let CorrLtl = Temporal(.conditional(Corr.allSatisfy { p in pc[p] == "V1" }, then: .eventually(allAccept), else: .always(true)))
             let RelayLtl = Temporal(.leadsTo(someAccept, allAccept))
             let UnforgLtl = Temporal(.conditional(Corr.allSatisfy { p in pc[p] == "V0" }, then: .always(!someAccept), else: .always(true)))
-            let Unforg = Invariant { !someAccept }
-            Validation("Broadcast") {
-                Bind(N, to: 4)
-                Bind(T, to: 1)
-                Bind(F, to: 1)
-                Bind(noBroadcast, to: false)
-            }.checking(only: [TypeOK, FCConstraints, CorrLtl, RelayLtl, UnforgLtl])
-            Validation("NoBroadcast") {
-                Bind(N, to: 10)
-                Bind(T, to: 3)
-                Bind(F, to: 2)
-                Bind(noBroadcast, to: true)
-            }.behavior(.initialAndNext).checking(only: [TypeOK, FCConstraints, Unforg, CorrLtl, RelayLtl])
+            Invariant("Unforg") { !someAccept }
         }
     }
+}
+
+package enum ByzantineBroadcastChecks {
+    package typealias Run = ByzantineBroadcastModel.Machine.ValidationScenario
+
+    package static var broadcast: Run {
+        get throws {
+            try .run("Broadcast",
+                     configuration: .init(N: 4, T: 1, F: 1, noBroadcast: false),
+                     checking: [.TypeOK, .FCConstraints, .CorrLtl, .RelayLtl, .UnforgLtl])
+        }
+    }
+
+    package static var noBroadcast: Run {
+        get throws {
+            try .run("NoBroadcast",
+                     configuration: .init(N: 10, T: 3, F: 2, noBroadcast: true),
+                     checking: [.TypeOK, .FCConstraints, .Unforg, .CorrLtl, .RelayLtl],
+                     behavior: .initialAndNext)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [broadcast, noBroadcast] } }
 }

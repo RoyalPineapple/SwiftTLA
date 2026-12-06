@@ -82,11 +82,20 @@ package enum AlternatingBitModel {
             Temporal("SentLeadsToRcvd", forEach: dataValues) { d in
                 .leadsTo(sent == d && senderBit != acknowledgedBit, receivedValue == d)
             }
-            Validation("Upstream") {
-                Bind(dataValues, to: Set<Datum>([Datum.d1, Datum.d2]))
-                Bind(messageQueueLimit, to: 2)
-                Bind(acknowledgementQueueLimit, to: 2)
-            }
         }
     }
+}
+
+package enum AlternatingBitChecks {
+    package typealias Run = AlternatingBitModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(dataValues: [.d1, .d2], messageQueueLimit: 2, acknowledgementQueueLimit: 2),
+                     checking: [.ABTypeInv, .SentLeadsToRcvd, .ABCSpec])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

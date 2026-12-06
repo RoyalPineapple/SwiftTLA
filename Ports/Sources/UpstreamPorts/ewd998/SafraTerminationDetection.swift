@@ -92,9 +92,21 @@ package enum SafraTerminationDetectionModel {
                     || remainingNodes.contains { node in color[node] == "black" }
                     || token.color == "black"
             }
-
-            Validation("Small") { Bind(N, to: 3) }
-                .checkingDeadlock(false)
         }
     }
+}
+
+package enum SafraTerminationDetectionChecks {
+    package typealias Run = SafraTerminationDetectionModel.Machine.ValidationScenario
+
+    package static var small: Run {
+        get throws {
+            try .run("Small",
+                     configuration: .init(N: 3),
+                     checking: [.TypeOK, .TerminationDetection, .Inv],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [small] } }
 }

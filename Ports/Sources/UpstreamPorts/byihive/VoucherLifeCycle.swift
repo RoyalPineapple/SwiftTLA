@@ -56,9 +56,21 @@ package enum VoucherLifeCycleModel {
                         || (lifecyclePhase[v] == Phase.working && voucherStatus[v] == Status.valid)
                 }
             }
-            Validation("published") {
-                Bind(vouchers, to: Set<Voucher>([.v1, .v2, .v3]))
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum VoucherLifeCycleChecks {
+    package typealias Run = VoucherLifeCycleModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws {
+            try .run("published",
+                     configuration: .init(vouchers: [.v1, .v2, .v3]),
+                     checking: [.VTypeOK, .VConsistent],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [published] } }
 }

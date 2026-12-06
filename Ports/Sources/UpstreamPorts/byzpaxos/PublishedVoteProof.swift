@@ -170,12 +170,21 @@ package enum PublishedVoteProofModel {
             Refinement("Refines", instance: C, behavior: .initialAndNext) {
                 Map(\.chosen, projecting: FormalCall(as: Set<Proposal>.self, "chosen"))
             }
-            Validation("published") {
-                Bind(Value, to: Set<Proposal>([.one, .two]))
-                Bind(Acceptor, to: Set<Voter>([.a1, .a2, .a3]))
-                Bind(Ballot, to: Set<Int>([0, 1, 2]))
-                Bind(Quorum, to: Set<Set<Voter>>([Set([.a1, .a2]), Set([.a1, .a3]), Set([.a2, .a3]), Set([.a1, .a2, .a3])]))
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum PublishedVoteProofChecks {
+    package typealias Run = PublishedVoteProofModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws {
+            try .run("published",
+                     configuration: .init(Value: [.one, .two], Acceptor: [.a1, .a2, .a3], Ballot: [0, 1, 2], Quorum: [[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]]),
+                     checking: [.TypeOK, .VInv1, .VInv2, .VInv3, .VInv4, .Refines],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [published] } }
 }

@@ -39,23 +39,38 @@ package enum TowerOfHanoiModel {
                     })
                 }
             }
-            let conservesDisks = Invariant("Inv") {
+            Invariant("Inv") {
                 Fold(state.towers, startingWith: 0) { tower, total in tower + total } == allDisksMask
             }
-            let validTowers = Invariant("TypeOK") {
+            Invariant("TypeOK") {
                 state.towers.allSatisfy { tower in tower >= 0 && tower <= allDisksMask }
             }
             // A counterexample to NotSolved is a solution: read its Next steps to see how the disks reached the last peg.
-            let notSolved = Invariant("NotSolved") { state.towers.at(pegCount) != allDisksMask }
-
-            Validation("FiveDisks") {
-                Bind(diskCount, to: 5)
-                Bind(pegCount, to: 3)
-            }.checking(only: [notSolved]).expect(notSolved, .violated)
-            Validation("FourPegs") {
-                Bind(diskCount, to: 3)
-                Bind(pegCount, to: 4)
-            }.checking(only: [conservesDisks, validTowers, notSolved]).expect(notSolved, .violated)
+            Invariant("NotSolved") { state.towers.at(pegCount) != allDisksMask }
         }
     }
+}
+
+package enum TowerOfHanoiChecks {
+    package typealias Run = TowerOfHanoiModel.Machine.ValidationScenario
+
+    package static var fiveDisks: Run {
+        get throws {
+            try .run("FiveDisks",
+                     configuration: .init(diskCount: 5, pegCount: 3),
+                     checking: [],
+                     expectingViolations: [.NotSolved])
+        }
+    }
+
+    package static var fourPegs: Run {
+        get throws {
+            try .run("FourPegs",
+                     configuration: .init(diskCount: 3, pegCount: 4),
+                     checking: [.Inv, .TypeOK],
+                     expectingViolations: [.NotSolved])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [fiveDisks, fourPegs] } }
 }

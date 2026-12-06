@@ -55,7 +55,7 @@ package enum SpanningModel {
             }
             WeakFairnessNext()
 
-            let typeOK = Invariant("TypeOK") {
+            Invariant("TypeOK") {
                 Proc.allSatisfy { node in
                     prnt[node] == missing || Proc.contains { parent in
                         prnt[node] == Parent.first(parent) && nbrs.contains(Pair<Int, Int>.literal(node, parent))
@@ -70,12 +70,21 @@ package enum SpanningModel {
                         || Proc.allSatisfy { destination in !msg.contains(Pair<Int, Int>.literal(node, destination)) }
                 }
             }
-            Validation("broadcast") {
-                Bind(Proc, to: Set<Int>([1, 2, 3]))
-                Bind(NoPrnt, to: MissingParent.none)
-                Bind(root, to: 1)
-                Bind(nbrs, to: Set<Pair<Int, Int>>([Pair(first: 1, second: 2), Pair(first: 1, second: 3)]))
-            }.expect(typeOK, .violated)
         }
     }
+}
+
+package enum SpanningChecks {
+    package typealias Run = SpanningModel.Machine.ValidationScenario
+
+    package static var broadcast: Run {
+        get throws {
+            try .run("broadcast",
+                     configuration: .init(Proc: [1, 2, 3], NoPrnt: .none, root: 1, nbrs: Set<Pair<Int, Int>>([Pair<Int, Int>(first: 1, second: 2), Pair<Int, Int>(first: 1, second: 3)])),
+                     checking: [.SntMsg],
+                     expectingViolations: [.TypeOK])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [broadcast] } }
 }

@@ -173,11 +173,21 @@ package enum VoucherRedeemModel {
                     }
                 }
             }
-            Validation("published") {
-                Bind(vouchers, to: Set<Voucher>([.v1, .v2, .v3]))
-                Bind(holders, to: Set<Participant>([.holder1, .holder2, .holder3]))
-                Bind(collectors, to: Set<Participant>([.collector1, .collector2, .collector3]))
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum VoucherRedeemChecks {
+    package typealias Run = VoucherRedeemModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws {
+            try .run("published",
+                     configuration: .init(vouchers: [.v1, .v2, .v3], holders: [.holder1, .holder2, .holder3], collectors: [.collector1, .collector2, .collector3]),
+                     checking: [.VTPTypeOK, .VTPConsistent],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [published] } }
 }

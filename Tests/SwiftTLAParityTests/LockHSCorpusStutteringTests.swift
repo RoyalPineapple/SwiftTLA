@@ -8,7 +8,7 @@ import UpstreamParity
 struct LockHSCorpusStutteringTests {
     @Test("both published refinements observe the complete target state, including the program counters")
     func publishedRefinements() throws {
-        let scenario = try #require(try LockHSModel.Machine.validationScenarios().first)
+        let scenario = try #require(LockHSChecks.scenarios.first)
         let graph = try scenario.explore(maximumStates: 100)
         #expect(graph.refinementFailures.isEmpty)
         let rendered = try renderCorpusValidation(scenario)

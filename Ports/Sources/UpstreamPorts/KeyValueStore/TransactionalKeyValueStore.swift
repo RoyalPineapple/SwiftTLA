@@ -105,8 +105,15 @@ package enum TransactionalKeyValueStoreModel {
                         && written[transaction].isEmpty && missed[transaction].isEmpty
                 }
             }
-
-            Validation("Small") {}
         }
     }
+}
+
+package enum TransactionalKeyValueStoreChecks {
+    package typealias Run = TransactionalKeyValueStoreModel.Machine.ValidationScenario
+
+    package static let small = Run.run("Small",
+        checking: [.TypeInvariant, .TxLifecycle])
+
+    package static let scenarios = [small]
 }

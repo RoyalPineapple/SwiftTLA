@@ -9,7 +9,7 @@ import Testing
 struct NQueensCorpusStateGraphTests {
     @Test("The retained TLC NoSolutions counterexample belongs to the complete native graph")
     func decodesTLCCollectionCounterexample() throws {
-        let scenario = try #require(NQueensModel.Machine.validationScenarios().first)
+        let scenario = try #require(NQueensChecks.scenarios.first)
         let native = try scenario.explore(maximumStates: 5_000)
         let graph = try CanonicalGraph(native)
         let fixture = URL(fileURLWithPath: #filePath)
@@ -26,7 +26,7 @@ struct NQueensCorpusStateGraphTests {
 
     @Test("FourQueens preserves its complete graph, generated transitions, and selected properties")
     func completeConfiguredGraph() throws {
-        let scenario = try #require(NQueensModel.Machine.validationScenarios().first)
+        let scenario = try #require(NQueensChecks.scenarios.first)
         let machine = try NQueensModel.Machine.makeMachine(configuration: scenario.configuration)
         let native = try scenario.explore(maximumStates: 5_000)
         #expect(!native.safetyViolations.isEmpty)
@@ -90,7 +90,7 @@ struct NQueensCorpusStateGraphTests {
 
     @Test("FourQueens stops at NoSolutions without claiming its unevaluated properties passed")
     func noSolutionsProducesCounterexample() throws {
-        let scenario = try #require(NQueensModel.Machine.validationScenarios().first)
+        let scenario = try #require(NQueensChecks.scenarios.first)
         let run = try NativeScenarioRun(scenario, maximumStates: 5_000)
         let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 5_000), rendered: renderCorpusValidation(scenario))
         try run.validateExpectations()

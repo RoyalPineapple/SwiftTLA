@@ -89,13 +89,24 @@ package enum EWD840AnimationModel {
 
             let terminationDetected = tpos == 0 && tcolor == Color.white
                 && color[0] == Color.white && !active[0]
-            let animInv = Invariant("AnimInv") { !terminationDetected || scope.checkingLevel < 20 }
-
-            Validation("EWD840_anim") { Bind(N, to: 9) }
-                .checking(only: [animInv])
-                .checkingDeadlock(false)
-                .simulating(traces: 100)
-                .expect(animInv, .violated)
+            Invariant("AnimInv") { !terminationDetected || scope.checkingLevel < 20 }
         }
     }
+}
+
+package enum EWD840AnimationChecks {
+    package typealias Run = EWD840AnimationModel.Machine.ValidationScenario
+
+    package static var ewd840_anim: Run {
+        get throws {
+            try .run("EWD840_anim",
+                     configuration: .init(N: 9),
+                     checking: [],
+                     expectingViolations: [.AnimInv],
+                     deadlock: nil,
+                     checkingMode: .simulation(traces: 100, maximumDepth: 100))
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [ewd840_anim] } }
 }

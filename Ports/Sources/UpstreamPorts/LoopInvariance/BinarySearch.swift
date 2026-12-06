@@ -80,14 +80,28 @@ package enum BinarySearchModel {
                 }
                 Eventually("Termination", Finished())
             }
-            Validation("MCBinarySearch") {
-                Bind(values, to: Set<Int>([1, 2, 3, 4, 5]))
-                Bind(maximumSequenceLength, to: 8)
-            }
-            Validation("ShortSequences") {
-                Bind(values, to: Set<Int>([0, 2, 5]))
-                Bind(maximumSequenceLength, to: 3)
-            }
         }
     }
+}
+
+package enum BinarySearchChecks {
+    package typealias Run = BinarySearchModel.Machine.ValidationScenario
+
+    package static var mcBinarySearch: Run {
+        get throws {
+            try .run("MCBinarySearch",
+                     configuration: .init(values: [1, 2, 3, 4, 5], maximumSequenceLength: 8),
+                     checking: [.TypeOK, .Inv, .resultCorrect, .Termination])
+        }
+    }
+
+    package static var shortSequences: Run {
+        get throws {
+            try .run("ShortSequences",
+                     configuration: .init(values: [0, 2, 5], maximumSequenceLength: 3),
+                     checking: [.TypeOK, .Inv, .resultCorrect, .Termination])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [mcBinarySearch, shortSequences] } }
 }

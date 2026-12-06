@@ -270,14 +270,20 @@ package enum InnerSerialModel {
                     else: .leadsTo(operationIDs.contains(OperationID.expression(proc: s.proc, idx: s.idx)),
                         completedIDs.contains(OperationID.expression(proc: s.proc, idx: s.idx))))
             }
-            Validation("Upstream") {
-                Bind(processes, to: Set<Atom>([Atom.p1, Atom.p2]))
-                Bind(registers, to: Set<Atom>([Atom.r1]))
-                Bind(addresses, to: Set<Atom>([Atom.a1]))
-                Bind(values, to: Set<Atom>([Atom.v1, Atom.v2]))
-                Bind(initialWrite, to: Atom.initWr)
-                Bind(maxQueueLength, to: 1)
-            }
         }
     }
+}
+
+package enum InnerSerialChecks {
+    package typealias Run = InnerSerialModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(processes: [.p1, .p2], registers: [.r1], addresses: [.a1], values: [.v1, .v2], initialWrite: .initWr, maxQueueLength: 1),
+                     checking: [.DataInvariant, .AlwaysResponds])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

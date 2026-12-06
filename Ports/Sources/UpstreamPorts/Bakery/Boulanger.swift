@@ -176,10 +176,20 @@ package enum BoulangerModel {
                     }
                 }
             }
-            Validation("MCBoulanger") {
-                Bind(N, to: 3)
-                Bind(MaxNat, to: 3)
-            }
         }
     }
+}
+
+package enum BoulangerChecks {
+    package typealias Run = BoulangerModel.Machine.ValidationScenario
+
+    package static var mcBoulanger: Run {
+        get throws {
+            try .run("MCBoulanger",
+                     configuration: .init(N: 3, MaxNat: 3),
+                     checking: [.MutualExclusion, .TypeOK, .Inv])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [mcBoulanger] } }
 }

@@ -53,7 +53,7 @@ struct LearnProofsCorpusCheckingTests {
 
     @Test("MCFindHighest separates its substituted sequence domain from the state constraint")
     func preservesConfiguredDomain() throws {
-        let scenario = try #require(FindHighestModel.Machine.validationScenarios().first)
+        let scenario = try #require(FindHighestChecks.scenarios.first)
         let initial = try scenario.initialMachines()
         #expect(initial.count == 781)
         #expect(initial.contains { $0.state.values.count == 4 })

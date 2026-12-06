@@ -111,11 +111,21 @@ package enum GlowingProductModel {
                 Map(\.cycle, from: cycle)
             }
             Eventually("primerDepleted", primer == 0)
-
-            Validation("Upstream") {
-                Bind(DNA, to: 5)
-                Bind(PRIMER, to: 5)
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum GlowingProductChecks {
+    package typealias Run = GlowingProductModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(DNA: 5, PRIMER: 5),
+                     checking: [.TypeOK, .thirdCycleProduct, .primerDepleted, .stagesSpec],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

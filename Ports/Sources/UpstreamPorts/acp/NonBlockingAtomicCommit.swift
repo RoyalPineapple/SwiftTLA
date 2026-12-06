@@ -192,15 +192,31 @@ package enum NonBlockingAtomicCommitModel {
                 participant[member].decision == Decision.commit || participant[member].decision == Decision.abort
                     || participant[member].faulty
             }))
-
-            Validation("twoParticipants") {
-                Bind(participants, to: Set<Member>([.p0, .p1]))
-                Bind(decideBeforeForwarding, to: false)
-            }.checking(only: [AC1, AC2, AC3_1, AC4_alt, AC3_2, AC5]).checkingDeadlock(false)
-            Validation("earlyDecision") {
-                Bind(participants, to: Set<Member>([.p0, .p1]))
-                Bind(decideBeforeForwarding, to: true)
-            }.checking(only: [AC1]).checkingDeadlock(false).expect(AC1, .violated)
         }
     }
+}
+
+package enum NonBlockingAtomicCommitChecks {
+    package typealias Run = NonBlockingAtomicCommitModel.Machine.ValidationScenario
+
+    package static var twoParticipants: Run {
+        get throws {
+            try .run("twoParticipants",
+                     configuration: .init(participants: [.p0, .p1], decideBeforeForwarding: false),
+                     checking: [.AC1, .AC2, .AC3_1, .AC4_alt, .AC3_2, .AC5],
+                     deadlock: nil)
+        }
+    }
+
+    package static var earlyDecision: Run {
+        get throws {
+            try .run("earlyDecision",
+                     configuration: .init(participants: [.p0, .p1], decideBeforeForwarding: true),
+                     checking: [],
+                     expectingViolations: [.AC1],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [twoParticipants, earlyDecision] } }
 }

@@ -70,7 +70,7 @@ package enum NQueensModel {
                     sols.expr.isSubset(of: validSolutions)
                         && (!todo.expr.isEmpty || validSolutions.isSubset(of: sols.expr))
                 }
-                let NoSolutions = Invariant { sols.expr.isEmpty }
+                Invariant("NoSolutions") { sols.expr.isEmpty }
                 Eventually("Termination", Finished())
 
                 Invariant("TypeInvariant") {
@@ -85,9 +85,22 @@ package enum NQueensModel {
                         }
                     }
                 }
-                Validation("FourQueens") { Bind(N, to: 4) }.expect(NoSolutions, .violated)
             }
-
         }
     }
+}
+
+package enum NQueensChecks {
+    package typealias Run = NQueensModel.Machine.ValidationScenario
+
+    package static var fourQueens: Run {
+        get throws {
+            try .run("FourQueens",
+                     configuration: .init(N: 4),
+                     checking: [.Invariant, .TypeInvariant, .Termination],
+                     expectingViolations: [.NoSolutions])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [fourQueens] } }
 }

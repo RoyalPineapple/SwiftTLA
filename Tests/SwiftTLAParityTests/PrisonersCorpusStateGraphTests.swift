@@ -8,7 +8,7 @@ import SwiftTLA
 struct PrisonersCorpusStateGraphTests {
     @Test("the configured puzzle preserves four initial states, its complete graph, and every selected check")
     func configuredPuzzle() throws {
-        let scenario = try #require(PrisonersModel.Machine.validationScenarios().first)
+        let scenario = try #require(PrisonersChecks.scenarios.first)
         #expect(scenario.name == "Prisoners")
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
         try run.validateExpectations()

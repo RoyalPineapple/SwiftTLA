@@ -20,7 +20,16 @@ package enum HourClock2Model {
                 }
                 Invariant("HCini") { (1...12).contains(state.hr) }
             }
-            Validation("apUpstream", label: "AP Upstream") {}
         }
     }
+}
+
+package enum HourClock2Checks {
+    package typealias Run = HourClock2Model.Machine.ValidationScenario
+
+    package static let apUpstream = Run.run("apUpstream",
+        label: "AP Upstream",
+        checking: [.HCini])
+
+    package static let scenarios = [apUpstream]
 }

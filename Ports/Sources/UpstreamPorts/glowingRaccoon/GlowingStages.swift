@@ -55,7 +55,7 @@ package enum GlowingStagesModel {
             WeakFairness(cool)
             WeakFairness(extend)
 
-            let TypeOK = Invariant {
+            Invariant("TypeOK") {
                 Set<String>(["Warm", "Hot", "TooHot"]).contains(tee)
                 primer >= 0 && dna >= 0 && template >= 0 && hybrid >= 0 && cycle >= 0
                 Set<String>(["init", "ready", "annealed", "extended", "denatured"]).contains(stage)
@@ -72,16 +72,30 @@ package enum GlowingStagesModel {
                 Map(\.hybrid, from: hybrid)
             }
             Eventually("primerDepleted", primer == 0)
-
-            Validation("Upstream") {
-                Bind(DNA, to: 5)
-                Bind(PRIMER, to: 5)
-            }.checkingDeadlock(false)
-            Validation("APstages") {
-                Bind(DNA, to: 5)
-                Bind(PRIMER, to: 5)
-            }
-                .checking(only: [TypeOK]).checkingDeadlock(false)
         }
     }
+}
+
+package enum GlowingStagesChecks {
+    package typealias Run = GlowingStagesModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(DNA: 5, PRIMER: 5),
+                     checking: [.TypeOK, .primerDepleted, .cleanSpec],
+                     deadlock: nil)
+        }
+    }
+
+    package static var aPstages: Run {
+        get throws {
+            try .run("APstages",
+                     configuration: .init(DNA: 5, PRIMER: 5),
+                     checking: [.TypeOK],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, aPstages] } }
 }

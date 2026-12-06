@@ -7,7 +7,7 @@ import Testing
 struct GeneratedFailureExpressionScalingTests {
     @Test("Nested candidate failures stay bounded in the TLA+ sent to TLC")
     func nestedCandidateFailures() throws {
-        let boulanger = try #require(BoulangerModel.Machine.validationScenarios().first)
+        let boulanger = try #require(BoulangerChecks.scenarios.first)
         let parallel = try #require(DieHardestParallelModel.Machine.validationScenarios().first)
         for module in [try renderCorpusValidation(boulanger).tlaBundle.root.tla,
                        try renderCorpusValidation(parallel).tlaBundle.root.tla] {

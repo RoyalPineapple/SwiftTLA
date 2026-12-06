@@ -43,7 +43,7 @@ struct PublishedPortCompilerTests {
 
     @Test("HourClock preserves all twelve initial states and labeled transitions without control state")
     func preservesHourClockGraph() throws {
-        let scenario = try #require(try HourClockModel.Machine.validationScenarios().first)
+        let scenario = try #require(HourClockChecks.scenarios.first)
         let graph = try scenario.explore(maximumStates: 12)
         #expect(graph.initialStates.count == 12)
         #expect(graph.transitions.count == 12)
@@ -57,7 +57,7 @@ struct PublishedPortCompilerTests {
         let run = try NativeScenarioRun(scenario, maximumStates: 12)
         try run.validateExpectations()
         let rendered = try renderCorpusValidation(scenario)
-        let channel = try #require(try ChannelModel.Machine.validationScenarios().first { $0.name == scenario.name })
+        let channel = try #require(try ChannelChecks.scenarios.first { $0.name == scenario.name })
         #expect(throws: EvidenceFormatError.invalidField(record: channel.name, field: "compiled validation identity")) {
             try renderCorpusValidation(channel, rendered: rendered)
         }

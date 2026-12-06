@@ -53,7 +53,7 @@ package enum QueensModel {
                         }
                     }
                 }
-            let typeInvariant = Invariant("TypeInvariant") {
+            Invariant("TypeInvariant") {
                 todo.allSatisfy { placement in
                     placement.count < N && IntRange(1, through: placement.count).allSatisfy { row in
                         IntRange(1, through: N).contains(placement[row])
@@ -65,16 +65,28 @@ package enum QueensModel {
                     }
                 }
             }
-            let invariant = Invariant("Invariant") {
+            Invariant("Invariant") {
                 sols.isSubset(of: solutions)
                 !todo.isEmpty || solutions.isSubset(of: sols)
             }
-            let noSolutions = Invariant("NoSolutions") { sols.isEmpty }
+            Invariant("NoSolutions") { sols.isEmpty }
             Eventually("Termination", todo.isEmpty)
-            Validation("FourQueens") { Bind(N, to: 4) }
-                .checking(only: [typeInvariant, invariant, noSolutions])
-                .checkingDeadlock(false)
-                .expect(noSolutions, .violated)
         }
     }
+}
+
+package enum QueensChecks {
+    package typealias Run = QueensModel.Machine.ValidationScenario
+
+    package static var fourQueens: Run {
+        get throws {
+            try .run("FourQueens",
+                     configuration: .init(N: 4),
+                     checking: [.TypeInvariant, .Invariant],
+                     expectingViolations: [.NoSolutions],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [fourQueens] } }
 }

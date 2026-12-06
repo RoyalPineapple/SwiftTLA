@@ -182,7 +182,7 @@ extension NativeSwiftEmitter {
         """ : ""
         let peerAPI: String
         if model.namespace {
-            let expected = properties.isEmpty ? "[:]" : "Dictionary(uniqueKeysWithValues: checking.map { ($0, .satisfied) })"
+            let expected = properties.isEmpty ? "[:]" : "Dictionary(uniqueKeysWithValues: selected.map { ($0, expectingViolations.contains($0) ? .violated : .satisfied) })"
             let profiles = program.behavior.fairnessProfiles
             let profileParameter = profiles.isEmpty ? "" : ", fairness: Fairness? = nil"
             let profile = profiles.isEmpty ? "nil" : "fairness?.rawValue"
@@ -196,14 +196,16 @@ extension NativeSwiftEmitter {
                 return try \(hasConfiguration ? "configuration.formalParameters()" : "SwiftTLA._nativeFormalProjection([])")
             }
             public static func run(_ name: String, label: String? = nil, \(hasConfiguration ? "configuration: Configuration, " : "")checking: Set<Property>,
-                checkDeadlock: Bool = true, behavior: SwiftTLA.ModelBehavior = .specification\(profileParameter)\(model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")) -> Self {
-                Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")
+                expectingViolations: Set<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
+                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(profileParameter)\(model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")) -> Self {
+                let selected = checking.union(expectingViolations)
+                return Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")
                     \(model.supportsPublicActions ? "interactions: expectations," : "")
-                    checking: .init(properties: checking, checkDeadlock: checkDeadlock), checkingMode: .exhaustive,
+                    checking: .init(properties: selected, checkDeadlock: deadlock != nil), checkingMode: checkingMode,
                     behavior: behavior, selectedSymmetry: nil, selectedFairnessProfile: \(ordinal),
                     selectedFairnessProfileName: \(profile), selectedView: nil, selectedPostcondition: nil, postconditionName: nil,
                     postconditionExpectation: nil, expectations: \(expected),
-                    deadlockExpectation: checkDeadlock ? .satisfied : nil, isExternal: true)
+                    deadlockExpectation: deadlock, isExternal: true)
             }
             """
         } else { peerAPI = "" }

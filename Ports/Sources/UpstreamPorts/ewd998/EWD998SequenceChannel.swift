@@ -73,7 +73,7 @@ package enum EWD998SequenceChannel {
                 inbox[i][j].recordFields.contains("q")
             }.mapping { j in Pair<Int, Int>.literal(i, j) } }
             Constraint(nodes.allSatisfy { i in pending[i] < 3 && counter[i] <= 3 })
-            let typeOK = Invariant("TypeOK") {
+            Invariant("TypeOK") {
                 active.keys == nodes && counter.keys == nodes && color.keys == nodes && inbox.keys == nodes
                 tokens.count == 1 && nodes.allSatisfy { i in colors.contains(color[i]) && IntRange(1, through: inbox[i].count).allSatisfy { j in
                     let m = inbox[i][j]
@@ -93,7 +93,21 @@ package enum EWD998SequenceChannel {
                 Map(\.pending, projecting: pending)
                 Map(\.token, projecting: projectedToken)
             }
-            Validation("Upstream") { Bind(n, to: 3) }.checking(only: [typeOK, EWD998Spec]).checkingDeadlock(false)
         }
     }
+}
+
+package enum EWD998SequenceChannelChecks {
+    package typealias Run = EWD998SequenceChannel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(n: 3),
+                     checking: [.TypeOK, .EWD998Spec],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

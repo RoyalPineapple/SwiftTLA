@@ -57,8 +57,18 @@ package enum SlidingPuzzlesModel {
             let exit = positions.filter { square in
                 square.first() >= 1 && square.first() <= 2 && square.second() >= 3
             }
-            let goal = Invariant("KlotskiGoal") { !board.contains(exit) }
-            Validation("Upstream") {}.behavior(.initialAndNext).expect(goal, .violated)
+            Invariant("KlotskiGoal") { !board.contains(exit) }
         }
     }
+}
+
+package enum SlidingPuzzlesChecks {
+    package typealias Run = SlidingPuzzlesModel.Machine.ValidationScenario
+
+    package static let upstream = Run.run("Upstream",
+        checking: [.TypeOK],
+        expectingViolations: [.KlotskiGoal],
+        behavior: .initialAndNext)
+
+    package static let scenarios = [upstream]
 }

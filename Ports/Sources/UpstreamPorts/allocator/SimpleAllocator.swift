@@ -71,10 +71,21 @@ package enum SimpleAllocatorModel {
                 .leadsTo(unsat[client].contains(Resource.r2), alloc[client].contains(Resource.r2)),
             ]) }
             Temporal("InfOftenSatisfied", forEach: clients) { client in .alwaysEventually(unsat[client].isEmpty) }
-            Validation("published", label: "SimpleAllocator") {
-                Bind(clients, to: Set<Client>([.c1, .c2, .c3]))
-                Bind(resources, to: Set<Resource>([.r1, .r2]))
-            }
         }
     }
+}
+
+package enum SimpleAllocatorChecks {
+    package typealias Run = SimpleAllocatorModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws {
+            try .run("published",
+                     label: "SimpleAllocator",
+                     configuration: .init(clients: [.c1, .c2, .c3], resources: [.r1, .r2]),
+                     checking: [.TypeInvariant, .ResourceMutex, .ClientsWillReturn, .ClientsWillObtain, .InfOftenSatisfied])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [published] } }
 }

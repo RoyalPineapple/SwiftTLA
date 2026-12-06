@@ -132,7 +132,7 @@ package enum BakeryModel {
                         && ((At(Label.e2, nxt) && !uncheckeds[nxt].contains(selfID)) || At(Label.e3, nxt)))
                         || maxima[nxt] >= num[selfID]
 
-                    let TypeOK = Invariant { typeOK }
+                    Invariant("TypeOK") { typeOK }
                     let Inv = Invariant {
                         typeOK && activeTicket && choosingFlag && distinctNext
                             && excludesSelf && observedMaximum
@@ -154,18 +154,26 @@ package enum BakeryModel {
                             }
                     }
                     InitialStates(satisfying: Inv)
-                    Validation("MCBakery") {
-                        Bind(N, to: 2)
-                        Bind(MaxNat, to: 2)
-                    }.checking(only: [MutualExclusion, TypeOK, Inv])
-                        .checkingDeadlock(false)
-                        .behavior(.initialAndNext)
                 }
 
                 MutualExclusion
-
             }
-
         }
     }
+}
+
+package enum BakeryChecks {
+    package typealias Run = BakeryModel.Machine.ValidationScenario
+
+    package static var mcBakery: Run {
+        get throws {
+            try .run("MCBakery",
+                     configuration: .init(N: 2, MaxNat: 2),
+                     checking: [.MutualExclusion, .TypeOK, .Inv],
+                     deadlock: nil,
+                     behavior: .initialAndNext)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [mcBakery] } }
 }

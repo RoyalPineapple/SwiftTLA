@@ -174,9 +174,20 @@ package enum PaxosCommitModel {
                     && ballots.contains(m.bal) && outcomes.contains(m.val) }
                 decisions.allSatisfy { m in m.type == "Commit" || m.type == "Abort" }
             }
-            Validation("published") {
-                Bind(quorums, to: Set<Set<Acceptor>>([[Acceptor.a1, Acceptor.a2], [Acceptor.a1, Acceptor.a3], [Acceptor.a2, Acceptor.a3]]))
-            }
         }
     }
+}
+
+package enum PaxosCommitChecks {
+    package typealias Run = PaxosCommitModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws {
+            try .run("published",
+                     configuration: .init(quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]),
+                     checking: [.PCTypeOK])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [published] } }
 }

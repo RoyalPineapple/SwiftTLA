@@ -69,7 +69,7 @@ package enum PetersonModel {
                     }
                 }
 
-                let TypeOK = Invariant {
+                Invariant("TypeOK") {
                     Process.all.contains(turn)
                     Process.all.allSatisfy { process in
                         (c[process] == false || c[process] == true)
@@ -78,7 +78,7 @@ package enum PetersonModel {
                 }
 
                 let holders = Process.all.filter { process in process.isAt(anyOf: Step.criticalSection, .clearInterestFlag) }
-                let Inv = Invariant {
+                Invariant("Inv") {
                     Process.all.allSatisfy { process in
                         c[process] == process.isAt(anyOf: Step.giveOtherProcessPriority, .awaitPermissionToEnter, .criticalSection, .clearInterestFlag)
                     }
@@ -89,8 +89,6 @@ package enum PetersonModel {
                     }
                     holders.count <= 1
                 }
-                Validation("safety", label: "PetersonSafety") {}.checking(only: [TypeOK, Inv])
-                Validation("published", label: "Peterson") {}
             }
             let L = Instance(of: LockModel.Machine.self) {}
             let lockPC = Dictionary<Process, String>.mapping(over: Process.all) { process in
@@ -103,7 +101,20 @@ package enum PetersonModel {
                 Map(\.lock, from: If(held, then: 0, else: 1))
                 Map(\.pc, projecting: lockPC)
             }
-
         }
     }
+}
+
+package enum PetersonChecks {
+    package typealias Run = PetersonModel.Machine.ValidationScenario
+
+    package static let safety = Run.run("safety",
+        label: "PetersonSafety",
+        checking: [.TypeOK, .Inv])
+
+    package static let published = Run.run("published",
+        label: "Peterson",
+        checking: [.TypeOK, .Inv, .LSpec])
+
+    package static let scenarios = [safety, published]
 }

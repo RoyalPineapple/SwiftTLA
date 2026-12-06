@@ -45,18 +45,30 @@ package enum APSpanTreeModel {
                 Functions(from: nodes, to: nodes).contains(parent)
                 distanceFromRoot.keys == nodes && nodes.allSatisfy { n in distanceFromRoot[n] >= 0 }
             }
-            Validation("Upstream") {
-                Bind(nodes, to: Set<Node>([Node.n1, Node.n2, Node.n3]))
-                Bind(root, to: Node.n1)
-                Bind(maxCardinality, to: 3)
-                Bind(edges, to: Set<Set<Node>>([[Node.n1, Node.n2], [Node.n2, Node.n3]]))
-            }.checkingDeadlock(false)
-            Validation("TwoNodes") {
-                Bind(nodes, to: Set<Node>([Node.n1, Node.n2]))
-                Bind(root, to: Node.n1)
-                Bind(maxCardinality, to: 2)
-                Bind(edges, to: Set<Set<Node>>([[Node.n1, Node.n2]]))
-            }.checkingDeadlock(false)
         }
     }
+}
+
+package enum APSpanTreeChecks {
+    package typealias Run = APSpanTreeModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(nodes: [.n1, .n2, .n3], root: .n1, maxCardinality: 3, edges: [[.n1, .n2], [.n2, .n3]]),
+                     checking: [.TypeOK],
+                     deadlock: nil)
+        }
+    }
+
+    package static var twoNodes: Run {
+        get throws {
+            try .run("TwoNodes",
+                     configuration: .init(nodes: [.n1, .n2], root: .n1, maxCardinality: 2, edges: [[.n1, .n2]]),
+                     checking: [.TypeOK],
+                     deadlock: nil)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, twoNodes] } }
 }
