@@ -41,15 +41,15 @@ package struct LamportDistributedMutexModel: Sendable {
             }
 
             Do(Step.request, over: processes) { requester in
-                When(req[requester][requester] == 0)
+                Guard(req[requester][requester] == 0)
                 req[requester].set(req[requester].updating(requester, to: clock[requester]))
                 broadcast(requester, Message.expression(type: "req", clock: clock[requester]))
                 ack[requester].set(Set<Int>().inserting(requester))
             }
             Do(Step.receiveRequest, over: processes, processes) { receiver, sender in
-                When(receiver != sender && !network[sender][receiver].isEmpty)
+                Guard(receiver != sender && !network[sender][receiver].isEmpty)
                 Let(network[sender][receiver].head()) { message in
-                    When(message.type == "req")
+                    Guard(message.type == "req")
                     req[receiver].set(req[receiver].updating(sender, to: message.clock))
                     clock[receiver].set(If(message.clock > clock[receiver], then: message.clock, else: clock[receiver]) + 1)
                     let incoming = network[sender].updating(receiver, to: network[sender][receiver].tail())
@@ -58,29 +58,29 @@ package struct LamportDistributedMutexModel: Sendable {
                 }
             }
             Do(Step.receiveAck, over: processes, processes) { receiver, sender in
-                When(receiver != sender && !network[sender][receiver].isEmpty)
-                When(network[sender][receiver].head().type == "ack")
+                Guard(receiver != sender && !network[sender][receiver].isEmpty)
+                Guard(network[sender][receiver].head().type == "ack")
                 ack[receiver].set(ack[receiver].inserting(sender))
                 network[sender].set(network[sender].updating(receiver, to: network[sender][receiver].tail()))
             }
             Do(Step.enter, over: processes) { requester in
-                When(ack[requester] == processes)
-                When(processes.allSatisfy { peer in
+                Guard(ack[requester] == processes)
+                Guard(processes.allSatisfy { peer in
                     peer == requester || req[requester][peer] == 0 || req[requester][requester] < req[requester][peer]
                         || (req[requester][requester] == req[requester][peer] && requester < peer)
                 })
                 crit.insert(requester)
             }
             Do(Step.exit, over: processes) { requester in
-                When(crit.contains(requester))
+                Guard(crit.contains(requester))
                 crit.remove(requester)
                 broadcast(requester, Message.expression(type: "rel", clock: 0))
                 req[requester].set(req[requester].updating(requester, to: 0))
                 ack[requester].set(Set<Int>())
             }
             Do(Step.receiveRelease, over: processes, processes) { receiver, sender in
-                When(receiver != sender && !network[sender][receiver].isEmpty)
-                When(network[sender][receiver].head().type == "rel")
+                Guard(receiver != sender && !network[sender][receiver].isEmpty)
+                Guard(network[sender][receiver].head().type == "rel")
                 req[receiver].set(req[receiver].updating(sender, to: 0))
                 network[sender].set(network[sender].updating(receiver, to: network[sender][receiver].tail()))
             }

@@ -38,7 +38,7 @@ package struct BarriersModel: Sendable {
                 Each(processes) { process in
                     Do(Step.startBarrierRound) { Skip() }
                     Do(Step.lockForArrival) {
-                        When(lock == 1)
+                        Guard(lock == 1)
                         lock.set(0)
                     }
                     Do(Step.countArrival) { arrivalCount += 1 }
@@ -48,11 +48,11 @@ package struct BarriersModel: Sendable {
                     Do(Step.openFirstGate) { firstGatePermits += processCount }
                     Do(Step.unlockAfterArrival) { lock.set(1) }
                     Do(Step.passFirstGate) {
-                        When(firstGatePermits > 0)
+                        Guard(firstGatePermits > 0)
                         firstGatePermits.set(firstGatePermits - 1)
                     }
                     Do(Step.lockForDeparture) {
-                        When(lock == 1)
+                        Guard(lock == 1)
                         lock.set(0)
                     }
                     Do(Step.countDeparture) { arrivalCount.set(arrivalCount - 1) }
@@ -62,7 +62,7 @@ package struct BarriersModel: Sendable {
                     Do(Step.openSecondGate) { secondGatePermits += processCount }
                     Do(Step.unlockAfterDeparture) { lock.set(1) }
                     Do(Step.passSecondGate) {
-                        When(secondGatePermits > 0)
+                        Guard(secondGatePermits > 0)
                         secondGatePermits.set(secondGatePermits - 1)
                         Goto(Step.startBarrierRound)
                     }

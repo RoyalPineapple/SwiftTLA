@@ -12,7 +12,7 @@ package struct RefinementScenarioCounter {
                 let UnitLoop = Algorithm(scoped: { scope in
                     let value = scope.sharedVar(initial: 0)
                     While(Step.advance, true) {
-                        When(value < 2)
+                        Guard(value < 2)
                         Assign(value, to: value + 1)
                     }
                 })
@@ -21,7 +21,7 @@ package struct RefinementScenarioCounter {
             let Loop = Algorithm(scoped: { scope in
                 let count = scope.sharedVar(initial: 0)
                 While(Step.advance, true) {
-                    When(count < 2)
+                    Guard(count < 2)
                     Assign(count, to: count + stride)
                 }
                 Invariant("bounded") { count <= 3 }

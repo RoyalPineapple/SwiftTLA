@@ -25,14 +25,14 @@ package struct SyncTerminationDetectionModel: Sendable {
 
 
             Do(Step.terminate, over: Node) { node in
-                When(active[node])
+                Guard(active[node])
                 active[node].set(false)
                 With(SetExpr<Bool>.literal(terminationDetected, terminated)) { detected in
                     terminationDetected.set(detected)
                 }
             }
             Do(Step.wakeUp, over: Node, Node) { node, destination in
-                When(active[node])
+                Guard(active[node])
                 active[destination].set(true)
             }
             let detectTermination = Do(Step.detectTermination, when: terminated) {

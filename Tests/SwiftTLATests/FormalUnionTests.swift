@@ -51,7 +51,7 @@ private struct GeneratedFormalUnionAlgorithm {
                     }
                     Do(Label.finish) {
                         let remaining = temporary.expr.assuming(SetExpr<Node>.self)
-                        When(!remaining.isEmpty)
+                        Guard(!remaining.isEmpty)
                     }
                 })
             }
@@ -80,21 +80,21 @@ private struct RecordUnionFieldModel {
                 Token.expression(type: "tok", q: 1)))
             let queue = scope.sharedVar(initial: [Pair<Int, OneOf<Token, Int>>]())
             Do(Step.hasTokenFields) {
-                When(message.recordFields == Set<String>(["q", "type", "q"]))
+                Guard(message.recordFields == Set<String>(["q", "type", "q"]))
             }
             Do(Step.hasPayloadFields) {
-                When(Set<String>(["src", "type"]) == message.recordFields)
+                Guard(Set<String>(["src", "type"]) == message.recordFields)
             }
             Do(Step.consume) {
-                When(message.recordFields.contains("q"))
+                Guard(message.recordFields.contains("q"))
                 let token = message.assuming(Token.self)
                 queue.append(Pair<Int, OneOf<Token, Int>>.literal(1, OneOf<Token, Int>.first(token)))
                 Assign(message, to: OneOf<Token, Payload>.second(
                     Payload.expression(type: "pl", src: OneOf<Token, Int>.first(Token.expression(type: "original", q: 2)))))
             }
             Do(Step.inspect) {
-                When(message.recordFields.contains("src"))
-                When(message.assuming(Payload.self).src.assuming(Token.self).q == 2)
+                Guard(message.recordFields.contains("src"))
+                Guard(message.assuming(Payload.self).src.assuming(Token.self).q == 2)
             }
         }
     }

@@ -61,7 +61,7 @@ package struct EWD840AnimationModel: Sendable {
             }
 
             let pass = Do(Step.animPassToken, over: Node) { i in
-                When(i != 0 && tpos == i
+                Guard(i != 0 && tpos == i
                     && (!active[i] || color[i] == Color.black || tcolor == Color.black))
                 tpos.set(i - 1)
                 tcolor.set(If(color[i] == Color.black, then: Color.black, else: tcolor))
@@ -71,9 +71,9 @@ package struct EWD840AnimationModel: Sendable {
             WeakFairness(anyOf: [initiate, pass])
 
             Do(Step.animSendMsg, over: Node) { i in
-                When(active[i])
+                Guard(active[i])
                 With(Node) { j in
-                    When(j != i)
+                    Guard(j != i)
                     active[j].set(true)
                     If(j > i) {
                         color[i].set(Color.black)
@@ -83,7 +83,7 @@ package struct EWD840AnimationModel: Sendable {
             }
 
             Do(Step.animDeactivate, over: Node) { i in
-                When(active[i])
+                Guard(active[i])
                 active[i].set(false)
                 history.action.set(.deactivate)
             }

@@ -23,7 +23,7 @@ package struct AbstractGraphChecker: Sendable {
             let counterexample = scope.sharedVar(initial: [Int]())
             let levels = scope.sharedVar(tlaName: "L", initial: Dictionary<Int,Int>())
             Do(Step.initial) {
-                When(!done && successors.isEmpty)
+                Guard(!done && successors.isEmpty)
                 With(s.subtracting(c)) { node in
                     c.insert(node)
                     levels.set(Dictionary<Int,Int>.mapping(over: levels.keys.inserting(node)) { k in If(k == node, then: 0, else: levels[k]) })
@@ -32,7 +32,7 @@ package struct AbstractGraphChecker: Sendable {
                 }
             }
             Do(Step.explore) {
-                When(!done && successors.isEmpty && s.isSubset(of: c))
+                Guard(!done && successors.isEmpty && s.isSubset(of: c))
                 With(s) { node in
                     let neighbors = graph[node].removing(node)
                     let fresh = neighbors.subtracting(c)
@@ -44,7 +44,7 @@ package struct AbstractGraphChecker: Sendable {
                 }
             }
             Do(Step.each) {
-                When(!done)
+                Guard(!done)
                 With(successors) { item in
                     let node = item.second()
                     successors.remove(item)
@@ -55,7 +55,7 @@ package struct AbstractGraphChecker: Sendable {
                 }
             }
             Do(Step.trace) {
-                When(done && !counterexample.isEmpty && !initials.contains(counterexample.head()))
+                Guard(done && !counterexample.isEmpty && !initials.contains(counterexample.head()))
                 let parent = Select(from: tree) { e in e.second() == counterexample.head() }
                 counterexample.set(counterexample.prepending(parent.first()))
             }

@@ -31,7 +31,7 @@ package struct PublishedSpanTreeModel: Sendable {
 
             let relax = Do(Step.relax) {
                 With(nodes, nodes) { n, m in
-                    When(edges.contains(Set<Node>().inserting(n).inserting(m)) && distanceFromRoot[m] < 1 + distanceFromRoot[n])
+                    Guard(edges.contains(Set<Node>().inserting(n).inserting(m)) && distanceFromRoot[m] < 1 + distanceFromRoot[n])
                     With(IntRange(distanceFromRoot[m] + 1, through: distanceFromRoot[n] - 1)) { distance in
                         distanceFromRoot[n].set(distance)
                         parent[n].set(m)

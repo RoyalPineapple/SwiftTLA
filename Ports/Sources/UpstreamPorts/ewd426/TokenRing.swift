@@ -28,7 +28,7 @@ package struct TokenRingModel: Sendable {
                 counters[0].set((counters[nodeCount - 1] + 1) % counterModulus)
             }
             let passToken = Do(Step.passToken, over: 1..<nodeCount) { i in
-                When(counters[i] != counters[i - 1])
+                Guard(counters[i] != counters[i - 1])
                 counters[i].set(counters[i - 1])
             }
             WeakFairness(anyOf: [createToken, passToken])

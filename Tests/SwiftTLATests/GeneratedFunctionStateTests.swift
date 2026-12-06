@@ -40,7 +40,7 @@ private struct GeneratedFunctionStateModel {
         #spec("GeneratedFunctionStateModel") { scope in
             let clock = scope.sharedVar(initial: Function<Key, Int>.literal((.one, 0), (.two, 0)))
             Do(Step.replace) {
-                When(clock[.one] == 0)
+                Guard(clock[.one] == 0)
                 Assign(clock, to: Function<Key, Int>.mapping { key in
                     If(key == Key.one, then: 10, else: 20)
                 })

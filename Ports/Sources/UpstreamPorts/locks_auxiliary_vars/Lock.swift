@@ -31,7 +31,7 @@ package struct LockModel: ParameterlessGeneratedModel {
             Algorithm("Lock") { scope in
                 let lock = scope.sharedVar(initial: 1)
                 let acquire = Macro { (value: MacroParameter<Int>) in
-                    When(value == 1)
+                    Guard(value == 1)
                     value.set(0)
                 }
                 let release = Macro { (value: MacroParameter<Int>) in

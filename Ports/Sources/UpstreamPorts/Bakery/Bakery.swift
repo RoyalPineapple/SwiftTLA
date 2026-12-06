@@ -65,7 +65,7 @@ package struct BakeryModel: Sendable {
                             }
                         } or: {
                             With(Nat) { ticket in
-                                When(ticket.expr > max)
+                                Guard(ticket.expr > max)
                                 num[selfID].set(ticket.expr)
                             }
                         }
@@ -85,14 +85,14 @@ package struct BakeryModel: Sendable {
                         If(!unchecked.isEmpty) {
                             With(unchecked) { process in
                                 nxt.set(process.expr)
-                                When(!flag[process])
+                                Guard(!flag[process])
                                 Goto(Label.w2)
                             }
                         } else: { Goto(Label.cs) }
                     }
 
                     Do(Label.w2) {
-                        When(num[nxt] == 0 || num[selfID] < num[nxt]
+                        Guard(num[nxt] == 0 || num[selfID] < num[nxt]
                             || (num[selfID] == num[nxt] && selfID < nxt))
                         unchecked.remove(nxt.expr)
                         Goto(Label.w1)

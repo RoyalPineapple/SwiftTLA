@@ -91,7 +91,7 @@ struct PublicActionExpectationTests {
         let cases = [
             (clock, "ClockModel", "clockCorrectness", "toProduce: .init(hour: 0", "toProduce: .init(hour: 23"),
             (camera, "CameraWorkflow", "cameraStart", "toFailWith: .noMatchingSuccessor", "toProduce: .init(phase: .recording, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0)"),
-            (branch, "Branch", "selfLoop", "When(value == 1)", "When(value == 0)")
+            (branch, "Branch", "selfLoop", "Guard(value == 1)", "Guard(value == 0)")
         ]
         for (source, model, scenario, original, wrong) in cases {
             try #require(source.components(separatedBy: original).count == 2)
@@ -187,12 +187,12 @@ struct PublicActionExpectationTests {
             clock = clock.replacingOccurrences(of: before, with: after)
         }
         let reset = "hour.set(0)"
-        let midnight = "When(second == 59, minute == 59, hour == 23)"
+        let midnight = "Guard(second == 59, minute == 59, hour == 23)"
         try #require(clock.components(separatedBy: reset).count == 2)
         try #require(clock.components(separatedBy: midnight).count == 2)
         let wrong = clock.replacingOccurrences(of: reset, with: "hour.set(23)")
         let disabled = clock.replacingOccurrences(of: "struct ClockModel", with: "struct DisabledClock")
-            .replacingOccurrences(of: midnight, with: "When(second == 59, minute == 59, hour == 24)")
+            .replacingOccurrences(of: midnight, with: "Guard(second == 59, minute == 59, hour == 24)")
         let client = try runExternalGeneratedConsumer([wrong, disabled, #"""
         @main struct Client {
             static func verify<S: ModelValidationScenario>(_ scenario: S, observed: String) throws {

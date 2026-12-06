@@ -29,7 +29,7 @@ package struct CatModel: Sendable {
 
             Do(Step.next) {
                 With(Boxes) { next in
-                    When(next == cat_box + 1 || next == cat_box - 1)
+                    Guard(next == cat_box + 1 || next == cat_box - 1)
                     cat_box.set(next)
                 }
                 let next_box = If(direction == Direction.right,

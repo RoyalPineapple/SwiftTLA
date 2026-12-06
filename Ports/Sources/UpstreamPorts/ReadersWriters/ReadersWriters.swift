@@ -34,12 +34,12 @@ package struct ReadersWritersModel {
             // TryRead puts the actor in line. Look for ReadOrWrite later in the trace to see when access begins.
             let enqueueReadRequest = Do(Step.enqueueReadRequest, over: actors) { actor in
                 let request = Request.expression(kind: "read", actor: actor)
-                When(!requestQueue.contains(request))
+                Guard(!requestQueue.contains(request))
                 requestQueue.append(request)
             }
             let enqueueWriteRequest = Do(Step.enqueueWriteRequest, over: actors) { actor in
                 let request = Request.expression(kind: "write", actor: actor)
-                When(!requestQueue.contains(request))
+                Guard(!requestQueue.contains(request))
                 requestQueue.append(request)
             }
             // Only the head can advance. A writer waiting for the last reader also blocks readers queued behind it.
@@ -48,7 +48,7 @@ package struct ReadersWritersModel {
                 If(request.kind == "read") {
                     readers.insert(request.actor)
                 } else: {
-                    When(request.kind == "write" && readers.isEmpty)
+                    Guard(request.kind == "write" && readers.isEmpty)
                     writers.insert(request.actor)
                 }
                 requestQueue.set(requestQueue.tail())
@@ -66,7 +66,7 @@ package struct ReadersWritersModel {
                 }
             }
             Do(Step.releaseActor, over: actors) { actor in
-                When(exposeStoppingActor && (readers.contains(actor) || writers.contains(actor)))
+                Guard(exposeStoppingActor && (readers.contains(actor) || writers.contains(actor)))
                 finishActivity(actor)
             }
 

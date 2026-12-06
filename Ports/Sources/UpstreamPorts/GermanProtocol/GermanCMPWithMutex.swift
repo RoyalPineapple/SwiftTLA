@@ -46,40 +46,40 @@ package struct GermanCMPWithMutexModel: Sendable {
             let curPtr = scope.sharedVar(initial: noNode)
 
             Do(Step.sendReq, over: nodes) { i in
-                When(chan1[i] == "Empty")
+                Guard(chan1[i] == "Empty")
                 With(requests) { c in
-                    When(cache[i] == "I" || (c == "ReqE" && cache[i] == "S"))
+                    Guard(cache[i] == "I" || (c == "ReqE" && cache[i] == "S"))
                     chan1[i].set(c)
                 }
             }
             Do(Step.recvReq, over: nodes) { i in
-                When(curCmd == "Empty" && requests.contains(chan1[i]))
+                Guard(curCmd == "Empty" && requests.contains(chan1[i]))
                 curCmd.set(chan1[i])
                 curPtr.set(i)
                 chan1[i].set("Empty")
                 invSet.set(shrSet)
             }
             Do(Step.sendInv, over: nodes) { i in
-                When(chan2[i] == "Empty" && invSet.contains(i))
-                When(curCmd == "ReqE" || (curCmd == "ReqS" && exGntd))
+                Guard(chan2[i] == "Empty" && invSet.contains(i))
+                Guard(curCmd == "ReqE" || (curCmd == "ReqS" && exGntd))
                 chan2[i].set("Inv")
                 invSet.remove(i)
             }
             Do(Step.sendInvAck, over: nodes) { i in
-                When(chan2[i] == "Inv" && chan3[i] == "Empty")
+                Guard(chan2[i] == "Inv" && chan3[i] == "Empty")
                 chan2[i].set("Empty")
                 chan3[i].set("InvAck")
                 cache[i].set("I")
             }
             Do(Step.recvInvAck, over: nodes) { i in
-                When(chan3[i] == "InvAck" && curCmd != "Empty")
+                Guard(chan3[i] == "InvAck" && curCmd != "Empty")
                 chan3[i].set("Empty")
                 shrSet.remove(i)
                 exGntd.set(false)
             }
             Do(Step.sendGnt, over: nodes) { i in
-                When(requests.contains(curCmd) && curPtr == i && chan2[i] == "Empty")
-                When(!exGntd && (curCmd != "ReqE" || shrSet.isEmpty))
+                Guard(requests.contains(curCmd) && curPtr == i && chan2[i] == "Empty")
+                Guard(!exGntd && (curCmd != "ReqE" || shrSet.isEmpty))
                 chan2[i].set(If(curCmd == "ReqS", then: "GntS", else: "GntE"))
                 shrSet.insert(i)
                 exGntd.set(curCmd == "ReqE")
@@ -87,27 +87,27 @@ package struct GermanCMPWithMutexModel: Sendable {
                 curPtr.set(noNode)
             }
             Do(Step.recvGnt, over: nodes) { i in
-                When(grants.contains(chan2[i]))
+                Guard(grants.contains(chan2[i]))
                 cache[i].set(If(chan2[i] == "GntS", then: "S", else: "E"))
                 chan2[i].set("Empty")
             }
 
             Do(Step.absRecvReq) {
-                When(curCmd == "Empty")
+                Guard(curCmd == "Empty")
                 With(requests) { c in curCmd.set(c) }
                 curPtr.set(other)
                 invSet.set(shrSet)
             }
             Do(Step.absSendGnt) {
-                When(requests.contains(curCmd) && curPtr == other && !exGntd)
-                When(curCmd != "ReqE" || shrSet.isEmpty)
+                Guard(requests.contains(curCmd) && curPtr == other && !exGntd)
+                Guard(curCmd != "ReqE" || shrSet.isEmpty)
                 exGntd.set(curCmd == "ReqE")
                 curCmd.set("Empty")
                 curPtr.set(noNode)
             }
             Do(Step.absRecvInvAck) {
-                When(curCmd != "Empty" && exGntd)
-                When(nodes.allSatisfy { j in cache[j] != "E" && chan2[j] != "GntE" && chan3[j] != "InvAck" })
+                Guard(curCmd != "Empty" && exGntd)
+                Guard(nodes.allSatisfy { j in cache[j] != "E" && chan2[j] != "GntE" && chan3[j] != "InvAck" })
                 exGntd.set(false)
             }
 

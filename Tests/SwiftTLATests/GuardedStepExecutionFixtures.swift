@@ -43,7 +43,7 @@ struct GuardedProcesses {
                         Assign(value, to: 1 / divisor)
                         Choose(0...2) { choice in
                             Assign(value, to: value * choice)
-                            When(value > 0)
+                            Guard(value > 0)
                         }
                         Return()
                     }
@@ -53,7 +53,7 @@ struct GuardedProcesses {
                         Assign(value, to: 1 / entryReady)
                         Choose(0...1) { choice in
                             Assign(value, to: value * choice)
-                            When(value == 1)
+                            Guard(value == 1)
                         }
                         Call(Routine.choose, with: bodyReady.expr)
                     }
@@ -74,11 +74,30 @@ struct CheckedGuardOverflow {
             let algorithm = Algorithm(label: "CheckedGuardOverflow", scoped: { scope in
                 let count = scope.sharedVar(_name: "count", initiallyIn: Set<Int>([1, 9_223_372_036_854_775_807]))
                 Do(Step.advance) {
-                    When(count + 1 > 0)
+                    Guard(count + 1 > 0)
                     Assign(count, to: 0)
                 }
             })
             algorithm
+        }
+    }
+}
+
+@TLAModel
+struct PrioritizedStep {
+    enum Step: String, CaseIterable { case select }
+
+    static var spec: TLASpec {
+        #spec("PrioritizedStep") { scope in
+            let input = scope.sharedVar(initiallyIn: 0...3)
+            let value = scope.sharedVar(initial: 0)
+            Do(Step.select) {
+                If(input == 0) { value.set(10) }
+                    .ElseIf(6 / input >= 3) { value.set(20) }
+                    .ElseIf(input <= 2) { value.set(30) }
+                    else: { value.set(40) }
+                Guard(value != 40)
+            }
         }
     }
 }

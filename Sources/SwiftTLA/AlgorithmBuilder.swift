@@ -802,6 +802,10 @@ public enum DoBuilder {
         components.flatMap { $0 }
     }
 
+    public static func buildExpression(_ conditional: ConditionalStep) -> [StepStatement] {
+        [conditional.ending(with: [])]
+    }
+
     public static func buildExpression(_ statement: StepStatement) -> [StepStatement] {
         [statement]
     }
@@ -1010,7 +1014,7 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable>(
     @DoBuilder _ body: () -> [StepStatement]
 ) -> AtomicStep where Name.RawValue == String {
     Do(label) {
-        When(condition)
+        Guard(condition)
         body()
     }
 }
@@ -1163,7 +1167,7 @@ public func While<Name: CaseIterable & RawRepresentable & Sendable>(
 }
 
 /// Enables the enclosing branch only when the condition holds.
-public func When(_ condition: some TypedExpression<Bool>) -> StepStatement {
+public func Guard(_ condition: some TypedExpression<Bool>) -> StepStatement {
     StepStatement(model: .when(condition.stateExpr))
 }
 
@@ -1637,6 +1641,30 @@ public func Assign<Target: AssignmentTarget>(_ target: Target, to value: Target.
 public func += (target: some AssignmentTarget<Int>, amount: some TypedExpression<Int>) -> StepStatement {
     let location = target.algorithmLValue
     return Assign(location, to: location + amount)
+}
+
+/// Ordered alternatives. Only the first true condition executes.
+public struct ConditionalStep: Sendable {
+    fileprivate var arms: [(StateExpr, [AlgorithmStatementModel])]
+
+    public func ElseIf(_ condition: some TypedExpression<Bool>, @DoBuilder _ body: () -> [StepStatement]) -> Self {
+        var next = self
+        next.arms.append((condition.stateExpr, body().map(\.model)))
+        return next
+    }
+
+    public func ElseIf(_ condition: some TypedExpression<Bool>, @DoBuilder _ body: () -> [StepStatement],
+                       @DoBuilder else fallback: () -> [StepStatement]) -> StepStatement {
+        ElseIf(condition, body).ending(with: fallback())
+    }
+
+    fileprivate func ending(with fallback: [StepStatement]) -> StepStatement {
+        StepStatement(model: AlgorithmStatementModel.conditional(arms, otherwise: fallback.map(\.model)))
+    }
+}
+
+public func If(_ condition: some TypedExpression<Bool>, @DoBuilder _ then: () -> [StepStatement]) -> ConditionalStep {
+    ConditionalStep(arms: [(condition.stateExpr, then().map(\.model))])
 }
 
 public func If(

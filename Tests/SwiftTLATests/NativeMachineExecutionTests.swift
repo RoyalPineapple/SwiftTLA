@@ -38,7 +38,7 @@ private struct BoundedExecutionCounter {
             let boundedExecutionCounter = Algorithm(label: "BoundedExecutionCounter", scoped: { scope in
                 let count = scope.sharedVar(initial: 0)
                 While(Bool.advance, true) {
-                    When(count < 3)
+                    Guard(count < 3)
                     Assign(count, to: count + 1)
                 }
             })
@@ -93,7 +93,7 @@ private struct AmbiguousExecutionChoice {
             let ambiguousExecutionChoice = Algorithm(label: "AmbiguousExecutionChoice", scoped: { scope in
                 let selected = scope.sharedVar(initiallyIn: 0...1)
                 While(Step.select, true) {
-                    When(selected < 2)
+                    Guard(selected < 2)
                     Choose(1...3) { choice in
                         Assign(selected, to: choice.expr)
                     }

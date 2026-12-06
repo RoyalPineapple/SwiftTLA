@@ -35,7 +35,7 @@ package struct BoscoModel: Sendable {
 
             Do(Step.receiveAndAdvance, over: correct) { process in
                 With(Subsets(of: sent.union(byzantineVotes))) { inbox in
-                    When(received[process].isSubset(of: inbox))
+                    Guard(received[process].isSubset(of: inbox))
                     received[process].set(inbox)
                     let zeros = inbox.filter { vote in vote.echo == "ECHO0" }.count
                     let ones = inbox.filter { vote in vote.echo == "ECHO1" }.count

@@ -90,7 +90,7 @@ package struct OrderedIntStackSeedSource: Codable, Equatable, Sendable {
         let stack = roots[0]
         let steps = Array(body.statements)
         guard steps.count == 2,
-              let positive = call(steps[0], named: "When", arguments: 1, closure: false),
+              let positive = call(steps[0], named: "Guard", arguments: 1, closure: false),
               let gateExpression = positive.arguments.first?.expression,
               spelling(gateExpression).dropLast().elementsEqual([stack, ".", "count", ">"]),
               let countFloor = spelling(gateExpression).last.flatMap(Int.init), countFloor == 0,
@@ -106,7 +106,7 @@ package struct OrderedIntStackSeedSource: Codable, Equatable, Sendable {
 
         let nested = Array(scoped.statements)
         guard nested.count == 2,
-              let unexpanded = call(nested[0], named: "When", arguments: 1, closure: false),
+              let unexpanded = call(nested[0], named: "Guard", arguments: 1, closure: false),
               let disabledProjection = unexpanded.arguments.first?.expression.as(PrefixOperatorExprSyntax.self),
               disabledProjection.operator.text == "!",
               let expanded = authoredProjection(spelling(disabledProjection.expression), of: local), expanded == 2,

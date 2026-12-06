@@ -15,7 +15,7 @@ package struct PaxosInductiveConsensusModel: Sendable {
             Assume(!values.isEmpty)
             let chosen = scope.sharedVar(initiallyIn: Subsets(of: values).filter { subset in subset.count <= 1 })
             Do(Step.choose) {
-                When(chosen.isEmpty)
+                Guard(chosen.isEmpty)
                 With(values) { value in chosen.insert(value) }
             }
             Invariant("Inv") {

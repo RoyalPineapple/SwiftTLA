@@ -35,7 +35,7 @@ package struct RandomAccessFileModel: Sendable {
             Do(Step.setLength, over: offsets) { length in
                 // Truncating past the cursor fixes it at EOF. The published spec permits any offset otherwise.
                 With(offsets) { nextPointer in
-                    When(content.elems.count <= length || pointer <= length || nextPointer == length)
+                    Guard(content.elems.count <= length || pointer <= length || nextPointer == length)
                     content.set(FileArray.expression(elems: SequenceMapping(length: length) { i in
                         If(i <= content.elems.count, then: content.elems[i], else: Byte.arbitrary)
                     }))
@@ -43,14 +43,14 @@ package struct RandomAccessFileModel: Sendable {
                 }
             }
             Do(Step.read, over: arguments) { data in
-                When(pointer + data.elems.count <= content.elems.count)
-                When(IntRange(1, through: data.elems.count).allSatisfy { i in
+                Guard(pointer + data.elems.count <= content.elems.count)
+                Guard(IntRange(1, through: data.elems.count).allSatisfy { i in
                     data.elems[i] == content.elems[pointer + i]
                 })
                 pointer.set(pointer + data.elems.count)
             }
             Do(Step.write, over: arguments) { data in
-                When(pointer + data.elems.count <= maxOffset)
+                Guard(pointer + data.elems.count <= maxOffset)
                 let end = pointer + data.elems.count
                 let length = If(content.elems.count >= end, then: content.elems.count, else: end)
                 content.set(FileArray.expression(elems: SequenceMapping(length: length) { i in

@@ -87,7 +87,7 @@ package struct CheckpointCoordinationModel: Sendable {
                 IsTakingCheckpoint[n].set(false)
             }
             let recover = Do(Step.nodeRecovery, over: Node) { n in
-                When(!IsNodeUp[n])
+                Guard(!IsNodeUp[n])
                 IsNodeUp[n].set(true)
                 let saved = LatestCheckpoint.log.prefix(length: LatestCheckpoint.counter - 1)
                 let remaining = If(ReplicatedLog[n].count < LatestCheckpoint.counter, then: 0,
@@ -102,26 +102,26 @@ package struct CheckpointCoordinationModel: Sendable {
                 IsTakingCheckpoint[n].set(false)
             }
             Do(Step.networkFailure, over: Node, Node) { src, dst in
-                When(src != dst)
+                Guard(src != dst)
                 NetworkPath[Pair<Member, Member>.literal(src, dst)].set(false)
             }
             let networkRecovery = Do(Step.networkRecovery, over: Node, Node) { src, dst in
                 NetworkPath[Pair<Member, Member>.literal(src, dst)].set(true)
             }
             let start = Do(Step.start, over: Node) { n in
-                When(CanTakeCheckpoint[n])
+                Guard(CanTakeCheckpoint[n])
                 IsTakingCheckpoint[n].set(true)
             }
             let elect = Do(Step.electLeader, over: Node) { n in
-                When(Leader == NoNode && IsNodeUp[n] && !IsTakingCheckpoint[n] && quorum[n])
-                When(ExecutionCounter[n] == firstOpen)
+                Guard(Leader == NoNode && IsNodeUp[n] && !IsTakingCheckpoint[n] && quorum[n])
+                Guard(ExecutionCounter[n] == firstOpen)
                 Leader.set(n)
                 CanTakeCheckpoint[n].set(false)
             }
             let send = Do(Step.send, over: Node) { prospect in
-                When(Leader != NoNode && quorum[Leader] && Leader != prospect && connected[Pair<Member, Member>.literal(Leader, prospect)])
+                Guard(Leader != NoNode && quorum[Leader] && Leader != prospect && connected[Pair<Member, Member>.literal(Leader, prospect)])
                 let lease = CurrentLease[Leader]
-                When(lease == noLease || lease.assuming(CheckpointLease.self).counter < TimeoutCounter ||
+                Guard(lease == noLease || lease.assuming(CheckpointLease.self).counter < TimeoutCounter ||
                      (connected[Pair<Member, Member>.literal(Leader, lease.assuming(CheckpointLease.self).node)] &&
                       lease.assuming(CheckpointLease.self).counter < LastVotePayload[lease.assuming(CheckpointLease.self).node]) ||
                      (incorrectlyReplaceLeaderLease && lease.assuming(CheckpointLease.self).node == Leader))
@@ -136,7 +136,7 @@ package struct CheckpointCoordinationModel: Sendable {
                 }
             }
             let propagate = Do(Step.propagate, over: Node, Node) { src, dst in
-                When(oneWay[Pair<Member, Member>.literal(src, dst)])
+                Guard(oneWay[Pair<Member, Member>.literal(src, dst)])
                 ReplicatedLog[dst].set(SequenceMapping(length: MaxLog) { i in
                     If(i <= ReplicatedLog[dst].count && ReplicatedLog[dst].at(i) != NoNode,
                        then: ReplicatedLog[dst].at(i),
@@ -144,9 +144,9 @@ package struct CheckpointCoordinationModel: Sendable {
                 })
             }
             let process = Do(Step.process, over: Node) { n in
-                When(IsNodeUp[n] && !IsTakingCheckpoint[n])
+                Guard(IsNodeUp[n] && !IsTakingCheckpoint[n])
                 Let(ExecutionCounter[n]) { i in
-                    When(i >= 1 && i <= ReplicatedLog[n].count && ReplicatedLog[n].at(i) != NoNode)
+                    Guard(i >= 1 && i <= ReplicatedLog[n].count && ReplicatedLog[n].at(i) != NoNode)
                     let request = ReplicatedLog[n].at(i)
                     CanTakeCheckpoint[n].set(Leader != n && n == request && i >= TimeoutCounter)
                     If(n != Leader) {
@@ -157,7 +157,7 @@ package struct CheckpointCoordinationModel: Sendable {
                 }
             }
             let finish = Do(Step.finish, over: Node) { n in
-                When(IsTakingCheckpoint[n])
+                Guard(IsTakingCheckpoint[n])
                 LastVotePayload[n].set(ExecutionCounter[n])
                 CurrentLease[n].set(noLease)
                 CanTakeCheckpoint[n].set(false)
@@ -166,7 +166,7 @@ package struct CheckpointCoordinationModel: Sendable {
                                                               counter: ExecutionCounter[n]))
             }
             Do(Step.timeout) {
-                When(Node.contains { n in
+                Guard(Node.contains { n in
                     TimeoutCounter >= 1 && TimeoutCounter <= ReplicatedLog[n].count && ReplicatedLog[n].at(TimeoutCounter) != NoNode
                 })
                 CanTakeCheckpoint.set(Dictionary<Member, Bool>.mapping(over: Node) { n in

@@ -30,7 +30,7 @@ package struct ABCorrectnessModel: Sendable {
             let receivedValue = scope.sharedVar(tlaName: "rcvd", initiallyIn: dataValues)
 
             Do(Step.send, over: dataValues) { value in
-                When(acknowledgedBit == senderBit)
+                Guard(acknowledgedBit == senderBit)
                 sent.set(value)
                 senderBit.set(1 - senderBit)
             }

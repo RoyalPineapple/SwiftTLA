@@ -19,11 +19,11 @@ package struct BarrierModel {
             let pc = scope.sharedVar(initial: Dictionary<Int, String>.mapping(over: processes) { _ in "b0" })
 
             Do(Step.arrive, over: processes) { process in
-                When(pc[process] == "b0")
+                Guard(pc[process] == "b0")
                 pc[process].set("b1")
             }
             Do(Step.release) {
-                When(processes.allSatisfy { process in pc[process] == "b1" })
+                Guard(processes.allSatisfy { process in pc[process] == "b1" })
                 pc.set(Dictionary<Int, String>.mapping(over: processes) { _ in "b0" })
             }
 

@@ -62,91 +62,91 @@ package struct VoucherTransferModel: Sendable {
             let allLifecyclesAreWorking = Functions(from: vouchers, to: SetExpr<String>.literal("working")).contains(lifecyclePhase)
 
             Do(Step.providerRecordsPreparedPair, over: participants, participants) { sh, dh in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(transactionProviderState == "init")
-                When(messages.contains(Message.first(SourcePrepared.expression(type: "Prepared", vsh: sh))))
-                When(messages.contains(Message.second(OtherMessage.first(DestinationPrepared.expression(type: "Prepared", vdh: dh)))))
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(transactionProviderState == "init")
+                Guard(messages.contains(Message.first(SourcePrepared.expression(type: "Prepared", vsh: sh))))
+                Guard(messages.contains(Message.second(OtherMessage.first(DestinationPrepared.expression(type: "Prepared", vdh: dh)))))
                 preparedParticipants.insert(sh)
                 preparedParticipants.insert(dh)
             }
 
             Do(Step.providerTransfer, over: vouchers) { v in
-                When(voucherStatus[v] == "valid")
-                When(lifecyclePhase[v] == "working")
-                When(transactionProviderState == "init")
-                When(preparedParticipants == participants)
+                Guard(voucherStatus[v] == "valid")
+                Guard(lifecyclePhase[v] == "working")
+                Guard(transactionProviderState == "init")
+                Guard(preparedParticipants == participants)
                 transactionProviderState.set("done")
                 messages.insert(transferMessage)
             }
 
             Do(Step.providerAbort, over: vouchers) { v in
-                When(voucherStatus[v] == "valid")
-                When(lifecyclePhase[v] == "working")
-                When(transactionProviderState == "init")
+                Guard(voucherStatus[v] == "valid")
+                Guard(lifecyclePhase[v] == "working")
+                Guard(transactionProviderState == "init")
                 transactionProviderState.set("done")
                 messages.insert(abortMessage)
             }
 
             Do(Step.sourcePrepare, over: sourceHolders) { sh in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(sourceHolderState[sh] == "holding")
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(sourceHolderState[sh] == "holding")
                 sourceHolderState[sh].set("prepared")
                 messages.insert(Message.first(SourcePrepared.expression(type: "Prepared", vsh: sh)))
             }
 
             Do(Step.sourceChooseToAbort, over: sourceHolders) { sh in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(sourceHolderState[sh] == "holding")
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(sourceHolderState[sh] == "holding")
                 sourceHolderState[sh].set("aborted")
             }
 
             Do(Step.sourceReceivesTransfer, over: sourceHolders) { sh in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(sourceHolderState[sh] == "holding")
-                When(messages.contains(transferMessage))
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(sourceHolderState[sh] == "holding")
+                Guard(messages.contains(transferMessage))
                 sourceHolderState[sh].set("transferred")
             }
 
             Do(Step.sourceReceivesAbort, over: sourceHolders) { sh in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(sourceHolderState[sh] == "holding")
-                When(messages.contains(abortMessage))
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(sourceHolderState[sh] == "holding")
+                Guard(messages.contains(abortMessage))
                 sourceHolderState[sh].set("aborted")
             }
 
             Do(Step.destinationPrepare, over: destinationHolders) { dh in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(destinationHolderState[dh] == "waiting")
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(destinationHolderState[dh] == "waiting")
                 destinationHolderState[dh].set("prepared")
                 messages.insert(Message.second(OtherMessage.first(DestinationPrepared.expression(type: "Prepared", vdh: dh))))
             }
 
             Do(Step.destinationChooseToAbort, over: destinationHolders) { dh in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(destinationHolderState[dh] == "waiting")
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(destinationHolderState[dh] == "waiting")
                 destinationHolderState[dh].set("aborted")
             }
 
             Do(Step.destinationReceivesTransfer, over: destinationHolders) { dh in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(destinationHolderState[dh] == "waiting")
-                When(messages.contains(transferMessage))
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(destinationHolderState[dh] == "waiting")
+                Guard(messages.contains(transferMessage))
                 destinationHolderState[dh].set("holding")
             }
 
             Do(Step.destinationReceivesAbort, over: destinationHolders) { dh in
-                When(allVouchersAreValid)
-                When(allLifecyclesAreWorking)
-                When(destinationHolderState[dh] == "waiting")
-                When(messages.contains(abortMessage))
+                Guard(allVouchersAreValid)
+                Guard(allLifecyclesAreWorking)
+                Guard(destinationHolderState[dh] == "waiting")
+                Guard(messages.contains(abortMessage))
                 destinationHolderState[dh].set("aborted")
             }
 

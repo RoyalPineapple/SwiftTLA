@@ -72,20 +72,20 @@ package struct NonBlockingAtomicCommitModel: Sendable {
             let allRequested = participants.allSatisfy { member in coordinator.request[member] }
 
             let request = Do(Step.request, over: participants) { member in
-                When(coordinator.alive && !coordinator.request[member])
+                Guard(coordinator.alive && !coordinator.request[member])
                 coordinator.request[member].set(true)
             }
             let getVote = Do(Step.getVote, over: participants) { member in
-                When(collecting && allRequested && coordinator.vote[member] == Vote.waiting && participant[member].voteSent)
+                Guard(collecting && allRequested && coordinator.vote[member] == Vote.waiting && participant[member].voteSent)
                 coordinator.vote[member].set(participant[member].vote)
             }
             let detectFault = Do(Step.detectFault, over: participants) { member in
-                When(collecting && allRequested && coordinator.vote[member] == Vote.waiting)
-                When(!participant[member].alive && !participant[member].voteSent)
+                Guard(collecting && allRequested && coordinator.vote[member] == Vote.waiting)
+                Guard(!participant[member].alive && !participant[member].voteSent)
                 coordinator.decision.set(Decision.abort)
             }
             let makeDecision = Do(Step.makeDecision, when: collecting) {
-                When(participants.allSatisfy { member in coordinator.vote[member] != Vote.waiting })
+                Guard(participants.allSatisfy { member in coordinator.vote[member] != Vote.waiting })
                 If(participants.allSatisfy { member in coordinator.vote[member] == Vote.yes }) {
                     coordinator.decision.set(Decision.commit)
                 } else: {
@@ -93,8 +93,8 @@ package struct NonBlockingAtomicCommitModel: Sendable {
                 }
             }
             let coordBroadcast = Do(Step.coordBroadcast, over: participants) { member in
-                When(coordinator.alive && coordinator.decision != Decision.undecided)
-                When(coordinator.broadcast[member] == Decision.notsent)
+                Guard(coordinator.alive && coordinator.decision != Decision.undecided)
+                Guard(coordinator.broadcast[member] == Decision.notsent)
                 coordinator.broadcast[member].set(coordinator.decision)
             }
             Do(Step.coordDie, when: coordinator.alive) {
@@ -103,61 +103,61 @@ package struct NonBlockingAtomicCommitModel: Sendable {
             }
 
             let sendVote = Do(Step.sendVote, over: participants) { member in
-                When(participant[member].alive && coordinator.request[member])
+                Guard(participant[member].alive && coordinator.request[member])
                 participant[member].voteSent.set(true)
             }
             let abortOnVote = Do(Step.abortOnVote, over: participants) { member in
-                When(participant[member].alive && participant[member].decision == Decision.undecided)
-                When(participant[member].voteSent && participant[member].vote == Vote.no)
+                Guard(participant[member].alive && participant[member].decision == Decision.undecided)
+                Guard(participant[member].voteSent && participant[member].vote == Vote.no)
                 participant[member].decision.set(Decision.abort)
             }
             let abortOnTimeoutRequest = Do(Step.abortOnTimeoutRequest, over: participants) { member in
-                When(participant[member].alive && participant[member].decision == Decision.undecided)
-                When(!coordinator.alive && !coordinator.request[member])
+                Guard(participant[member].alive && participant[member].decision == Decision.undecided)
+                Guard(!coordinator.alive && !coordinator.request[member])
                 participant[member].decision.set(Decision.abort)
             }
             let forward = Do(Step.forward, over: participants, participants) { sender, receiver in
-                When(sender != receiver && participant[sender].alive)
+                Guard(sender != receiver && participant[sender].alive)
                 let message = If(decideBeforeForwarding, then: participant[sender].decision, else: participant[sender].forward[sender])
-                When(message != Decision.notsent)
-                When(participant[sender].forward[receiver] == Decision.notsent)
+                Guard(message != Decision.notsent)
+                Guard(participant[sender].forward[receiver] == Decision.notsent)
                 participant[sender].forward[receiver].set(message)
             }
             let preDecideOnForward = Do(Step.preDecideOnForward, over: participants, participants) { receiver, sender in
-                When(!decideBeforeForwarding)
-                When(receiver != sender && participant[receiver].alive)
-                When(participant[receiver].forward[receiver] == Decision.notsent)
-                When(participant[sender].forward[receiver] != Decision.notsent)
+                Guard(!decideBeforeForwarding)
+                Guard(receiver != sender && participant[receiver].alive)
+                Guard(participant[receiver].forward[receiver] == Decision.notsent)
+                Guard(participant[sender].forward[receiver] != Decision.notsent)
                 participant[receiver].forward[receiver].set(participant[sender].forward[receiver])
             }
             let preDecide = Do(Step.preDecide, over: participants) { member in
-                When(!decideBeforeForwarding)
-                When(participant[member].alive && participant[member].forward[member] == Decision.notsent)
-                When(coordinator.broadcast[member] != Decision.notsent)
+                Guard(!decideBeforeForwarding)
+                Guard(participant[member].alive && participant[member].forward[member] == Decision.notsent)
+                Guard(coordinator.broadcast[member] != Decision.notsent)
                 participant[member].forward[member].set(coordinator.broadcast[member])
             }
             let decideNB = Do(Step.decideNB, over: participants) { member in
-                When(!decideBeforeForwarding)
-                When(participant[member].alive)
-                When(participants.allSatisfy { peer in participant[member].forward[peer] != Decision.notsent })
+                Guard(!decideBeforeForwarding)
+                Guard(participant[member].alive)
+                Guard(participants.allSatisfy { peer in participant[member].forward[peer] != Decision.notsent })
                 participant[member].decision.set(participant[member].forward[member])
             }
             let decide = Do(Step.decide, over: participants) { member in
-                When(decideBeforeForwarding && participant[member].alive && participant[member].decision == Decision.undecided)
-                When(coordinator.broadcast[member] != Decision.notsent)
+                Guard(decideBeforeForwarding && participant[member].alive && participant[member].decision == Decision.undecided)
+                Guard(coordinator.broadcast[member] != Decision.notsent)
                 participant[member].decision.set(coordinator.broadcast[member])
             }
             let decideOnForward = Do(Step.decideOnForward, over: participants, participants) { receiver, sender in
-                When(decideBeforeForwarding && receiver != sender && participant[receiver].alive)
-                When(participant[receiver].decision == Decision.undecided && participant[sender].forward[receiver] != Decision.notsent)
+                Guard(decideBeforeForwarding && receiver != sender && participant[receiver].alive)
+                Guard(participant[receiver].decision == Decision.undecided && participant[sender].forward[receiver] != Decision.notsent)
                 participant[receiver].decision.set(participant[sender].forward[receiver])
             }
             let abortOnTimeout = Do(Step.abortOnTimeout, over: participants) { member in
-                When(participant[member].alive && participant[member].decision == Decision.undecided && !coordinator.alive)
-                When(participants.allSatisfy { live in
+                Guard(participant[member].alive && participant[member].decision == Decision.undecided && !coordinator.alive)
+                Guard(participants.allSatisfy { live in
                     !participant[live].alive || coordinator.broadcast[live] == Decision.notsent
                 })
-                When(participants.allSatisfy { sender in
+                Guard(participants.allSatisfy { sender in
                     participant[sender].alive || participants.allSatisfy { receiver in
                         !participant[receiver].alive || participant[sender].forward[receiver] == Decision.notsent
                     }
@@ -165,7 +165,7 @@ package struct NonBlockingAtomicCommitModel: Sendable {
                 participant[member].decision.set(Decision.abort)
             }
             Do(Step.parDie, over: participants) { member in
-                When(participant[member].alive)
+                Guard(participant[member].alive)
                 participant[member].alive.set(false)
                 participant[member].faulty.set(true)
             }

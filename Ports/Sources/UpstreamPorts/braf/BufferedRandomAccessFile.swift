@@ -57,7 +57,7 @@ package struct BufferedRandomAccessFileModel: Sendable {
             }
             Do(Step.seek, over: offsets) { offset in
                 If(offset < bufferStart || offset >= bufferStart + bufferSize) {
-                    When(!dirty)
+                    Guard(!dirty)
                     bufferStart.set((offset / bufferSize) * bufferSize)
                     buffer.set(FileArray.expression(elems: SequenceMapping(length: bufferSize) { i in
                         If(bufferStart + i <= file.elems.count, then: file.elems[bufferStart + i], else: Byte.arbitrary)
@@ -69,7 +69,7 @@ package struct BufferedRandomAccessFileModel: Sendable {
             }
             Do(Step.setLength, over: offsets) { newLength in
                 With(offsets) { nextPointer in
-                    When(file.elems.count <= newLength || pointer <= newLength || nextPointer == newLength)
+                    Guard(file.elems.count <= newLength || pointer <= newLength || nextPointer == newLength)
                     file.set(FileArray.expression(elems: SequenceMapping(length: newLength) { i in
                         If(i <= file.elems.count, then: file.elems[i], else: Byte.arbitrary)
                     }))
@@ -83,12 +83,12 @@ package struct BufferedRandomAccessFileModel: Sendable {
                 }
             }
             Do(Step.readByte, over: bytes) { byte in
-                When(inBuffer && cursor < length)
-                When(byte == buffer.elems[cursor - bufferStart + 1])
+                Guard(inBuffer && cursor < length)
+                Guard(byte == buffer.elems[cursor - bufferStart + 1])
                 cursor += 1
             }
             Do(Step.writeByte, over: bytes) { byte in
-                When(inBuffer && cursor + 1 <= maxOffset)
+                Guard(inBuffer && cursor + 1 <= maxOffset)
                 buffer.set(FileArray.expression(elems: SequenceMapping(length: bufferSize) { i in
                     If(i == cursor - bufferStart + 1, then: byte, else: buffer.elems[i])
                 }))
@@ -97,16 +97,16 @@ package struct BufferedRandomAccessFileModel: Sendable {
                 length.set(If(length > cursor, then: length, else: cursor))
             }
             Do(Step.read, over: arguments) { data in
-                When(inBuffer)
-                When(data.elems.count <= length - cursor && data.elems.count <= bufferStart + bufferSize - cursor)
-                When(IntRange(1, through: data.elems.count).allSatisfy { i in data.elems[i] == buffer.elems[cursor - bufferStart + i] })
+                Guard(inBuffer)
+                Guard(data.elems.count <= length - cursor && data.elems.count <= bufferStart + bufferSize - cursor)
+                Guard(IntRange(1, through: data.elems.count).allSatisfy { i in data.elems[i] == buffer.elems[cursor - bufferStart + i] })
                 cursor += data.elems.count
             }
             Do(Step.write, over: arguments) { data in
-                When(inBuffer)
+                Guard(inBuffer)
                 let room = bufferStart + bufferSize - cursor
                 let written = If(room < data.elems.count, then: room, else: data.elems.count)
-                When(cursor + written <= maxOffset)
+                Guard(cursor + written <= maxOffset)
                 buffer.set(FileArray.expression(elems: SequenceMapping(length: bufferSize) { i in
                     If(i > cursor - bufferStart && i <= cursor - bufferStart + written,
                        then: data.elems[i - (cursor - bufferStart)], else: buffer.elems[i])

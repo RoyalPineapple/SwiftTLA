@@ -360,11 +360,11 @@ struct ShortCircuitFailureModel: Sendable {
             let divisor = scope.sharedVar(initiallyIn: 0...1)
             let result = scope.sharedVar(initial: 0)
             Do(Step.conjunction) {
-                When(enabled && (1 % divisor == 0))
+                Guard(enabled && (1 % divisor == 0))
                 Assign(result, to: 1)
             }
             Do(Step.disjunction) {
-                When(enabled || (1 % divisor == 0))
+                Guard(enabled || (1 % divisor == 0))
                 Assign(result, to: 2)
             }
         }
@@ -382,7 +382,7 @@ struct NestedShortCircuitFailureModel: Sendable {
             let divisor = scope.sharedVar(initiallyIn: 0...1)
             let result = scope.sharedVar(initial: 0)
             Do(Step.advance) {
-                When(enabled && (ready || (1 % divisor == 0)))
+                Guard(enabled && (ready || (1 % divisor == 0)))
                 Assign(result, to: 1)
             }
         }
@@ -400,7 +400,7 @@ struct ConditionalShortCircuitFailureModel: Sendable {
             let divisor = scope.sharedVar(initiallyIn: 0...1)
             let result = scope.sharedVar(initial: 0)
             Do(Step.advance) {
-                When(enabled && If(ready, then: true, else: 1 % divisor == 0))
+                Guard(enabled && If(ready, then: true, else: 1 % divisor == 0))
                 Assign(result, to: 1)
             }
         }
@@ -418,7 +418,7 @@ struct BranchingBooleanFailureModel: Sendable {
             let divisor = scope.sharedVar(initiallyIn: 0...1)
             let result = scope.sharedVar(initial: 0)
             Do(Step.advance) {
-                When(If(enabled, then: ready && (1 % divisor == 0),
+                Guard(If(enabled, then: ready && (1 % divisor == 0),
                     else: !(ready && true)))
                 Assign(result, to: 1)
             }

@@ -25,21 +25,19 @@ package struct DieHardestModel: Sendable {
                         With(Capacities[1].keys) { j in
                             If(operation == 0) {
                                 c1[j].set(Capacities[1][j])
+                            }.ElseIf(operation == 1) {
+                                c1[j].set(0)
                             } else: {
-                                If(operation == 1) {
-                                    c1[j].set(0)
-                                } else: {
-                                    With(Capacities[1].keys) { k in
-                                        When(j != k)
-                                        If(c1[j] < Capacities[1][k] - c1[k]) {
-                                            let amount = c1[j]
-                                            c1[j].set(0)
-                                            c1[k] += amount
-                                        } else: {
-                                            let amount = Capacities[1][k] - c1[k]
-                                            c1[j].set(c1[j] - amount)
-                                            c1[k].set(Capacities[1][k])
-                                        }
+                                With(Capacities[1].keys) { k in
+                                    Guard(j != k)
+                                    If(c1[j] < Capacities[1][k] - c1[k]) {
+                                        let amount = c1[j]
+                                        c1[j].set(0)
+                                        c1[k] += amount
+                                    } else: {
+                                        let amount = Capacities[1][k] - c1[k]
+                                        c1[j].set(c1[j] - amount)
+                                        c1[k].set(Capacities[1][k])
                                     }
                                 }
                             }
@@ -49,21 +47,19 @@ package struct DieHardestModel: Sendable {
                         With(Capacities[2].keys) { j in
                             If(operation == 0) {
                                 c2[j].set(Capacities[2][j])
+                            }.ElseIf(operation == 1) {
+                                c2[j].set(0)
                             } else: {
-                                If(operation == 1) {
-                                    c2[j].set(0)
-                                } else: {
-                                    With(Capacities[2].keys) { k in
-                                        When(j != k)
-                                        If(c2[j] < Capacities[2][k] - c2[k]) {
-                                            let amount = c2[j]
-                                            c2[j].set(0)
-                                            c2[k] += amount
-                                        } else: {
-                                            let amount = Capacities[2][k] - c2[k]
-                                            c2[j].set(c2[j] - amount)
-                                            c2[k].set(Capacities[2][k])
-                                        }
+                                With(Capacities[2].keys) { k in
+                                    Guard(j != k)
+                                    If(c2[j] < Capacities[2][k] - c2[k]) {
+                                        let amount = c2[j]
+                                        c2[j].set(0)
+                                        c2[k] += amount
+                                    } else: {
+                                        let amount = Capacities[2][k] - c2[k]
+                                        c2[j].set(c2[j] - amount)
+                                        c2[k].set(Capacities[2][k])
                                     }
                                 }
                             }

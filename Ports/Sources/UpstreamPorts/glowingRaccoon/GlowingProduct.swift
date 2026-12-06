@@ -59,7 +59,7 @@ package struct GlowingProductModel: Sendable {
                 With(IntRange(0, through: longTemplate), IntRange(0, through: shortTemplate),
                      IntRange(0, through: tinyTemplate)) { long, short, tiny in
                     let count: Expr<Int> = long + short + tiny
-                    When(count >= 1 && count <= primer)
+                    Guard(count >= 1 && count <= primer)
                     tee.set("Warm")
                     stage.set("annealed")
                     primer.set(primer - count)

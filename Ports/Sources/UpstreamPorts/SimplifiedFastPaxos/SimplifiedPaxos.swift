@@ -78,8 +78,8 @@ package struct SimplifiedPaxosModel: Sendable {
             }
             Do(Step.promise) {
                 With(replicas, ballots) { acceptor, ballot in
-                    When(messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: "P1a", ballot: ballot)))))
-                    When(maxBallot[acceptor] < ballot)
+                    Guard(messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: "P1a", ballot: ballot)))))
+                    Guard(maxBallot[acceptor] < ballot)
                     maxBallot[acceptor].set(ballot)
                     messages.insert(Message.first(PhaseOne.second(Promise.expression(type: "P1b", ballot: ballot,
                         acceptor: acceptor, maxVBallot: maxVBallot[acceptor], maxValue: maxValue[acceptor]))))
@@ -87,11 +87,11 @@ package struct SimplifiedPaxosModel: Sendable {
             }
             Do(Step.accept) {
                 With(ballots, quorums) { ballot, quorum in
-                    When(!proposals.contains { proposal in proposal.ballot == ballot })
+                    Guard(!proposals.contains { proposal in proposal.ballot == ballot })
                     let replies = promises.filter { reply in reply.ballot == ballot && quorum.contains(reply.acceptor) }
-                    When(quorum.allSatisfy { acceptor in replies.contains { reply in reply.acceptor == acceptor } })
+                    Guard(quorum.allSatisfy { acceptor in replies.contains { reply in reply.acceptor == acceptor } })
                     With(values) { value in
-                        When(replies.allSatisfy { reply in reply.maxValue == Value.none }
+                        Guard(replies.allSatisfy { reply in reply.maxValue == Value.none }
                             || Select(from: replies) { reply in
                                 replies.allSatisfy { other in other.maxVBallot <= reply.maxVBallot }
                             }.maxValue == value)
@@ -101,8 +101,8 @@ package struct SimplifiedPaxosModel: Sendable {
             }
             Do(Step.accepted) {
                 With(replicas, ballots, values) { acceptor, ballot, value in
-                    When(messages.contains(Message.second(PhaseTwo.first(Proposal.expression(type: "P2a", ballot: ballot, value: value)))))
-                    When(maxBallot[acceptor] <= ballot)
+                    Guard(messages.contains(Message.second(PhaseTwo.first(Proposal.expression(type: "P2a", ballot: ballot, value: value)))))
+                    Guard(maxBallot[acceptor] <= ballot)
                     maxBallot[acceptor].set(ballot)
                     maxVBallot[acceptor].set(ballot)
                     maxValue[acceptor].set(value)
@@ -113,9 +113,9 @@ package struct SimplifiedPaxosModel: Sendable {
             let decide = Do(Step.decide) {
                 With(ballots, quorums) { ballot, quorum in
                     let replies = votes.filter { vote in vote.ballot == ballot && quorum.contains(vote.acceptor) }
-                    When(quorum.allSatisfy { acceptor in replies.contains { vote in vote.acceptor == acceptor } })
+                    Guard(quorum.allSatisfy { acceptor in replies.contains { vote in vote.acceptor == acceptor } })
                     With(values) { value in
-                        When(replies.contains { vote in vote.value == value })
+                        Guard(replies.contains { vote in vote.value == value })
                         decision.set(value)
                     }
                 }

@@ -33,17 +33,17 @@ package struct SimpleAllocatorModel: Sendable {
             let unsat = scope.sharedVar(initial: Dictionary<Client, Set<Resource>>.mapping(over: clients) { _ in Set<Resource>() })
             let alloc = scope.sharedVar(initial: Dictionary<Client, Set<Resource>>.mapping(over: clients) { _ in Set<Resource>() })
             Do(Step.request, over: clients, choices) { client, requested in
-                When(unsat[client].isEmpty && alloc[client].isEmpty && !requested.isEmpty)
+                Guard(unsat[client].isEmpty && alloc[client].isEmpty && !requested.isEmpty)
                 unsat[client].set(requested)
             }
             let allocate = Do(Step.allocate, over: clients, choices) { client, granted in
-                When(!granted.isEmpty && granted.isSubset(of: unsat[client]))
-                When(clients.allSatisfy { other in alloc[other].intersection(granted).isEmpty })
+                Guard(!granted.isEmpty && granted.isSubset(of: unsat[client]))
+                Guard(clients.allSatisfy { other in alloc[other].intersection(granted).isEmpty })
                 alloc[client].set(alloc[client].union(granted))
                 unsat[client].set(unsat[client].subtracting(granted))
             }
             let giveBack = Do(Step.giveBack, over: clients, choices) { client, returned in
-                When(!returned.isEmpty && returned.isSubset(of: alloc[client]))
+                Guard(!returned.isEmpty && returned.isSubset(of: alloc[client]))
                 alloc[client].set(alloc[client].subtracting(returned))
             }
 

@@ -46,7 +46,7 @@ struct AuthoredBranchWitnessTests {
                     precondition(source.file == #filePath && source.line == source.endLine)
                     let line = lines[source.line - 1]
                     let bytes = Array(line.utf8)
-                    precondition(String(decoding: bytes[(source.column - 1)..<(source.endColumn - 1)], as: UTF8.self) == "When(value < 2)")
+                    precondition(String(decoding: bytes[(source.column - 1)..<(source.endColumn - 1)], as: UTF8.self) == "Guard(value < 2)")
                     precondition(line.hasSuffix(index == 0 ? "// first" : "// second"))
                 }
                 for initial in 0...2 {
@@ -76,7 +76,7 @@ struct AuthoredBranchWitnessTests {
         try #require(clock.components(separatedBy: reset).count == 2)
         let broken = clock.replacingOccurrences(of: reset, with: "hour += 1")
             .replacingOccurrences(of: "struct ClockModel", with: "struct BrokenClock")
-        let midnight = "When(second == 59, minute == 59, hour == 23)"
+        let midnight = "Guard(second == 59, minute == 59, hour == 23)"
         try #require(broken.components(separatedBy: midnight).count == 2)
         let moved = broken.replacingOccurrences(of: "struct BrokenClock", with: "struct MovedClock")
             .replacingOccurrences(of: midnight, with: "\n\n                        " + midnight)
@@ -90,7 +90,7 @@ struct AuthoredBranchWitnessTests {
                     let report = try machine.checkReport(properties: [property], checkDeadlock: false, maximumStates: 10)
                     guard case .counterexample(let witness) = report.outcome, witness.trace.count == 2,
                           let location = witness.branch(at: 1) else { fatalError(report.description) }
-                    precondition(source[location.line - 1].trimmingCharacters(in: .whitespaces).hasPrefix("When(second == 59, minute == 59, hour == 23)"))
+                    precondition(source[location.line - 1].trimmingCharacters(in: .whitespaces).hasPrefix("Guard(second == 59, minute == 59, hour == 23)"))
                     precondition(location.file == #filePath && report.description.contains(location.description))
                     let replayed = try machine.replay(witness)
                     precondition(replayed.snapshot == witness.trace[1].state)

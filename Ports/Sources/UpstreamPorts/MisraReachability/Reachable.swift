@@ -47,7 +47,7 @@ package struct ReachableModel: Sendable {
             let pc = scope.sharedVar(initial: "a")
 
             let processFrontierOrFinish = Do(Step.processFrontierOrFinish) {
-                When(pc == "a")
+                Guard(pc == "a")
                 If(vroot.isEmpty) {
                     pc.set("Done")
                 } else: {
@@ -62,7 +62,7 @@ package struct ReachableModel: Sendable {
                 }
             }
             let terminating = Do(Step.terminating) {
-                When(pc == "Done")
+                Guard(pc == "Done")
                 Skip()
             }
             WeakFairness(anyOf: [processFrontierOrFinish, terminating])

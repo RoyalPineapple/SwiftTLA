@@ -34,63 +34,63 @@ package struct TCPModel: Sendable {
             })
 
             Do(Step.passiveOpen, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "CLOSED")
+                Guard(local != remote && connstate[local] == "CLOSED")
                 connstate[local].set("LISTEN")
                 tcb[local].set(true)
             }
 
             Do(Step.activeOpen, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "CLOSED")
+                Guard(local != remote && connstate[local] == "CLOSED")
                 network[remote].append("SYN")
                 connstate[local].set("SYN-SENT")
                 tcb[local].set(true)
             }
 
             let closeSynSent = Do(Step.closeSynSent, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "SYN-SENT")
+                Guard(local != remote && connstate[local] == "SYN-SENT")
                 connstate[local].set("CLOSED")
                 tcb[local].set(false)
             }
 
             Do(Step.closeSynReceived, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "SYN-RECEIVED")
+                Guard(local != remote && connstate[local] == "SYN-RECEIVED")
                 network[remote].append("FIN")
                 connstate[local].set("FIN-WAIT-1")
             }
 
             Do(Step.send, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "LISTEN")
+                Guard(local != remote && connstate[local] == "LISTEN")
                 network[remote].append("SYN")
                 connstate[local].set("SYN-SENT")
             }
 
             Do(Step.closeListen, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "LISTEN")
+                Guard(local != remote && connstate[local] == "LISTEN")
                 connstate[local].set("CLOSED")
                 tcb[local].set(false)
             }
 
             Do(Step.closeEstablished, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "ESTABLISHED")
+                Guard(local != remote && connstate[local] == "ESTABLISHED")
                 network[remote].append("FIN")
                 connstate[local].set("FIN-WAIT-1")
             }
 
             Do(Step.closeCloseWait, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "CLOSE-WAIT")
+                Guard(local != remote && connstate[local] == "CLOSE-WAIT")
                 network[remote].append("FIN")
                 connstate[local].set("LAST-ACK")
             }
 
             let synSent = Do(Step.synSent, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "SYN-SENT" && !network[local].isEmpty)
+                Guard(local != remote && connstate[local] == "SYN-SENT" && !network[local].isEmpty)
                 Either {
-                    When(network[local].head() == "SYN")
+                    Guard(network[local].head() == "SYN")
                     network[local].set(network[local].tail())
                     network[remote].append("SYN,ACK")
                     connstate[local].set("SYN-RECEIVED")
                 } or: {
-                    When(network[local].head() == "SYN,ACK")
+                    Guard(network[local].head() == "SYN,ACK")
                     network[local].set(network[local].tail())
                     network[remote].append("ACK")
                     connstate[local].set("ESTABLISHED")
@@ -98,90 +98,90 @@ package struct TCPModel: Sendable {
             }
 
             let synReceived = Do(Step.synReceived, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "SYN-RECEIVED" && !network[local].isEmpty)
+                Guard(local != remote && connstate[local] == "SYN-RECEIVED" && !network[local].isEmpty)
                 Either {
-                    When(network[local].head() == "RST")
+                    Guard(network[local].head() == "RST")
                     network[local].set(network[local].tail())
                     connstate[local].set("LISTEN")
                 } or: {
-                    When(network[local].head() == "ACK")
+                    Guard(network[local].head() == "ACK")
                     network[local].set(network[local].tail())
                     connstate[local].set("ESTABLISHED")
                 }
             }
 
             let listen = Do(Step.listen, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "LISTEN" && !network[local].isEmpty)
-                When(network[local].head() == "SYN")
+                Guard(local != remote && connstate[local] == "LISTEN" && !network[local].isEmpty)
+                Guard(network[local].head() == "SYN")
                 network[local].set(network[local].tail())
                 network[remote].append("SYN,ACK")
                 connstate[local].set("SYN-RECEIVED")
             }
 
             let established = Do(Step.established, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "ESTABLISHED" && !network[local].isEmpty)
-                When(network[local].head() == "FIN")
+                Guard(local != remote && connstate[local] == "ESTABLISHED" && !network[local].isEmpty)
+                Guard(network[local].head() == "FIN")
                 network[local].set(network[local].tail())
                 network[remote].append("ACKofFIN")
                 connstate[local].set("CLOSE-WAIT")
             }
 
             let finWait1 = Do(Step.finWait1, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "FIN-WAIT-1" && !network[local].isEmpty)
+                Guard(local != remote && connstate[local] == "FIN-WAIT-1" && !network[local].isEmpty)
                 Either {
-                    When(network[local].head() == "FIN")
+                    Guard(network[local].head() == "FIN")
                     network[local].set(network[local].tail())
                     network[remote].append("ACKofFIN")
                     connstate[local].set("CLOSING")
                 } or: {
-                    When(network[local].head() == "ACKofFIN")
+                    Guard(network[local].head() == "ACKofFIN")
                     network[local].set(network[local].tail())
                     connstate[local].set("FIN-WAIT-2")
                 }
             }
 
             let finWait2 = Do(Step.finWait2, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "FIN-WAIT-2" && !network[local].isEmpty)
-                When(network[local].head() == "FIN")
+                Guard(local != remote && connstate[local] == "FIN-WAIT-2" && !network[local].isEmpty)
+                Guard(network[local].head() == "FIN")
                 network[local].set(network[local].tail())
                 network[remote].append("ACKofFIN")
                 connstate[local].set("TIME-WAIT")
             }
 
             let closing = Do(Step.closing, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "CLOSING" && !network[local].isEmpty)
-                When(network[local].head() == "ACKofFIN")
+                Guard(local != remote && connstate[local] == "CLOSING" && !network[local].isEmpty)
+                Guard(network[local].head() == "ACKofFIN")
                 network[local].set(network[local].tail())
                 connstate[local].set("TIME-WAIT")
             }
 
             let lastAck = Do(Step.lastAck, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "LAST-ACK" && !network[local].isEmpty)
-                When(network[local].head() == "ACKofFIN")
+                Guard(local != remote && connstate[local] == "LAST-ACK" && !network[local].isEmpty)
+                Guard(network[local].head() == "ACKofFIN")
                 network[local].set(network[local].tail())
                 connstate[local].set("CLOSED")
             }
 
             let timeWait = Do(Step.timeWait, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "TIME-WAIT" && tcb[local])
+                Guard(local != remote && connstate[local] == "TIME-WAIT" && tcb[local])
                 connstate[local].set("CLOSED")
                 tcb[local].set(false)
             }
             let note2 = Do(Step.note2, over: peers, peers) { local, remote in
-                When(local != remote && connstate[local] == "FIN-WAIT-1")
-                When(network[local].count >= 2 && network[local][1] == "FIN" && network[local][2] == "ACKofFIN")
+                Guard(local != remote && connstate[local] == "FIN-WAIT-1")
+                Guard(network[local].count >= 2 && network[local][1] == "FIN" && network[local][2] == "ACKofFIN")
                 network[local].set(network[local].tail().tail())
                 network[remote].append("ACKofFIN")
                 connstate[local].set("TIME-WAIT")
             }
             Do(Step.note3, over: peers, peers) { local, remote in
-                When(local != remote)
+                Guard(local != remote)
                 Either {
-                    When(tcb[local])
+                    Guard(tcb[local])
                     network[remote].append("RST")
                     connstate[local].set("TIME-WAIT")
                 } or: {
-                    When(!network[local].isEmpty && network[local].head() == "RST")
+                    Guard(!network[local].isEmpty && network[local].head() == "RST")
                     network[local].set(network[local].tail())
                     With(Set<String>(["LISTEN", "CLOSED"])) { next in connstate[local].set(next) }
                 }

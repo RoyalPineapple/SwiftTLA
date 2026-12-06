@@ -1077,7 +1077,7 @@ struct NativeCodeGenerationTests {
                     let nativeCounter = Algorithm(label: "NativeCounter", scoped: { scope in
                         let count = scope.sharedVar(_name: "count", initial: 0)
                         While(Step.advance, true) {
-                            When(count < 3)
+                            Guard(count < 3)
                             Assign(count, to: count + 1)
                         }
                     })

@@ -58,7 +58,7 @@ struct LaterTraceSafetySimulationModel {
         #spec("LaterTraceSafetySimulation") { scope in
             let value = scope.sharedVar(initial: 2)
             Do(Step.choose) {
-                When(value != 0)
+                Guard(value != 0)
                 With(IntRange(0, through: 1)) { choice in
                     Assign(value, to: If(value == 2, then: choice, else: -1))
                 }

@@ -300,7 +300,7 @@ import SwiftTLAMacros
             let MacroScope = Algorithm(scoped: { scope in
                 let enabled = scope.sharedVar(_name: "enabled", initial: true)
                 let waitUntilEnabled = Macro { (value: MacroParameter<Bool>) in
-                    When(enabled == value.expr)
+                    Guard(enabled == value.expr)
                 }
                 Do(TestControlLabel.advance) { waitUntilEnabled(enabled) }
             })
@@ -1001,7 +1001,7 @@ import SwiftTLAMacros
                 let count = scope.sharedVar(_name: "count", initial: 0)
                 Each(Node.all, fairness: .strong) { node in
                     While(TestControlLabel.increment, count < 2) {
-                        When(count >= 0)
+                        Guard(count >= 0)
                         With(Node.all) { choice in
                             Assert(choice == node)
                             Assign(count, to: count + 1)
@@ -1163,7 +1163,7 @@ import SwiftTLAMacros
             let MacroLock = Algorithm { scope in
                 let lock = scope.sharedVar(_name: "lock", initial: 1)
                 let acquire = Macro { (value: MacroParameter<Int>) in
-                    When(value == 1)
+                    Guard(value == 1)
                     Assign(value, to: 0)
                 }
                 Each(Node.all) { _ in
@@ -1193,7 +1193,7 @@ import SwiftTLAMacros
                 Each(Node.all, scoped: { _, process in
                     let count = process.localVar(_name: "count", initial: 0)
                     let advance = Macro {
-                        When(count == 0)
+                        Guard(count == 0)
                         Assign(count, to: count + 1)
                     }
                     Do(TestControlLabel.acquire) { advance() }
@@ -1306,7 +1306,7 @@ import SwiftTLAMacros
                     ballot >= 0 && value >= 0
                 }
                 let vote = Macro { (pair: MacroParameter<Pair<Int, Int>>) in
-                    When(
+                    Guard(
                         pair.expr.first() >= 0
                             && FormalCall(as: Bool.self, "SafeAt", pair.expr.first(), pair.expr.second())
                     )
@@ -1574,7 +1574,7 @@ import SwiftTLAMacros
                             (Node.one, Node.two),
                             (Node.two, Node.one)
                         )
-                        When(successor[node] == Node.two)
+                        Guard(successor[node] == Node.two)
                     }
                 }
             }

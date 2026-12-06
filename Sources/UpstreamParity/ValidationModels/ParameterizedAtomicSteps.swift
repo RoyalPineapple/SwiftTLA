@@ -17,7 +17,7 @@ package struct ParameterizedAtomicSteps: Sendable {
                 Assert(copied == member)
             }
             Do(Step.transfer, over: members, members) { source, destination in
-                When(source != destination && value == source)
+                Guard(source != destination && value == source)
                 Assign(value, to: destination)
                 Assign(copied, to: value)
                 Assert(copied == destination)

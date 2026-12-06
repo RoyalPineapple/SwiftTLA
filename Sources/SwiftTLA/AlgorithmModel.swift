@@ -793,6 +793,15 @@ package struct AlgorithmAssignmentModel: Sendable, Equatable {
 }
 
 package indirect enum AlgorithmStatementModel: Sendable, Equatable {
+    package static func conditional(_ arms: [(StateExpr, [Self])], otherwise: [Self]) -> Self {
+        precondition(!arms.isEmpty)
+        var tail = otherwise
+        for (predicate, body) in arms.reversed() {
+            tail = [.ifElse(predicate, body, tail)]
+        }
+        return tail[0]
+    }
+
     package static func guardedChoice(
         _ first: [Self], _ second: [Self], remaining: [[Self]]
     ) -> Self {

@@ -42,7 +42,7 @@ package struct APSpanningModel: Sendable {
                             When(node == root || prnt[node] != NoPrnt) {
                                 With(Proc) { destination in
                                     let link = Pair<Node, Node>.literal(node, destination)
-                                    When(nbrs.contains(link) && !msg.contains(link))
+                                    Guard(nbrs.contains(link) && !msg.contains(link))
                                     msg.insert(link)
                                 }
                             }

@@ -72,8 +72,8 @@ package struct InnerSerialModel: Sendable {
                         else: entry.assuming(Operation.self).req)
                 }
                 With(Subsets(of: edges)) { total in
-                    When(ids.allSatisfy { i in !total.contains(TupleExpr<OperationID>.literal(i, i)) })
-                    When(ids.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
+                    Guard(ids.allSatisfy { i in !total.contains(TupleExpr<OperationID>.literal(i, i)) })
+                    Guard(ids.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
                         ids.allSatisfy { (j: WithValue<OperationID>) -> Expr<Bool> in
                             let same: Expr<Bool> = i == j
                             let forward: Expr<Bool> = total.contains(TupleExpr<OperationID>.literal(i, j))
@@ -81,7 +81,7 @@ package struct InnerSerialModel: Sendable {
                             return same || forward || reverse
                         }
                     })
-                    When(ids.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
+                    Guard(ids.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
                         ids.allSatisfy { (j: WithValue<OperationID>) -> Expr<Bool> in
                             ids.allSatisfy { (k: WithValue<OperationID>) -> Expr<Bool> in
                                 let first: Expr<Bool> = total.contains(TupleExpr<OperationID>.literal(i, j))
@@ -91,7 +91,7 @@ package struct InnerSerialModel: Sendable {
                             }
                         }
                     })
-                    When(ids.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
+                    Guard(ids.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
                         ids.allSatisfy { (j: WithValue<OperationID>) -> Expr<Bool> in
                             let differentProcess: Expr<Bool> = i.proc != j.proc
                             let reversedIndex: Expr<Bool> = i.idx >= j.idx
@@ -102,7 +102,7 @@ package struct InnerSerialModel: Sendable {
                     let reads: Expr<Set<OperationID>> = ids.filter { i in
                         operationQueues[i.proc][i.idx].recordFields.contains("source")
                     }
-                    When(reads.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
+                    Guard(reads.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
                         !ids.contains { (j: WithValue<OperationID>) -> Expr<Bool> in
                             let isWrite: Expr<Bool> = requestsAfter[j].op == "Wr"
                             let sameAddress: Expr<Bool> = requestsAfter[j].adr == requestsAfter[i].adr
@@ -120,9 +120,9 @@ package struct InnerSerialModel: Sendable {
                             return isWrite && sameAddress && orderedBeforeRead && (isInitial || afterSource)
                         }
                     })
-                    When(operationOrder.isSubset(of: total))
+                    Guard(operationOrder.isSubset(of: total))
                     With(Subsets(of: total)) { candidate in
-                        When(operationOrder.isSubset(of: candidate))
+                        Guard(operationOrder.isSubset(of: candidate))
                         operationOrder.set(candidate)
                     }
                 }
@@ -146,14 +146,14 @@ package struct InnerSerialModel: Sendable {
             }
             let initialValue = Select(from: values) { _ in true }
             Do(Step.issueRequest, over: processes, requests, registers) { proc, req, reg in
-                When(registerFile[proc][reg].op == "Free")
+                Guard(registerFile[proc][reg].op == "Free")
                 let queued = operationQueues[proc].appending(QueueEntry.first(Operation.expression(req: req, reg: reg)))
                 registerFile[proc][reg].set(req)
                 operationQueues[proc].set(queued)
                 extendOperationOrder()
             }
             let completeWrite: AtomicStep = Do(Step.completeWrite, over: processes, registers) { proc, reg in
-                When(registerFile[proc][reg].op == "Wr")
+                Guard(registerFile[proc][reg].op == "Wr")
                 let idx: Expr<Int> = Select(from: IntRange(1, through: operationQueues[proc].count)) { i in
                     registerAt[OperationID.expression(proc: proc, idx: i)] == reg
                 }
@@ -170,7 +170,7 @@ package struct InnerSerialModel: Sendable {
             }
             let completeRead: AtomicStep = Do(Step.completeRead, over: processes, registers) { proc, reg in
                 let req: Expr<RegisterValue> = registerFile[proc][reg].expr
-                When(req.op == "Rd")
+                Guard(req.op == "Rd")
                 let idx: Expr<Int> = Select(from: IntRange(1, through: operationQueues[proc].count)) { i in
                     registerAt[OperationID.expression(proc: proc, idx: i)] == reg
                 }

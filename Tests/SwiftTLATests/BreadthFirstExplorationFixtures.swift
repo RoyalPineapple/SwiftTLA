@@ -10,7 +10,7 @@ struct ConvergingFrontiers {
             let convergingFrontiers = Algorithm(label: "ConvergingFrontiers", scoped: { scope in
                 let node = scope.sharedVar(_name: "node", initiallyIn: SetExpr<Int>.literal(1, 3))
                 While(Step.advance, true) {
-                    When(node <= 128)
+                    Guard(node <= 128)
                     If(node == 3 || node == 128) {
                         Assign(node, to: 256)
                     } else: {

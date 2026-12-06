@@ -24,9 +24,9 @@ package struct FolkloreBroadcastModel: Sendable {
 
             Do(Step.next) {
                 With(correct) { process in
-                    When(pc[process] != "CR")
+                    Guard(pc[process] != "CR")
                     With(Subsets(of: sent)) { delivery in
-                        When(received[process].isSubset(of: delivery))
+                        Guard(received[process].isSubset(of: delivery))
                         received[process].set(delivery)
                         Either {
                             When(pc[process] == "V1") {

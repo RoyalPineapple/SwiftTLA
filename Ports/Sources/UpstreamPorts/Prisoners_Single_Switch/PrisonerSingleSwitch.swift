@@ -44,11 +44,9 @@ package struct PrisonerSingleSwitchModel: Sendable {
                         count += 1
                     }
                     announced.set(count >= victoryThreshold)
-                } else: {
-                    If(light == Light.off && signalled[prisoner] < signalLimit) {
-                        light.set(Light.on)
-                        signalled[prisoner] += 1
-                    }
+                }.ElseIf(light == Light.off && signalled[prisoner] < signalLimit) {
+                    light.set(Light.on)
+                    signalled[prisoner] += 1
                 }
                 visitedPrisoners.insert(prisoner)
             }

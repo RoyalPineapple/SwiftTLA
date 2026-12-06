@@ -44,7 +44,7 @@ package struct ChannelModel: Sendable {
             })
 
             Do(Step.send, over: Data) { d in
-                When(chan.rdy == chan.ack)
+                Guard(chan.rdy == chan.ack)
                 chan.val.set(d)
                 chan.rdy.set(1 - chan.rdy)
             }

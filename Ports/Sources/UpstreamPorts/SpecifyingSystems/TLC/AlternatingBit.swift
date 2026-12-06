@@ -34,7 +34,7 @@ package struct AlternatingBitModel: Sendable {
             let receivedValue = scope.sharedVar(tlaName: "rcvd", initiallyIn: dataValues)
 
             Do(Step.send, over: dataValues) { value in
-                When(acknowledgedBit == senderBit)
+                Guard(acknowledgedBit == senderBit)
                 messageQueue.append(Pair<Int, Datum>.literal(1 - senderBit, value))
                 sent.set(value)
                 senderBit.set(1 - senderBit)

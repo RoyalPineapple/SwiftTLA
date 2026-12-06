@@ -115,7 +115,7 @@ struct GeneratedScalarGuardProofModel {
             let right = scope.sharedVar(initial: 3)
             let advanced = scope.sharedVar(initial: false)
             Do(Step.advance) {
-                When(left < right)
+                Guard(left < right)
                 Assign(advanced, to: true)
             }
         }
@@ -132,7 +132,7 @@ struct GeneratedStringGuardProofModel {
             let right = scope.sharedVar(initial: "alpha")
             let advanced = scope.sharedVar(initial: false)
             Do(Step.advance) {
-                When((left == right) && (left == "alpha") && (left != "beta"))
+                Guard((left == right) && (left == "alpha") && (left != "beta"))
                 Assign(advanced, to: true)
             }
         }

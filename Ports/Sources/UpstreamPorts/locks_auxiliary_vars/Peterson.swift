@@ -57,7 +57,7 @@ package struct PetersonModel: ParameterlessGeneratedModel {
                                 then: Process.two,
                                 else: Process.one
                             )) { other in
-                            When(c[other] == false || turn == process)
+                            Guard(c[other] == false || turn == process)
                         }
                     }
                     Do(Step.criticalSection) {

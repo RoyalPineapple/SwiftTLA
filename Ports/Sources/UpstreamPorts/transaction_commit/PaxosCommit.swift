@@ -90,21 +90,21 @@ package struct PaxosCommitModel: Sendable {
             let decisions = msgs.filter { m in m.recordFields == Set<String>(["type"]) }.mapping { m in m.assuming(Decision.self) }
 
             Do(Step.prepare, over: managers) { manager in
-                When(rmState[manager] == "working")
+                Guard(rmState[manager] == "working")
                 rmState[manager].set("prepared")
                 msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: "phase2a", ins: manager, bal: 0, val: "prepared")))))
             }
             Do(Step.abort, over: managers) { manager in
-                When(rmState[manager] == "working")
+                Guard(rmState[manager] == "working")
                 rmState[manager].set("aborted")
                 msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: "phase2a", ins: manager, bal: 0, val: "aborted")))))
             }
             Do(Step.receiveCommit, over: managers) { manager in
-                When(msgs.contains(Message.second(Decision.expression(type: "Commit"))))
+                Guard(msgs.contains(Message.second(Decision.expression(type: "Commit"))))
                 rmState[manager].set("committed")
             }
             Do(Step.receiveAbort, over: managers) { manager in
-                When(msgs.contains(Message.second(Decision.expression(type: "Abort"))))
+                Guard(msgs.contains(Message.second(Decision.expression(type: "Abort"))))
                 rmState[manager].set("aborted")
             }
             Do(Step.requestPromise, over: laterBallots, managers) { ballot, manager in
@@ -112,8 +112,8 @@ package struct PaxosCommitModel: Sendable {
             }
             Do(Step.promise, over: acceptors) { acceptor in
                 With(managers, laterBallots) { manager, ballot in
-                    When(msgs.contains(Message.first(PhaseMessage.first(PhaseOne.first(Prepare.expression(type: "phase1a", ins: manager, bal: ballot))))))
-                    When(aState[manager][acceptor].mbal < ballot)
+                    Guard(msgs.contains(Message.first(PhaseMessage.first(PhaseOne.first(Prepare.expression(type: "phase1a", ins: manager, bal: ballot))))))
+                    Guard(aState[manager][acceptor].mbal < ballot)
                     msgs.insert(Message.first(PhaseMessage.first(PhaseOne.second(Promise.expression(
                         type: "phase1b", ins: manager, mbal: ballot, bal: aState[manager][acceptor].bal,
                         val: aState[manager][acceptor].val, acc: acceptor)))))
@@ -121,10 +121,10 @@ package struct PaxosCommitModel: Sendable {
                 }
             }
             Do(Step.propose, over: laterBallots, managers) { ballot, manager in
-                When(!proposals.contains { m in m.bal == ballot && m.ins == manager })
+                Guard(!proposals.contains { m in m.bal == ballot && m.ins == manager })
                 With(quorums) { quorum in
                     let replies = promises.filter { m in m.ins == manager && m.mbal == ballot && quorum.contains(m.acc) }
-                    When(quorum.allSatisfy { acceptor in replies.contains { m in m.acc == acceptor } })
+                    Guard(quorum.allSatisfy { acceptor in replies.contains { m in m.acc == acceptor } })
                     let value = If(replies.allSatisfy { m in m.bal == -1 }, then: "aborted", else:
                         Select(from: replies) { m in replies.allSatisfy { other in other.bal <= m.bal } }.val)
                     msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: "phase2a", ins: manager, bal: ballot, val: value)))))
@@ -132,8 +132,8 @@ package struct PaxosCommitModel: Sendable {
             }
             Do(Step.vote, over: acceptors) { acceptor in
                 With(managers, ballots, outcomes) { manager, ballot, value in
-                    When(msgs.contains(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: "phase2a", ins: manager, bal: ballot, val: value))))))
-                    When(aState[manager][acceptor].mbal <= ballot)
+                    Guard(msgs.contains(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: "phase2a", ins: manager, bal: ballot, val: value))))))
+                    Guard(aState[manager][acceptor].mbal <= ballot)
                     aState[manager][acceptor].set(AcceptedState.expression(mbal: ballot, bal: ballot, val: value))
                     msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.second(Vote.expression(type: "phase2b", acc: acceptor, ins: manager, bal: ballot, val: value)))))
                 }

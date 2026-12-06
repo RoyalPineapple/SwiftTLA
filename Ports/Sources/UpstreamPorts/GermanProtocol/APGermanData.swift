@@ -73,32 +73,32 @@ package struct APGermanDataModel: Sendable {
             let auxData = scope.sharedVar(initial: memData)
 
             Do(Step.store, over: nodes, data) { i, d in
-                When(cache[i].state == "E")
+                Guard(cache[i].state == "E")
                 cache[i].data.set(d)
                 auxData.set(d)
             }
             Do(Step.sendReq, over: nodes) { i in
-                When(chan1[i].cmd == "Empty")
+                Guard(chan1[i].cmd == "Empty")
                 With(requests) { c in
-                    When(cache[i].state == "I" || (c == "ReqE" && cache[i].state == "S"))
+                    Guard(cache[i].state == "I" || (c == "ReqE" && cache[i].state == "S"))
                     chan1[i].cmd.set(c)
                 }
             }
             Do(Step.recvReq, over: nodes) { i in
-                When(curCmd == "Empty" && requests.contains(chan1[i].cmd))
+                Guard(curCmd == "Empty" && requests.contains(chan1[i].cmd))
                 curCmd.set(chan1[i].cmd)
                 curPtr.set(i)
                 chan1[i].cmd.set("Empty")
                 invSet.set(shrSet)
             }
             Do(Step.sendInv, over: nodes) { i in
-                When(chan2[i].cmd == "Empty" && invSet.contains(i))
-                When(curCmd == "ReqE" || (curCmd == "ReqS" && exGntd))
+                Guard(chan2[i].cmd == "Empty" && invSet.contains(i))
+                Guard(curCmd == "ReqE" || (curCmd == "ReqS" && exGntd))
                 chan2[i].cmd.set("Inv")
                 invSet.remove(i)
             }
             Do(Step.sendInvAck, over: nodes) { i in
-                When(chan2[i].cmd == "Inv" && chan3[i].cmd == "Empty")
+                Guard(chan2[i].cmd == "Inv" && chan3[i].cmd == "Empty")
                 chan2[i].cmd.set("Empty")
                 chan2[i].data.set(noData)
                 chan3[i].cmd.set("InvAck")
@@ -107,7 +107,7 @@ package struct APGermanDataModel: Sendable {
                 cache[i].data.set(noData)
             }
             Do(Step.recvInvAck, over: nodes) { i in
-                When(chan3[i].cmd == "InvAck" && curCmd != "Empty")
+                Guard(chan3[i].cmd == "InvAck" && curCmd != "Empty")
                 chan3[i].cmd.set("Empty")
                 shrSet.remove(i)
                 If(exGntd) {
@@ -117,8 +117,8 @@ package struct APGermanDataModel: Sendable {
                 }
             }
             Do(Step.sendGnt, over: nodes) { i in
-                When(requests.contains(curCmd) && curPtr == i && chan2[i].cmd == "Empty")
-                When(!exGntd && (curCmd != "ReqE" || shrSet.isEmpty))
+                Guard(requests.contains(curCmd) && curPtr == i && chan2[i].cmd == "Empty")
+                Guard(!exGntd && (curCmd != "ReqE" || shrSet.isEmpty))
                 chan2[i].cmd.set(If(curCmd == "ReqS", then: "GntS", else: "GntE"))
                 chan2[i].data.set(memData)
                 shrSet.insert(i)
@@ -127,7 +127,7 @@ package struct APGermanDataModel: Sendable {
                 curPtr.set(noNode)
             }
             Do(Step.recvGnt, over: nodes) { i in
-                When(grants.contains(chan2[i].cmd))
+                Guard(grants.contains(chan2[i].cmd))
                 cache[i].state.set(If(chan2[i].cmd == "GntS", then: "S", else: "E"))
                 cache[i].data.set(chan2[i].data)
                 chan2[i].cmd.set("Empty")
