@@ -60,6 +60,7 @@ package enum DijkstraMutexModel {
             ]))
 
             let NonCriticalMayStutter = FairnessProfile(excluding: [Label.nonCritical])
+            NonCriticalMayStutter
             Algorithm("Mutex") { scope in
                 let b = scope.sharedVar(initial: Dictionary<Process, Bool>.mapping(over: Proc) { _ in true })
                 let c = scope.sharedVar(initial: Dictionary<Process, Bool>.mapping(over: Proc) { _ in true })
