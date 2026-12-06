@@ -6,48 +6,62 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum GlowingStagesModel {
-    private enum Step: String, CaseIterable { case heat, cool, anneal, extend }
+    package struct Configuration: Sendable {
+        @TLAName("DNA") package let initialDNA: Int
+        @TLAName("PRIMER") package let initialPrimer: Int
+    }
+
+    package struct State {
+        package var tee: FormalString = "Hot"
+        package var primer: Int
+        package var dna: Int
+        package var template: Int = 0
+        package var hybrid: Int = 0
+        package var stage: FormalString = "init"
+        package var cycle: Int = 0
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case heat
+        case cool
+        case anneal
+        case extend
+    }
 
     package static var spec: TLASpec {
-        #spec("stages") { scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "stages") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let DNA = scope.parameter(as: Int.self, in: 5...5)
-            let PRIMER = scope.parameter(as: Int.self, in: 5...5)
-            let tee = scope.sharedVar(initial: "Hot")
-            let primer = scope.sharedVar(initial: PRIMER)
-            let dna = scope.sharedVar(initial: DNA)
-            let template = scope.sharedVar(initial: 0)
-            let hybrid = scope.sharedVar(initial: 0)
-            let stage = scope.sharedVar(initial: "init")
-            let cycle = scope.sharedVar(initial: 0)
+            let state = State.initially(in: scope,
+                primer: .value(config.initialPrimer),
+                dna: .value(config.initialDNA))
 
-            let heat = Do(Step.heat, when: tee == "Hot" && (stage == "init" || stage == "extended")) {
-                stage.set("denatured")
-                tee.set("TooHot")
-                primer.set(primer + hybrid)
-                template.set(template + hybrid + 2 * dna)
-                dna.set(0)
-                hybrid.set(0)
+            let heat = Do(Action.heat, when: state.tee == "Hot" && (state.stage == "init" || state.stage == "extended")) {
+                state.stage.set("denatured")
+                state.tee.set("TooHot")
+                state.primer.set(state.primer + state.hybrid)
+                state.template.set(state.template + state.hybrid + 2 * state.dna)
+                state.dna.set(0)
+                state.hybrid.set(0)
             }
-            let cool = Do(Step.cool, when: tee == "TooHot" && stage == "denatured") {
-                tee.set("Hot")
-                stage.set("ready")
+            let cool = Do(Action.cool, when: state.tee == "TooHot" && state.stage == "denatured") {
+                state.tee.set("Hot")
+                state.stage.set("ready")
             }
-            let anneal = Do(Step.anneal, when: tee == "Hot" && stage == "ready") {
-                With(IntRange(1, through: If(primer < template, then: primer, else: template))) { k in
-                    tee.set("Warm")
-                    stage.set("annealed")
-                    primer.set(primer - k)
-                    template.set(template - k)
-                    hybrid.set(hybrid + k)
+            let anneal = Do(Action.anneal, when: state.tee == "Hot" && state.stage == "ready") {
+                With(IntRange(1, through: If(state.primer < state.template, then: state.primer, else: state.template))) { k in
+                    state.tee.set("Warm")
+                    state.stage.set("annealed")
+                    state.primer.set(state.primer - k)
+                    state.template.set(state.template - k)
+                    state.hybrid.set(state.hybrid + k)
                 }
             }
-            let extend = Do(Step.extend, when: tee == "Warm" && stage == "annealed") {
-                stage.set("extended")
-                cycle += 1
-                tee.set("Hot")
-                dna.set(dna + hybrid)
-                hybrid.set(0)
+            let extend = Do(Action.extend, when: state.tee == "Warm" && state.stage == "annealed") {
+                state.stage.set("extended")
+                state.cycle += 1
+                state.tee.set("Hot")
+                state.dna.set(state.dna + state.hybrid)
+                state.hybrid.set(0)
             }
 
             WeakFairness(anneal)
@@ -56,22 +70,22 @@ package enum GlowingStagesModel {
             WeakFairness(extend)
 
             Invariant("TypeOK") {
-                Set<String>(["Warm", "Hot", "TooHot"]).contains(tee)
-                primer >= 0 && dna >= 0 && template >= 0 && hybrid >= 0 && cycle >= 0
-                Set<String>(["init", "ready", "annealed", "extended", "denatured"]).contains(stage)
+                Set<FormalString>(["Warm", "Hot", "TooHot"]).contains(state.tee)
+                state.primer >= 0 && state.dna >= 0 && state.template >= 0 && state.hybrid >= 0 && state.cycle >= 0
+                Set<FormalString>(["init", "ready", "annealed", "extended", "denatured"]).contains(state.stage)
             }
             let cleanInstance = Instance(of: GlowingCleanModel.Machine.self) {
-                Bind(\.DNA, to: DNA)
-                Bind(\.PRIMER, to: PRIMER)
+                Bind(\.initialDNA, to: config.initialDNA)
+                Bind(\.initialPrimer, to: config.initialPrimer)
             }
             Refinement("cleanSpec", instance: cleanInstance) {
-                Map(\.tee, projecting: tee)
-                Map(\.primer, from: primer)
-                Map(\.dna, from: dna)
-                Map(\.template, from: template)
-                Map(\.hybrid, from: hybrid)
+                Map(\.tee, projecting: state.tee)
+                Map(\.primer, from: state.primer)
+                Map(\.dna, from: state.dna)
+                Map(\.template, from: state.template)
+                Map(\.hybrid, from: state.hybrid)
             }
-            Eventually("primerDepleted", primer == 0)
+            Eventually("primerDepleted", state.primer == 0)
         }
     }
 }
@@ -79,23 +93,19 @@ package enum GlowingStagesModel {
 package enum GlowingStagesChecks {
     package typealias Run = GlowingStagesModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(DNA: 5, PRIMER: 5),
-                     checking: [.TypeOK, .primerDepleted, .cleanSpec],
-                     deadlock: nil)
-        }
+    package static let upstream = publishedChecks("Upstream", .init(initialDNA: 5, initialPrimer: 5))
+    package static let upstreamSmallStock = publishedChecks("UpstreamSmallStock", .init(initialDNA: 1, initialPrimer: 2))
+
+    private static func publishedChecks(_ name: String, _ stock: GlowingStagesModel.Configuration) -> Run {
+        .run(name, configuration: stock, checking: [.TypeOK, .primerDepleted, .cleanSpec], deadlock: nil)
     }
 
-    package static var aPstages: Run {
-        get throws {
-            try .run("APstages",
-                     configuration: .init(DNA: 5, PRIMER: 5),
-                     checking: [.TypeOK],
-                     deadlock: nil)
-        }
+    package static let aPstages = apChecks("APstages", .init(initialDNA: 5, initialPrimer: 5))
+    package static let aPstagesSmallStock = apChecks("APstagesSmallStock", .init(initialDNA: 1, initialPrimer: 2))
+
+    private static func apChecks(_ name: String, _ stock: GlowingStagesModel.Configuration) -> Run {
+        .run(name, configuration: stock, checking: [.TypeOK], deadlock: nil)
     }
 
-    package static var scenarios: [Run] { get throws { try [upstream, aPstages] } }
+    package static let scenarios = [upstream, upstreamSmallStock, aPstages, aPstagesSmallStock]
 }

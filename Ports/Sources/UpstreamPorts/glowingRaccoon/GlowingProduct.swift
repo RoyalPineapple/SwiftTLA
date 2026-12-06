@@ -6,81 +6,95 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum GlowingProductModel {
-    private enum Step: String, CaseIterable { case heat, cool, anneal, extend }
+    package struct Configuration: Sendable {
+        @TLAName("DNA") package let initialDNA: Int
+        @TLAName("PRIMER") package let initialPrimer: Int
+    }
+
+    package struct State {
+        package var tee: FormalString = "Hot"
+        package var primer: Int
+        package var longTemplate: Int = 0
+        package var shortTemplate: Int = 0
+        package var tinyTemplate: Int = 0
+        package var longHybrid: Int = 0
+        package var shortHybrid: Int = 0
+        package var tinyHybrid: Int = 0
+        package var longLongDouble: Int
+        package var shortLongDouble: Int = 0
+        package var tinyShortDouble: Int = 0
+        package var product: Int = 0
+        package var stage: FormalString = "init"
+        package var cycle: Int = 0
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case heat
+        case cool
+        case anneal
+        case extend
+    }
 
     package static var spec: TLASpec {
-        #spec("product") { scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "product") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let DNA = scope.parameter(as: Int.self, in: 5...5)
-            let PRIMER = scope.parameter(as: Int.self, in: 5...5)
-            let tee = scope.sharedVar(initial: "Hot")
-            let primer = scope.sharedVar(initial: PRIMER)
-            let longTemplate = scope.sharedVar(initial: 0)
-            let shortTemplate = scope.sharedVar(initial: 0)
-            let tinyTemplate = scope.sharedVar(initial: 0)
-            let longHybrid = scope.sharedVar(initial: 0)
-            let shortHybrid = scope.sharedVar(initial: 0)
-            let tinyHybrid = scope.sharedVar(initial: 0)
-            let longLongDouble = scope.sharedVar(initial: DNA)
-            let shortLongDouble = scope.sharedVar(initial: 0)
-            let tinyShortDouble = scope.sharedVar(initial: 0)
-            let product = scope.sharedVar(initial: 0)
-            let stage = scope.sharedVar(initial: "init")
-            let cycle = scope.sharedVar(initial: 0)
+            let state = State.initially(in: scope,
+                primer: .value(config.initialPrimer),
+                longLongDouble: .value(config.initialDNA))
 
-            let templates: Expr<Int> = longTemplate.expr + shortTemplate.expr + tinyTemplate
-            let hybrids: Expr<Int> = longHybrid.expr + shortHybrid.expr + tinyHybrid
-            let doubles: Expr<Int> = longLongDouble.expr + shortLongDouble.expr + tinyShortDouble.expr + product
+            let templates: Expr<Int> = state.longTemplate.expr + state.shortTemplate.expr + state.tinyTemplate
+            let hybrids: Expr<Int> = state.longHybrid.expr + state.shortHybrid.expr + state.tinyHybrid
+            let doubles: Expr<Int> = state.longLongDouble.expr + state.shortLongDouble.expr + state.tinyShortDouble.expr + state.product
 
-            let heat = Do(Step.heat, when: tee == "Hot" && (stage == "init" || stage == "extended")) {
-                stage.set("denatured")
-                tee.set("TooHot")
-                let nextPrimer: Expr<Int> = primer + hybrids
-                primer.set(nextPrimer)
-                let nextLongTemplate: Expr<Int> = longTemplate.expr + longHybrid.expr + shortLongDouble.expr + 2 * longLongDouble.expr
-                longTemplate.set(nextLongTemplate)
-                let nextShortTemplate: Expr<Int> = shortTemplate.expr + shortHybrid.expr + shortLongDouble.expr + tinyShortDouble
-                shortTemplate.set(nextShortTemplate)
-                let nextTinyTemplate: Expr<Int> = tinyTemplate.expr + tinyHybrid.expr + tinyShortDouble.expr + 2 * product.expr
-                tinyTemplate.set(nextTinyTemplate)
-                longHybrid.set(0)
-                shortHybrid.set(0)
-                tinyHybrid.set(0)
-                longLongDouble.set(0)
-                shortLongDouble.set(0)
-                tinyShortDouble.set(0)
-                product.set(0)
+            let heat = Do(Action.heat, when: state.tee == "Hot" && (state.stage == "init" || state.stage == "extended")) {
+                state.stage.set("denatured")
+                state.tee.set("TooHot")
+                let nextPrimer: Expr<Int> = state.primer + hybrids
+                state.primer.set(nextPrimer)
+                let nextLongTemplate: Expr<Int> = state.longTemplate.expr + state.longHybrid.expr + state.shortLongDouble.expr + 2 * state.longLongDouble.expr
+                state.longTemplate.set(nextLongTemplate)
+                let nextShortTemplate: Expr<Int> = state.shortTemplate.expr + state.shortHybrid.expr + state.shortLongDouble.expr + state.tinyShortDouble
+                state.shortTemplate.set(nextShortTemplate)
+                let nextTinyTemplate: Expr<Int> = state.tinyTemplate.expr + state.tinyHybrid.expr + state.tinyShortDouble.expr + 2 * state.product.expr
+                state.tinyTemplate.set(nextTinyTemplate)
+                state.longHybrid.set(0)
+                state.shortHybrid.set(0)
+                state.tinyHybrid.set(0)
+                state.longLongDouble.set(0)
+                state.shortLongDouble.set(0)
+                state.tinyShortDouble.set(0)
+                state.product.set(0)
             }
-            let cool = Do(Step.cool, when: tee == "TooHot" && stage == "denatured") {
-                tee.set("Hot")
-                stage.set("ready")
+            let cool = Do(Action.cool, when: state.tee == "TooHot" && state.stage == "denatured") {
+                state.tee.set("Hot")
+                state.stage.set("ready")
             }
-            let anneal = Do(Step.anneal, when: tee == "Hot" && stage == "ready") {
-                With(IntRange(0, through: longTemplate), IntRange(0, through: shortTemplate),
-                     IntRange(0, through: tinyTemplate)) { long, short, tiny in
+            let anneal = Do(Action.anneal, when: state.tee == "Hot" && state.stage == "ready") {
+                With(IntRange(0, through: state.longTemplate), IntRange(0, through: state.shortTemplate),
+                     IntRange(0, through: state.tinyTemplate)) { long, short, tiny in
                     let count: Expr<Int> = long + short + tiny
-                    Guard(count >= 1 && count <= primer)
-                    tee.set("Warm")
-                    stage.set("annealed")
-                    primer.set(primer - count)
-                    longTemplate.set(longTemplate - long)
-                    shortTemplate.set(shortTemplate - short)
-                    tinyTemplate.set(tinyTemplate - tiny)
-                    longHybrid.set(longHybrid.expr + long)
-                    shortHybrid.set(shortHybrid.expr + short)
-                    tinyHybrid.set(tinyHybrid.expr + tiny)
+                    Guard(count >= 1 && count <= state.primer)
+                    state.tee.set("Warm")
+                    state.stage.set("annealed")
+                    state.primer.set(state.primer - count)
+                    state.longTemplate.set(state.longTemplate - long)
+                    state.shortTemplate.set(state.shortTemplate - short)
+                    state.tinyTemplate.set(state.tinyTemplate - tiny)
+                    state.longHybrid.set(state.longHybrid.expr + long)
+                    state.shortHybrid.set(state.shortHybrid.expr + short)
+                    state.tinyHybrid.set(state.tinyHybrid.expr + tiny)
                 }
             }
-            let extend = Do(Step.extend, when: tee == "Warm" && stage == "annealed") {
-                stage.set("extended")
-                cycle += 1
-                tee.set("Hot")
-                shortLongDouble.set(shortLongDouble.expr + longHybrid)
-                tinyShortDouble.set(tinyShortDouble.expr + shortHybrid)
-                product.set(product.expr + tinyHybrid)
-                longHybrid.set(0)
-                shortHybrid.set(0)
-                tinyHybrid.set(0)
+            let extend = Do(Action.extend, when: state.tee == "Warm" && state.stage == "annealed") {
+                state.stage.set("extended")
+                state.cycle += 1
+                state.tee.set("Hot")
+                state.shortLongDouble.set(state.shortLongDouble.expr + state.longHybrid)
+                state.tinyShortDouble.set(state.tinyShortDouble.expr + state.shortHybrid)
+                state.product.set(state.product.expr + state.tinyHybrid)
+                state.longHybrid.set(0)
+                state.shortHybrid.set(0)
+                state.tinyHybrid.set(0)
             }
 
             WeakFairness(anneal)
@@ -89,28 +103,28 @@ package enum GlowingProductModel {
             WeakFairness(extend)
 
             Invariant("TypeOK") {
-                Set<String>(["Warm", "Hot", "TooHot"]).contains(tee)
-                primer >= 0 && cycle >= 0
-                longTemplate >= 0 && shortTemplate >= 0 && tinyTemplate >= 0
-                longHybrid >= 0 && shortHybrid >= 0 && tinyHybrid >= 0
-                longLongDouble >= 0 && shortLongDouble >= 0 && tinyShortDouble >= 0 && product >= 0
-                Set<String>(["init", "ready", "annealed", "extended", "denatured"]).contains(stage)
+                Set<FormalString>(["Warm", "Hot", "TooHot"]).contains(state.tee)
+                state.primer >= 0 && state.cycle >= 0
+                state.longTemplate >= 0 && state.shortTemplate >= 0 && state.tinyTemplate >= 0
+                state.longHybrid >= 0 && state.shortHybrid >= 0 && state.tinyHybrid >= 0
+                state.longLongDouble >= 0 && state.shortLongDouble >= 0 && state.tinyShortDouble >= 0 && state.product >= 0
+                Set<FormalString>(["init", "ready", "annealed", "extended", "denatured"]).contains(state.stage)
             }
-            Invariant("thirdCycleProduct") { cycle >= 3 || product == 0 }
+            Invariant("thirdCycleProduct") { state.cycle >= 3 || state.product == 0 }
             let stagesInstance = Instance(of: GlowingStagesModel.Machine.self) {
-                Bind(\.DNA, to: DNA)
-                Bind(\.PRIMER, to: PRIMER)
+                Bind(\.initialDNA, to: config.initialDNA)
+                Bind(\.initialPrimer, to: config.initialPrimer)
             }
             Refinement("stagesSpec", instance: stagesInstance) {
-                Map(\.tee, projecting: tee)
-                Map(\.primer, from: primer)
+                Map(\.tee, projecting: state.tee)
+                Map(\.primer, from: state.primer)
                 Map(\.dna, from: doubles)
                 Map(\.template, from: templates)
                 Map(\.hybrid, from: hybrids)
-                Map(\.stage, projecting: stage)
-                Map(\.cycle, from: cycle)
+                Map(\.stage, projecting: state.stage)
+                Map(\.cycle, from: state.cycle)
             }
-            Eventually("primerDepleted", primer == 0)
+            Eventually("primerDepleted", state.primer == 0)
         }
     }
 }
@@ -118,12 +132,12 @@ package enum GlowingProductModel {
 package enum GlowingProductChecks {
     package typealias Run = GlowingProductModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(DNA: 5, PRIMER: 5),
-                     checking: [.TypeOK, .thirdCycleProduct, .primerDepleted, .stagesSpec],
-                     deadlock: nil)
-        }
+    package static let upstream = publishedChecks("Upstream", .init(initialDNA: 5, initialPrimer: 5))
+    package static let upstreamSmallStock = publishedChecks("UpstreamSmallStock", .init(initialDNA: 1, initialPrimer: 2))
+
+    private static func publishedChecks(_ name: String, _ stock: GlowingProductModel.Configuration) -> Run {
+        .run(name, configuration: stock, checking: [.TypeOK, .thirdCycleProduct, .primerDepleted, .stagesSpec], deadlock: nil)
     }
+
+    package static let scenarios = [upstream, upstreamSmallStock]
 }
