@@ -8,10 +8,16 @@ import SwiftTLAMacros
 package enum SlidingPuzzlesModel {
     package typealias Position = Pair<Int, Int>
     package typealias Piece = Set<Position>
-    private enum Step: String, CaseIterable { case slidePieceOneCell = "Next" }
+    package struct State {
+        package var board: Set<Set<Pair<Int, Int>>>
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case slidePieceOneCell = "Next"
+    }
 
     package static var spec: TLASpec {
-        #spec("SlidingPuzzles") { scope in
+        #spec(State.self, actions: Action.self, named: "SlidingPuzzles") { (scope: SpecificationScope) in
             let positions = IntRange(0, through: 3).flatMapping { x in
                 IntRange(0, through: 4).mapping { y in Pair<Int, Int>.literal(x, y) }
             }
@@ -23,7 +29,8 @@ package enum SlidingPuzzlesModel {
             // D E E F
             // D G H F
             // I . . J
-            let board = scope.sharedVar(initial: Set<Piece>([
+            let state = State.initially(in: scope,
+                board: .value(Set<Piece>([
                 [Pair(first: 0, second: 0), Pair(first: 0, second: 1)],
                 [Pair(first: 1, second: 0), Pair(first: 2, second: 0), Pair(first: 1, second: 1), Pair(first: 2, second: 1)],
                 [Pair(first: 3, second: 0), Pair(first: 3, second: 1)],
@@ -34,30 +41,30 @@ package enum SlidingPuzzlesModel {
                 [Pair(first: 2, second: 3)],
                 [Pair(first: 0, second: 4)],
                 [Pair(first: 3, second: 4)]
-            ]))
-            let empty = positions.subtracting(board.flatMapping { piece in piece })
-            Do(Step.slidePieceOneCell) {
+            ])))
+            let empty = positions.subtracting(state.board.flatMapping { piece in piece })
+            Do(Action.slidePieceOneCell) {
                 With(empty, directions) { emptySquare, offsetToPiece in
                     let occupiedSquare = Pair<Int, Int>.literal(
                         emptySquare.first() + offsetToPiece.first(), emptySquare.second() + offsetToPiece.second()
                     )
                     Guard(positions.contains(occupiedSquare) && !empty.contains(occupiedSquare))
-                    let piece = Select(from: board) { candidate in
-                        candidate.contains(occupiedSquare) && board.allSatisfy { other in !other.contains(occupiedSquare) || other == candidate }
+                    let piece = Select(from: state.board) { candidate in
+                        candidate.contains(occupiedSquare) && state.board.allSatisfy { other in !other.contains(occupiedSquare) || other == candidate }
                     }
                     let movedPiece = piece.mapping { point in
                         Pair<Int, Int>.literal(point.first() - offsetToPiece.first(), point.second() - offsetToPiece.second())
                     }
-                    let others = board.removing(piece)
+                    let others = state.board.removing(piece)
                     Guard(movedPiece.isSubset(of: positions) && others.allSatisfy { other in movedPiece.intersection(other).isEmpty })
-                    board.set(others.inserting(movedPiece))
+                    state.board.set(others.inserting(movedPiece))
                 }
             }
-            Invariant("TypeOK") { board.allSatisfy { piece in piece.isSubset(of: positions) } }
+            Invariant("TypeOK") { state.board.allSatisfy { piece in piece.isSubset(of: positions) } }
             let exit = positions.filter { square in
                 square.first() >= 1 && square.first() <= 2 && square.second() >= 3
             }
-            Invariant("KlotskiGoal") { !board.contains(exit) }
+            Invariant("KlotskiGoal") { !state.board.contains(exit) }
         }
     }
 }

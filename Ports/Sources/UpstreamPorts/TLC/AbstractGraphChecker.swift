@@ -7,63 +7,73 @@ import SwiftTLAMacros
 package enum AbstractGraphChecker {
     package typealias Edge = Pair<Int,Int>
     package typealias Pending = Triple<Int,Int,Int>
-    private enum Step: String, CaseIterable {
-        case initial = "InitCheck", explore = "Explore", each = "Each", trace = "Trc", stop = "Terminating"
+    package struct State {
+        @TLAName("S") package var s: Set<Int>
+        @TLAName("C") package var c: Set<Int> = Set<Int>()
+        package var successors: Set<Triple<Int, Int, Int>> = Set<Pending>()
+        package var done: Bool = false
+        @TLAName("T") package var tree: Set<Pair<Int, Int>> = Set<Edge>()
+        package var counterexample: [Int] = [Int]()
+        @TLAName("L") package var levels: [Int: Int]
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case initial = "InitCheck"
+        case explore = "Explore"
+        case each = "Each"
+        case trace = "Trc"
+        case stop = "Terminating"
     }
     package static var spec: TLASpec {
-        #spec("TestMCReachability") { scope in
+        #spec(State.self, actions: Action.self, named: "TestMCReachability") { (scope: SpecificationScope) in
             let initials = scope.parameter(as: Set<Int>.self, in: Subsets(of: Int.all))
             let violations = scope.parameter(as: Set<Int>.self, in: Subsets(of: Int.all))
             let graph = scope.parameter(as: [Set<Int>].self, in: Sequences(of: Subsets(of: Int.all)))
-            let s = scope.sharedVar(tlaName: "S", initial: initials)
-            let c = scope.sharedVar(tlaName: "C", initial: Set<Int>())
-            let successors = scope.sharedVar(initial: Set<Pending>())
-            let done = scope.sharedVar(initial: false)
-            let tree = scope.sharedVar(tlaName: "T", initial: Set<Edge>())
-            let counterexample = scope.sharedVar(initial: [Int]())
-            let levels = scope.sharedVar(tlaName: "L", initial: Dictionary<Int,Int>())
-            Do(Step.initial) {
-                Guard(!done && successors.isEmpty)
-                With(s.subtracting(c)) { node in
-                    c.insert(node)
-                    levels.set(Dictionary<Int,Int>.mapping(over: levels.keys.inserting(node)) { k in If(k == node, then: 0, else: levels[k]) })
-                    done.set(violations.contains(node))
-                    If(violations.contains(node)) { counterexample.set([Int]().appending(node)) }
+            let state = State.initially(in: scope,
+                s: .value(initials),
+                levels: .value(Dictionary<Int,Int>()))
+            Do(Action.initial) {
+                Guard(!state.done && state.successors.isEmpty)
+                With(state.s.subtracting(state.c)) { node in
+                    state.c.insert(node)
+                    state.levels.set(Dictionary<Int,Int>.mapping(over: state.levels.keys.inserting(node)) { k in If(k == node, then: 0, else: state.levels[k]) })
+                    state.done.set(violations.contains(node))
+                    If(violations.contains(node)) { state.counterexample.set([Int]().appending(node)) }
                 }
             }
-            Do(Step.explore) {
-                Guard(!done && successors.isEmpty && s.isSubset(of: c))
-                With(s) { node in
+            Do(Action.explore) {
+                Guard(!state.done && state.successors.isEmpty && state.s.isSubset(of: state.c))
+                With(state.s) { node in
                     let neighbors = graph[node].removing(node)
-                    let fresh = neighbors.subtracting(c)
-                    s.remove(node)
-                    successors.set(fresh.mapping { target in Triple<Int,Int,Int>.literal(levels[node] + 1, target, node) })
-                    tree.set(tree.union(fresh.mapping { target in Pair<Int,Int>.literal(node,target) }))
-                    done.set(neighbors.isEmpty)
-                    If(neighbors.isEmpty) { counterexample.set([Int]().appending(node)) }
+                    let fresh = neighbors.subtracting(state.c)
+                    state.s.remove(node)
+                    state.successors.set(fresh.mapping { target in Triple<Int,Int,Int>.literal(state.levels[node] + 1, target, node) })
+                    state.tree.set(state.tree.union(fresh.mapping { target in Pair<Int,Int>.literal(node,target) }))
+                    state.done.set(neighbors.isEmpty)
+                    If(neighbors.isEmpty) { state.counterexample.set([Int]().appending(node)) }
                 }
             }
-            Do(Step.each) {
-                Guard(!done)
-                With(successors) { item in
+            Do(Action.each) {
+                Guard(!state.done)
+                With(state.successors) { item in
                     let node = item.second()
-                    successors.remove(item)
-                    c.insert(node); s.insert(node)
-                    levels.set(Dictionary<Int,Int>.mapping(over: levels.keys.inserting(node)) { k in If(k == node, then: item.first(), else: levels[k]) })
-                    done.set(violations.contains(node))
-                    If(violations.contains(node)) { counterexample.set([Int]().appending(item.third()).appending(node)) }
+                    state.successors.remove(item)
+                    state.c.insert(node); state.s.insert(node)
+                    state.levels.set(Dictionary<Int,Int>.mapping(over: state.levels.keys.inserting(node)) { k in If(k == node, then: item.first(), else: state.levels[k]) })
+                    state.done.set(violations.contains(node))
+                    If(violations.contains(node)) { state.counterexample.set([Int]().appending(item.third()).appending(node)) }
                 }
             }
-            Do(Step.trace) {
-                Guard(done && !counterexample.isEmpty && !initials.contains(counterexample.head()))
-                let parent = Select(from: tree) { e in e.second() == counterexample.head() }
-                counterexample.set(counterexample.prepending(parent.first()))
+            Do(Action.trace) {
+                Guard(state.done && !state.counterexample.isEmpty && !initials.contains(state.counterexample.head()))
+                let parent = Select(from: state.tree) { e in e.second() == state.counterexample.head() }
+                state.counterexample.set(state.counterexample.prepending(parent.first()))
             }
-            Do(Step.stop, when: done) { Skip() }
+            Do(Action.stop, when: state.done) { Skip() }
             WeakFairnessNext()
-            Eventually("Termination", done || (s.isEmpty && successors.isEmpty))
-            Temporal("Live", .conditional(!violations.isEmpty, then: .eventuallyAlways(!counterexample.isEmpty
-                && violations.contains(counterexample[counterexample.count]) && initials.contains(counterexample[1])), else: .always(true)))
+            Eventually("Termination", state.done || (state.s.isEmpty && state.successors.isEmpty))
+            Temporal("Live", .conditional(!violations.isEmpty, then: .eventuallyAlways(!state.counterexample.isEmpty
+                && violations.contains(state.counterexample[state.counterexample.count]) && initials.contains(state.counterexample[1])), else: .always(true)))
             // A scenario per published GRAPH value; the default when GRAPH is absent is "7".
         }
     }

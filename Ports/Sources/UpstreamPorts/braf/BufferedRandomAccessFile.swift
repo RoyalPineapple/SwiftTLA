@@ -14,12 +14,28 @@ package enum BufferedRandomAccessFileModel {
     package struct FileArray: Hashable, Sendable {
         package let elems: [Byte]
     }
-    private enum Step: String, CaseIterable {
-        case flush = "FlushBuffer", seek = "Seek", setLength = "SetLength"
-        case readByte = "Read1", writeByte = "Write1", read = "Read", write = "WriteAtMost"
+    package struct State {
+        package var dirty: Bool = false
+        package var length: Int = 0
+        @TLAName("curr") package var cursor: Int = 0
+        @TLAName("lo") package var bufferStart: Int = 0
+        @TLAName("buff") package var buffer: FileArray
+        @TLAName("diskPos") package var diskPosition: Int = 0
+        @TLAName("file_content") package var file: FileArray = FileArray(elems: [])
+        @TLAName("file_pointer") package var pointer: Int = 0
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("FlushBuffer") case flush
+        @TLAName("Seek") case seek(offset: Int)
+        @TLAName("SetLength") case setLength(newLength: Int)
+        @TLAName("Read1") case readByte(byte: Byte)
+        @TLAName("Write1") case writeByte(byte: Byte)
+        @TLAName("Read") case read(data: FileArray)
+        @TLAName("WriteAtMost") case write(data: FileArray)
     }
     package static var spec: TLASpec {
-        #spec("BufferedRandomAccessFile") { scope in
+        #spec(State.self, actions: Action.self, named: "BufferedRandomAccessFile") { (scope: SpecificationScope) in
             Extends(.naturals, .sequences)
             let maxOffset = scope.parameter(tlaName: "MaxOffset", as: Int.self, in: 3...3)
             let bufferSize = scope.parameter(tlaName: "BuffSz", as: Int.self, in: 2...2)
@@ -29,106 +45,100 @@ package enum BufferedRandomAccessFileModel {
             let arguments = Sequences(of: bytes, lengths: IntRange(1, through: maxOffset)).mapping { elements in
                 FileArray.expression(elems: elements)
             }
-            let dirty = scope.sharedVar(initial: false)
-            let length = scope.sharedVar(initial: 0)
-            let cursor = scope.sharedVar(tlaName: "curr", initial: 0)
-            let bufferStart = scope.sharedVar(tlaName: "lo", initial: 0)
-            let buffer = scope.sharedVar(tlaName: "buff", initial: FileArray.expression(elems:
-                SequenceMapping(length: bufferSize) { _ in Byte.arbitrary }))
-            let diskPosition = scope.sharedVar(tlaName: "diskPos", initial: 0)
-            let file = scope.sharedVar(tlaName: "file_content", initial: FileArray(elems: []))
-            let pointer = scope.sharedVar(tlaName: "file_pointer", initial: 0)
-            let inBuffer = cursor >= bufferStart && cursor < bufferStart + bufferSize
-            let bufferEnd = bufferStart + bufferSize
-            let flushEnd = If(length < bufferEnd, then: length, else: bufferEnd)
-            let logicalLength = If(file.elems.count >= flushEnd, then: file.elems.count, else: flushEnd)
+            let state = State.initially(in: scope,
+                buffer: .value(FileArray.expression(elems:
+                SequenceMapping(length: bufferSize) { _ in Byte.arbitrary })))
+            let inBuffer = state.cursor >= state.bufferStart && state.cursor < state.bufferStart + bufferSize
+            let bufferEnd = state.bufferStart + bufferSize
+            let flushEnd = If(state.length < bufferEnd, then: state.length, else: bufferEnd)
+            let logicalLength = If(state.file.elems.count >= flushEnd, then: state.file.elems.count, else: flushEnd)
             let overlaid = FileArray.expression(elems: SequenceMapping(length: logicalLength) { i in
-                If(i > bufferStart && i <= flushEnd, then: buffer.elems[i - bufferStart],
-                   else: If(i <= file.elems.count, then: file.elems[i], else: Byte.arbitrary))
+                If(i > state.bufferStart && i <= flushEnd, then: state.buffer.elems[i - state.bufferStart],
+                   else: If(i <= state.file.elems.count, then: state.file.elems[i], else: Byte.arbitrary))
             })
-            let logicalFile = If(length > bufferStart, then: overlaid, else: file)
-            Do(Step.flush, when: dirty) {
-                If(length > bufferStart) {
-                    file.set(overlaid)
-                    pointer.set(flushEnd)
-                    diskPosition.set(pointer)
+            let logicalFile = If(state.length > state.bufferStart, then: overlaid, else: state.file)
+            Do(Action.Label.flush, when: state.dirty) {
+                If(state.length > state.bufferStart) {
+                    state.file.set(overlaid)
+                    state.pointer.set(flushEnd)
+                    state.diskPosition.set(state.pointer)
                 }
-                dirty.set(false)
+                state.dirty.set(false)
             }
-            Do(Step.seek, over: offsets) { offset in
-                If(offset < bufferStart || offset >= bufferStart + bufferSize) {
-                    Guard(!dirty)
-                    bufferStart.set((offset / bufferSize) * bufferSize)
-                    buffer.set(FileArray.expression(elems: SequenceMapping(length: bufferSize) { i in
-                        If(bufferStart + i <= file.elems.count, then: file.elems[bufferStart + i], else: Byte.arbitrary)
+            Do(Action.Label.seek, over: offsets) { offset in
+                If(offset < state.bufferStart || offset >= state.bufferStart + bufferSize) {
+                    Guard(!state.dirty)
+                    state.bufferStart.set((offset / bufferSize) * bufferSize)
+                    state.buffer.set(FileArray.expression(elems: SequenceMapping(length: bufferSize) { i in
+                        If(state.bufferStart + i <= state.file.elems.count, then: state.file.elems[state.bufferStart + i], else: Byte.arbitrary)
                     }))
-                    pointer.set(If(bufferStart + bufferSize < file.elems.count, then: bufferStart + bufferSize, else: file.elems.count))
-                    diskPosition.set(pointer)
+                    state.pointer.set(If(state.bufferStart + bufferSize < state.file.elems.count, then: state.bufferStart + bufferSize, else: state.file.elems.count))
+                    state.diskPosition.set(state.pointer)
                 }
-                cursor.set(offset)
+                state.cursor.set(offset)
             }
-            Do(Step.setLength, over: offsets) { newLength in
+            Do(Action.Label.setLength, over: offsets) { newLength in
                 With(offsets) { nextPointer in
-                    Guard(file.elems.count <= newLength || pointer <= newLength || nextPointer == newLength)
-                    file.set(FileArray.expression(elems: SequenceMapping(length: newLength) { i in
-                        If(i <= file.elems.count, then: file.elems[i], else: Byte.arbitrary)
+                    Guard(state.file.elems.count <= newLength || state.pointer <= newLength || nextPointer == newLength)
+                    state.file.set(FileArray.expression(elems: SequenceMapping(length: newLength) { i in
+                        If(i <= state.file.elems.count, then: state.file.elems[i], else: Byte.arbitrary)
                     }))
-                    pointer.set(nextPointer)
-                    diskPosition.set(nextPointer)
-                    length.set(newLength)
-                    cursor.set(If(cursor > newLength, then: newLength, else: cursor))
-                    buffer.set(FileArray.expression(elems: SequenceMapping(length: bufferSize) { i in
-                        If(bufferStart + i <= newLength, then: buffer.elems[i], else: Byte.arbitrary)
+                    state.pointer.set(nextPointer)
+                    state.diskPosition.set(nextPointer)
+                    state.length.set(newLength)
+                    state.cursor.set(If(state.cursor > newLength, then: newLength, else: state.cursor))
+                    state.buffer.set(FileArray.expression(elems: SequenceMapping(length: bufferSize) { i in
+                        If(state.bufferStart + i <= newLength, then: state.buffer.elems[i], else: Byte.arbitrary)
                     }))
                 }
             }
-            Do(Step.readByte, over: bytes) { byte in
-                Guard(inBuffer && cursor < length)
-                Guard(byte == buffer.elems[cursor - bufferStart + 1])
-                cursor += 1
+            Do(Action.Label.readByte, over: bytes) { byte in
+                Guard(inBuffer && state.cursor < state.length)
+                Guard(byte == state.buffer.elems[state.cursor - state.bufferStart + 1])
+                state.cursor += 1
             }
-            Do(Step.writeByte, over: bytes) { byte in
-                Guard(inBuffer && cursor + 1 <= maxOffset)
-                buffer.set(FileArray.expression(elems: SequenceMapping(length: bufferSize) { i in
-                    If(i == cursor - bufferStart + 1, then: byte, else: buffer.elems[i])
+            Do(Action.Label.writeByte, over: bytes) { byte in
+                Guard(inBuffer && state.cursor + 1 <= maxOffset)
+                state.buffer.set(FileArray.expression(elems: SequenceMapping(length: bufferSize) { i in
+                    If(i == state.cursor - state.bufferStart + 1, then: byte, else: state.buffer.elems[i])
                 }))
-                cursor += 1
-                dirty.set(true)
-                length.set(If(length > cursor, then: length, else: cursor))
+                state.cursor += 1
+                state.dirty.set(true)
+                state.length.set(If(state.length > state.cursor, then: state.length, else: state.cursor))
             }
-            Do(Step.read, over: arguments) { data in
+            Do(Action.Label.read, over: arguments) { data in
                 Guard(inBuffer)
-                Guard(data.elems.count <= length - cursor && data.elems.count <= bufferStart + bufferSize - cursor)
-                Guard(IntRange(1, through: data.elems.count).allSatisfy { i in data.elems[i] == buffer.elems[cursor - bufferStart + i] })
-                cursor += data.elems.count
+                Guard(data.elems.count <= state.length - state.cursor && data.elems.count <= state.bufferStart + bufferSize - state.cursor)
+                Guard(IntRange(1, through: data.elems.count).allSatisfy { i in data.elems[i] == state.buffer.elems[state.cursor - state.bufferStart + i] })
+                state.cursor += data.elems.count
             }
-            Do(Step.write, over: arguments) { data in
+            Do(Action.Label.write, over: arguments) { data in
                 Guard(inBuffer)
-                let room = bufferStart + bufferSize - cursor
+                let room = state.bufferStart + bufferSize - state.cursor
                 let written = If(room < data.elems.count, then: room, else: data.elems.count)
-                Guard(cursor + written <= maxOffset)
-                buffer.set(FileArray.expression(elems: SequenceMapping(length: bufferSize) { i in
-                    If(i > cursor - bufferStart && i <= cursor - bufferStart + written,
-                       then: data.elems[i - (cursor - bufferStart)], else: buffer.elems[i])
+                Guard(state.cursor + written <= maxOffset)
+                state.buffer.set(FileArray.expression(elems: SequenceMapping(length: bufferSize) { i in
+                    If(i > state.cursor - state.bufferStart && i <= state.cursor - state.bufferStart + written,
+                       then: data.elems[i - (state.cursor - state.bufferStart)], else: state.buffer.elems[i])
                 }))
-                dirty.set(true)
-                cursor += written
-                length.set(If(length > cursor, then: length, else: cursor))
+                state.dirty.set(true)
+                state.cursor += written
+                state.length.set(If(state.length > state.cursor, then: state.length, else: state.cursor))
             }
             Invariant("TypeOK") {
-                Bool.all.contains(dirty) && offsets.contains(length) && offsets.contains(cursor) && offsets.contains(bufferStart)
-                    && offsets.contains(diskPosition) && offsets.contains(pointer) && buffer.elems.count == bufferSize
-                    && file.elems.count <= maxOffset && Sequences(of: bytes).contains(file.elems)
-                    && Sequences(of: bytes).contains(buffer.elems)
+                Bool.all.contains(state.dirty) && offsets.contains(state.length) && offsets.contains(state.cursor) && offsets.contains(state.bufferStart)
+                    && offsets.contains(state.diskPosition) && offsets.contains(state.pointer) && state.buffer.elems.count == bufferSize
+                    && state.file.elems.count <= maxOffset && Sequences(of: bytes).contains(state.file.elems)
+                    && Sequences(of: bytes).contains(state.buffer.elems)
             }
-            Invariant("Inv1") { length == logicalFile.elems.count && diskPosition == pointer }
-            let bufferedOffsets = IntRange(bufferStart, through: flushEnd - 1)
-            Invariant("Inv3") { bufferedOffsets.allSatisfy { i in logicalFile.elems[i + 1] == buffer.elems[i - bufferStart + 1] } }
-            Invariant("Inv4") { IntRange(0, through: length - 1).allSatisfy { i in
-                bufferedOffsets.contains(i) || logicalFile.elems[i + 1] == If(i < file.elems.count, then: file.elems[i + 1], else: Byte.arbitrary)
+            Invariant("Inv1") { state.length == logicalFile.elems.count && state.diskPosition == state.pointer }
+            let bufferedOffsets = IntRange(state.bufferStart, through: flushEnd - 1)
+            Invariant("Inv3") { bufferedOffsets.allSatisfy { i in logicalFile.elems[i + 1] == state.buffer.elems[i - state.bufferStart + 1] } }
+            Invariant("Inv4") { IntRange(0, through: state.length - 1).allSatisfy { i in
+                bufferedOffsets.contains(i) || logicalFile.elems[i + 1] == If(i < state.file.elems.count, then: state.file.elems[i + 1], else: Byte.arbitrary)
             } }
-            Invariant("Inv5") { dirty || bufferedOffsets.allSatisfy { i in
-                buffer.elems[i - bufferStart + 1] == If(i < file.elems.count, then: file.elems[i + 1], else: Byte.arbitrary)
+            Invariant("Inv5") { state.dirty || bufferedOffsets.allSatisfy { i in
+                state.buffer.elems[i - state.bufferStart + 1] == If(i < state.file.elems.count, then: state.file.elems[i + 1], else: Byte.arbitrary)
             } }
             let abstraction = Instance(of: RandomAccessFileModel.Machine.self) {
                 Bind(\.maxOffset, projecting: maxOffset)
@@ -136,7 +146,7 @@ package enum BufferedRandomAccessFileModel {
             }
             Refinement("Safety", instance: abstraction, behavior: .initialAndNext) {
                 Map(\.content, projecting: logicalFile)
-                Map(\.pointer, from: cursor)
+                Map(\.pointer, from: state.cursor)
             }
             let symbolSymmetry = Symmetry(symbols)
             symbolSymmetry

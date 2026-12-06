@@ -14,10 +14,18 @@ package enum SpanningModel {
     }
 
     package typealias Parent = OneOf<Int, MissingParent>
-    private enum Step: String, CaseIterable { case takeSpanningTreeStep = "Next" }
+    package struct State {
+        package var prnt: [Int: Parent]
+        package var rpt: [Int: Bool]
+        package var msg: Set<Pair<Int, Int>> = Set<Pair<Int, Int>>()
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case takeSpanningTreeStep = "Next"
+    }
 
     package static var spec: TLASpec {
-        #spec("Spanning") { scope in
+        #spec(State.self, actions: Action.self, named: "Spanning") { (scope: SpecificationScope) in
             Extends(.integers)
             let Proc = scope.parameter(as: Set<Int>.self, in: Subsets(of: Set<Int>([1, 2, 3])))
             let NoPrnt = scope.parameter(as: MissingParent.self, in: Set<MissingParent>([.none]))
@@ -28,26 +36,25 @@ package enum SpanningModel {
             let nbrs = scope.parameter(as: Set<Pair<Int, Int>>.self, in: Subsets(of: pairs))
             Assume(nbrs.isSubset(of: pairs))
             let missing = Parent.second(NoPrnt)
-            let prnt: SharedVariable<[Int: Parent]> = scope.sharedVar(initial:
-                Dictionary<Int, Parent>.mapping(over: Proc) { _ in missing })
-            let rpt = scope.sharedVar(initial: Dictionary<Int, Bool>.mapping(over: Proc) { _ in false })
-            let msg = scope.sharedVar(initial: Set<Pair<Int, Int>>())
+            let state = State.initially(in: scope,
+                prnt: .value(Dictionary<Int, Parent>.mapping(over: Proc) { _ in missing }),
+                rpt: .value(Dictionary<Int, Bool>.mapping(over: Proc) { _ in false }))
 
-            Do(Step.takeSpanningTreeStep) {
+            Do(Action.takeSpanningTreeStep) {
                 With(Proc, Proc) { node, candidateParent in
                     let incomingMessage = Pair<Int, Int>.literal(candidateParent, node)
-                    If(node != root && prnt[node] == missing && msg.contains(incomingMessage)) {
-                        prnt[node].set(Parent.first(candidateParent))
+                    If(node != root && state.prnt[node] == missing && state.msg.contains(incomingMessage)) {
+                        state.prnt[node].set(Parent.first(candidateParent))
                     } else: {
                         Either {
-                            When(node == root || prnt[node] != missing) {
+                            When(node == root || state.prnt[node] != missing) {
                                 With(Proc) { destination in
                                     let link = Pair<Int, Int>.literal(node, destination)
-                                    Guard(nbrs.contains(link) && !msg.contains(link))
-                                    msg.insert(link)
+                                    Guard(nbrs.contains(link) && !state.msg.contains(link))
+                                    state.msg.insert(link)
                                 }
                             }
-                            When(prnt[node] != missing && !rpt[node]) { rpt[node].set(true) }
+                            When(state.prnt[node] != missing && !state.rpt[node]) { state.rpt[node].set(true) }
                             When(true) { Skip() }
                         }
                     }
@@ -57,17 +64,17 @@ package enum SpanningModel {
 
             Invariant("TypeOK") {
                 Proc.allSatisfy { node in
-                    prnt[node] == missing || Proc.contains { parent in
-                        prnt[node] == Parent.first(parent) && nbrs.contains(Pair<Int, Int>.literal(node, parent))
+                    state.prnt[node] == missing || Proc.contains { parent in
+                        state.prnt[node] == Parent.first(parent) && nbrs.contains(Pair<Int, Int>.literal(node, parent))
                     }
                 }
-                Functions(from: Proc, to: Bool.all).contains(rpt)
-                msg.isSubset(of: pairs)
+                Functions(from: Proc, to: Bool.all).contains(state.rpt)
+                state.msg.isSubset(of: pairs)
             }
             Invariant("SntMsg") {
                 Proc.allSatisfy { node in
-                    node == root || prnt[node] != missing
-                        || Proc.allSatisfy { destination in !msg.contains(Pair<Int, Int>.literal(node, destination)) }
+                    node == root || state.prnt[node] != missing
+                        || Proc.allSatisfy { destination in !state.msg.contains(Pair<Int, Int>.literal(node, destination)) }
                 }
             }
         }

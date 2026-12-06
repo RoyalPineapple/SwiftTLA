@@ -15,70 +15,77 @@ package enum EWD840Model {
         package static var defaultValue: Self { .white }
     }
 
-    private enum Step: String, CaseIterable {
-        case initiateProbe = "InitiateProbe"
-        case passToken = "PassToken"
-        case sendMessage = "SendMsg"
-        case deactivate = "Deactivate"
+    package struct State {
+        package var active: [Int: Bool]
+        package var color: [Int: Color]
+        package var tpos: Int
+        package var tcolor: Color
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("InitiateProbe") case initiateProbe
+        @TLAName("PassToken") case passToken(i: Int)
+        @TLAName("SendMsg") case sendMessage(i: Int)
+        @TLAName("Deactivate") case deactivate(i: Int)
     }
 
     package static var spec: TLASpec {
-        #spec("EWD840") { scope in
+        #spec(State.self, actions: Action.self, named: "EWD840") { (scope: SpecificationScope) in
             Extends(.naturals)
             let N = scope.parameter(as: Int.self, in: Int.all)
             Assume(N > 0)
             let Node = 0..<N
             let colors = SetExpr<Color>.literal(.white, .black)
-            let active: SharedVariable<[Int: Bool]> = scope.sharedVar(
-                initiallyIn: Functions(from: Node, to: Bool.all))
-            let color: SharedVariable<[Int: Color]> = scope.sharedVar(initiallyIn: Functions(from: Node, to: colors))
-            let tpos = scope.sharedVar(initiallyIn: Node)
-            let tcolor = scope.sharedVar(initial: Color.black)
+            let state = State.initially(in: scope,
+                active: .oneOf(Functions(from: Node, to: Bool.all)),
+                color: .oneOf(Functions(from: Node, to: colors)),
+                tpos: .oneOf(Node),
+                tcolor: .value(Color.black))
 
-            let initiate = Do(Step.initiateProbe, when: tpos == 0
-                && (tcolor == Color.black || color[0] == Color.black)) {
-                tpos.set(N - 1)
-                tcolor.set(Color.white)
-                color[0].set(Color.white)
+            let initiate = Do(Action.Label.initiateProbe, when: state.tpos == 0
+                && (state.tcolor == Color.black || state.color[0] == Color.black)) {
+                state.tpos.set(N - 1)
+                state.tcolor.set(Color.white)
+                state.color[0].set(Color.white)
             }
 
-            let pass = Do(Step.passToken, over: Node) { i in
-                Guard(i != 0 && tpos == i
-                    && (!active[i] || color[i] == Color.black || tcolor == Color.black))
-                tpos.set(i - 1)
-                tcolor.set(If(color[i] == Color.black, then: Color.black, else: tcolor))
-                color[i].set(Color.white)
+            let pass = Do(Action.Label.passToken, over: Node) { i in
+                Guard(i != 0 && state.tpos == i
+                    && (!state.active[i] || state.color[i] == Color.black || state.tcolor == Color.black))
+                state.tpos.set(i - 1)
+                state.tcolor.set(If(state.color[i] == Color.black, then: Color.black, else: state.tcolor))
+                state.color[i].set(Color.white)
             }
             WeakFairness(anyOf: [initiate, pass])
 
-            Do(Step.sendMessage, over: Node) { i in
-                Guard(active[i])
+            Do(Action.Label.sendMessage, over: Node) { i in
+                Guard(state.active[i])
                 With(Node) { j in
                     Guard(j != i)
-                    active[j].set(true)
+                    state.active[j].set(true)
                     If(j > i) {
-                        color[i].set(Color.black)
+                        state.color[i].set(Color.black)
                     }
                 }
             }
 
-            Do(Step.deactivate, over: Node) { i in
-                Guard(active[i])
-                active[i].set(false)
+            Do(Action.Label.deactivate, over: Node) { i in
+                Guard(state.active[i])
+                state.active[i].set(false)
             }
 
-            let terminated = Node.allSatisfy { i in !active[i] }
-            let terminationDetected = tpos == 0 && tcolor == Color.white
-                && color[0] == Color.white && !active[0]
+            let terminated = Node.allSatisfy { i in !state.active[i] }
+            let terminationDetected = state.tpos == 0 && state.tcolor == Color.white
+                && state.color[0] == Color.white && !state.active[0]
             Invariant("TypeOK") {
-                Functions(from: Node, to: Bool.all).contains(active)
-                    && Functions(from: Node, to: colors).contains(color)
-                    && Node.contains(tpos) && colors.contains(tcolor)
+                Functions(from: Node, to: Bool.all).contains(state.active)
+                    && Functions(from: Node, to: colors).contains(state.color)
+                    && Node.contains(state.tpos) && colors.contains(state.tcolor)
             }
             Invariant("TerminationDetection") { !terminationDetected || terminated }
-            let inductiveInvariant = Node.allSatisfy { i in tpos >= i || !active[i] }
-                || IntRange(0, through: tpos).contains { i in color[i] == Color.black }
-                || tcolor == Color.black
+            let inductiveInvariant = Node.allSatisfy { i in state.tpos >= i || !state.active[i] }
+                || IntRange(0, through: state.tpos).contains { i in state.color[i] == Color.black }
+                || state.tcolor == Color.black
             Invariant("Inv") { inductiveInvariant }
             // The upstream JSON trace/exit effect belongs to validation, not the state predicate.
             Invariant("JsonInv") { inductiveInvariant }
@@ -88,7 +95,7 @@ package enum EWD840Model {
                 Bind(\.N, to: N)
             }
             Refinement("TDSpec", instance: TD) {
-                Map(\.active, from: active)
+                Map(\.active, from: state.active)
                 Map(\.terminationDetected, from: terminationDetected)
             }
         }

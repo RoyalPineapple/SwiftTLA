@@ -7,22 +7,36 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum BoulangerModel {
-    private enum Label: String, CaseIterable {
-        case ncs, e1, e2, e3, e4, w1, w2, cs, exit
+    package struct State {
+        package var num: [Int: Int]
+        package var flag: [Int: Bool]
+    }
+
+    package enum Action: Hashable, Sendable {
+        case ncs(process: Int)
+        case e1(process: Int)
+        case e2(process: Int)
+        case e3(process: Int)
+        case e4(process: Int)
+        case w1(process: Int)
+        case w2(process: Int)
+        case cs(process: Int)
+        case exit(process: Int)
+        case Terminating
     }
 
     package static var spec: TLASpec {
-        #spec("Boulanger") { scope in
+        #spec(State.self, actions: Action.self, named: "Boulanger") { (scope: SpecificationScope) in
             Extends(.integers)
             let N = scope.parameter(as: Int.self, in: 1...3)
             let MaxNat = scope.parameter(as: Int.self, in: 1...3)
             let Procs: Expr<Set<Int>> = IntRange(1, through: N)
             Assume(IntRange(0, through: MaxNat).contains(N))
-            Algorithm("Boulanger") { scope in
-                let num: SharedVariable<[Int: Int]> = scope.sharedVar(initial: Dictionary<Int, Int>.mapping(over: Procs) { _ in 0 })
-                let flag: SharedVariable<[Int: Bool]> = scope.sharedVar(initial: Dictionary<Int, Bool>.mapping(over: Procs) { _ in false })
-
-                Each(Procs, fairness: .weak(excluding: [Label.ncs])) { (selfID: ProcessIdentifier<Int>, scope: ProcessScope) in
+            let state = State.initially(in: scope,
+                num: .value(Dictionary<Int, Int>.mapping(over: Procs) { _ in 0 }),
+                flag: .value(Dictionary<Int, Bool>.mapping(over: Procs) { _ in false }))
+            Algorithm("Boulanger") {
+                Each(Procs, fairness: .weak(excluding: [Action.Label.ncs])) { (selfID: ProcessIdentifier<Int>, scope: ProcessScope) in
                     let unchecked: LocalVariable<Set<Int>> = scope.localVar(initial: Set<Int>())
                     let max: LocalVariable<Int> = scope.localVar(initial: 0)
                     let nxt: LocalVariable<Int> = scope.localVar(initial: 1)
@@ -31,108 +45,108 @@ package enum BoulangerModel {
                     let maxima = max.family(for: Int.self)
                     let nextMembers = nxt.family(for: Int.self)
                     let previousValues = previous.family(for: Int.self)
-                    let domainsOK: Expr<Bool> = num.keys == Procs && flag.keys == Procs
+                    let domainsOK: Expr<Bool> = state.num.keys == Procs && state.flag.keys == Procs
                         && uncheckeds.keys == Procs && maxima.keys == Procs
                         && nextMembers.keys == Procs && previousValues.keys == Procs
-                    let valuesOK: Expr<Bool> = IntRange(0, through: MaxNat).contains(num[selfID])
-                        && Set<Bool>([false, true]).contains(flag[selfID])
+                    let valuesOK: Expr<Bool> = IntRange(0, through: MaxNat).contains(state.num[selfID])
+                        && Set<Bool>([false, true]).contains(state.flag[selfID])
                         && unchecked.isSubset(of: Procs)
                         && IntRange(0, through: MaxNat).contains(max)
                         && Procs.contains(nxt)
                         && IntRange(-1, through: MaxNat).contains(previous)
-                    let locationOK: Expr<Bool> = At(Label.ncs, selfID) || At(Label.e1, selfID)
-                            || At(Label.e2, selfID) || At(Label.e3, selfID)
-                            || At(Label.e4, selfID) || At(Label.w1, selfID)
-                            || At(Label.w2, selfID) || At(Label.cs, selfID)
-                            || At(Label.exit, selfID)
+                    let locationOK: Expr<Bool> = At(Action.Label.ncs, selfID) || At(Action.Label.e1, selfID)
+                            || At(Action.Label.e2, selfID) || At(Action.Label.e3, selfID)
+                            || At(Action.Label.e4, selfID) || At(Action.Label.w1, selfID)
+                            || At(Action.Label.w2, selfID) || At(Action.Label.cs, selfID)
+                            || At(Action.Label.exit, selfID)
                     let typeOK: Expr<Bool> = domainsOK && valuesOK && locationOK
-                    let inactiveTicket: Expr<Bool> = !(At(Label.ncs, selfID) || At(Label.e1, selfID) || At(Label.e2, selfID)) || num[selfID] == 0
-                    let activeTicket: Expr<Bool> = !(At(Label.e4, selfID) || At(Label.w1, selfID) || At(Label.w2, selfID) || At(Label.cs, selfID)) || num[selfID] != 0
-                    let choosingFlag: Expr<Bool> = !(At(Label.e2, selfID) || At(Label.e3, selfID)) || flag[selfID]
-                    let distinctNext: Expr<Bool> = !At(Label.w2, selfID) || nxt != selfID
-                    let excludesSelf: Expr<Bool> = !(At(Label.e2, selfID) || At(Label.w1, selfID) || At(Label.w2, selfID)) || !unchecked.contains(selfID)
-                    let observedMaximum: Expr<Bool> = !(At(Label.w2, selfID)
-                        && ((At(Label.e2, nxt) && !uncheckeds[nxt].contains(selfID)) || At(Label.e3, nxt)))
-                        || maxima[nxt] >= num[selfID]
+                    let inactiveTicket: Expr<Bool> = !(At(Action.Label.ncs, selfID) || At(Action.Label.e1, selfID) || At(Action.Label.e2, selfID)) || state.num[selfID] == 0
+                    let activeTicket: Expr<Bool> = !(At(Action.Label.e4, selfID) || At(Action.Label.w1, selfID) || At(Action.Label.w2, selfID) || At(Action.Label.cs, selfID)) || state.num[selfID] != 0
+                    let choosingFlag: Expr<Bool> = !(At(Action.Label.e2, selfID) || At(Action.Label.e3, selfID)) || state.flag[selfID]
+                    let distinctNext: Expr<Bool> = !At(Action.Label.w2, selfID) || nxt != selfID
+                    let excludesSelf: Expr<Bool> = !(At(Action.Label.e2, selfID) || At(Action.Label.w1, selfID) || At(Action.Label.w2, selfID)) || !unchecked.contains(selfID)
+                    let observedMaximum: Expr<Bool> = !(At(Action.Label.w2, selfID)
+                        && ((At(Action.Label.e2, nxt) && !uncheckeds[nxt].contains(selfID)) || At(Action.Label.e3, nxt)))
+                        || maxima[nxt] >= state.num[selfID]
                     let localInvariant: Expr<Bool> = inactiveTicket && activeTicket && choosingFlag
                         && distinctNext && excludesSelf && observedMaximum
 
-                    Do(Label.ncs) { Skip() }
+                    Do(Action.Label.ncs) { Skip() }
 
-                    Do(Label.e1) {
+                    Do(Action.Label.e1) {
                         Either {
-                            flag[selfID].set(!flag[selfID])
-                            Goto(Label.e1)
+                            state.flag[selfID].set(!state.flag[selfID])
+                            Goto(Action.Label.e1)
                         } or: {
-                            flag[selfID].set(true)
+                            state.flag[selfID].set(true)
                             unchecked.set(Procs.removing(selfID))
                             max.set(0)
                         }
                     }
 
-                    While(Label.e2, !unchecked.isEmpty) {
+                    While(Action.Label.e2, !unchecked.isEmpty) {
                         With(unchecked) { process in
                             unchecked.remove(process)
-                            If(num[process] > max) { max.set(num[process]) }
+                            If(state.num[process] > max) { max.set(state.num[process]) }
                         }
                     }
 
-                    Do(Label.e3) {
+                    Do(Action.Label.e3) {
                         Either {
                             With(IntRange(0, through: MaxNat)) { ticket in
-                                num[selfID].set(ticket.expr)
-                                Goto(Label.e3)
+                                state.num[selfID].set(ticket.expr)
+                                Goto(Action.Label.e3)
                             }
                         } or: {
-                            num[selfID].set(max + 1)
+                            state.num[selfID].set(max + 1)
                         }
                     }
 
-                    Do(Label.e4) {
+                    Do(Action.Label.e4) {
                         Either {
-                            flag[selfID].set(!flag[selfID])
-                            Goto(Label.e4)
+                            state.flag[selfID].set(!state.flag[selfID])
+                            Goto(Action.Label.e4)
                         } or: {
-                            flag[selfID].set(false)
-                            unchecked.set(If(num[selfID] == 1,
+                            state.flag[selfID].set(false)
+                            unchecked.set(If(state.num[selfID] == 1,
                                 then: IntRange(1, through: selfID - 1), else: Procs.removing(selfID)))
                         }
                     }
 
-                    Do(Label.w1) {
+                    Do(Action.Label.w1) {
                         If(!unchecked.isEmpty) {
                             With(unchecked) { process in
                                 nxt.set(process.expr)
-                                Guard(!flag[process])
+                                Guard(!state.flag[process])
                                 previous.set(-1)
-                                Goto(Label.w2)
+                                Goto(Action.Label.w2)
                             }
-                        } else: { Goto(Label.cs) }
+                        } else: { Goto(Action.Label.cs) }
                     }
 
-                    Do(Label.w2) {
-                        If(num[nxt] == 0 || num[selfID] < num[nxt] || (num[selfID] == num[nxt] && selfID < nxt) || (previous != -1 && num[nxt] != previous)) {
+                    Do(Action.Label.w2) {
+                        If(state.num[nxt] == 0 || state.num[selfID] < state.num[nxt] || (state.num[selfID] == state.num[nxt] && selfID < nxt) || (previous != -1 && state.num[nxt] != previous)) {
                             Let(unchecked.removing(nxt.expr)) { remaining in
                                 unchecked.set(remaining.expr)
-                                If(remaining.expr.isEmpty) { Goto(Label.cs) } else: { Goto(Label.w1) }
+                                If(remaining.expr.isEmpty) { Goto(Action.Label.cs) } else: { Goto(Action.Label.w1) }
                             }
                         } else: {
-                            previous.set(num[nxt])
-                            Goto(Label.w2)
+                            previous.set(state.num[nxt])
+                            Goto(Action.Label.w2)
                         }
                     }
 
-                    Do(Label.cs) { Skip() }
+                    Do(Action.Label.cs) { Skip() }
 
-                    Do(Label.exit) {
+                    Do(Action.Label.exit) {
                         Either {
                             With(IntRange(0, through: MaxNat)) { ticket in
-                                num[selfID].set(ticket.expr)
-                                Goto(Label.exit)
+                                state.num[selfID].set(ticket.expr)
+                                Goto(Action.Label.exit)
                             }
                         } or: {
-                            num[selfID].set(0)
-                            Goto(Label.ncs)
+                            state.num[selfID].set(0)
+                            Goto(Action.Label.ncs)
                         }
                     }
 
@@ -141,37 +155,37 @@ package enum BoulangerModel {
                         typeOK
                             && localInvariant
                             && Procs.allSatisfy { (other: WithValue<Int>) -> Expr<Bool> in
-                                let passedMember: Expr<Bool> = (At(Label.w1, selfID) || At(Label.w2, selfID))
+                                let passedMember: Expr<Bool> = (At(Action.Label.w1, selfID) || At(Action.Label.w2, selfID))
                                     && !unchecked.contains(other) && other != selfID
-                                let nextCompeting = At(Label.e4, nxt) || At(Label.w1, nxt)
-                                    || At(Label.w2, nxt) || At(Label.cs, nxt)
-                                let changedTicket = At(Label.w2, selfID) && previous != -1
-                                    && previous != num[nxt] && nextCompeting && other == nxt
-                                let criticalMember = At(Label.cs, selfID) && other != selfID
+                                let nextCompeting = At(Action.Label.e4, nxt) || At(Action.Label.w1, nxt)
+                                    || At(Action.Label.w2, nxt) || At(Action.Label.cs, nxt)
+                                let changedTicket = At(Action.Label.w2, selfID) && previous != -1
+                                    && previous != state.num[nxt] && nextCompeting && other == nxt
+                                let criticalMember = At(Action.Label.cs, selfID) && other != selfID
                                 let requiresBefore = passedMember || changedTicket || criticalMember
-                                let idle = At(Label.ncs, other) || At(Label.e1, other) || At(Label.exit, other)
-                                let laterMaximum = maxima[other] >= num[selfID]
-                                    || (other > selfID && maxima[other] + 1 == num[selfID])
-                                let scanning = At(Label.e2, other)
+                                let idle = At(Action.Label.ncs, other) || At(Action.Label.e1, other) || At(Action.Label.exit, other)
+                                let laterMaximum = maxima[other] >= state.num[selfID]
+                                    || (other > selfID && maxima[other] + 1 == state.num[selfID])
+                                let scanning = At(Action.Label.e2, other)
                                     && (uncheckeds[other].contains(selfID) || laterMaximum)
-                                let choosing = At(Label.e3, other) && laterMaximum
-                                let waiting = At(Label.w1, other) || At(Label.w2, other)
-                                let laterTicket = num[selfID] < num[other]
-                                    || (num[selfID] == num[other] && selfID < other)
-                                let competing = (At(Label.e4, other) || waiting) && laterTicket
+                                let choosing = At(Action.Label.e3, other) && laterMaximum
+                                let waiting = At(Action.Label.w1, other) || At(Action.Label.w2, other)
+                                let laterTicket = state.num[selfID] < state.num[other]
+                                    || (state.num[selfID] == state.num[other] && selfID < other)
+                                let competing = (At(Action.Label.e4, other) || waiting) && laterTicket
                                     && (!waiting || uncheckeds[other].contains(selfID))
-                                let firstTicket = num[selfID] == 1 && selfID < other
-                                let before = num[selfID] > 0 && (idle || scanning || choosing || competing || firstTicket)
+                                let firstTicket = state.num[selfID] == 1 && selfID < other
+                                let before = state.num[selfID] > 0 && (idle || scanning || choosing || competing || firstTicket)
                                 return !requiresBefore || before
                             }
                     }
                 }
 
-                StateConstraint(Procs.allSatisfy { process in num[process] < MaxNat })
+                StateConstraint(Procs.allSatisfy { process in state.num[process] < MaxNat })
                 Invariant("MutualExclusion") {
                     Procs.allSatisfy { first in
                         Procs.allSatisfy { second in
-                            first == second || !(At(Label.cs, first) && At(Label.cs, second))
+                            first == second || !(At(Action.Label.cs, first) && At(Action.Label.cs, second))
                         }
                     }
                 }

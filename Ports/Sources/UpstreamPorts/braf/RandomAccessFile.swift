@@ -14,10 +14,20 @@ package enum RandomAccessFileModel {
     package struct FileArray: Hashable, Sendable {
         package let elems: [Byte]
     }
-    private enum Step: String, CaseIterable { case seek = "Seek", setLength = "SetLength", read = "Read", write = "Write" }
+    package struct State {
+        @TLAName("file_content") package var content: FileArray = FileArray(elems: [])
+        @TLAName("file_pointer") package var pointer: Int = 0
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("Seek") case seek(offset: Int)
+        @TLAName("SetLength") case setLength(length: Int)
+        @TLAName("Read") case read(data: FileArray)
+        @TLAName("Write") case write(data: FileArray)
+    }
 
     package static var spec: TLASpec {
-        #spec("RandomAccessFile") { scope in
+        #spec(State.self, actions: Action.self, named: "RandomAccessFile") { state, scope in
             Extends(.naturals, .sequences)
             let maxOffset = scope.parameter(tlaName: "MaxOffset", as: Int.self, in: 3...3)
             let symbols = scope.parameter(tlaName: "Symbols", as: Set<Byte>.self, in: Set<Set<Byte>>([Set<Byte>([.a, .b])]))
@@ -26,41 +36,40 @@ package enum RandomAccessFileModel {
             let arguments = Sequences(of: bytes, lengths: IntRange(1, through: maxOffset)).mapping { elements in
                 FileArray.expression(elems: elements)
             }
-            let content = scope.sharedVar(tlaName: "file_content", initial: FileArray(elems: []))
-            let pointer = scope.sharedVar(tlaName: "file_pointer", initial: 0)
 
-            Do(Step.seek, over: offsets) { offset in
-                pointer.set(offset)
+
+            Do(Action.Label.seek, over: offsets) { offset in
+                state.pointer.set(offset)
             }
-            Do(Step.setLength, over: offsets) { length in
+            Do(Action.Label.setLength, over: offsets) { length in
                 // Truncating past the cursor fixes it at EOF. The published spec permits any offset otherwise.
                 With(offsets) { nextPointer in
-                    Guard(content.elems.count <= length || pointer <= length || nextPointer == length)
-                    content.set(FileArray.expression(elems: SequenceMapping(length: length) { i in
-                        If(i <= content.elems.count, then: content.elems[i], else: Byte.arbitrary)
+                    Guard(state.content.elems.count <= length || state.pointer <= length || nextPointer == length)
+                    state.content.set(FileArray.expression(elems: SequenceMapping(length: length) { i in
+                        If(i <= state.content.elems.count, then: state.content.elems[i], else: Byte.arbitrary)
                     }))
-                    pointer.set(nextPointer)
+                    state.pointer.set(nextPointer)
                 }
             }
-            Do(Step.read, over: arguments) { data in
-                Guard(pointer + data.elems.count <= content.elems.count)
+            Do(Action.Label.read, over: arguments) { data in
+                Guard(state.pointer + data.elems.count <= state.content.elems.count)
                 Guard(IntRange(1, through: data.elems.count).allSatisfy { i in
-                    data.elems[i] == content.elems[pointer + i]
+                    data.elems[i] == state.content.elems[state.pointer + i]
                 })
-                pointer.set(pointer + data.elems.count)
+                state.pointer.set(state.pointer + data.elems.count)
             }
-            Do(Step.write, over: arguments) { data in
-                Guard(pointer + data.elems.count <= maxOffset)
-                let end = pointer + data.elems.count
-                let length = If(content.elems.count >= end, then: content.elems.count, else: end)
-                content.set(FileArray.expression(elems: SequenceMapping(length: length) { i in
-                    If(i > pointer && i <= end, then: data.elems[i - pointer],
-                       else: If(i <= content.elems.count, then: content.elems[i], else: Byte.arbitrary))
+            Do(Action.Label.write, over: arguments) { data in
+                Guard(state.pointer + data.elems.count <= maxOffset)
+                let end = state.pointer + data.elems.count
+                let length = If(state.content.elems.count >= end, then: state.content.elems.count, else: end)
+                state.content.set(FileArray.expression(elems: SequenceMapping(length: length) { i in
+                    If(i > state.pointer && i <= end, then: data.elems[i - state.pointer],
+                       else: If(i <= state.content.elems.count, then: state.content.elems[i], else: Byte.arbitrary))
                 }))
-                pointer.set(pointer + data.elems.count)
+                state.pointer.set(state.pointer + data.elems.count)
             }
             Invariant("TypeOK") {
-                Sequences(of: bytes).contains(content.elems) && content.elems.count <= maxOffset && offsets.contains(pointer)
+                Sequences(of: bytes).contains(state.content.elems) && state.content.elems.count <= maxOffset && offsets.contains(state.pointer)
             }
         }
     }

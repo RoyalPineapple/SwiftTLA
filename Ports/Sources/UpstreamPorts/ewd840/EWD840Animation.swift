@@ -30,65 +30,73 @@ package enum EWD840AnimationModel {
         package let action: AnimationAction
     }
 
-    private enum Step: String, CaseIterable {
-        case animInitiateProbe = "AnimInitiateProbe"
-        case animPassToken = "AnimPassToken"
-        case animSendMsg = "AnimSendMsg"
-        case animDeactivate = "AnimDeactivate"
+    package struct State {
+        package var active: [Int: Bool]
+        package var color: [Int: Color]
+        package var tpos: Int
+        package var tcolor: Color
+        package var history: AnimationHistory
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("AnimInitiateProbe") case animInitiateProbe
+        @TLAName("AnimPassToken") case animPassToken(i: Int)
+        @TLAName("AnimSendMsg") case animSendMsg(i: Int)
+        @TLAName("AnimDeactivate") case animDeactivate(i: Int)
     }
 
     package static var spec: TLASpec {
-        #spec("EWD840_anim") { scope in
+        #spec(State.self, actions: Action.self, named: "EWD840_anim") { (scope: SpecificationScope) in
             Extends(.naturals, .tlc)
             let N = scope.parameter(as: Int.self, in: Int.all)
             Assume(N > 0)
             let Node = IntRange(0, through: N - 1)
             let colors = SetExpr<Color>.literal(.white, .black)
-            let active: SharedVariable<[Int: Bool]> = scope.sharedVar(
-                initiallyIn: Functions(from: Node, to: Bool.all))
-            let color: SharedVariable<[Int: Color]> = scope.sharedVar(initiallyIn: Functions(from: Node, to: colors))
-            let tpos = scope.sharedVar(initial: N - 1)
-            let tcolor = scope.sharedVar(initial: Color.black)
-            let history = scope.sharedVar(initial: AnimationHistory(lastSender: 0, lastRecipient: 0, action: AnimationAction.initial))
+            let state = State.initially(in: scope,
+                active: .oneOf(Functions(from: Node, to: Bool.all)),
+                color: .oneOf(Functions(from: Node, to: colors)),
+                tpos: .value(N - 1),
+                tcolor: .value(Color.black),
+                history: .value(AnimationHistory(lastSender: 0, lastRecipient: 0, action: AnimationAction.initial)))
 
-            let initiate = Do(Step.animInitiateProbe, when: tpos == 0
-                && (tcolor == Color.black || color[0] == Color.black)) {
-                tpos.set(N - 1)
-                tcolor.set(Color.white)
-                color[0].set(Color.white)
-                history.action.set(.initiateProbe)
+            let initiate = Do(Action.Label.animInitiateProbe, when: state.tpos == 0
+                && (state.tcolor == Color.black || state.color[0] == Color.black)) {
+                state.tpos.set(N - 1)
+                state.tcolor.set(Color.white)
+                state.color[0].set(Color.white)
+                state.history.action.set(.initiateProbe)
             }
 
-            let pass = Do(Step.animPassToken, over: Node) { i in
-                Guard(i != 0 && tpos == i
-                    && (!active[i] || color[i] == Color.black || tcolor == Color.black))
-                tpos.set(i - 1)
-                tcolor.set(If(color[i] == Color.black, then: Color.black, else: tcolor))
-                color[i].set(Color.white)
-                history.action.set(.passToken)
+            let pass = Do(Action.Label.animPassToken, over: Node) { i in
+                Guard(i != 0 && state.tpos == i
+                    && (!state.active[i] || state.color[i] == Color.black || state.tcolor == Color.black))
+                state.tpos.set(i - 1)
+                state.tcolor.set(If(state.color[i] == Color.black, then: Color.black, else: state.tcolor))
+                state.color[i].set(Color.white)
+                state.history.action.set(.passToken)
             }
             WeakFairness(anyOf: [initiate, pass])
 
-            Do(Step.animSendMsg, over: Node) { i in
-                Guard(active[i])
+            Do(Action.Label.animSendMsg, over: Node) { i in
+                Guard(state.active[i])
                 With(Node) { j in
                     Guard(j != i)
-                    active[j].set(true)
+                    state.active[j].set(true)
                     If(j > i) {
-                        color[i].set(Color.black)
+                        state.color[i].set(Color.black)
                     }
-                    history.set(AnimationHistory.expression(lastSender: i, lastRecipient: j, action: AnimationAction.sendMessage))
+                    state.history.set(AnimationHistory.expression(lastSender: i, lastRecipient: j, action: AnimationAction.sendMessage))
                 }
             }
 
-            Do(Step.animDeactivate, over: Node) { i in
-                Guard(active[i])
-                active[i].set(false)
-                history.action.set(.deactivate)
+            Do(Action.Label.animDeactivate, over: Node) { i in
+                Guard(state.active[i])
+                state.active[i].set(false)
+                state.history.action.set(.deactivate)
             }
 
-            let terminationDetected = tpos == 0 && tcolor == Color.white
-                && color[0] == Color.white && !active[0]
+            let terminationDetected = state.tpos == 0 && state.tcolor == Color.white
+                && state.color[0] == Color.white && !state.active[0]
             Invariant("AnimInv") { !terminationDetected || scope.checkingLevel < 20 }
         }
     }

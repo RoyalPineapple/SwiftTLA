@@ -30,10 +30,18 @@ package enum ChameneosModel {
     package typealias Color = OneOf<Hue, FadedToken>
     package typealias CreatureState = Pair<Color, Int>
     package typealias WaitingPlace = OneOf<Int, EmptyMeetingPlace>
-    package enum Step: String, CaseIterable { case next = "Next" }
+    package struct State {
+        package var chameneoses: [Int: CreatureState]
+        package var meetingPlace: WaitingPlace
+        package var numMeetings: Int = 0
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case next = "Next"
+    }
 
     package static var spec: TLASpec {
-        #spec("Chameneos") { scope in
+        #spec(State.self, actions: Action.self, named: "Chameneos") { (scope: SpecificationScope) in
             Import(FunctionsModule.module)
             let N = scope.parameter(as: Int.self, in: Int.all)
             let M = scope.parameter(as: Int.self, in: Int.all)
@@ -48,67 +56,67 @@ package enum ChameneosModel {
                 Pair.literal(Color.first(Hue.red), 0),
                 Pair.literal(Color.first(Hue.yellow), 0)
             )
-            let chameneoses: SharedVariable<[Int: CreatureState]> = scope.sharedVar(initiallyIn: Functions(from: creatureIDs, to: initialStates))
             let fadedColor = Color.second(Faded)
             let empty = WaitingPlace.second(MeetingPlaceEmpty)
-            let meetingPlace: SharedVariable<WaitingPlace> = scope.sharedVar(initial: empty)
-            let numMeetings = scope.sharedVar(initial: 0)
+            let state = State.initially(in: scope,
+                chameneoses: .oneOf(Functions(from: creatureIDs, to: initialStates)),
+                meetingPlace: .value(empty))
 
-            Do(Step.next) {
+            Do(Action.next) {
                 With(creatureIDs) { cid in
-                    Guard(chameneoses[cid].first() != fadedColor)
+                    Guard(state.chameneoses[cid].first() != fadedColor)
                     // The first creature leaves its ID here. A later Next must choose a different creature to complete the meeting.
-                    If(meetingPlace == empty) {
-                        If(numMeetings < N) {
-                            meetingPlace.set(WaitingPlace.first(cid))
+                    If(state.meetingPlace == empty) {
+                        If(state.numMeetings < N) {
+                            state.meetingPlace.set(WaitingPlace.first(cid))
                         } else: {
-                            chameneoses[cid].set(Pair.literal(
-                                fadedColor, chameneoses[cid].second()))
+                            state.chameneoses[cid].set(Pair.literal(
+                                fadedColor, state.chameneoses[cid].second()))
                         }
                     } else: {
-                        Guard(meetingPlace != WaitingPlace.first(cid))
-                        Let(meetingPlace.assuming(Int.self)) { waiting in
-                            let myColor = chameneoses[cid].first().assuming(Hue.self)
-                            let otherColor = chameneoses[waiting].first().assuming(Hue.self)
+                        Guard(state.meetingPlace != WaitingPlace.first(cid))
+                        Let(state.meetingPlace.assuming(Int.self)) { waiting in
+                            let myColor = state.chameneoses[cid].first().assuming(Hue.self)
+                            let otherColor = state.chameneoses[waiting].first().assuming(Hue.self)
                             Let(If(myColor == otherColor, then: myColor, else:
                                 Select(from: initialColors) { color in
                                     color.expr != myColor && color.expr != otherColor
                                 })) { newColor in
-                                meetingPlace.set(empty)
-                                chameneoses[cid].set(Pair.literal(
-                                    Color.first(newColor.expr), chameneoses[cid].second() + 1))
-                                chameneoses[waiting].set(Pair.literal(
-                                    Color.first(newColor.expr), chameneoses[waiting].second() + 1))
-                                numMeetings += 1
+                                state.meetingPlace.set(empty)
+                                state.chameneoses[cid].set(Pair.literal(
+                                    Color.first(newColor.expr), state.chameneoses[cid].second() + 1))
+                                state.chameneoses[waiting].set(Pair.literal(
+                                    Color.first(newColor.expr), state.chameneoses[waiting].second() + 1))
+                                state.numMeetings += 1
                             }
                         }
                     }
                 }
             }
             Invariant("TypeOK") {
-                chameneoses.keys == creatureIDs
+                state.chameneoses.keys == creatureIDs
                     && creatureIDs.allSatisfy { id in
-                        let color = chameneoses[id.expr].first()
+                        let color = state.chameneoses[id.expr].first()
                         return (color == Color.first(Hue.blue)
                             || color == Color.first(Hue.red)
                             || color == Color.first(Hue.yellow)
                             || color == fadedColor)
-                            && IntRange(0, through: N).contains(chameneoses[id.expr].second())
+                            && IntRange(0, through: N).contains(state.chameneoses[id.expr].second())
                     }
-                    && (meetingPlace == empty || creatureIDs.contains { id in
-                        meetingPlace == WaitingPlace.first(id.expr)
+                    && (state.meetingPlace == empty || creatureIDs.contains { id in
+                        state.meetingPlace == WaitingPlace.first(id.expr)
                     })
             }
 
             // Each meeting increments two personal counts and one shared count. At the limit their totals must be 2N and N.
             Invariant("SumMet") {
                 let meetings = SequenceMapping(length: M) { index in
-                    chameneoses[index.expr].second()
+                    state.chameneoses[index.expr].second()
                 }
                 let total = Fold(meetings, startingWith: 0) { count, accumulated in
                     count + accumulated
                 }
-                numMeetings != N || total == 2 * N
+                state.numMeetings != N || total == 2 * N
             }
         }
     }
