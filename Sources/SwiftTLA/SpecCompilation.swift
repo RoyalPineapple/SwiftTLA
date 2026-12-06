@@ -2336,7 +2336,8 @@ private struct CanonicalSpecificationEncoder {
             node("formal-parameter", [$0.name, $0.kind.rawValue])
         }
         if !spec.stateViews.isEmpty {
-            list("views", spec.stateViews) { node("view", [$0.name, canonicalExpression($0.expression)]) }
+            let views = spec.stateViews.map { node("view", [$0.name, canonicalExpression($0.expression)]) }
+            list("views", views) { $0 }
         }
         if !spec.validationScenarios.isEmpty {
             let properties = layout.properties
