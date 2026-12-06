@@ -68,12 +68,9 @@ struct TransitionEffectDeliveryTests {
             @main struct Client {
                 static func main() throws {
                     let scenario = CameraChecks.cameraStart
-                    let machine = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 2, mediaLimit: 2))
                     let property = CameraWorkflow.Machine.Property.cancellingDiscardsTheClip
                     let name = CameraWorkflow.Machine.formalPropertyNames[property]!
-                    let properties: Set<CameraWorkflow.Machine.Property> = [property, .savingRequestsTheClip]
-                    let names = Set(properties.map { CameraWorkflow.Machine.formalPropertyNames[$0]! })
-                    let report = try machine.checkReport(properties: properties, checkDeadlock: false, maximumStates: 256)
+                    let report = try scenario.checkReport(maximumStates: 256)
                     switch report.outcome {
                     case .counterexample(let witness):
                         precondition(\#(corrupt) && witness.violations.contains(.invariant(property)))
@@ -85,12 +82,24 @@ struct TransitionEffectDeliveryTests {
                     case .exhausted: precondition(!\#(corrupt))
                     case .incomplete: throw ExplorationError.noInitialStates
                     }
-                    let bundle = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "CameraWorkflow").render(validation: scenario).tlaBundle(checking: names, checkDeadlock: false)
+                    let rendered = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "CameraWorkflow").render(validation: scenario)
                     let directory = URL(fileURLWithPath: \#(String(reflecting: directory.path)))
+                    let checks = rendered.checkNames.subtracting(rendered.reachabilityNames)
+                    let bundle = try rendered.tlaBundle(checking: checks, checkDeadlock: rendered.checksDeadlock)
                     for file in bundle.files {
                         try Data(file.tla.utf8).write(to: directory.appendingPathComponent(file.name + ".tla"))
                     }
                     try Data(bundle.cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
+                    let names = Set(report.goals.keys.compactMap { scenario.formalPropertyNames[$0] })
+                    precondition(names == rendered.reachabilityNames || \#(corrupt))
+                    if !\#(corrupt) {
+                        for (goal, result) in report.goals {
+                            guard case .reached(let path, _) = result, path.count > 1 else { fatalError(report.description) }
+                            let goalName = scenario.formalPropertyNames[goal]!
+                            let cfg = try rendered.tlaBundle(checking: [goalName], checkDeadlock: false).cfg
+                            try Data(cfg.utf8).write(to: directory.appendingPathComponent(goalName + ".cfg"))
+                        }
+                    }
                     print(name)
                 }
             }
@@ -104,6 +113,24 @@ struct TransitionEffectDeliveryTests {
                 invocation: .propertyCheck, renderedActions: [], process: TLCProcessAdapter())
             let stdout = try String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
             try #require(outcome == (corrupt ? .safetyViolation : .completed), "\(stdout)")
+            if !corrupt && receiver == "protocol" {
+                let goals = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+                    .filter { $0.pathExtension == "cfg" && $0.lastPathComponent != "model.cfg" }
+                try #require(goals.count == 5)
+                for cfg in goals {
+                    let goal = cfg.deletingPathExtension().lastPathComponent
+                    let inputs = try TLCProcessRequest.declaredBundle(root: directory.appendingPathComponent("CameraWorkflow.tla"),
+                        configuration: cfg, imports: [], dependencies: [])
+                    let output = directory.appendingPathComponent(goal)
+                    let outcome = try GeneratedTLCOracle.run(bundle: inputs, id: goal, maximumStates: 256, timeout: 60,
+                        tools: tools, pin: pin, workRoot: directory, retained: output, invocation: .propertyCheck,
+                        renderedActions: [], process: TLCProcessAdapter())
+                    let log = try String(contentsOf: output.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
+                    try #require(outcome == .safetyViolation && log.contains("Invariant \(goal) is violated"), "\(goal): \(log)")
+                    let witness = try Data(contentsOf: output.appendingPathComponent("counterexample.json"))
+                    #expect(try JSONSerialization.jsonObject(with: witness) is [String: Any])
+                }
+            }
             if corrupt {
                 let lines = client.output.split(whereSeparator: \.isNewline)
                 let name = try #require(lines.last)
