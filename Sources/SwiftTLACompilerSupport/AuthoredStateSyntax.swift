@@ -28,7 +28,7 @@ package struct AuthoredStateField {
                       let spelling = arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue {
                 tlaName = spelling
             } else {
-                throw SourceParseDiagnostic(message: "Use @TLAName with one literal formal name on a stored State field.", source: variable)
+                throw SourceParseDiagnostic(message: "Use @TLAName with one literal formal name on a stored State field.", source: variable.trimmedDescription)
             }
             let initial = binding.initializer?.value
             let type = binding.typeAnnotation?.type.trimmedDescription

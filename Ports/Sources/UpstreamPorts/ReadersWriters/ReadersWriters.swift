@@ -52,7 +52,7 @@ package struct ReadersWritersModel {
                 When(!state.requestQueue.contains(request))
                 state.requestQueue.append(request)
             }
-            // Only the head can advance. A writer waiting for the last reader also blocks state.readers queued behind it.
+            // Only the head can advance. A writer waiting for the last reader also blocks readers queued behind it.
             let grantNextRequest = Do(Step.grantNextRequest, when: !state.requestQueue.isEmpty && state.writers.isEmpty) {
                 let request = state.requestQueue.head()
                 If(request.kind == "read") {

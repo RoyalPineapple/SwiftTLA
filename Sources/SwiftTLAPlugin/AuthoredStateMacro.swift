@@ -1,3 +1,4 @@
+import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftSyntax
 import SwiftSyntaxBuilder
@@ -52,12 +53,12 @@ public struct StateFieldNameMacro: PeerMacro {
         guard declaration.is(VariableDeclSyntax.self),
               let containingType = context.lexicalContext.first?.as(StructDeclSyntax.self),
               context.lexicalContext.dropFirst().contains(where: { $0.is(StructDeclSyntax.self) }) else {
-            throw SourceParseDiagnostic(message: "Use @TLAName on a nested model State field.", source: node)
+            throw SourceParseDiagnostic(message: "Use @TLAName on a nested model State field.", source: node.trimmedDescription)
         }
         guard containingType.attributes.contains(where: {
             $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.hasSuffix("_TLAState") == true
         }) || containingType.name.text == "State" else {
-            throw SourceParseDiagnostic(message: "Use @TLAName on an authored State field.", source: node)
+            throw SourceParseDiagnostic(message: "Use @TLAName on an authored State field.", source: node.trimmedDescription)
         }
         return []
     }
