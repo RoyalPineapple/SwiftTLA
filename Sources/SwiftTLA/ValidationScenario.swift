@@ -87,6 +87,7 @@ public protocol ModelValidationScenario: Sendable {
     func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
     var formalPropertyNames: [Property: String] { get }
     var usesView: Bool { get }
+    var selectedSymmetry: String? { get }
     var selectedFairnessProfileName: String? { get }
     static var modelDeclarationName: String { get }
     var compilationIdentity: String { get }
@@ -161,6 +162,7 @@ extension ModelValidationScenario {
 
     public var checkingMode: ValidationCheckingMode { .exhaustive }
     public var usesView: Bool { false }
+    public var selectedSymmetry: String? { nil }
     public var selectedFairnessProfileName: String? { nil }
     public func formalInteractions() throws -> [FormalPublicActionContract] { [] }
     public func checkPublicActions() throws -> [PublicActionResult] { [] }

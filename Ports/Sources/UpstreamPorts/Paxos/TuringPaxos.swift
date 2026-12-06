@@ -165,11 +165,11 @@ package enum TuringPaxosModel {
                 If(maxVBal[a] == -1, then: maxVal[a] == None,
                     else: votes[a].contains(Pair<Int, Atom>.literal(maxVBal[a], maxVal[a])))
             }
-            let Inv1 = Invariant { typeOK }
-            let Inv2 = Invariant { publishedMax }
-            let Inv3 = Invariant { validPromises && safeProposals && consistentProposals }
-            let Inv4 = Invariant { votingTypes && votesSafe && oneValuePerBallot }
-            let Inv = Invariant { typeOK && consistentMax && validPromises && safeProposals && consistentProposals && acceptedProposals }
+            Invariant("Inv1") { typeOK }
+            Invariant("Inv2") { publishedMax }
+            Invariant("Inv3") { validPromises && safeProposals && consistentProposals }
+            Invariant("Inv4") { votingTypes && votesSafe && oneValuePerBallot }
+            Invariant("Inv") { typeOK && consistentMax && validPromises && safeProposals && consistentProposals && acceptedProposals }
             let voting = Instance(of: TuringVotingModel.Machine.self) {
                 Bind(\.MaxBallot, to: MaxBallot)
                 Bind(\.acceptors, projecting: acceptors)
@@ -185,27 +185,38 @@ package enum TuringPaxosModel {
                 Map(\.maxBal, projecting: maxBal)
             }
             let memberSymmetry = Symmetry(independently: acceptors, values)
-            Validation("MCPaxos") {
-                Bind(MaxBallot, to: 1)
-                Bind(acceptors, to: Set<Atom>([.a1]))
-                Bind(quorums, to: Set<Set<Atom>>([[Atom.a1]]))
-                Bind(None, to: Atom.none)
-                Bind(values, to: Set<Atom>([.v1]))
-            }.checking(only: [Inv1, Inv2, Inv3, Inv4, VotingSpecBar]).usingSymmetry(memberSymmetry)
-            Validation("tiny") {
-                Bind(MaxBallot, to: 1)
-                Bind(acceptors, to: Set<Atom>([.a1, .a2, .a3]))
-                Bind(quorums, to: Set<Set<Atom>>([[Atom.a1, Atom.a2], [Atom.a1, Atom.a3], [Atom.a2, Atom.a3]]))
-                Bind(None, to: Atom.none)
-                Bind(values, to: Set<Atom>([.v1, .v2]))
-            }.checking(only: [Inv, prop_1560336937635612000])
-            Validation("small") {
-                Bind(MaxBallot, to: 2)
-                Bind(acceptors, to: Set<Atom>([.a1, .a2, .a3]))
-                Bind(quorums, to: Set<Set<Atom>>([[Atom.a1, Atom.a2], [Atom.a1, Atom.a3], [Atom.a2, Atom.a3]]))
-                Bind(None, to: Atom.none)
-                Bind(values, to: Set<Atom>([.v1, .v2]))
-            }.checking(only: [Inv, prop_1560336937635612000])
+            memberSymmetry
         }
     }
+}
+
+package enum TuringPaxosChecks {
+    package typealias Run = TuringPaxosModel.Machine.ValidationScenario
+
+    package static var mcPaxos: Run {
+        get throws {
+            try .run("MCPaxos",
+                     configuration: .init(MaxBallot: 1, values: [.v1], acceptors: [.a1], quorums: [[.a1]], None: .none),
+                     checking: [.Inv1, .Inv2, .Inv3, .Inv4, .VotingSpecBar],
+                     symmetry: .memberSymmetry)
+        }
+    }
+
+    package static var tiny: Run {
+        get throws {
+            try .run("tiny",
+                     configuration: .init(MaxBallot: 1, values: [.v1, .v2], acceptors: [.a1, .a2, .a3], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]], None: .none),
+                     checking: [.Inv, .prop_1560336937635612000])
+        }
+    }
+
+    package static var small: Run {
+        get throws {
+            try .run("small",
+                     configuration: .init(MaxBallot: 2, values: [.v1, .v2], acceptors: [.a1, .a2, .a3], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]], None: .none),
+                     checking: [.Inv, .prop_1560336937635612000])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [mcPaxos, tiny, small] } }
 }

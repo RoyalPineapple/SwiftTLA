@@ -134,16 +134,30 @@ package enum GermanCMPWithMutexModel {
                 }
             }
             let nodeSymmetry = Symmetry(nodes)
-            Validation("Upstream") {
-                Bind(nodes, to: Set<Node>([Node.ap1, Node.ap2]))
-                Bind(noNode, to: Node.apNoNode)
-                Bind(other, to: Node.apOther)
-            }
-            Validation("MCGermanCMPWithMutex") {
-                Bind(nodes, to: Set<Node>([Node.n1, Node.n2]))
-                Bind(noNode, to: Node.noNode)
-                Bind(other, to: Node.other)
-            }.usingSymmetry(nodeSymmetry)
+            nodeSymmetry
         }
     }
+}
+
+package enum GermanCMPWithMutexChecks {
+    package typealias Run = GermanCMPWithMutexModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(nodes: [.ap1, .ap2], noNode: .apNoNode, other: .apOther),
+                     checking: [.TypeOK, .Coherence, .Lemma_1])
+        }
+    }
+
+    package static var mcGermanCMPWithMutex: Run {
+        get throws {
+            try .run("MCGermanCMPWithMutex",
+                     configuration: .init(nodes: [.n1, .n2], noNode: .noNode, other: .other),
+                     checking: [.TypeOK, .Coherence, .Lemma_1],
+                     symmetry: .nodeSymmetry)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, mcGermanCMPWithMutex] } }
 }

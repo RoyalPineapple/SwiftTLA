@@ -133,14 +133,14 @@ package enum SimplifiedPaxosModel {
             let typedVotes = votes.allSatisfy { m in
                 m.type == "P2b" && ballots.contains(m.ballot) && replicas.contains(m.acceptor) && values.contains(m.value)
             }
-            let PaxosTypeOK = Invariant {
+            Invariant("PaxosTypeOK") {
                 messages.count == prepares.count + promises.count + proposals.count + votes.count
                 typedPrepares && typedPromises && typedProposals && typedVotes
                 undecidedOrValue.contains(decision)
                 maxBallot.keys == replicas.expr && maxVBallot.keys == replicas.expr && maxValue.keys == replicas.expr
                 replicas.allSatisfy { r in ballots.contains(maxBallot[r]) && ballots.contains(maxVBallot[r]) && undecidedOrValue.contains(maxValue[r]) }
             }
-            let PaxosNontriviality = Invariant {
+            Invariant("PaxosNontriviality") {
                 decision == Value.none || proposals.contains { m in m.value == decision }
                 promises.allSatisfy { m in
                     (values.contains(m.maxValue) || m.maxVBallot == 0) && (m.maxValue == Value.none || m.maxVBallot > 0)
@@ -149,16 +149,30 @@ package enum SimplifiedPaxosModel {
             Temporal("PaxosConsistency", .alwaysStep(on: decision) { before, after in before == Value.none })
             // Check the selected step property on the full graph; the published CFG also uses symmetry.
             let paxosSymmetry = Symmetry(independently: values, replicas)
-            Validation("published") {
-                Bind(replicas, to: Set<Replica>([.r1, .r2, .r3, .r4]))
-                Bind(values, to: Set<Value>([.v1, .v2, .v3]))
-                Bind(quorums, to: Set<Set<Replica>>([[Replica.r1, Replica.r2, Replica.r3], [Replica.r1, Replica.r2, Replica.r4], [Replica.r1, Replica.r3, Replica.r4], [Replica.r2, Replica.r3, Replica.r4]]))
-            }
-            Validation("symmetricSafety") {
-                Bind(replicas, to: Set<Replica>([.r1, .r2, .r3, .r4]))
-                Bind(values, to: Set<Value>([.v1, .v2, .v3]))
-                Bind(quorums, to: Set<Set<Replica>>([[Replica.r1, Replica.r2, Replica.r3], [Replica.r1, Replica.r2, Replica.r4], [Replica.r1, Replica.r3, Replica.r4], [Replica.r2, Replica.r3, Replica.r4]]))
-            }.checking(only: [PaxosTypeOK, PaxosNontriviality]).usingSymmetry(paxosSymmetry)
+            paxosSymmetry
         }
     }
+}
+
+package enum SimplifiedPaxosChecks {
+    package typealias Run = SimplifiedPaxosModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws {
+            try .run("published",
+                     configuration: .init(replicas: [.r1, .r2, .r3, .r4], values: [.v1, .v2, .v3], quorums: [[.r1, .r2, .r3], [.r1, .r2, .r4], [.r1, .r3, .r4], [.r2, .r3, .r4]]),
+                     checking: [.PaxosTypeOK, .PaxosNontriviality, .PaxosConsistency])
+        }
+    }
+
+    package static var symmetricSafety: Run {
+        get throws {
+            try .run("symmetricSafety",
+                     configuration: .init(replicas: [.r1, .r2, .r3, .r4], values: [.v1, .v2, .v3], quorums: [[.r1, .r2, .r3], [.r1, .r2, .r4], [.r1, .r3, .r4], [.r2, .r3, .r4]]),
+                     checking: [.PaxosTypeOK, .PaxosNontriviality],
+                     symmetry: .paxosSymmetry)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [published, symmetricSafety] } }
 }

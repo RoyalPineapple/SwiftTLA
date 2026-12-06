@@ -75,18 +75,9 @@ struct GeneratedTLCOracleTests {
 
     @Test("decisive stopping changes oracle cache identity without changing model semantics")
     func decisiveModeChangesCacheIdentity() throws {
-        let decisive = try #require(DieHardestModel.Machine.validationScenarios().first)
-        let exhaustive = DieHardestModel.Machine.ValidationScenario(
-            name: decisive.name, displayName: decisive.displayName, configuration: decisive.configuration,
-            checking: decisive.checking, checkingMode: .exhaustive, behavior: decisive.behavior,
-            selectedSymmetry: decisive.selectedSymmetry,
-            selectedFairnessProfile: decisive.selectedFairnessProfile,
-            selectedFairnessProfileName: decisive.selectedFairnessProfileName,
-            selectedView: decisive.selectedView,
-            selectedPostcondition: decisive.selectedPostcondition,
-            postconditionName: decisive.postconditionName,
-            postconditionExpectation: decisive.postconditionExpectation,
-            expectations: decisive.expectations, deadlockExpectation: decisive.deadlockExpectation)
+        let decisive = try #require(DieHardestChecks.scenarios.first)
+        let exhaustive = DieHardestChecks.Run.run(decisive.name, configuration: decisive.configuration,
+            checking: [], expectingViolations: [.NotSolved])
         let pin = try testReferencePin()
         let decisiveBundle = try renderCorpusValidation(decisive).tlaBundle
         let exhaustiveBundle = try renderCorpusValidation(exhaustive).tlaBundle
@@ -104,30 +95,12 @@ struct GeneratedTLCOracleTests {
         let pin = try testReferencePin()
         let base = try GeneratedTLCOracle.cacheKey(
             scenario: configured, id: "ewd840-anim-0", maximumStates: 1_000_000, pin: pin)
-        let moreTraces = EWD840AnimationModel.Machine.ValidationScenario(
-            name: configured.name, displayName: configured.displayName,
-            configuration: configured.configuration, checking: configured.checking,
-            checkingMode: .simulation(traces: 101, maximumDepth: 100),
-            behavior: configured.behavior, selectedSymmetry: configured.selectedSymmetry,
-            selectedFairnessProfile: configured.selectedFairnessProfile,
-            selectedFairnessProfileName: configured.selectedFairnessProfileName,
-            selectedView: configured.selectedView,
-            selectedPostcondition: configured.selectedPostcondition,
-            postconditionName: configured.postconditionName,
-            postconditionExpectation: configured.postconditionExpectation,
-            expectations: configured.expectations, deadlockExpectation: configured.deadlockExpectation)
-        let deeper = EWD840AnimationModel.Machine.ValidationScenario(
-            name: configured.name, displayName: configured.displayName,
-            configuration: configured.configuration, checking: configured.checking,
-            checkingMode: .simulation(traces: 100, maximumDepth: 101),
-            behavior: configured.behavior, selectedSymmetry: configured.selectedSymmetry,
-            selectedFairnessProfile: configured.selectedFairnessProfile,
-            selectedFairnessProfileName: configured.selectedFairnessProfileName,
-            selectedView: configured.selectedView,
-            selectedPostcondition: configured.selectedPostcondition,
-            postconditionName: configured.postconditionName,
-            postconditionExpectation: configured.postconditionExpectation,
-            expectations: configured.expectations, deadlockExpectation: configured.deadlockExpectation)
+        let moreTraces = EWD840AnimationChecks.Run.run(configured.name, configuration: configured.configuration,
+            checking: [], expectingViolations: [.AnimInv], deadlock: nil,
+            checkingMode: .simulation(traces: 101, maximumDepth: 100))
+        let deeper = EWD840AnimationChecks.Run.run(configured.name, configuration: configured.configuration,
+            checking: [], expectingViolations: [.AnimInv], deadlock: nil,
+            checkingMode: .simulation(traces: 100, maximumDepth: 101))
         #expect(base != (try GeneratedTLCOracle.cacheKey(
             scenario: moreTraces, id: "ewd840-anim-0", maximumStates: 1_000_000, pin: pin)))
         #expect(base != (try GeneratedTLCOracle.cacheKey(

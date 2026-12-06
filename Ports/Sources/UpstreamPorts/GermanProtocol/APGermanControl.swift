@@ -91,7 +91,7 @@ package enum APGermanControlModel {
                 chan2[i].set("Empty")
             }
 
-            let TypeOK = Invariant {
+            Invariant("TypeOK") {
                 Functions(from: nodes, to: Set<String>(["I", "S", "E"])).contains(cache)
                 Functions(from: nodes, to: Set<String>(["Empty", "ReqS", "ReqE"])).contains(chan1)
                 Functions(from: nodes, to: Set<String>(["Empty", "Inv", "GntS", "GntE"])).contains(chan2)
@@ -101,7 +101,7 @@ package enum APGermanControlModel {
                 Set<String>(["Empty", "ReqS", "ReqE"]).contains(curCmd)
                 nodes.contains(curPtr) || curPtr == noNode
             }
-            let Coherence = Invariant {
+            Invariant("Coherence") {
                 nodes.allSatisfy { i in nodes.allSatisfy { j in
                     i == j || ((cache[i] != "E" || cache[j] == "I") &&
                             (cache[i] != "S" || cache[j] == "I" || cache[j] == "S"))
@@ -124,16 +124,30 @@ package enum APGermanControlModel {
                 Map(\.curPtr, projecting: curPtr)
             }
             let nodeSymmetry = Symmetry(nodes)
-            Validation("Upstream") {
-                Bind(nodes, to: Set<Node>([Node.ap1, Node.ap2]))
-                Bind(noNode, to: Node.apNoNode)
-                Bind(other, to: Node.apOther)
-            }.checking(only: [TypeOK, Coherence])
-            Validation("MCGermanControl") {
-                Bind(nodes, to: Set<Node>([Node.n1, Node.n2]))
-                Bind(noNode, to: Node.noNode)
-                Bind(other, to: Node.other)
-            }.usingSymmetry(nodeSymmetry)
+            nodeSymmetry
         }
     }
+}
+
+package enum APGermanControlChecks {
+    package typealias Run = APGermanControlModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(nodes: [.ap1, .ap2], noNode: .apNoNode, other: .apOther),
+                     checking: [.TypeOK, .Coherence])
+        }
+    }
+
+    package static var mcGermanControl: Run {
+        get throws {
+            try .run("MCGermanControl",
+                     configuration: .init(nodes: [.n1, .n2], noNode: .noNode, other: .other),
+                     checking: [.TypeOK, .Coherence, .Refinement],
+                     symmetry: .nodeSymmetry)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, mcGermanControl] } }
 }

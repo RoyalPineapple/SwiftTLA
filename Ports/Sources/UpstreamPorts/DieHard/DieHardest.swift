@@ -68,14 +68,26 @@ package enum DieHardestModel {
                     }
                 }
             }
-            let notSolved = Invariant("NotSolved") {
+            Invariant("NotSolved") {
                 !(c1.keys.contains { j in c1[j] == Goal }
                     && c2.keys.contains { j in c2[j] == Goal })
             }
-            Validation("MCDieHardest") {
-                Bind(Capacities, to: [["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]])
-                Bind(Goal, to: 4)
-            }.checkingMode(.decisiveCounterexample).expect(notSolved, .violated)
         }
     }
+}
+
+package enum DieHardestChecks {
+    package typealias Run = DieHardestModel.Machine.ValidationScenario
+
+    package static var mcDieHardest: Run {
+        get throws {
+            try .run("MCDieHardest",
+                     configuration: .init(Capacities: [["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]], Goal: 4),
+                     checking: [],
+                     expectingViolations: [.NotSolved],
+                     checkingMode: .decisiveCounterexample)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [mcDieHardest] } }
 }

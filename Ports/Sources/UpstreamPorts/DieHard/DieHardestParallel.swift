@@ -83,20 +83,34 @@ package enum DieHardestParallelModel {
                 s1.set(s1)
                 s2.set(s2)
             }
-            let notSolved = Invariant("NotSolved") {
+            Invariant("NotSolved") {
                 !(c1.keys.contains { j in c1[j] == Goal }
                     && c2.keys.contains { j in c2[j] == Goal })
             }
-            Validation("NextParallel") {
-                Bind(Capacities, to: [["j1": 9, "j2": 10], ["j1": 1, "j2": 3]])
-                Bind(Goal, to: 2)
-                Bind(Freeze, to: false)
-            }.expect(notSolved, .violated)
-            Validation("NextParallelFreeze") {
-                Bind(Capacities, to: [["j1": 9, "j2": 10], ["j1": 1, "j2": 3]])
-                Bind(Goal, to: 2)
-                Bind(Freeze, to: true)
-            }.expect(notSolved, .violated)
         }
     }
+}
+
+package enum DieHardestParallelChecks {
+    package typealias Run = DieHardestParallelModel.Machine.ValidationScenario
+
+    package static var nextParallel: Run {
+        get throws {
+            try .run("NextParallel",
+                     configuration: .init(Capacities: [["j1": 9, "j2": 10], ["j1": 1, "j2": 3]], Goal: 2, Freeze: false),
+                     checking: [],
+                     expectingViolations: [.NotSolved])
+        }
+    }
+
+    package static var nextParallelFreeze: Run {
+        get throws {
+            try .run("NextParallelFreeze",
+                     configuration: .init(Capacities: [["j1": 9, "j2": 10], ["j1": 1, "j2": 3]], Goal: 2, Freeze: true),
+                     checking: [],
+                     expectingViolations: [.NotSolved])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [nextParallel, nextParallelFreeze] } }
 }

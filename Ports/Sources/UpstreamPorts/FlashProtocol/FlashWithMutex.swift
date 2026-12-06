@@ -526,17 +526,31 @@ package enum FlashWithMutexModel {
                 nodes.allSatisfy { p in Proc[p].CacheState != "CACHE_E" || Proc[p].CacheData == CurrData }
             }
 
-            Validation("APFlashWithMutex") {
-                Bind(nodes, to: Set<Atom>([Atom.second(Text.n1), Atom.second(Text.n2)]))
-                Bind(data, to: Set<Atom>([Atom.second(Text.d1), Atom.second(Text.d2)]))
-                Bind(undefined, to: absentText)
-            }
             let cacheSymmetry = Symmetry(independently: nodes, data)
-            Validation("MCFlashWithMutex") {
-                Bind(nodes, to: Set<Atom>([Atom.first(Symbol.n1), Atom.first(Symbol.n2)]))
-                Bind(data, to: Set<Atom>([Atom.first(Symbol.d1), Atom.first(Symbol.d2)]))
-                Bind(undefined, to: absentSymbol)
-            }.usingSymmetry(cacheSymmetry)
+            cacheSymmetry
         }
     }
+}
+
+package enum FlashWithMutexChecks {
+    package typealias Run = FlashWithMutexModel.Machine.ValidationScenario
+
+    package static var apFlashWithMutex: Run {
+        get throws {
+            try .run("APFlashWithMutex",
+                     configuration: .init(nodes: [(OneOf<Symbol, Text>.second(.n1) as OneOf<Symbol, Text>), (OneOf<Symbol, Text>.second(.n2) as OneOf<Symbol, Text>)], data: [(OneOf<Symbol, Text>.second(.d1) as OneOf<Symbol, Text>), (OneOf<Symbol, Text>.second(.d2) as OneOf<Symbol, Text>)], undefined: (OneOf<Symbol, Text>.second(.undefined) as OneOf<Symbol, Text>)),
+                     checking: [.TypeOK, .CacheStateProp, .CacheDataProp, .MemDataProp, .Lemma_1, .Lemma_2, .Lemma_3, .Lemma_4, .Lemma_5])
+        }
+    }
+
+    package static var mcFlashWithMutex: Run {
+        get throws {
+            try .run("MCFlashWithMutex",
+                     configuration: .init(nodes: [(OneOf<Symbol, Text>.first(.n1) as OneOf<Symbol, Text>), (OneOf<Symbol, Text>.first(.n2) as OneOf<Symbol, Text>)], data: [(OneOf<Symbol, Text>.first(.d1) as OneOf<Symbol, Text>), (OneOf<Symbol, Text>.first(.d2) as OneOf<Symbol, Text>)], undefined: (OneOf<Symbol, Text>.first(.undefined) as OneOf<Symbol, Text>)),
+                     checking: [.TypeOK, .CacheStateProp, .CacheDataProp, .MemDataProp, .Lemma_1, .Lemma_2, .Lemma_3, .Lemma_4, .Lemma_5],
+                     symmetry: .cacheSymmetry)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [apFlashWithMutex, mcFlashWithMutex] } }
 }

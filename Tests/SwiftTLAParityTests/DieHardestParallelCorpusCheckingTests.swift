@@ -28,7 +28,7 @@ struct DieHardestParallelCorpusCheckingTests {
     @Test("Parallel variants retain every jug transition and freeze only the current behavior", arguments: [false, true])
     func checksCompleteParallelGraph(freeze: Bool) throws {
         let name = freeze ? "NextParallelFreeze" : "NextParallel"
-        let scenario = try #require(DieHardestParallelModel.Machine.validationScenarios().first { $0.name == name })
+        let scenario = try #require(DieHardestParallelChecks.scenarios.first { $0.name == name })
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.initialStates.count == 1)
         func next(_ contents: [_NativeString: Int], capacities: [_NativeString: Int]) -> Set<[_NativeString: Int]> {

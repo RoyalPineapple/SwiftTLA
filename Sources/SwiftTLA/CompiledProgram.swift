@@ -22,6 +22,7 @@ package struct CompiledProgram: Sendable {
     let moduleImports: CompiledModuleImports
     let formalModuleReplacements: [CompiledFormalModuleReplacement]
     let requiredStandardModules: Set<StandardModule>
+    package var symmetryNames: [String] { moduleMetadata.symmetrySets.map(\.variableName) }
     package var moduleName: String { moduleMetadata.name }
     package let layout: CompiledLayout
     package var expressionOutlining = ExpressionOutlining()

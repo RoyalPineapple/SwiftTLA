@@ -183,12 +183,16 @@ extension NativeSwiftEmitter {
         let peerAPI: String
         if model.namespace {
             let expected = properties.isEmpty ? "[:]" : "Dictionary(uniqueKeysWithValues: selected.map { ($0, expectingViolations.contains($0) ? .violated : .satisfied) })"
+            let symmetries = program.symmetryNames
+            let cases = GeneratedMachineAPI.generatedIdentifiers(symmetries, fallback: "symmetry")
+            let symmetryCases = zip(cases, symmetries).map { "case `" + $0.0 + "` = " + String(reflecting: "Symm" + $0.1) }.joined(separator: "\n")
             let profiles = program.behavior.fairnessProfiles
             let profileParameter = profiles.isEmpty ? "" : ", fairness: Fairness? = nil"
             let profile = profiles.isEmpty ? "nil" : "fairness?.rawValue"
             let ordinal = profiles.isEmpty ? "nil" : "fairness.map { Fairness.allCases.firstIndex(of: $0)! }"
             let profileCases = profiles.map { "case `" + $0.name + "` = " + String(reflecting: $0.name) }.joined(separator: "\n")
             peerAPI = """
+            \(symmetries.isEmpty ? "" : "public enum Symmetry: String, Sendable { " + symmetryCases + " }")
             \(profiles.isEmpty ? "" : "public enum Fairness: String, CaseIterable, Sendable { " + profileCases + " }")
             fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
@@ -197,12 +201,12 @@ extension NativeSwiftEmitter {
             }
             public static func run(_ name: String, label: String? = nil, \(hasConfiguration ? "configuration: Configuration, " : "")checking: Set<Property>,
                 expectingViolations: Set<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
-                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(profileParameter)\(model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")) -> Self {
+                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(symmetries.isEmpty ? "" : ", symmetry: Symmetry? = nil")\(profileParameter)\(model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")) -> Self {
                 let selected = checking.union(expectingViolations)
                 return Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")
                     \(model.supportsPublicActions ? "interactions: expectations," : "")
                     checking: .init(properties: selected, checkDeadlock: deadlock != nil), checkingMode: checkingMode,
-                    behavior: behavior, selectedSymmetry: nil, selectedFairnessProfile: \(ordinal),
+                    behavior: behavior, selectedSymmetry: \(symmetries.isEmpty ? "nil" : "symmetry?.rawValue"), selectedFairnessProfile: \(ordinal),
                     selectedFairnessProfileName: \(profile), selectedView: nil, selectedPostcondition: nil, postconditionName: nil,
                     postconditionExpectation: nil, expectations: \(expected),
                     deadlockExpectation: deadlock, isExternal: true)
@@ -227,7 +231,7 @@ extension NativeSwiftEmitter {
             public let checking: ModelChecks<Property>
             public let checkingMode: ValidationCheckingMode
             public let behavior: ModelBehavior
-            let selectedSymmetry: \(nativeStringType)?
+            public let selectedSymmetry: \(nativeStringType)?
             let selectedFairnessProfile: \(nativeIntType)?
             public let selectedFairnessProfileName: \(nativeStringType)?
             let selectedView: \(nativeIntType)?

@@ -27,7 +27,7 @@ struct DieHarderCorpusStateGraphTests {
 
     @Test("DieHarder configurations retain complete labeled graphs and upstream check selections")
     func preservesConfiguredGraphs() throws {
-        let scenarios = try DieHarderModel.Machine.validationScenarios()
+        let scenarios = try DieHarderChecks.scenarios
         #expect(scenarios.map(\.name) == ["MCDieHarder", "APDieHarder"])
         for scenario in scenarios {
             let run = try NativeScenarioRun(scenario, maximumStates: 100)
@@ -66,7 +66,7 @@ struct DieHarderCorpusStateGraphTests {
 
     @Test("pouring preserves the captured amount and uses generated typed arguments")
     func preservesOrderedPouring() throws {
-        let scenario = try #require(DieHarderModel.Machine.validationScenarios().first)
+        let scenario = try #require(DieHarderChecks.scenarios.first)
         var machine = try DieHarderModel.Machine.makeMachine(configuration: scenario.configuration)
         try machine.send(.fillJug(j: "j2"))
         try machine.send(.jugToJug(j: "j2", k: "j1"))

@@ -188,7 +188,15 @@ package enum KVsnapModel {
                 }
                 Eventually("Termination", Transaction.all.allSatisfy { Finished($0) })
             }
-            Validation("MCKVsnap") {}
         }
     }
+}
+
+package enum KVsnapChecks {
+    package typealias Run = KVsnapModel.Machine.ValidationScenario
+
+    package static let mckVsnap = Run.run("MCKVsnap",
+        checking: [.TypeOK, .SnapshotIsolation, .Termination])
+
+    package static let scenarios = [mckVsnap]
 }

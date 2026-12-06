@@ -139,11 +139,22 @@ package enum BufferedRandomAccessFileModel {
                 Map(\.pointer, from: cursor)
             }
             let symbolSymmetry = Symmetry(symbols)
-            Validation("BufferedFile") {
-                Bind(maxOffset, to: 3)
-                Bind(bufferSize, to: 2)
-                Bind(symbols, to: Set<Byte>([.a, .b]))
-            }.usingSymmetry(symbolSymmetry)
+            symbolSymmetry
         }
     }
+}
+
+package enum BufferedRandomAccessFileChecks {
+    package typealias Run = BufferedRandomAccessFileModel.Machine.ValidationScenario
+
+    package static var bufferedFile: Run {
+        get throws {
+            try .run("BufferedFile",
+                     configuration: .init(maxOffset: 3, bufferSize: 2, symbols: [.a, .b]),
+                     checking: [.TypeOK, .Inv1, .Inv3, .Inv4, .Inv5, .Safety],
+                     symmetry: .symbolSymmetry)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [bufferedFile] } }
 }

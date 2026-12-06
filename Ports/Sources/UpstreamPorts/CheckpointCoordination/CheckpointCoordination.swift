@@ -201,7 +201,7 @@ package enum CheckpointCoordinationModel {
                 CanTakeCheckpoint.keys == Node && IsTakingCheckpoint.keys == Node
                 indices.contains(TimeoutCounter) && indices.contains(LatestCheckpoint.counter) && logs.contains(LatestCheckpoint.log)
             }
-            let safe = Invariant("SafetyInvariant") {
+            Invariant("SafetyInvariant") {
                 Leader == NoNode || (!CanTakeCheckpoint[Leader] && !IsTakingCheckpoint[Leader] &&
                     Node.allSatisfy { n in
                         (!CanTakeCheckpoint[n] && !IsTakingCheckpoint[n]) ||
@@ -225,20 +225,32 @@ package enum CheckpointCoordinationModel {
             }
 
             let NodeSymmetry = Symmetry(Node)
-            Validation("Upstream") {
-                Bind(Node, to: Set<Member>([Member.n1, Member.n2, Member.n3]))
-                Bind(Majority, to: 2)
-                Bind(MaxLog, to: 3)
-                Bind(MaxNat, to: 5)
-                Bind(incorrectlyReplaceLeaderLease, to: false)
-            }.usingSymmetry(NodeSymmetry)
-            Validation("IncorrectLease") {
-                Bind(Node, to: Set<Member>([Member.n1, Member.n2, Member.n3]))
-                Bind(Majority, to: 2)
-                Bind(MaxLog, to: 3)
-                Bind(MaxNat, to: 5)
-                Bind(incorrectlyReplaceLeaderLease, to: true)
-            }.usingSymmetry(NodeSymmetry).expect(safe, .violated)
+            NodeSymmetry
         }
     }
+}
+
+package enum CheckpointCoordinationChecks {
+    package typealias Run = CheckpointCoordinationModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(Node: [.n1, .n2, .n3], Majority: 2, MaxLog: 3, MaxNat: 5, incorrectlyReplaceLeaderLease: false),
+                     checking: [.TypeInvariant, .SafetyInvariant],
+                     symmetry: .NodeSymmetry)
+        }
+    }
+
+    package static var incorrectLease: Run {
+        get throws {
+            try .run("IncorrectLease",
+                     configuration: .init(Node: [.n1, .n2, .n3], Majority: 2, MaxLog: 3, MaxNat: 5, incorrectlyReplaceLeaderLease: true),
+                     checking: [.TypeInvariant],
+                     expectingViolations: [.SafetyInvariant],
+                     symmetry: .NodeSymmetry)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, incorrectLease] } }
 }

@@ -134,7 +134,7 @@ package enum APGermanDataModel {
                 chan2[i].data.set(noData)
             }
 
-            let TypeOK = Invariant {
+            Invariant("TypeOK") {
                 cache.keys == nodes && nodes.allSatisfy { i in
                     Set<String>(["I", "S", "E"]).contains(cache[i].state) && payloads.contains(cache[i].data)
                 }
@@ -153,26 +153,26 @@ package enum APGermanDataModel {
                 nodes.contains(curPtr) || curPtr == noNode
                 data.contains(memData) && data.contains(auxData)
             }
-            let Coherence = Invariant {
+            Invariant("Coherence") {
                 nodes.allSatisfy { i in nodes.allSatisfy { j in
                     i == j || ((cache[i].state != "E" || cache[j].state == "I") &&
                             (cache[i].state != "S" || cache[j].state == "I" || cache[j].state == "S"))
                 } }
             }
-            let DataProp = Invariant {
+            Invariant("DataProp") {
                 exGntd || memData == auxData
                 nodes.allSatisfy { i in cache[i].state == "I" || cache[i].data == auxData }
             }
-            let TransactionConsistency = Invariant { (curCmd == "Empty") == (curPtr == noNode) }
-            let DirectoryAccurate = Invariant {
+            Invariant("TransactionConsistency") { (curCmd == "Empty") == (curPtr == noNode) }
+            Invariant("DirectoryAccurate") {
                 nodes.allSatisfy { i in (cache[i].state != "S" && cache[i].state != "E") || shrSet.contains(i) }
             }
-            let ExclusiveIsolation = Invariant {
+            Invariant("ExclusiveIsolation") {
                 nodes.allSatisfy { i in cache[i].state != "E" || (exGntd && nodes.allSatisfy { j in
                     i == j || (cache[j].state == "I" && !grants.contains(chan2[j].cmd) && chan3[j].cmd != "InvAck")
                 }) }
             }
-            let WritebackCarriesLatest = Invariant {
+            Invariant("WritebackCarriesLatest") {
                 nodes.allSatisfy { i in
                     chan3[i].cmd != "InvAck" || curCmd == "Empty" || !exGntd ||
                         (chan3[i].data == auxData && nodes.allSatisfy { j in
@@ -197,18 +197,30 @@ package enum APGermanDataModel {
                 Map(\.curPtr, projecting: curPtr)
             }
             let symmetry = Symmetry(independently: nodes, data)
-            Validation("Upstream") {
-                Bind(nodes, to: Set<Node>([Node.ap1, Node.ap2]))
-                Bind(noNode, to: Node.apNoNode)
-                Bind(data, to: Set<Payload>([Payload.ap1, Payload.ap2]))
-                Bind(noData, to: Payload.apNoData)
-            }.checking(only: [TypeOK, Coherence, DataProp, TransactionConsistency, DirectoryAccurate, ExclusiveIsolation, WritebackCarriesLatest])
-            Validation("MCGermanData") {
-                Bind(nodes, to: Set<Node>([Node.n1, Node.n2]))
-                Bind(noNode, to: Node.noNode)
-                Bind(data, to: Set<Payload>([Payload.d1, Payload.d2]))
-                Bind(noData, to: Payload.noData)
-            }.usingSymmetry(symmetry)
+            symmetry
         }
     }
+}
+
+package enum APGermanDataChecks {
+    package typealias Run = APGermanDataModel.Machine.ValidationScenario
+
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                     configuration: .init(nodes: [.ap1, .ap2], noNode: .apNoNode, data: [.ap1, .ap2], noData: .apNoData),
+                     checking: [.TypeOK, .Coherence, .DataProp, .TransactionConsistency, .DirectoryAccurate, .ExclusiveIsolation, .WritebackCarriesLatest])
+        }
+    }
+
+    package static var mcGermanData: Run {
+        get throws {
+            try .run("MCGermanData",
+                     configuration: .init(nodes: [.n1, .n2], noNode: .noNode, data: [.d1, .d2], noData: .noData),
+                     checking: [.TypeOK, .Coherence, .DataProp, .TransactionConsistency, .DirectoryAccurate, .ExclusiveIsolation, .WritebackCarriesLatest, .Refinement],
+                     symmetry: .symmetry)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, mcGermanData] } }
 }

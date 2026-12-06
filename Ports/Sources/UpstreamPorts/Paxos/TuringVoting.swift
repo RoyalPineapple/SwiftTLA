@@ -88,7 +88,7 @@ package enum TuringVotingModel {
                     acceptors.contains { a in votes[a].contains(Pair<Int, Choice>.literal(b, v)) }
                 }.count <= 1
             }
-            let Inv = Invariant { typeOK && votesSafe && oneValuePerBallot }
+            Invariant("Inv") { typeOK && votesSafe && oneValuePerBallot }
             let chosen = values.filter { v in
                 ballots.contains { b in
                     quorums.contains { quorum in
@@ -102,18 +102,32 @@ package enum TuringVotingModel {
                 Map(\.chosen, projecting: chosen)
             }
             let ballotSymmetry = Symmetry(independently: acceptors, values)
-            Validation("published") {
-                Bind(quorums, to: Set<Set<Member>>([[Member.a1, Member.a2], [Member.a1, Member.a3], [Member.a2, Member.a3]]))
-                Bind(acceptors, to: Set<Member>([.a1, .a2, .a3]))
-                Bind(MaxBallot, to: 2)
-                Bind(values, to: Set<Choice>([.v1, .v2]))
-            }.checking(only: [Inv, prop_156180051387248000]).checkingDeadlock(false)
-            Validation("MCVoting") {
-                Bind(quorums, to: Set<Set<Member>>([[Member.a1, Member.a2], [Member.a1, Member.a3], [Member.a2, Member.a3]]))
-                Bind(acceptors, to: Set<Member>([.a1, .a2, .a3]))
-                Bind(MaxBallot, to: 1)
-                Bind(values, to: Set<Choice>([.v1, .v2]))
-            }.checking(only: [Inv, ConsensusSpecBar]).usingSymmetry(ballotSymmetry).checkingDeadlock(false)
+            ballotSymmetry
         }
     }
+}
+
+package enum TuringVotingChecks {
+    package typealias Run = TuringVotingModel.Machine.ValidationScenario
+
+    package static var published: Run {
+        get throws {
+            try .run("published",
+                     configuration: .init(MaxBallot: 2, acceptors: [.a1, .a2, .a3], values: [.v1, .v2], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]),
+                     checking: [.Inv, .prop_156180051387248000],
+                     deadlock: nil)
+        }
+    }
+
+    package static var mcVoting: Run {
+        get throws {
+            try .run("MCVoting",
+                     configuration: .init(MaxBallot: 1, acceptors: [.a1, .a2, .a3], values: [.v1, .v2], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]),
+                     checking: [.Inv, .ConsensusSpecBar],
+                     deadlock: nil,
+                     symmetry: .ballotSymmetry)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [published, mcVoting] } }
 }

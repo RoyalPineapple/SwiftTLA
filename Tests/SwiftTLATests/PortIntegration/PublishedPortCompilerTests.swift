@@ -68,7 +68,7 @@ struct PublishedPortCompilerTests {
 
     @Test("A linked Paxos export can be reused by its concrete validation")
     func reusesLinkedValidation() throws {
-        let scenario = try #require(try TuringPaxosModel.Machine.validationScenarios().first { $0.name == "MCPaxos" })
+        let scenario = try #require(try TuringPaxosChecks.scenarios.first { $0.name == "MCPaxos" })
         let rendered = try renderCorpusValidation(scenario)
         guard case .compiled(let linked, _, _) = rendered.tlaBundle.provenance else {
             Issue.record("Expected a compiled Paxos bundle")

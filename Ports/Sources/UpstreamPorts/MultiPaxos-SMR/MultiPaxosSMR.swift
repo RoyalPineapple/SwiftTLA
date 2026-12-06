@@ -79,6 +79,7 @@ package enum MultiPaxosSMRModel {
             let validLeaders = replicas.mapping { r in Value.second(r) }.inserting(noLeader)
             // ConditionalPerm returns the empty set for Small’s singleton Writes and Reads.
             let replicaSymmetry = Symmetry(replicas)
+            replicaSymmetry
             Assume(replicas.count >= 1 && writes.count >= 1 && maxBallot >= 2)
             Algorithm("MultiPaxos") { scope in
                 let messages = scope.sharedVar(tlaName: "msgs", initial: Set<Message>())
@@ -326,12 +327,21 @@ package enum MultiPaxosSMRModel {
                     }
                 }
             }
-            Validation("Small") {
-                Bind(replicas, to: Set<Atom>([.s1, .s2, .s3]))
-                Bind(writes, to: Set<Atom>([.w1]))
-                Bind(reads, to: Set<Atom>([.r1]))
-                Bind(maxBallot, to: 2)
-            }.usingSymmetry(replicaSymmetry)
         }
     }
+}
+
+package enum MultiPaxosSMRChecks {
+    package typealias Run = MultiPaxosSMRModel.Machine.ValidationScenario
+
+    package static var small: Run {
+        get throws {
+            try .run("Small",
+                     configuration: .init(replicas: [.s1, .s2, .s3], writes: [.w1], reads: [.r1], maxBallot: 2),
+                     checking: [.TypeOK, .Linearizability],
+                     symmetry: .replicaSymmetry)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [small] } }
 }

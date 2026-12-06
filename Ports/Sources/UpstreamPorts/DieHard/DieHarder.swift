@@ -38,18 +38,31 @@ package enum DieHarderModel {
                     contents[k].set(Capacity[k])
                 }
             }
-            let typeOK = Invariant("TypeOK") { contents.keys == Jug && Jug.allSatisfy { j in contents[j] >= 0 } }
-            let notSolved = Invariant("NotSolved") { Jug.allSatisfy { j in contents[j] != Goal } }
-            Validation("MCDieHarder") {
-                Bind(Jug, to: ["j1", "j2"])
-                Bind(Capacity, to: ["j1": 3, "j2": 5])
-                Bind(Goal, to: 4)
-            }.expect(notSolved, .violated)
-            Validation("APDieHarder") {
-                Bind(Jug, to: ["small_OF_JUG", "big_OF_JUG"])
-                Bind(Capacity, to: ["small_OF_JUG": 3, "big_OF_JUG": 5])
-                Bind(Goal, to: 4)
-            }.checking(only: [typeOK])
+            Invariant("TypeOK") { contents.keys == Jug && Jug.allSatisfy { j in contents[j] >= 0 } }
+            Invariant("NotSolved") { Jug.allSatisfy { j in contents[j] != Goal } }
         }
     }
+}
+
+package enum DieHarderChecks {
+    package typealias Run = DieHarderModel.Machine.ValidationScenario
+
+    package static var mcDieHarder: Run {
+        get throws {
+            try .run("MCDieHarder",
+                     configuration: .init(Jug: ["j1", "j2"], Capacity: ["j1": 3, "j2": 5], Goal: 4),
+                     checking: [.TypeOK],
+                     expectingViolations: [.NotSolved])
+        }
+    }
+
+    package static var apDieHarder: Run {
+        get throws {
+            try .run("APDieHarder",
+                     configuration: .init(Jug: ["small_OF_JUG", "big_OF_JUG"], Capacity: ["small_OF_JUG": 3, "big_OF_JUG": 5], Goal: 4),
+                     checking: [.TypeOK])
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [mcDieHarder, apDieHarder] } }
 }

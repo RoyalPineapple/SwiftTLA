@@ -77,14 +77,26 @@ package enum DieHardestGlobalFreezeModel {
                 s1.set(s1)
                 s2.set(s2)
             }
-            let notSolved = Invariant("NotSolved") {
+            Invariant("NotSolved") {
                 !(c1.keys.contains { j in c1[j] == Goal }
                     && c2.keys.contains { j in c2[j] == Goal })
             }
-            Validation("NextParallelGlobalFreeze") {
-                Bind(Capacities, to: [["j1": 9, "j2": 10], ["j1": 1, "j2": 3]])
-                Bind(Goal, to: 2)
-            }.checkingMode(.decisiveCounterexample).expect(notSolved, .violated)
         }
     }
+}
+
+package enum DieHardestGlobalFreezeChecks {
+    package typealias Run = DieHardestGlobalFreezeModel.Machine.ValidationScenario
+
+    package static var nextParallelGlobalFreeze: Run {
+        get throws {
+            try .run("NextParallelGlobalFreeze",
+                     configuration: .init(Capacities: [["j1": 9, "j2": 10], ["j1": 1, "j2": 3]], Goal: 2),
+                     checking: [],
+                     expectingViolations: [.NotSolved],
+                     checkingMode: .decisiveCounterexample)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [nextParallelGlobalFreeze] } }
 }
