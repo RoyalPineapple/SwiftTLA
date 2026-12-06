@@ -74,6 +74,4 @@ package enum APSpanningChecks {
                      behavior: .initialAndNext)
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [aPspanning] } }
 }

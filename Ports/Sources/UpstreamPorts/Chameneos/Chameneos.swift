@@ -125,6 +125,4 @@ package enum ChameneosChecks {
                      deadlock: nil)
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [chameneos] } }
 }

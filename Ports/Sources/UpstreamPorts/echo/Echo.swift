@@ -188,6 +188,4 @@ package enum EchoChecks {
                      checking: [.TypeOK, .AncestorProperties, .__pcal_assert_0, .__pcal_assert_1])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [mcEcho] } }
 }

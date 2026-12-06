@@ -230,6 +230,4 @@ package enum TCPChecks {
     package static var upstream: Run {
         get throws { try .run("Upstream", configuration: .init(peers: [.a, .b]), checking: [.TypeOK, .Inv, .Prop]) }
     }
-
-    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

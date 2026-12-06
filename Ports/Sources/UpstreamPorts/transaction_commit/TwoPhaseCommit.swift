@@ -106,6 +106,4 @@ package enum TwoPhaseCommitChecks {
     package static var threeManagers: Run {
         get throws { try .run("threeManagers", configuration: .init(resourceManagers: [.r1, .r2, .r3]), checking: [.TPTypeOK]) }
     }
-
-    package static var scenarios: [Run] { get throws { try [threeManagers] } }
 }

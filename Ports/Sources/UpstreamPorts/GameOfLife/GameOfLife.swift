@@ -52,6 +52,4 @@ package enum GameOfLifeChecks {
     package static var gameOfLife: Run {
         get throws { try .run("GameOfLife", configuration: .init(gridSize: 4), checking: [.TypeOK]) }
     }
-
-    package static var scenarios: [Run] { get throws { try [gameOfLife] } }
 }

@@ -58,6 +58,4 @@ package enum ABCorrectnessChecks {
     package static var upstream: Run {
         get throws { try .run("Upstream", configuration: .init(dataValues: [.d1, .d2]), checking: [.TypeInv]) }
     }
-
-    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

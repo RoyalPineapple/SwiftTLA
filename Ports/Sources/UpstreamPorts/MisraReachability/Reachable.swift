@@ -92,6 +92,4 @@ package enum ReachableChecks {
                      checking: [.TypeOK, .Inv1, .Inv2, .Inv3, .PartialCorrectness, .Termination])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

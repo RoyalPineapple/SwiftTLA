@@ -190,6 +190,4 @@ package enum BoulangerChecks {
                      checking: [.MutualExclusion, .TypeOK, .Inv])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [mcBoulanger] } }
 }

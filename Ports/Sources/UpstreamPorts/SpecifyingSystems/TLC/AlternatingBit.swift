@@ -96,6 +96,4 @@ package enum AlternatingBitChecks {
                      checking: [.ABTypeInv, .SentLeadsToRcvd, .ABCSpec])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

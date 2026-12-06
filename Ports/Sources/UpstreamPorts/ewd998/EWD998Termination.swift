@@ -71,6 +71,4 @@ package enum EWD998TerminationChecks {
                      checking: [.TypeOK, .Safe, .Quiescence, .Live])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [asyncTerminationDetection] } }
 }

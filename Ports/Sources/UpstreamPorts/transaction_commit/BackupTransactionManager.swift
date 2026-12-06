@@ -117,6 +117,4 @@ package enum BackupTransactionManagerChecks {
                      checking: [.TypeOK, .Consistency])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [threeManagers] } }
 }

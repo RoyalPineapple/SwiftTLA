@@ -101,6 +101,4 @@ package enum NQueensChecks {
                      expectingViolations: [.NoSolutions])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [fourQueens] } }
 }

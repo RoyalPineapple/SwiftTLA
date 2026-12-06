@@ -89,6 +89,4 @@ package enum PrisonersChecks {
                      checking: [.TypeOK, .CountInvariant, .Safety, .Liveness])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [prisoners] } }
 }

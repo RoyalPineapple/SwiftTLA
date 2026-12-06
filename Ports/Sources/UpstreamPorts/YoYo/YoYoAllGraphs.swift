@@ -170,6 +170,4 @@ package enum YoYoAllGraphsChecks {
                      deadlock: nil)
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

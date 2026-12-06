@@ -97,6 +97,4 @@ package enum DieHardestGlobalFreezeChecks {
                      checkingMode: .decisiveCounterexample)
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [nextParallelGlobalFreeze] } }
 }

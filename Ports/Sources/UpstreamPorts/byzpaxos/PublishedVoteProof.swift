@@ -185,6 +185,4 @@ package enum PublishedVoteProofChecks {
                      deadlock: nil)
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [published] } }
 }

@@ -109,6 +109,4 @@ package enum ParallelReachableChecks {
                      checking: [.Inv, .Refines])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

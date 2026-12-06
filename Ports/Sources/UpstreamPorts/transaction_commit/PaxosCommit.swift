@@ -188,6 +188,4 @@ package enum PaxosCommitChecks {
                      checking: [.PCTypeOK])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [published] } }
 }

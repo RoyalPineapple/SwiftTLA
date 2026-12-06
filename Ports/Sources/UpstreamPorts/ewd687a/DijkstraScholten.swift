@@ -118,6 +118,4 @@ package enum DijkstraScholtenChecks {
                      deadlock: nil)
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [counters] } }
 }

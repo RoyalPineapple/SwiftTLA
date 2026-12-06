@@ -95,6 +95,4 @@ package enum OneStepByzantineConsensusChecks {
                      checking: [.TypeOK, .OneStep0_Ltl, .OneStep1_Ltl])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

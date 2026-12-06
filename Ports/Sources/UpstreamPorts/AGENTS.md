@@ -9,6 +9,11 @@ configuration. It is not a place to invent a friendlier algorithm.
 1. Read the upstream `.tla` and `.cfg` first. Start each port with a brief description
    of the published model and a link to its source at the revision in the corpus inventory.
    Keep the examples directory for faithful ports.
+   Declare an executable model as a case-less `@TLAModel` enum. Instantiate
+   its generated `Machine`. Put application state in `State`, accept public
+   inputs through `Action`, and register effects only when a transition needs
+   to request external work. Keep named run values in a peer checks namespace.
+   Pass the same value to native validation and formal export.
 2. If the source contains a PlusCal algorithm, port it with the scoped DSL:
    `#spec`, `Algorithm`, `Each`, and labeled `Do` blocks. Preserve the shared
    variables, process family, atomic labels, fairness, and formal properties.

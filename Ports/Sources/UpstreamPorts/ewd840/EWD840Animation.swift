@@ -107,6 +107,4 @@ package enum EWD840AnimationChecks {
                      checkingMode: .simulation(traces: 100, maximumDepth: 100))
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [ewd840_anim] } }
 }

@@ -284,6 +284,4 @@ package enum InnerSerialChecks {
                      checking: [.DataInvariant, .AlwaysResponds])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

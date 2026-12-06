@@ -92,6 +92,4 @@ package enum BoscoChecks {
                      checking: [.TypeOK, .Lemma3_0, .Lemma3_1, .Lemma4_0, .Lemma4_1])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [fourProcesses] } }
 }

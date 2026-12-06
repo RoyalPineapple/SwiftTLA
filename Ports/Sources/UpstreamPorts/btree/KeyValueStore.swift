@@ -130,6 +130,4 @@ package enum KeyValueStoreChecks {
                      checking: [.TypeOK])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [published] } }
 }

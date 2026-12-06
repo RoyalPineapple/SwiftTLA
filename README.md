@@ -131,7 +131,7 @@ how [Dijkstra selects safety and liveness separately](Documentation/DSLDesign.md
 
 ## Run the generated machine
 
-The generated API gives your application typed state and action cases.
+`ClockModel` is a case-less enum that declares the model. Each `ClockModel.Machine` instance has its own state and accepts the clock’s actions.
 
 ```swift
 var clock = try ClockModel.Machine.makeMachine(

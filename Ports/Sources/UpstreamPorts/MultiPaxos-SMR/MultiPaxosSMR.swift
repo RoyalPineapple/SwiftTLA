@@ -342,6 +342,4 @@ package enum MultiPaxosSMRChecks {
                      symmetry: .replicaSymmetry)
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [small] } }
 }

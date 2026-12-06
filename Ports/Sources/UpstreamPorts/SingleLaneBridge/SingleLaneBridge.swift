@@ -145,6 +145,4 @@ package enum SingleLaneBridgeChecks {
                      checking: [.Invariants, .CarsInBridgeExitBridge, .CarsEnterBridge])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [mc] } }
 }

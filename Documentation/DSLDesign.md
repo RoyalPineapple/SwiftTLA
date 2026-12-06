@@ -844,13 +844,17 @@ The compiler preserves resolved control-location identities through native check
 PlusCal export marks each exempt label with `:-`, including `While` labels.
 This contract supplies the fairness exemption required by upstream Boulanger's `ncs:-` declaration.
 
-A model can declare a named alternative fairness profile when published configurations
-select different fairness for the same algorithm. Inside `#spec`, an immutable Swift
-binding registers it, and `Validation.usingFairness(_:)` selects it for one scenario:
+Dijkstra declares the process fairness profile beside the algorithm. Its peer
+checks select that profile only for the three-process liveness run:
 
 ```swift
-let NonCriticalMayStutter = FairnessProfile(excluding: [Step.ncs])
-Validation("liveness") {}.usingFairness(NonCriticalMayStutter)
+// In the spec
+let NonCriticalMayStutter = FairnessProfile(excluding: [Label.nonCritical])
+NonCriticalMayStutter
+
+// In DijkstraMutexChecks.threeProcessLiveness
+try Run.run("Liveness3Processors", configuration: .init(Proc: [.one, .two, .three]),
+            checking: [.MutualExclusion, .DeadlockFreedom], fairness: .NonCriticalMayStutter)
 ```
 
 Without a selection, the algorithm's declared process fairness is unchanged.
@@ -927,7 +931,7 @@ The bound finite-set syntax, scenario selection, and their validation rules are
 specified above. Other reductions are not part of this DSL contract;
 independent parity evidence is still required for an explicitly selected reduction.
 
-## 6. Validation scenarios attached to the model
+## 6. Validation scenarios beside the model
 
 ### Configuration is part of the DSL
 
@@ -990,30 +994,29 @@ An expected deadlock differs from a disabled deadlock check. The former requires
 a deadlock result and a valid witness. The latter establishes no deadlock
 verdict. Neither choice permits a truncated graph to pass equivalence validation.
 
-The check-selection syntax is:
+The model is a case-less enum. Instantiate its nested `Machine` to run it.
+Use a peer namespace for the named checks. A parameterless model can store a
+run in a static `let`. A run with a throwing configuration initializer can use
+a throwing static getter. For example, Dijkstra's safety configuration is:
 
 ```swift
-Validation("upstreamSelection", label: "Upstream selection") {
-    Bind(processCount, to: 3)
+package static var fourProcessSafety: Run {
+    get throws {
+        try .run("Safety4Processors", configuration: .init(Proc: [.one, .two, .three, .four]),
+                 checking: [.MutualExclusion])
+    }
 }
-.checking(only: [exclusion])
-.checkingDeadlock(false)
 ```
 
-`Bind` accepts a typed value or a closed typed expression, such as
-`Bind(processCount, to: IntRange(1, through: 3).cardinality)`. The expression
-must not depend on model state, another parameter, or an operator; the resolved
-value supplies both the native configuration and TLA+ export.
+The generated property cases belong to this machine. `checking: []` selects
+zero properties. Deadlock checking defaults to an expected satisfied outcome.
+Use `deadlock: nil` to disable it, or `deadlock: .violated` to require a witness.
+Use `expectingViolations:` for a named property that should fail. Both native
+validation and formal export take the same run value.
 
-`checking(only:)` accepts registered property handles from the same model.
-An empty array selects no properties. Without this modifier, the scenario selects
-every declared property. `checkingDeadlock(_:)` accepts a Boolean literal and overrides
-the model's deadlock selection for this scenario.
-
-Duplicate selection modifiers, duplicate handles, foreign handles, and expectations
-for unselected checks produce diagnostics. Modifier order does not change these rules.
-Selected properties default to an expected satisfied outcome. Unselected properties
-have no outcome or expectation. The native checker must not evaluate their predicates.
+A named `StateView("ledgerAndMessages", Pair.literal(distributedLedger, received))`
+declares a projection of model state. The peer selects `view: .ledgerAndMessages`
+when that projected value should identify visited states during exploration.
 
 Generated scenarios expose a typed `ModelChecks<Property>` value through `checking`.
 Native exploration and export consume this same value. Selection does not change

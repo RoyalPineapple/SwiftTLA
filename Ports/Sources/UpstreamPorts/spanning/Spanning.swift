@@ -85,6 +85,4 @@ package enum SpanningChecks {
                      expectingViolations: [.TypeOK])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [broadcast] } }
 }

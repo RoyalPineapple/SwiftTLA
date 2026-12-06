@@ -86,6 +86,4 @@ package enum SimpleAllocatorChecks {
                      checking: [.TypeInvariant, .ResourceMutex, .ClientsWillReturn, .ClientsWillObtain, .InfOftenSatisfied])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [published] } }
 }

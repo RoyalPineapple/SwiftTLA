@@ -107,6 +107,4 @@ package enum SafraTerminationDetectionChecks {
                      deadlock: nil)
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [small] } }
 }

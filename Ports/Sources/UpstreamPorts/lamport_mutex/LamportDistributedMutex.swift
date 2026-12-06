@@ -117,6 +117,4 @@ package enum LamportDistributedMutexChecks {
                      checking: [.TypeOK, .BoundedNetwork, .Mutex])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

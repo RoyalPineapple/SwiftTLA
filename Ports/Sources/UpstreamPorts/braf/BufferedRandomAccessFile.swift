@@ -155,6 +155,4 @@ package enum BufferedRandomAccessFileChecks {
                      symmetry: .symbolSymmetry)
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [bufferedFile] } }
 }

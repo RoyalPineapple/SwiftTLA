@@ -128,6 +128,4 @@ package enum DisruptorSPMCChecks {
                      deadlock: nil)
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

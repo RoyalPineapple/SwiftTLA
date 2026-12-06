@@ -166,6 +166,4 @@ package enum WriteThroughCacheChecks {
                      checking: [.TypeInvariant, .Coherence, .LM_Inner_TypeInvariant, .LM_Inner_ISpec])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [upstream] } }
 }

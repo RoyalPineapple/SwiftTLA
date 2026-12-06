@@ -77,6 +77,4 @@ package enum APParallelReachabilityChecks {
                      behavior: .initialAndNext)
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [apParReach] } }
 }

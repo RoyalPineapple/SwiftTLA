@@ -248,6 +248,4 @@ package enum BoundedBTreeChecks {
                      checking: [.TypeOk, .InnersMustHaveLast, .LeavesCantHaveLast, .KeyOrderPreserved, .KeysInLeavesAreUnique, .FreeNodesRemain])
         }
     }
-
-    package static var scenarios: [Run] { get throws { try [upstream] } }
 }
