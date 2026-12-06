@@ -462,8 +462,14 @@ public enum _NativeMachineOperations: Sendable {
     public static func functionSet<Domain: Collection & Sendable, Range: Collection & Sendable, Result: SetAlgebra & Sendable>(
         _ domain: Domain, _ range: Range, forming: Result.Type
     ) throws -> Result where Domain.Element: Sendable, Range.Element: Sendable,
-        Result.Element: _NativeFunctionStorage & Sendable,
+        Result.Element: _NativeFiniteFunction & Sendable,
         Result.Element.Key == Domain.Element, Result.Element.Value == Range.Element {
+        try enumerateFunctions(Result.Element.KeySet(domain), Result.Element.ValueSet(range), forming: forming)
+    }
+
+    private static func enumerateFunctions<Result: SetAlgebra>(
+        _ domain: Result.Element.KeySet, _ range: Result.Element.ValueSet, forming: Result.Type
+    ) throws -> Result where Result.Element: _NativeFiniteFunction {
         try validateFunctionSetCardinality(domainCount: domain.count, rangeCount: range.count)
         var functions: [Result.Element] = [.init()]
         for key in domain {
@@ -478,41 +484,18 @@ public enum _NativeMachineOperations: Sendable {
         return Result(functions)
     }
 
-    public static func randomSubset<Element: Hashable & Sendable>(
-        upTo count: Int, from values: Set<Element>
-    ) throws -> Set<Element> {
+    public static func randomSubset<Values: Collection & SetAlgebra & Sendable>(
+        upTo count: Int, from values: Values
+    ) throws -> Values {
         try validateRandomSubsetCount(count)
-        return Set(values.shuffled().prefix(count))
+        return Values(values.shuffled().prefix(count))
     }
 
-    public static func randomSubset<Identity: _NativeSetIdentity>(
-        upTo count: Int, from values: _NativeSet<Identity>
-    ) throws -> _NativeSet<Identity> {
+    public static func randomSubsetInitialSupport<Values: Collection & SetAlgebra & Sendable>(
+        upTo count: Int, from values: Values
+    ) throws -> Values {
         try validateRandomSubsetCount(count)
-        return _NativeSet(values.shuffled().prefix(count))
-    }
-
-    public static func randomSubsetInitialSupport<Identity: _NativeSetIdentity>(
-        upTo count: Int, from values: _NativeSet<Identity>
-    ) throws -> _NativeSet<Identity> {
-        try validateRandomSubsetCount(count)
-        return count == 0 ? [] : values
-    }
-
-    public static func randomElement<Identity: _NativeSetIdentity>(
-        from values: _NativeSet<Identity>
-    ) throws -> Identity.Element {
-        guard let value = values.randomElement() else {
-            throw NativeMachineEvaluationError.emptyRandomElementDomain
-        }
-        return value
-    }
-
-    public static func randomSubsetInitialSupport<Element: Hashable & Sendable>(
-        upTo count: Int, from values: Set<Element>
-    ) throws -> Set<Element> {
-        try validateRandomSubsetCount(count)
-        return count == 0 ? [] : values
+        return count == 0 ? Values() : values
     }
 
     public static func randomFunctionInitialSupport<Key: Hashable & Sendable, Value: Hashable & Sendable>(
@@ -524,14 +507,17 @@ public enum _NativeMachineOperations: Sendable {
     public static func randomFunctionInitialSupport<Domain: Collection & Sendable, Range: Collection & Sendable, Result: SetAlgebra & Sendable>(
         upTo count: Int, from domain: Domain, to range: Range, forming: Result.Type
     ) throws -> Result where Domain.Element: Sendable, Range.Element: Sendable,
-        Result.Element: _NativeFunctionStorage & Sendable,
+        Result.Element: _NativeFiniteFunction & Sendable,
         Result.Element.Key == Domain.Element, Result.Element.Value == Range.Element {
         try validateRandomSubsetCount(count)
         guard count > 0 else { return Result() }
+        // Count distinct inputs using the same modeled equality as the functions we construct.
+        let keys = Result.Element.KeySet(domain)
+        let values = Result.Element.ValueSet(range)
         let maximum = 1_000_000
         var cardinality = 1
-        for _ in domain {
-            let product = cardinality.multipliedReportingOverflow(by: range.count)
+        for _ in keys {
+            let product = cardinality.multipliedReportingOverflow(by: values.count)
             if product.overflow {
                 throw ExplorationError.initialStateLimitExceeded(
                     actualCount: Int.max, maximumCount: maximum)
@@ -542,16 +528,16 @@ public enum _NativeMachineOperations: Sendable {
             throw ExplorationError.initialStateLimitExceeded(
                 actualCount: cardinality, maximumCount: maximum)
         }
-        return try functionSet(domain, range, forming: forming)
+        return try enumerateFunctions(keys, values, forming: forming)
     }
 
     public static func validateRandomSubsetCount(_ count: Int) throws {
         guard count >= 0 else { throw NativeMachineEvaluationError.invalidRandomSubsetCount(count) }
     }
 
-    public static func randomElement<Element: Hashable & Sendable>(
-        from values: Set<Element>
-    ) throws -> Element {
+    public static func randomElement<Values: Collection & SetAlgebra & Sendable>(
+        from values: Values
+    ) throws -> Values.Element {
         guard let value = values.randomElement() else {
             throw NativeMachineEvaluationError.emptyRandomElementDomain
         }
@@ -567,17 +553,20 @@ public enum _NativeMachineOperations: Sendable {
     public static func randomFunctionSubset<Domain: Collection & Sendable, Range: Collection & Sendable, Result: SetAlgebra & Collection & Sendable>(
         upTo count: Int, from domain: Domain, to range: Range, forming: Result.Type
     ) throws -> Result where Domain.Element: Sendable, Range.Element: Sendable,
-        Result.Element: _NativeFunctionStorage & Sendable,
+        Result.Element: _NativeFiniteFunction & Sendable,
         Result.Element.Key == Domain.Element, Result.Element.Value == Range.Element {
         try validateRandomSubsetCount(count)
         guard count > 0 else { return Result() }
-        guard !domain.isEmpty else { return Result([Result.Element()]) }
-        guard !range.isEmpty else { return Result() }
+        // Count distinct inputs using the same modeled equality as the functions we construct.
+        let keys = Result.Element.KeySet(domain)
+        let values = Result.Element.ValueSet(range)
+        guard !keys.isEmpty else { return Result([Result.Element()]) }
+        guard !values.isEmpty else { return Result() }
 
         var cardinality = 1
         var exceedsCount = false
-        for _ in domain {
-            let product = cardinality.multipliedReportingOverflow(by: range.count)
+        for _ in keys {
+            let product = cardinality.multipliedReportingOverflow(by: values.count)
             if product.overflow {
                 exceedsCount = true
                 break
@@ -589,23 +578,22 @@ public enum _NativeMachineOperations: Sendable {
             }
         }
         if !exceedsCount {
-            return try functionSet(domain, range, forming: forming)
+            return try enumerateFunctions(keys, values, forming: forming)
         }
 
-        let keys = Array(domain)
-        let values = Array(range)
+        let choices = Array(values)
         var chosen = Result()
         while chosen.count < count {
             try Task<Never, Never>.checkCancellation()
             var function = Result.Element()
-            for key in keys { function.updateValue(values.randomElement()!, forKey: key) }
+            for key in keys { function.updateValue(choices.randomElement()!, forKey: key) }
             chosen.insert(function)
         }
         return chosen
     }
 
     /// Reject unrepresentable cardinalities before enumeration allocates the function space.
-    public static func validateFunctionSetCardinality(domainCount: Int, rangeCount: Int) throws {
+    private static func validateFunctionSetCardinality(domainCount: Int, rangeCount: Int) throws {
         var cardinality = 1
         for _ in 0..<domainCount {
             let product = cardinality.multipliedReportingOverflow(by: rangeCount)
@@ -765,14 +753,9 @@ public enum _NativeMachineOperations: Sendable {
         return updated
     }
 
-    public static func functionValue<Key: Hashable & Sendable, Value: Sendable>(at key: Key, in function: [Key: Value]) throws -> Value {
-        guard let value = function[key] else { throw NativeMachineEvaluationError.functionArgumentOutsideDomain }
-        return value
-    }
-
-    public static func functionValue<KeyIdentity: _NativeSetIdentity, ValueIdentity: _NativeSetIdentity>(
-        at key: KeyIdentity.Element, in function: _NativeDictionary<KeyIdentity, ValueIdentity>
-    ) throws -> ValueIdentity.Element {
+    public static func functionValue<Function: _NativeFunctionStorage & Sendable>(
+        at key: Function.Key, in function: Function
+    ) throws -> Function.Value {
         guard let value = function[key] else { throw NativeMachineEvaluationError.functionArgumentOutsideDomain }
         return value
     }
@@ -788,7 +771,9 @@ public enum _NativeMachineOperations: Sendable {
     }
 
     @inlinable
-    public static func functionUpdated<Key: Hashable & Sendable, Value: Sendable>(_ function: [Key: Value], at key: Key, to value: Value) -> [Key: Value] {
+    public static func functionUpdated<Function: _NativeFunctionStorage & Sendable>(
+        _ function: Function, at key: Function.Key, to value: Function.Value
+    ) -> Function {
         guard function[key] != nil else { return function }
         var updated = function
         updated[key] = value
@@ -802,16 +787,6 @@ public enum _NativeMachineOperations: Sendable {
         var updated = function
         guard let index = updated.index(forKey: key), updated.values[index] != value else { return function }
         updated.values[index] = value
-        return updated
-    }
-
-    public static func functionUpdated<KeyIdentity: _NativeSetIdentity, ValueIdentity: _NativeSetIdentity>(
-        _ function: _NativeDictionary<KeyIdentity, ValueIdentity>, at key: KeyIdentity.Element,
-        to value: ValueIdentity.Element
-    ) -> _NativeDictionary<KeyIdentity, ValueIdentity> {
-        guard function[key] != nil else { return function }
-        var updated = function
-        updated[key] = value
         return updated
     }
 

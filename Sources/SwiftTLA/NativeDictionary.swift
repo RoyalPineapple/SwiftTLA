@@ -3,6 +3,7 @@
 public protocol _NativeFunctionStorage {
     associatedtype Key
     associatedtype Value
+    subscript(key: Key) -> Value? { get set }
     init()
     @discardableResult
     mutating func updateValue(_ value: Value, forKey key: Key) -> Value?
@@ -10,12 +11,26 @@ public protocol _NativeFunctionStorage {
 
 extension Dictionary: _NativeFunctionStorage {}
 
+/// Domain and range identity used when counting and building distinct finite functions.
+@_documentation(visibility: internal)
+public protocol _NativeFiniteFunction: _NativeFunctionStorage {
+    associatedtype KeySet: Collection & SetAlgebra where KeySet.Element == Key
+    associatedtype ValueSet: Collection & SetAlgebra where ValueSet.Element == Value
+}
+
+extension Dictionary: _NativeFiniteFunction where Value: Hashable {
+    public typealias KeySet = Set<Key>
+    public typealias ValueSet = Set<Value>
+}
+
 /// A typed dictionary whose key and value identity come from resolved compiler fields.
 @_documentation(visibility: internal)
 public struct _NativeDictionary<KeyIdentity: _NativeSetIdentity, ValueIdentity: _NativeSetIdentity>:
-    Hashable, Sendable, Sequence, ExpressibleByDictionaryLiteral, _NativeFunctionStorage {
+    Hashable, Sendable, Sequence, ExpressibleByDictionaryLiteral, _NativeFiniteFunction {
     public typealias Key = KeyIdentity.Element
     public typealias Value = ValueIdentity.Element
+    public typealias KeySet = _NativeSet<KeyIdentity>
+    public typealias ValueSet = _NativeSet<ValueIdentity>
     public typealias Element = (key: Key, value: Value)
 
     private typealias StoredKey = _NativeIdentityKey<KeyIdentity>
