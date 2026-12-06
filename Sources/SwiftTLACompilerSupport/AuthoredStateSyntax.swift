@@ -8,7 +8,17 @@ package struct AuthoredStateField {
     package let tlaName: String?
     package let type: String
     package let initial: ExprSyntax?
+    package let configurationDomain: ExprSyntax?
     package let identifier: TokenSyntax
+
+    private static func domainSource(for type: CompiledValueType) -> String? {
+        switch type {
+        case .int: "Int.all"
+        case .bool: "Bool.all"
+        case .array(let element): domainSource(for: element).map { "Sequences(of: " + $0 + ")" }
+        default: nil
+        }
+    }
 
     package static func read(_ state: StructDeclSyntax, configuration: Bool = false) throws -> [Self] {
         try state.memberBlock.members.map { member in
@@ -40,10 +50,17 @@ package struct AuthoredStateField {
             guard let type else {
                 throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type.", source: binding.trimmedDescription)
             }
-            if configuration, initial != nil || !["Int", "Bool"].contains(type) {
-                throw SourceParseDiagnostic(message: "Use an explicitly typed Int or Bool Configuration input.", source: binding.trimmedDescription)
+            var domain: ExprSyntax?
+            if configuration {
+                guard initial == nil, let resolved = try? SourceTypeResolver().resolve(type),
+                      let spelling = domainSource(for: resolved) else {
+                    throw SourceParseDiagnostic(message: "Use an explicitly typed Int, Bool, or array of those values for this Configuration input.", source: binding.trimmedDescription)
+                }
+                var parser = Parser(spelling)
+                domain = ExprSyntax.parse(from: &parser)
             }
-            return Self(name: identifier.text, tlaName: tlaName, type: type, initial: initial, identifier: identifier)
+            return Self(name: identifier.text, tlaName: tlaName, type: type, initial: initial,
+                        configurationDomain: domain, identifier: identifier)
         }
     }
 }

@@ -1,3 +1,4 @@
+import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftSyntax
 import SwiftSyntaxBuilder
@@ -12,10 +13,12 @@ public struct AuthoredConfigurationMacro: MemberMacro, ExtensionMacro {
         let arguments = fields.map { "`\($0.name)`: \($0.type)" }.joined(separator: ", ")
         let assignments = fields.map { "self.`\($0.name)` = `\($0.name)`" }.joined(separator: "\n")
         let handles = fields.map { "public let `\($0.name)`: SwiftTLA.ModelParameter<\($0.type)>" }.joined(separator: "\n")
-        let register = fields.map { field in
+        let register = try fields.map { field in
             let formal = field.tlaName.map { "tlaName: " + String(reflecting: $0) + ", " } ?? ""
-            let domain = field.type == "Int" ? ", in: Swift.Int.all" : ""
-            return "\(field.name): scope.parameter(\(formal)as: Swift.\(field.type).self\(domain), _name: \(String(reflecting: field.name)))"
+            guard let domain = field.configurationDomain else {
+                throw SourceParseDiagnostic(message: "Missing Configuration domain.", source: field.name)
+            }
+            return "\(field.name): scope.parameter(\(formal)as: \(field.type).self, in: \(domain.trimmedDescription), _name: \(String(reflecting: field.name)))"
         }.joined(separator: ", ")
         let bindings = fields.map { "SwiftTLA.Bind(Self._parameters.fields.`\($0.name)`, to: self.`\($0.name)`)" }.joined(separator: "\n")
         return [
