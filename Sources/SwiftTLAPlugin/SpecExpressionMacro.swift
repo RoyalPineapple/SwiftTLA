@@ -31,8 +31,11 @@ public struct SpecExpressionMacro: ExpressionMacro {
         let effectArguments: [LabeledExprSyntax] = node.arguments.filter { $0.label?.text == "effects" }
         guard effectArguments.count <= 1 else { throw ModelMacroError.multipleEffectDeclarations }
         let effects = effectArguments.first
+        let enclosingModel = context.lexicalContext.lazy.compactMap {
+            ($0.as(StructDeclSyntax.self)?.name ?? $0.as(EnumDeclSyntax.self)?.name)?.sourceIdentifierName
+        }.first
         if let header {
-            guard let module = header.name ?? context.lexicalContext.compactMap({ $0.as(StructDeclSyntax.self)?.name.text ?? $0.as(EnumDeclSyntax.self)?.name.text }).first else {
+            guard let module = header.name ?? enclosingModel else {
                 throw ModelMacroError.nonLiteralSpecification
             }
             name = StringLiteralExprSyntax(content: module)
@@ -45,8 +48,8 @@ public struct SpecExpressionMacro: ExpressionMacro {
                 return specCall(named: StringLiteralExprSyntax(content: "InvalidSpec"), body: closure)
             }
             name = literal
-        } else if let model = context.lexicalContext.compactMap({ $0.as(StructDeclSyntax.self) }).first {
-            name = StringLiteralExprSyntax(content: model.name.sourceIdentifierName)
+        } else if let enclosingModel {
+            name = StringLiteralExprSyntax(content: enclosingModel)
         } else {
             context.diagnose(Diagnostic(node: Syntax(node), message: SpecExpressionDiagnostic(
                 actual: "an unnamed #spec outside a model"
