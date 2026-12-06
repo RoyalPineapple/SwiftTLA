@@ -6,6 +6,16 @@ public protocol _AuthoredModelState: Hashable, GeneratedModelFields {
   static func _fields(in scope: SpecificationScope, initially: InitialDomains) -> Fields
 }
 
+extension _AuthoredModelState {
+  /// Reads a previously initialized field while defining another field's initial value or domain.
+  public static func initial<Value: TLAValueType>(_ field: KeyPath<Self, Value>) -> Expr<Value> {
+    guard let identity = fieldIdentities[field] else {
+      return Expr(.sourceIssue(.recordField(type: String(reflecting: Self.self))))
+    }
+    return Expr(.variable(identity.swiftName))
+  }
+}
+
 extension TLASpec {
   /// Checks the real builder output against the structural witness emitted by `#spec`.
   public func _checkingOrderedIntSource(

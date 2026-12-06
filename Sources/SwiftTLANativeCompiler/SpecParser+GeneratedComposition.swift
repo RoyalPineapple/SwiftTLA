@@ -103,7 +103,7 @@ extension ParserSession {
             instanceName: instance.name, behavior: behavior ?? .specification, fieldMappings: mappings)
     }
 
-    private func generatedFieldName(_ expression: ExprSyntax) -> String? {
+    func generatedFieldName(_ expression: ExprSyntax) -> String? {
         guard let keyPath = expression.as(KeyPathExprSyntax.self),
               keyPath.root == nil, keyPath.components.count == 1,
               let field = keyPath.components.first?.component.as(KeyPathPropertyComponentSyntax.self),

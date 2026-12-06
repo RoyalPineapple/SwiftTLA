@@ -48,6 +48,7 @@ extension ParserSession {
         authoredFieldsAreScoped = scoped != nil
         authoredScopeReceiver = scoped != nil ? receiver : (header.hasScope(parameterCount: parameters.count) ? parameters[1] : nil)
         let stateReceiver = scoped?.receiver ?? receiver
+        authoredStateTypeName = header.state
         authoredStateReceiver = stateReceiver
         authoredStateFields = try fields.map { field in
             let argument: String
@@ -108,7 +109,9 @@ extension ParserSession {
             configurationParameters[field.name] = (reference, isInt ? .int : .bool)
         }
         func registerFields() {
-            for field in authoredStateFields {
+            defer { initializingStateField = nil }
+            for (index, field) in authoredStateFields.enumerated() {
+                initializingStateField = index
                 parseLocalDeclaration(field.declaration, into: &components, declarationScope: authoredStateReceiver)
             }
         }

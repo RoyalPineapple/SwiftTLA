@@ -5,6 +5,35 @@ import Testing
 @testable import SwiftTLANativeCompiler
 
 struct StateDeclarationNamesTests {
+
+    @Test("an authored initializer can read only a preceding state field")
+    func requiresPrecedingInitialBinding() throws {
+        func compile(reading field: String) throws -> CompiledModel {
+            try CompiledModel(source: #"""
+            @TLAModel
+            enum InitialBindingModel {
+                struct State {
+                    var first: Int
+                    var copy: Int
+                    var last: Int
+                }
+                enum Action: String, CaseIterable, Sendable { case tick }
+                static var spec: TLASpec {
+                    #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+                        let state = State.initially(in: scope, first: .value(2),
+                            copy: .value(State.initial(\.\#(field))), last: .value(3))
+                        Do(Action.tick) { state.copy.set(state.first) }
+                    }
+                }
+            }
+            """#, declarationNamed: "InitialBindingModel")
+        }
+        _ = try compile(reading: "first").render()
+        for field in ["copy", "last"] {
+            #expect(throws: (any Error).self) { try compile(reading: field).render() }
+        }
+    }
+
     @Test("key-path refinement mappings bind source declarations before formal renaming",
         arguments: [false, true], ["KeepsSource", "Len", "Spec"])
     func retainsRefinementSourceNames(projecting: Bool, claimName: String) throws {

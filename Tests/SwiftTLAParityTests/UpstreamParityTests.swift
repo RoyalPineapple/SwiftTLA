@@ -110,7 +110,7 @@ struct UpstreamParityTests {
             let exploration = try scenario.explore(maximumStates: 100)
             let count = configuration.Data.count
             #expect(exploration.initialStates.count == 2 * count)
-            #expect(exploration.initialStates.allSatisfy { $0.state.ack == $0.state.rdy })
+            #expect(exploration.initialStates.allSatisfy { $0.state.acknowledged == $0.state.ready })
             let checkedEdges = Set(exploration.transitions.flatMap { source, transitions in
                 transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
             })
@@ -121,7 +121,7 @@ struct UpstreamParityTests {
             }
             let datum = try #require(configuration.Data.first)
             #expect(throws: GeneratedMachineError.invalidInitialState) {
-                try AsynchInterfaceModel.Machine.makeMachine(.init(val: datum, rdy: 0, ack: 1),
+                try AsynchInterfaceModel.Machine.makeMachine(.init(value: datum, ready: 0, acknowledged: 1),
                     configuration: configuration)
             }
             var states: Set<AsynchInterfaceModel.Machine.Snapshot> = []

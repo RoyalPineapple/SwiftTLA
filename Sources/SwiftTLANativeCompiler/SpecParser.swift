@@ -336,11 +336,24 @@ package final class ParserSession {
     }
 
     var authoredFieldsAreScoped = false
+    var authoredStateTypeName: String?
+    var initializingStateField: Int?
     var authoredStateReceiver: String?
     var authoredScopeReceiver: String?
     var authoredStateFields: [(name: String, type: CompiledValueType, declaration: VariableDeclSyntax)] = []
 
     func authoredField(_ expression: ExprSyntax, scope: TypedFacadeScope) -> (String, CompiledValueType)? {
+        if let position = initializingStateField,
+           let call = expression.as(FunctionCallExprSyntax.self), call.arguments.count == 1,
+           call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+           let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "initial",
+           let owner = member.base?.as(DeclReferenceExprSyntax.self), owner.baseName.text == authoredStateTypeName,
+           !scope.containsBinding(named: owner.baseName.text),
+           let argument = call.arguments.first, argument.label == nil,
+           let name = generatedFieldName(argument.expression),
+           let field = authoredStateFields.prefix(position).first(where: { $0.name == name }) {
+            return (field.name, field.type)
+        }
         guard let member = expression.as(MemberAccessExprSyntax.self),
               let receiver = member.base?.as(DeclReferenceExprSyntax.self),
               receiver.baseName.text == authoredStateReceiver, scope.isCheckingScope(receiver),

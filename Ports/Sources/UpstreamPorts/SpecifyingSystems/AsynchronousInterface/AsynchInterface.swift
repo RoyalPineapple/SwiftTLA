@@ -21,32 +21,39 @@ package enum AsynchInterfaceModel {
         }
     }
 
-    package enum Step: String, CaseIterable {
+    package struct State {
+        @TLAName("val") package var value: Datum
+        @TLAName("rdy") package var ready: Int
+        @TLAName("ack") package var acknowledged: Int
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
         case send = "Send"
         case receive = "Rcv"
     }
 
     package static var spec: TLASpec {
-        #spec("AsynchInterface") { scope in
+        #spec(State.self, actions: Action.self, named: "AsynchInterface") { (scope: SpecificationScope) in
             Extends(.naturals)
             let Data = scope.parameter(as: Set<Datum>.self, in: Set<Set<Datum>>([
                 Set<Datum>([Datum.d1, Datum.d2, Datum.d3]), Set<Datum>([Datum.ap1, Datum.ap2])
             ]))
-            let val = scope.sharedVar(initiallyIn: Data)
-            let rdy = scope.sharedVar(initiallyIn: 0...1)
-            let ack = scope.sharedVar(initial: rdy)
+            let state = State.initially(in: scope,
+                value: .oneOf(Data),
+                ready: .oneOf(IntRange(0, through: 1)),
+                acknowledged: .value(State.initial(\.ready)))
 
-            Do(Step.send, when: rdy == ack) {
+            Do(Action.send, when: state.ready == state.acknowledged) {
                 With(Data) { datum in
-                    val.set(datum)
+                    state.value.set(datum)
                 }
-                rdy.set(1 - rdy)
+                state.ready.set(1 - state.ready)
             }
-            Do(Step.receive, when: rdy != ack) {
-                ack.set(1 - ack)
+            Do(Action.receive, when: state.ready != state.acknowledged) {
+                state.acknowledged.set(1 - state.acknowledged)
             }
             Invariant("TypeInvariant") {
-                Data.contains(val) && (0...1).contains(rdy) && (0...1).contains(ack)
+                Data.contains(state.value) && (0...1).contains(state.ready) && (0...1).contains(state.acknowledged)
             }
         }
     }
