@@ -6,16 +6,19 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct HourClock2Model: ParameterlessGeneratedModel {
-    package enum Step: String, CaseIterable { case tick = "HCnxt2" }
+    package struct State {
+        package var hr: Int
+    }
+
+    package enum Action: String, CaseIterable, Sendable { case tick = "HCnxt2" }
 
     package static var spec: TLASpec {
-        #spec("HourClock2") {
-            Algorithm("Clock") { scope in
-                let hr = scope.sharedVar(initiallyIn: 1...12)
-                Loop(Step.tick) {
-                    hr.set(hr % 12 + 1)
+        #spec(State.self, actions: Action.self, named: "HourClock2", initially: .init(hr: 1...12)) { state in
+            Algorithm("Clock") {
+                Loop(Action.tick) {
+                    state.hr.set(state.hr % 12 + 1)
                 }
-                Invariant("HCini") { (1...12).contains(hr) }
+                Invariant("HCini") { (1...12).contains(state.hr) }
             }
             Validation("apUpstream", label: "AP Upstream") {}
         }

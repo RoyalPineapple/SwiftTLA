@@ -57,44 +57,47 @@ import SwiftTLAMacros
 
 @TLAModel
 public struct ClockModel: Sendable {
-    private enum Step: String, CaseIterable {
+    public struct State {
+        public var hour: Int
+        public var minute: Int
+        public var second: Int
+    }
+
+    public enum Action: String, CaseIterable, Sendable {
         case tick
     }
 
     public static var spec: TLASpec {
-        #spec("Clock") { scope in
-            let hour = scope.sharedVar(initiallyIn: 0...23)
-            let minute = scope.sharedVar(initiallyIn: 0...59)
-            let second = scope.sharedVar(initiallyIn: 0...59)
-
+        #spec(State.self, actions: Action.self, named: "Clock",
+              initially: .init(hour: 0...23, minute: 0...59, second: 0...59)) { state in
             Algorithm("clock", label: "Clock") {
-                Loop(Step.tick) {
+                Loop(Action.tick) {
                     Either {
-                        When(second < 59) {
-                            second += 1
+                        When(state.second < 59) {
+                            state.second += 1
                         }
-                        When(second == 59, minute < 59) {
-                            second.set(0)
-                            minute += 1
+                        When(state.second == 59, state.minute < 59) {
+                            state.second.set(0)
+                            state.minute += 1
                         }
-                        When(second == 59, minute == 59, hour < 23) {
-                            second.set(0)
-                            minute.set(0)
-                            hour += 1
+                        When(state.second == 59, state.minute == 59, state.hour < 23) {
+                            state.second.set(0)
+                            state.minute.set(0)
+                            state.hour += 1
                         }
-                        When(second == 59, minute == 59, hour == 23) {
-                            second.set(0)
-                            minute.set(0)
-                            hour.set(0)
+                        When(state.second == 59, state.minute == 59, state.hour == 23) {
+                            state.second.set(0)
+                            state.minute.set(0)
+                            state.hour.set(0)
                         }
                     }
                 }
             }
 
             let validTime = Invariant {
-                (0...23).contains(hour)
-                (0...59).contains(minute)
-                (0...59).contains(second)
+                (0...23).contains(state.hour)
+                (0...59).contains(state.minute)
+                (0...59).contains(state.second)
             }
 
             let midnightRollover = Expect(
@@ -111,11 +114,13 @@ public struct ClockModel: Sendable {
 }
 ```
 
-Each successful `send(.tick)` runs the loop body once. The next tick needs another send.
+`State` is the struct you read from `clock.state`. Its fields also name the values the spec reads and writes. `Action` is the enum accepted by `send`. Each successful `send(.tick)` runs the loop body once.
+
+For a machine that requests work from the app, add one `effects:` argument, such as `effects: CameraEffects.self`. Declare it as an `@TLAEffects` protocol for method dispatch or an `@TLAEffects` enum for a closure that switches over requests. The clock needs neither.
 
 The `validTime` claim describes every legal clock state. The `clockSafety` validation selects that claim for a run. Its empty closure supplies no parameter bindings. Below, `makeMachine` chooses a particular starting time.
 
-The ranges in `sharedVar(initiallyIn:)` describe the allowed **starting values**.
+The ranges in `initially: .init(hour:minute:second:)` describe the allowed **starting values**.
 `validTime` asks a separate question about **reached values**. For example,
 an incorrect midnight update can write hour 24 even though the author allowed
 only hours 0 through 23 at startup. For a model with several processes, see

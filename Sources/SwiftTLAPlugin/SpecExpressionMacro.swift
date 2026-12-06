@@ -27,10 +27,16 @@ public struct SpecExpressionMacro: ExpressionMacro {
         }
 
         let name: StringLiteralExprSyntax
+        let header = try SpecTypeHeader.read(node.arguments)
         let effectArguments: [LabeledExprSyntax] = node.arguments.filter { $0.label?.text == "effects" }
         guard effectArguments.count <= 1 else { throw ModelMacroError.multipleEffectDeclarations }
         let effects = effectArguments.first
-        if effects == nil, let argument = node.arguments.first {
+        if let header {
+            guard let module = header.name ?? context.lexicalContext.compactMap({ $0.as(StructDeclSyntax.self)?.name.text }).first else {
+                throw ModelMacroError.nonLiteralSpecification
+            }
+            name = StringLiteralExprSyntax(content: module)
+        } else if effects == nil, let argument = node.arguments.first {
             guard node.arguments.count == 1, argument.label == nil,
                   let literal = argument.expression.as(StringLiteralExprSyntax.self) else {
                 context.diagnose(Diagnostic(node: Syntax(node), message: SpecExpressionDiagnostic(
@@ -76,12 +82,9 @@ public struct SpecExpressionMacro: ExpressionMacro {
             }
         }
 
-        let parameterScope: String?
-        switch closure.signature?.parameterClause {
-        case .simpleInput(let list): parameterScope = list.first?.name.sourceIdentifierName
-        case .parameterClause(let clause): parameterScope = clause.parameters.first.map { $0.secondName?.sourceIdentifierName ?? $0.firstName.sourceIdentifierName }
-        case nil: parameterScope = nil
-        }
+        let params = ModelSpecificationSyntax.parameterNames(in: closure)
+        let hasSeparateScope = header?.effects != nil && params.count == 3
+        let parameterScope = hasSeparateScope ? params[1] : params.first
         let rewriter = DSLRewriter(context: context, parameterScope: parameterScope)
         var rewritten = rewriter.rewrite(closure).as(ClosureExprSyntax.self) ?? closure
         try OrderedIntSourceSyntaxCheck.verifyRewrite(closure, rewritten: rewritten)
@@ -91,6 +94,24 @@ public struct SpecExpressionMacro: ExpressionMacro {
             rewritten.statements = CodeBlockItemListSyntax(items.map { item in
                 item.binding == nil ? originals.next()! : item.syntax
             })
+        }
+        if let header {
+            guard let receiver = params.first, params.count == (header.effects == nil ? 1 : 2) || hasSeparateScope else {
+                throw ModelMacroError.nonLiteralSpecification
+            }
+            let domains = header.domains?.trimmedDescription ?? "()"
+            let binding: CodeBlockItemSyntax = "let \(raw: receiver) = \(raw: header.state)._fields(in: $0, initially: \(raw: domains))\n"
+            rewritten.statements.insert(binding, at: rewritten.statements.startIndex)
+            if hasSeparateScope {
+                let scopeBinding: CodeBlockItemSyntax = "let \(raw: params[1]) = $0\n"
+                rewritten.statements.insert(scopeBinding, at: rewritten.statements.startIndex)
+            }
+            if let effects = header.effects {
+                let effectBinding: CodeBlockItemSyntax = "let \(raw: params.last!) = $1\n"
+                rewritten.statements.insert(effectBinding, at: rewritten.statements.startIndex)
+                return ".init(\(name), effects: \(raw: effects)Requests.self, scoped: { \(rewritten.statements) })"
+            }
+            return ".init(\(name), scoped: { \(rewritten.statements) })"
         }
         if let effects {
             return ".init(\(name), effects: \(effects.expression), scoped: \(rewritten))"

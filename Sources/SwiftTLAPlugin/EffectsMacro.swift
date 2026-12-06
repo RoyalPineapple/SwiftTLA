@@ -113,6 +113,7 @@ public struct EffectsMacro: PeerMacro {
         return [DeclSyntax(stringLiteral: """
         \(access)struct \(name)Requests: SwiftTLA.TransitionEffects {
             \(access)init() {}
+            \(access)typealias Declaration = \(isProtocol ? "any " : "")\(name)
             \(access)typealias Receiver = \(receiver)
             \(requestDeclaration)
             \(builders.joined(separator: "\n"))

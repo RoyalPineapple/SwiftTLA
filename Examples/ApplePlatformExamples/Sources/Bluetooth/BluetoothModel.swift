@@ -15,42 +15,44 @@ public struct BluetoothModel {
         public static let finiteValues = allCases
     }
 
-    private enum Step: String, CaseIterable {
+    public struct State {
+        public var phase: Phase = Phase.unknown
+    }
+
+    public enum Action: String, CaseIterable, Sendable {
         case unknown, poweredOn, poweredOff, resetting, unsupported, unauthorized, startScan, stopScan
     }
 
     public static var spec: TLASpec {
-        #spec(effects: ScanEffectRequests.self) { scope, effects in
-            let phase = scope.sharedVar(initial: Phase.unknown)
-
-            Do(Step.unknown, when: phase != .unknown) {
-                phase.set(Phase.unknown)
+        #spec(State.self, actions: Action.self, effects: ScanEffect.self) { state, effects in
+            Do(Action.unknown, when: state.phase != .unknown) {
+                state.phase.set(Phase.unknown)
             }
-            Do(Step.poweredOn, when: phase != .poweredOn && phase != .scanning) {
-                phase.set(Phase.poweredOn)
+            Do(Action.poweredOn, when: state.phase != .poweredOn && state.phase != .scanning) {
+                state.phase.set(Phase.poweredOn)
             }
-            Do(Step.poweredOff, when: phase != .poweredOff) {
-                phase.set(Phase.poweredOff)
+            Do(Action.poweredOff, when: state.phase != .poweredOff) {
+                state.phase.set(Phase.poweredOff)
             }
-            Do(Step.resetting, when: phase != .resetting) {
-                phase.set(Phase.resetting)
+            Do(Action.resetting, when: state.phase != .resetting) {
+                state.phase.set(Phase.resetting)
             }
-            Do(Step.unsupported, when: phase != .unsupported) {
-                phase.set(Phase.unsupported)
+            Do(Action.unsupported, when: state.phase != .unsupported) {
+                state.phase.set(Phase.unsupported)
             }
-            Do(Step.unauthorized, when: phase != .unauthorized) {
-                phase.set(Phase.unauthorized)
+            Do(Action.unauthorized, when: state.phase != .unauthorized) {
+                state.phase.set(Phase.unauthorized)
             }
-            Do(Step.startScan, when: phase == .poweredOn) {
-                phase.set(Phase.scanning)
+            Do(Action.startScan, when: state.phase == .poweredOn) {
+                state.phase.set(Phase.scanning)
                 effects.startScanning()
             }
-            Do(Step.stopScan, when: phase == .scanning) {
-                phase.set(Phase.poweredOn)
+            Do(Action.stopScan, when: state.phase == .scanning) {
+                state.phase.set(Phase.poweredOn)
                 effects.stopScanning()
             }
 
-            Reachable("canScan") { phase == .scanning }
+            Reachable("canScan") { state.phase == .scanning }
         }
     }
 }

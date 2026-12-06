@@ -33,15 +33,33 @@ package enum OrderedIntSourceSyntaxCheck {
     }
 
     static func verify(_ syntax: ClosureExprSyntax, parsed: TLASpec, enums: [SourceEnum],
-                       sourceTypes: SourceTypeMetadata? = nil) throws {
+                       sourceTypes: SourceTypeMetadata? = nil, authoredState: StructDeclSyntax? = nil) throws {
         let primitiveNames = ["Int", "Swift", "SwiftTLA", "Expr"]
         let unshadowed = !primitiveNames.contains { name in
             enums.contains { $0.typeName == name }
                 || sourceTypes?.structs[name] != nil || sourceTypes?.aliases[name] != nil
         }
-        if unshadowed, let expected = intInitializers(in: syntax) {
-            try verifyInitializers(expected, actual: parsed.variables.map { ($0.name, $0.initialization) },
-                path: "variables.authoredIntInitializers")
+        let fields = try authoredState.map(AuthoredStateField.read) ?? []
+        let actual = parsed.variables
+        guard actual.prefix(fields.count).map(\.name) == fields.map(\.name) else {
+            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+                path: "variables.authoredFields", expected: "all authored state fields in declaration order",
+                actual: "the compiled field names or order differ", nextSafeAction: "Report this state registration failure.")
+        }
+        if unshadowed {
+            for (field, variable) in zip(fields, actual) where ["Int", "Swift.Int"].contains(field.type) {
+                if let initial = field.initial, let expression = initializerValue(initial, roots: [:])?.value {
+                    let expected: VariableInitialization
+                    if case .value(let value) = expression { expected = .value(value) }
+                    else { expected = .expression(expression) }
+                    try verifyInitializers([.variable(root: field.name, initialization: expected)],
+                        actual: [(variable.name, variable.initialization)], path: "variables.authoredIntInitializers")
+                }
+            }
+            if let expected = intInitializers(in: syntax) {
+                try verifyInitializers(expected, actual: actual.dropFirst(fields.count).map { ($0.name, $0.initialization) },
+                    path: "variables.authoredIntInitializers")
+            }
         }
         for item in syntax.statements {
             guard let (name, call) = algorithm(in: item) else { continue }

@@ -4,44 +4,47 @@ import SwiftTLAMacros
 
 @TLAModel
 public struct ClockModel: Sendable {
-    private enum Step: String, CaseIterable {
+    public struct State {
+        public var hour: Int
+        public var minute: Int
+        public var second: Int
+    }
+
+    public enum Action: String, CaseIterable, Sendable {
         case tick
     }
 
     public static var spec: TLASpec {
-        #spec("Clock") { scope in
-            let hour = scope.sharedVar(initiallyIn: 0...23)
-            let minute = scope.sharedVar(initiallyIn: 0...59)
-            let second = scope.sharedVar(initiallyIn: 0...59)
-
+        #spec(State.self, actions: Action.self, named: "Clock",
+              initially: .init(hour: 0...23, minute: 0...59, second: 0...59)) { state in
             Algorithm("clock", label: "Clock") {
-                Loop(Step.tick) {
+                Loop(Action.tick) {
                     Either {
-                        When(second < 59) {
-                            second += 1
+                        When(state.second < 59) {
+                            state.second += 1
                         }
-                        When(second == 59, minute < 59) {
-                            second.set(0)
-                            minute += 1
+                        When(state.second == 59, state.minute < 59) {
+                            state.second.set(0)
+                            state.minute += 1
                         }
-                        When(second == 59, minute == 59, hour < 23) {
-                            second.set(0)
-                            minute.set(0)
-                            hour += 1
+                        When(state.second == 59, state.minute == 59, state.hour < 23) {
+                            state.second.set(0)
+                            state.minute.set(0)
+                            state.hour += 1
                         }
-                        When(second == 59, minute == 59, hour == 23) {
-                            second.set(0)
-                            minute.set(0)
-                            hour.set(0)
+                        When(state.second == 59, state.minute == 59, state.hour == 23) {
+                            state.second.set(0)
+                            state.minute.set(0)
+                            state.hour.set(0)
                         }
                     }
                 }
             }
 
             let validTime = Invariant {
-                (0...23).contains(hour)
-                (0...59).contains(minute)
-                (0...59).contains(second)
+                (0...23).contains(state.hour)
+                (0...59).contains(state.minute)
+                (0...59).contains(state.second)
             }
 
             let midnightRollover = Expect(

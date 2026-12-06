@@ -6,6 +6,7 @@ package final class MacroCompilation: Sendable {
     let branchLocations: [Int: String]
     let hasPublicActionDeclarations: Bool
     package let isParameterlessRefinementTarget: Bool
+    let authoredHeader: SpecTypeHeader?
     let effectsType: String?
     let typeName: String
     let api: GeneratedMachineAPI
@@ -16,10 +17,11 @@ package final class MacroCompilation: Sendable {
     let procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource]
 
     package init(typeName: String, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:],
-         isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil, directCopySource: DirectCopySource? = nil,
+         isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil, authoredHeader: SpecTypeHeader? = nil, directCopySource: DirectCopySource? = nil,
          directCopyLexicalSource: DirectCopyLexicalSource? = nil,
          stackSeedSource: OrderedIntStackSeedSource? = nil,
          procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = []) throws {
+        self.authoredHeader = authoredHeader
         self.effectsType = effectsType
         self.isParameterlessRefinementTarget = isParameterlessRefinementTarget
         self.branchLocations = branchLocations

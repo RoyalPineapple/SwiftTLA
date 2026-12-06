@@ -2,6 +2,8 @@ import SwiftParser
 import SwiftSyntax
 
 package enum ModelSpecificationSyntax {
+    package typealias Specification = (name: String, closure: ClosureExprSyntax, effects: String?, header: SpecTypeHeader?)
+
     package enum Failure: Error {
         case nonLiteralSpecification, dynamicModuleName, multipleEffectDeclarations
     }
@@ -19,7 +21,7 @@ package enum ModelSpecificationSyntax {
         }
     }
 
-    package static func find(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws(Failure) -> (name: String, closure: ClosureExprSyntax, effects: String?)? {
+    package static func find(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws(Failure) -> Specification? {
         let declarations = members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.filter {
             $0.bindings.contains { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "spec" }
         }
@@ -60,7 +62,7 @@ package enum ModelSpecificationSyntax {
         return source
     }
 
-    private static func specMacroSource(from expression: ExprSyntax?, defaultName: String?) throws(Failure) -> (name: String, closure: ClosureExprSyntax, effects: String?)? {
+    private static func specMacroSource(from expression: ExprSyntax?, defaultName: String?) throws(Failure) -> Specification? {
         guard let macro = expression?.as(MacroExpansionExprSyntax.self),
               macro.macroName.text == "spec" else { return nil }
         guard macro.additionalTrailingClosures.isEmpty else {
@@ -69,14 +71,17 @@ package enum ModelSpecificationSyntax {
         let arguments = macro.arguments
         if arguments.lazy.filter({ $0.label?.text == "effects" }).count > 1 { throw Failure.multipleEffectDeclarations }
         let trailingClosure = macro.trailingClosure
+        if let header = try? SpecTypeHeader.read(arguments), let trailingClosure, let name = header.name ?? defaultName {
+            return (name, trailingClosure, header.effects.map { $0 + "Requests" }, header)
+        }
         if arguments.count == 1, arguments.first?.label?.text == "effects", let defaultName, let trailingClosure,
            let metatype = arguments.first?.expression.as(MemberAccessExprSyntax.self),
            metatype.declName.baseName.text == "self", let type = metatype.base?.as(DeclReferenceExprSyntax.self),
            parameterNames(in: trailingClosure).count == 2 {
-            return (defaultName, trailingClosure, type.baseName.text)
+            return (defaultName, trailingClosure, type.baseName.text, nil)
         }
         if arguments.isEmpty, let trailingClosure, let defaultName {
-            return (defaultName, trailingClosure, nil)
+            return (defaultName, trailingClosure, nil, nil)
         }
         guard let first = arguments.first,
               first.label == nil,
@@ -84,13 +89,13 @@ package enum ModelSpecificationSyntax {
             throw Failure.dynamicModuleName
         }
         if arguments.count == 1, let trailingClosure {
-            return (name, trailingClosure, nil)
+            return (name, trailingClosure, nil, nil)
         }
         if arguments.count == 2, trailingClosure == nil,
            let last = arguments.last,
            last.label == nil || last.label?.text == "scoped",
            let closure = last.expression.as(ClosureExprSyntax.self) {
-            return (name, closure, nil)
+            return (name, closure, nil, nil)
         }
         throw Failure.nonLiteralSpecification
     }

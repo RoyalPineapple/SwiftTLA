@@ -9,8 +9,8 @@ Run **bluetooth-example**. Scan, pick a nearby peripheral, connect, and discover
 Start in [PeripheralModel.swift](Sources/Bluetooth/PeripheralModel.swift). One declaration describes when service discovery can start and what changes when it does:
 
 ```swift
-Do(Step.beginDiscovery, when: phase == .connected) {
-    phase.set(Phase.discovering)
+Do(Action.beginDiscovery, when: state.phase == .connected) {
+    state.phase.set(Phase.discovering)
     effects.discoverServices()
 }
 ```
@@ -38,7 +38,7 @@ Run **av-pipeline-example**. Take a photo, record a clip, then select the clip i
 
 [CameraWorkflow.swift](Sources/AVPipeline/CameraWorkflow.swift) contains the recording and playback controls. The [SwiftUI app](Sources/AVPipelineExample/AVPipelineExampleApp.swift) queries the machine for the available controls and sends actions for startup, photos, recording, preview, and deletion. The selected transition requests work from the [camera driver](Sources/AVPipelineExample/CameraDriver.swift). Each writer callback carries its original attempt ID. The [camera adapter](Sources/AVPipelineExample/Camera.swift) keeps file URLs, the capture session, and the player at the platform boundary. The machine uses stable roll item IDs. Deleting the item being previewed requests dismissal before file removal. The delete control is available in Live and Preview.
 
-The `cameraStart` validation checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. Only the matching save confirmation updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
+The `cameraStart` validation checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. The file callback sends a typed result, for example `saveCompleted(result: .init(.succeeded, attempt: 7))`. Only a successful save for the current attempt updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
 
 ## Run the hardware-independent checks
 

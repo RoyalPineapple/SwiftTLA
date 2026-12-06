@@ -148,7 +148,12 @@ extension NativeSwiftEmitter {
             (name: $0.swiftIdentifier, type: try swiftType(program.variableTypes[$0.id]!),
              ordinal: $0.id.ordinal, formalName: program.layout.variables[$0.id.ordinal].formalName)
         })
-        declarations += stateDeclarations
+        if let header = model.authoredHeader {
+            if header.state != "State" { declarations += try nativeDeclarations("public typealias State = \(header.state)") }
+            declarations += stateDeclarations.dropFirst()
+        } else {
+            declarations += stateDeclarations
+        }
         return declarations
     }
 
@@ -666,6 +671,9 @@ extension NativeSwiftEmitter {
             }.joined(separator: ", ")
             return "case \(api.swiftIdentifier)" + (parameters.isEmpty ? "" : "(\(parameters))")
         }.joined(separator: "\n")
+        if let action = model.authoredHeader?.actions {
+            return action == "Action" ? [] : try nativeDeclarations("public typealias Action = \(action)")
+        }
         var declarations = try nativeDeclarations("""
         public enum Action: Hashable, Sendable {
             \(cases)

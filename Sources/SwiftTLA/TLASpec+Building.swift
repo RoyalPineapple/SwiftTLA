@@ -1,3 +1,11 @@
+/// Compiler-generated fields for a nested Swift state declaration selected by #spec.
+public protocol _AuthoredModelState: Hashable, GeneratedModelFields {
+  associatedtype Fields: Sendable
+  associatedtype InitialDomains: Sendable
+  associatedtype Effects = Never
+  static func _fields(in scope: SpecificationScope, initially: InitialDomains) -> Fields
+}
+
 extension TLASpec {
   /// Checks the real builder output against the structural witness emitted by `#spec`.
   public func _checkingOrderedIntSource(

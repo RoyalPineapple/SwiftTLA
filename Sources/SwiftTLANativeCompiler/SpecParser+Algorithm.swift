@@ -2040,6 +2040,7 @@ extension ParserSession {
         scope: TypedFacadeScope
     ) -> AlgorithmLValueModel? {
         guard let expression else { return nil }
+        if let field = authoredField(expression, scope: scope) { return .root(field.0) }
         if let subscriptCall = expression.as(SubscriptCallExprSyntax.self),
            case .dictionary = typedFacadeValueType(subscriptCall.calledExpression, scope: scope),
            let base = algorithmTarget(subscriptCall.calledExpression, scope: scope),

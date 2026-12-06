@@ -3,23 +3,23 @@ import SwiftTLAMacros
 
 @TLAModel
 public struct Recorder {
-    enum Step: String, CaseIterable { case cancel, finished, ambiguous }
+    public struct State { public var attempt = 7 }
+    public enum Action: String, CaseIterable, Sendable { case cancel, finished, ambiguous }
 
     static var spec: TLASpec {
-        #spec(effects: DeviceEffectsRequests.self) { scope, effects in
-            let attempt = scope.sharedVar(initial: 7)
-            Do(Step.cancel, when: attempt == 7) {
-                effects.stopWriter(attempt: attempt)
-                attempt.set(8)
-                effects.stopWriter(attempt: attempt)
+        #spec(State.self, actions: Action.self, effects: DeviceEffects.self) { state, effects in
+            Do(Action.cancel, when: state.attempt == 7) {
+                effects.stopWriter(attempt: state.attempt)
+                state.attempt.set(8)
+                effects.stopWriter(attempt: state.attempt)
                 effects.mark(name: "finished", enabled: true)
             }
-            Do(Step.finished, when: attempt == 8) { effects.flush() }
-            Do(Step.ambiguous) {
+            Do(Action.finished, when: state.attempt == 8) { effects.flush() }
+            Do(Action.ambiguous) {
                 Either {
                     effects.flush()
                 } or: {
-                    effects.stopWriter(attempt: attempt)
+                    effects.stopWriter(attempt: state.attempt)
                 }
             }
         }
@@ -28,17 +28,17 @@ public struct Recorder {
 
 @TLAModel
 public struct CommandRecorder {
-    enum Step: String, CaseIterable { case cancel, finished }
+    public struct State { public var attempt = 7 }
+    public enum Action: String, CaseIterable, Sendable { case cancel, finished }
 
     static var spec: TLASpec {
-        #spec(effects: DeviceCommandRequests.self) { scope, effects in
-            let attempt = scope.sharedVar(initial: 7)
-            Do(Step.cancel, when: attempt == 7) {
-                effects.stopWriter(attempt: attempt)
-                attempt.set(8)
+        #spec(State.self, actions: Action.self, effects: DeviceCommand.self) { state, effects in
+            Do(Action.cancel, when: state.attempt == 7) {
+                effects.stopWriter(attempt: state.attempt)
+                state.attempt.set(8)
                 effects.mark(name: "finished", enabled: true)
             }
-            Do(Step.finished, when: attempt == 8) { effects.flush() }
+            Do(Action.finished, when: state.attempt == 8) { effects.flush() }
         }
     }
 }

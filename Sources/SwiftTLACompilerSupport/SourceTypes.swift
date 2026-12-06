@@ -40,11 +40,15 @@ package struct SourceTypeMetadata: Sendable {
     package let aliases: [String: TypeSyntax]
     package let structs: [String: StructDeclSyntax]
     package let enums: [SourceEnum]
+    package let actionLabels: Set<String>
+    package let actionNamespace: String?
     package init(aliases: [String: TypeSyntax] = [:],
-                 structs: [String: StructDeclSyntax] = [:], enums: [SourceEnum] = []) {
+                 structs: [String: StructDeclSyntax] = [:], enums: [SourceEnum] = [], actionNamespace: String? = nil, actionLabels: Set<String> = []) {
         self.aliases = aliases
         self.structs = structs
         self.enums = enums
+        self.actionLabels = actionLabels
+        self.actionNamespace = actionNamespace
     }
 }
 
@@ -138,10 +142,19 @@ package final class SourceTypeResolver {
 
     private func resolveType(_ type: TypeSyntax, resolving: Set<String>, sourceLocated: Bool = true) throws -> ResolvedSourceType {
         let source = type.trimmedDescription
-        if let resolved = types[source] { return resolved }
+        var namespace: String?
+        if let action = metadata.actionNamespace {
+            var parent = type.parent
+            while let node = parent {
+                if node.as(EnumDeclSyntax.self)?.name.text == action { namespace = action; break }
+                parent = node.parent
+            }
+        }
+        let key = namespace.map { $0 + " " + source } ?? source
+        if let resolved = types[key] { return resolved }
         do {
-            let resolved = try resolveUncached(type, resolving: resolving, sourceLocated: sourceLocated)
-            types[source] = resolved
+            let resolved = try resolveUncached(type, resolving: resolving, sourceLocated: sourceLocated, namespace: namespace)
+            types[key] = resolved
             return resolved
         } catch var diagnostic as CompilationDiagnostic {
             if sourceLocated {
@@ -152,7 +165,7 @@ package final class SourceTypeResolver {
         }
     }
 
-    private func resolveUncached(_ type: TypeSyntax, resolving: Set<String>, sourceLocated: Bool) throws -> ResolvedSourceType {
+    private func resolveUncached(_ type: TypeSyntax, resolving: Set<String>, sourceLocated: Bool, namespace: String?) throws -> ResolvedSourceType {
         let source = type.trimmedDescription
         func optional(_ wrapped: ResolvedSourceType) throws -> ResolvedSourceType {
             guard case .named(let name) = wrapped.type,
@@ -179,6 +192,9 @@ package final class SourceTypeResolver {
         if let reference = type.as(IdentifierTypeSyntax.self) {
             name = reference.name.sourceIdentifierName
             arguments = reference.genericArgumentClause
+            if arguments == nil, let namespace, nominalNames[namespace + "." + name] != nil {
+                return try named(type, resolving: resolving, lookup: namespace + "." + name)
+            }
             if arguments == nil, let alias = metadata.aliases[name] {
                 guard !resolving.contains(name) else {
                     throw CompiledValueType.diagnostic("aliases.\(name)", "cyclic type alias")
@@ -268,9 +284,9 @@ package final class SourceTypeResolver {
         }
     }
 
-    private func named(_ type: TypeSyntax, resolving: Set<String>) throws -> ResolvedSourceType {
+    private func named(_ type: TypeSyntax, resolving: Set<String>, lookup: String? = nil) throws -> ResolvedSourceType {
         let source = type.trimmedDescription
-        let identity = TokenSyntax.identifier(source).sourceIdentifierName
+        let identity = lookup ?? TokenSyntax.identifier(source).sourceIdentifierName
         let declarations = nominalNames[identity, default: []]
         guard declarations.count <= 1 else {
             throw CompiledValueType.diagnostic("types.\(identity)", "multiple declarations have the same Swift identifier")

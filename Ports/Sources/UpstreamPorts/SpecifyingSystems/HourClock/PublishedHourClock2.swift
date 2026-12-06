@@ -6,18 +6,21 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct PublishedHourClock2Model: Sendable {
-    private enum Step: String, CaseIterable { case tick = "HCnxt" }
+    package struct State {
+        package var hr: Int
+    }
+
+    package enum Action: String, CaseIterable, Sendable { case tick = "HCnxt" }
 
     package static var spec: TLASpec {
-        #spec("PublishedHourClock2") { scope in
-            let hr = scope.sharedVar(initiallyIn: 1...12)
-            Do(Step.tick) {
-                hr.set(If(hr != 12, then: hr + 1, else: 1))
+        #spec(State.self, actions: Action.self, named: "PublishedHourClock2", initially: .init(hr: 1...12)) { state in
+            Do(Action.tick) {
+                state.hr.set(If(state.hr != 12, then: state.hr + 1, else: 1))
             }
 
             let moduloClock = Instance(of: HourClock2Model.self) {}
             let HC2 = Refinement(instance: moduloClock, behavior: .initialAndNext) {
-                Map(\.hr, from: hr)
+                Map(\.hr, from: state.hr)
             }
             Validation("Upstream") {}.checking(only: [HC2])
         }

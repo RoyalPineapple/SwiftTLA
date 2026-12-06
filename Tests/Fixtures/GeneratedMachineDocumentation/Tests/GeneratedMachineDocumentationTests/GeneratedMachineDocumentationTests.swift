@@ -179,6 +179,35 @@ struct GeneratedMachineDocumentationTests {
         }
     }
 
+    @Test("the authored clock exposes a complete labeled tick from every initial time")
+    func authoredClockGraph() throws {
+        let initials = try ClockModel.initialMachines()
+        let snapshots = Set(initials.map(\.snapshot))
+        try #require(initials.count == 86_400 && snapshots.count == initials.count)
+        var rows = ""
+        for clock in initials {
+            let successors = try clock.successors()
+            guard successors.count == 1, let tick = successors.first, tick.action == .tick,
+                  snapshots.contains(tick.machine.snapshot) else {
+                Issue.record("Missing, additional, or non-closed tick at \(clock.state)")
+                return
+            }
+            let source = try clock.formalProjection(of: clock.snapshot)
+            let label = try clock.formalCall(for: tick.action)
+            let destination = try tick.machine.formalProjection(of: tick.machine.snapshot)
+            rows += "\(source)\t\(label)\t\(destination)\n"
+        }
+        Attachment.record(Array(rows.utf8), named: "Clock-ticks.tsv")
+        let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
+        let rendered = try CompiledModel(source: String(contentsOf: path, encoding: .utf8), declarationNamed: "ClockModel")
+            .render(validation: "clockSafety")
+        for file in rendered.tlaBundle.files {
+            Attachment.record(Array(file.tla.utf8), named: file.name + ".tla")
+        }
+        Attachment.record(Array(try #require(rendered.tlaBundle.root.cfg).utf8), named: "Clock.cfg")
+    }
+
     @Test("the clock tick selects the ordinary, minute, hour, and midnight updates",
           arguments: [(12, 59, 58, 12, 59, 59), (16, 19, 59, 16, 20, 0),
                       (12, 59, 59, 13, 0, 0)])

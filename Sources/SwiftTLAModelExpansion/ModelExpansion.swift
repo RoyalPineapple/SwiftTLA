@@ -84,7 +84,44 @@ extension ModelExpansion {
         providingAttributesFor member: some DeclSyntaxProtocol,
         in context: some MacroExpansionContext
     ) throws -> [AttributeSyntax] {
+        if declaration.is(EnumDeclSyntax.self) {
+            let selected = node.arguments?.as(LabeledExprListSyntax.self)?.compactMap {
+                $0.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
+            } ?? []
+            if let record = member.as(StructDeclSyntax.self), selected.contains(record.name.text) { return ["@_TLARecordValue"] }
+            if let value = member.as(EnumDeclSyntax.self), selected.contains(value.name.text) {
+                let inherited = SourceDeclarationTypes.inheritedTypeNames(in: value.inheritanceClause)
+                if SourceDeclarationTypes.infersFiniteEnumConformance(inherited) || inherited.contains("FiniteTLAValueDomain") {
+                    return ["@_TLAFiniteEnum"]
+                }
+                if inherited.contains("TLAValueType") { return ["@_TLAValueEnum"] }
+            }
+            return []
+        }
+        if let action = member.as(EnumDeclSyntax.self),
+           (!SourceDeclarationTypes.actionLabelCases(in: action).isEmpty || action.memberBlock.members.contains(where: { $0.decl.is(StructDeclSyntax.self) || $0.decl.is(EnumDeclSyntax.self) })),
+           let host = declaration.as(StructDeclSyntax.self),
+           let specification = try? ModelSpecificationSyntax.find(in: host.memberBlock.members, defaultName: host.name.text),
+           specification.header?.actions == action.name.text, let facts = declarationFacts(host) {
+            let selected = action.memberBlock.members.compactMap { member -> String? in
+                if let record = member.decl.as(StructDeclSyntax.self),
+                   facts.records.contains(SourceTypeResolver.qualifiedName(of: host) + "." + action.name.text + "." + record.name.text) { return record.name.text }
+                if let value = member.decl.as(EnumDeclSyntax.self),
+                   facts.enums.contains(action.name.text + "." + value.name.text) { return value.name.text }
+                return nil
+            }
+            if !selected.isEmpty || !SourceDeclarationTypes.actionLabelCases(in: action).isEmpty {
+                let arguments = selected.map { String(reflecting: $0) }.joined(separator: ", ")
+                return [AttributeSyntax(stringLiteral: "@_TLAActionPayloads(\(arguments))")]
+            }
+        }
         if let record = member.as(StructDeclSyntax.self) {
+            if let host = declaration.as(StructDeclSyntax.self),
+               let header = try? ModelSpecificationSyntax.find(in: host.memberBlock.members, defaultName: host.name.text)?.header,
+               record.name.text == header.state {
+                if let effects = header.effects { return [AttributeSyntax(stringLiteral: "@_TLAState(\(effects)Requests.self)")] }
+                return ["@_TLAState"]
+            }
             guard !record.hasTLATupleAttribute,
                   !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType"),
                   let source = declaration.memberBlock.members.compactMap({ $0.decl.as(StructDeclSyntax.self) })
@@ -129,6 +166,12 @@ extension ModelExpansion {
     }
 
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        if let action = declaration.as(EnumDeclSyntax.self), node.attributeName.trimmedDescription == "_TLAActionPayloads" {
+            let cases = SourceDeclarationTypes.actionLabelCases(in: action)
+            guard !cases.isEmpty else { return [] }
+            let names = cases.map(\.text).joined(separator: ", ")
+            return [DeclSyntax("public enum Label: String, CaseIterable, Sendable { case \(raw: names) }")]
+        }
         if let binding = TLASpecVerifier.storedInstanceBinding(in: declaration) {
             context.diagnose(Diagnostic(node: Syntax(binding.pattern),
                 message: ModelDiagnostic("model-instance-stored-state", message: TLASpecVerifier.storedInstanceMessage)))

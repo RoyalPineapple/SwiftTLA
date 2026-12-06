@@ -16,40 +16,42 @@ public struct PeripheralModel {
         public static var defaultValue: Self { .disconnected }
         public static let finiteValues = allCases
     }
-    private enum Step: String, CaseIterable {
+    public struct State {
+        public var phase: Phase = Phase.disconnected
+    }
+
+    public enum Action: String, CaseIterable, Sendable {
         case connect, connected, beginDiscovery, finishDiscovery, discoveryFailed, cancelConnection, disconnect
     }
 
     public static var spec: TLASpec {
-        #spec(effects: PeripheralEffectsRequests.self) { scope, effects in
-            let phase = scope.sharedVar(initial: Phase.disconnected)
-
-            Do(Step.connect, when: phase == .disconnected) {
-                phase.set(Phase.connecting)
+        #spec(State.self, actions: Action.self, effects: PeripheralEffects.self) { state, effects in
+            Do(Action.connect, when: state.phase == .disconnected) {
+                state.phase.set(Phase.connecting)
                 effects.openConnection()
             }
-            Do(Step.connected, when: phase == .connecting) {
-                phase.set(Phase.connected)
+            Do(Action.connected, when: state.phase == .connecting) {
+                state.phase.set(Phase.connected)
             }
-            Do(Step.beginDiscovery, when: phase == .connected) {
-                phase.set(Phase.discovering)
+            Do(Action.beginDiscovery, when: state.phase == .connected) {
+                state.phase.set(Phase.discovering)
                 effects.discoverServices()
             }
-            Do(Step.finishDiscovery, when: phase == .discovering) {
-                phase.set(Phase.ready)
+            Do(Action.finishDiscovery, when: state.phase == .discovering) {
+                state.phase.set(Phase.ready)
             }
-            Do(Step.discoveryFailed, when: phase == .discovering) {
-                phase.set(Phase.connected)
+            Do(Action.discoveryFailed, when: state.phase == .discovering) {
+                state.phase.set(Phase.connected)
             }
-            Do(Step.cancelConnection, when: phase != .disconnected && phase != .disconnecting) {
-                phase.set(Phase.disconnecting)
+            Do(Action.cancelConnection, when: state.phase != .disconnected && state.phase != .disconnecting) {
+                state.phase.set(Phase.disconnecting)
                 effects.closeConnection()
             }
-            Do(Step.disconnect, when: phase != .disconnected) {
-                phase.set(Phase.disconnected)
+            Do(Action.disconnect, when: state.phase != .disconnected) {
+                state.phase.set(Phase.disconnected)
             }
 
-            Reachable("canBrowseServices") { phase == .ready }
+            Reachable("canBrowseServices") { state.phase == .ready }
         }
     }
 }

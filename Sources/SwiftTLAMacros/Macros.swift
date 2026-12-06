@@ -38,6 +38,50 @@ public macro spec(_ name: StaticString, @SpecBuilder _ body: () -> [SpecComponen
 @freestanding(expression)
 public macro spec(_ name: StaticString, @SpecBuilder scoped body: (SpecificationScope) -> [SpecComponent]) -> TLASpec = #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro")
 
+@attached(memberAttribute)
+@attached(member, names: named(Label))
+public macro _TLAActionPayloads(_ names: String...) = #externalMacro(module: "SwiftTLAPlugin", type: "ModelMacro")
+
+@attached(member, names: arbitrary)
+@attached(extension, conformances: _AuthoredModelState)
+public macro _TLAState(_ effects: Any.Type = Never.self) = #externalMacro(module: "SwiftTLAPlugin", type: "AuthoredStateMacro")
+
+@freestanding(expression)
+public macro spec<S: _AuthoredModelState>(_ state: S.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void
+
+@freestanding(expression)
+public macro spec<S: _AuthoredModelState>(_ state: S.Type, named name: StaticString? = nil, initially: S.InitialDomains, @SpecBuilder _ body: (S.Fields) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro")
+
+@freestanding(expression)
+public macro spec<S: _AuthoredModelState, A: Hashable & Sendable>(_ state: S.Type, actions: A.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void
+
+@freestanding(expression)
+public macro spec<S: _AuthoredModelState, A: Hashable & Sendable>(_ state: S.Type, actions: A.Type, named name: StaticString? = nil, initially: S.InitialDomains, @SpecBuilder _ body: (S.Fields) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro")
+
+@freestanding(expression)
+public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, E>(_ state: S.Type, actions: A.Type, effects: E.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, SpecificationScope, S.Effects) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void, S.Effects: TransitionEffects, S.Effects.Declaration == E
+
+@freestanding(expression)
+public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, E>(_ state: S.Type, actions: A.Type, effects: E.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void, S.Effects: TransitionEffects, S.Effects.Declaration == E
+
+@freestanding(expression)
+public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, E>(_ state: S.Type, actions: A.Type, effects: E.Type, named name: StaticString? = nil, initially: S.InitialDomains, @SpecBuilder _ body: (S.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.Effects: TransitionEffects, S.Effects.Declaration == E
+
+@freestanding(expression)
+public macro spec<S: _AuthoredModelState, E>(_ state: S.Type, effects: E.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void, S.Effects: TransitionEffects, S.Effects.Declaration == E
+
+@freestanding(expression)
+public macro spec<S: _AuthoredModelState, E>(_ state: S.Type, effects: E.Type, named name: StaticString? = nil, initially: S.InitialDomains, @SpecBuilder _ body: (S.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.Effects: TransitionEffects, S.Effects.Declaration == E
+
 /// Represents the stored properties of a Swift struct as a TLA+ tuple, in declaration order.
 @attached(member, names: named(expression))
 @attached(extension, conformances: _GeneratedTupleValue, names: named(defaultValue), named(formalValueShape), named(tlaValue), named(init), named(_formalTupleIndex), named(sourceIssue))

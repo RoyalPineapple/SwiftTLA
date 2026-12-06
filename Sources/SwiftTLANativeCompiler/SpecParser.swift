@@ -275,8 +275,10 @@ package final class ParserSession {
            member.declName.baseName.sourceIdentifierName == "expression", let base = member.base {
             expression = base
         }
-        guard let name = Self.sourceTypePath(expression)?.last,
-              sourceTypes.structs[name] != nil || sourceTypes.aliases[name] != nil,
+        guard let path = Self.sourceTypePath(expression), let name = path.last,
+              sourceTypes.structs[name] != nil || sourceTypes.aliases[name] != nil ||
+              sourceTypes.structs[path.joined(separator: ".")] != nil ||
+              (path.first == sourceModelTypeName && sourceTypes.structs[path.dropFirst().joined(separator: ".")] != nil),
               let type = try? sourceTypeResolver.resolve(expression.trimmedDescription),
               type.recordFields != nil || type.tupleDeclaration != nil else { return nil }
         return type
@@ -322,6 +324,18 @@ package final class ParserSession {
     }
 
     /// Source bindings visible to the source expression currently being parsed.
+    var authoredStateReceiver: String?
+    var authoredStateFields: [(name: String, type: CompiledValueType, declaration: VariableDeclSyntax)] = []
+
+    func authoredField(_ expression: ExprSyntax, scope: TypedFacadeScope) -> (String, CompiledValueType)? {
+        guard let member = expression.as(MemberAccessExprSyntax.self),
+              let receiver = member.base?.as(DeclReferenceExprSyntax.self),
+              receiver.baseName.text == authoredStateReceiver, scope.isCheckingScope(receiver),
+              let field = authoredStateFields.first(where: { $0.name == member.declName.baseName.text })
+        else { return nil }
+        return (field.name, field.type)
+    }
+
     var sourceScope = TypedFacadeScope.empty
     var allowsUnboundValueNames = true
     struct SpecBindings {
@@ -444,6 +458,7 @@ package final class ParserSession {
     }
 
     func decodeStateExpr(_ expression: ExprSyntax) -> StateExpr? {
+        if let field = authoredField(expression, scope: sourceScope) { return .variable(field.0) }
         if let domain = builtinDomain(expression, scope: sourceScope) { return domain.value }
         if let enabled = decodeStepEnabledness(expression, scope: sourceScope) { return enabled }
         if let integer = SourceIntegerLiteral.value(expression) { return .value(.int(integer)) }
@@ -669,9 +684,13 @@ package final class ParserSession {
     }
 
     func registeredStringEnumCase(_ expression: ExprSyntax?) -> String? {
-        guard let access = expression?.as(MemberAccessExprSyntax.self),
-              let type = access.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
-              case .string(let label) = enumDefinition(named: type)?.value(named: access.declName.baseName.sourceIdentifierName)
+        guard let access = expression?.as(MemberAccessExprSyntax.self), let base = access.base,
+              let path = Self.sourceTypePath(base) else { return nil }
+        let name = access.declName.baseName.sourceIdentifierName
+        if let action = sourceTypes.actionNamespace, path == [action, "Label"], sourceTypes.actionLabels.contains(name) {
+            return name
+        }
+        guard case .string(let label) = enumDefinition(named: path.joined(separator: "."))?.value(named: name)
         else { return nil }
         return label
     }
@@ -1533,8 +1552,8 @@ package final class ParserSession {
             let receiver = unparenthesized(baseSyntax)
             if receiver.is(SequenceExprSyntax.self) || receiver.is(InfixOperatorExprSyntax.self),
                case .integerRange(.value(.int(let lower)), .value(.int(let upper))) = base,
-               lower <= upper, let reference = unparenthesized(memberSyntax).as(DeclReferenceExprSyntax.self),
-               scope.shape(for: reference) == .int, case .variable = member,
+               lower <= upper, case .variable = member,
+               typedFacadeValueType(unparenthesized(memberSyntax), scope: scope) == .int,
                call.arguments.count == 1, call.arguments.first?.label == nil,
                call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty {
                 return (lower...upper).boundsCheck(for: member)
@@ -1676,6 +1695,7 @@ package final class ParserSession {
         expectedType: CompiledValueType? = nil,
         requiresFormalResult: Bool = false
     ) -> StateExpr? {
+        if let field = authoredField(expression, scope: scope) { return .variable(field.0) }
         let expectedType = expectedType ?? expectedEnumType.flatMap { try? sourceTypeResolver.resolve($0) }
         let expectedEnumType = expectedType?.enumerationType ?? expectedEnumType
         if let observation = effectObservation(expression, scope: scope) { return observation }
@@ -2050,7 +2070,8 @@ package final class ParserSession {
         guard let member = expression.as(MemberAccessExprSyntax.self) else { return nil }
         if member.base != nil {
             guard let type = terminalTypeName(in: member.base),
-                  let value = enumDefinition(named: type)?.value(named: member.declName.baseName.sourceIdentifierName)
+                  let declaration = member.base.flatMap({ enumDefinition(named: $0.trimmedDescription) }) ?? enumDefinition(named: type),
+                  let value = declaration.value(named: member.declName.baseName.sourceIdentifierName)
             else { return nil }
             return .value(value)
         }
@@ -2139,6 +2160,7 @@ package final class ParserSession {
         _ expression: ExprSyntax,
         scope: TypedFacadeScope
     ) -> CompiledValueType? {
+        if let field = authoredField(expression, scope: scope) { return field.1 }
         if effectObservation(expression, scope: scope) != nil { return .bool }
         if let domain = builtinDomain(expression, scope: scope) { return domain.type }
         if let checking = decodeCheckingExpression(expression, scope: scope) {

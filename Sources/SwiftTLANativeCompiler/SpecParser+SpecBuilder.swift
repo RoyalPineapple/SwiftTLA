@@ -14,6 +14,40 @@ package func requestedTLAName(_ call: FunctionCallExprSyntax, declaration: Strin
 }
 
 extension ParserSession {
+    func bindAuthoredState(_ header: SpecTypeHeader, state: StructDeclSyntax, closure: ClosureExprSyntax) throws {
+        let fields = try AuthoredStateField.read(state)
+        let parameters = ModelSpecificationSyntax.parameterNames(in: closure)
+        guard (parameters.count == (header.effects == nil ? 1 : 2) || (header.effects != nil && parameters.count == 3)), let receiver = parameters.first else {
+            throw SourceParseDiagnostic(message: "Name the state argument and, when declared, the effects argument.", source: closure)
+        }
+        var ranges: [String: ExprSyntax] = [:]
+        if let domains = header.domains {
+            guard let call = domains.as(FunctionCallExprSyntax.self),
+                  let constructor = call.calledExpression.as(MemberAccessExprSyntax.self),
+                  constructor.base == nil, constructor.declName.baseName.text == "init" else {
+                throw SourceParseDiagnostic(message: "Supply initial domains with .init(field: range).", source: domains)
+            }
+            for arg in call.arguments {
+                guard let name = arg.label?.text, ranges.updateValue(arg.expression, forKey: name) == nil else {
+                    throw SourceParseDiagnostic(message: "Supply each initial domain once.", source: arg)
+                }
+            }
+        }
+        guard Set(ranges.keys) == Set(fields.filter { $0.initial == nil }.map(\.name)) else {
+            throw SourceParseDiagnostic(message: "Supply exactly one initial domain for each field without an initializer.", source: state)
+        }
+        authoredStateReceiver = receiver
+        authoredStateFields = try fields.map { field in
+            let argument = field.initial.map { "initial: " + $0.trimmedDescription }
+                ?? "initiallyIn: " + ranges[field.name]!.trimmedDescription
+            let item = Parser.parse(source: "let \(field.name): SharedVariable<\(field.type)> = \(receiver).sharedVar(\(argument))")
+            guard let decl = item.statements.first?.item.as(VariableDeclSyntax.self), !decl.hasError else {
+                throw SourceParseDiagnostic(message: "Invalid state field declaration.", source: state)
+            }
+            return (field.name, try sourceTypeResolver.resolve(field.type), decl)
+        }
+    }
+
     // MARK: - Unified spec builder parser
 
     func parseSpecClosure(named name: String, _ closure: ClosureExprSyntax) -> TLASpec {
@@ -31,8 +65,15 @@ extension ParserSession {
         specBindings = .init()
         defer { specBindings = outerBindings }
         sourceScope = .empty
-        let declarationScope = closureParameterNames(in: closure).first
+        let receivers = closureParameterNames(in: closure)
+        let declarationScope = authoredStateReceiver != nil && receivers.count == 3 ? receivers[1] : receivers.first
+        if let authoredStateReceiver, authoredStateReceiver != declarationScope {
+            sourceScope = sourceScope.extendingCheckingScope(authoredStateReceiver)
+        }
         if let declarationScope { sourceScope = sourceScope.extendingCheckingScope(declarationScope) }
+        for field in authoredStateFields {
+            parseLocalDeclaration(field.declaration, into: &components, declarationScope: authoredStateReceiver)
+        }
         var directCopyLexicalSource: DirectCopyLexicalSource?
         var declarationFailed = false
         for (statement, binding) in specBuilderItems(in: closure) {

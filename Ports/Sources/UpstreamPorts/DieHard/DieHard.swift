@@ -6,7 +6,12 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct DieHardModel: Sendable {
-    package enum Step: String, CaseIterable {
+    package struct State {
+        package var big = 0
+        package var small = 0
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
         case fillSmallJug = "FillSmallJug"
         case fillBigJug = "FillBigJug"
         case emptySmallJug = "EmptySmallJug"
@@ -16,37 +21,35 @@ package struct DieHardModel: Sendable {
     }
 
     package static var spec: TLASpec {
-        #spec("DieHard") { scope in
+        #spec(State.self, actions: Action.self, named: "DieHard") { state in
             Extends(.naturals)
-            let big = scope.sharedVar(initial: 0)
-            let small = scope.sharedVar(initial: 0)
-            Do(Step.fillSmallJug) { small.set(3) }
-            Do(Step.fillBigJug) { big.set(5) }
-            Do(Step.emptySmallJug) { small.set(0) }
-            Do(Step.emptyBigJug) { big.set(0) }
-            Do(Step.smallToBig) {
-                If(big + small <= 5) {
-                    big += small
-                    small.set(0)
+            Do(Action.fillSmallJug) { state.small.set(3) }
+            Do(Action.fillBigJug) { state.big.set(5) }
+            Do(Action.emptySmallJug) { state.small.set(0) }
+            Do(Action.emptyBigJug) { state.big.set(0) }
+            Do(Action.smallToBig) {
+                If(state.big + state.small <= 5) {
+                    state.big += state.small
+                    state.small.set(0)
                 } else: {
-                    small.set(small - (5 - big))
-                    big.set(5)
+                    state.small.set(state.small - (5 - state.big))
+                    state.big.set(5)
                 }
             }
-            Do(Step.bigToSmall) {
-                If(big + small <= 3) {
-                    small.set(big + small)
-                    big.set(0)
+            Do(Action.bigToSmall) {
+                If(state.big + state.small <= 3) {
+                    state.small.set(state.big + state.small)
+                    state.big.set(0)
                 } else: {
-                    big.set(big - (3 - small))
-                    small.set(3)
+                    state.big.set(state.big - (3 - state.small))
+                    state.small.set(3)
                 }
             }
             Invariant("TypeOK") {
-                (0...5).contains(big)
-                (0...3).contains(small)
+                (0...5).contains(state.big)
+                (0...3).contains(state.small)
             }
-            let notSolved = Invariant("NotSolved") { big != 4 }
+            let notSolved = Invariant("NotSolved") { state.big != 4 }
             Validation("Upstream") {}.expect(notSolved, .violated)
         }
     }

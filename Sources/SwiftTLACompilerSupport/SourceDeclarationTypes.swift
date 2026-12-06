@@ -3,9 +3,23 @@ import SwiftSyntax
 import SwiftTLA
 
 package enum SourceDeclarationTypes {
+    /// Swift has no raw-value enum cases with associated values. Use their base names for control labels.
+    package static func actionLabelCases(in action: EnumDeclSyntax) -> [TokenSyntax] {
+        let members = action.memberBlock.members
+        guard !members.contains(where: {
+            $0.decl.as(StructDeclSyntax.self)?.name.text == "Label"
+                || $0.decl.as(EnumDeclSyntax.self)?.name.text == "Label"
+                || $0.decl.as(TypeAliasDeclSyntax.self)?.name.text == "Label"
+        }) else { return [] }
+        let cases = members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }.flatMap(\.elements)
+        guard cases.contains(where: { $0.parameterClause != nil }) else { return [] }
+        var seen = Set<String>()
+        return cases.map(\.name).filter { seen.insert($0.sourceIdentifierName).inserted }
+    }
+
     package static func metadata(
         in members: MemberBlockItemListSyntax,
-        enums: [SourceEnum]? = nil
+        enums: [SourceEnum]? = nil, actionNamespace: String? = nil
     ) throws -> SourceTypeMetadata {
         let enums = try enums ?? collectEnumVariables(from: members)
         var typeNames = Set<String>()
@@ -23,9 +37,22 @@ package enum SourceDeclarationTypes {
             guard let alias = member.decl.as(TypeAliasDeclSyntax.self) else { return nil }
             return (alias.name.sourceIdentifierName, alias.initializer.value)
         })
-        let structs = members.compactMap { $0.decl.as(StructDeclSyntax.self) }
-        return SourceTypeMetadata(aliases: aliases,
-            structs: Dictionary(uniqueKeysWithValues: structs.map { ($0.name.text, $0) }), enums: enums)
+        var structs = Dictionary(uniqueKeysWithValues: members.compactMap { member in
+            member.decl.as(StructDeclSyntax.self).map { ($0.name.text, $0) }
+        })
+        var actionLabels = Set<String>()
+        var allEnums = enums
+        if let actionNamespace, let action = members.compactMap({ $0.decl.as(EnumDeclSyntax.self) })
+            .first(where: { $0.name.text == actionNamespace }) {
+            for member in action.memberBlock.members {
+                if let record = member.decl.as(StructDeclSyntax.self) {
+                    structs[actionNamespace + "." + record.name.text] = record
+                }
+            }
+            actionLabels = Set(actionLabelCases(in: action).map(\.sourceIdentifierName))
+            allEnums += try collectEnumVariables(from: action.memberBlock.members, prefix: actionNamespace + ".")
+        }
+        return SourceTypeMetadata(aliases: aliases, structs: structs, enums: allEnums, actionNamespace: actionNamespace, actionLabels: actionLabels)
     }
 
     /// Qualified spellings must name the module that owns the recognized type.
@@ -54,7 +81,7 @@ package enum SourceDeclarationTypes {
             && !inheritedNames.contains("FiniteTLAValueDomain")
     }
 
-    package static func collectEnumVariables(from members: MemberBlockItemListSyntax) throws -> [SourceEnum] {
+    package static func collectEnumVariables(from members: MemberBlockItemListSyntax, prefix: String = "") throws -> [SourceEnum] {
         var enums: [SourceEnum] = []
         for member in members {
             guard let enumDecl = member.decl.as(EnumDeclSyntax.self) else { continue }
@@ -146,7 +173,7 @@ package enum SourceDeclarationTypes {
                     "the formal string \"none\" is reserved for nil")
             }
             enums.append(SourceEnum(
-                typeName: enumDecl.name.text,
+                typeName: prefix + enumDecl.name.text,
                 cases: cases,
                 finiteValues: try finiteValues(in: enumDecl, cases: cases),
                 isFiniteDomain: inheritedNames.contains("FiniteTLAValueDomain") || inferredFiniteDomain || supportsOptional,

@@ -2,6 +2,7 @@ import Observation
 
 /// The builder namespace for one protocol or enum declared with @TLAEffects.
 public protocol TransitionEffects: Sendable {
+    associatedtype Declaration = Self
     init()
     associatedtype Receiver: Sendable
     static func describe(_ row: TransitionEffectObservation) throws -> String

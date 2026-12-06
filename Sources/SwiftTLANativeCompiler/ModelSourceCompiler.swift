@@ -61,10 +61,19 @@ package enum TLASpecVerifier {
             throw ModelMacroError.missingSpecification(typeName: typeName)
         }
 
-        let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList)
+        let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList, actionNamespace: source.header?.actions)
         let enumInfos = sourceMetadata.enums
         let parser = ParserSession(sourceTypes: sourceMetadata, importedModules: modules)
         parser.sourceModelTypeName = typeName
+        if let header = source.header {
+            guard let state = sourceMetadata.structs[header.state] else {
+                throw SourceParseDiagnostic(message: "#spec state must name a nested Swift struct.", source: source.closure)
+            }
+            if let action = header.actions, !memberList.contains(where: { $0.decl.as(EnumDeclSyntax.self)?.name.text == action }) {
+                throw SourceParseDiagnostic(message: "#spec actions must name a nested Swift enum.", source: source.closure)
+            }
+            try parser.bindAuthoredState(header, state: state, closure: source.closure)
+        }
         var branchLocations: [Int: String] = [:]
         if let armLocation {
             parser.locateArm = { arm in
@@ -83,7 +92,7 @@ package enum TLASpecVerifier {
         do {
             let (compilation, evidence) = try compile(parsed)
             try OrderedIntSourceSyntaxCheck.verify(source.closure, parsed: parsed, enums: enumInfos,
-                sourceTypes: sourceMetadata)
+                sourceTypes: sourceMetadata, authoredState: source.header.flatMap { sourceMetadata.structs[$0.state] })
             if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
                 throw ModelMacroError.emptyState
             }
@@ -96,7 +105,7 @@ package enum TLASpecVerifier {
                 authoredActionNames: parser.authoredActionNames,
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
                 branchLocations: branchLocations,
-                effectsType: source.effects, directCopySource: directCopySource,
+                effectsType: source.effects, authoredHeader: source.header, directCopySource: directCopySource,
                 directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
                 stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources
             )
@@ -116,7 +125,7 @@ package enum TLASpecVerifier {
 
     // MARK: - Helpers
 
-    package static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws -> (name: String, closure: ClosureExprSyntax, effects: String?)? {
+    package static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws -> ModelSpecificationSyntax.Specification? {
         do {
             return try ModelSpecificationSyntax.find(in: members, defaultName: defaultName)
         } catch {

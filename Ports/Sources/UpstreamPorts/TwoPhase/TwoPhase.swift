@@ -7,30 +7,33 @@ import SwiftTLAMacros
 // Upstream: specifications/TwoPhase/MCTwoPhase.tla
 @TLAModel
 package struct TwoPhaseModel: Sendable {
-    package enum Step: String, CaseIterable {
+    package struct State {
+        package var p = 0
+        package var c = 0
+        package var x = 0
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
         case produce = "ProducerStep"
         case consume = "ConsumerStep"
     }
 
     package static var spec: TLASpec {
-        #spec("TwoPhase") { scope in
-            let p = scope.sharedVar(initial: 0)
-            let c = scope.sharedVar(initial: 0)
-            let x = scope.sharedVar(initial: 0)
+        #spec(State.self, actions: Action.self, named: "TwoPhase") { state in
 
-            Do(Step.produce, when: p == c) {
-                p.set((p + 1) % 2)
-                x.set(x)
+            Do(Action.produce, when: state.p == state.c) {
+                state.p.set((state.p + 1) % 2)
+                state.x.set(state.x)
             }
-            Do(Step.consume, when: p != c) {
-                c.set((c + 1) % 2)
-                x.set(x)
+            Do(Action.consume, when: state.p != state.c) {
+                state.c.set((state.c + 1) % 2)
+                state.x.set(state.x)
             }
 
             Invariant("Inv") {
                 let phases = SetExpr<Int>.literal(0, 1)
-                phases.contains(p)
-                phases.contains(c)
+                phases.contains(state.p)
+                phases.contains(state.c)
             }
             Validation("MCTwoPhase") {}
         }
