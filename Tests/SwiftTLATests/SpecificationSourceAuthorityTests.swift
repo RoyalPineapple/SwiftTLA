@@ -376,11 +376,11 @@ struct SpecificationSourceAuthorityTests {
         try expectRejection("static var spec: TLASpec { TLASpec(\"Authority\") {} }")
     }
 
-    @Test("Specification identity requires one static getter declaration")
+    @Test("Specification identity requires one immutable static definition")
     func alternateStorageIsRejected() throws {
         for members in [
             "var spec: TLASpec { #spec(\"Authority\") {} }",
-            "static let spec = #spec(\"Authority\") {}",
+            "static var spec = #spec(\"Authority\") {}",
             "static var spec: TLASpec { #spec(\"Authority\") {} }; static var spec: TLASpec { #spec(\"Other\") {} }"
         ] {
             try expectRejection(members)

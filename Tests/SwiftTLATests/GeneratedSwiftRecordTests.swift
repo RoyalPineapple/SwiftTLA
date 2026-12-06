@@ -57,7 +57,7 @@ struct GeneratedSwiftRecordTests {
         for property: GeneratedSwiftRecord.Property in [.RecordCardinality, .RecordForAll, .RecordExists, .RecordMapping, .RecordSelection,
             .RecordFilterDomain, .RecordMapDomain, .RecordUnionDomain, .RecordIntersectionDomain,
             .RecordDifferenceDomain, .RecordFlattenedDomain, .RecordConditionalDomain, .OrderedCaseSelection, .RecordSymbolicDomain] {
-            #expect(try machine.violatedInvariants(checking: [property], atLevel: 1).isEmpty)
+            #expect(try machine.violatedInvariants(checking: [property], atLevel: 1).isEmpty, "Unexpected violation of \(property)")
         }
         let caseName = try #require(GeneratedSwiftRecord.formalPropertyNames[.OrderedCaseSelection])
         let caseDefinition = try #require(try compiledFixture(GeneratedSwiftRecord.self, in: "GeneratedSwiftRecordFixtures.swift").render().tlaBundle.tla

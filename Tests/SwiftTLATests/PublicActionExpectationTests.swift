@@ -182,7 +182,7 @@ struct PublicActionExpectationTests {
         let url = packageRoot().appendingPathComponent("Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
         var clock = try String(contentsOf: url, encoding: .utf8)
         for (before, after) in [("hour: 0...23, minute: 0...59, second: 0...59", "hour: 23...23, minute: 59...59, second: 59...59"),
-                                ("expectations: [midnightRollover]", "checkDeadlock: false, expectations: [midnightRollover]")] {
+                                ("expectations: [midnightRollover]", "deadlock: nil, expectations: [midnightRollover]")] {
             try #require(clock.components(separatedBy: before).count == 2)
             clock = clock.replacingOccurrences(of: before, with: after)
         }

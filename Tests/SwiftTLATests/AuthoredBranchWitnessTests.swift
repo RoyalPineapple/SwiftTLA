@@ -46,7 +46,7 @@ struct AuthoredBranchWitnessTests {
                     precondition(source.file == #filePath && source.line == source.endLine)
                     let line = lines[source.line - 1]
                     let bytes = Array(line.utf8)
-                    precondition(String(decoding: bytes[(source.column - 1)..<(source.endColumn - 1)], as: UTF8.self) == "Guard(value < 2)")
+                    precondition(String(decoding: bytes[(source.column - 1)..<(source.endColumn - 1)], as: UTF8.self) == "When(value < 2)")
                     precondition(line.hasSuffix(index == 0 ? "// first" : "// second"))
                 }
                 for initial in 0...2 {
@@ -72,13 +72,14 @@ struct AuthoredBranchWitnessTests {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let clock = try String(contentsOf: root.appendingPathComponent(
             "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift"), encoding: .utf8)
-        let reset = "hour.set(0)"
+        let reset = "state.hour.set(0)"
         try #require(clock.components(separatedBy: reset).count == 2)
-        let broken = clock.replacingOccurrences(of: reset, with: "hour += 1")
-            .replacingOccurrences(of: "struct ClockModel", with: "struct BrokenClock")
-        let midnight = "Guard(second == 59, minute == 59, hour == 23)"
+        let broken = clock.replacingOccurrences(of: reset, with: "state.hour += 1")
+            .replacingOccurrences(of: "ClockModel", with: "BrokenClock")
+            .replacingOccurrences(of: "ClockChecks", with: "BrokenClockChecks")
+        let midnight = "When(state.second == 59, state.minute == 59, state.hour == 23)"
         try #require(broken.components(separatedBy: midnight).count == 2)
-        let moved = broken.replacingOccurrences(of: "struct BrokenClock", with: "struct MovedClock")
+        let moved = broken.replacingOccurrences(of: "BrokenClock", with: "MovedClock")
             .replacingOccurrences(of: midnight, with: "\n\n                        " + midnight)
         let client = try runExternalGeneratedConsumer([broken, moved, clock, #"""
         import SwiftTLANativeCompiler
@@ -90,7 +91,7 @@ struct AuthoredBranchWitnessTests {
                     let report = try machine.checkReport(properties: [property], checkDeadlock: false, maximumStates: 10)
                     guard case .counterexample(let witness) = report.outcome, witness.trace.count == 2,
                           let location = witness.branch(at: 1) else { fatalError(report.description) }
-                    precondition(source[location.line - 1].trimmingCharacters(in: .whitespaces).hasPrefix("Guard(second == 59, minute == 59, hour == 23)"))
+                    precondition(source[location.line - 1].trimmingCharacters(in: .whitespaces).hasPrefix("When(state.second == 59, state.minute == 59, state.hour == 23)"))
                     precondition(location.file == #filePath && report.description.contains(location.description))
                     let replayed = try machine.replay(witness)
                     precondition(replayed.snapshot == witness.trace[1].state)
@@ -98,8 +99,8 @@ struct AuthoredBranchWitnessTests {
                     print(report)
                     return location.line
                 }
-                let broken = try BrokenClock.makeMachine(.init(hour: 23, minute: 59, second: 59))
-                let moved = try MovedClock.makeMachine(.init(hour: 23, minute: 59, second: 59))
+                let broken = try BrokenClock.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
+                let moved = try MovedClock.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
                 let brokenBundle = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "BrokenClock").render().tlaBundle
                 let movedBundle = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "MovedClock").render().tlaBundle
                 precondition(brokenBundle.tla == movedBundle.tla && brokenBundle.cfg == movedBundle.cfg)

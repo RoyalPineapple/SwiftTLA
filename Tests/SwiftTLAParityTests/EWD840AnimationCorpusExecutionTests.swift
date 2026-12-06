@@ -82,25 +82,25 @@ struct EWD840AnimationCorpusExecutionTests {
             $0.state.active[0] == true && $0.state.active[1] == false
         })
         #expect(machine.state.tpos == 1)
-        #expect(machine.state.history.tlaValue == .tuple([.int(0), .int(0), .string("init")]))
+        #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(0), "action": .string("init")]))
 
         try machine.send(.animSendMsg(i: 0))
         #expect(machine.state.active[1] == true)
         #expect(machine.state.color[0] == .black)
-        #expect(machine.state.history.tlaValue == .tuple([.int(0), .int(1), .string("SendMsg")]))
+        #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("SendMsg")]))
 
         try machine.send(.animDeactivate(i: 1))
         #expect(machine.state.active[1] == false)
-        #expect(machine.state.history.tlaValue == .tuple([.int(0), .int(1), .string("Deactivate")]))
+        #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("Deactivate")]))
 
         try machine.send(.animPassToken(i: 1))
         #expect(machine.state.tpos == 0)
         #expect(machine.state.history.action == .passToken)
-        #expect(machine.state.history.tlaValue == .tuple([.int(0), .int(1), .string("PassToken")]))
+        #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("PassToken")]))
 
         try machine.send(.animInitiateProbe)
         #expect(machine.state.tpos == 1)
-        #expect(machine.state.history.tlaValue == .tuple([.int(0), .int(1), .string("InitiateProbe")]))
+        #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("InitiateProbe")]))
 
         let rendered = try compiledFixture(EWD840AnimationModel.self, in: "../../Ports/Sources/UpstreamPorts/ewd840/EWD840Animation.swift").render(configuration: configuration)
         #expect(rendered.tlaBundle.root.tla.contains("EXTENDS Integers, Naturals, TLC"))

@@ -456,7 +456,7 @@ public enum _NativeMachineOperations: Sendable {
     public static func functionSet<Key: Hashable & Sendable, Value: Hashable & Sendable>(
         _ domain: Set<Key>, _ range: Set<Value>
     ) throws -> Set<[Key: Value]> {
-        try functionSet(domain, range, forming: Set<[Key: Value]>.self)
+        try enumerateFunctions(domain, range, forming: Set<[Key: Value]>.self)
     }
 
     public static func functionSet<Domain: Collection & Sendable, Range: Collection & Sendable, Result: SetAlgebra & Sendable>(
@@ -464,12 +464,28 @@ public enum _NativeMachineOperations: Sendable {
     ) throws -> Result where Domain.Element: Sendable, Range.Element: Sendable,
         Result.Element: _NativeFiniteFunction & Sendable,
         Result.Element.Key == Domain.Element, Result.Element.Value == Range.Element {
-        try enumerateFunctions(Result.Element.KeySet(domain), Result.Element.ValueSet(range), forming: forming)
+        let (keys, values) = functionInputs(domain, range, forming: forming)
+        return try enumerateFunctions(keys, values, forming: forming)
     }
 
-    private static func enumerateFunctions<Result: SetAlgebra>(
-        _ domain: Result.Element.KeySet, _ range: Result.Element.ValueSet, forming: Result.Type
-    ) throws -> Result where Result.Element: _NativeFiniteFunction {
+    private static func functionInputs<Domain: Collection, Range: Collection, Result: SetAlgebra>(
+        _ domain: Domain, _ range: Range, forming: Result.Type
+    ) -> (Result.Element.KeySet, [Range.Element]) where Result.Element: _NativeFiniteFunction,
+        Result.Element.Key == Domain.Element, Result.Element.Value == Range.Element {
+        let keys = Result.Element.KeySet(domain)
+        guard let key = keys.first else { return (keys, []) }
+        // One-key functions compare range values using the modeled result identity.
+        var seen = Result()
+        return (keys, range.filter { value in
+            var function = Result.Element()
+            function.updateValue(value, forKey: key)
+            return seen.insert(function).inserted
+        })
+    }
+
+    private static func enumerateFunctions<Range: Collection, Result: SetAlgebra>(
+        _ domain: Result.Element.KeySet, _ range: Range, forming: Result.Type
+    ) throws -> Result where Result.Element: _NativeFiniteFunction, Range.Element == Result.Element.Value {
         try validateFunctionSetCardinality(domainCount: domain.count, rangeCount: range.count)
         var functions: [Result.Element] = [.init()]
         for key in domain {
@@ -511,9 +527,7 @@ public enum _NativeMachineOperations: Sendable {
         Result.Element.Key == Domain.Element, Result.Element.Value == Range.Element {
         try validateRandomSubsetCount(count)
         guard count > 0 else { return Result() }
-        // Count distinct inputs using the same modeled equality as the functions we construct.
-        let keys = Result.Element.KeySet(domain)
-        let values = Result.Element.ValueSet(range)
+        let (keys, values) = functionInputs(domain, range, forming: forming)
         let maximum = 1_000_000
         var cardinality = 1
         for _ in keys {
@@ -557,9 +571,7 @@ public enum _NativeMachineOperations: Sendable {
         Result.Element.Key == Domain.Element, Result.Element.Value == Range.Element {
         try validateRandomSubsetCount(count)
         guard count > 0 else { return Result() }
-        // Count distinct inputs using the same modeled equality as the functions we construct.
-        let keys = Result.Element.KeySet(domain)
-        let values = Result.Element.ValueSet(range)
+        let (keys, values) = functionInputs(domain, range, forming: forming)
         guard !keys.isEmpty else { return Result([Result.Element()]) }
         guard !values.isEmpty else { return Result() }
 
@@ -581,12 +593,11 @@ public enum _NativeMachineOperations: Sendable {
             return try enumerateFunctions(keys, values, forming: forming)
         }
 
-        let choices = Array(values)
         var chosen = Result()
         while chosen.count < count {
             try Task<Never, Never>.checkCancellation()
             var function = Result.Element()
-            for key in keys { function.updateValue(choices.randomElement()!, forKey: key) }
+            for key in keys { function.updateValue(values.randomElement()!, forKey: key) }
             chosen.insert(function)
         }
         return chosen

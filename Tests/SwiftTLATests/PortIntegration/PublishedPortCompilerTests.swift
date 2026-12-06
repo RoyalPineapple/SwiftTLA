@@ -15,7 +15,8 @@ struct PublishedPortCompilerTests {
     func readerWriterChoice() throws {
         let source = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift")
         let compiled = try CompiledModel(contentsOf: source, declarationNamed: "ReadersWritersModel")
-        let members = try compiled.nativeMembers()
+        let machine = try #require(try compiled.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
+        let members = machine.memberBlock.members.map(\.decl)
         let method = try #require(members.compactMap { $0.as(FunctionDeclSyntax.self) }.first {
             $0.body?.description.contains("// releaseAnyActiveActor\n") == true
         })
@@ -37,7 +38,8 @@ struct PublishedPortCompilerTests {
         let source = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/\(path)")
         let compiled = try CompiledModel(contentsOf: source, declarationNamed: declaration,
             modules: UpstreamFormalModules.providers)
-        let members = try compiled.nativeMembers()
+        let machine = try #require(try compiled.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
+        let members = machine.memberBlock.members.map(\.decl)
         #expect(members.contains { $0.as(EnumDeclSyntax.self)?.name.text == "Action" })
     }
 
@@ -86,7 +88,7 @@ struct PublishedPortCompilerTests {
         let compiled = try CompiledModel(source: String(contentsOf: source, encoding: .utf8), declarationNamed: "DijkstraMutexModel")
         let scenarios = try [DijkstraMutexChecks.fourProcessSafety, DijkstraMutexChecks.threeProcessLiveness]
         try #require(Set(scenarios.map(\.name)) == ["Safety4Processors", "Liveness3Processors"])
-        // Original machine-owned root TLA and CFG bytes, captured before export moved into the compiler.
+        // Both configurations exercise the same machine with different populations and checks.
         let configurations = [
             "Safety4Processors": "5aed9d91ee9a26af321b0dfbc0bdb9786c3c315911ae442ec545badb8791d245",
             "Liveness3Processors": "240e531e7792b06ceb07cd0a254c470ff43dc19b13b2af51e01dbdc399d9511b",
@@ -95,7 +97,7 @@ struct PublishedPortCompilerTests {
             let output = try compiled.render(validation: scenario)
             let other = try #require(scenarios.first { $0.name != scenario.name })
             #expect(throws: EvidenceFormatError.self) { try renderCorpusValidation(other, rendered: output) }
-            #expect(SHA256.hex(Data(output.tlaBundle.tla.utf8)) == "3acf350ca31a38e3e6238b6440ed92877263cc2535196919997baded2983866f")
+            #expect(SHA256.hex(Data(output.tlaBundle.tla.utf8)) == "7861797453d9b5ac6705a3479d76d8d3a4407989545fef4653fa9d475983b027")
             #expect(SHA256.hex(Data(output.tlaBundle.cfg.utf8)) == configurations[scenario.name])
             #expect(output.checkNames == Set(scenario.checking.properties.compactMap { scenario.formalPropertyNames[$0] }))
             let machine = try #require(try scenario.initialMachines().first)
