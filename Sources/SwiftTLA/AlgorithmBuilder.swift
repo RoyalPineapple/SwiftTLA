@@ -455,6 +455,20 @@ private extension SharedVariable {
     }
 }
 
+/// The starting value or possible starting values of one authored field.
+public struct FieldInitialValue<Value: TLAValueType>: Sendable {
+    fileprivate let initialization: VariableInitialization
+
+    public static func value(_ value: some TypedExpression<Value>) -> Self {
+        Self(initialization: .expression(value.stateExpr))
+    }
+
+    public static func oneOf<Domain: FormalSetValue>(_ domain: some TypedExpression<Domain>) -> Self
+    where Domain.Element == Value {
+        Self(initialization: .memberOf(domain.stateExpr))
+    }
+}
+
 public final class SpecificationScope {
     var declarations: [VarDecl] = []
     var parameters: [ModelParameterDeclaration] = []
@@ -502,6 +516,13 @@ public final class SpecificationScope {
             sourceOffset: sourceOffset, sourceLength: sourceLength)
         parameters.append(.init(reference: reference, swiftType: swiftSurfaceTypeName(for: Value.self), domain: domain))
         return ModelParameter(reference: reference)
+    }
+
+    public func sharedVar<Value>(_name name: String, tlaName: String? = nil,
+                                 initializing field: FieldInitialValue<Value>) -> SharedVariable<Value> {
+        let variable = SharedVariable<Value>(name: name, initialization: field.initialization)
+        declarations.append(variable.specificationDeclaration(tlaName: tlaName))
+        return variable
     }
 
     public func sharedVar<Value: TLAValueType>(

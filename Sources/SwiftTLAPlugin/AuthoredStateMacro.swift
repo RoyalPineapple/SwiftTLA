@@ -14,26 +14,29 @@ public struct AuthoredStateMacro: MemberMacro, ExtensionMacro {
         let parameters = fields.map { "\($0.name): \($0.type)" + ($0.initial.map { " = " + $0.trimmedDescription } ?? "") }.joined(separator: ", ")
         let assignments = fields.map { "self.\($0.name) = \($0.name)" }.joined(separator: "\n")
         let handles = fields.map { "public let \($0.name): SwiftTLA.SharedVariable<\($0.type)>" }.joined(separator: "\n")
-        let bindings = fields.map { field in
-            let argument = field.initial.map { "initial: " + $0.trimmedDescription } ?? "initiallyIn: initially." + field.name
+        func bindings(scoped: Bool) -> String { fields.map { field in
+            let argument = field.initial.map { "initial: " + $0.trimmedDescription } ?? (scoped ? "initializing: " + field.name : (field.type == "Int" ? "initiallyIn: initially." : "initializing: initially.") + field.name)
             let naming = field.tlaName.map { "tlaName: " + String(reflecting: $0) + ", " } ?? ""
             return "\(field.name): scope.sharedVar(_name: \(String(reflecting: field.name)), \(naming)\(argument))"
-        }.joined(separator: ", ")
+        }.joined(separator: ", ") }
         let keys = fields.map { "\\\(state.name.text).\($0.name): .init(swiftName: \(String(reflecting: $0.name)), formalName: \(String(reflecting: $0.tlaName ?? $0.name)))" }.joined(separator: ", ")
         let names = fields.map { "\\\(state.name.text).\($0.name): \(String(reflecting: $0.name))" }.joined(separator: ", ")
         var members: [DeclSyntax] = [
             "public init(\(raw: parameters)) { \(raw: assignments) }",
             "public struct Fields: Sendable { \(raw: handles) }",
             "public typealias Effects = \(raw: effect)",
-            "public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields { Fields(\(raw: bindings)) }",
+            "public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields { Fields(\(raw: bindings(scoped: false))) }",
             "public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] { [\(raw: keys.isEmpty ? ":" : keys)] }",
             "public static var displayNames: [PartialKeyPath<Self>: String] { [\(raw: names.isEmpty ? ":" : names)] }",
         ]
         if ranged.isEmpty { members.append("public typealias InitialDomains = Void") }
         else {
-            let properties = ranged.map { "public let \($0.name): ClosedRange<Int>" }.joined(separator: "\n")
-            let parameters = ranged.map { "\($0.name): ClosedRange<Int>" }.joined(separator: ", ")
+            func domainType(_ field: AuthoredStateField) -> String { field.type == "Int" ? "ClosedRange<Int>" : "SwiftTLA.FieldInitialValue<\(field.type)>" }
+            let properties = ranged.map { "public let \($0.name): \(domainType($0))" }.joined(separator: "\n")
+            let parameters = ranged.map { "\($0.name): \(domainType($0))" }.joined(separator: ", ")
             let assignments = ranged.map { "self.\($0.name) = \($0.name)" }.joined(separator: "\n")
+            let initialFields = ranged.map { "\($0.name): SwiftTLA.FieldInitialValue<\($0.type)>" }.joined(separator: ", ")
+            members.append("public static func initially(in scope: SwiftTLA.SpecificationScope, \(raw: initialFields)) -> Fields { Fields(\(raw: bindings(scoped: true))) }")
             members.append("public struct InitialDomains: Sendable { \(raw: properties)\n public init(\(raw: parameters)) { \(raw: assignments) } }")
         }
         return members

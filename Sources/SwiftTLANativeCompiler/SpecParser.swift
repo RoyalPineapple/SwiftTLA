@@ -324,6 +324,7 @@ package final class ParserSession {
     }
 
     /// Source bindings visible to the source expression currently being parsed.
+    var authoredFieldsAreScoped = false
     var authoredStateReceiver: String?
     var authoredScopeReceiver: String?
     var authoredStateFields: [(name: String, type: CompiledValueType, declaration: VariableDeclSyntax)] = []

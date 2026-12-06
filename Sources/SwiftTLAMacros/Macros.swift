@@ -59,6 +59,10 @@ public macro spec<S: _AuthoredModelState>(_ state: S.Type, named name: StaticStr
     #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro")
 
 @freestanding(expression)
+public macro spec<S: _AuthoredModelState, A: Hashable & Sendable>(_ state: S.Type, actions: A.Type, named name: StaticString? = nil, @SpecBuilder scoped body: (SpecificationScope) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro")
+
+@freestanding(expression)
 public macro spec<S: _AuthoredModelState, A: Hashable & Sendable>(_ state: S.Type, actions: A.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields) -> [SpecComponent]) -> TLASpec =
     #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void
 

@@ -20,29 +20,46 @@ extension ParserSession {
         guard (parameters.count == (header.effects == nil ? 1 : 2) || header.hasScope(parameterCount: parameters.count)), let receiver = parameters.first else {
             throw SourceParseDiagnostic(message: "Name the state argument and, when declared, the effects argument.", source: closure)
         }
-        var ranges: [String: ExprSyntax] = [:]
+        let scoped = try header.scopedFields(in: closure)
+        var arguments = scoped?.arguments ?? []
         if let domains = header.domains {
             guard let call = domains.as(FunctionCallExprSyntax.self),
                   let constructor = call.calledExpression.as(MemberAccessExprSyntax.self),
                   constructor.base == nil, constructor.declName.baseName.text == "init" else {
                 throw SourceParseDiagnostic(message: "Supply initial domains with .init(field: range).", source: domains)
             }
-            for arg in call.arguments {
+            arguments = call.arguments
+        }
+        var ranges: [String: ExprSyntax] = [:]
+        for arg in arguments {
                 guard let name = arg.label?.text, ranges.updateValue(arg.expression, forKey: name) == nil else {
                     throw SourceParseDiagnostic(message: "Supply each initial domain once.", source: arg)
                 }
-            }
         }
         guard Set(ranges.keys) == Set(fields.filter { $0.initial == nil }.map(\.name)) else {
             throw SourceParseDiagnostic(message: "Supply exactly one initial domain for each field without an initializer.", source: state)
         }
-        authoredScopeReceiver = header.hasScope(parameterCount: parameters.count) ? parameters[1] : nil
-        authoredStateReceiver = receiver
+        authoredFieldsAreScoped = scoped != nil
+        authoredScopeReceiver = scoped != nil ? receiver : (header.hasScope(parameterCount: parameters.count) ? parameters[1] : nil)
+        let stateReceiver = scoped?.receiver ?? receiver
+        authoredStateReceiver = stateReceiver
         authoredStateFields = try fields.map { field in
-            let argument = field.initial.map { "initial: " + $0.trimmedDescription }
-                ?? "initiallyIn: " + ranges[field.name]!.trimmedDescription
+            let argument: String
+            if let initial = field.initial {
+                argument = "initial: " + initial.trimmedDescription
+            } else if let input = ranges[field.name], scoped == nil && field.type == "Int" {
+                argument = "initiallyIn: " + input.trimmedDescription
+            } else if let call = ranges[field.name]?.as(FunctionCallExprSyntax.self),
+                      let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.base == nil,
+                      ["value", "oneOf"].contains(member.declName.baseName.text),
+                      call.arguments.count == 1, let value = call.arguments.first, value.label == nil,
+                      call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty {
+                argument = (member.declName.baseName.text == "value" ? "initial: " : "initiallyIn: ") + value.expression.trimmedDescription
+            } else {
+                throw SourceParseDiagnostic(message: "Initialize this field with .value(expression) or .oneOf(domain).", source: field.name)
+            }
             let naming = field.tlaName.map { "tlaName: " + String(reflecting: $0) + ", " } ?? ""
-            let item = Parser.parse(source: "let \(field.name): SharedVariable<\(field.type)> = \(receiver).sharedVar(\(naming)\(argument))")
+            let item = Parser.parse(source: "let \(field.name): SharedVariable<\(field.type)> = \(stateReceiver).sharedVar(\(naming)\(argument))")
             guard let decl = item.statements.first?.item.as(VariableDeclSyntax.self), !decl.hasError else {
                 throw SourceParseDiagnostic(message: "Invalid state field declaration.", source: state)
             }
@@ -73,12 +90,20 @@ extension ParserSession {
             sourceScope = sourceScope.extendingCheckingScope(authoredStateReceiver)
         }
         if let declarationScope { sourceScope = sourceScope.extendingCheckingScope(declarationScope) }
-        for field in authoredStateFields {
-            parseLocalDeclaration(field.declaration, into: &components, declarationScope: authoredStateReceiver)
+        func registerFields() {
+            for field in authoredStateFields {
+                parseLocalDeclaration(field.declaration, into: &components, declarationScope: authoredStateReceiver)
+            }
         }
+        if !authoredFieldsAreScoped { registerFields() }
         var directCopyLexicalSource: DirectCopyLexicalSource?
         var declarationFailed = false
         for (statement, binding) in specBuilderItems(in: closure) {
+            if authoredFieldsAreScoped, let variable = statement.item.as(VariableDeclSyntax.self),
+               variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == authoredStateReceiver {
+                registerFields()
+                continue
+            }
             if binding != nil && declarationFailed { continue }
             declarationFailed = false
             if case .expr(let expression) = statement.item,

@@ -96,6 +96,10 @@ public struct SpecExpressionMacro: ExpressionMacro {
             })
         }
         if let header {
+            if try header.scopedFields(in: closure) != nil {
+                guard header.effects == nil, params.count == 1 else { throw ModelMacroError.nonLiteralSpecification }
+                return ".init(\(name), scoped: \(rewritten))"
+            }
             guard let receiver = params.first, params.count == (header.effects == nil ? 1 : 2) || hasSeparateScope else {
                 throw ModelMacroError.nonLiteralSpecification
             }

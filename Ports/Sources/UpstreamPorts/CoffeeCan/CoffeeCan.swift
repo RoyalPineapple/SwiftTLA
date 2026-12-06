@@ -11,7 +11,9 @@ package struct CoffeeCanModel: Sendable {
         package let black: Int
         package let white: Int
     }
-    package enum Step: String, CaseIterable {
+    package struct State { package var can: Can }
+
+    package enum Action: String, CaseIterable, Sendable {
         case pickSameColorWhite = "PickSameColorWhite"
         case pickSameColorBlack = "PickSameColorBlack"
         case pickDifferentColor = "PickDifferentColor"
@@ -19,52 +21,54 @@ package struct CoffeeCanModel: Sendable {
     }
 
     package static var spec: TLASpec {
-        #spec("CoffeeCan") { scope in
+        #spec(State.self, actions: Action.self, named: "CoffeeCan") { (scope: SpecificationScope) in
             Extends(.naturals)
-            let MaxBeanCount = scope.parameter(as: Int.self, in: 1...3000)
-            Assume(MaxBeanCount >= 1)
-            let cans = IntRange(0, through: MaxBeanCount).flatMapping { black in
-                IntRange(0, through: MaxBeanCount).mapping { white in
+            let maximumBeans = scope.parameter(tlaName: "MaxBeanCount", as: Int.self, in: Int.all)
+            Assume(maximumBeans >= 1)
+            let cans = IntRange(0, through: maximumBeans).flatMapping { black in
+                IntRange(0, through: maximumBeans).mapping { white in
                     Can.expression(black: black, white: white)
                 }
             }
-            let can = scope.sharedVar(initiallyIn: cans.filter { value in
-                IntRange(1, through: MaxBeanCount).contains(value.black + value.white)
-            })
-            let beanCount = can.black + can.white
+            let validCans = cans.filter { value in
+                IntRange(1, through: maximumBeans).contains(value.black + value.white)
+            }
+            let state = State.initially(in: scope, can: .oneOf(validCans))
+            let beanCount = state.can.black + state.can.white
 
-            Do(Step.pickSameColorWhite, when: beanCount > 1 && can.white >= 2) {
-                can.black += 1
-                can.white.set(can.white - 2)
+            Do(Action.pickSameColorWhite, when: beanCount > 1 && state.can.white >= 2) {
+                state.can.black += 1
+                state.can.white.set(state.can.white - 2)
             }
-            Do(Step.pickSameColorBlack, when: beanCount > 1 && can.black >= 2) {
-                can.black.set(can.black - 1)
+            Do(Action.pickSameColorBlack, when: beanCount > 1 && state.can.black >= 2) {
+                state.can.black.set(state.can.black - 1)
             }
-            Do(Step.pickDifferentColor, when: beanCount > 1 && can.black >= 1 && can.white >= 1) {
-                can.black.set(can.black - 1)
+            Do(Action.pickDifferentColor, when: beanCount > 1 && state.can.black >= 1 && state.can.white >= 1) {
+                state.can.black.set(state.can.black - 1)
             }
-            let Termination = Do(Step.termination, when: beanCount == 1) { Skip() }
+            let Termination = Do(Action.termination, when: beanCount == 1) { Skip() }
             WeakFairnessNext()
 
             let typeInvariant = Invariant("TypeInvariant") {
-                can.black >= 0 && can.black <= MaxBeanCount
-                    && can.white >= 0 && can.white <= MaxBeanCount
+                state.can.black >= 0 && state.can.black <= maximumBeans
+                    && state.can.white >= 0 && state.can.white <= maximumBeans
             }
-            Temporal("MonotonicDecrease", .alwaysStep(on: can) { before, after in
+            Temporal("MonotonicDecrease", .alwaysStep(on: state.can) { before, after in
                 after.black + after.white < before.black + before.white
             })
             Eventually("EventuallyTerminates", Termination.enabled)
-            Temporal("LoopInvariant", .alwaysStep(on: can) { before, after in
+            Temporal("LoopInvariant", .alwaysStep(on: state.can) { before, after in
                 (before.white % 2 == 0) == (after.white % 2 == 0)
             })
-            Temporal("TerminationHypothesis", .conditional(can.white % 2 == 0,
-                then: .eventually(can.black == 1 && can.white == 0),
-                else: .eventually(can.black == 0 && can.white == 1)))
+            Temporal("TerminationHypothesis", .conditional(state.can.white % 2 == 0,
+                then: .eventually(state.can.black == 1 && state.can.white == 0),
+                else: .eventually(state.can.black == 0 && state.can.white == 1)))
 
-            Validation("CoffeeCan100Beans") { Bind(MaxBeanCount, to: 100) }
-            Validation("CoffeeCan1000Beans") { Bind(MaxBeanCount, to: 1000) }
-            Validation("CoffeeCan3000Beans") { Bind(MaxBeanCount, to: 3000) }
-            Validation("APCoffeeCan") { Bind(MaxBeanCount, to: 5) }.checking(only: [typeInvariant])
+            Validation("CoffeeCan100Beans") { Bind(maximumBeans, to: 100) }
+            Validation("CoffeeCan1000Beans") { Bind(maximumBeans, to: 1000) }
+            Validation("CoffeeCan3000Beans") { Bind(maximumBeans, to: 3000) }
+            Validation("TwoBeans") { Bind(maximumBeans, to: 2) }.checking(only: [typeInvariant])
+            Validation("APCoffeeCan") { Bind(maximumBeans, to: 5) }.checking(only: [typeInvariant])
         }
     }
 }

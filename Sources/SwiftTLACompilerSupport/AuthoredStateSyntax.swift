@@ -36,8 +36,8 @@ package struct AuthoredStateField {
                     SourceIntegerLiteral.value(value) != nil ? "Int" :
                         (value.is(BooleanLiteralExprSyntax.self) ? "Bool" : nil)
                 }
-            guard let type, initial != nil || type == "Int" else {
-                throw SourceParseDiagnostic(message: "Supply a field type and initializer, or an Int field with an initial range.", source: binding.trimmedDescription)
+            guard let type else {
+                throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type.", source: binding.trimmedDescription)
             }
             return Self(name: name, tlaName: tlaName, type: type, initial: initial)
         }
@@ -50,6 +50,25 @@ package struct SpecTypeHeader {
     package let effects: String?
     package let name: String?
     package let domains: ExprSyntax?
+
+    /// Finds the typed field registration at its authored position after parameter declarations.
+    package func scopedFields(in closure: ClosureExprSyntax) throws -> (receiver: String, arguments: LabeledExprListSyntax)? {
+        var result: (String, LabeledExprListSyntax)?
+        for item in closure.statements {
+            guard let variable = item.item.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
+                  let call = binding.initializer?.value.as(FunctionCallExprSyntax.self),
+                  let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+                  member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == state,
+                  member.declName.baseName.text == "initially" else { continue }
+            guard result == nil, domains == nil, variable.bindingSpecifier.text == "let",
+                  variable.bindings.count == 1, let receiver = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                  let first = call.arguments.first, first.label?.text == "in",
+                  first.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == ModelSpecificationSyntax.parameterNames(in: closure).first
+            else { throw SourceParseDiagnostic(message: "Bind the initial state once in the enclosing specification scope.", source: variable.trimmedDescription) }
+            result = (receiver, LabeledExprListSyntax(call.arguments.dropFirst()))
+        }
+        return result
+    }
 
     package func hasScope(parameterCount: Int) -> Bool {
         parameterCount == (effects == nil ? 2 : 3)
