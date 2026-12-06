@@ -42,7 +42,7 @@ package enum AlternatingBitModel {
             let acknowledgementQueueLimit = scope.parameter(tlaName: "ackQLen", as: Int.self, in: 2...2)
             let state = State.initially(in: scope,
                 messageQueue: .value([Pair<Int, Datum>]()),
-                senderBit: .oneOf(0...1),
+                senderBit: .oneOf(IntRange(0, through: 1)),
                 acknowledgedBit: .value(State.initial(\.senderBit)),
                 receiverBit: .value(State.initial(\.senderBit)),
                 sent: .oneOf(dataValues),

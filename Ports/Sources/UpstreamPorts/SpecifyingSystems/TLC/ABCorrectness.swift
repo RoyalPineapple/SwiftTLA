@@ -32,7 +32,7 @@ package enum ABCorrectnessModel {
             Extends(.naturals)
             let dataValues = scope.parameter(tlaName: "Data", as: Set<Datum>.self, in: Set<Set<Datum>>([Set<Datum>([Datum.d1, Datum.d2])]))
             let state = State.initially(in: scope,
-                senderBit: .oneOf(0...1),
+                senderBit: .oneOf(IntRange(0, through: 1)),
                 acknowledgedBit: .value(State.initial(\.senderBit)),
                 receiverBit: .value(State.initial(\.senderBit)),
                 sent: .oneOf(dataValues),
