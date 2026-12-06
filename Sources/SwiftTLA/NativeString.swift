@@ -1,5 +1,8 @@
 import Foundation
 
+/// A string that keeps distinct UTF-8 spellings when read from a formal model.
+public typealias FormalString = _NativeString
+
 /// Native string storage that preserves an explicit formal encoding.
 @_documentation(visibility: internal)
 public struct _NativeString: Hashable, Sendable, Comparable, TLAValueType,

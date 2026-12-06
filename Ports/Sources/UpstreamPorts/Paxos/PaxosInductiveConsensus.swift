@@ -6,21 +6,28 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum PaxosInductiveConsensusModel {
-    private enum Step: String, CaseIterable { case choose = "Next" }
+    package struct State {
+        package var chosen: Set<FormalString>
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case choose = "Next"
+    }
 
     package static var spec: TLASpec {
-        #spec("MCConsensus") { scope in
+        #spec(State.self, actions: Action.self, named: "MCConsensus") { (scope: SpecificationScope) in
             Extends(.finiteSets)
-            let values = scope.parameter(tlaName: "Value", as: Set<String>.self, in: Set<Set<String>>([Set(["a", "b", "c"])]))
+            let values = scope.parameter(tlaName: "Value", as: Set<FormalString>.self, in: Set<Set<FormalString>>([Set(["a", "b", "c"])]))
             Assume(!values.isEmpty)
-            let chosen = scope.sharedVar(initiallyIn: Subsets(of: values).filter { subset in subset.count <= 1 })
-            Do(Step.choose) {
-                Guard(chosen.isEmpty)
-                With(values) { value in chosen.insert(value) }
+            let state = State.initially(in: scope,
+                chosen: .oneOf(Subsets(of: values).filter { subset in subset.count <= 1 }))
+            Do(Action.choose) {
+                Guard(state.chosen.isEmpty)
+                With(values) { value in state.chosen.insert(value) }
             }
             Invariant("Inv") {
-                chosen.isSubset(of: values)
-                chosen.count <= 1
+                state.chosen.isSubset(of: values)
+                state.chosen.count <= 1
             }
         }
     }

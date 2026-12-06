@@ -7,39 +7,44 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum DieHarderModel {
-    package enum Step: String, CaseIterable {
-        case fillJug = "FillJug"
-        case emptyJug = "EmptyJug"
-        case jugToJug = "JugToJug"
+    package struct State {
+        package var contents: [FormalString: Int]
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("FillJug") case fillJug(j: FormalString)
+        @TLAName("EmptyJug") case emptyJug(j: FormalString)
+        @TLAName("JugToJug") case jugToJug(j: FormalString, k: FormalString)
     }
 
     package static var spec: TLASpec {
-        #spec("DieHarder") { scope in
+        #spec(State.self, actions: Action.self, named: "DieHarder") { (scope: SpecificationScope) in
             Extends(.naturals)
-            let Jug = scope.parameter(as: Set<String>.self, in: Set<Set<String>>([
-                Set<String>(["j1", "j2"]), Set<String>(["small_OF_JUG", "big_OF_JUG"])
+            let Jug = scope.parameter(as: Set<FormalString>.self, in: Set<Set<FormalString>>([
+                Set<FormalString>(["j1", "j2"]), Set<FormalString>(["small_OF_JUG", "big_OF_JUG"])
             ]))
-            let Capacity = scope.parameter(as: [String: Int].self,
+            let Capacity = scope.parameter(as: [FormalString: Int].self,
                 in: Functions(from: Jug, to: Set<Int>([3, 5])))
             let Goal = scope.parameter(as: Int.self, in: Set<Int>([4]))
-            let contents = scope.sharedVar(initial: Dictionary<String, Int>.mapping(over: Jug) { _ in 0 })
+            let state = State.initially(in: scope,
+                contents: .value(Dictionary<FormalString, Int>.mapping(over: Jug) { _ in 0 }))
             Assume(Capacity.keys == Jug && Goal >= 0 && Jug.allSatisfy { j in Capacity[j] > 0 })
-            Do(Step.fillJug, over: Jug) { j in contents[j].set(Capacity[j]) }
-            Do(Step.emptyJug, over: Jug) { j in contents[j].set(0) }
-            Do(Step.jugToJug, over: Jug, Jug) { j, k in
+            Do(Action.Label.fillJug, over: Jug) { j in state.contents[j].set(Capacity[j]) }
+            Do(Action.Label.emptyJug, over: Jug) { j in state.contents[j].set(0) }
+            Do(Action.Label.jugToJug, over: Jug, Jug) { j, k in
                 Guard(j != k)
-                If(contents[j] < Capacity[k] - contents[k]) {
-                    let amountPoured = contents[j]
-                    contents[j].set(0)
-                    contents[k] += amountPoured
+                If(state.contents[j] < Capacity[k] - state.contents[k]) {
+                    let amountPoured = state.contents[j]
+                    state.contents[j].set(0)
+                    state.contents[k] += amountPoured
                 } else: {
-                    let amountPoured = Capacity[k] - contents[k]
-                    contents[j].set(contents[j] - amountPoured)
-                    contents[k].set(Capacity[k])
+                    let amountPoured = Capacity[k] - state.contents[k]
+                    state.contents[j].set(state.contents[j] - amountPoured)
+                    state.contents[k].set(Capacity[k])
                 }
             }
-            Invariant("TypeOK") { contents.keys == Jug && Jug.allSatisfy { j in contents[j] >= 0 } }
-            Invariant("NotSolved") { Jug.allSatisfy { j in contents[j] != Goal } }
+            Invariant("TypeOK") { state.contents.keys == Jug && Jug.allSatisfy { j in state.contents[j] >= 0 } }
+            Invariant("NotSolved") { Jug.allSatisfy { j in state.contents[j] != Goal } }
         }
     }
 }

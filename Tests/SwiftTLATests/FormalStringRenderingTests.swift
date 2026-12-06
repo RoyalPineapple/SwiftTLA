@@ -64,6 +64,8 @@ struct FormalStringRenderingTests {
     func typedStringIdentity() throws {
         let composed = "\u{00E9}"
         let decomposed = "e\u{301}"
+        #expect(Set([FormalString(formalString: composed), FormalString(formalString: decomposed)]).count == 2)
+        #expect(FormalString(sourceString: decomposed) == FormalString(formalString: composed))
         #expect(composed == decomposed)
         #expect(composed.tlaValue == decomposed.tlaValue)
         #expect(Set([composed.tlaValue, decomposed.tlaValue]).count == 1)
