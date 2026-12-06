@@ -6,45 +6,50 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct TeachingSimpleModel: Sendable {
-    private enum Step: String, CaseIterable {
-        case raiseFlag = "a"
-        case readPredecessor = "b"
+    package struct State {
+        @TLAName("x") package var flags: [Int: Int]
+        @TLAName("y") package var observations: [Int: Int]
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("a") case raiseFlag(process: Int)
+        @TLAName("b") case readPredecessor(process: Int)
+        case Terminating
     }
 
     package static var spec: TLASpec {
-        #spec("Simple") { model in
+        #spec(State.self, actions: Action.self, named: "Simple") { (model: SpecificationScope) in
             Extends(.integers)
             let processCount = model.parameter(tlaName: "N", as: Int.self, in: Int.all)
             Assume(processCount > 0)
             let processes = 0..<processCount
 
-            Algorithm("Simple") { scope in
-                let zeros = Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }
-                let flags = scope.sharedVar(tlaName: "x", initial: zeros)
-                let observations = scope.sharedVar(tlaName: "y", initial: zeros)
+            let zeros = Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }
+            let state = State.initially(in: model, flags: .value(zeros), observations: .value(zeros))
 
+            Algorithm("Simple") {
                 Each(processes) { process in
-                    Do(Step.raiseFlag) {
-                        flags[process].set(1)
+                    Do(Action.Label.raiseFlag) {
+                        state.flags[process].set(1)
                     }
-                    Do(Step.readPredecessor) {
+                    Do(Action.Label.readPredecessor) {
                         let predecessor = If(process == 0, then: processCount - 1, else: process - 1)
-                        observations[process].set(flags[predecessor])
+                        state.observations[process].set(state.flags[predecessor])
                     }
                 }
 
-                let typeOK = flags.keys == processes && observations.keys == processes && processes.allSatisfy { process in
-                    (0...1).contains(flags[process]) && (0...1).contains(observations[process])
-                        && (At(Step.raiseFlag, process) || At(Step.readPredecessor, process) || Finished(process))
+                let typeOK = state.flags.keys == processes && state.observations.keys == processes && processes.allSatisfy { process in
+                    (0...1).contains(state.flags[process]) && (0...1).contains(state.observations[process])
+                        && (At(Action.Label.raiseFlag, process) || At(Action.Label.readPredecessor, process) || Finished(process))
                 }
                 let everyoneFinished = processes.allSatisfy { process in Finished(process) }
-                let someoneSawFlag = processes.contains { process in observations[process] == 1 }
+                let someoneSawFlag = processes.contains { process in state.observations[process] == 1 }
                 Invariant("PCorrect") { !everyoneFinished || someoneSawFlag }
                 Invariant("TypeOK") { typeOK }
                 Invariant("Inv") {
                     typeOK
                     processes.allSatisfy { process in
-                        !(At(Step.readPredecessor, process) || Finished(process)) || flags[process] == 1
+                        !(At(Action.Label.readPredecessor, process) || Finished(process)) || state.flags[process] == 1
                     }
                     !everyoneFinished || someoneSawFlag
                 }
