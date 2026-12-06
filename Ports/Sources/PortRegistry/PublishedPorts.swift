@@ -123,7 +123,7 @@ private let models: [PortModel] = [
     .init(id: "game-of-life", file: "GameOfLife/GameOfLife.swift", scenarios: { try GameOfLifeModel.validationScenarios() }),
     .init(id: "two-phase", file: "TwoPhase/TwoPhase.swift", scenarios: { try TwoPhaseModel.validationScenarios() }),
     .init(id: "teaching-simple", file: "TeachingConcurrency/TeachingConcurrency_Simple.swift", scenarios: { try TeachingSimpleModel.validationScenarios() }),
-    .init(id: "teaching-simple-regular", file: "TeachingConcurrency/TeachingConcurrency_SimpleRegular.swift", scenarios: { try TeachingSimpleRegularN8Model.validationScenarios() }),
+    .init(id: "teaching-simple-regular", file: "TeachingConcurrency/TeachingConcurrency_SimpleRegular.swift", scenarios: { try TeachingSimpleRegularModel.validationScenarios() }),
     .init(id: "hour-clock", file: "SpecifyingSystems/HourClock/HourClock.swift", scenarios: { try HourClockModel.validationScenarios() }),
     .init(id: "published-hour-clock-2", file: "SpecifyingSystems/HourClock/PublishedHourClock2.swift", scenarios: { try PublishedHourClock2Model.validationScenarios() }),
     .init(id: "hour-clock-2", file: "SpecifyingSystems/HourClock/HourClock2.swift", scenarios: { try HourClock2Model.validationScenarios() }),
