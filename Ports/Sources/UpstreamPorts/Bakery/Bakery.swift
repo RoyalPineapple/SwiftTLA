@@ -15,6 +15,7 @@ package enum BakeryModel {
             Extends(.integers)
             let N = scope.parameter(as: Int.self, in: 1...2)
             let MaxNat = scope.parameter(as: Int.self, in: 0...2)
+            let _ = MaxNat
             let Procs: Expr<Set<Int>> = IntRange(1, through: N)
             let Nat: Expr<Set<Int>> = IntRange(0, through: MaxNat)
 

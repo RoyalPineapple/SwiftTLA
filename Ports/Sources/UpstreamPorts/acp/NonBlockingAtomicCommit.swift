@@ -176,19 +176,19 @@ package enum NonBlockingAtomicCommitModel {
             let anyCommit = participants.contains { member in participant[member].decision == Decision.commit }
             let anyAbort = participants.contains { member in participant[member].decision == Decision.abort }
             let anyFault = coordinator.faulty || participants.contains { member in participant[member].faulty }
-            let AC1 = Temporal(.always(!anyCommit || !anyAbort))
-            let AC2 = Temporal(.always(!anyCommit || participants.allSatisfy { member in participant[member].vote == Vote.yes }))
-            let AC3_1 = Temporal(.always(!anyAbort || anyFault || participants.contains { member in participant[member].vote == Vote.no }))
-            let AC4_alt = Temporal(.alwaysStep(on: participant) { before, after in
+            Temporal("AC1", .always(!anyCommit || !anyAbort))
+            Temporal("AC2", .always(!anyCommit || participants.allSatisfy { member in participant[member].vote == Vote.yes }))
+            Temporal("AC3_1", .always(!anyAbort || anyFault || participants.contains { member in participant[member].vote == Vote.no }))
+            Temporal("AC4_alt", .alwaysStep(on: participant) { before, after in
                 participants.allSatisfy { member in
                     (before[member].decision != Decision.commit || after[member].decision == Decision.commit)
                         && (before[member].decision != Decision.abort || after[member].decision == Decision.abort)
                 }
             })
-            let AC3_2 = Temporal(.eventually(anyFault || participants.allSatisfy { member in
+            Temporal("AC3_2", .eventually(anyFault || participants.allSatisfy { member in
                 participant[member].decision == Decision.commit || participant[member].decision == Decision.abort
             }))
-            let AC5 = Temporal(.eventually(participants.allSatisfy { member in
+            Temporal("AC5", .eventually(participants.allSatisfy { member in
                 participant[member].decision == Decision.commit || participant[member].decision == Decision.abort
                     || participant[member].faulty
             }))

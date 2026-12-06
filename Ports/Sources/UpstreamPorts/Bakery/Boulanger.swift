@@ -16,6 +16,7 @@ package enum BoulangerModel {
             Extends(.integers)
             let N = scope.parameter(as: Int.self, in: 1...3)
             let MaxNat = scope.parameter(as: Int.self, in: 1...3)
+            let _ = MaxNat
             let Procs: Expr<Set<Int>> = IntRange(1, through: N)
             Assume(IntRange(0, through: MaxNat).contains(N))
             Algorithm("Boulanger") { scope in

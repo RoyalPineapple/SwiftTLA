@@ -119,13 +119,13 @@ package enum SingleLaneBridgeModel {
                     && WaitingBeforeBridge.count <= Cars.count
             }
 
-            let CarsInBridgeExitBridge = Temporal(.all([
+            Temporal("CarsInBridgeExitBridge", .all([
                 Bridge.contains(Location[Car.rightOne]).leadsTo(!Bridge.contains(Location[Car.rightOne])),
                 Bridge.contains(Location[Car.rightTwo]).leadsTo(!Bridge.contains(Location[Car.rightTwo])),
                 Bridge.contains(Location[Car.leftOne]).leadsTo(!Bridge.contains(Location[Car.leftOne])),
                 Bridge.contains(Location[Car.leftTwo]).leadsTo(!Bridge.contains(Location[Car.leftTwo])),
             ]))
-            let CarsEnterBridge = Temporal(.all([
+            Temporal("CarsEnterBridge", .all([
                 (!Bridge.contains(Location[Car.rightOne])).leadsTo(Bridge.contains(Location[Car.rightOne])),
                 (!Bridge.contains(Location[Car.rightTwo])).leadsTo(Bridge.contains(Location[Car.rightTwo])),
                 (!Bridge.contains(Location[Car.leftOne])).leadsTo(Bridge.contains(Location[Car.leftOne])),

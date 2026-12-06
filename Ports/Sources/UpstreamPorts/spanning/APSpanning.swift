@@ -69,7 +69,7 @@ package enum APSpanningChecks {
     package static var aPspanning: Run {
         get throws {
             try .run("APspanning",
-                     configuration: .init(Proc: [.p1, .p2, .p3], NoPrnt: .noParent, root: .p1, nbrs: [Pair<Node, Node>(first: .p1, second: .p2), Pair<Node, Node>(first: .p2, second: .p1), Pair<Node, Node>(first: .p2, second: .p3), Pair<Node, Node>(first: .p3, second: .p2)]),
+                     configuration: .init(Proc: [.p1, .p2, .p3], NoPrnt: .noParent, root: .p1, nbrs: [.init(first: .p1, second: .p2), .init(first: .p2, second: .p1), .init(first: .p2, second: .p3), .init(first: .p3, second: .p2)]),
                      checking: [.TypeOK],
                      behavior: .initialAndNext)
         }

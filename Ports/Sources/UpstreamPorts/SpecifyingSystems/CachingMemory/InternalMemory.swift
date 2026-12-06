@@ -85,13 +85,14 @@ package enum InternalMemoryModel {
                         && requestMessages.union(replyValues).contains(messageBuffer[p])
                     }
             }
-            let LivenessProperty = Temporal(forEach: processes) { p in .leadsTo(requestPhase[p] == "busy", requestPhase[p] == "rdy") }
-            let Liveness = Temporal(forEach: processes) { p in .all([
+            Temporal("LivenessProperty", forEach: processes) { p in .leadsTo(requestPhase[p] == "busy", requestPhase[p] == "rdy") }
+            Temporal("Liveness", forEach: processes) { p in .all([
                 .leadsTo(requestPhase[p] == "busy", requestPhase[p] != "busy"),
                 .leadsTo(requestPhase[p] == "done", requestPhase[p] != "done")
             ]) }
             // ISpec has no fairness clauses. LISpec adds one grouped obligation per processor.
             let ISpec = FairnessProfile(excluding: [Step.serviceRequest, Step.sendReply])
+            ISpec
         }
     }
 }

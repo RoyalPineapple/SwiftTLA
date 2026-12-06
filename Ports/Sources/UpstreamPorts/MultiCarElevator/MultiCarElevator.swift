@@ -208,7 +208,7 @@ package enum MultiCarElevator {
             let subjects = callSubjects.union(Person.mapping { p in
                 LivenessSubject.expression(floor: 0, direction: "", person: p)
             })
-            let TemporalInvariant = Temporal(forEach: subjects) { s in
+            Temporal("TemporalInvariant", forEach: subjects) { s in
                 .conditional(s.floor == 0,
                     then: .leadsTo(PersonState[s.person].waiting,
                         PersonState[s.person].location == Location.first(PersonState[s.person].destination)),

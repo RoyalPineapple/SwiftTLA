@@ -74,9 +74,9 @@ package enum ByzantineBroadcastModel {
             }
             let allAccept = Corr.allSatisfy { p in pc[p] == "AC" }
             let someAccept = Corr.contains { p in pc[p] == "AC" }
-            let CorrLtl = Temporal(.conditional(Corr.allSatisfy { p in pc[p] == "V1" }, then: .eventually(allAccept), else: .always(true)))
-            let RelayLtl = Temporal(.leadsTo(someAccept, allAccept))
-            let UnforgLtl = Temporal(.conditional(Corr.allSatisfy { p in pc[p] == "V0" }, then: .always(!someAccept), else: .always(true)))
+            Temporal("CorrLtl", .conditional(Corr.allSatisfy { p in pc[p] == "V1" }, then: .eventually(allAccept), else: .always(true)))
+            Temporal("RelayLtl", .leadsTo(someAccept, allAccept))
+            Temporal("UnforgLtl", .conditional(Corr.allSatisfy { p in pc[p] == "V0" }, then: .always(!someAccept), else: .always(true)))
             Invariant("Unforg") { !someAccept }
         }
     }

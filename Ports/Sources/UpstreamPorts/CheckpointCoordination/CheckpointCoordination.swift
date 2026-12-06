@@ -43,6 +43,7 @@ package enum CheckpointCoordinationModel {
             let Majority = scope.parameter(as: Int.self, in: 2...2)
             let MaxLog = scope.parameter(as: Int.self, in: 3...3)
             let MaxNat = scope.parameter(as: Int.self, in: 5...5)
+            let _ = MaxNat
             let incorrectlyReplaceLeaderLease = scope.parameter(as: Bool.self, in: Set<Bool>([false, true]))
             let NoNode = Member.noNode
             let noLease: Expr<Lease> = Lease.second(EmptyLease.none.expr)

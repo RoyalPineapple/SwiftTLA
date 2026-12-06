@@ -86,7 +86,7 @@ package enum EWD998SequenceChannel {
             let tok = inbox[position.first()][position.second()].assuming(Token.self)
             let projectedToken = RingToken.expression(pos: position.first(), q: tok.q, color: tok.color)
             let abstract = Instance(of: SafraTerminationDetectionModel.Machine.self) { Bind(\.N, to: n) }
-            let EWD998Spec = Refinement(instance: abstract) {
+            Refinement("EWD998Spec", instance: abstract) {
                 Map(\.active, from: active)
                 Map(\.color, projecting: color)
                 Map(\.counter, from: counter)

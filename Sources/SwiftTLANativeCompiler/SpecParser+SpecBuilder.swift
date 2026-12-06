@@ -226,6 +226,12 @@ extension ParserSession {
         declarationScope: String? = nil
     ) {
         for binding in declaration.bindings {
+            // A published configuration may bind a parameter the algorithm never reads.
+            if declaration.bindingSpecifier.text == "let", binding.pattern.is(WildcardPatternSyntax.self),
+               let reference = binding.initializer?.value.as(DeclReferenceExprSyntax.self),
+               components.parameters.contains(where: { $0.reference.name == reference.baseName.sourceIdentifierName }) {
+                continue
+            }
             guard let bindingToken = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
                   let initializer = binding.initializer?.value
             else {

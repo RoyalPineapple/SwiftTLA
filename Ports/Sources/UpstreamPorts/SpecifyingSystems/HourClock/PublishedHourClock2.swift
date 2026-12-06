@@ -19,7 +19,7 @@ package enum PublishedHourClock2Model {
             }
 
             let moduloClock = Instance(of: HourClock2Model.Machine.self) {}
-            let HC2 = Refinement(instance: moduloClock, behavior: .initialAndNext) {
+            Refinement("HC2", instance: moduloClock, behavior: .initialAndNext) {
                 Map(\.hr, from: state.hr)
             }
         }

@@ -176,11 +176,11 @@ package enum TuringPaxosModel {
                 Bind(\.values, projecting: values)
                 Bind(\.quorums, projecting: quorums)
             }
-            let prop_1560336937635612000 = Refinement(instance: voting) {
+            Refinement("prop_1560336937635612000", instance: voting) {
                 Map(\.votes, projecting: votes)
                 Map(\.maxBal, projecting: maxBal)
             }
-            let VotingSpecBar = Refinement(instance: voting, behavior: .initialAndNext) {
+            Refinement("VotingSpecBar", instance: voting, behavior: .initialAndNext) {
                 Map(\.votes, projecting: votes)
                 Map(\.maxBal, projecting: maxBal)
             }

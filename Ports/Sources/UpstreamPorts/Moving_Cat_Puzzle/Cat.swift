@@ -50,7 +50,7 @@ package enum CatModel {
                     && Observed_Boxes.contains(observed_box)
                     && SetExpr<Direction>.literal(.left, .right).contains(direction)
             }
-            let Victory = Temporal(.eventually(observed_box == cat_box))
+            Temporal("Victory", .eventually(observed_box == cat_box))
         }
     }
 }

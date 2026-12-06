@@ -82,12 +82,12 @@ package enum EWD840Model {
             Invariant("Inv") { inductiveInvariant }
             // The upstream JSON trace/exit effect belongs to validation, not the state predicate.
             Invariant("JsonInv") { inductiveInvariant }
-            let Liveness = Temporal(.leadsTo(terminated, terminationDetected))
+            Temporal("Liveness", .leadsTo(terminated, terminationDetected))
 
             let TD = Instance(of: SyncTerminationDetectionModel.Machine.self) {
                 Bind(\.N, to: N)
             }
-            let TDSpec = Refinement(instance: TD) {
+            Refinement("TDSpec", instance: TD) {
                 Map(\.active, from: active)
                 Map(\.terminationDetected, from: terminationDetected)
             }

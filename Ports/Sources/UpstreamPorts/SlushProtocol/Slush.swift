@@ -79,6 +79,7 @@ package enum SlushModel {
             ]))
             let NoColor = scope.parameter(as: Color.self, in: Set<Color>([.none]))
             let NoMessage = scope.parameter(as: MissingMessage.self, in: Set<MissingMessage>([.none]))
+            let _ = NoMessage
             Assume(Node.count == SlushLoopProcess.count && Node.count == SlushQueryProcess.count)
             Assume(SlushIterationCount >= 0 && SampleSetSize >= 0 && PickFlipThreshold >= 0)
             let HostMappingType = Node.count == HostMapping.count && HostMapping.allSatisfy { group in

@@ -103,17 +103,17 @@ package enum SchedulingAllocatorModel {
                     }
                 }
             }
-            let ClientsWillReturn = Temporal(forEach: clients) { client in .leadsTo(unsat[client].isEmpty, alloc[client].isEmpty) }
-            let ClientsWillObtain = Temporal(forEach: clients) { client in .all([
+            Temporal("ClientsWillReturn", forEach: clients) { client in .leadsTo(unsat[client].isEmpty, alloc[client].isEmpty) }
+            Temporal("ClientsWillObtain", forEach: clients) { client in .all([
                 .leadsTo(unsat[client].contains(Resource.r1), alloc[client].contains(Resource.r1)),
                 .leadsTo(unsat[client].contains(Resource.r2), alloc[client].contains(Resource.r2)),
             ]) }
-            let InfOftenSatisfied = Temporal(forEach: clients) { client in .alwaysEventually(unsat[client].isEmpty) }
+            Temporal("InfOftenSatisfied", forEach: clients) { client in .alwaysEventually(unsat[client].isEmpty) }
             let simple = Instance(of: SimpleAllocatorModel.Machine.self) {
                 Bind(\.clients, projecting: clients)
                 Bind(\.resources, projecting: resources)
             }
-            let SimpleAllocator = Refinement(instance: simple) {
+            Refinement("SimpleAllocator", instance: simple) {
                 Map(\.unsat, projecting: unsat)
                 Map(\.alloc, projecting: alloc)
             }

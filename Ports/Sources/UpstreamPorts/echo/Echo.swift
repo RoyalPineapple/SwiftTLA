@@ -184,7 +184,7 @@ package enum EchoChecks {
     package static var mcEcho: Run {
         get throws {
             try .run("MCEcho",
-                     configuration: .init(Node: [.a, .b, .c], initiator: .a, R: [Pair<NodeID, NodeID>(first: .a, second: .b), Pair<NodeID, NodeID>(first: .b, second: .a), Pair<NodeID, NodeID>(first: .a, second: .c), Pair<NodeID, NodeID>(first: .c, second: .a), Pair<NodeID, NodeID>(first: .b, second: .c), Pair<NodeID, NodeID>(first: .c, second: .b)]),
+                     configuration: .init(Node: [.a, .b, .c], initiator: .a, R: [.init(first: .a, second: .b), .init(first: .b, second: .a), .init(first: .a, second: .c), .init(first: .c, second: .a), .init(first: .b, second: .c), .init(first: .c, second: .b)]),
                      checking: [.TypeOK, .AncestorProperties, .__pcal_assert_0, .__pcal_assert_1])
         }
     }

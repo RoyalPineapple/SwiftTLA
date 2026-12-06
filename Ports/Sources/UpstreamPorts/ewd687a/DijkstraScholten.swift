@@ -92,7 +92,7 @@ package enum DijkstraScholtenModel {
                 edges.allSatisfy { e in msgs[e] >= 0 && acks[e] >= 0 && sentUnacked[e] >= 0 && rcvdUnacked[e] >= 0 }
                 others.allSatisfy { p in upEdge[p].isEmpty || (edges.contains(upEdge[p]) && upEdge[p].at(2) == p) }
             }
-            let counters = Invariant("CountersConsistent") { edges.allSatisfy { e in sentUnacked[e] == rcvdUnacked[e] + acks[e] + msgs[e] } }
+            Invariant("CountersConsistent") { edges.allSatisfy { e in sentUnacked[e] == rcvdUnacked[e] + acks[e] + msgs[e] } }
             let attached = others.filter { p in !upEdge[p].isEmpty }
             Invariant("TreeWithRoot") {
                 attached.allSatisfy { p in !FormalCall(as: Bool.self, "Neutral", p) && (upEdge[p].at(1) == leader || attached.contains(upEdge[p].at(1))) }
@@ -102,7 +102,7 @@ package enum DijkstraScholtenModel {
             let rootIdle = FormalCall(as: Bool.self, "Neutral", leader)
             Invariant("DT1Inv") { !rootIdle || others.allSatisfy { p in FormalCall(as: Bool.self, "Neutral", p) } }
             let done = nodes.allSatisfy { p in !active[p] } && edges.allSatisfy { e in msgs[e] == 0 }
-            let DT2 = LeadsTo(done, rootIdle)
+            LeadsTo("DT2", done, rootIdle)
         }
     }
 }

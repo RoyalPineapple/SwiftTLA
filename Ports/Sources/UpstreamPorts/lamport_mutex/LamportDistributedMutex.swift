@@ -21,6 +21,7 @@ package enum LamportDistributedMutexModel {
             let N = scope.parameter(as: Int.self, in: 1...3)
             let maxClock = scope.parameter(as: Int.self, in: 1...6)
             let MaxNat = scope.parameter(as: Int.self, in: 1...7)
+            let _ = MaxNat
             let processes = IntRange(1, through: N)
             let naturals = IntRange(0, through: MaxNat)
             let timestamps = IntRange(1, through: MaxNat)
