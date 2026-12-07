@@ -13,7 +13,10 @@ enum DeviceContract {
 
     struct Configuration { let devices: FormalSet<DeviceID> }
     struct State { var phase: FormalDictionary<DeviceID, Int> }
-    enum Action: Hashable, Sendable { case advance(process: DeviceID) }
+    enum Action: Hashable, Sendable {
+        case advance(process: DeviceID)
+        case Terminating
+    }
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Devices") { (scope: SpecificationScope, config: Configuration.Fields) in
@@ -44,7 +47,7 @@ private func initialMachine<M: ModelDefinition>(_ model: M.Type, configuration: 
 
 let configuration = DeviceContract.Configuration(devices: [.east, .west])
 var machine = try initialMachine(DeviceContract.self, configuration: configuration)
-guard machine.state.phase == [.east: 0, .west: 0] else {
+guard machine.state.phase == [.east: 0, .west: 0], try !machine.isEnabled(.Terminating) else {
     throw FixtureError.invalidInitialState
 }
 try machine.send(.advance(process: .east))
