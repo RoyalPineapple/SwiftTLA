@@ -1,7 +1,6 @@
 import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftSyntax
-import SwiftParser
 import SwiftBasicFormat
 
 package func requestedTLAName(_ call: FunctionCallExprSyntax, declaration: String) throws(SourceParseDiagnostic) -> String? {
@@ -51,26 +50,22 @@ extension ParserSession {
         authoredStateTypeName = header.state
         authoredStateReceiver = stateReceiver
         authoredStateFields = try fields.map { field in
-            let argument: String
-            if let initial = field.initial {
-                argument = "initial: " + initial.trimmedDescription
-            } else if let input = ranges[field.name], scoped == nil && field.type == "Int" {
-                argument = "initiallyIn: " + input.trimmedDescription
+            let input: ExprSyntax
+            let isDomain: Bool
+            if let value = field.initial {
+                (input, isDomain) = (value, false)
+            } else if let range = ranges[field.name], scoped == nil && field.type == "Int" {
+                (input, isDomain) = (range, true)
             } else if let call = ranges[field.name]?.as(FunctionCallExprSyntax.self),
                       let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.base == nil,
                       ["value", "oneOf"].contains(member.declName.baseName.text),
                       call.arguments.count == 1, let value = call.arguments.first, value.label == nil,
                       call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty {
-                argument = (member.declName.baseName.text == "value" ? "initial: " : "initiallyIn: ") + value.expression.trimmedDescription
+                (input, isDomain) = (value.expression, member.declName.baseName.text == "oneOf")
             } else {
-                throw SourceParseDiagnostic(message: "Initialize this field with .value(expression) or .oneOf(domain).", source: field.name)
+                throw SourceParseDiagnostic(message: "Initialize this field with .value(expression) or .oneOf(domain).", source: field.identifier)
             }
-            let naming = field.tlaName.map { "tlaName: " + String(reflecting: $0) + ", " } ?? ""
-            let item = Parser.parse(source: "let \(field.name): SharedVariable<\(field.type)> = \(stateReceiver).sharedVar(\(naming)\(argument))")
-            guard let decl = item.statements.first?.item.as(VariableDeclSyntax.self), !decl.hasError else {
-                throw SourceParseDiagnostic(message: "Invalid state field declaration.", source: state)
-            }
-            return (field.name, try sourceTypeResolver.resolve(field.type), decl)
+            return (field, try sourceTypeResolver.resolve(field.type), input, isDomain)
         }
     }
 
@@ -124,9 +119,23 @@ extension ParserSession {
         }
         func registerFields() {
             defer { initializingStateField = nil }
-            for (index, field) in authoredStateFields.enumerated() {
+            for (index, entry) in authoredStateFields.enumerated() {
                 initializingStateField = index
-                parseLocalDeclaration(field.declaration, into: &components, declarationScope: authoredStateReceiver)
+                let field = entry.field
+                let initialization = entry.isDomain
+                    ? finiteStateVariableDomain(entry.input, declaredElementType: field.type, scope: sourceScope)
+                        .map { VariableInitialization.memberOf($0.expression) }
+                    : decodeTypedFacadeValue(entry.input, scope: sourceScope, expectedEnumType: field.type)
+                        .map(VariableInitialization.expression)
+                guard let initialization else {
+                    components.diagnostics.append(.init(message: "Unsupported initializer for State.\(field.name).", source: entry.input))
+                    continue
+                }
+                let storage = sourceTypeResolver.normalizedStateType(field.type, resolved: entry.type)
+                components.variables.append(.init(name: field.name, initialization: initialization, tlaName: field.tlaName,
+                    generatedSwiftType: storage.spelling, resolvedValueType: storage.resolved, origin: .source))
+                stateDeclarationOffsets[field.name, default: []].append(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset)
+                sourceScope = sourceScope.declaringField(nil, root: field.name, shape: entry.type)
             }
         }
         if !authoredFieldsAreScoped { registerFields() }
@@ -536,23 +545,8 @@ extension ParserSession {
             return
         }
 
-        let outerScope = sourceScope
-        let outerOffsets = (
-            state: stateDeclarationOffsets,
-            action: actionDeclarationOffsets,
-            actionNames: authoredActionNames,
-            property: propertyDeclarationOffsets,
-            symmetry: symmetryDeclarationOffsets
-        )
-        defer {
-            sourceScope = outerScope
-            stateDeclarationOffsets = outerOffsets.state
-            actionDeclarationOffsets = outerOffsets.action
-            authoredActionNames = outerOffsets.actionNames
-            propertyDeclarationOffsets = outerOffsets.property
-            symmetryDeclarationOffsets = outerOffsets.symmetry
-        }
-        let parsed = parseSpecClosure(named: moduleName, body)
+        let nested = ParserSession(sourceTypes: sourceTypes, importedModules: importedModules)
+        let parsed = nested.parseSpecClosure(named: moduleName, body)
         if let diagnostic = parsed.diagnostics.first {
             components.diagnostics.append(diagnostic)
         } else {

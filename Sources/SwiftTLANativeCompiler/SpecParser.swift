@@ -344,7 +344,7 @@ package final class ParserSession {
     var initializingStateField: Int?
     var authoredStateReceiver: String?
     var authoredScopeReceiver: String?
-    var authoredStateFields: [(name: String, type: CompiledValueType, declaration: VariableDeclSyntax)] = []
+    var authoredStateFields: [(field: AuthoredStateField, type: CompiledValueType, input: ExprSyntax, isDomain: Bool)] = []
 
     func authoredField(_ expression: ExprSyntax, scope: TypedFacadeScope) -> (String, CompiledValueType)? {
         if let position = initializingStateField,
@@ -355,15 +355,15 @@ package final class ParserSession {
            !scope.containsBinding(named: owner.baseName.text),
            let argument = call.arguments.first, argument.label == nil,
            let name = generatedFieldName(argument.expression),
-           let field = authoredStateFields.prefix(position).first(where: { $0.name == name }) {
-            return (field.name, field.type)
+           let field = authoredStateFields.prefix(position).first(where: { $0.field.name == name }) {
+            return (field.field.name, field.type)
         }
         guard let member = expression.as(MemberAccessExprSyntax.self),
               let receiver = member.base?.as(DeclReferenceExprSyntax.self),
               receiver.baseName.text == authoredStateReceiver, scope.isCheckingScope(receiver),
-              let field = authoredStateFields.first(where: { $0.name == member.declName.baseName.text })
+              let field = authoredStateFields.first(where: { $0.field.name == member.declName.baseName.text })
         else { return nil }
-        return (field.name, field.type)
+        return (field.field.name, field.type)
     }
 
     var sourceScope = TypedFacadeScope.empty
