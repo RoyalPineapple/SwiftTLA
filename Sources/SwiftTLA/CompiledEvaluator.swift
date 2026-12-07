@@ -316,19 +316,6 @@ private enum EvaluatorMembershipTest {
     case combine(CompiledOperation)
 }
 
-private extension CompiledExpression {
-    /// Membership in these domains needs only the candidate’s shape.
-    var symbolicMemberShape: FormalValueShape? {
-        switch operation {
-        case .integerSet: return .integer
-        case .stringSet: return .string
-        case .powerSet: return children[0].symbolicMemberShape.map(FormalValueShape.set)
-        case .sequenceSet: return children[0].symbolicMemberShape.map(FormalValueShape.sequence)
-        default: return nil
-        }
-    }
-}
-
 private enum EvaluatorTask {
     case expression(CompiledExpression, EvaluatorScope)
     case finish(CompiledOperation, operandCount: Int)

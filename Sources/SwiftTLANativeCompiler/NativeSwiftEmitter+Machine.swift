@@ -578,6 +578,9 @@ extension NativeSwiftEmitter {
             switch member {
             case .bool, .int: hasSharedIdentity = true
             case .named(let name): hasSharedIdentity = model.sourceSetIdentities.contains(name)
+            case .oneOf(.nominalRecord(_, let left), .nominalRecord(_, let right)):
+                hasSharedIdentity = NativeTypeDeclarations.supportsPublicValueType(member) &&
+                    Set(left.map(\.name)) != Set(right.map(\.name))
             default: hasSharedIdentity = false
             }
             if hasSharedIdentity {

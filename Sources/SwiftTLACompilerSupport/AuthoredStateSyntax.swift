@@ -17,6 +17,8 @@ package struct AuthoredStateField {
         case .bool: "Bool.all"
         case .set(.int): "Subsets(of: Int.all)"
         case .set(.bool): "Subsets(of: Bool.all)"
+        case .set(let element):
+            domainSource(for: element).map { "Subsets(of: " + $0 + ".assuming(" + type.swiftType + ".self))" }
         case .array(let element): domainSource(for: element).map { "Sequences(of: " + $0 + ")" }
         default: nil
         }

@@ -26,7 +26,7 @@ private let models: [PortModel] = [
     .init(id: "test-graphs-workers", file: "TLC/OrderedGraphChecker.swift", scenarios: { try OrderedGraphCheckerChecks.scenarios }),
     .init(id: "sailfish", file: "dag-consensus/SailfishConsensus.swift", scenarios: { try SailfishConsensusChecks.scenarios }),
     .init(id: "test-mc-reachability", file: "TLC/AbstractGraphChecker.swift", scenarios: { AbstractGraphCheckerChecks.scenarios }),
-    .init(id: "yoyo", file: "YoYo/YoYoAllGraphs.swift", scenarios: { try [YoYoAllGraphsChecks.upstream] }),
+    .init(id: "yoyo", file: "YoYo/YoYoAllGraphs.swift", scenarios: { YoYoAllGraphsChecks.scenarios }),
     .init(id: "folklore-broadcast", file: "bcastFolklore/FolkloreBroadcast.swift", scenarios: { try FolkloreBroadcastChecks.scenarios }),
     .init(id: "checkpoint-coordination", file: "CheckpointCoordination/CheckpointCoordination.swift", scenarios: { try CheckpointCoordinationChecks.scenarios }),
     .init(id: "raynal-atomic-commit", file: "nbacc_ray97/RaynalAtomicCommit.swift", scenarios: { [RaynalAtomicCommitChecks.upstream, RaynalAtomicCommitChecks.oneProcess] }),
