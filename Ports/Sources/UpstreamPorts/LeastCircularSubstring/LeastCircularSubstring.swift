@@ -12,7 +12,7 @@ package enum LeastCircularSubstringModel {
     }
 
     package struct State {
-        @TLAName("b") package var input: ZeroBasedSequence<Int>
+        @TLAName("b") package var input: [Int: Int]
         @TLAName("n") package var length: Int
         @TLAName("f") package var failureLinks: [Int: Int]
         @TLAName("i") package var matched: Int
@@ -33,16 +33,17 @@ package enum LeastCircularSubstringModel {
         case clearFailureLink = "L13"
         case extendMatch = "L14"
         case advanceCursor = "LVR"
-        case terminating = "Terminating"
+        case Terminating
     }
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCLeastCircularSubstring") { (scope: SpecificationScope, config: Configuration.Fields) in
             Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: config.maximumLength))
             let alphabet = IntRange(0, through: config.alphabetSize - 1)
+            let inputs = FormalCall(as: Set<[Int: Int]>.self, "ZSeq", alphabet)
             let state = State.initially(in: scope,
-                input: .oneOf(ZSequences.sequences(over: alphabet)),
-                length: .value(ZSequences.length(of: State.initial(\.input))),
+                input: .oneOf(inputs),
+                length: .value(State.initial(\.input).keys.count),
                 failureLinks: .value(Dictionary<Int, Int>.mapping(
                     over: IntRange(0, through: State.initial(\.length) * 2)) { _ in -1 }),
                 matched: .value(-1), cursor: .value(1), bestStart: .value(0))
@@ -88,19 +89,20 @@ package enum LeastCircularSubstringModel {
                 }
 
                 Invariant("TypeInvariant") {
-                    ZSequences.sequences(over: alphabet).contains(state.input)
-                        && state.length == ZSequences.length(of: state.input)
+                    inputs.contains(state.input)
+                        && state.length == state.input.keys.count
                         && Functions(from: IntRange(0, through: state.length * 2),
                             to: IntRange(0, through: state.length * 2).inserting(-1)).contains(state.failureLinks)
                         && IntRange(0, through: state.length * 2).inserting(-1).contains(state.matched)
                         && IntRange(0, through: state.length * 2).inserting(1).contains(state.cursor)
-                        && ZSequences.indices(of: state.input).inserting(0).contains(state.bestStart)
+                        && state.input.keys.inserting(0).contains(state.bestStart)
                 }
                 Invariant("Correctness") {
-                    !Finished() || ZSequences.rotations(of: state.input).allSatisfy { other in
-                        ZSequences.lexicographicallyPrecedesOrEquals(
-                            ZSequences.rotation(of: state.input, leftBy: state.bestStart), other.seq)
-                            && (ZSequences.rotation(of: state.input, leftBy: state.bestStart) != other.seq || state.bestStart <= other.shift)
+                    !Finished() || state.input.keys.allSatisfy { shift in
+                        let candidate = FormalCall(as: ZeroBasedSequence<Int>.self, "Rotation", state.input, state.bestStart)
+                        let other = FormalCall(as: ZeroBasedSequence<Int>.self, "Rotation", state.input, shift)
+                        return ZSequences.lexicographicallyPrecedesOrEquals(candidate, other)
+                            && (candidate != other || state.bestStart <= shift)
                     }
                 }
             }
