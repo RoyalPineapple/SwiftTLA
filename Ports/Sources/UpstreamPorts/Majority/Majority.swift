@@ -7,12 +7,17 @@ import SwiftTLAMacros
 /// Boyer–Moore majority voting, with the upstream MCMajority configuration.
 @TLAModel
 package enum MajorityModel {
-    package enum Element: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Element: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case A, B, C
         package static var defaultValue: Self { .A }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
+    package struct Configuration {
+        @TLAName("Value") package let choices: FormalSet<Element>
+        @TLAName("bound") package let maximumLength: Int
+    }
+
     package struct State {
         @TLAName("seq") package var votes: [Element]
         @TLAName("i") package var nextVote: Int = 1
@@ -23,15 +28,12 @@ package enum MajorityModel {
     package enum Action: String, CaseIterable, Sendable { case next = "Next" }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Majority") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Majority") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers, .sequences, .finiteSets)
-            let choices = scope.parameter(tlaName: "Value", as: Set<Element>.self,
-                in: Set<Set<Element>>([Set<Element>([Element.A, Element.B, Element.C])]))
-            let bound = scope.parameter(as: Int.self, in: 0...5)
-            Assume(choices.count > 0 && bound >= 0)
+            Assume(config.choices.count > 0 && config.maximumLength >= 0)
             let state = State.initially(in: scope,
-                votes: .oneOf(Sequences(of: choices, lengths: IntRange(0, through: bound))),
-                candidate: .oneOf(choices))
+                votes: .oneOf(Sequences(of: config.choices, lengths: IntRange(0, through: config.maximumLength))),
+                candidate: .oneOf(config.choices))
 
             Do(Action.next, when: state.nextVote <= state.votes.count) {
                 If(state.balance == 0) {
@@ -44,12 +46,12 @@ package enum MajorityModel {
             WeakFairnessNext()
 
             Invariant("TypeOK") {
-                state.votes.count <= bound && state.nextVote >= 1 && state.nextVote <= state.votes.count + 1 && state.balance >= 0
-                    && choices.contains(state.candidate)
-                    && state.votes.allSatisfy { vote in choices.contains(vote) }
+                state.votes.count <= config.maximumLength && state.nextVote >= 1 && state.nextVote <= state.votes.count + 1 && state.balance >= 0
+                    && config.choices.contains(state.candidate)
+                    && state.votes.allSatisfy { vote in config.choices.contains(vote) }
             }
             Invariant("Correct") {
-                state.nextVote <= state.votes.count || choices.allSatisfy { value in
+                state.nextVote <= state.votes.count || config.choices.allSatisfy { value in
                     2 * state.votes.count(where: { $0 == value }) <= state.votes.count || value == state.candidate
                 }
             }
@@ -58,7 +60,7 @@ package enum MajorityModel {
             Invariant("Inv") {
                 state.balance <= candidateOccurrences
                     && 2 * (candidateOccurrences - state.balance) <= state.nextVote - 1 - state.balance
-                    && choices.allSatisfy { value in
+                    && config.choices.allSatisfy { value in
                         value == state.candidate || 2 * countedVotes.count(where: { $0 == value }) <= state.nextVote - 1 - state.balance
                     }
             }
@@ -69,12 +71,12 @@ package enum MajorityModel {
 package enum MajorityChecks {
     package typealias Run = MajorityModel.Machine.ValidationScenario
 
-    package static var mcMajority: Run {
-        get throws {
-            try .run("MCMajority",
-                     configuration: .init(choices: [.A, .B, .C], bound: 5),
-                     checking: [.TypeOK, .Correct, .Inv],
-                     deadlock: nil)
-        }
+    package static let mcMajority = run("MCMajority", maximumLength: 5)
+    package static let shortBallots = run("ShortBallots", maximumLength: 2)
+    package static let scenarios = [mcMajority, shortBallots]
+
+    private static func run(_ name: String, maximumLength: Int) -> Run {
+        .run(name, configuration: .init(choices: [.A, .B, .C], maximumLength: maximumLength),
+             checking: [.TypeOK, .Correct, .Inv], deadlock: nil)
     }
 }
