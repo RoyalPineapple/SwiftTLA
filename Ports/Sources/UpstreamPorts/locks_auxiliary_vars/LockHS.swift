@@ -8,9 +8,15 @@ import SwiftTLAMacros
 /// Lock acquisition takes two extra steps so observers can also see Peterson's intermediate states.
 @TLAModel
 package enum LockHSModel {
-    package struct Idle: Hashable, Sendable { package let top: String }
+    package enum HistoryTag: String, CaseIterable, Sendable {
+        case idle = "top"
+        case acquire = "l1"
+        package static var defaultValue: Self { .idle }
+    }
+
+    package struct Idle: Hashable, Sendable { package let top: HistoryTag }
     package struct Pending: Hashable, Sendable {
-        package let id: String
+        package let id: HistoryTag
         package let ctxt: Int
         package let val: Int
     }
@@ -32,8 +38,8 @@ package enum LockHSModel {
             let processes = IntRange(1, through: 2)
             let state = State.initially(in: scope,
                 locations: .value(Dictionary<Int, FormalString>.mapping(over: processes) { _ in "l0" }),
-                acquisition: .oneOf(Set<Stutter>([Stutter.first(Idle(top: "top"))])))
-            let idle = state.acquisition == Stutter.first(Idle(top: "top"))
+                acquisition: .oneOf(Set<Stutter>([Stutter.first(Idle(top: HistoryTag.idle))])))
+            let idle = state.acquisition == Stutter.first(Idle(top: HistoryTag.idle))
             let pending = state.acquisition.assuming(Pending.self)
 
             Do(Action.Label.advanceOutsideAcquisition, when: idle) {
@@ -54,14 +60,14 @@ package enum LockHSModel {
                     Guard(state.locations[process] == "l1" && state.lock == 1)
                     state.lock.set(0)
                     state.locations[process].set("cs")
-                    Assign(state.acquisition, to: Stutter.second(Pending.expression(id: "l1", ctxt: process, val: 2)))
+                    Assign(state.acquisition, to: Stutter.second(Pending.expression(id: HistoryTag.acquire, ctxt: process, val: 2)))
                 } else: {
-                    Guard(pending.id == "l1" && pending.ctxt == process)
+                    Guard(pending.id == HistoryTag.acquire && pending.ctxt == process)
                     If(pending.val == 1) {
-                        Assign(state.acquisition, to: Stutter.first(Idle(top: "top")))
+                        Assign(state.acquisition, to: Stutter.first(Idle(top: HistoryTag.idle)))
                     } else: {
                         If(pending.val == 2) { state.turnHistory.set(3 - process) }
-                        Assign(state.acquisition, to: Stutter.second(Pending.expression(id: "l1", ctxt: process, val: pending.val - 1)))
+                        Assign(state.acquisition, to: Stutter.second(Pending.expression(id: HistoryTag.acquire, ctxt: process, val: pending.val - 1)))
                     }
                 }
             }
@@ -75,8 +81,8 @@ package enum LockHSModel {
                 (0...1).contains(state.lock)
                 processes.contains(state.turnHistory)
                 state.locations.keys == processes
-                processes.allSatisfy { process in Set<String>(["l0", "l1", "cs", "l2"]).contains(state.locations[process]) }
-                idle || (pending.id == "l1" && processes.contains(pending.ctxt) && (1...2).contains(pending.val))
+                processes.allSatisfy { process in Set<FormalString>(["l0", "l1", "cs", "l2"]).contains(state.locations[process]) }
+                idle || (pending.id == HistoryTag.acquire && processes.contains(pending.ctxt) && (1...2).contains(pending.val))
             }
             Invariant("InvHS") {
                 processes.allSatisfy { process in
