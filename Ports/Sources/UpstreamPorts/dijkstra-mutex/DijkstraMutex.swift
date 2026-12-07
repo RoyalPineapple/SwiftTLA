@@ -12,7 +12,7 @@ import SwiftTLAMacros
 /// preserves its formal representation.
 @TLAModel
 package enum DijkstraMutexModel {
-    package enum Process: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Process: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case one = "p1"
         case two = "p2"
         case three = "p3"
@@ -24,20 +24,30 @@ package enum DijkstraMutexModel {
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    private enum Label: String, CaseIterable {
-        case li0 = "Li0"
-        case li1 = "Li1"
-        case li2 = "Li2"
-        case li3a = "Li3a"
-        case li3b = "Li3b"
-        case li3c = "Li3c"
-        case li3d = "Li3d"
-        case li4a = "Li4a"
-        case li4b = "Li4b"
-        case critical = "cs"
-        case li5 = "Li5"
-        case li6 = "Li6"
-        case nonCritical = "ncs"
+    package struct Configuration {
+        @TLAName("Proc") package let processes: FormalSet<Process>
+    }
+
+    package struct State {
+        @TLAName("b") package var outsideProtocol: FormalDictionary<Process, Bool>
+        @TLAName("c") package var outsideFinalCheck: FormalDictionary<Process, Bool>
+        @TLAName("k") package var preferredProcess: Process
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("Li0") case announceIntent(process: Process)
+        @TLAName("Li1") case checkTurn(process: Process)
+        @TLAName("Li2") case withdrawClaim(process: Process)
+        @TLAName("Li3a") case readOwner(process: Process)
+        @TLAName("Li3b") case checkOwnerIntent(process: Process)
+        @TLAName("Li3c") case takeTurn(process: Process)
+        @TLAName("Li3d") case retryTurn(process: Process)
+        @TLAName("Li4a") case beginPeerCheck(process: Process)
+        @TLAName("Li4b") case checkNextPeer(process: Process)
+        @TLAName("cs") case critical(process: Process)
+        @TLAName("Li5") case releaseClaim(process: Process)
+        @TLAName("Li6") case withdrawIntent(process: Process)
+        @TLAName("ncs") case nonCritical(process: Process)
     }
 
     /// The published model's value before a process first writes `temp`.
@@ -49,121 +59,112 @@ package enum DijkstraMutexModel {
         var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    private typealias ActiveTemporary = OneOf<Process, Set<Process>>
+    private typealias ActiveTemporary = OneOf<Process, FormalSet<Process>>
 
     package static var spec: TLASpec {
-        #spec("DijkstraMutex") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DijkstraMutex") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let Proc = scope.parameter(as: Set<Process>.self, in: Set<Set<Process>>([
-                Set<Process>([.one, .two, .three]),
-                Set<Process>([.one, .two, .three, .four]),
-            ]))
+            let flags = FormalDictionary<Process, Bool>.mapping(over: config.processes) { _ in true }
+            let state = State.initially(in: scope,
+                outsideProtocol: .value(flags), outsideFinalCheck: .value(flags),
+                preferredProcess: .oneOf(config.processes))
 
-            let NonCriticalMayStutter = FairnessProfile(excluding: [Label.nonCritical])
+            let NonCriticalMayStutter = FairnessProfile(excluding: [Action.Label.nonCritical])
             NonCriticalMayStutter
-            Algorithm("Mutex") { scope in
-                let b = scope.sharedVar(initial: Dictionary<Process, Bool>.mapping(over: Proc) { _ in true })
-                let c = scope.sharedVar(initial: Dictionary<Process, Bool>.mapping(over: Proc) { _ in true })
-                let k = scope.sharedVar(initiallyIn: Proc)
-
-                let MutualExclusion = Invariant {
-                    Proc.allSatisfy { first in
-                        Proc.allSatisfy { second in
-                            first == second || !(At(Label.critical, first) && At(Label.critical, second))
+            Algorithm("Mutex") {
+                Invariant("MutualExclusion") {
+                    config.processes.allSatisfy { first in
+                        config.processes.allSatisfy { second in
+                            first == second || !(At(Action.Label.critical, first) && At(Action.Label.critical, second))
                         }
                     }
                 }
-                Each(Proc, fairness: .weak) { selfID, scope in
-                    let temp = scope.localVar(initial: OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.first(.notAssigned)
+                Each(config.processes, fairness: .weak) { (selfID: ProcessIdentifier<Process>, scope: ProcessScope) in
+                    let temp = scope.localVar(initial: OneOf<TemporaryInitial, OneOf<Process, FormalSet<Process>>>.first(.notAssigned)
                     )
 
-                    Do(Label.li0) {
-                        b.set(b.updating(selfID, to: false))
+                    Do(Action.Label.announceIntent) {
+                        state.outsideProtocol[selfID].set(false)
                     }
 
-                    Do(Label.li1) {
-                        If(k != selfID) {
-                            Goto(Label.li2)
+                    Do(Action.Label.checkTurn) {
+                        If(state.preferredProcess != selfID) {
+                            Goto(Action.Label.withdrawClaim)
                         } else: {
-                            Goto(Label.li4a)
+                            Goto(Action.Label.beginPeerCheck)
                         }
                     }
 
-                    Do(Label.li2) {
-                        c.set(c.updating(selfID, to: true))
+                    Do(Action.Label.withdrawClaim) {
+                        state.outsideFinalCheck[selfID].set(true)
                     }
 
-                    Do(Label.li3a) {
-                        temp.set(OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.second(
-                                OneOf<Process, Set<Process>>.first(k.expr)
+                    Do(Action.Label.readOwner) {
+                        temp.set(OneOf<TemporaryInitial, OneOf<Process, FormalSet<Process>>>.second(
+                                OneOf<Process, FormalSet<Process>>.first(state.preferredProcess.expr)
                             ))
                     }
 
-                    Do(Label.li3b) {
+                    Do(Action.Label.checkOwnerIntent) {
                         let active = temp.expr.assuming(ActiveTemporary.self)
                         let owner = active.assuming(Process.self)
-                        If(b[owner]) {
-                            Goto(Label.li3c)
+                        If(state.outsideProtocol[owner]) {
+                            Goto(Action.Label.takeTurn)
                         } else: {
-                            Goto(Label.li3d)
+                            Goto(Action.Label.retryTurn)
                         }
                     }
 
-                    Do(Label.li3c) {
-                        k.set(selfID.expr)
+                    Do(Action.Label.takeTurn) {
+                        state.preferredProcess.set(selfID.expr)
                     }
 
-                    Do(Label.li3d) {
-                        Goto(Label.li1)
+                    Do(Action.Label.retryTurn) {
+                        Goto(Action.Label.checkTurn)
                     }
 
-                    Do(Label.li4a) {
-                        c.set(c.updating(selfID, to: false))
-                        temp.set(OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.second(OneOf<Process, Set<Process>>.second(
-                                Proc.removing(selfID)
+                    Do(Action.Label.beginPeerCheck) {
+                        state.outsideFinalCheck[selfID].set(false)
+                        temp.set(OneOf<TemporaryInitial, OneOf<Process, FormalSet<Process>>>.second(OneOf<Process, FormalSet<Process>>.second(
+                                config.processes.removing(selfID)
                             )
                         ))
                     }
 
-                    Do(Label.li4b) {
+                    Do(Action.Label.checkNextPeer) {
                         let active = temp.expr.assuming(ActiveTemporary.self)
-                        let remaining = active.assuming(Set<Process>.self)
+                        let remaining = active.assuming(FormalSet<Process>.self)
                         If(!remaining.isEmpty) {
                             With(remaining) { process in
-                                temp.set(OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.second(OneOf<Process, Set<Process>>.second(
+                                temp.set(OneOf<TemporaryInitial, OneOf<Process, FormalSet<Process>>>.second(OneOf<Process, FormalSet<Process>>.second(
                                         remaining.removing(process)
                                     )
                                 ))
-                                If(!c[process]) {
-                                    Goto(Label.li1)
+                                If(!state.outsideFinalCheck[process]) {
+                                    Goto(Action.Label.checkTurn)
                                 } else: {
-                                    Goto(Label.li4b)
+                                    Goto(Action.Label.checkNextPeer)
                                 }
                             }
                         } else: {
-                            Goto(Label.critical)
+                            Goto(Action.Label.critical)
                         }
                     }
 
-                    Do(Label.critical) { Skip() }
-                    Do(Label.li5) { c.set(c.updating(selfID, to: true)) }
-                    Do(Label.li6) { b.set(b.updating(selfID, to: true)) }
-                    Do(Label.nonCritical) { Goto(Label.li0) }
-                    LeadsTo("DeadlockFree",                         At(Label.li0, selfID),
-                        Proc.contains { member in At(Label.critical, member) }
+                    Do(Action.Label.critical) { Skip() }
+                    Do(Action.Label.releaseClaim) { state.outsideFinalCheck[selfID].set(true) }
+                    Do(Action.Label.withdrawIntent) { state.outsideProtocol[selfID].set(true) }
+                    Do(Action.Label.nonCritical) { Goto(Action.Label.announceIntent) }
+                    LeadsTo("DeadlockFree", At(Action.Label.announceIntent, selfID),
+                        config.processes.contains { member in At(Action.Label.critical, member) }
                     )
-                    LeadsTo("StarvationFree", At(Label.li0, selfID), At(Label.critical, selfID))
+                    LeadsTo("StarvationFree", At(Action.Label.announceIntent, selfID), At(Action.Label.critical, selfID))
                     LeadsTo("DeadlockFreedom",
-                        !At(Label.li5, selfID) && !At(Label.li6, selfID) && !At(Label.nonCritical, selfID),
-                        Proc.contains { member in At(Label.critical, member) }
+                        !At(Action.Label.releaseClaim, selfID) && !At(Action.Label.withdrawIntent, selfID) && !At(Action.Label.nonCritical, selfID),
+                        config.processes.contains { member in At(Action.Label.critical, member) }
                     )
-
                 }
-
-                MutualExclusion
-
             }
-
         }
     }
 }

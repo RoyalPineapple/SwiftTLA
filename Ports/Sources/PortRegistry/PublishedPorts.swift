@@ -43,7 +43,7 @@ private let models: [PortModel] = [
     .init(id: "transactional-key-value-store", file: "KeyValueStore/TransactionalKeyValueStore.swift", scenarios: { TransactionalKeyValueStoreChecks.scenarios }),
     .init(id: "dining-philosophers", file: "DiningPhilosophers/DiningPhilosophers.swift", scenarios: { [DiningPhilosophersChecks.fiveSeats, DiningPhilosophersChecks.safety, DiningPhilosophersChecks.oneSeat, DiningPhilosophersChecks.sixSeats] }),
     .init(id: "dijkstra-scholten", file: "ewd687a/DijkstraScholten.swift", scenarios: { try [DijkstraScholtenChecks.counters] }),
-    .init(id: "dijkstra-mutex", file: "dijkstra-mutex/DijkstraMutex.swift", scenarios: { try [DijkstraMutexChecks.fourProcessSafety, DijkstraMutexChecks.threeProcessLiveness] }),
+    .init(id: "dijkstra-mutex", file: "dijkstra-mutex/DijkstraMutex.swift", scenarios: { DijkstraMutexChecks.scenarios }),
     .init(id: "ewd840", file: "ewd840/EWD840.swift", scenarios: { EWD840Checks.scenarios }),
     .init(id: "ewd840-anim", file: "ewd840/EWD840Animation.swift", scenarios: { [EWD840AnimationChecks.ewd840_anim] }),
     .init(id: "echo", file: "echo/Echo.swift", scenarios: { try [EchoChecks.mcEcho] }),
