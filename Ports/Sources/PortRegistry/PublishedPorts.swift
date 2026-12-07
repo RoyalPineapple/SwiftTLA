@@ -140,8 +140,8 @@ private let models: [PortModel] = [
     .init(id: "hour-clock-2", file: "SpecifyingSystems/HourClock/HourClock2.swift", scenarios: { HourClock2Checks.scenarios }),
     .init(id: "least-circular-substring", file: "LeastCircularSubstring/LeastCircularSubstring.swift", scenarios: { try LeastCircularSubstringChecks.scenarios }),
     .init(id: "find-highest", file: "LearnProofs/FindHighest.swift", scenarios: { FindHighestChecks.scenarios }),
-    .init(id: "binary-search", file: "LoopInvariance/BinarySearch.swift", scenarios: { try BinarySearchChecks.scenarios }),
-    .init(id: "quicksort", file: "LoopInvariance/Quicksort.swift", scenarios: { try QuicksortChecks.scenarios }),
+    .init(id: "binary-search", file: "LoopInvariance/BinarySearch.swift", scenarios: { BinarySearchChecks.scenarios }),
+    .init(id: "quicksort", file: "LoopInvariance/Quicksort.swift", scenarios: { QuicksortChecks.scenarios }),
     .init(id: "chang-roberts", file: "chang_roberts/ChangRoberts.swift", scenarios: { ChangRobertsChecks.scenarios })
 ]
 

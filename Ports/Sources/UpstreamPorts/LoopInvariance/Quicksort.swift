@@ -6,6 +6,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum QuicksortModel {
+    package struct Configuration {
+        @TLAName("Values") package let values: Set<Int>
+        @TLAName("MaxSeqLen") package let maximumSequenceLength: Int
+    }
+
     package struct State {
         @TLAName("seq") package var sequence: [Int]
         @TLAName("seq0") package var originalSequence: [Int]
@@ -18,15 +23,12 @@ package enum QuicksortModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Quicksort") { (model: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Quicksort") { (model: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let values = model.parameter(tlaName: "Values", as: Set<Int>.self,
-                in: Subsets(of: Int.all))
-            let maximumSequenceLength = model.parameter(tlaName: "MaxSeqLen", as: Int.self, in: Int.all)
-            Assume(maximumSequenceLength >= 0)
+            Assume(config.maximumSequenceLength >= 0)
             let state = State.initially(in: model,
                 sequence: .oneOf(Sequences(
-                    of: values, lengths: IntRange(1, through: maximumSequenceLength))),
+                    of: config.values, lengths: IntRange(1, through: config.maximumSequenceLength))),
                 originalSequence: .value(State.initial(\.sequence)),
                 pendingRanges: .value(Set<Set<Int>>([]).inserting(IntRange(1, through: State.initial(\.sequence).count))))
             Algorithm("Quicksort", fairness: .weak) {
@@ -38,9 +40,9 @@ package enum QuicksortModel {
                             Let(Select(from: I) { x in I.allSatisfy { y in x <= y } }) { minimum in
                                 Let(Select(from: I) { x in I.allSatisfy { y in x >= y } }) { maximum in
                                     With(IntRange(minimum, through: maximum - 1)) { p in
-                                        With(Sequences(of: values,
+                                        With(Sequences(of: config.values,
                                             lengths: IntRange(state.sequence.count, through: state.sequence.count)).filter { t in
-                                            values.allSatisfy { value in
+                                            config.values.allSatisfy { value in
                                                 IntRange(1, through: state.sequence.count).filter { i in
                                                     t.expr[i] == value
                                                 }.count == IntRange(1, through: state.sequence.count).filter { i in
@@ -71,10 +73,10 @@ package enum QuicksortModel {
                     }
                 }
 
-                let typeOK = state.sequence.count >= 1 && state.sequence.count <= maximumSequenceLength
-                    && state.originalSequence.count >= 1 && state.originalSequence.count <= maximumSequenceLength
-                    && IntRange(1, through: state.sequence.count).allSatisfy { i in values.contains(state.sequence[i]) }
-                    && IntRange(1, through: state.originalSequence.count).allSatisfy { i in values.contains(state.originalSequence[i]) }
+                let typeOK = state.sequence.count >= 1 && state.sequence.count <= config.maximumSequenceLength
+                    && state.originalSequence.count >= 1 && state.originalSequence.count <= config.maximumSequenceLength
+                    && IntRange(1, through: state.sequence.count).allSatisfy { i in config.values.contains(state.sequence[i]) }
+                    && IntRange(1, through: state.originalSequence.count).allSatisfy { i in config.values.contains(state.originalSequence[i]) }
                     && state.pendingRanges.allSatisfy { I in
                         !I.isEmpty && I.isSubset(of: IntRange(1, through: state.originalSequence.count))
                     }
@@ -118,21 +120,11 @@ package enum QuicksortModel {
 package enum QuicksortChecks {
     package typealias Run = QuicksortModel.Machine.ValidationScenario
 
-    package static var mcQuicksort: Run {
-        get throws {
-            try .run("MCQuicksort",
-                     configuration: .init(values: [1, 2, 3], maximumSequenceLength: 4),
-                     checking: [.TypeOK, .PCorrect, .Inv, .Termination])
-        }
-    }
+    package static let mcQuicksort = run("MCQuicksort", .init(values: [1, 2, 3], maximumSequenceLength: 4))
+    package static let shortSequences = run("ShortSequences", .init(values: [0, 2], maximumSequenceLength: 3))
+    package static let scenarios = [mcQuicksort, shortSequences]
 
-    package static var shortSequences: Run {
-        get throws {
-            try .run("ShortSequences",
-                     configuration: .init(values: [0, 2], maximumSequenceLength: 3),
-                     checking: [.TypeOK, .PCorrect, .Inv, .Termination])
-        }
+    private static func run(_ name: String, _ configuration: QuicksortModel.Configuration) -> Run {
+        .run(name, configuration: configuration, checking: [.TypeOK, .PCorrect, .Inv, .Termination])
     }
-
-    package static var scenarios: [Run] { get throws { try [mcQuicksort, shortSequences] } }
 }
