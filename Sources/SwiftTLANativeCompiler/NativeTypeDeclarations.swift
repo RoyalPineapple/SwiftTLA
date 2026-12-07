@@ -74,7 +74,13 @@ package struct NativeTypeDeclarations: Sendable {
                 guard !containsNominal(key), let map = syntax.as(DictionaryTypeSyntax.self) else { return false }
                 return matches(key, map.key) && matches(value, map.value)
             default:
-                return supportsPublicValueType(type) && !type.components.contains(.string)
+                guard supportsPublicValueType(type) else { return false }
+                var components = type.components
+                while let component = components.popLast() {
+                    if component == .string { return false }
+                    components.append(contentsOf: component.components)
+                }
+                return true
             }
         }
         var result: Set<CompiledValueType> = []
@@ -94,7 +100,8 @@ package struct NativeTypeDeclarations: Sendable {
         return result
     }
 
-    package init(program: CompiledProgram, authoredRecords: Set<CompiledValueType> = []) {
+    package init(model: MacroCompilation) {
+        let program = model.program
         var types: [CompiledValueType] = []
         var values: [CompiledValue] = []
         var pendingPrograms = [program]
@@ -160,10 +167,10 @@ package struct NativeTypeDeclarations: Sendable {
             }
             pendingPrograms.append(contentsOf: program.refinements.map(\.abstract))
         }
-        self.init(types: types, literals: values, namedDomains: program.enums.domains)
+        self.init(types: types, literals: values, namedDomains: program.enums.domains, authoredRecords: model.authoredStorageRecords)
     }
 
-    init(types: [CompiledValueType], literals: [CompiledValue], namedDomains: [String: Set<CompiledValue>]) {
+    init(types: [CompiledValueType], literals: [CompiledValue], namedDomains: [String: Set<CompiledValue>], authoredRecords: Set<CompiledValueType> = []) {
         var names: [CompiledValueType: String] = [:]
         var records: [CompiledValueType] = []
         var nominalRecords: [CompiledValueType] = []
