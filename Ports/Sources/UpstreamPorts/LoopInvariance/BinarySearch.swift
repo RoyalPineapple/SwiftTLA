@@ -12,6 +12,11 @@ import SwiftTLAMacros
 /// atomic step, including its two scoped `with` bindings.
 @TLAModel
 package enum BinarySearchModel {
+    package struct Configuration {
+        @TLAName("Values") package let values: Set<Int>
+        @TLAName("MaxSeqLen") package let maximumSequenceLength: Int
+    }
+
     package struct State {
         @TLAName("seq") package var sortedValues: [Int]
         @TLAName("val") package var searchValue: Int
@@ -26,18 +31,15 @@ package enum BinarySearchModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "BinarySearch") { (model: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "BinarySearch") { (model: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let values = model.parameter(tlaName: "Values", as: Set<Int>.self,
-                in: Subsets(of: Int.all))
-            let maximumSequenceLength = model.parameter(tlaName: "MaxSeqLen", as: Int.self, in: Int.all)
-            Assume(maximumSequenceLength >= 0)
+            Assume(config.maximumSequenceLength >= 0)
             let state = State.initially(in: model,
                 sortedValues: .oneOf(SortedSequences(
-                    of: values,
-                    lengths: IntRange(1, through: maximumSequenceLength)
+                    of: config.values,
+                    lengths: IntRange(1, through: config.maximumSequenceLength)
                 )),
-                searchValue: .oneOf(values),
+                searchValue: .oneOf(config.values),
                 high: .value(State.initial(\.sortedValues).count))
             Algorithm("BinarySearch", fairness: .weak) {
 
@@ -56,14 +58,14 @@ package enum BinarySearchModel {
                     }
                 }
 
-                let typeOK = state.sortedValues.count >= 1 && state.sortedValues.count <= maximumSequenceLength
+                let typeOK = state.sortedValues.count >= 1 && state.sortedValues.count <= config.maximumSequenceLength
                     && IntRange(1, through: state.sortedValues.count).allSatisfy { index in
-                        values.contains(state.sortedValues[index])
+                        config.values.contains(state.sortedValues[index])
                             && IntRange(index + 1, through: state.sortedValues.count).allSatisfy { other in
                                 state.sortedValues[index] <= state.sortedValues[other]
                             }
                     }
-                    && values.contains(state.searchValue)
+                    && config.values.contains(state.searchValue)
                     && state.low >= 1 && state.low <= state.sortedValues.count + 1
                     && state.high >= 0 && state.high <= state.sortedValues.count
                     && state.result >= 0 && state.result <= state.sortedValues.count
@@ -96,21 +98,11 @@ package enum BinarySearchModel {
 package enum BinarySearchChecks {
     package typealias Run = BinarySearchModel.Machine.ValidationScenario
 
-    package static var mcBinarySearch: Run {
-        get throws {
-            try .run("MCBinarySearch",
-                     configuration: .init(values: [1, 2, 3, 4, 5], maximumSequenceLength: 8),
-                     checking: [.TypeOK, .Inv, .resultCorrect, .Termination])
-        }
-    }
+    package static let mcBinarySearch = run("MCBinarySearch", .init(values: [1, 2, 3, 4, 5], maximumSequenceLength: 8))
+    package static let shortSequences = run("ShortSequences", .init(values: [0, 2, 5], maximumSequenceLength: 3))
+    package static let scenarios = [mcBinarySearch, shortSequences]
 
-    package static var shortSequences: Run {
-        get throws {
-            try .run("ShortSequences",
-                     configuration: .init(values: [0, 2, 5], maximumSequenceLength: 3),
-                     checking: [.TypeOK, .Inv, .resultCorrect, .Termination])
-        }
+    private static func run(_ name: String, _ configuration: BinarySearchModel.Configuration) -> Run {
+        .run(name, configuration: configuration, checking: [.TypeOK, .Inv, .resultCorrect, .Termination])
     }
-
-    package static var scenarios: [Run] { get throws { try [mcBinarySearch, shortSequences] } }
 }
