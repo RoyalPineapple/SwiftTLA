@@ -57,10 +57,14 @@ package enum SingleLaneBridgeModel {
             Assume(firstPosition < bridgeStart && lastPosition > bridgeEnd && config.bridge.count < config.positions.count)
             let waitingCars = config.rightLane.filter { _ in lastPosition - bridgeEnd == 1 }
                 .union(config.leftLane.filter { _ in bridgeStart - firstPosition == 1 })
+            FormalDefinition("FirstWaitingCar", taking: FormalSet<Car>.self) { remaining -> Expr<Car> in
+                Select(from: remaining) { _ in true }
+            }
             let initialQueue = LetRec("SeqFromSet", taking: FormalSet<Car>.self,
                 { (queue: LocalRecursion<FormalSet<Car>, [Car]>, remaining: WithValue<FormalSet<Car>>) in
-                    let car = Select(from: remaining) { _ in true }
-                    return If(remaining.isEmpty, then: [Car](), else: queue(remaining.removing(car)).prepending(car))
+                    If(remaining.isEmpty, then: [Car](),
+                       else: queue(remaining.removing(FormalCall(as: Car.self, "FirstWaitingCar", remaining)))
+                           .prepending(FormalCall(as: Car.self, "FirstWaitingCar", remaining)))
                 }, in: { queue in queue(waitingCars) })
 
             let state = State.initially(in: scope,
