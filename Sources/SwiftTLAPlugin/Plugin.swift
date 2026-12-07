@@ -7,6 +7,7 @@ struct SwiftTLAPlugin: CompilerPlugin {
         ModelMacro.self,
         AuthoredStateMacro.self,
         AuthoredConfigurationMacro.self,
+        ConfigurationDomainMacro.self,
         FormalNameMacro.self,
         FiniteEnumMacro.self,
         ValueEnumMacro.self,

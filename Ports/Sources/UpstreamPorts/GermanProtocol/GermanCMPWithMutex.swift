@@ -29,6 +29,15 @@ package enum GermanCMPWithMutexModel {
         case grantShared = "GntS", grantExclusive = "GntE", invalidate = "Inv", acknowledge = "InvAck"
     }
 
+    package struct Configuration {
+        @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
+        package let nodes: Set<Node>
+        @TLADomain(Set<Node>([.noNode, .apNoNode]))
+        package let noNode: Node
+        @TLADomain(Set<Node>([.other, .apOther]))
+        package let other: Node
+    }
+
     package struct State {
         package var cache: FormalDictionary<Node, CacheState>
         @TLAName("chan1") package var requestChannel: FormalDictionary<Node, Command>
@@ -55,10 +64,10 @@ package enum GermanCMPWithMutexModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GermanCMPWithMutex") { (scope: SpecificationScope) in
-            let nodes = scope.parameter(as: Set<Node>.self, in: NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
-            let noNode = scope.parameter(as: Node.self, in: Set<Node>([.noNode, .apNoNode]))
-            let other = scope.parameter(as: Node.self, in: Set<Node>([.other, .apOther]))
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "GermanCMPWithMutex") { (scope: SpecificationScope, config: Configuration.Fields) in
+            let nodes = config.nodes
+            let noNode = config.noNode
+            let other = config.other
             Assume(!nodes.contains(noNode))
             Assume(!nodes.contains(other) && other != noNode)
             let requests = SetExpr<Command>.literal(.requestShared, .requestExclusive)

@@ -20,7 +20,10 @@ extension NativeSwiftEmitter {
         expressionFragments = fragments
         defer { expressionFragments = nil }
         let parameters = program.layout.parameters
-        let inputs = Dictionary(uniqueKeysWithValues: parameters.map { ($0.binder, "_parameter\($0.binder.ordinal)") })
+        let isAuthored = model.authoredHeader?.configuration != nil
+        let inputs = Dictionary(uniqueKeysWithValues: parameters.map {
+            ($0.binder, isAuthored ? "input.`\($0.reference.name)`" : "_parameter\($0.binder.ordinal)")
+        })
         let fields = try parameters.map {
             "public let `\($0.reference.name)`: \(try swiftType(program.bindingTypes[$0.binder]!))"
         }.joined(separator: "\n")
@@ -36,7 +39,6 @@ extension NativeSwiftEmitter {
             }
             return "\\Configuration.`\(parameter.reference.name)`: .init(swiftName: \(String(reflecting: parameter.reference.name)), formalName: \(String(reflecting: formalName)))"
         }.joined(separator: ",\n")
-        let isAuthored = model.authoredHeader?.configuration != nil
         let owner = isAuthored ? "input" : "self"
         let formalParameters = try parameters.map { parameter in
             let name = String(reflecting: parameter.reference.name)
@@ -44,20 +46,8 @@ extension NativeSwiftEmitter {
             return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(name))!, value: \(value))"
         }.joined(separator: ",\n")
         let storedConfiguration = includeStoredConfiguration ? "public let configuration: Configuration\npublic var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }" : ""
-        if isAuthored {
-            return try fragments.declarations("""
-            fileprivate static var _configurationIdentity: String { \(String(reflecting: program.identity.value)) }
-            fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
-                [\(formalNames)]
-            }
-            fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-                try SwiftTLA._nativeFormalProjection([\(formalParameters)])
-            }
-            \(storedConfiguration)
-            """)
-        }
         var body: [String] = []
-        for parameter in parameters {
+        for parameter in parameters where !isAuthored || model.constrainedConfigurationFields.contains(parameter.reference.name) {
             guard let domain = program.behavior.parameterDomains[parameter.binder] else {
                 throw unsupported("missing parameter domain: \(parameter.reference.name)")
             }
@@ -73,7 +63,25 @@ extension NativeSwiftEmitter {
                     path: \(String(reflecting: "configuration." + parameter.reference.name)),
                     expected: "a member of the declared parameter domain", actual: \(nativeStringType)(describing: \(value)))
             }
-            self.`\(parameter.reference.name)` = \(value)
+            """)
+            if !isAuthored { body.append("self.`\(parameter.reference.name)` = \(value)") }
+        }
+        if isAuthored {
+            let validator = body.isEmpty ? "" : """
+            fileprivate static func _validateConfiguration(_ input: Configuration) throws {
+                \(body.joined(separator: "\n"))
+            }
+            """
+            return try fragments.declarations("""
+            \(validator)
+            fileprivate static var _configurationIdentity: String { \(String(reflecting: program.identity.value)) }
+            fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
+                [\(formalNames)]
+            }
+            fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
+                try SwiftTLA._nativeFormalProjection([\(formalParameters)])
+            }
+            \(storedConfiguration)
             """)
         }
         var declarations = try fragments.declarations("""

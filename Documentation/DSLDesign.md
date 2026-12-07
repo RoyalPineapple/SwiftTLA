@@ -1066,6 +1066,8 @@ TLC report its verdict separately from graph, property, and deadlock results.
 
 #### Configuration belongs to the model
 
+A field normally accepts the domain of its Swift type. Use `@TLADomain` when only a subset is legal. For example, `@TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(FormalSet<DeviceID>.self)))` on `let devices: FormalSet<DeviceID>` requires at least one device. The generated configuration initializer throws for an empty set.
+
 Dining Philosophers declares one input. Swift callers use `tableSize`, and the
 exported module uses the published constant `NP`.
 

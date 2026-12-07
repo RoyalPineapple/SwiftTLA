@@ -51,6 +51,17 @@ package enum APGermanDataModel {
         package let data: Payload
     }
 
+    package struct Configuration {
+        @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
+        package let nodes: Set<Node>
+        @TLADomain(Set<Node>([.noNode, .apNoNode]))
+        package let noNode: Node
+        @TLADomain(NonEmptySubsets(of: Set<Payload>([.d1, .d2, .ap1, .ap2]).assuming(Set<Payload>.self)))
+        package let data: Set<Payload>
+        @TLADomain(Set<Payload>([.noData, .apNoData]))
+        package let noData: Payload
+    }
+
     package struct State {
         package var cache: FormalDictionary<Node, Line>
         @TLAName("chan1") package var requestChannel: FormalDictionary<Node, Message>
@@ -77,11 +88,11 @@ package enum APGermanDataModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GermanData") { (scope: SpecificationScope) in
-            let nodes = scope.parameter(as: Set<Node>.self, in: NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
-            let noNode = scope.parameter(as: Node.self, in: Set<Node>([.noNode, .apNoNode]))
-            let data = scope.parameter(as: Set<Payload>.self, in: NonEmptySubsets(of: Set<Payload>([.d1, .d2, .ap1, .ap2]).assuming(Set<Payload>.self)))
-            let noData = scope.parameter(as: Payload.self, in: Set<Payload>([.noData, .apNoData]))
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "GermanData") { (scope: SpecificationScope, config: Configuration.Fields) in
+            let nodes = config.nodes
+            let noNode = config.noNode
+            let data = config.data
+            let noData = config.noData
             Assume(!nodes.contains(noNode))
             Assume(!data.contains(noData))
             let payloads = data.inserting(noData)

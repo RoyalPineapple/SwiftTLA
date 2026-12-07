@@ -42,6 +42,10 @@ public macro spec(_ name: StaticString, @SpecBuilder scoped body: (Specification
 @attached(peer)
 public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAPlugin", type: "FormalNameMacro")
 
+/// Restricts a Configuration field to an explicit formal set of allowed values.
+@attached(peer)
+public macro TLADomain<Domain: FormalSetValue>(_ domain: some TypedExpression<Domain>) = #externalMacro(module: "SwiftTLAPlugin", type: "ConfigurationDomainMacro")
+
 @attached(memberAttribute)
 @attached(member, names: named(Label))
 public macro _TLAActionPayloads(_ names: String...) = #externalMacro(module: "SwiftTLAPlugin", type: "ModelMacro")
