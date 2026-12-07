@@ -22,13 +22,13 @@ package enum ReachabilityAssumptions {
             let nodes = config.nodes
             let subsets = Subsets(of: nodes)
             let allGraphs = Functions(from: nodes, to: subsets)
-            FormalDefinition("FollowsEdges", taking: [Node].self, Dictionary<Node, Set<Node>>.self) { path, graph -> Expr<Bool> in
+            FormalDefinition("FollowsEdges", taking: [Node].self, Dictionary<Node, FormalSet<Node>>.self) { path, graph -> Expr<Bool> in
                 IntRange(1, through: path.count - 1).allSatisfy { i in
                     graph[path[i]].contains(path[i + 1])
                 }
             }
             let paths = Sequences(of: nodes, lengths: IntRange(1, through: nodes.count))
-            FormalDefinition("ReachableFrom", taking: Set<Node>.self, Dictionary<Node, Set<Node>>.self) { starts, graph -> Expr<Set<Node>> in
+            FormalDefinition("ReachableFrom", taking: FormalSet<Node>.self, Dictionary<Node, FormalSet<Node>>.self) { starts, graph -> Expr<FormalSet<Node>> in
                 nodes.filter { end in
                     paths.contains { path in
                         starts.contains(path[1]) && path[path.count] == end
@@ -37,20 +37,20 @@ package enum ReachabilityAssumptions {
                 }
             }
 
-            FormalDefinition("CheckGraph", taking: Dictionary<Node, Set<Node>>.self) { graph -> Expr<Bool> in
+            FormalDefinition("CheckGraph", taking: Dictionary<Node, FormalSet<Node>>.self) { graph -> Expr<Bool> in
                 subsets.allSatisfy { s in
-                    let reachable = FormalCall(as: Set<Node>.self, "ReachableFrom", s, graph)
+                    let reachable = FormalCall(as: FormalSet<Node>.self, "ReachableFrom", s, graph)
                     return s.isSubset(of: reachable)
                         && subsets.allSatisfy { t in
                             !s.allSatisfy { n in graph[n].isSubset(of: s.union(t)) }
-                                || s.union(FormalCall(as: Set<Node>.self, "ReachableFrom", t, graph))
-                                    == FormalCall(as: Set<Node>.self, "ReachableFrom", s.union(t), graph)
+                                || s.union(FormalCall(as: FormalSet<Node>.self, "ReachableFrom", t, graph))
+                                    == FormalCall(as: FormalSet<Node>.self, "ReachableFrom", s.union(t), graph)
                         }
-                        && s.allSatisfy { n in reachable.contains(n) && reachable == FormalCall(as: Set<Node>.self, "ReachableFrom", s.union(graph[n]), graph) }
-                } && FormalCall(as: Set<Node>.self, "ReachableFrom", Set<Node>(), graph).isEmpty
+                        && s.allSatisfy { n in reachable.contains(n) && reachable == FormalCall(as: FormalSet<Node>.self, "ReachableFrom", s.union(graph[n]), graph) }
+                } && FormalCall(as: FormalSet<Node>.self, "ReachableFrom", FormalSet<Node>(), graph).isEmpty
             }
             let sampledGraphs = IntRange(1, through: config.samples).mapping { _ in
-                Dictionary<Node, Set<Node>>.mapping(over: nodes) { _ in RandomElement(from: subsets) }
+                Dictionary<Node, FormalSet<Node>>.mapping(over: nodes) { _ in RandomElement(from: subsets) }
             }
             Assume(If(config.samples == 0, then: allGraphs.allSatisfy { graph in
                 FormalCall(as: Bool.self, "CheckGraph", graph)
