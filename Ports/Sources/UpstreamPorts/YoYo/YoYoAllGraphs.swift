@@ -6,12 +6,12 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum YoYoAllGraphsModel {
-    package enum Direction: String, TLAValueType {
+    package enum Direction: String, CaseIterable, Sendable {
         case down, up
         package static var defaultValue: Self { .down }
     }
 
-    package enum Reply: String, TLAValueType {
+    package enum Reply: String, CaseIterable, Sendable {
         case yes, no
         package static var defaultValue: Self { .no }
     }
