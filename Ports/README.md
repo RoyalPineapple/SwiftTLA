@@ -1,6 +1,6 @@
 # Upstream ports
 
-Each model under `Sources/UpstreamPorts` keeps the published action labels. Its Swift declaration owns the algorithm and its validation selections. KVsnap’s formal imports live beside it in `KeyValueStore/Modules`. The pinned upstream TLA and CFG inputs live in `Verification/FiniteGraph/fixtures`.
+Each model under `Sources/UpstreamPorts` keeps the published action labels. The model declares its inputs and behavior. Its peer checks select the configuration and the properties for each run. KVsnap’s formal imports live beside it in `KeyValueStore/Modules`. The pinned upstream TLA and CFG inputs live in `Verification/FiniteGraph/fixtures`.
 
 ## Where to start
 
@@ -9,6 +9,7 @@ Each model under `Sources/UpstreamPorts` keeps the published action labels. Its 
 | An ordered queue and distinct participants | [Readers–Writers](Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift) | `.enqueueReadRequest(actor: 2)` appends a request. `grantNextRequest` examines the head. |
 | A dictionary of per-seat resources | [Dining Philosophers](Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift) | Follow the philosopher’s turn from its local hunger flag to the two neighbouring forks. |
 | A set of positional values | [Paxos Voting](Sources/UpstreamPorts/Paxos/TuringVoting.swift) | Each acceptor records votes as ballot–choice pairs. A second copy of the same pair adds no vote. |
+| A configurable graph | [AP Spanning Tree](Sources/UpstreamPorts/SpanningTree/APSpanTree.swift) | Supply nodes, edges and a root. Follow a relaxation that changes a node’s parent and distance. |
 | A typed callback and external work | [Camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift) | Follow `.cancelRecording` to the writer request, then `.writerFinished(attempt:)` to the decision to discard. |
 
 This directory is a Swift package. It depends on SwiftTLA’s library, macros, and checker products. In this repository the dependency resolves to the parent directory. To use the ports in a separate checkout, set `SWIFTTLA_PACKAGE_PATH` to a checkout of the matching SwiftTLA revision.

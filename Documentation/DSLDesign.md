@@ -1131,24 +1131,31 @@ They use the same identities and configuration values.
 
 #### Set-valued parameters
 
-Ordinary Swift sets can supply parameter values, legal domains, and model state:
+A configured model declares its inputs in a nested Swift struct. For example,
+the AP spanning-tree algorithm takes a node set, edges, a root and a distance
+bound. Its configuration includes these fields:
 
 ```swift
-let nodes = scope.parameter(as: Set<Int>.self,
-    in: Set<Set<Int>>([Set<Int>([1]), Set<Int>([1, 2, 3])]))
-let quorum = scope.parameter(as: Int.self, in: IntRange(1, through: nodes.cardinality))
-let selected = scope.sharedVar(initial: Set<Int>([]))
-
-Validation("threeNodes", label: "Three nodes") {
-    Bind(nodes, to: Set<Int>([1, 2, 3]))
-    Bind(quorum, to: 2)
-}
+@TLAName("Nodes") package let nodes: Set<FormalString>
+@TLAName("Root") package let root: FormalString
+@TLAName("MaxCardinality") package let maxCardinality: Int
+@TLAName("Edges") package let edges: Set<Set<FormalString>>
 ```
 
-The generated configuration stores `Set<Int>`. Its initializer checks both the
-set domain and the dependent quorum domain. Scenario bindings use the same
-configuration initializer. Different populations retain the same generated
-state and action types. Export changes constant bindings, not the transition module.
+Inside the spec, `Assume(nodes.contains(config.root) && config.maxCardinality >= nodes.count)`
+relates the inputs. Each edge must contain two distinct members of `nodes`.
+A peer run supplies concrete values and selects the invariant:
+
+```swift
+package static let newRoot = Run.run("NewRoot",
+    configuration: .init(nodes: ["east", "west"], root: "west", maxCardinality: 2,
+                         edges: [["east", "west"]]),
+    checking: [.TypeOK], deadlock: nil)
+```
+
+The published run and this two-node run use the same transition module.
+Their CFGs bind different constants. `FormalString` preserves the identity
+of the published TLA string values. [Model and configured runs](../Ports/Sources/UpstreamPorts/SpanningTree/APSpanTree.swift)
 
 Set expressions support membership, cardinality, subset checks, union,
 intersection, difference, insertion, and removal. These operations preserve the
