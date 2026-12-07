@@ -10,6 +10,8 @@ public struct AuthoredConfigurationMacro: MemberMacro, ExtensionMacro {
         guard let config = declaration.as(StructDeclSyntax.self),
               let owner = node.arguments?.as(LabeledExprListSyntax.self)?.first?.expression.as(MemberAccessExprSyntax.self)?.base else { return [] }
         let fields = try AuthoredStateField.read(config, configuration: true)
+        let constrained = fields.contains(where: \.hasExplicitDomain)
+        let check = constrained ? "try " + owner.trimmedDescription + "._validateConfiguration(self)" : ""
         let arguments = fields.map { "`\($0.name)`: \($0.type)" }.joined(separator: ", ")
         let assignments = fields.map { "self.`\($0.name)` = `\($0.name)`" }.joined(separator: "\n")
         let handles = fields.map { "public let `\($0.name)`: SwiftTLA.ModelParameter<\($0.type)>" }.joined(separator: "\n")
@@ -22,7 +24,7 @@ public struct AuthoredConfigurationMacro: MemberMacro, ExtensionMacro {
         }.joined(separator: ", ")
         let bindings = fields.map { "SwiftTLA.Bind(Self._parameters.fields.`\($0.name)`, to: self.`\($0.name)`)" }.joined(separator: "\n")
         return [
-            "public init(\(raw: arguments)) { \(raw: assignments) }",
+            "public init(\(raw: arguments)) \(raw: constrained ? "throws" : "") { \(raw: assignments)\n\(raw: check) }",
             "public struct Fields: Sendable { \(raw: handles) }",
             "public static let _parameters = SwiftTLA._ConfigurationParameters { scope in Fields(\(raw: register)) }",
             "public static var modelCompilationIdentity: String? { \(owner)._configurationIdentity }",
@@ -36,5 +38,17 @@ public struct AuthoredConfigurationMacro: MemberMacro, ExtensionMacro {
                                 providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo _: [TypeSyntax],
                                 in _: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
         [try ExtensionDeclSyntax("extension \(type): SwiftTLA._AuthoredConfiguration {}")]
+    }
+}
+
+public struct ConfigurationDomainMacro: PeerMacro {
+    public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
+                                in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        guard declaration.is(VariableDeclSyntax.self),
+              let owner = context.lexicalContext.first?.as(StructDeclSyntax.self), owner.name.text == "Configuration",
+              context.lexicalContext.dropFirst().contains(where: { $0.is(EnumDeclSyntax.self) || $0.is(StructDeclSyntax.self) }) else {
+            throw SourceParseDiagnostic(message: "Use @TLADomain on a model Configuration field.", source: node.trimmedDescription)
+        }
+        return []
     }
 }

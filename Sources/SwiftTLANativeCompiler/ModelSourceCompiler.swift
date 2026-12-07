@@ -146,9 +146,22 @@ package enum TLASpecVerifier {
                     }
                 }
             }
+            var payloadLabels: [String: [String]] = [:]
+            if let action = memberList.compactMap({ $0.decl.as(EnumDeclSyntax.self) }).first(where: {
+                $0.name.text == source.header?.actions
+            }) {
+                for member in action.memberBlock.members {
+                    guard let cases = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
+                    for element in cases.elements {
+                        guard let parameters = element.parameterClause?.parameters else { continue }
+                        payloadLabels[element.name.sourceIdentifierName] = parameters.map { $0.firstName?.sourceIdentifierName ?? "_" }
+                    }
+                }
+            }
             let model = try MacroCompilation(
                 typeName: typeName, namespace: declaration.is(EnumDeclSyntax.self), program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
-                authoredActionNames: actionNames,
+                authoredActionNames: actionNames, payloadLabels: payloadLabels,
+                constrainedConfigurationFields: Set(parser.configurationFields.filter(\.hasExplicitDomain).map(\.name)),
                 sourceSetIdentities: Set(enumInfos.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities),
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
                 branchLocations: branchLocations,

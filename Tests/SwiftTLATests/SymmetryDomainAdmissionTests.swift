@@ -34,6 +34,22 @@ struct SymmetryDomainAdmissionTests {
         _ = try spec.compile()
     }
 
+    @Test("A checked symmetry view keeps the actual member values")
+    func checkedViewPreservesFiniteMembers() throws {
+        func model(_ allowed: [TLAValue]) -> TLASpec {
+            let finite = FormalValueShape.finite(typeName: "Member", values: allowed)
+            let members = Expr<FormalSet<Int>>(.assertView(.setLiteral([.value(.int(1)), .value(.int(2))]), .set(finite)))
+            return TLASpec("CheckedSymmetry") { scope in
+                let selected = scope.parameter(as: FormalSet<Int>.self, in: NonEmptySubsets(of: members), _name: "selected")
+                Symmetry(_name: "Group", selected)
+            }
+        }
+        try model([.int(1), .int(2), .int(3)]).validateSymmetryDeclarations()
+        #expect(throws: CompilationDiagnostic.self) {
+            try model([.int(1)]).validateSymmetryDeclarations()
+        }
+    }
+
     @Test("Independent permutation groups reject a member shared by both parameters")
     func independentDomainsCannotOverlap() {
         let spec = TLASpec("OverlappingGroups") { scope in

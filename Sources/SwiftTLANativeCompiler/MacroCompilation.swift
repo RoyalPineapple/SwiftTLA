@@ -8,6 +8,7 @@ package final class MacroCompilation: Sendable {
     let hasPublicActionDeclarations: Bool
     package let isParameterlessRefinementTarget: Bool
     let sourceSetIdentities: Set<String>
+    let constrainedConfigurationFields: Set<String>
     let authoredHeader: SpecTypeHeader?
     let effectsType: String?
     let typeName: String
@@ -20,7 +21,7 @@ package final class MacroCompilation: Sendable {
     let stackSeedSource: OrderedIntStackSeedSource?
     let procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource]
 
-    package init(typeName: String, namespace: Bool = false, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:],
+    package init(typeName: String, namespace: Bool = false, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:], payloadLabels: [String: [String]] = [:], constrainedConfigurationFields: Set<String> = [],
          sourceSetIdentities: Set<String> = [], isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil, authoredHeader: SpecTypeHeader? = nil, directCopySource: DirectCopySource? = nil,
          directCopyLexicalSource: DirectCopyLexicalSource? = nil,
          stackSeedSource: OrderedIntStackSeedSource? = nil,
@@ -30,6 +31,7 @@ package final class MacroCompilation: Sendable {
         self.effectsType = effectsType
         self.isParameterlessRefinementTarget = isParameterlessRefinementTarget
         self.branchLocations = branchLocations
+        self.constrainedConfigurationFields = constrainedConfigurationFields
         self.hasPublicActionDeclarations = hasPublicActionDeclarations
         self.namespace = namespace
         self.typeName = typeName
@@ -38,7 +40,7 @@ package final class MacroCompilation: Sendable {
         self.directCopyLexicalSource = directCopyLexicalSource
         self.stackSeedSource = stackSeedSource
         self.procedureLoopSources = procedureLoopSources
-        api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions, authoredActionNames: authoredActionNames)
+        api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions, authoredActionNames: authoredActionNames, payloadLabels: payloadLabels)
     }
 }
 

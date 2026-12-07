@@ -62,17 +62,17 @@ private func finiteSymmetryDeclaration<Member: TLAValueConvertible & Hashable>(
   return SymmetrySetDecl(name, converted, sourceIssue: issue)
 }
 
-public func Symmetry<Member: TLAValueType>(_ name: String, _ members: ModelParameter<Set<Member>>) -> SymmetrySetDecl {
+public func Symmetry<Domain: FormalSetValue>(_ name: String, _ members: ModelParameter<Domain>) -> SymmetrySetDecl {
   SymmetrySetDecl(name, domain: .parameter(members.reference))
 }
 
-public func Symmetry<Member: TLAValueType>(_name: String = "", _ members: ModelParameter<Set<Member>>) -> SymmetrySetDecl {
+public func Symmetry<Domain: FormalSetValue>(_name: String = "", _ members: ModelParameter<Domain>) -> SymmetrySetDecl {
   SymmetrySetDecl(_name, domain: .parameter(members.reference))
 }
 
 /// Permute values within each set independently.
-public func Symmetry<A: TLAValueType, B: TLAValueType>(
-  _name: String = "", independently first: ModelParameter<Set<A>>, _ second: ModelParameter<Set<B>>
+public func Symmetry<A: FormalSetValue, B: FormalSetValue>(
+  _name: String = "", independently first: ModelParameter<A>, _ second: ModelParameter<B>
 ) -> SymmetrySetDecl {
   SymmetrySetDecl(_name, domain: .independentParameters(first.reference, second.reference))
 }
@@ -219,6 +219,11 @@ extension TLASpec {
   private func literalSymmetrySet(_ expression: StateExpr) -> Set<TLAValue>? {
     switch expression {
     case .value(.set(let values)): return values
+    case .assertView(let source, let shape):
+      guard let members = literalSymmetrySet(source), shape.accepts(CompiledValue(formal: .set(members))) else {
+        return nil
+      }
+      return members
     case .setLiteral(let values):
       let members = values.compactMap { value -> TLAValue? in
         if case .value(let literal) = value { return literal }

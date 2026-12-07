@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum GermanCMPWithMutexModel {
-    package enum Node: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, noNode, other
         case ap1 = "n1_OF_NODE", ap2 = "n2_OF_NODE"
         case apNoNode = "noNode_OF_NODE", apOther = "other_OF_NODE"
@@ -20,117 +20,151 @@ package enum GermanCMPWithMutexModel {
         }
     }
 
-    private enum Step: String, CaseIterable {
-        case sendReq = "SendReq", recvReq = "RecvReq", sendInv = "SendInv", sendInvAck = "SendInvAck"
-        case recvInvAck = "RecvInvAck", sendGnt = "SendGnt", recvGnt = "RecvGnt"
-        case absRecvReq = "ABS_RecvReq", absSendGnt = "ABS_SendGnt", absRecvInvAck = "ABS_RecvInvAck"
+    package enum CacheState: String, CaseIterable, FormalCollectionElement {
+        case invalid = "I", shared = "S", exclusive = "E"
+    }
+
+    package enum Command: String, CaseIterable, FormalCollectionElement {
+        case empty = "Empty", requestShared = "ReqS", requestExclusive = "ReqE"
+        case grantShared = "GntS", grantExclusive = "GntE", invalidate = "Inv", acknowledge = "InvAck"
+    }
+
+    package struct Configuration {
+        @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(FormalSet<Node>.self)))
+        package let nodes: FormalSet<Node>
+        @TLADomain(Set<Node>([.noNode, .apNoNode]))
+        package let noNode: Node
+        @TLADomain(Set<Node>([.other, .apOther]))
+        package let other: Node
+    }
+
+    package struct State {
+        package var cache: FormalDictionary<Node, CacheState>
+        @TLAName("chan1") package var requestChannel: FormalDictionary<Node, Command>
+        @TLAName("chan2") package var responseChannel: FormalDictionary<Node, Command>
+        @TLAName("chan3") package var acknowledgementChannel: FormalDictionary<Node, Command>
+        @TLAName("invSet") package var awaitingInvalidation: FormalSet<Node>
+        @TLAName("shrSet") package var sharers: FormalSet<Node>
+        @TLAName("exGntd") package var exclusiveGranted: Bool = false
+        @TLAName("curCmd") package var currentCommand: Command = Command.empty
+        @TLAName("curPtr") package var requester: Node
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("SendReq") case sendRequest(node: Node)
+        @TLAName("RecvReq") case receiveRequest(node: Node)
+        @TLAName("SendInv") case sendInvalidation(node: Node)
+        @TLAName("SendInvAck") case acknowledgeInvalidation(node: Node)
+        @TLAName("RecvInvAck") case receiveAcknowledgement(node: Node)
+        @TLAName("SendGnt") case sendGrant(node: Node)
+        @TLAName("RecvGnt") case receiveGrant(node: Node)
+        @TLAName("ABS_RecvReq") case receiveAbstractRequest
+        @TLAName("ABS_SendGnt") case grantAbstractRequest
+        @TLAName("ABS_RecvInvAck") case receiveAbstractAcknowledgement
     }
 
     package static var spec: TLASpec {
-        #spec("GermanCMPWithMutex") { scope in
-            let nodes = scope.parameter(as: Set<Node>.self, in: Set<Set<Node>>([Set<Node>([Node.n1, Node.n2]), Set<Node>([Node.ap1, Node.ap2])]))
-            let noNode = scope.parameter(as: Node.self, in: Set<Node>([Node.noNode, Node.apNoNode]))
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "GermanCMPWithMutex") { (scope: SpecificationScope, config: Configuration.Fields) in
+            let nodes = config.nodes
+            let noNode = config.noNode
+            let other = config.other
             Assume(!nodes.contains(noNode))
-            let other = scope.parameter(as: Node.self, in: Set<Node>([Node.other, Node.apOther]))
             Assume(!nodes.contains(other) && other != noNode)
-            let requests = Set<String>(["ReqS", "ReqE"])
-            let grants = Set<String>(["GntS", "GntE"])
-            let cache = scope.sharedVar(initial: Dictionary<Node, String>.mapping(over: nodes) { _ in "I" })
-            let chan1 = scope.sharedVar(initial: Dictionary<Node, String>.mapping(over: nodes) { _ in "Empty" })
-            let chan2 = scope.sharedVar(initial: Dictionary<Node, String>.mapping(over: nodes) { _ in "Empty" })
-            let chan3 = scope.sharedVar(initial: Dictionary<Node, String>.mapping(over: nodes) { _ in "Empty" })
-            let invSet = scope.sharedVar(initial: Set<Node>())
-            let shrSet = scope.sharedVar(initial: Set<Node>())
-            let exGntd = scope.sharedVar(initial: false)
-            let curCmd = scope.sharedVar(initial: "Empty")
-            let curPtr = scope.sharedVar(initial: noNode)
+            let requests = SetExpr<Command>.literal(.requestShared, .requestExclusive)
+            let grants = SetExpr<Command>.literal(.grantShared, .grantExclusive)
+            let emptyChannel = FormalDictionary<Node, Command>.mapping(over: nodes) { _ in Command.empty }
+            let state = State.initially(in: scope,
+                cache: .value(FormalDictionary<Node, CacheState>.mapping(over: nodes) { _ in CacheState.invalid }),
+                requestChannel: .value(emptyChannel), responseChannel: .value(emptyChannel),
+                acknowledgementChannel: .value(emptyChannel), awaitingInvalidation: .value(FormalSet<Node>()),
+                sharers: .value(FormalSet<Node>()), requester: .value(noNode))
 
-            Do(Step.sendReq, over: nodes) { i in
-                Guard(chan1[i] == "Empty")
+            Do(Action.Label.sendRequest, over: nodes) { node in
+                Guard(state.requestChannel[node] == Command.empty)
                 With(requests) { c in
-                    Guard(cache[i] == "I" || (c == "ReqE" && cache[i] == "S"))
-                    chan1[i].set(c)
+                    Guard(state.cache[node] == CacheState.invalid || (c == Command.requestExclusive && state.cache[node] == CacheState.shared))
+                    state.requestChannel[node].set(c)
                 }
             }
-            Do(Step.recvReq, over: nodes) { i in
-                Guard(curCmd == "Empty" && requests.contains(chan1[i]))
-                curCmd.set(chan1[i])
-                curPtr.set(i)
-                chan1[i].set("Empty")
-                invSet.set(shrSet)
+            Do(Action.Label.receiveRequest, over: nodes) { node in
+                Guard(state.currentCommand == Command.empty && requests.contains(state.requestChannel[node]))
+                state.currentCommand.set(state.requestChannel[node])
+                state.requester.set(node)
+                state.requestChannel[node].set(Command.empty)
+                state.awaitingInvalidation.set(state.sharers)
             }
-            Do(Step.sendInv, over: nodes) { i in
-                Guard(chan2[i] == "Empty" && invSet.contains(i))
-                Guard(curCmd == "ReqE" || (curCmd == "ReqS" && exGntd))
-                chan2[i].set("Inv")
-                invSet.remove(i)
+            Do(Action.Label.sendInvalidation, over: nodes) { node in
+                Guard(state.responseChannel[node] == Command.empty && state.awaitingInvalidation.contains(node))
+                Guard(state.currentCommand == Command.requestExclusive || (state.currentCommand == Command.requestShared && state.exclusiveGranted))
+                state.responseChannel[node].set(Command.invalidate)
+                state.awaitingInvalidation.remove(node)
             }
-            Do(Step.sendInvAck, over: nodes) { i in
-                Guard(chan2[i] == "Inv" && chan3[i] == "Empty")
-                chan2[i].set("Empty")
-                chan3[i].set("InvAck")
-                cache[i].set("I")
+            Do(Action.Label.acknowledgeInvalidation, over: nodes) { node in
+                Guard(state.responseChannel[node] == Command.invalidate && state.acknowledgementChannel[node] == Command.empty)
+                state.responseChannel[node].set(Command.empty)
+                state.acknowledgementChannel[node].set(Command.acknowledge)
+                state.cache[node].set(CacheState.invalid)
             }
-            Do(Step.recvInvAck, over: nodes) { i in
-                Guard(chan3[i] == "InvAck" && curCmd != "Empty")
-                chan3[i].set("Empty")
-                shrSet.remove(i)
-                exGntd.set(false)
+            Do(Action.Label.receiveAcknowledgement, over: nodes) { node in
+                Guard(state.acknowledgementChannel[node] == Command.acknowledge && state.currentCommand != Command.empty)
+                state.acknowledgementChannel[node].set(Command.empty)
+                state.sharers.remove(node)
+                state.exclusiveGranted.set(false)
             }
-            Do(Step.sendGnt, over: nodes) { i in
-                Guard(requests.contains(curCmd) && curPtr == i && chan2[i] == "Empty")
-                Guard(!exGntd && (curCmd != "ReqE" || shrSet.isEmpty))
-                chan2[i].set(If(curCmd == "ReqS", then: "GntS", else: "GntE"))
-                shrSet.insert(i)
-                exGntd.set(curCmd == "ReqE")
-                curCmd.set("Empty")
-                curPtr.set(noNode)
+            Do(Action.Label.sendGrant, over: nodes) { node in
+                Guard(requests.contains(state.currentCommand) && state.requester == node && state.responseChannel[node] == Command.empty)
+                Guard(!state.exclusiveGranted && (state.currentCommand != Command.requestExclusive || state.sharers.isEmpty))
+                state.responseChannel[node].set(If(state.currentCommand == Command.requestShared, then: Command.grantShared, else: Command.grantExclusive))
+                state.sharers.insert(node)
+                state.exclusiveGranted.set(state.currentCommand == Command.requestExclusive)
+                state.currentCommand.set(Command.empty)
+                state.requester.set(noNode)
             }
-            Do(Step.recvGnt, over: nodes) { i in
-                Guard(grants.contains(chan2[i]))
-                cache[i].set(If(chan2[i] == "GntS", then: "S", else: "E"))
-                chan2[i].set("Empty")
+            Do(Action.Label.receiveGrant, over: nodes) { node in
+                Guard(grants.contains(state.responseChannel[node]))
+                state.cache[node].set(If(state.responseChannel[node] == Command.grantShared, then: CacheState.shared, else: CacheState.exclusive))
+                state.responseChannel[node].set(Command.empty)
             }
 
-            Do(Step.absRecvReq) {
-                Guard(curCmd == "Empty")
-                With(requests) { c in curCmd.set(c) }
-                curPtr.set(other)
-                invSet.set(shrSet)
+            Do(Action.Label.receiveAbstractRequest) {
+                Guard(state.currentCommand == Command.empty)
+                With(requests) { c in state.currentCommand.set(c) }
+                state.requester.set(other)
+                state.awaitingInvalidation.set(state.sharers)
             }
-            Do(Step.absSendGnt) {
-                Guard(requests.contains(curCmd) && curPtr == other && !exGntd)
-                Guard(curCmd != "ReqE" || shrSet.isEmpty)
-                exGntd.set(curCmd == "ReqE")
-                curCmd.set("Empty")
-                curPtr.set(noNode)
+            Do(Action.Label.grantAbstractRequest) {
+                Guard(requests.contains(state.currentCommand) && state.requester == other && !state.exclusiveGranted)
+                Guard(state.currentCommand != Command.requestExclusive || state.sharers.isEmpty)
+                state.exclusiveGranted.set(state.currentCommand == Command.requestExclusive)
+                state.currentCommand.set(Command.empty)
+                state.requester.set(noNode)
             }
-            Do(Step.absRecvInvAck) {
-                Guard(curCmd != "Empty" && exGntd)
-                Guard(nodes.allSatisfy { j in cache[j] != "E" && chan2[j] != "GntE" && chan3[j] != "InvAck" })
-                exGntd.set(false)
+            Do(Action.Label.receiveAbstractAcknowledgement) {
+                Guard(state.currentCommand != Command.empty && state.exclusiveGranted)
+                Guard(nodes.allSatisfy { peer in state.cache[peer] != CacheState.exclusive && state.responseChannel[peer] != Command.grantExclusive && state.acknowledgementChannel[peer] != Command.acknowledge })
+                state.exclusiveGranted.set(false)
             }
 
             Invariant("TypeOK") {
-                Functions(from: nodes, to: Set<String>(["I", "S", "E"])).contains(cache)
-                Functions(from: nodes, to: Set<String>(["Empty", "ReqS", "ReqE"])).contains(chan1)
-                Functions(from: nodes, to: Set<String>(["Empty", "Inv", "GntS", "GntE"])).contains(chan2)
-                Functions(from: nodes, to: Set<String>(["Empty", "InvAck"])).contains(chan3)
-                invSet.isSubset(of: nodes) && shrSet.isSubset(of: nodes)
-                Set<Bool>([false, true]).contains(exGntd)
-                Set<String>(["Empty", "ReqS", "ReqE"]).contains(curCmd)
-                nodes.contains(curPtr) || curPtr == noNode || curPtr == other
+                Functions(from: nodes, to: SetExpr<CacheState>.literal(.invalid, .shared, .exclusive)).contains(state.cache)
+                Functions(from: nodes, to: SetExpr<Command>.literal(.empty, .requestShared, .requestExclusive)).contains(state.requestChannel)
+                Functions(from: nodes, to: SetExpr<Command>.literal(.empty, .invalidate, .grantShared, .grantExclusive)).contains(state.responseChannel)
+                Functions(from: nodes, to: SetExpr<Command>.literal(.empty, .acknowledge)).contains(state.acknowledgementChannel)
+                state.awaitingInvalidation.isSubset(of: nodes) && state.sharers.isSubset(of: nodes)
+                Set<Bool>([false, true]).contains(state.exclusiveGranted)
+                SetExpr<Command>.literal(.empty, .requestShared, .requestExclusive).contains(state.currentCommand)
+                nodes.contains(state.requester) || state.requester == noNode || state.requester == other
             }
             Invariant("Coherence") {
-                nodes.allSatisfy { i in nodes.allSatisfy { j in
-                    i == j || ((cache[i] != "E" || cache[j] == "I") &&
-                            (cache[i] != "S" || cache[j] == "I" || cache[j] == "S"))
+                nodes.allSatisfy { node in nodes.allSatisfy { peer in
+                    node == peer || ((state.cache[node] != CacheState.exclusive || state.cache[peer] == CacheState.invalid) &&
+                            (state.cache[node] != CacheState.shared || state.cache[peer] == CacheState.invalid || state.cache[peer] == CacheState.shared))
                 } }
             }
             Invariant("Lemma_1") {
-                nodes.allSatisfy { i in
-                    chan3[i] != "InvAck" || curCmd == "Empty" || !exGntd ||
-                        nodes.allSatisfy { j in i == j || (cache[j] != "E" && chan2[j] != "GntE" && chan3[j] != "InvAck") }
+                nodes.allSatisfy { node in
+                    state.acknowledgementChannel[node] != Command.acknowledge || state.currentCommand == Command.empty || !state.exclusiveGranted ||
+                        nodes.allSatisfy { peer in node == peer || (state.cache[peer] != CacheState.exclusive && state.responseChannel[peer] != Command.grantExclusive && state.acknowledgementChannel[peer] != Command.acknowledge) }
                 }
             }
             let nodeSymmetry = Symmetry(nodes)
@@ -145,19 +179,27 @@ package enum GermanCMPWithMutexChecks {
     package static var upstream: Run {
         get throws {
             try .run("Upstream",
-                     configuration: .init(nodes: [.ap1, .ap2], noNode: .apNoNode, other: .apOther),
-                     checking: [.TypeOK, .Coherence, .Lemma_1])
+                configuration: .init(nodes: [.ap1, .ap2], noNode: .apNoNode, other: .apOther),
+                checking: [.TypeOK, .Coherence, .Lemma_1])
         }
     }
 
     package static var mcGermanCMPWithMutex: Run {
         get throws {
             try .run("MCGermanCMPWithMutex",
-                     configuration: .init(nodes: [.n1, .n2], noNode: .noNode, other: .other),
-                     checking: [.TypeOK, .Coherence, .Lemma_1],
-                     symmetry: .nodeSymmetry)
+                configuration: .init(nodes: [.n1, .n2], noNode: .noNode, other: .other),
+                checking: [.TypeOK, .Coherence, .Lemma_1],
+                symmetry: .nodeSymmetry)
         }
     }
 
-    package static var scenarios: [Run] { get throws { try [upstream, mcGermanCMPWithMutex] } }
+    package static var singleNode: Run {
+        get throws {
+            try .run("SingleNode",
+                configuration: .init(nodes: [.n2], noNode: .noNode, other: .other),
+                checking: [.TypeOK, .Coherence, .Lemma_1], symmetry: .nodeSymmetry)
+        }
+    }
+
+    package static var scenarios: [Run] { get throws { try [upstream, mcGermanCMPWithMutex, singleNode] } }
 }

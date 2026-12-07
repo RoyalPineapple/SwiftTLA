@@ -140,7 +140,7 @@ extension NativeSwiftEmitter {
             scenarios.append("""
             ValidationScenario(name: \(String(reflecting: scenario.name)),
                 displayName: \(String(reflecting: scenario.displayLabel ?? scenario.name)),
-                \(hasConfiguration ? "configuration: \(model.authoredHeader?.configuration == nil ? "try " : "")Configuration(\(bindings))," : "")
+                \(hasConfiguration ? "configuration: \(model.authoredHeader?.configuration == nil || !model.constrainedConfigurationFields.isEmpty ? "try " : "")Configuration(\(bindings))," : "")
                 \(interactionArgument)
                 checking: ModelChecks(properties: [\(selected.map { ".\($0.1)" }.joined(separator: ", "))], checkDeadlock: \(scenario.checkDeadlock)),
                 checkingMode: \(checkingMode),

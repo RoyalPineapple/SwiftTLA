@@ -9,6 +9,7 @@ package struct AuthoredStateField {
     package let type: String
     package let initial: ExprSyntax?
     package let configurationDomain: ExprSyntax?
+    package let hasExplicitDomain: Bool
     package let identifier: TokenSyntax
 
     private static func domainSource(for type: CompiledValueType) -> String? {
@@ -53,17 +54,25 @@ package struct AuthoredStateField {
                   let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else {
                 throw SourceParseDiagnostic(message: configuration ? "Declare each Configuration input as a stored let." : "Declare each persistent State field as a stored var.", source: member.trimmedDescription)
             }
-            let tlaName: String?
-            if variable.attributes.isEmpty {
-                tlaName = nil
-            } else if variable.attributes.count == 1,
-                      let attribute = variable.attributes.first?.as(AttributeSyntax.self),
-                      attribute.attributeName.trimmedDescription == "TLAName",
+            var tlaName: String?
+            var domain: ExprSyntax?
+            for entry in variable.attributes {
+                guard let attribute = entry.as(AttributeSyntax.self),
                       let arguments = attribute.arguments?.as(LabeledExprListSyntax.self), arguments.count == 1,
-                      let spelling = arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue {
-                tlaName = spelling
-            } else {
-                throw SourceParseDiagnostic(message: "Use @TLAName with one literal formal name on a stored State field.", source: variable.trimmedDescription)
+                      let argument = arguments.first, argument.label == nil else {
+                    throw SourceParseDiagnostic(message: "Expected a model field attribute with one argument.", source: entry.trimmedDescription)
+                }
+                switch attribute.attributeName.trimmedDescription {
+                case "TLAName" where tlaName == nil:
+                    guard let name = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
+                        throw SourceParseDiagnostic(message: "Use a literal formal name with @TLAName.", source: attribute.trimmedDescription)
+                    }
+                    tlaName = name
+                case "TLADomain" where configuration && domain == nil:
+                    domain = argument.expression
+                default:
+                    throw SourceParseDiagnostic(message: "Unsupported or repeated model field attribute.", source: attribute.trimmedDescription)
+                }
             }
             let initial = binding.initializer?.value
             let type = binding.typeAnnotation?.type.trimmedDescription
@@ -74,17 +83,21 @@ package struct AuthoredStateField {
             guard let type else {
                 throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type.", source: binding.trimmedDescription)
             }
-            var domain: ExprSyntax?
+            let hasExplicitDomain = domain != nil
             if configuration {
-                guard initial == nil, let annotation = binding.typeAnnotation,
-                      let spelling = configurationDomainSource(annotation.type) else {
-                    throw SourceParseDiagnostic(message: "Declare a Configuration input with a supported value domain: Int, Bool, sets of either, arrays, finite model values, or a FormalSet of finite model values.", source: binding.trimmedDescription)
+                guard initial == nil, let annotation = binding.typeAnnotation else {
+                    throw SourceParseDiagnostic(message: "Declare a Configuration input with an explicit type and no initial value.", source: binding.trimmedDescription)
                 }
-                var parser = Parser(spelling)
-                domain = ExprSyntax.parse(from: &parser)
+                if domain == nil {
+                    guard let spelling = configurationDomainSource(annotation.type) else {
+                        throw SourceParseDiagnostic(message: "Supply @TLADomain when the field type has no implicit configuration domain.", source: binding.trimmedDescription)
+                    }
+                    var parser = Parser(spelling)
+                    domain = ExprSyntax.parse(from: &parser)
+                }
             }
             return Self(name: identifier.text, tlaName: tlaName, type: type, initial: initial,
-                        configurationDomain: domain, identifier: identifier)
+                        configurationDomain: domain, hasExplicitDomain: hasExplicitDomain, identifier: identifier)
         }
     }
 }

@@ -178,6 +178,11 @@ extension CompiledExpression {
         .init(operation: .operatorReference(id), children: [])
     }
     /// Membership in these domains needs only the candidate’s shape.
+    var literalSetValue: Set<CompiledValue>? {
+        if case .value(.set(let members)) = operation { return members }
+        return literalSetMembers.map { Set($0) }
+    }
+
     var symbolicMemberShape: FormalValueShape? {
         switch operation {
         case .integerSet: return .integer
@@ -185,15 +190,7 @@ extension CompiledExpression {
         case .assertView(.set(let member)):
             // A view can describe a larger domain. Only the exact literal members authorize this shortcut.
             guard case .finite(_, let expected) = member else { return nil }
-            let domain = children[0]
-            let actual: Set<CompiledValue>
-            if case .value(.set(let values)) = domain.operation {
-                actual = values
-            } else if let values = domain.literalSetMembers {
-                actual = Set(values)
-            } else {
-                return nil
-            }
+            guard let actual = children[0].literalSetValue else { return nil }
             return actual == Set(expected.map(CompiledValue.init(formal:))) ? member : nil
         case .powerSet: return children[0].symbolicMemberShape.map(FormalValueShape.set)
         case .sequenceSet: return children[0].symbolicMemberShape.map(FormalValueShape.sequence)
