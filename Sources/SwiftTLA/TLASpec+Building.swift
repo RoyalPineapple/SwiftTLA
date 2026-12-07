@@ -283,8 +283,7 @@ extension TLASpec {
             scheduledTargets: retainingSequentialAssignmentTargets ? scheduledTargets : nil)
           orderedIntProofActionNames.formUnion(verified.actionNames)
           scalarCopyRoutes = verified.scalarCopies
-          sequentialAssignmentTargets = retainingSequentialAssignmentTargets
-            ? scheduledTargets : scheduledTargets.filter { verified.actionNames.contains($0.key) }
+          sequentialAssignmentTargets = scheduledTargets
         }
         authoredPlusCalAlgorithmPlan = authoredPlusCalPlan
         variables += lowered.variables

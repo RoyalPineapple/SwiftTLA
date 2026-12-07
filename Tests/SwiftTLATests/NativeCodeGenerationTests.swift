@@ -321,7 +321,9 @@ struct NativeCodeGenerationTests {
         let (compilation, _) = try specification.compileRetainingSequentialControl(
             retainingSequentialAssignmentTargets: true)
         let inputs = try authored.resolvedInputs(for: compilation)
-        let program = try CompiledProgram(inputs: inputs)
+        let model = try CompiledModel(source: source, declarationNamed: name)
+        let program = model.program
+        try #require(program.identity == compilation.identity)
         #expect(program.enums.cases["Number"]?.map(\.value) == [.integer(1), .integer(7)])
         let number = try #require(program.layout.variables.first { $0.declaration.name == "number" })
         #expect(program.variableTypes[number.id] == .named("Number"))
@@ -329,7 +331,8 @@ struct NativeCodeGenerationTests {
         let definitions = try #require(program.verifiedDefinitions[action.id])
         let first = try #require(definitions.first)
         let second = try #require(definitions.dropFirst().first)
-        let targets = try #require(compilation.orderedSequentialAssignmentTargets[action.id])
+        let targets = try #require(model.sequentialAssignmentTargets[action.id])
+        try #require(targets == compilation.orderedSequentialAssignmentTargets[action.id])
         let sum = try #require(program.layout.variables.first { $0.declaration.name == "sum" })
         #expect(!program.requiresOrderedIntOutput(action.id))
         #expect(targets == [first.binder: number.id, second.binder: sum.id])
@@ -378,25 +381,32 @@ struct NativeCodeGenerationTests {
                 resolvedBindingTypes: program.bindingTypes, projectedProgram: program)
         }
 
-        let artifacts = try SwiftNativeCompiler.artifacts(for: .init(typeName: name, program: program))
-        try #require(ConfiguredInt64.isDeclared(in: artifacts.tla.renderedModuleSource))
-        let renderedPlusCal = try program.renderAuthoredPlusCal(declarations: artifacts.tla)
+        let tla = try program.renderModule()
+        let membersSyntax = try model.nativeMembers()
+        let machine = try #require(membersSyntax.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
+        try #require(ConfiguredInt64.isDeclared(in: tla.renderedModuleSource))
+        let renderedPlusCal = try program.renderAuthoredPlusCal(declarations: tla)
         let plusCal = try #require(renderedPlusCal)
         #expect(!ConfiguredInt64.isDeclared(in: plusCal))
         #expect(!plusCal.contains("__\(name)_Int64"))
-        let visitor = try #require(artifacts.swiftMembers.first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(action.id.ordinal)"
+        let visitor = try #require(machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.first {
+            $0.name.text == "_visitUpdates\(action.id.ordinal)"
         })
         #expect(visitor.description.contains("case .`seven`: return 7"))
         let binder = try #require(program.binderNames[first.binder])
-        #expect(artifacts.tla.evaluationFailureDeclarations.contains {
+        #expect(tla.evaluationFailureDeclarations.contains {
             $0.hasPrefix("__SwiftTLAOverflowBefore") && $0.contains(binder)
         })
         Attachment.record(Array(source.utf8), named: "\(name).swift")
-        Attachment.record(Array(artifacts.tla.renderedModuleSource.utf8), named: "\(name).tla")
-        let cfg = try artifacts.tla.configuration.render(usesSymmetryReduction: false)
+        Attachment.record(Array(tla.renderedModuleSource.utf8), named: "\(name).tla")
+        let cfg = try tla.configuration.render(usesSymmetryReduction: false)
         Attachment.record(Array(cfg.utf8), named: "\(name).cfg")
-        let members = artifacts.swiftMembers.map(\.trimmedDescription).joined(separator: "\n\n")
+        let members = membersSyntax.map { $0.formatted().description }.joined(separator: "\n\n")
+        let parsed = Parser.parse(source: members)
+        try #require(!parsed.hasError)
+        let emitted = membersSyntax.flatMap { $0.tokens(viewMode: .sourceAccurate).map(\.text) }
+        let decoded = parsed.tokens(viewMode: .sourceAccurate).map(\.text).filter { !$0.isEmpty }
+        try #require(emitted.elementsEqual(decoded, by: { $0.utf8.elementsEqual($1.utf8) }))
         Attachment.record(Array(members.utf8), named: "\(name)NativeMembers.swift")
 
         guard case .and(.guard_, let body) = action.body else {
@@ -407,13 +417,13 @@ struct NativeCodeGenerationTests {
         let counter = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
         let destination = try #require(program.layout.controlLocations.first { $0.sourceName == "Done" })
         let destinationValue = try CompiledValue.controlLocation(destination.id).rendered(using: program.layout)
-        let actual = try #require(OrderedRHSPhysicalAction.decode(in: artifacts.tla.renderedModuleSource,
+        let actual = try #require(OrderedRHSPhysicalAction.decode(in: tla.renderedModuleSource,
             action: actionLayout.renderedName, body: body, fields: [number, sum], counter: counter,
             destination: destinationValue.description, program: program, assignmentTargets: targets,
             verified: definitions))
         let actualReads = try #require(actual.assignments.first { $0.binder == second.binder }?.rhsReads)
         #expect(actualReads.contains(.tuple([.string("binding"), .int(supplyingBinder.ordinal), .int(1)])))
-        let probes = try #require(OrderedRHSPhysicalAction.overflowProbes(in: artifacts.tla,
+        let probes = try #require(OrderedRHSPhysicalAction.overflowProbes(in: tla,
             actionOrdinal: action.id.ordinal, paths: [actual.action.captures], requiringNamedBefore: true))
         let probe = try #require(probes.sites.first { $0.row == 2 })
         let prefix = try #require(probe.before)
@@ -439,8 +449,9 @@ struct NativeCodeGenerationTests {
             named: "\(observerName).cfg")
 
 
+        let authoredModel = NativeScalarAuthoredModel(source: source, name: name)
         let nativeRows = try nativeScalarActionDefinitions(members, program: program,
-            comparisons: compilation.orderedActionComparisons, selectedActionOrdinal: action.id.ordinal)
+            comparisons: compilation.orderedActionComparisons, selectedActionOrdinal: action.id.ordinal, authored: authoredModel)
         let nativeProjections = try #require(nativeRows.split(whereSeparator: \.isNewline).first {
             $0.hasPrefix("NativeSelectedProjectedReads == ")
         })
@@ -450,21 +461,20 @@ struct NativeCodeGenerationTests {
         #expect(nativeProjections.contains("sourceType |-> <<\"named\", \"Number\">>"))
         #expect(nativeProjections.contains("destinationType |-> \"int\""))
         #expect(nativeProjections.contains("cases |-> <<<<\"one\", 1>>, <<\"seven\", 7>>>>"))
-        let changedVisitor = visitor.description.replacingOccurrences(of: "case .`seven`: return 7",
-                                                                     with: "case .`seven`: return 1")
-        #expect(changedVisitor != visitor.description)
-        let changedMembers = artifacts.swiftMembers.map {
-            $0.id == visitor.id ? changedVisitor : $0.trimmedDescription
-        }.joined(separator: "\n\n")
+        let conversionPattern = #"case\s+\.`seven`:\s+return\s+7\b"#
+        let corrupt = try #require(members.range(of: conversionPattern, options: .regularExpression))
+        try #require(members[corrupt.upperBound...].range(of: conversionPattern, options: .regularExpression) == nil)
+        let changedMembers = members.replacingCharacters(in: corrupt, with: "case .`seven`: return 1")
+        try #require(!Parser.parse(source: changedMembers).hasError)
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
             try nativeScalarActionDefinitions(changedMembers, program: program,
-                comparisons: compilation.orderedActionComparisons, selectedActionOrdinal: action.id.ordinal)
+                comparisons: compilation.orderedActionComparisons, selectedActionOrdinal: action.id.ordinal, authored: authoredModel)
         }
 
-        let model = try #require(specification.sourceAlgorithms.first).model
+        let algorithm = try #require(specification.sourceAlgorithms.first).model
         var multiStep = specification
         let followUp = AlgorithmStepModel(label: .init(name: "followUp"), statements: [.skip], loopCondition: nil)
-        multiStep.sourceAlgorithms = [.init(model: .init(name: model.name, components: model.components + [.step(followUp)]))]
+        multiStep.sourceAlgorithms = [.init(model: .init(name: algorithm.name, components: algorithm.components + [.step(followUp)]))]
         let (multiStepCompilation, _) = try multiStep.compileRetainingSequentialControl(
             retainingSequentialAssignmentTargets: true)
         let multiStepProgram = try CompiledProgram(inputs: authored.resolvedInputs(for: multiStepCompilation))
@@ -473,13 +483,13 @@ struct NativeCodeGenerationTests {
         #expect(multiStepProgram.layout.actions.contains { $0.declaration.name == "followUp" })
 
         func withStepPrefix(_ statement: AlgorithmStatementModel) -> TLASpec {
-            let components = model.components.map { component in
+            let components = algorithm.components.map { component in
                 guard case .step(let step) = component else { return component }
                 return .step(.init(label: step.label, statements: [statement] + step.statements,
                     loopCondition: step.loopCondition))
             }
             var variant = specification
-            variant.sourceAlgorithms = [.init(model: .init(name: model.name, components: components))]
+            variant.sourceAlgorithms = [.init(model: .init(name: algorithm.name, components: components))]
             return variant
         }
         let skipped = withStepPrefix(.skip)
@@ -494,7 +504,7 @@ struct NativeCodeGenerationTests {
             retainingSequentialAssignmentTargets: true)
         #expect(rejectedSchedule.assignmentTargets.isEmpty)
         let rejection = try #require(rejected.sourceAlgorithms.first?.validate().first)
-            .compilationDiagnostic(algorithmName: model.name)
+            .compilationDiagnostic(algorithmName: algorithm.name)
         #expect(throws: rejection) { try rejected.compile() }
         #expect(throws: rejection) {
             try rejected.compileRetainingSequentialControl(retainingSequentialAssignmentTargets: true)
@@ -511,10 +521,13 @@ struct NativeCodeGenerationTests {
         let spec = EvaluatedNumericEnumProjectionFixture.spec
         let (compiled, sequential) = try spec.compileRetainingSequentialControl(
             retainingSequentialAssignmentTargets: true)
-        let program = try CompiledProgram(inputs: selection.resolvedInputs(for: compiled))
+        let model = try CompiledModel(source: source, declarationNamed: name)
+        let program = model.program
+        try #require(program.identity == compiled.identity)
         let rendered = try program.renderModule()
         let action = try #require(program.behavior.actions.first)
-        let targets = try #require(compiled.orderedSequentialAssignmentTargets[action.id])
+        let targets = try #require(model.sequentialAssignmentTargets[action.id])
+        try #require(targets == compiled.orderedSequentialAssignmentTargets[action.id])
         let comparison = try #require(compiled.orderedActionComparisons[action.id])
         let authored: AuthoredCopySyntax.ArithmeticProofInput
         do {

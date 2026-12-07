@@ -1,11 +1,15 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-struct EvaluatedNumericEnumProjectionFixture {
-    enum Step: String, CaseIterable, FiniteTLAValueDomain {
-        case advance
-        static let defaultValue = Self.advance
-        static let finiteValues = allCases
+@TLAModel
+enum EvaluatedNumericEnumProjectionFixture {
+    struct State {
+        var number: Number = Number.one
+        var sum: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance, Terminating
     }
 
     enum Number: Int, CaseIterable, FiniteTLAValueDomain {
@@ -16,15 +20,11 @@ struct EvaluatedNumericEnumProjectionFixture {
     }
 
     static var spec: TLASpec {
-        #spec {
-            let number = Var<Number>("number")
-            let sum = Var<Int>("sum")
-            Variable(number, Number.one)
-            Variable(sum, 0)
+        #spec(State.self, actions: Action.self, named: "EvaluatedNumericEnumProjectionFixture") { state in
             let algorithm = Algorithm(label: "EvaluatedNumericEnumProjection") {
-                Do(Step.advance) {
-                    Assign(number, to: Number.one)
-                    Assign(sum, to: Expr<Int>(number.stateExpr) + 9223372036854775807)
+                Do(Action.advance) {
+                    Assign(state.number, to: Number.one)
+                    Assign(state.sum, to: Expr<Int>(state.number.stateExpr) + 9223372036854775807)
                 }
             }
             algorithm
