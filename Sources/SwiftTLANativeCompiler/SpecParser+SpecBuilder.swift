@@ -98,7 +98,16 @@ extension ParserSession {
         for field in configurationFields {
             let reference = ParameterReference(name: field.name, tlaName: field.tlaName,
                 sourceOffset: field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset, sourceLength: field.identifier.trimmedLength.utf8Length)
-            guard let syntax = field.configurationDomain, var domain = decodeTypedFacadeValue(syntax, scope: sourceScope),
+            let domainExpression: StateExpr?
+            if let syntax = field.configurationDomain {
+                domainExpression = decodeTypedFacadeValue(syntax, scope: sourceScope)
+            } else {
+                domainExpression = field.implicitDomain?.expression(using: sourceTypeResolver) { name in
+                    guard let info = enumDefinition(named: name), info.isFiniteDomain else { return nil }
+                    return info.finiteValues
+                }
+            }
+            guard var domain = domainExpression,
                   let shape = try? sourceTypeResolver.resolve(field.type) else {
                 components.diagnostics.append(.init(message: "Invalid Configuration input domain.", source: field.identifier))
                 continue

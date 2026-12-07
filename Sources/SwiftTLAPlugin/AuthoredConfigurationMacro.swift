@@ -17,10 +17,10 @@ public struct AuthoredConfigurationMacro: MemberMacro, ExtensionMacro {
         let handles = fields.map { "public let `\($0.name)`: SwiftTLA.ModelParameter<\($0.type)>" }.joined(separator: "\n")
         let register = try fields.enumerated().map { index, field in
             let formal = field.tlaName.map { "tlaName: " + String(reflecting: $0) + ", " } ?? ""
-            guard let domain = field.configurationDomain else {
+            guard let domain = field.configurationDomain?.trimmedDescription ?? field.implicitDomain?.swiftExpression else {
                 throw SourceParseDiagnostic(message: "Missing Configuration domain.", source: field.name)
             }
-            let expression = field.domainKeysIndex.map { "Functions(from: _field" + String($0) + ", to: " + domain.trimmedDescription + ")" } ?? domain.trimmedDescription
+            let expression = field.domainKeysIndex.map { "Functions(from: _field" + String($0) + ", to: " + domain + ")" } ?? domain
             return "let _field\(index) = scope.parameter(\(formal)as: \(field.type).self, in: \(expression), _name: \(String(reflecting: field.name)))"
         }.joined(separator: "\n")
         let registered = fields.enumerated().map { $0.element.name + ": _field" + String($0.offset) }.joined(separator: ", ")

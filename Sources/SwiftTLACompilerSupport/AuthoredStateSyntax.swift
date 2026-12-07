@@ -1,5 +1,4 @@
 import SwiftSyntax
-import SwiftParser
 import SwiftTLA
 
 /// The shared-state declarations read by the attached State macro and the source compiler.
@@ -10,40 +9,66 @@ package struct AuthoredStateField {
     package let initial: ExprSyntax?
     package let configurationDomain: ExprSyntax?
     package let domainKeysIndex: Int?
-    package let hasExplicitDomain: Bool
+    package let implicitDomain: ImplicitConfigurationDomain?
+    package var hasExplicitDomain: Bool { configurationDomain != nil }
     package let identifier: TokenSyntax
 
-    private static func domainSource(for type: CompiledValueType) -> String? {
+    package indirect enum ImplicitConfigurationDomain {
+        case integers, booleans, strings, enumeration(String)
+        case subsets(Self, storage: String?), sequences(Self)
+
+        package var swiftExpression: String {
+            switch self {
+            case .integers: "Int.all"
+            case .booleans: "Bool.all"
+            case .strings: "FormalString.all"
+            case .enumeration(let name): name + ".all"
+            case .subsets(let member, let storage):
+                "Subsets(of: " + member.swiftExpression + (storage.map { ".assuming(" + $0 + ".self)" } ?? "") + ")"
+            case .sequences(let member): "Sequences(of: " + member.swiftExpression + ")"
+            }
+        }
+
+        package func expression(using resolver: SourceTypeResolver, enumValues: (String) -> [TLAValue]?) -> StateExpr? {
+            switch self {
+            case .integers: return Int.all.stateExpr
+            case .booleans: return Bool.all.stateExpr
+            case .strings: return FormalString.all.stateExpr
+            case .enumeration(let name): return enumValues(name).map { .value(.set(Set($0))) }
+            case .subsets(let member, let storage):
+                guard let domain = member.expression(using: resolver, enumValues: enumValues) else { return nil }
+                guard let storage else { return .powerSet(domain) }
+                guard let shape = try? resolver.formalShape(for: storage), shape.isSupported else { return nil }
+                return .powerSet(.assertView(domain, shape))
+            case .sequences(let member): return member.expression(using: resolver, enumValues: enumValues).map(StateExpr.sequenceSet)
+            }
+        }
+    }
+
+    private static func defaultDomain(for type: CompiledValueType) -> ImplicitConfigurationDomain? {
         switch type {
-        case .int: "Int.all"
-        case .bool: "Bool.all"
-        case .set(.int): "Subsets(of: Int.all)"
-        case .set(.bool): "Subsets(of: Bool.all)"
+        case .int: .integers
+        case .bool: .booleans
         case .set(let element):
-            domainSource(for: element).map { "Subsets(of: " + $0 + ".assuming(" + type.swiftType + ".self))" }
-        case .array(let element): domainSource(for: element).map { "Sequences(of: " + $0 + ")" }
+            defaultDomain(for: element).map { .subsets($0, storage: [.int, .bool].contains(element) ? nil : type.swiftType) }
+        case .array(let element): defaultDomain(for: element).map(ImplicitConfigurationDomain.sequences)
         default: nil
         }
     }
 
-    private static func configurationDomainSource(_ type: TypeSyntax) -> String? {
+    private static func configurationDomain(_ type: TypeSyntax) -> ImplicitConfigurationDomain? {
         if let identifier = type.as(IdentifierTypeSyntax.self) {
-            if identifier.name.text == "FormalString", identifier.genericArgumentClause == nil { return "FormalString.all" }
+            if identifier.name.text == "FormalString", identifier.genericArgumentClause == nil { return .strings }
             if ["Set", "FormalSet"].contains(identifier.name.text), let arguments = identifier.genericArgumentClause?.arguments,
                arguments.count == 1, let element = arguments.first?.argument.as(TypeSyntax.self),
-               let domain = configurationDomainSource(element) {
-                if identifier.name.text == "Set", ["Int", "Bool", "FormalString"].contains(element.trimmedDescription) {
-                    return "Subsets(of: " + domain + ")"
-                }
-                return "Subsets(of: " + domain + ".assuming(" + type.trimmedDescription + ".self))"
+               let domain = configurationDomain(element) {
+                let inferred = identifier.name.text == "Set" && ["Int", "Bool", "FormalString"].contains(element.trimmedDescription)
+                return .subsets(domain, storage: inferred ? nil : type.trimmedDescription)
             }
         }
-        if let resolved = try? SourceTypeResolver().resolve(type) {
-            return domainSource(for: resolved)
-        }
-        // The attached macro sees only the field spelling. The source compiler checks its finite enum declaration.
+        if let resolved = try? SourceTypeResolver().resolve(type) { return defaultDomain(for: resolved) }
         guard let nominal = type.as(IdentifierTypeSyntax.self), nominal.genericArgumentClause == nil else { return nil }
-        return nominal.name.trimmedDescription + ".all"
+        return .enumeration(nominal.name.trimmedDescription)
     }
 
     package static func read(_ state: StructDeclSyntax, configuration: Bool = false) throws -> [Self] {
@@ -96,22 +121,21 @@ package struct AuthoredStateField {
             guard let type else {
                 throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type.", source: binding.trimmedDescription)
             }
-            let hasExplicitDomain = domain != nil
+            var implicitDomain: ImplicitConfigurationDomain?
             if configuration {
                 guard initial == nil, let annotation = binding.typeAnnotation else {
                     throw SourceParseDiagnostic(message: "Declare a Configuration input with an explicit type and no initial value.", source: binding.trimmedDescription)
                 }
                 if domain == nil {
-                    guard let spelling = configurationDomainSource(annotation.type) else {
+                    implicitDomain = configurationDomain(annotation.type)
+                    guard implicitDomain != nil else {
                         throw SourceParseDiagnostic(message: "Supply @TLADomain when the field type has no implicit configuration domain.", source: binding.trimmedDescription)
                     }
-                    var parser = Parser(spelling)
-                    domain = ExprSyntax.parse(from: &parser)
                 }
             }
             earlierFields[identifier.text] = earlierFields.count
             return Self(name: identifier.text, tlaName: tlaName, type: type, initial: initial,
-                        configurationDomain: domain, domainKeysIndex: domainKeysIndex, hasExplicitDomain: hasExplicitDomain, identifier: identifier)
+                        configurationDomain: domain, domainKeysIndex: domainKeysIndex, implicitDomain: implicitDomain, identifier: identifier)
         }
     }
 }
