@@ -96,7 +96,7 @@ package enum TuringVotingModel {
                     }
                 }
             }
-            let consensus = Instance(of: TuringConsensusModel.Machine.self) { Bind(\.Value, projecting: values) }
+            let consensus = Instance(of: TuringConsensusModel.Machine.self) { Bind(\.choices, projecting: values) }
             Refinement("prop_156180051387248000", instance: consensus) { Map(\.chosen, projecting: chosen) }
             Refinement("ConsensusSpecBar", instance: consensus, behavior: .initialAndNext) {
                 Map(\.chosen, projecting: chosen)

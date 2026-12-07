@@ -32,17 +32,20 @@ package enum ConsensusModel {
         case choose = "Next"
     }
 
+    package struct Configuration {
+        @TLAName("Value") package let choices: FormalSet<Choice>
+    }
+
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Consensus") { state, scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Consensus") { state, config in
             Extends(.finiteSets)
             Extends(.integers)
-            let Value = scope.parameter(as: Set<Choice>.self, in: Subsets(of: Choice.all.assuming(Set<Choice>.self)))
             Algorithm("Consensus", fairness: .weak) {
 
                 let choose = Macro {
                     Guard(state.chosen.isEmpty)
-                    With(Value) { value in
-                        state.chosen.insert(value)
+                    With(config.choices) { value in
+                state.chosen.insert(value)
                     }
                 }
 
@@ -50,7 +53,7 @@ package enum ConsensusModel {
                     choose()
                 }
 
-                let wellTyped = state.chosen.isSubset(of: Value)
+                let wellTyped = state.chosen.isSubset(of: config.choices)
                 Invariant("TypeOK") { wellTyped }
                 Invariant("Inv") {
                     wellTyped
@@ -66,23 +69,19 @@ package enum ConsensusChecks {
     package typealias Run = ConsensusModel.Machine.ValidationScenario
 
     package static var published: Run {
-        get throws {
-            try .run("published",
-                     label: "Consensus",
-                     configuration: .init(Value: [.one, .two, .three]),
-                     checking: [.TypeOK, .Inv, .Success],
-                     deadlock: nil)
-        }
+        .run("published",
+             label: "Consensus",
+             configuration: .init(choices: [.one, .two, .three]),
+             checking: [.TypeOK, .Inv, .Success],
+             deadlock: nil)
     }
 
     package static var twoChoices: Run {
-        get throws {
-            try .run("TwoChoices",
-                     configuration: .init(Value: [.one, .three]),
-                     checking: [.TypeOK, .Inv, .Success],
-                     deadlock: nil)
-        }
+        .run("TwoChoices",
+             configuration: .init(choices: [.one, .three]),
+             checking: [.TypeOK, .Inv, .Success],
+             deadlock: nil)
     }
 
-    package static var scenarios: [Run] { get throws { try [published, twoChoices] } }
+    package static var scenarios: [Run] { [published, twoChoices] }
 }

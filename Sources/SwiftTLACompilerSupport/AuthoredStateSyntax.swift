@@ -20,6 +20,16 @@ package struct AuthoredStateField {
         }
     }
 
+    private static func configurationDomainSource(_ type: TypeSyntax) -> String? {
+        if let generic = type.as(IdentifierTypeSyntax.self), generic.name.text == "FormalSet",
+           let arguments = generic.genericArgumentClause?.arguments, arguments.count == 1,
+           let element = arguments.first?.argument.as(IdentifierTypeSyntax.self), element.genericArgumentClause == nil {
+            return "Subsets(of: \(element.trimmedDescription).all.assuming(\(type.trimmedDescription).self))"
+        }
+        guard let resolved = try? SourceTypeResolver().resolve(type) else { return nil }
+        return domainSource(for: resolved)
+    }
+
     package static func read(_ state: StructDeclSyntax, configuration: Bool = false) throws -> [Self] {
         try state.memberBlock.members.map { member in
             guard let variable = member.decl.as(VariableDeclSyntax.self),
@@ -52,9 +62,9 @@ package struct AuthoredStateField {
             }
             var domain: ExprSyntax?
             if configuration {
-                guard initial == nil, let resolved = try? SourceTypeResolver().resolve(type),
-                      let spelling = domainSource(for: resolved) else {
-                    throw SourceParseDiagnostic(message: "Use an explicitly typed Int, Bool, or array of those values for this Configuration input.", source: binding.trimmedDescription)
+                guard initial == nil, let annotation = binding.typeAnnotation,
+                      let spelling = configurationDomainSource(annotation.type) else {
+                    throw SourceParseDiagnostic(message: "Declare a Configuration input with a supported value domain: Int, Bool, their arrays, or a FormalSet of finite model values.", source: binding.trimmedDescription)
                 }
                 var parser = Parser(spelling)
                 domain = ExprSyntax.parse(from: &parser)
