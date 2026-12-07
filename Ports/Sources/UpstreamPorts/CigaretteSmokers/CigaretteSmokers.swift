@@ -92,25 +92,17 @@ package enum CigaretteSmokersModel {
 package enum CigaretteSmokersChecks {
     package typealias Run = CigaretteSmokersModel.Machine.ValidationScenario
 
-    package static var cigaretteSmokers: Run {
-        get throws {
-            try .run("CigaretteSmokers",
-                     configuration: .init(ingredients: [.matches, .paper, .tobacco], offers: [[.matches, .paper], [.matches, .tobacco], [.paper, .tobacco]]),
-                     checking: [.TypeOK, .AtMostOne])
-        }
-    }
+    package static let cigaretteSmokers = Run.run("CigaretteSmokers",
+        configuration: .init(ingredients: [.matches, .paper, .tobacco], offers: [[.matches, .paper], [.matches, .tobacco], [.paper, .tobacco]]),
+        checking: [.TypeOK, .AtMostOne])
 
-    package static var apCigaretteSmokers: Run {
-        get throws {
-            try .run("APCigaretteSmokers",
-                     configuration: .init(ingredients: [.apMatches, .apPaper, .apTobacco], offers: [[.apMatches, .apPaper], [.apMatches, .apTobacco], [.apPaper, .apTobacco]]),
-                     checking: [.TypeOK, .AtMostOne])
-        }
-    }
+    package static let apCigaretteSmokers = Run.run("APCigaretteSmokers",
+        configuration: .init(ingredients: [.apMatches, .apPaper, .apTobacco], offers: [[.apMatches, .apPaper], [.apMatches, .apTobacco], [.apPaper, .apTobacco]]),
+        checking: [.TypeOK, .AtMostOne])
 
     package static let twoIngredients = Run.run("TwoIngredients",
         configuration: .init(ingredients: [.paper, .matches], offers: [[.paper], [.matches]]),
         checking: [.TypeOK, .AtMostOne])
 
-    package static var scenarios: [Run] { get throws { try [cigaretteSmokers, apCigaretteSmokers, twoIngredients] } }
+    package static let scenarios = [cigaretteSmokers, apCigaretteSmokers, twoIngredients]
 }

@@ -6,19 +6,20 @@ import Testing
 
 @Suite(PublishedPortsScope())
 struct CigaretteSmokersCorpusGraphTests {
-    @Test("both ingredient representations exhaust the same six-state smoking cycle")
-    func checksBothConfigurations() throws {
-        let scenarios = try CigaretteSmokersChecks.scenarios
-        #expect(Set(scenarios.map(\.name)) == ["CigaretteSmokers", "APCigaretteSmokers"])
+    @Test("each smoker can start and the dealer can make each configured offer")
+    func checksConfiguredOffers() throws {
+        let scenarios = CigaretteSmokersChecks.scenarios
+        #expect(Set(scenarios.map(\.name)) == ["CigaretteSmokers", "APCigaretteSmokers", "TwoIngredients"])
         for scenario in scenarios {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: directory) }
             let report = try NativeValidationRunner.run(
                 scenario: scenario, caseID: scenario.name, maximumStates: 100, to: directory)
             #expect(report.graphComplete)
-            #expect(report.initialStates == 3)
-            #expect(report.states == 6)
-            #expect(report.edges == 12)
+            let count = scenario.name == "TwoIngredients" ? 2 : 3
+            #expect(report.initialStates == count)
+            #expect(report.states == 2 * count)
+            #expect(report.edges == count + count * count)
             #expect(report.properties["TypeOK"] == .satisfied)
             #expect(report.properties["AtMostOne"] == .satisfied)
             #expect(report.deadlock == .satisfied)
