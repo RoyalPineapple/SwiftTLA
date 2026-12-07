@@ -6,9 +6,17 @@ import SwiftTLA
 
 @Suite(PublishedPortsScope())
 struct SingleLaneBridgeCorpusStateGraphTests {
+    @Test("cars one position from the bridge start in the waiting queue")
+    func adjacentLanes() throws {
+        let run = SingleLaneBridgeChecks.adjacentLanes
+        let machine = try SingleLaneBridgeModel.Machine.makeMachine(configuration: run.configuration)
+        #expect(machine.state.waiting == [.leftOne, .rightOne])
+        #expect(try machine.isEnabled(.enterBridge))
+    }
+
     @Test("published bridge configuration checks the complete native graph and selected properties")
     func publishedConfiguration() throws {
-        let scenario = try SingleLaneBridgeChecks.mc
+        let scenario = SingleLaneBridgeChecks.mc
         #expect(scenario.name == "MC")
 
         let run = try NativeScenarioRun(scenario, maximumStates: 5_000)
