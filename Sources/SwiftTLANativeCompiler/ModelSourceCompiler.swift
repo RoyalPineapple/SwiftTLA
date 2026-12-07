@@ -119,9 +119,21 @@ package enum TLASpecVerifier {
                 ? parsed.sourceAlgorithms.first?.model.directScalarCopyInput : nil
             let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
             let stackSeedSource = OrderedIntStackSeedSource.check(source.closure, program: program)
+            var actionNames = parser.authoredActionNames
+            if let action = source.header?.actions,
+               let labels = enumInfos.first(where: { $0.typeName == action || $0.typeName == action + ".Label" }) {
+                // Implicit control steps have no Do site from which to recover their Swift spelling.
+                for entry in labels.cases {
+                    switch entry.value {
+                    case .string(let label), .constant(let label):
+                        if actionNames[label] == nil { actionNames[label] = entry.name }
+                    default: break
+                    }
+                }
+            }
             let model = try MacroCompilation(
                 typeName: typeName, namespace: declaration.is(EnumDeclSyntax.self), program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
-                authoredActionNames: parser.authoredActionNames,
+                authoredActionNames: actionNames,
                 sourceSetIdentities: Set(enumInfos.filter(\.ownsSetIdentity).map(\.typeName)),
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
                 branchLocations: branchLocations,

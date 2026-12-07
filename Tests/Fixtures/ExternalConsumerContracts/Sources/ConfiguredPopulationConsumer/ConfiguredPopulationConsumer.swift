@@ -15,7 +15,7 @@ enum DeviceContract {
     struct State { var phase: FormalDictionary<DeviceID, Int> }
     enum Action: Hashable, Sendable {
         case advance(process: DeviceID)
-        case Terminating
+        @TLAName("Terminating") case terminated
     }
 
     static var spec: TLASpec {
@@ -47,7 +47,8 @@ private func initialMachine<M: ModelDefinition>(_ model: M.Type, configuration: 
 
 let configuration = DeviceContract.Configuration(devices: [.east, .west])
 var machine = try initialMachine(DeviceContract.self, configuration: configuration)
-guard machine.state.phase == [.east: 0, .west: 0], try !machine.isEnabled(.Terminating) else {
+guard machine.state.phase == [.east: 0, .west: 0], try !machine.isEnabled(.terminated),
+      try machine.formalCall(for: .terminated) == FormalActionCall(name: "Terminating", arguments: []) else {
     throw FixtureError.invalidInitialState
 }
 try machine.send(.advance(process: .east))
