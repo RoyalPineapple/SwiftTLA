@@ -1064,70 +1064,39 @@ TLC report its verdict separately from graph, property, and deadlock results.
 
 ### Declaration syntax
 
-#### Counter parameter contract
+#### Configuration belongs to the model
 
-The parameter surface for Counter is:
-
-```swift
-let limit = scope.parameter(as: Int.self, in: 0...100)
-let stopAtLimit = scope.parameter(as: Bool.self)
-```
-
-`parameter(as:in:)` declares an immutable, typed model parameter. The integer
-overload accepts a closed range as its legal domain. The generic overload accepts
-a typed set expression with the same element type as the parameter.
-`parameter(as: Bool.self)` uses the complete Boolean domain.
-Legal domains can depend on immutable parameters, but not on machine state or
-enabled actions. The compiler must reject these dependencies, including those
-inside helper functions.
-
-The Swift binding supplies the declaration name. The macro retains its source
-location and assigns a model-owned identity. A parameter reference retains this
-identity through lowering. A display label must not replace it.
-
-Every scenario must bind each required parameter exactly once. The value must
-have the declared Swift type and belong to the legal domain. A parameter is not
-a state variable and cannot be an assignment target. Parameter values remain
-configuration data, not substituted literals in the compiled transition program.
-
-The generated machine owns one immutable `Configuration` value. Its generated
-initializer accepts one typed argument per parameter and rejects values outside
-their legal domains. Application execution and exploration both receive this
-configuration. Every configuration uses the same generated `State`, `Action`,
-and `Snapshot` types.
-
-For the declarations above, the generated entry points are:
+Dining Philosophers declares one input. Swift callers use `tableSize`, and the
+exported module uses the published constant `NP`.
 
 ```swift
-try Counter.Configuration(limit: 2, stopAtLimit: true)
-try Counter.initialMachines(configuration: configuration)
-try Counter.makeMachine(configuration: configuration)
+package struct Configuration: Sendable {
+    @TLAName("NP") package let tableSize: Int
+}
 ```
 
-The first expression succeeds. `Counter.Configuration(limit: 101,
-stopAtLimit: true)` throws a domain error. A string supplied for `limit` fails
-Swift type checking. A binding to a parameter from another model fails model
-validation, even when its name and type match.
+The spec registers `configuration: Configuration.self` and uses
+`Assume(config.tableSize > 0)` before defining the seats as
+`IntRange(1, through: config.tableSize)`. The Swift initializer stores a
+typed integer. The assumption expresses which integers describe a legal
+table. A machine with no inputs can omit the configuration declaration.
 
-A verification tool can pass the authored source and the same typed configuration to the compiler.
+The peer checks supply the size and select the question. These two runs use
+five seats. The first selects `NobodyStarves` under the fair specification.
+The second selects the two safety invariants under `Init` and `Next`.
 
 ```swift
-let counter = try CompiledModel(contentsOf: sourceURL, declarationNamed: "Counter")
-let specification = try counter.render(configuration: configuration)
+let fair = DiningPhilosophersChecks.fiveSeats
+let safety = DiningPhilosophersChecks.safety
+let machine = try DiningPhilosophersModel.Machine.makeMachine(configuration: fair.configuration)
+let compiled = try CompiledModel(contentsOf: sourceURL, declarationNamed: "DiningPhilosophersModel")
+let safetyExport = try compiled.render(validation: safety)
 ```
 
-Parameters remain symbolic constants in the TLA+ module. Different configurations
-change the TLC constant bindings, not the transition module. Legal domains remain
-explicit module assumptions. Export retains every declared check and the model's
-deadlock selection. It does not turn an expected failure into a different model.
-
-For example, valid limits of 2 and 4 produce identical transition modules and
-different constant bindings. An invalid limit fails `Configuration` construction
-before export. Unsupported module closures must fail explicitly, without partial
-output or a fallback to an earlier compiler representation.
-
-This contract also applies to parameter-dependent collection domains below.
-They use the same identities and configuration values.
+Each configured run owns its constant bindings, behavior selection, deadlock
+policy and selected checks. The same model also accepts a different table
+size, including one seat where both fork references point to the same fork.
+[Model and runs](../Ports/Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift) · [Native and CFG comparison](../Tests/SwiftTLAParityTests/DiningPhilosophersCorpusConfigurationTests.swift)
 
 #### Set-valued parameters
 
