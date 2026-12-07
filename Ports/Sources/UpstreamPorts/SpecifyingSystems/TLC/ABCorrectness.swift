@@ -6,11 +6,15 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum ABCorrectnessModel {
-    package enum Datum: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Datum: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case d1, d2
         package static var defaultValue: Self { .d1 }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
+    }
+
+    package struct Configuration {
+        @TLAName("Data") package let dataValues: FormalSet<Datum>
     }
 
     package struct State {
@@ -28,17 +32,16 @@ package enum ABCorrectnessModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ABCorrectness") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ABCorrectness") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let dataValues = scope.parameter(tlaName: "Data", as: Set<Datum>.self, in: Set<Set<Datum>>([Set<Datum>([Datum.d1, Datum.d2])]))
             let state = State.initially(in: scope,
                 senderBit: .oneOf(IntRange(0, through: 1)),
                 acknowledgedBit: .value(State.initial(\.senderBit)),
                 receiverBit: .value(State.initial(\.senderBit)),
-                sent: .oneOf(dataValues),
-                receivedValue: .oneOf(dataValues))
+                sent: .oneOf(config.dataValues),
+                receivedValue: .oneOf(config.dataValues))
 
-            Do(Action.Label.send, over: dataValues) { value in
+            Do(Action.Label.send, over: config.dataValues) { value in
                 Guard(state.acknowledgedBit == state.senderBit)
                 state.sent.set(value)
                 state.senderBit.set(1 - state.senderBit)
@@ -55,7 +58,7 @@ package enum ABCorrectnessModel {
 
             Invariant("TypeInv") {
                 (0...1).contains(state.senderBit) && (0...1).contains(state.acknowledgedBit) && (0...1).contains(state.receiverBit)
-                    && dataValues.contains(state.sent) && dataValues.contains(state.receivedValue)
+                    && config.dataValues.contains(state.sent) && config.dataValues.contains(state.receivedValue)
             }
         }
     }
@@ -64,7 +67,6 @@ package enum ABCorrectnessModel {
 package enum ABCorrectnessChecks {
     package typealias Run = ABCorrectnessModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws { try .run("Upstream", configuration: .init(dataValues: [.d1, .d2]), checking: [.TypeInv]) }
-    }
+    package static let upstream = Run.run("Upstream", configuration: .init(dataValues: [.d1, .d2]), checking: [.TypeInv])
+    package static let singleValue = Run.run("SingleValue", configuration: .init(dataValues: [.d2]), checking: [.TypeInv])
 }

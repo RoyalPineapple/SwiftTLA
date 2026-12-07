@@ -10,7 +10,7 @@ struct MovingCatCorpusStateGraphTests {
     func preservesConfiguredGraphsAndChecks() throws {
         let scenarios = CatChecks.scenarios
         #expect(scenarios.map(\.name) == ["CatEvenBoxes", "CatOddBoxes", "APCat"])
-        #expect(scenarios.map { $0.configuration.Number_Of_Boxes } == [6, 5, 4])
+        #expect(scenarios.map { $0.configuration.boxCount } == [6, 5, 4])
         for (scenario, counts) in zip(scenarios, [(48, 80), (30, 48), (16, 24)]) {
             let run = try NativeScenarioRun(scenario, maximumStates: 100)
             try run.validateExpectations()
@@ -24,7 +24,7 @@ struct MovingCatCorpusStateGraphTests {
             #expect(run.native.checks.properties["TypeOK"] == .satisfied)
             #expect(run.native.checks.properties["Victory"] == (scenario.name == "APCat" ? nil : .satisfied))
             let rendered = try renderCorpusValidation(scenario)
-            #expect(rendered.tlaBundle.cfg.contains("CONSTANT Number_Of_Boxes = \(scenario.configuration.Number_Of_Boxes)"))
+            #expect(rendered.tlaBundle.cfg.contains("CONSTANT Number_Of_Boxes = \(scenario.configuration.boxCount)"))
             #expect(rendered.checkNames == (scenario.name == "APCat" ? ["TypeOK"] : ["TypeOK", "Victory"]))
             #expect(rendered.actions.map(\.sourceName) == ["Next"])
             #expect(rendered.tlaBundle.tla.contains("WF_(cat_box)(Next)"))
