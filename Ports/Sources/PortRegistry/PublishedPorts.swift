@@ -105,7 +105,7 @@ private let models: [PortModel] = [
     .init(id: "barriers", file: "barriers/Barriers.swift", scenarios: { [BarriersChecks.twoProcesses, BarriersChecks.published] }),
     .init(id: "scheduling-allocator", file: "allocator/SchedulingAllocator.swift", scenarios: { try SchedulingAllocatorChecks.scenarios }),
     .init(id: "voucher-life-cycle", file: "byihive/VoucherLifeCycle.swift", scenarios: { VoucherLifeCycleChecks.scenarios }),
-    .init(id: "btree-kvstore", file: "btree/KeyValueStore.swift", scenarios: { try [KeyValueStoreChecks.published] }),
+    .init(id: "btree-kvstore", file: "btree/KeyValueStore.swift", scenarios: { [KeyValueStoreChecks.published, KeyValueStoreChecks.singleKey] }),
     .init(id: "turing-paxos-consensus", file: "PaxosHowToWinATuringAward/TuringConsensus.swift", scenarios: { TuringConsensusChecks.scenarios }),
     .init(id: "turing-paxos-voting", file: "Paxos/TuringVoting.swift", scenarios: { try TuringVotingChecks.scenarios }),
     .init(id: "turing-paxos-tiny", file: "Paxos/TuringPaxos.swift", scenarios: { try TuringPaxosChecks.scenarios }),
