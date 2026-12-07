@@ -1508,7 +1508,7 @@ package final class ParserSession {
         if access.declName.baseName.sourceIdentifierName == "mapping",
            let literalType = typedFacadeType(access.base),
            ["Function", "Dictionary", "FormalDictionary"].contains(literalType.name),
-           let domainType = literalType.terminalArgumentName(at: 0),
+           literalType.arguments.count == 2,
            let closure = call.trailingClosure,
            closureParameterNames(in: closure).count == 1,
            let parameter = closureParameterNames(in: closure).first {
@@ -1520,7 +1520,8 @@ package final class ParserSession {
                 else { return nil }
                 domain = decoded
             } else {
-                guard let values = enumDefinition(named: domainType)?.finiteValues else { return nil }
+                guard let domainType = literalType.terminalArgumentName(at: 0),
+                      let values = enumDefinition(named: domainType)?.finiteValues else { return nil }
                 domain = .setLiteral(values.map(StateExpr.value))
             }
             let key = generatedBinderName(
