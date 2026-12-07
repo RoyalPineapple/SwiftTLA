@@ -73,7 +73,7 @@ private let models: [PortModel] = [
     .init(id: "byzpaxos-consensus", file: "byzpaxos/Consensus.swift", scenarios: { ConsensusChecks.scenarios }),
     .init(id: "byzpaxos-voteproof", file: "byzpaxos/PublishedVoteProof.swift", scenarios: { try [PublishedVoteProofChecks.published] }),
     .init(id: "span-tree", file: "SpanningTree/PublishedSpanTree.swift", scenarios: { PublishedSpanTreeChecks.scenarios }),
-    .init(id: "span-tree-test", file: "SpanningTree/AllGraphSpanTrees.swift", scenarios: { try AllGraphSpanTreesChecks.scenarios }),
+    .init(id: "span-tree-test", file: "SpanningTree/AllGraphSpanTrees.swift", scenarios: { AllGraphSpanTreesChecks.scenarios }),
     .init(id: "sliding-puzzles", file: "SlidingPuzzles/SlidingPuzzles.swift", scenarios: { SlidingPuzzlesChecks.scenarios }),
     .init(id: "misra-parallel-reachable", file: "MisraReachability/ParallelReachable.swift", scenarios: { try [ParallelReachableChecks.upstream] }),
     .init(id: "misra-reachable", file: "MisraReachability/Reachable.swift", scenarios: { try [ReachableChecks.upstream] }),
