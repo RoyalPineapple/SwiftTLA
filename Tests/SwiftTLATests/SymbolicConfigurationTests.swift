@@ -10,6 +10,20 @@ struct SymbolicConfigurationTests {
         }
     }
 
+    @Test func nestedOffersCheckTheirActualFiniteIngredientDomain() throws {
+        let ingredients = (1...6).map { TLAValue.constant("ingredient\($0)") }
+        let shape = FormalValueShape.finite(typeName: "Ingredient", values: ingredients)
+        func offers(_ values: [TLAValue]) -> StateExpr {
+            let domain = StateExpr.assertView(.setLiteral(values.map(StateExpr.value)), .set(shape))
+            return .powerSet(.powerSet(domain))
+        }
+        let candidate = StateExpr.value(.set([.set([ingredients[0], ingredients[5]])]))
+        #expect(try evaluateClosed(.in(candidate, offers(ingredients))) == .bool(true))
+        #expect(try evaluateClosed(.in(candidate, offers(Array(ingredients.prefix(2))))) == .bool(false))
+        let unknown = StateExpr.value(.set([.set([.constant("unknown")])]))
+        #expect(try evaluateClosed(.in(unknown, offers(ingredients))) == .bool(false))
+    }
+
     @Test("Configuration validates symbolic membership without enumerating legal domains")
     func validatesMembership() throws {
         let input = Array(repeating: 2, count: 10_000)
