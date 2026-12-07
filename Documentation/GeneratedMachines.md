@@ -1,8 +1,8 @@
 # Generated machines
 
 `@TLAModel` generates a typed Swift state machine from one resolved program.
-The machine holds its execution state and exposes declared variables through
-an immutable `State`. Sending a typed action updates the machine in place.
+The machine owns its execution state and exposes the declared fields through
+the model’s `State` value. Sending a typed action updates the machine in place.
 
 ```swift
 var machine = try BoundedCounter.Machine.makeMachine()
@@ -31,23 +31,15 @@ import SwiftTLAMacros
 
 @TLAModel
 enum BoundedCounter {
-    enum Process: String, FiniteTLAValueDomain {
-        case only
-    }
-
-    enum Step: String, CaseIterable {
-        case advance
-    }
+    struct State { var value: Int = 0 }
+    enum Action: String, CaseIterable, Sendable { case advance, Terminating }
 
     static var spec: TLASpec {
-        #spec {
-            Algorithm("boundedCounter") { scope in
-                let value = scope.sharedVar(initial: 0)
-                Each(Process.all) { _ in
-                    Do(Step.advance, when: value < 1) {
-                        value += 1
-                        Stop()
-                    }
+        #spec(State.self, actions: Action.self) { state in
+            Algorithm("boundedCounter") {
+                Do(Action.advance, when: state.value < 1) {
+                    state.value += 1
+                    Stop()
                 }
             }
         }
@@ -69,9 +61,9 @@ Choose the form that matches the rule you want to write.
 
 ## State, actions, and transitions
 
-Each generated machine exposes these value types:
+A caller uses three value types.
 
-- `State` is an immutable value with the declared variables and their native Swift types.
+- The authored `State` contains the application fields. Reading `machine.state` returns their current values.
 - `Snapshot` retains the complete execution state, including compiler-owned control state.
 - `Action` contains declared actions and their typed parameters.
 
@@ -149,7 +141,7 @@ import SwiftTLA
 import SwiftUI
 
 struct CounterView: View {
-    @State private var machine: CounterScreenModel.Machine?
+    @State private var machine: BoundedCounter.Machine?
     @State private var diagnostic = ""
 
     var body: some View {
@@ -172,7 +164,7 @@ struct CounterView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try CounterScreenModel.Machine.makeMachine()
+                machine = try BoundedCounter.Machine.makeMachine()
             } catch {
                 diagnostic = String(describing: error)
             }
@@ -204,7 +196,8 @@ pattern with an enum receiver. [Apple example apps](../Examples/ApplePlatformExa
 and it exposes the same generated `State` and `Action`
 values. A separate `await actor.state` reads the state when that call runs.
 Other callers can send actions between the two calls. Its initializer accepts
-the same typed initial state as `makeMachine(_:)`.
+the same typed initial state as `makeMachine(_:)`. The counter below is the
+same declaration used by the SwiftUI view.
 
 **Example ID:** `generated-machine-actor`
 **Fixture:** `Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/ActorAccess.swift`
@@ -213,38 +206,11 @@ the same typed initial state as `makeMachine(_:)`.
 // Example ID: generated-machine-actor
 
 import SwiftTLA
-import SwiftTLAMacros
-
-@TLAModel
-enum CounterHost {
-    enum Process: String, FiniteTLAValueDomain {
-        case only
-    }
-
-    enum Step: String, CaseIterable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec {
-            Algorithm("counterHost") { scope in
-                let value = scope.sharedVar(initial: 0)
-                Each(Process.all) { _ in
-                    Do(Step.advance, when: value < 1) {
-                        value += 1
-                        Stop()
-                    }
-                }
-            }
-        }
-    }
-
-}
 
 func runActorAccess() async throws {
-    let actor = try CounterHost.Machine.Actor()
+    let actor = try BoundedCounter.Machine.Actor()
     try await actor.send(.advance)
-    let seeded = try CounterHost.Machine.Actor(.init(value: 0))
+    let seeded = try BoundedCounter.Machine.Actor(.init(value: 0))
 
     let actorState = await actor.state
     let seededState = await seeded.state

@@ -342,7 +342,7 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("generated actor owns the generated machine")
     func generatedActorExposesDocumentedBehavior() async throws {
-        let actor = try CounterHost.Machine.Actor()
+        let actor = try BoundedCounter.Machine.Actor()
 
         try await actor.send(.advance)
         #expect(await actor.state.value == 1)
