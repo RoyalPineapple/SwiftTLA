@@ -8,8 +8,16 @@ import SwiftTLA
 struct PrisonersCorpusStateGraphTests {
     @Test("the selected counter must belong to the participating prisoners")
     func counterMembership() throws {
-        let machine = try PrisonersModel.Machine.makeMachine(configuration: .init(prisoners: [.p3, .p4], designatedCounter: .p1))
-        #expect(try !machine.assumptionsHold())
+        let configurations = [PrisonersModel.Configuration(prisoners: [.p3, .p4], designatedCounter: .p1),
+                              PrisonersModel.Configuration(prisoners: [.p3, .p4], designatedCounter: .p4)]
+        for configuration in configurations {
+            let initial = try PrisonersModel.Machine.initialMachines(configuration: configuration)
+            #expect(initial.count == 4)
+            let expected = configuration.prisoners.contains(configuration.designatedCounter)
+            for machine in initial {
+                #expect(try machine.assumptionsHold() == expected)
+            }
+        }
     }
 
     @Test("the configured puzzle preserves four initial states, its complete graph, and every selected check")
