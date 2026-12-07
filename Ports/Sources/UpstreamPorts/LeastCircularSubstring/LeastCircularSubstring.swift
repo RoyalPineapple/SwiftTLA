@@ -6,89 +6,103 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum LeastCircularSubstringModel {
-    package enum Step: String, CaseIterable {
-        case l3 = "L3"
-        case l5 = "L5"
-        case l6 = "L6"
-        case l7 = "L7"
-        case l8 = "L8"
-        case l9 = "L9"
-        case l10 = "L10"
-        case l11 = "L11"
-        case l12 = "L12"
-        case l13 = "L13"
-        case l14 = "L14"
-        case lvr = "LVR"
+    package struct Configuration {
+        @TLAName("CharSetSize") package let alphabetSize: Int
+        @TLAName("MaxStringLength") package let maximumLength: Int
+    }
+
+    package struct State {
+        @TLAName("b") package var input: [Int: Int]
+        @TLAName("n") package var length: Int
+        @TLAName("f") package var failureLinks: [Int: Int]
+        @TLAName("i") package var matched: Int
+        @TLAName("j") package var cursor: Int
+        @TLAName("k") package var bestStart: Int
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case checkCursor = "L3"
+        case readFailureLink = "L5"
+        case compareAfterMatch = "L6"
+        case compareRotations = "L7"
+        case shiftCandidate = "L8"
+        case followFailureLink = "L9"
+        case compareFirstCharacter = "L10"
+        case compareStarts = "L11"
+        case replaceCandidate = "L12"
+        case clearFailureLink = "L13"
+        case extendMatch = "L14"
+        case advanceCursor = "LVR"
+        case Terminating
     }
 
     package static var spec: TLASpec {
-        #spec("MCLeastCircularSubstring") { scope in
-            let CharSetSize = scope.parameter(as: Int.self, in: 0...3)
-            let MaxStringLength = scope.parameter(as: Int.self, in: 0...8)
-            Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: MaxStringLength))
-            Algorithm("LeastCircularSubstring") { algorithm in
-                let b = algorithm.sharedVar(initiallyIn: ZSequences.sequences(over: IntRange(0, through: CharSetSize - 1)))
-                let n = algorithm.sharedVar(initial: ZSequences.length(of: b))
-                let f = algorithm.sharedVar(initial: Dictionary<Int, Int>.mapping(
-                    over: IntRange(0, through: n * 2)) { _ in -1 })
-                let i = algorithm.sharedVar(initial: -1)
-                let j = algorithm.sharedVar(initial: 1)
-                let k = algorithm.sharedVar(initial: 0)
-
-                Do(Step.l3) {
-                    If(j < n * 2) { Goto(Step.l5) } else: { Stop() }
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCLeastCircularSubstring") { (scope: SpecificationScope, config: Configuration.Fields) in
+            Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: config.maximumLength))
+            let alphabet = IntRange(0, through: config.alphabetSize - 1)
+            let inputs = FormalCall(as: Set<[Int: Int]>.self, "ZSeq", alphabet)
+            let state = State.initially(in: scope,
+                input: .oneOf(inputs),
+                length: .value(State.initial(\.input).keys.count),
+                failureLinks: .value(Dictionary<Int, Int>.mapping(
+                    over: IntRange(0, through: State.initial(\.length) * 2)) { _ in -1 }),
+                matched: .value(-1), cursor: .value(1), bestStart: .value(0))
+            Algorithm("LeastCircularSubstring") {
+                Do(Action.checkCursor) {
+                    If(state.cursor < state.length * 2) { Goto(Action.readFailureLink) } else: { Stop() }
                 }
-                Do(Step.l5) { i.set(f[j - k - 1]) }
-                Do(Step.l6) {
-                    If(b[j % n] != b[(k + i + 1) % n] && i != -1) {
-                        Goto(Step.l7)
-                    } else: { Goto(Step.l10) }
+                Do(Action.readFailureLink) { state.matched.set(state.failureLinks[state.cursor - state.bestStart - 1]) }
+                Do(Action.compareAfterMatch) {
+                    If(state.input[state.cursor % state.length] != state.input[(state.bestStart + state.matched + 1) % state.length] && state.matched != -1) {
+                        Goto(Action.compareRotations)
+                    } else: { Goto(Action.compareFirstCharacter) }
                 }
-                Do(Step.l7) {
-                    If(b[j % n] < b[(k + i + 1) % n]) {
-                        Goto(Step.l8)
-                    } else: { Goto(Step.l9) }
+                Do(Action.compareRotations) {
+                    If(state.input[state.cursor % state.length] < state.input[(state.bestStart + state.matched + 1) % state.length]) {
+                        Goto(Action.shiftCandidate)
+                    } else: { Goto(Action.followFailureLink) }
                 }
-                Do(Step.l8) { k.set(j - i - 1) }
-                Do(Step.l9) {
-                    i.set(f[i])
-                    Goto(Step.l6)
+                Do(Action.shiftCandidate) { state.bestStart.set(state.cursor - state.matched - 1) }
+                Do(Action.followFailureLink) {
+                    state.matched.set(state.failureLinks[state.matched])
+                    Goto(Action.compareAfterMatch)
                 }
-                Do(Step.l10) {
-                    If(b[j % n] != b[(k + i + 1) % n] && i == -1) {
-                        Goto(Step.l11)
-                    } else: { Goto(Step.l14) }
+                Do(Action.compareFirstCharacter) {
+                    If(state.input[state.cursor % state.length] != state.input[(state.bestStart + state.matched + 1) % state.length] && state.matched == -1) {
+                        Goto(Action.compareStarts)
+                    } else: { Goto(Action.extendMatch) }
                 }
-                Do(Step.l11) {
-                    If(b[j % n] < b[(k + i + 1) % n]) {
-                        Goto(Step.l12)
-                    } else: { Goto(Step.l13) }
+                Do(Action.compareStarts) {
+                    If(state.input[state.cursor % state.length] < state.input[(state.bestStart + state.matched + 1) % state.length]) {
+                        Goto(Action.replaceCandidate)
+                    } else: { Goto(Action.clearFailureLink) }
                 }
-                Do(Step.l12) { k.set(j) }
-                Do(Step.l13) {
-                    f[j - k].set(-1)
-                    Goto(Step.lvr)
+                Do(Action.replaceCandidate) { state.bestStart.set(state.cursor) }
+                Do(Action.clearFailureLink) {
+                    state.failureLinks[state.cursor - state.bestStart].set(-1)
+                    Goto(Action.advanceCursor)
                 }
-                Do(Step.l14) { f[j - k].set(i + 1) }
-                Do(Step.lvr) {
-                    j += 1
-                    Goto(Step.l3)
+                Do(Action.extendMatch) { state.failureLinks[state.cursor - state.bestStart].set(state.matched + 1) }
+                Do(Action.advanceCursor) {
+                    state.cursor += 1
+                    Goto(Action.checkCursor)
                 }
 
                 Invariant("TypeInvariant") {
-                    ZSequences.sequences(over: IntRange(0, through: CharSetSize - 1)).contains(b)
-                        && n == ZSequences.length(of: b)
-                        && Functions(from: IntRange(0, through: n * 2),
-                            to: IntRange(0, through: n * 2).inserting(-1)).contains(f)
-                        && IntRange(0, through: n * 2).inserting(-1).contains(i)
-                        && IntRange(0, through: n * 2).inserting(1).contains(j)
-                        && ZSequences.indices(of: b).inserting(0).contains(k)
+                    inputs.contains(state.input)
+                        && state.length == state.input.keys.count
+                        && Functions(from: IntRange(0, through: state.length * 2),
+                            to: IntRange(0, through: state.length * 2).inserting(-1)).contains(state.failureLinks)
+                        && IntRange(0, through: state.length * 2).inserting(-1).contains(state.matched)
+                        && IntRange(0, through: state.length * 2).inserting(1).contains(state.cursor)
+                        && state.input.keys.inserting(0).contains(state.bestStart)
                 }
                 Invariant("Correctness") {
-                    !Finished() || ZSequences.rotations(of: b).allSatisfy { other in
-                        ZSequences.lexicographicallyPrecedesOrEquals(
-                            ZSequences.rotation(of: b, leftBy: k), other.seq)
-                            && (ZSequences.rotation(of: b, leftBy: k) != other.seq || k <= other.shift)
+                    !Finished() || state.input.keys.allSatisfy { shift in
+                        let candidate = FormalCall(as: ZeroBasedSequence<Int>.self, "Rotation", state.input, state.bestStart)
+                        let other = FormalCall(as: ZeroBasedSequence<Int>.self, "Rotation", state.input, shift)
+                        return ZSequences.lexicographicallyPrecedesOrEquals(candidate, other)
+                            && (candidate != other || state.bestStart <= shift)
                     }
                 }
             }
@@ -99,21 +113,12 @@ package enum LeastCircularSubstringModel {
 package enum LeastCircularSubstringChecks {
     package typealias Run = LeastCircularSubstringModel.Machine.ValidationScenario
 
-    package static var small: Run {
-        get throws {
-            try .run("Small",
-                     configuration: .init(CharSetSize: 2, MaxStringLength: 6),
-                     checking: [.TypeInvariant, .Correctness])
-        }
-    }
+    package static let small = run("Small", alphabetSize: 2, maximumLength: 6)
+    package static let medium = run("Medium", alphabetSize: 3, maximumLength: 8)
+    package static let scenarios = [small, medium]
 
-    package static var medium: Run {
-        get throws {
-            try .run("Medium",
-                     configuration: .init(CharSetSize: 3, MaxStringLength: 8),
-                     checking: [.TypeInvariant, .Correctness])
-        }
+    private static func run(_ name: String, alphabetSize: Int, maximumLength: Int) -> Run {
+        .run(name, configuration: .init(alphabetSize: alphabetSize, maximumLength: maximumLength),
+             checking: [.TypeInvariant, .Correctness])
     }
-
-    package static var scenarios: [Run] { get throws { try [small, medium] } }
 }

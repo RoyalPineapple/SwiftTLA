@@ -8,6 +8,10 @@ import SwiftTLAMacros
 /// The upstream proof example's unbounded sequence-summing algorithm.
 @TLAModel
 package enum SumSequenceModel {
+    package struct Configuration {
+        @TLAName("Values") package let values: Set<Int>
+    }
+
     package struct State {
         package var seq: [Int]
         package var sum: Int = 0
@@ -20,10 +24,9 @@ package enum SumSequenceModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SumSequence") { (model: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SumSequence") { (model: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let Values = model.parameter(as: Set<Int>.self, in: Subsets(of: Int.all))
-            let state = State.initially(in: model, seq: .oneOf(Sequences(of: Values)))
+            let state = State.initially(in: model, seq: .oneOf(Sequences(of: config.values)))
             Algorithm("SumSequence", fairness: .weak) {
                 While(Action.accumulate, state.n <= state.seq.count) {
                     state.sum += state.seq[state.n]
@@ -40,7 +43,7 @@ package enum SumSequenceModel {
                             recursion(state.seq.expr)
                         )
                     })
-                let typeOK = Sequences(of: Values).contains(state.seq)
+                let typeOK = Sequences(of: config.values).contains(state.seq)
                     && Int.all.contains(state.sum)
                     && state.n >= 1 && state.n <= state.seq.count + 1
                 Invariant("TypeOK") {

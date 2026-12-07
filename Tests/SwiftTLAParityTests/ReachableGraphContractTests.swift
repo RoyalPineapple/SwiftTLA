@@ -13,7 +13,7 @@ import UpstreamParity
 
   @Test("Chameneos configured machine retains initial choices and upstream checks")
   func chameneosConfiguredInitialStatesAndChecks() throws {
-    let scenario = try ChameneosChecks.chameneos
+    let scenario = ChameneosChecks.chameneos
     #expect(scenario.name == "Chameneos")
     let configuration = scenario.configuration
     let rendered = try renderCorpusValidation(scenario)
@@ -38,7 +38,7 @@ import UpstreamParity
 
   @Test("Chameneos native checking exhausts its configured state space")
   func chameneosNativeChecking() throws {
-    let scenario = try ChameneosChecks.chameneos
+    let scenario = ChameneosChecks.chameneos
     let summary = try MachineValidator.run(
       initialMachines: scenario.initialMachines(), maximumStates: 50_000,
       checking: scenario.checking, stopOnViolation: false

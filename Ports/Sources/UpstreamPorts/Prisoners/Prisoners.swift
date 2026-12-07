@@ -15,6 +15,11 @@ package enum PrisonersModel {
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
+    package struct Configuration {
+        @TLAName("Prisoner") package let prisoners: FormalSet<PrisonerID>
+        @TLAName("Counter") package let designatedCounter: PrisonerID
+    }
+
     package struct State {
         package var switchAUp: Bool
         package var switchBUp: Bool
@@ -28,13 +33,10 @@ package enum PrisonersModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Prisoners") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Prisoners") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals, .finiteSets)
-            let prisoners = scope.parameter(tlaName: "Prisoner", as: Set<PrisonerID>.self,
-                in: Subsets(of: Set<PrisonerID>([.p1, .p2, .p3, .p4])))
-            let designatedCounter = scope.parameter(tlaName: "Counter", as: PrisonerID.self, in: PrisonerID.all)
-            Assume(prisoners.contains(designatedCounter) && prisoners.count > 1)
-            let otherPrisoners = prisoners.removing(designatedCounter)
+            Assume(config.prisoners.contains(config.designatedCounter) && config.prisoners.count > 1)
+            let otherPrisoners = config.prisoners.removing(config.designatedCounter)
             let state = State.initially(in: scope,
                 switchAUp: .oneOf(Bool.all),
                 switchBUp: .oneOf(Bool.all),
@@ -60,15 +62,15 @@ package enum PrisonersModel {
             WeakFairness(countSignalOrFlipSwitchB)
             WeakFairness(each: signalCounterOrFlipSwitchB)
 
-            let done = state.count == 2 * (prisoners.count - 1)
+            let done = state.count == 2 * (config.prisoners.count - 1)
             Invariant("TypeOK") {
                 Bool.all.contains(state.switchAUp)
                     && Bool.all.contains(state.switchBUp)
                     && Functions(from: otherPrisoners, to: IntRange(0, through: 2)).contains(state.timesSwitched)
-                    && IntRange(0, through: 2 * prisoners.count - 1).contains(state.count)
+                    && IntRange(0, through: 2 * config.prisoners.count - 1).contains(state.count)
             }
             Invariant("CountInvariant") {
-                let total = LetRec("sum", over: Subsets(of: otherPrisoners), taking: Set<PrisonerID>.self,
+                let total = LetRec("sum", over: Subsets(of: otherPrisoners), taking: FormalSet<PrisonerID>.self,
                     { sum, remaining in
                         If(remaining.isEmpty, then: 0, else:
                             state.timesSwitched[Select(from: remaining) { _ in true }]
@@ -88,11 +90,10 @@ package enum PrisonersModel {
 package enum PrisonersChecks {
     package typealias Run = PrisonersModel.Machine.ValidationScenario
 
-    package static var prisoners: Run {
-        get throws {
-            try .run("Prisoners",
-                     configuration: .init(prisoners: [.p1, .p2, .p3, .p4], designatedCounter: .p1),
-                     checking: [.TypeOK, .CountInvariant, .Safety, .Liveness])
-        }
+    package static let prisoners = run("Prisoners", .init(prisoners: [.p1, .p2, .p3, .p4], designatedCounter: .p1))
+    package static let twoPrisoners = run("TwoPrisoners", .init(prisoners: [.p3, .p4], designatedCounter: .p4))
+
+    private static func run(_ name: String, _ configuration: PrisonersModel.Configuration) -> Run {
+        .run(name, configuration: configuration, checking: [.TypeOK, .CountInvariant, .Safety, .Liveness])
     }
 }

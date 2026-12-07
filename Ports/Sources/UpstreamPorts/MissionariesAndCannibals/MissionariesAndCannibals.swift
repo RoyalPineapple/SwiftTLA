@@ -7,7 +7,7 @@ import SwiftTLAMacros
 // Upstream: specifications/MissionariesAndCannibals/MissionariesAndCannibals.tla.
 @TLAModel
 package enum MissionariesAndCannibalsModel {
-    package enum Person: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Person: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m1, m2, m3, c1, c2, c3
         case apM1 = "m1_OF_PERSON", apM2 = "m2_OF_PERSON", apM3 = "m3_OF_PERSON"
         case apC1 = "c1_OF_PERSON", apC2 = "c2_OF_PERSON", apC3 = "c3_OF_PERSON"
@@ -22,55 +22,61 @@ package enum MissionariesAndCannibalsModel {
         }
     }
 
-    package enum Bank: String, CaseIterable, TLAValueType {
-        case E, W
+    package enum Bank: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+        case east = "E", west = "W"
 
-        package static var defaultValue: Self { .E }
+        package static var defaultValue: Self { .east }
+        package static let finiteValues = allCases
     }
 
-    private enum Step: String, CaseIterable { case next = "Next" }
+    package struct Configuration {
+        @TLAName("Missionaries") package let missionaries: FormalSet<Person>
+        @TLAName("Cannibals") package let cannibals: FormalSet<Person>
+    }
+
+    package struct State {
+        @TLAName("bank_of_boat") package var boat: Bank = .east
+        @TLAName("who_is_on_bank") package var people: FormalDictionary<Bank, FormalSet<Person>>
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case crossRiver = "Next"
+    }
 
     package static var spec: TLASpec {
-        #spec("MissionariesAndCannibals") { scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MissionariesAndCannibals") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers, .finiteSets)
-            let configuredPeople = Set<Set<Person>>([
-                Set([.m1, .m2, .m3]), Set([.c1, .c2, .c3]),
-                Set([.apM1, .apM2, .apM3]), Set([.apC1, .apC2, .apC3])
-            ])
-            let Missionaries = scope.parameter(as: Set<Person>.self, in: configuredPeople)
-            let Cannibals = scope.parameter(as: Set<Person>.self, in: configuredPeople)
-            let Banks = SetExpr<Bank>.literal(.E, .W)
-            let People = Missionaries.union(Cannibals)
-            let bank_of_boat = scope.sharedVar(initial: Bank.E)
-            let who_is_on_bank = scope.sharedVar(initial:
-                Dictionary<Bank, Set<Person>>.mapping(over: Banks) { bank in
-                    If(bank == Bank.E, then: People, else: Set<Person>())
-                })
+            let banks = Bank.all
+            let people = config.missionaries.union(config.cannibals)
+            let state = State.initially(in: scope,
+                people: .value(FormalDictionary<Bank, FormalSet<Person>>.mapping(over: banks) { bank in
+                    If(bank == Bank.east, then: people, else: FormalSet<Person>())
+                }))
 
-            Do(Step.next) {
-                With(Subsets(of: who_is_on_bank[bank_of_boat])) { passengers in
-                    let other = If(bank_of_boat == Bank.E, then: Bank.W, else: Bank.E)
-                    let departing = who_is_on_bank[bank_of_boat].subtracting(passengers)
-                    let arriving = who_is_on_bank[other].union(passengers)
+            Do(Action.crossRiver) {
+                With(Subsets(of: state.people[state.boat])) { passengers in
+                    let other = If(state.boat == Bank.east, then: Bank.west, else: Bank.east)
+                    let departing = state.people[state.boat].subtracting(passengers)
+                    let arriving = state.people[other].union(passengers)
                     Guard(SetExpr<Int>.literal(1, 2).contains(passengers.expr.count))
-                    Guard(departing.isSubset(of: Cannibals)
-                        || departing.intersection(Cannibals).count
-                            <= departing.intersection(Missionaries).count)
-                    Guard(arriving.isSubset(of: Cannibals)
-                        || arriving.intersection(Cannibals).count
-                            <= arriving.intersection(Missionaries).count)
-                    who_is_on_bank.set(
-                        Dictionary<Bank, Set<Person>>.mapping(over: Banks) { bank in
-                            If(bank == bank_of_boat, then: departing, else: arriving)
+                    Guard(departing.isSubset(of: config.cannibals)
+                        || departing.intersection(config.cannibals).count
+                            <= departing.intersection(config.missionaries).count)
+                    Guard(arriving.isSubset(of: config.cannibals)
+                        || arriving.intersection(config.cannibals).count
+                            <= arriving.intersection(config.missionaries).count)
+                    state.people.set(
+                        FormalDictionary<Bank, FormalSet<Person>>.mapping(over: banks) { bank in
+                            If(bank == state.boat, then: departing, else: arriving)
                         })
-                    bank_of_boat.set(other)
+                    state.boat.set(other)
                 }
             }
             Invariant("TypeOK") {
-                Banks.contains(bank_of_boat)
-                    && Functions(from: Banks, to: Subsets(of: People)).contains(who_is_on_bank)
+                banks.contains(state.boat)
+                    && Functions(from: banks, to: Subsets(of: people)).contains(state.people)
             }
-            Invariant("Solution") { !who_is_on_bank[Bank.E].isEmpty }
+            Invariant("Solution") { !state.people[Bank.east].isEmpty }
         }
     }
 }
@@ -78,23 +84,17 @@ package enum MissionariesAndCannibalsModel {
 package enum MissionariesAndCannibalsChecks {
     package typealias Run = MissionariesAndCannibalsModel.Machine.ValidationScenario
 
-    package static var missionariesAndCannibals: Run {
-        get throws {
-            try .run("MissionariesAndCannibals",
-                     configuration: .init(Missionaries: [.m1, .m2, .m3], Cannibals: [.c1, .c2, .c3]),
-                     checking: [.TypeOK],
-                     expectingViolations: [.Solution])
-        }
-    }
+    package static let missionariesAndCannibals = run("MissionariesAndCannibals",
+        missionaries: [.m1, .m2, .m3], cannibals: [.c1, .c2, .c3])
+    package static let apMissionariesAndCannibals = run("APMissionariesAndCannibals",
+        missionaries: [.apM1, .apM2, .apM3], cannibals: [.apC1, .apC2, .apC3])
+    package static let pair = run("Pair", missionaries: [.m1], cannibals: [.c1])
+    package static let apPair = run("APPair", missionaries: [.apM1], cannibals: [.apC1])
+    package static let scenarios = [missionariesAndCannibals, apMissionariesAndCannibals, pair, apPair]
 
-    package static var apMissionariesAndCannibals: Run {
-        get throws {
-            try .run("APMissionariesAndCannibals",
-                     configuration: .init(Missionaries: [.apM1, .apM2, .apM3], Cannibals: [.apC1, .apC2, .apC3]),
-                     checking: [.TypeOK],
-                     expectingViolations: [.Solution])
-        }
+    private static func run(_ name: String, missionaries: FormalSet<MissionariesAndCannibalsModel.Person>,
+                            cannibals: FormalSet<MissionariesAndCannibalsModel.Person>) -> Run {
+        .run(name, configuration: .init(missionaries: missionaries, cannibals: cannibals),
+             checking: [.TypeOK], expectingViolations: [.Solution])
     }
-
-    package static var scenarios: [Run] { get throws { try [missionariesAndCannibals, apMissionariesAndCannibals] } }
 }

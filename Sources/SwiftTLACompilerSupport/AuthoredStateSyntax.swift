@@ -15,6 +15,8 @@ package struct AuthoredStateField {
         switch type {
         case .int: "Int.all"
         case .bool: "Bool.all"
+        case .set(.int): "Subsets(of: Int.all)"
+        case .set(.bool): "Subsets(of: Bool.all)"
         case .array(let element): domainSource(for: element).map { "Sequences(of: " + $0 + ")" }
         default: nil
         }
@@ -26,8 +28,12 @@ package struct AuthoredStateField {
            let element = arguments.first?.argument.as(IdentifierTypeSyntax.self), element.genericArgumentClause == nil {
             return "Subsets(of: \(element.trimmedDescription).all.assuming(\(type.trimmedDescription).self))"
         }
-        guard let resolved = try? SourceTypeResolver().resolve(type) else { return nil }
-        return domainSource(for: resolved)
+        if let resolved = try? SourceTypeResolver().resolve(type) {
+            return domainSource(for: resolved)
+        }
+        // The attached macro sees only the field spelling. The source compiler checks its finite enum declaration.
+        guard let nominal = type.as(IdentifierTypeSyntax.self), nominal.genericArgumentClause == nil else { return nil }
+        return nominal.name.trimmedDescription + ".all"
     }
 
     package static func read(_ state: StructDeclSyntax, configuration: Bool = false) throws -> [Self] {
@@ -64,7 +70,7 @@ package struct AuthoredStateField {
             if configuration {
                 guard initial == nil, let annotation = binding.typeAnnotation,
                       let spelling = configurationDomainSource(annotation.type) else {
-                    throw SourceParseDiagnostic(message: "Declare a Configuration input with a supported value domain: Int, Bool, their arrays, or a FormalSet of finite model values.", source: binding.trimmedDescription)
+                    throw SourceParseDiagnostic(message: "Declare a Configuration input with a supported value domain: Int, Bool, sets of either, arrays, finite model values, or a FormalSet of finite model values.", source: binding.trimmedDescription)
                 }
                 var parser = Parser(spelling)
                 domain = ExprSyntax.parse(from: &parser)

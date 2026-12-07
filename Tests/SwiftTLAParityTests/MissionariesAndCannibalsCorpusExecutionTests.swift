@@ -26,29 +26,27 @@ struct MissionariesAndCannibalsCorpusExecutionTests {
 
     @Test("a crossing moves one or two people and leaves both banks safe")
     func crossingRelation() throws {
-        for scenario in try MissionariesAndCannibalsChecks.scenarios {
+        for scenario in MissionariesAndCannibalsChecks.scenarios {
             let initial = try #require(scenario.initialMachines().first)
-            let people: Set<MissionariesAndCannibalsModel.Person> = scenario.name == "MissionariesAndCannibals"
-                ? [.m1, .m2, .m3, .c1, .c2, .c3]
-                : [.apM1, .apM2, .apM3, .apC1, .apC2, .apC3]
-            #expect(initial.state.bank_of_boat == .E)
-            let initialEast = try #require(initial.state.who_is_on_bank[.E])
-            #expect(initialEast == .init(people))
-            #expect(initial.state.who_is_on_bank[.W] == [])
+            let people = scenario.configuration.missionaries.union(scenario.configuration.cannibals)
+            #expect(initial.state.boat == .east)
+            let initialEast = try #require(initial.state.people[.east])
+            #expect(initialEast == people)
+            #expect(initial.state.people[.west] == [])
             let sample = try #require(people.first)
-            #expect(sample.tlaValue == (scenario.name == "MissionariesAndCannibals"
+            #expect(sample.tlaValue == (!scenario.name.hasPrefix("AP")
                 ? .constant(sample.rawValue) : .string(sample.rawValue)))
             let successors = try initial.successors()
             #expect(!successors.isEmpty)
             for (_, successor) in successors {
-                let east = try #require(successor.state.who_is_on_bank[.E])
-                let west = try #require(successor.state.who_is_on_bank[.W])
-                #expect(successor.state.bank_of_boat == .W)
+                let east = try #require(successor.state.people[.east])
+                let west = try #require(successor.state.people[.west])
+                #expect(successor.state.boat == .west)
                 #expect((1...2).contains(west.count))
                 #expect(east.isDisjoint(with: west))
-                #expect(east.union(west) == .init(people))
+                #expect(east.union(west) == people)
                 for bank in [east, west] {
-                    let missionaries = bank.filter { $0.rawValue.hasPrefix("m") }.count
+                    let missionaries = bank.intersection(scenario.configuration.missionaries).count
                     let cannibals = bank.count - missionaries
                     #expect(missionaries == 0 || cannibals <= missionaries)
                 }
@@ -58,14 +56,14 @@ struct MissionariesAndCannibalsCorpusExecutionTests {
 
     @Test("the model selects the published deliberate solution violation")
     func solutionSelection() throws {
-        let scenarios = try MissionariesAndCannibalsChecks.scenarios
-        #expect(scenarios.map(\.name) == ["MissionariesAndCannibals", "APMissionariesAndCannibals"])
+        let scenarios = MissionariesAndCannibalsChecks.scenarios
+        #expect(scenarios.map(\.name) == ["MissionariesAndCannibals", "APMissionariesAndCannibals", "Pair", "APPair"])
         for scenario in scenarios {
             let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.checkNames == ["TypeOK", "Solution"])
             #expect(rendered.checksDeadlock)
             #expect(scenario.checkingMode == .exhaustive)
-            if scenario.name == "APMissionariesAndCannibals" {
+            if scenario.name.hasPrefix("AP") {
                 #expect(rendered.tlaBundle.cfg.contains("\"m1_OF_PERSON\""))
                 #expect(rendered.tlaBundle.cfg.contains("\"c1_OF_PERSON\""))
             } else {
