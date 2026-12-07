@@ -20,8 +20,10 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
         package let swiftIdentifier: String
         package let isPublic: Bool
 
+        var argumentPrefix: String { swiftIdentifier == "_" ? "" : swiftIdentifier + ": " }
+
         init(formalName: String, isPublic: Bool) throws {
-            self.swiftIdentifier = try nativeSourceIdentifier(formalName)
+            self.swiftIdentifier = formalName == "_" ? "_" : try nativeSourceIdentifier(formalName)
             self.isPublic = isPublic
         }
     }
@@ -35,7 +37,7 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
     package let variables: [Variable]
     package let actions: [Action]
 
-    package init(layout: CompiledLayout, actions: [CompiledAction], authoredActionNames: [String: String] = [:]) throws {
+    package init(layout: CompiledLayout, actions: [CompiledAction], authoredActionNames: [String: String] = [:], payloadLabels: [String: [String]] = [:]) throws {
         let variables = try layout.variables.filter {
             $0.declaration.origin == .source
         }.map { variable in
@@ -52,16 +54,19 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
             guard let action = compiledActions[layoutAction.id] else {
                 throw Self.missingDeclaration("action", named: layoutAction.declaration.name)
             }
-            return Action(
-                compiledAction: layoutAction.id,
-                swiftIdentifier: identifier,
-                bindings: try action.bindings.map { binding in
-                    try Binding(
-                        formalName: binding.sourceName,
-                        isPublic: binding.literalMembers?.count != 1
-                    )
-                }
-            )
+            let name = authoredActionNames[layoutAction.declaration.name] ?? layoutAction.declaration.name
+            let labels = payloadLabels[name]
+            let exposesAll = labels?.count == action.bindings.count
+            let visible = action.bindings.filter { exposesAll || $0.literalMembers?.count != 1 }
+            if let labels, labels.count != visible.count {
+                throw SourceParseDiagnostic(message: "Match the action payload to the number of bound arguments.", source: name)
+            }
+            var arguments = (labels ?? visible.map(\.sourceName)).makeIterator()
+            let bindings = try action.bindings.map { binding in
+                let exposed = exposesAll || binding.literalMembers?.count != 1
+                return try Binding(formalName: exposed ? arguments.next()! : binding.sourceName, isPublic: exposed)
+            }
+            return Action(compiledAction: layoutAction.id, swiftIdentifier: identifier, bindings: bindings)
         }
 
         self.variables = variables

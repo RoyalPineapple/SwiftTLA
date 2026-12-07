@@ -706,7 +706,7 @@ extension NativeSwiftEmitter {
             identityCases.append((name: api.swiftIdentifier,
                 types: bindings.map { program.bindingTypes[$0.0.binder]! }))
             let parameters = try bindings.map { binding, apiBinding in
-                "\(apiBinding.swiftIdentifier): \(try swiftType(program.bindingTypes[binding.binder]!))"
+                "\(apiBinding.argumentPrefix)\(try swiftType(program.bindingTypes[binding.binder]!))"
             }.joined(separator: ", ")
             return "case \(api.swiftIdentifier)" + (parameters.isEmpty ? "" : "(\(parameters))")
         }.joined(separator: "\n")
@@ -1629,8 +1629,8 @@ extension NativeSwiftEmitter {
                 let name = binder(binding.binder)
                 let type = program.bindingTypes[binding.binder]!
                 if apiBinding.isPublic {
-                    pattern.append("\(apiBinding.swiftIdentifier): let \(name)")
-                    actionArguments.append("\(apiBinding.swiftIdentifier): \(name)")
+                    pattern.append("\(apiBinding.argumentPrefix)let \(name)")
+                    actionArguments.append("\(apiBinding.argumentPrefix)\(name)")
                     formalArguments.append(try formalValue(name, type: type))
                     let membership: String
                     let domain: String
@@ -2108,7 +2108,7 @@ extension NativeSwiftEmitter {
                     }
                     let values = [outer] + bindings.dropFirst().map { binder($0.binder) }
                     let arguments = zip(action.bindings, values).compactMap { binding, value in
-                        binding.isPublic ? "\(binding.swiftIdentifier): \(value)" : nil
+                        binding.isPublic ? "\(binding.argumentPrefix)\(value)" : nil
                     }
                     let call = ".\(action.swiftIdentifier)" + (arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))")
                     var add = "_actions.append(\(call))"
@@ -2687,7 +2687,7 @@ func verifyGeneratedActionRoutingOutput(
     }
     for route in boundRoutes {
         let name = route.name.filter { $0 != "`" }
-        let pattern = ".\(route.name)(" + route.bindings.map { "\($0.label): let \($0.name)" }.joined(separator: ", ") + ")"
+        let pattern = ".\(route.name)(" + route.bindings.map { ($0.label == "_" ? "" : $0.label + ": ") + "let " + $0.name }.joined(separator: ", ") + ")"
         let guards = route.bindings.map { binding in
             "guard \(scalarDomain(binding)).contains(\(binding.name)) else { return [] }"
         }.joined(separator: "\n")
@@ -2800,7 +2800,7 @@ func verifyGeneratedActionRoutingOutput(
             boundNames.append(name)
             statements = loop.body.statements
         }
-        let arguments = zip(plan.labels, boundNames).map { "\($0.0): \($0.1)" }.joined(separator: ", ")
+        let arguments = zip(plan.labels, boundNames).map { ($0.0 == "_" ? "" : $0.0 + ": ") + $0.1 }.joined(separator: ", ")
         let candidate = ".\(plan.name)" + (arguments.isEmpty ? "" : "(\(arguments))")
         guard statements.count == 1, let call = statements.first,
               Array(call.tokens(viewMode: .sourceAccurate)).map(\.text)
