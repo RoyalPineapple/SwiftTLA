@@ -15,6 +15,8 @@ package struct AuthoredStateField {
         switch type {
         case .int: "Int.all"
         case .bool: "Bool.all"
+        case .set(.int): "Subsets(of: Int.all)"
+        case .set(.bool): "Subsets(of: Bool.all)"
         case .array(let element): domainSource(for: element).map { "Sequences(of: " + $0 + ")" }
         default: nil
         }
@@ -64,7 +66,7 @@ package struct AuthoredStateField {
             if configuration {
                 guard initial == nil, let annotation = binding.typeAnnotation,
                       let spelling = configurationDomainSource(annotation.type) else {
-                    throw SourceParseDiagnostic(message: "Declare a Configuration input with a supported value domain: Int, Bool, their arrays, or a FormalSet of finite model values.", source: binding.trimmedDescription)
+                    throw SourceParseDiagnostic(message: "Declare a Configuration input with a supported value domain: Int, Bool, sets of either, arrays, or a FormalSet of finite model values.", source: binding.trimmedDescription)
                 }
                 var parser = Parser(spelling)
                 domain = ExprSyntax.parse(from: &parser)
