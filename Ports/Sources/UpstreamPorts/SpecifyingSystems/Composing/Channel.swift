@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum ChannelModel {
-    package enum Datum: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Datum: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case d1, d2, d3
         case ap1 = "d1_OF_DATUM", ap2 = "d2_OF_DATUM"
 
@@ -26,6 +26,10 @@ package enum ChannelModel {
         package let val: Datum
     }
 
+    package struct Configuration {
+        @TLAName("Data") package let dataValues: FormalSet<Datum>
+    }
+
     package struct State {
         package var chan: Channel
     }
@@ -36,18 +40,15 @@ package enum ChannelModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Channel") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Channel") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let Data = scope.parameter(as: Set<Datum>.self, in: Set<Set<Datum>>([
-                Set<Datum>([Datum.d1, Datum.d2, Datum.d3]), Set<Datum>([Datum.ap1, Datum.ap2])
-            ]))
-            let state = State.initially(in: scope, chan: .oneOf(Data.flatMapping { value in
+            let state = State.initially(in: scope, chan: .oneOf(config.dataValues.flatMapping { value in
                 Set<Int>([0, 1]).mapping { bit in
                     Channel.expression(ack: bit, rdy: bit, val: value)
                 }
             }))
 
-            Do(Action.Label.send, over: Data) { d in
+            Do(Action.Label.send, over: config.dataValues) { d in
                 Guard(state.chan.rdy == state.chan.ack)
                 state.chan.val.set(d)
                 state.chan.rdy.set(1 - state.chan.rdy)
@@ -56,7 +57,7 @@ package enum ChannelModel {
                 state.chan.ack.set(1 - state.chan.ack)
             }
             Invariant("TypeInvariant") {
-                Data.contains(state.chan.val)
+                config.dataValues.contains(state.chan.val)
                     && (0...1).contains(state.chan.rdy)
                     && (0...1).contains(state.chan.ack)
             }
@@ -67,13 +68,12 @@ package enum ChannelModel {
 package enum ChannelChecks {
     package typealias Run = ChannelModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws { try .run("Upstream", configuration: .init(Data: [.d1, .d2, .d3]), checking: [.TypeInvariant]) }
+    private static func run(_ name: String, _ configuration: ChannelModel.Configuration) -> Run {
+        .run(name, configuration: configuration, checking: [.TypeInvariant])
     }
 
-    package static var apChannel: Run {
-        get throws { try .run("APChannel", configuration: .init(Data: [.ap1, .ap2]), checking: [.TypeInvariant]) }
-    }
-
-    package static var scenarios: [Run] { get throws { try [upstream, apChannel] } }
+    package static let upstream = run("Upstream", .init(dataValues: [.d1, .d2, .d3]))
+    package static let apChannel = run("APChannel", .init(dataValues: [.ap1, .ap2]))
+    package static let mixedData = run("MixedData", .init(dataValues: [.d1, .ap1]))
+    package static let scenarios = [upstream, apChannel, mixedData]
 }
