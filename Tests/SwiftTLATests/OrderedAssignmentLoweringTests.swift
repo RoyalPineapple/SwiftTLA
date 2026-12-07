@@ -21,6 +21,44 @@ private struct OrderedTestFields {
 
 @Suite("Ordered assignment lowering")
 struct OrderedAssignmentLoweringTests {
+    @Test("An empty sequential action keeps its frame and the following assignment retains ordered definitions")
+    func emptyActionPreservesSiblingOrderedDefinitions() throws {
+        let model = try CompiledModel(source: """
+            @TLAModel
+            enum EmptyThenWrite {
+                struct State {
+                    var x: Int = 0
+                }
+
+                enum Action: String, CaseIterable, Sendable {
+                    case idle, advance, Terminating
+                }
+
+                static var spec: TLASpec {
+                    #spec(State.self, actions: Action.self, named: "EmptyThenWrite") { state in
+                        Algorithm("EmptyThenWrite") {
+                            Do(Action.idle) {}
+                            Do(Action.advance) {
+                                Assign(state.x, to: state.x + 1)
+                                Assign(state.x, to: state.x + 1)
+                            }
+                        }
+                    }
+                }
+            }
+            """, declarationNamed: "EmptyThenWrite")
+        let empty = try #require(model.program.layout.actions.first { $0.declaration.name == "idle" })
+        let write = try #require(model.program.layout.actions.first { $0.declaration.name == "advance" })
+        #expect(model.sequentialAssignmentTargets[empty.id] == nil)
+        #expect(model.program.verifiedDefinitions[empty.id] == nil)
+        let definitions = try #require(model.program.verifiedDefinitions[write.id])
+        #expect(definitions.count == 2)
+        let rendered = try model.render().tlaBundle.root.tla
+        let idle = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("idle ==") })
+        #expect(idle.contains("pc' = \"advance\""))
+        #expect(idle.contains("UNCHANGED x"))
+    }
+
     @Test("An Int certificate preserves distinct occurrences and ordered children of repeated subtrees")
     func repeatedIntSubtreesRetainTheirOccurrences() throws {
         let child = StateExpr.add(.variable("first"), .value(.int(1)))
@@ -1930,8 +1968,7 @@ struct OrderedAssignmentLoweringTests {
         let authored = try Data(contentsOf: sourceFile)
         let proof = try ArithmeticAssignmentEvidence.translation(authoredSource: authored,
             modelName: String(describing: SequentialDependentIntInitialProofModel.self),
-            spec: SequentialDependentIntInitialProofModel.spec,
-            rendered: compiledFixture(SequentialDependentIntInitialProofModel.self, in: "OrderedStepFixtures.swift").render())
+            spec: SequentialDependentIntInitialProofModel.spec)
 
         let initial = try SequentialDependentIntInitialProofModel.Machine.makeMachine()
         let successors = try initial.successors()

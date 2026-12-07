@@ -73,6 +73,7 @@ package struct InitialFailureEvidenceReport: Codable, Sendable {
 }
 
 package enum InitialFailureEvidenceError: Error, Equatable {
+    case mismatchedCompilationIdentity
     case unsupportedNativeOutcome
     case unsupportedGeneratedOutput
     case differingInstanceInitializerProjection

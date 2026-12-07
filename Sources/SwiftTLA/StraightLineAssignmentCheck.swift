@@ -748,6 +748,7 @@ package enum StraightLineAssignmentCheck {
         var orderedIntSteps = !enumerateInitialControl
             && enclosingStateNames == enclosingIntRoots
             && steps.allSatisfy { $0.loopCondition == nil }
+            && steps.contains { !$0.statements.isEmpty }
             && shared.allSatisfy { $0.swiftTypeName == "Int" }
         var scalarCopies: [String: ScalarCopyReceipt] = [:]
         for (index, step) in steps.enumerated() where step.loopCondition == nil {
@@ -761,7 +762,8 @@ package enum StraightLineAssignmentCheck {
             let action = lowered.actions[index].bindings.isEmpty ? lowered.actions[index].body : nil
             if let verified = try verifySequentialIntAssignments(atomic, lowered: action,
                 stateRoots: roots, control: (entry, next), scheduledCopy: scheduledCopies[step.label.name],
-                scheduledTargets: orderedIntSteps ? scheduledTargets.map { $0[step.label.name] ?? [:] } : nil) {
+                scheduledTargets: orderedIntSteps ? scheduledTargets.map { $0[step.label.name] ?? [:] } : nil,
+                verifyingEmptyFrame: orderedIntSteps) {
                 scalarCopies[step.label.name] = verified.scalarCopy
                 continue
             }
@@ -797,7 +799,8 @@ package enum StraightLineAssignmentCheck {
             guard sawDoneGuard, missingFrames.isEmpty else { throw mismatch() }
         }
         guard orderedIntSteps else { return ([], [:]) }
-        return (Set(steps.map(\.label.name) + [CompilerControlSymbol.terminatingAction.rawValue]), scalarCopies)
+        let assignmentLabels = steps.filter { !$0.statements.isEmpty }.map(\.label.name)
+        return (Set(assignmentLabels + [CompilerControlSymbol.terminatingAction.rawValue]), scalarCopies)
     }
 
     static func verify(_ step: AtomicStep, lowered: ActionExpr?, stateRoots: Set<String>,
@@ -1124,9 +1127,10 @@ package enum StraightLineAssignmentCheck {
     private static func verifySequentialIntAssignments(
         _ step: AtomicStep, lowered: ActionExpr?, stateRoots: Set<String>,
         control: (entry: ControlLocationReference, next: ControlLocationReference)?,
-        scheduledCopy: ScalarCopyReceipt? = nil, scheduledTargets: [String: String]? = nil
+        scheduledCopy: ScalarCopyReceipt? = nil, scheduledTargets: [String: String]? = nil,
+        verifyingEmptyFrame: Bool = false
     ) throws -> VerifiedSequentialIntAction? {
-        guard step.bindings.isEmpty, !step.model.statements.isEmpty,
+        guard step.bindings.isEmpty, verifyingEmptyFrame || !step.model.statements.isEmpty,
               control != nil || step.model.statements.count > 1 else { return nil }
         var source: [(root: String, expression: StateExpr)] = []
         for statement in step.model.statements {
@@ -1198,7 +1202,7 @@ package enum StraightLineAssignmentCheck {
                       location == control.next else { throw mismatch() }
                 controlWriteSeen = true
             case .assign(.named(let root), .variable(let value)):
-                guard captured == source.count, stateRoots.contains(root),
+                guard !source.isEmpty, captured == source.count, stateRoots.contains(root),
                       (capturePositions[value] ?? 0) <= scopeDepth,
                       writes.updateValue(value, forKey: root) == nil else { throw mismatch() }
             case .unchanged(.named(let root)):

@@ -249,7 +249,7 @@ extension TLASpec {
         let enclosingStateNames = Set(variables.map(\.name))
         let (resolved, scheduledCopies, scheduledTargets) = algorithm.model.resolvingAtomicSteps(
           retainingScalarCopyRoutes: retainingScalarCopyRoutes && initialInvariantSelections.isEmpty,
-          retainingSequentialAssignmentTargets: retainingSequentialAssignmentTargets && initialInvariantSelections.isEmpty,
+          retainingSequentialAssignmentTargets: initialInvariantSelections.isEmpty,
           enclosingStateNames: enclosingStateNames, enclosingIntRoots: enclosingIntRoots)
         let authoredPlusCalPlan = AuthoredPlusCalAlgorithmPlan(resolved, enclosingVariables: variables,
           retainingScheduledSteps: retainingSequentialAssignmentTargets)
@@ -283,7 +283,8 @@ extension TLASpec {
             scheduledTargets: retainingSequentialAssignmentTargets ? scheduledTargets : nil)
           orderedIntProofActionNames.formUnion(verified.actionNames)
           scalarCopyRoutes = verified.scalarCopies
-          sequentialAssignmentTargets = scheduledTargets
+          sequentialAssignmentTargets = retainingSequentialAssignmentTargets
+            ? scheduledTargets : scheduledTargets.filter { verified.actionNames.contains($0.key) }
         }
         authoredPlusCalAlgorithmPlan = authoredPlusCalPlan
         variables += lowered.variables

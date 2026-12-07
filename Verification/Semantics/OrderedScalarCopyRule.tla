@@ -441,6 +441,245 @@ THEOREM DirectCopySchedulerConstructsTheCompleteCapturePlan ==
         BY ONLY (Len(copies) \in Nat), SMT DEF DirectCopyScheduledReceipt, DirectCopySchedulerFold, receipt, count
     <1>. QED BY ONLY <1>fold, <1>plan, <1>actual, <1>returned DEF routes, count
 
+\* Reviewed projection of scheduleDirectScalarCopies in AlgorithmModel.swift
+\* (7177c4c3, lines 853-889). 'binders' is the sequence of returns from its
+\* binding() calls. The forward loop's route state is DirectCopySchedulerFold.
+\* This projection covers the compactMap guard, reversed zip, and pair return;
+\* it does not interpret the allocator, the caller's route selection, or SIL.
+
+DirectCopyReturnedExpression(binders, reference) ==
+    [variable |-> IF reference[1] = "capture" THEN binders[reference[2]] ELSE reference[2]]
+
+DirectCopyPositionsMatching(count, kept) ==
+    SelectSeq([i \in 1..count |-> i], LAMBDA i : i \in kept)
+
+DirectCopyTerminalPositions(copies, writes) ==
+    DirectCopyPositionsMatching(Len(copies),
+        {i \in 1..Len(copies) : writes[copies[i].target] = <<"capture", i>>})
+
+DirectCopyReturnedTerminal(copies, binders, writes) ==
+    LET positions == DirectCopyTerminalPositions(copies, writes)
+    IN <<[kind |-> "parallel",
+          assignments |-> [slot \in DOMAIN positions |->
+              LET i == positions[slot]
+              IN [target |-> copies[i].target, value |-> [variable |-> binders[i]]]]]>>
+
+DirectCopyWrapLet(binder, value, child) ==
+    <<[kind |-> "letBinding", variable |-> binder, value |-> value, body |-> child]>>
+
+DirectCopyReverseBodies(copies, binders, receipt) ==
+    LET count == Len(copies)
+        bodies[depth \in 0..count] ==
+            IF depth = 0 THEN DirectCopyReturnedTerminal(copies, binders, receipt.writes)
+            ELSE LET i == count + 1 - depth
+                 IN DirectCopyWrapLet(binders[i], DirectCopyReturnedExpression(binders, receipt.reads[i]),
+                                      bodies[depth - 1])
+    IN bodies
+
+DirectCopySchedulerReturn(keys, copies, binders) ==
+    LET receipt == DirectCopyScheduledReceipt(keys, copies)
+        count == Len(copies)
+        reverse == DirectCopyReverseBodies(copies, binders, receipt)
+    IN [statements |-> reverse[count], reads |-> receipt.reads, writes |-> receipt.writes]
+
+DirectCopyReturnedSuffixes(keys, copies, binders) ==
+    LET count == Len(copies)
+        reverse == DirectCopyReverseBodies(copies, binders, DirectCopyScheduledReceipt(keys, copies))
+    IN [i \in 1..(count + 1) |-> reverse[count + 1 - i]]
+
+THEOREM DirectCopySchedulerReturnedBodyHasEveryAuthoredRow ==
+    ASSUME NEW keys, NEW copies, NEW binders, Len(copies) \in Nat, Len(copies) > 0,
+           DOMAIN copies = 1..Len(copies), DOMAIN binders = DOMAIN copies,
+           \A i \in DOMAIN copies : copies[i].target \in keys /\ copies[i].read \in keys
+    PROVE LET count == Len(copies)
+              returned == DirectCopySchedulerReturn(keys, copies, binders)
+              bodies == DirectCopyReturnedSuffixes(keys, copies, binders)
+          IN /\ DOMAIN bodies = 1..(count + 1)
+             /\ returned.statements = bodies[1]
+             /\ CopyPlan(keys, copies, returned.reads, returned.writes, DirectCopyRoutes(keys, copies))
+             /\ bodies[count + 1] = DirectCopyReturnedTerminal(copies, binders, returned.writes)
+             /\ DirectCopyTerminalPositions(copies, returned.writes) =
+                    DirectCopyPositionsMatching(count,
+                        {i \in 1..count : LastDirectCopy(copies, count, copies[i].target, i)})
+             /\ \A i \in DOMAIN copies :
+                    /\ bodies[i] = DirectCopyWrapLet(
+                           binders[i], DirectCopyReturnedExpression(binders, returned.reads[i]), bodies[i + 1])
+                    /\ (returned.writes[copies[i].target] = <<"capture", i>>
+                        <=> LastDirectCopy(copies, count, copies[i].target, i))
+                    /\ \E earlier \in 0..(i - 1) :
+                           /\ LastDirectCopy(copies, i - 1, copies[i].read, earlier)
+                           /\ bodies[i][1].value = [variable |->
+                                  IF earlier = 0 THEN copies[i].read ELSE binders[earlier]]
+PROOF
+<1>. DEFINE count == Len(copies)
+            receipt == DirectCopyScheduledReceipt(keys, copies)
+            returned == DirectCopySchedulerReturn(keys, copies, binders)
+            bodies == DirectCopyReturnedSuffixes(keys, copies, binders)
+            reverse == DirectCopyReverseBodies(copies, binders, receipt)
+            terminal == DirectCopyReturnedTerminal(copies, binders, receipt.writes)
+            wrap(child, depth) ==
+                LET i == count + 1 - depth
+                IN DirectCopyWrapLet(binders[i], DirectCopyReturnedExpression(binders, receipt.reads[i]), child)
+<1>nat. /\ count \in Nat /\ 0 \in Nat
+    BY ONLY (Len(copies) \in Nat), SMT DEF count
+<1>fold. FiniteNatInductiveDefConclusion(reverse, terminal, wrap, 0, count)
+    <2>source. FiniteNatInductiveDefHypothesis(reverse, terminal, wrap, 0, count)
+        BY ONLY DEF FiniteNatInductiveDefHypothesis, reverse, DirectCopyReverseBodies, wrap, terminal, count
+    <2>. QED BY ONLY <2>source, <1>nat, FiniteNatInductiveDef, IsaM("blast")
+<1>plan. CopyPlan(keys, copies, receipt.reads, receipt.writes, DirectCopyRoutes(keys, copies))
+    BY ONLY (Len(copies) \in Nat), (DOMAIN copies = 1..Len(copies)),
+        (\A i \in DOMAIN copies : copies[i].target \in keys /\ copies[i].read \in keys),
+        DirectCopySchedulerConstructsTheCompleteCapturePlan DEF receipt
+<1>ends. /\ DOMAIN bodies = 1..(count + 1)
+         /\ returned.statements = bodies[1]
+         /\ bodies[count + 1] = DirectCopyReturnedTerminal(copies, binders, returned.writes)
+    BY ONLY <1>nat, <1>fold, SMT DEF FiniteNatInductiveDefConclusion, bodies, DirectCopyReturnedSuffixes,
+        returned, DirectCopySchedulerReturn, reverse, terminal, receipt, count
+<1>rows. \A i \in DOMAIN copies :
+    bodies[i] = DirectCopyWrapLet(binders[i], DirectCopyReturnedExpression(binders, returned.reads[i]), bodies[i + 1])
+    <2>. TAKE i \in DOMAIN copies
+    <2>index. i \in 1..count
+        BY ONLY (i \in DOMAIN copies), (DOMAIN copies = 1..Len(copies)), SMT DEF count
+    <2>indices. /\ i + 1 \in 1..(count + 1)
+                /\ count + 1 - i \in 1..count /\ count + 1 - i - 1 = count + 1 - (i + 1)
+                /\ count + 1 - (count + 1 - i) = i
+        BY ONLY <1>nat, <2>index, SMT
+    <2>. DEFINE depth == count + 1 - i
+                equation == [j \in 0..count |-> IF j = 0 THEN terminal ELSE wrap(reverse[j-1], j)]
+    <2>range. depth \in 0..count
+        BY ONLY <1>nat, <2>indices, SMT DEF depth
+    <2>positive. depth # 0
+        BY ONLY <2>indices, SMT DEF depth
+    <2>equation. reverse = equation
+        BY ONLY <1>fold DEF FiniteNatInductiveDefConclusion, equation
+    <2>value. equation[depth] = wrap(reverse[depth - 1], depth)
+        BY ONLY <2>range, <2>positive, IsaM("auto") DEF equation
+    <2>previous. depth - 1 = count + 1 - (i + 1)
+        BY ONLY <1>nat, <2>index, SMT DEF depth
+    <2>reverseStep. reverse[depth] = wrap(reverse[count + 1 - (i + 1)], depth)
+        BY ONLY <2>equation, <2>value, <2>previous, IsaM("auto")
+    <2>indexDomain. i \in 1..(count+1)
+        BY ONLY <1>nat, <2>index, SMT
+    <2>indexed. /\ bodies[i] = reverse[count + 1 - i]
+                /\ bodies[i + 1] = reverse[count + 1 - (i + 1)]
+        BY ONLY <2>indexDomain, <2>indices, IsaM("simp")
+            DEF bodies, DirectCopyReturnedSuffixes, receipt, reverse
+    <2>. QED BY ONLY <2>reverseStep, <2>indexed, <2>indices, SMT
+        DEF depth, wrap, returned, DirectCopySchedulerReturn
+<1>last. \A i \in DOMAIN copies :
+    returned.writes[copies[i].target] = <<"capture", i>> <=> LastDirectCopy(copies, count, copies[i].target, i)
+    <2>. TAKE i \in DOMAIN copies
+    <2>. DEFINE key == copies[i].target
+    <2>bounds. /\ key \in keys /\ i \in 1..count /\ count \in 0..Len(copies)
+        BY ONLY <1>nat, (i \in DOMAIN copies), (DOMAIN copies = 1..Len(copies)),
+            (\A j \in DOMAIN copies : copies[j].target \in keys /\ copies[j].read \in keys), SMT DEF key, count
+    <2>exists. \E writer \in 0..count : LastDirectCopy(copies, count, key, writer)
+        BY ONLY <1>nat, <2>bounds, EveryFiniteCopyPrefixHasALastWriter, SMT DEF count
+    <2>choice. LastDirectCopy(copies, count, key, DirectCopyWriter(copies, count, key))
+        BY ONLY <2>exists, SMT DEF DirectCopyWriter
+    <2>route. receipt.writes[key] = DirectCopyReference(key, DirectCopyWriter(copies, count, key))
+        BY ONLY <1>plan, <2>bounds, SMT DEF CopyPlan, DirectCopyRoutes, count
+    <2>equiv. DirectCopyWriter(copies, count, key) = i <=> LastDirectCopy(copies, count, key, i)
+        BY ONLY <1>nat, <2>choice, TwoLastDirectCopiesHaveTheSamePosition, SMT
+    <2>. QED BY ONLY <2>bounds, <2>route, <2>equiv, SMT DEF DirectCopyReference, returned,
+        DirectCopySchedulerReturn, key, receipt, count
+<1>positions. DirectCopyTerminalPositions(copies, returned.writes) =
+    DirectCopyPositionsMatching(count,
+        {i \in 1..count : LastDirectCopy(copies, count, copies[i].target, i)})
+    <2>kept. {i \in 1..count : returned.writes[copies[i].target] = <<"capture", i>>} =
+             {i \in 1..count : LastDirectCopy(copies, count, copies[i].target, i)}
+        BY ONLY <1>last, (DOMAIN copies = 1..Len(copies)), SMT DEF count
+    <2>. QED BY ONLY <2>kept, SMT DEF DirectCopyTerminalPositions, count
+<1>reads. \A i \in DOMAIN copies :
+    \E earlier \in 0..(i - 1) :
+        /\ LastDirectCopy(copies, i - 1, copies[i].read, earlier)
+        /\ bodies[i][1].value = [variable |-> IF earlier = 0 THEN copies[i].read ELSE binders[earlier]]
+    <2>. TAKE i \in DOMAIN copies
+    <2>. DEFINE key == copies[i].read
+    <2>index. i \in 1..count
+        BY ONLY (i \in DOMAIN copies), (DOMAIN copies = 1..Len(copies)), SMT DEF count
+    <2>bounds. /\ key \in keys /\ i-1 \in Nat /\ i-1 \in 0..Len(copies)
+        BY ONLY <1>nat, <2>index, (i \in DOMAIN copies),
+            (\A j \in DOMAIN copies : copies[j].target \in keys /\ copies[j].read \in keys), SMT DEF key, count
+    <2>prefix. \A p \in 0..count : \E writer \in 0..p : LastDirectCopy(copies, p, key, writer)
+        BY ONLY <1>nat, EveryFiniteCopyPrefixHasALastWriter, SMT
+    <2>earlier. PICK earlier \in 0..(i - 1) : LastDirectCopy(copies, i - 1, key, earlier)
+        BY ONLY <2>bounds, <2>prefix, SMT DEF count
+    <2>route. receipt.reads[i] = DirectCopyReference(key, earlier)
+        BY ONLY <1>plan, <2>bounds, <2>earlier, RecordedWriterSuppliesTheProjectedRead, SMT DEF CopyPlan, count, key
+    <2>value. bodies[i][1].value = [variable |-> IF earlier = 0 THEN key ELSE binders[earlier]]
+        BY ONLY <1>rows, <2>bounds, <2>route, (i \in DOMAIN copies), SMT DEF DirectCopyWrapLet,
+            DirectCopyReturnedExpression, DirectCopyReference, returned, DirectCopySchedulerReturn, key, receipt
+    <2>. WITNESS earlier \in 0..(i - 1)
+    <2>. QED BY ONLY <2>earlier, <2>value DEF key
+<1>. QED BY ONLY <1>ends, <1>plan, <1>rows, <1>last, <1>positions, <1>reads, SMT
+    DEF returned, DirectCopySchedulerReturn, bodies, DirectCopyReturnedSuffixes, count, receipt
+
+\* The discriminator uses declaration identity and also covers equal-valued writes.
+THEOREM DirectCopyReturnRejectsAnOmittedOrStaleRow ==
+    ASSUME NEW keys, NEW copies, NEW binders, NEW i,
+           Len(copies) \in Nat, Len(copies) > 0, DOMAIN copies = 1..Len(copies),
+           DOMAIN binders = DOMAIN copies, i \in DOMAIN copies,
+           \A j \in DOMAIN copies : copies[j].target \in keys /\ copies[j].read \in keys,
+           \A j \in DOMAIN binders : binders[j] \notin keys,
+           \A j, k \in DOMAIN binders : binders[j] = binders[k] => j = k
+    PROVE LET bodies == DirectCopyReturnedSuffixes(keys, copies, binders)
+              key == copies[i].read
+          IN /\ bodies[i] # bodies[i + 1]
+             /\ \A stale \in 0..(i - 1) : ~LastDirectCopy(copies, i - 1, key, stale) =>
+                    bodies[i][1].value # [variable |-> IF stale = 0 THEN key ELSE binders[stale]]
+PROOF
+<1>. DEFINE bodies == DirectCopyReturnedSuffixes(keys, copies, binders)
+            returned == DirectCopySchedulerReturn(keys, copies, binders)
+            key == copies[i].read
+            count == Len(copies)
+            name(position) == IF position = 0 THEN key ELSE binders[position]
+<1>rows. \A j \in DOMAIN copies :
+          bodies[j] = DirectCopyWrapLet(binders[j], DirectCopyReturnedExpression(binders, returned.reads[j]), bodies[j+1])
+    BY DirectCopySchedulerReturnedBodyHasEveryAuthoredRow DEF bodies, returned
+<1>terminal. bodies[count + 1] = DirectCopyReturnedTerminal(copies, binders, returned.writes)
+    BY DirectCopySchedulerReturnedBodyHasEveryAuthoredRow DEF bodies, returned, count
+<1>index. /\ i \in 1..count /\ key \in keys
+    BY SMT DEF count, key
+<1>name. /\ bodies[i][1].kind = "letBinding" /\ bodies[i][1].variable = binders[i]
+    BY ONLY <1>rows, (i \in DOMAIN copies), SMT DEF DirectCopyWrapLet
+<1>skip. bodies[i] # bodies[i + 1]
+    <2>last. CASE i = count
+        BY ONLY <2>last, <1>name, <1>terminal, SMT DEF DirectCopyReturnedTerminal
+    <2>next. CASE i # count
+        <3>indices. i + 1 \in DOMAIN copies /\ i + 1 \in DOMAIN binders /\ i \in DOMAIN binders
+            BY ONLY <2>next, <1>index, (Len(copies) \in Nat), (DOMAIN copies = 1..Len(copies)),
+                (DOMAIN binders = DOMAIN copies), SMT DEF count
+        <3>distinct. i # i + 1
+            BY ONLY <1>index, (Len(copies) \in Nat), SMT DEF count
+        <3>different. binders[i] # binders[i + 1]
+            BY ONLY <3>indices, <3>distinct, (\A j, k \in DOMAIN binders : binders[j] = binders[k] => j = k), SMT
+        <3>. QED BY ONLY <3>indices, <3>different, <1>rows, <1>name, SMT DEF DirectCopyWrapLet
+    <2>. QED BY ONLY <2>last, <2>next, SMT
+<1>read. PICK latest \in 0..(i - 1) :
+    /\ LastDirectCopy(copies, i - 1, key, latest)
+    /\ bodies[i][1].value = [variable |-> name(latest)]
+    BY DirectCopySchedulerReturnedBodyHasEveryAuthoredRow DEF bodies, key, name
+<1>stale. \A stale \in 0..(i - 1) : ~LastDirectCopy(copies, i - 1, key, stale) =>
+                    bodies[i][1].value # [variable |-> name(stale)]
+    <2>. SUFFICES ASSUME NEW stale \in 0..(i - 1), ~LastDirectCopy(copies, i - 1, key, stale)
+                 PROVE bodies[i][1].value # [variable |-> name(stale)]
+        OBVIOUS
+    <2>different. stale # latest
+        BY ONLY <1>read, ~LastDirectCopy(copies, i - 1, key, stale), SMT
+    <2>staleSlot. stale = 0 \/ stale \in DOMAIN binders
+        BY ONLY (stale \in 0..(i - 1)), <1>index, (Len(copies) \in Nat),
+            (DOMAIN copies = 1..Len(copies)), (DOMAIN binders = DOMAIN copies), SMT DEF count
+    <2>latestSlot. latest = 0 \/ latest \in DOMAIN binders
+        BY ONLY <1>read, <1>index, (Len(copies) \in Nat),
+            (DOMAIN copies = 1..Len(copies)), (DOMAIN binders = DOMAIN copies), SMT DEF count
+    <2>identity. name(stale) # name(latest)
+        BY ONLY <2>different, <2>staleSlot, <2>latestSlot, <1>index,
+            (\A j \in DOMAIN binders : binders[j] \notin keys),
+            (\A j, k \in DOMAIN binders : binders[j] = binders[k] => j = k), SMT DEF name
+    <2>. QED BY ONLY <2>identity, <1>read, SMT
+<1>. QED BY ONLY <1>skip, <1>stale DEF bodies, key, name
+
 \* Input has already been typed at the SwiftSyntax boundary. A binding is its
 \* byte-identified local declaration. Its value is the associated formal state root.
 DirectCopyTypedSyntax(keys, origins, raw) ==

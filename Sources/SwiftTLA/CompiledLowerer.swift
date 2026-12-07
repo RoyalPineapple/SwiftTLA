@@ -1325,7 +1325,9 @@ struct CompiledLowerer {
             throw Self.invalidTraversal(at: "actions.\(action.name).assignmentTargets")
         }
         if !assignmentTargets.isEmpty { orderedSequentialAssignmentTargets[id] = assignmentTargets }
-        let bodyBinderOrdinals = checkingBodyBinderOrdinals ? firstBodyBinder..<nextBinderOrdinal : nil
+        // A retained target belongs to the same binder allocation as the matched RHS reads.
+        let retainComparison = checkingBodyBinderOrdinals || !scheduledTargets.isEmpty
+        let bodyBinderOrdinals = retainComparison ? firstBodyBinder..<nextBinderOrdinal : nil
         let ordered = try StraightLineAssignmentCheck.verifyCompiled(action, bindings: bindings,
             body: body, layout: layout, bodyBinderOrdinals: bodyBinderOrdinals)
         if let ordered { orderedActionComparisons[id] = ordered }

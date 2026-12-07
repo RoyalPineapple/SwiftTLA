@@ -932,8 +932,9 @@ private func nativeBindersByLocal(_ program: CompiledProgram) -> [[UInt8]: Binde
 
 func nativeScalarActionDefinitions(_ source: String, program: CompiledProgram,
                                    comparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison],
-                                   selectedActionOrdinal: Int? = nil, retainingFailureSites: Bool = false) throws -> String {
-    let actions = try decodeScalarActions(source, program: program, predicate: nil)
+                                   selectedActionOrdinal: Int? = nil, retainingFailureSites: Bool = false,
+                                   authored: NativeScalarAuthoredModel? = nil) throws -> String {
+    let actions = try decodeScalarActions(source, program: program, predicate: nil, authored: authored)
     if let selectedActionOrdinal, !actions.indices.contains(selectedActionOrdinal) {
         throw InitialFailureEvidenceError.unsupportedGeneratedOutput
     }
@@ -1768,8 +1769,104 @@ func nativeConditionalActionPlans(_ source: String, program: CompiledProgram, pr
         sharedPrefix: try arm(shared), ifTrue: try arm(row.plans[0]), ifFalse: try arm(row.plans[1]))
 }
 
+struct NativeScalarAuthoredModel {
+    let source: String
+    let name: String
+}
+
+private struct NativeScalarAuthoredDeclaration {
+    let name: String
+    let members: MemberBlockItemListSyntax
+    let namespace: Bool
+    let header: SpecTypeHeader?
+
+    init(_ authored: NativeScalarAuthoredModel) throws {
+        let invalid = InitialFailureEvidenceError.unsupportedGeneratedOutput
+        let parsed = Parser.parse(source: authored.source)
+        guard !parsed.hasError else { throw invalid }
+        let owner = try checked(parsed.statements.compactMap { item -> (MemberBlockItemListSyntax, Bool)? in
+            if let declaration = item.item.as(EnumDeclSyntax.self), declaration.name.text == authored.name {
+                return (declaration.memberBlock.members, true)
+            }
+            if let declaration = item.item.as(StructDeclSyntax.self), declaration.name.text == authored.name {
+                return (declaration.memberBlock.members, false)
+            }
+            return nil
+        })
+        name = authored.name
+        members = owner.0
+        namespace = owner.1
+        guard let specification = try ModelSpecificationSyntax.find(in: owner.0, defaultName: authored.name) else {
+            throw invalid
+        }
+        header = specification.header
+    }
+}
+
+/// Names and field types come from the selected authored declaration. The native
+/// member aliases must point back to those declarations before their uses are checked.
+private struct NativeScalarAuthoredSurface {
+    let actions: [String]
+
+    init(_ authored: NativeScalarAuthoredDeclaration, declarations: [DeclSyntax], program: CompiledProgram) throws {
+        let invalid = InitialFailureEvidenceError.unsupportedGeneratedOutput
+        let members = authored.members
+        guard let header = authored.header, header.state == "State", header.actions == "Action",
+              !declarations.contains(where: {
+                  $0.as(StructDeclSyntax.self)?.name.text == "State" || $0.as(EnumDeclSyntax.self)?.name.text == "Action"
+              }) else { throw invalid }
+
+        if authored.namespace {
+            let aliases = declarations.compactMap { $0.as(TypeAliasDeclSyntax.self) }
+            for role in ["State", "Action"] {
+                let alias = try checked(aliases.filter { $0.name.text == role })
+                guard sameWords(syntaxWords(alias), "public typealias \(role) = \(authored.name).\(role)") else { throw invalid }
+            }
+        } else {
+            guard !declarations.contains(where: {
+                guard let role = $0.as(TypeAliasDeclSyntax.self)?.name.text else { return false }
+                return role == "State" || role == "Action"
+            }) else { throw invalid }
+        }
+
+        let authoredState = try checked(members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .filter { $0.name.text == "State" })
+        guard authoredState.memberBlock.members.allSatisfy({ $0.decl.is(VariableDeclSyntax.self) }) else { throw invalid }
+        let state = try AuthoredStateField.read(authoredState)
+        let resolver = SourceTypeResolver(metadata: try SourceDeclarationTypes.metadata(in: members))
+        let fields = program.layout.variables.filter { $0.declaration.origin == .source }
+        guard fields.count == state.count,
+              try zip(fields, state).allSatisfy({ field, declaration in
+                  let type = try declaration.resolvedType(using: resolver)
+                  return field.declaration.name.utf8.elementsEqual(declaration.name.utf8)
+                      && program.variableTypes[field.id] == type
+              })
+        else { throw invalid }
+
+        let action = try checked(members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
+            .filter { $0.name.text == "Action" })
+        guard action.memberBlock.members.allSatisfy({ $0.decl.is(EnumCaseDeclSyntax.self) }) else { throw invalid }
+        let entries = try action.memberBlock.members.flatMap { $0.decl.as(EnumCaseDeclSyntax.self)!.elements }.map { entry in
+            guard entry.parameterClause == nil else { throw invalid }
+            let handle = entry.name.sourceIdentifierName
+            if let raw = entry.rawValue {
+                guard let value = raw.value.as(StringLiteralExprSyntax.self)?.representedLiteralValue else { throw invalid }
+                return (handle: handle, label: value)
+            }
+            return (handle: handle, label: handle)
+        }
+        let expected = program.layout.actions.map { $0.declaration.name }
+        guard entries.count == expected.count, Set(entries.map(\.label)).count == entries.count
+        else { throw invalid }
+        actions = try expected.map { label in
+            guard let entry = entries.first(where: { $0.label.utf8.elementsEqual(label.utf8) }) else { throw invalid }
+            return entry.handle
+        }
+    }
+}
+
 private func decodeScalarActions(_ source: String, program: CompiledProgram, predicate: [String]?,
-                                 controlledFork: Bool = false) throws
+                                 controlledFork: Bool = false, authored: NativeScalarAuthoredModel? = nil) throws
     -> [(label: String, formalLabel: String, handle: String, visitor: Int, fields: [ActionField],
          visit: NativeConditionalVisit?, shared: ActionInstructions?, plans: [ActionInstructions])] {
 
@@ -1777,7 +1874,24 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
     guard !parsed.hasError, !source.utf8.contains(0), program.layout.parameters.isEmpty else {
         throw InitialFailureEvidenceError.unsupportedGeneratedOutput
     }
-    let declarations = parsed.statements.compactMap { $0.item.as(DeclSyntax.self) }
+    let topLevel = parsed.statements.compactMap { $0.item.as(DeclSyntax.self) }
+    let sourceDeclaration = try authored.map(NativeScalarAuthoredDeclaration.init)
+    let declarations: [DeclSyntax]
+    if sourceDeclaration?.namespace == true {
+        let machine = try checked(topLevel.compactMap { $0.as(StructDeclSyntax.self) }.filter { $0.name.text == "Machine" })
+        guard topLevel.count == parsed.statements.count else {
+            throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+        }
+        declarations = machine.memberBlock.members.map(\.decl)
+    } else {
+        declarations = topLevel
+    }
+    let authoredSurface: NativeScalarAuthoredSurface?
+    if let sourceDeclaration, sourceDeclaration.header != nil {
+        authoredSurface = try .init(sourceDeclaration, declarations: declarations, program: program)
+    } else {
+        authoredSurface = nil
+    }
     let functions = declarations.compactMap { $0.as(FunctionDeclSyntax.self) }
     let structs = declarations.compactMap { $0.as(StructDeclSyntax.self) }
     let enums = declarations.compactMap { $0.as(EnumDeclSyntax.self) }
@@ -1828,63 +1942,65 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
     }
 
     // Validate the exact fields and constructors through which the update is materialized.
-    let state = try checked(structs.filter { $0.name.text == "State" })
-    let stateMembers = state.memberBlock.members.map(\.decl)
-    let stateStorage = visible.map { "public let \($0.member!): \($0.type)" }.joined(separator: "\n")
-    let parameters = visible.map { "\($0.member!) _value\($0.ordinal): \($0.type)" }.joined(separator: ", ")
-    let assignments = visible.map { "self.\($0.member!) = _value\($0.ordinal)" }.joined(separator: "\n")
-    let metadata = try ["displayNames", "fieldIdentities"].map { name in
-        try checked(stateMembers.compactMap { $0.as(VariableDeclSyntax.self) }.filter {
-            $0.bindings.count == 1 && $0.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name
-        })
+    if authoredSurface == nil {
+        let state = try checked(structs.filter { $0.name.text == "State" })
+        let stateMembers = state.memberBlock.members.map(\.decl)
+        let stateStorage = visible.map { "public let \($0.member!): \($0.type)" }.joined(separator: "\n")
+        let parameters = visible.map { "\($0.member!) _value\($0.ordinal): \($0.type)" }.joined(separator: ", ")
+        let assignments = visible.map { "self.\($0.member!) = _value\($0.ordinal)" }.joined(separator: "\n")
+        let metadata = try ["displayNames", "fieldIdentities"].map { name in
+            try checked(stateMembers.compactMap { $0.as(VariableDeclSyntax.self) }.filter {
+                $0.bindings.count == 1 && $0.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name
+            })
+        }
+        var representations: [String] = []
+        let indexes = visible.map { field -> Int? in
+            guard namedIntegers[field.type] != nil else { return nil }
+            if let index = representations.firstIndex(of: field.type) { return index }
+            representations.append(field.type)
+            return representations.count - 1
+        }
+        let stateIdentity: String
+        if representations.isEmpty {
+            stateIdentity = ""
+        } else {
+            let hasher = "SwiftTLA._NativeMachineOperations.StateHasher"
+            let equalities = representations.enumerated().map { namedIntegers[$0.element]!.equality($0.offset) }
+            let hashes = representations.enumerated().map { namedIntegers[$0.element]!.hashing($0.offset, hasher: hasher) }
+            let members = visible.map { field in
+                let member = field.member!
+                return member.hasPrefix("`") ? member : "`\(member)`"
+            }
+            let comparisons = zip(members, indexes).map { member, index in
+                index.map { "_identityEqual\($0)(lhs.\(member), rhs.\(member))" } ?? "(lhs.\(member) == rhs.\(member))"
+            }
+            let combinations = zip(members, indexes).map { member, index in
+                index.map { "_identityHash\($0)(self.\(member), into: &hasher)" } ?? "hasher.combine(self.\(member))"
+            }
+            stateIdentity = """
+            public static func == (lhs: Self, rhs: Self) -> \(boolType) {
+                \(equalities.joined(separator: "\n"))
+                \(comparisons.map { "guard \($0) else { return false }" }.joined(separator: "\n"))
+                return true
+            }
+            public func hash(into hasher: inout \(hasher)) {
+                \(hashes.joined(separator: "\n"))
+                \(combinations.joined(separator: "\n"))
+            }
+            """
+        }
+        try require(state, """
+        public struct State: Hashable, GeneratedModelFields {
+            \(stateStorage)
+            \(metadata[0].description)
+            \(metadata[1].description)
+            public init(\(parameters)) {
+                \(assignments)
+            }
+            \(stateIdentity)
+        }
+        """)
     }
-    var representations: [String] = []
-    let indexes = visible.map { field -> Int? in
-        guard namedIntegers[field.type] != nil else { return nil }
-        if let index = representations.firstIndex(of: field.type) { return index }
-        representations.append(field.type)
-        return representations.count - 1
-    }
-    let stateIdentity: String
-    if representations.isEmpty {
-        stateIdentity = ""
-    } else {
-        let hasher = "SwiftTLA._NativeMachineOperations.StateHasher"
-        let equalities = representations.enumerated().map { namedIntegers[$0.element]!.equality($0.offset) }
-        let hashes = representations.enumerated().map { namedIntegers[$0.element]!.hashing($0.offset, hasher: hasher) }
-        let members = visible.map { field in
-            let member = field.member!
-            return member.hasPrefix("`") ? member : "`\(member)`"
-        }
-        let comparisons = zip(members, indexes).map { member, index in
-            index.map { "_identityEqual\($0)(lhs.\(member), rhs.\(member))" } ?? "(lhs.\(member) == rhs.\(member))"
-        }
-        let combinations = zip(members, indexes).map { member, index in
-            index.map { "_identityHash\($0)(self.\(member), into: &hasher)" } ?? "hasher.combine(self.\(member))"
-        }
-        stateIdentity = """
-        public static func == (lhs: Self, rhs: Self) -> \(boolType) {
-            \(equalities.joined(separator: "\n"))
-            \(comparisons.map { "guard \($0) else { return false }" }.joined(separator: "\n"))
-            return true
-        }
-        public func hash(into hasher: inout \(hasher)) {
-            \(hashes.joined(separator: "\n"))
-            \(combinations.joined(separator: "\n"))
-        }
-        """
-    }
-    try require(state, """
-    public struct State: Hashable, GeneratedModelFields {
-        \(stateStorage)
-        \(metadata[0].description)
-        \(metadata[1].description)
-        public init(\(parameters)) {
-            \(assignments)
-        }
-        \(stateIdentity)
-    }
-    """)
     let controlStorage = control.map { "let \($0.slot): \(controlType)" } ?? ""
     try require(checked(structs.filter { $0.name.text == "Snapshot" }), """
     public struct Snapshot: Hashable, Sendable {
@@ -1938,7 +2054,7 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
         $0.signature.parameterClause.parameters.first?.firstName.text == "execution"
     }), "private init(execution: Snapshot) { _execution = execution }")
 
-    let labels = try scalarActionHandles(declarations)
+    let labels = try authoredSurface?.actions ?? scalarActionHandles(declarations)
     let compiledActions = program.layout.actions
     guard labels.count == compiledActions.count,
           compiledActions.enumerated().allSatisfy({ $0.offset == $0.element.id.ordinal }) else {
@@ -1948,7 +2064,16 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
     let formalCall = try checked(functions.filter {
         $0.name.text == "formalCall" && $0.signature.parameterClause.parameters.count == 1
     })
-    guard let statement = formalCall.body?.statements.first,
+    let formalImplementation: FunctionDeclSyntax
+    if authoredSurface != nil {
+        try require(formalCall, """
+        public func formalCall(for action: Action) throws -> FormalActionCall { try Self._formalCall(for: action) }
+        """)
+        formalImplementation = try checked(functions.filter { $0.name.text == "_formalCall" })
+    } else {
+        formalImplementation = formalCall
+    }
+    guard let statement = formalImplementation.body?.statements.first,
           let choice = (statement.item.as(ExprSyntax.self) ?? statement.item.as(ExpressionStmtSyntax.self)?.expression)?
               .as(SwitchExprSyntax.self) else {
         throw InitialFailureEvidenceError.unsupportedGeneratedOutput
@@ -1968,8 +2093,9 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
     let formalCalls = zip(formalLabels, qualifiedLabels).map {
         "case .\($1): return FormalActionCall(name: \(String(reflecting: $0)), arguments: [])"
     }.joined(separator: "\n")
-    try require(formalCall, """
-    public func formalCall(for action: Action) throws -> FormalActionCall { switch action { \(formalCalls) } }
+    let declaration = authoredSurface == nil ? "public func formalCall" : "fileprivate static func _formalCall"
+    try require(formalImplementation, """
+    \(declaration)(for action: Action) throws -> FormalActionCall { switch action { \(formalCalls) } }
     """)
     let checking = "checking context: inout CheckingContext<CheckingRegisters>?"
     let candidateCalls = qualifiedLabels.map { "do { try visit(.\($0)) }" }.joined(separator: "\n")

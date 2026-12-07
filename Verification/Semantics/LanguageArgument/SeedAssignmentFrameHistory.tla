@@ -1,5 +1,5 @@
 ----------------------- MODULE SeedAssignmentFrameHistory -----------------------
-EXTENDS AtomicSchedulerFiniteBlock, DirectAssignmentFrame, NormalVerifiedAssignmentHistory
+EXTENDS AtomicSchedulerFiniteBlock, DirectAssignmentFrame, NormalVerifiedAssignmentHistory, AssignmentCertificateProjection
 
 \* Bound to an actual scheduler/lowerer packet. Direct and guarded refer to
 \* the frame around that call. Count is fixed by its independently authored input.
@@ -64,14 +64,26 @@ PROOF
     BY ONLY ActualRegisteredFrame(packet,n,Terminal,Accept,Publish),PTL DEF ActualRegisteredFrame
 <1>. QED BY ONLY <1>flag,<1>direct,<1>guarded,IsaM("blast")
 
-\* The proof packet must identify the same scheduler return, action and
-\* verified row objects at the actual lowering/verification call sites.
-PacketUsesScheduledRows(packet,statements,allocator,shapes,before) ==
-    \A trace,history :
-      ScheduledRowsHaveCompleteOutcome(SchedulerEntryFor(statements,allocator),shapes,before,trace,history)
-      /\ ScheduleAtomicBody(statements,allocator)=trace.bodies[1]
-      => packet.check.rows=trace.rows
+CertificateFallbacks(packet) ==
+    [i \in DOMAIN packet.check.rows |-> packet.check.rows[i].fallback]
 
+\* Compare the emitted certificate fields. Definition identity is checked
+\* separately against the registered source column.
+PacketUsesScheduledRows(packet,statements,allocator,shapes,before) ==
+    /\ \A i \in DOMAIN packet.check.rows : packet.check.rows[i].fallback \in Keys
+    /\ \A trace,history :
+          ScheduledRowsHaveCompleteOutcome(SchedulerEntryFor(statements,allocator),shapes,before,trace,history)
+          /\ ScheduleAtomicBody(statements,allocator)=trace.bodies[1]
+          => packet.check.rows=AssignmentCertificateRows(trace.rows,CertificateFallbacks(packet))
+
+PacketScheduledNamesAgree(packet,n) ==
+    \A column,start :
+        SourceAssignmentEntry(packet.action.body,column,n,start) =>
+        \A i \in DOMAIN packet.check.rows : packet.check.scheduled[i].name=column[i].name
+
+\* This consumer needs a normal verifier return for the registered action.
+\* An empty authored block can advance control without a definition entry.
+\* Its no-capture return needs a separate link to the empty history.
 THEOREM TheAuthoredWidthAndBothFramesSupplyTheComparedBlockParent ==
     ASSUME NEW statements, NEW allocator, NEW shapes, NEW before \in AssignmentBindings,
            NEW Less(_,_), NEW packet, NEW Terminal(_), NEW Accept(_,_), NEW Publish(_),
@@ -80,15 +92,18 @@ THEOREM TheAuthoredWidthAndBothFramesSupplyTheComparedBlockParent ==
            ActualRegisteredFrame(packet,Len(statements),Terminal,Accept,Publish),
            PacketUsesScheduledRows(packet,statements,allocator,shapes,before),
            ComparedAssignmentOutputChecks(packet.check,before),
+           PacketScheduledNamesAgree(packet,Len(statements)),
            ActualReturnedCompiledAction(packet.action,packet.targetIDs,packet.walk,packet.walkSteps,packet.returned),
            ActualVerifierNormalReturn(packet.returned.body,packet.second,packet.parameters,packet.steps,
                packet.comparison,packet.observations,packet.check.definitions)
     PROVE \E trace,history,column,start :
         /\ ScheduledRowsHaveCompleteOutcome(SchedulerEntryFor(statements,allocator),shapes,before,trace,history)
-        /\ Len(packet.check.rows)=Len(statements) /\ packet.check.rows=trace.rows
+        /\ Len(packet.check.rows)=Len(statements)
+        /\ packet.check.rows=AssignmentCertificateRows(trace.rows,CertificateFallbacks(packet))
         /\ SourceAssignmentEntry(packet.action.body,column,Len(statements),start)
         /\ \A i \in 1..Len(statements) :
-              column[i].name=trace.rows[i].binding /\ column[i].value=trace.rows[i].substitutedRhs
+              /\ column[i].name=trace.rows[i].binding /\ column[i].value=trace.rows[i].substitutedRhs
+              /\ packet.check.scheduled[i].name=column[i].name
         /\ ComparedBlockHistories(packet.check,before,packet.comparison,start)
 PROOF
 <1>run. PICK trace,history :
@@ -104,17 +119,27 @@ PROOF
         ActualReturnedBlockSuppliesTheCompleteAssignmentOutcome,IsaM("blast")
 <1>. DEFINE n == Len(statements)
             a == ActionsForReturnedLets(trace,Less)
-<1>width. /\ n \in Nat /\ DOMAIN trace.rows=1..n /\ Len(trace.rows)=n /\ packet.check.rows=trace.rows
+<1>width. /\ n \in Nat /\ DOMAIN trace.rows=1..n /\ Len(trace.rows)=n
+           /\ packet.check.rows=AssignmentCertificateRows(trace.rows,CertificateFallbacks(packet))
+           /\ Len(packet.check.rows)=n /\ DOMAIN packet.check.rows=DOMAIN trace.rows
+           /\ SupportedAssignmentList(packet.check.rows)
     <2>value. SchedulerEntryFor(statements,allocator).values=statements
         BY ONLY IsaM("simp") DEF SchedulerEntryFor,SchedulerBlockEntry
     <2>facts. SupportedAssignmentList(trace.rows) /\ Len(trace.rows)=Len(SchedulerEntryFor(statements,allocator).values)
         BY ONLY <1>run,PTL DEF ScheduledRowsHaveCompleteOutcome
     <2>scheduler. SupportedAssignmentList(trace.rows) /\ Len(trace.rows)=n
         BY ONLY <2>facts,<2>value,IsaM("auto") DEF n
-    <2>bound. packet.check.rows=trace.rows
+    <2>bound. packet.check.rows=AssignmentCertificateRows(trace.rows,CertificateFallbacks(packet))
         BY ONLY <1>run,PacketUsesScheduledRows(packet,statements,allocator,shapes,before),
-            IsaM("blast"),SMT DEF PacketUsesScheduledRows
-    <2>. QED BY ONLY <2>scheduler,<2>bound,SMT DEF SupportedAssignmentList
+            IsaM("blast") DEF PacketUsesScheduledRows
+        <2>domain. DOMAIN packet.check.rows=DOMAIN trace.rows
+        BY ONLY <2>scheduler,<2>bound,SMT DEF AssignmentCertificateRows,SupportedAssignmentList
+    <2>fallbacks. CertificateFallbacks(packet) \in [DOMAIN trace.rows -> Keys]
+        BY ONLY <2>domain,PacketUsesScheduledRows(packet,statements,allocator,shapes,before),SMT
+            DEF PacketUsesScheduledRows,CertificateFallbacks
+    <2>certificate. SupportedAssignmentList(packet.check.rows) /\ Len(packet.check.rows)=n
+        BY ONLY <2>scheduler,<2>bound,<2>fallbacks,SupportedRowsProjectToAssignmentCertificateRows,SMT
+    <2>. QED BY ONLY <2>scheduler,<2>bound,<2>domain,<2>certificate,SMT DEF SupportedAssignmentList
 <1>spine. SourceFrameDefinitionPrefix(packet.lowered.action,a,n)
     <2>indexed. /\ a[1]=packet.lowered.action /\ ActualActionDefinesMatchTheScheduledLets(trace,a)
                /\ \A i \in DOMAIN trace.rows : a[i].body=a[i+1]
@@ -135,7 +160,8 @@ PROOF
     BY ONLY <1>spine,<1>width,ActualRegisteredFrame(packet,Len(statements),Terminal,Accept,Publish),
         BothFrameRoutesSupplyTheFullVerifierEntry,IsaM("blast"),SMT DEF n
 <1>consumer. ComparedBlockHistories(packet.check,before,packet.comparison,start)
-    BY ONLY <1>frame,<1>width,(before \in AssignmentBindings),ComparedAssignmentOutputChecks(packet.check,before),
+    BY ONLY <1>frame,<1>width,(before \in AssignmentBindings),
+        ComparedAssignmentOutputChecks(packet.check,before),
         ActualReturnedCompiledAction(packet.action,packet.targetIDs,packet.walk,packet.walkSteps,packet.returned),
         ActualVerifierNormalReturn(packet.returned.body,packet.second,packet.parameters,packet.steps,
             packet.comparison,packet.observations,packet.check.definitions),
@@ -149,7 +175,14 @@ PROOF
     <2>output. column[i].name=a[i].name /\ column[i].value=a[i].value
         BY ONLY <1>frame,(i \in 1..n),IsaM("blast")
     <2>. QED BY ONLY <2>source,<2>output,IsaM("auto")
+<1>scheduled. \A i \in 1..n : packet.check.scheduled[i].name=column[i].name
+    BY ONLY <1>frame,<1>width,PacketScheduledNamesAgree(packet,Len(statements)),SMT
+        DEF n,PacketScheduledNamesAgree
+<1>indexed. \A i \in 1..n :
+        /\ column[i].name=trace.rows[i].binding /\ column[i].value=trace.rows[i].substitutedRhs
+        /\ packet.check.scheduled[i].name=column[i].name
+    BY ONLY <1>ordered,<1>scheduled,SMT
 <1>count. Len(packet.check.rows)=n BY ONLY <1>width,IsaM("auto")
 <1>. WITNESS trace,history,column,start
-<1>. QED BY ONLY <1>run,<1>width,<1>frame,<1>ordered,<1>count,<1>consumer,PTL DEF n
+<1>. QED BY ONLY <1>run,<1>width,<1>frame,<1>indexed,<1>count,<1>consumer,PTL DEF n
 =============================================================================

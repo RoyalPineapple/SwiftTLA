@@ -2,7 +2,7 @@ import Foundation
 import SwiftTLANativeCompiler
 import SwiftTLA
 
-private struct ArithmeticAssignmentFailureReceipt: Codable {
+struct ArithmeticAssignmentFailureReceipt: Codable {
     struct Binding: Codable {
         let name: String
         let value: TLAValue
@@ -51,14 +51,16 @@ package enum ArithmeticAssignmentEvidence {
         fileprivate let program: CompiledProgram
         fileprivate let comparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison]
         fileprivate let authoredSourceSHA256: String
+        fileprivate let authored: NativeScalarAuthoredModel
         fileprivate let catalog: StraightLineRenderedActionCheck.FiniteActionCatalog
+        let rendered: RenderedSpecification
         fileprivate let configuration: String
     }
 
     /// Binds the authored assignment list to the checked program and its actual rendered action.
     /// Preparation of this proof does not depend on an observed successor or a reached failure.
     package static func translation(
-        authoredSource: Data, modelName: String, spec: TLASpec, rendered: RenderedSpecification,
+        authoredSource: Data, modelName: String, spec: TLASpec,
         sourceAction: String? = nil
     ) throws -> Translation {
         let invalid = InitialFailureEvidenceError.unsupportedGeneratedOutput
@@ -67,8 +69,13 @@ package enum ArithmeticAssignmentEvidence {
         let (compilation, sequential) = try spec.compileRetainingSequentialControl(
             retainingSequentialAssignmentTargets: true)
         let selection = try AuthoredCopySyntax.select(source: authored, modelName: modelName)
-        let inputs = try selection.resolvedInputs(for: compilation)
-        let program = try CompiledProgram(inputs: inputs)
+        // Recording supplies scheduler metadata. Verified definitions belong to the model that emits both products.
+        let model = try CompiledModel(source: authored, declarationNamed: modelName)
+        let program = model.program
+        guard compilation.identity == program.identity else {
+            throw InitialFailureEvidenceError.mismatchedCompilationIdentity
+        }
+        let rendered = try model.render()
         let bundle = rendered.tlaBundle
         let direct = try program.renderModule()
         guard case .compiled(let identity, _, _) = bundle.provenance, identity == program.identity,
@@ -82,14 +89,17 @@ package enum ArithmeticAssignmentEvidence {
 
         let source = try AuthoredCopySyntax.arithmeticProofInput(selection, spec: spec,
             renderedModule: bundle.root.name, sourceAction: sourceAction, sequential: sequential)
-        guard let output = try OrderedRHSTLAProof.render(rendered, program: program, source: source,
-            assignmentTargets: compilation.orderedSequentialAssignmentTargets, comparisons: compilation.orderedActionComparisons)
+        guard let action = program.layout.actions.first(where: { $0.id.ordinal == source.ordinal }),
+              compilation.orderedSequentialAssignmentTargets[action.id] == model.sequentialAssignmentTargets[action.id],
+              let output = try OrderedRHSTLAProof.render(rendered, program: program, source: source,
+            assignmentTargets: model.sequentialAssignmentTargets, comparisons: model.orderedActionComparisons)
         else { throw invalid }
 
         return .init(sourceAction: source.label, actionOrdinal: source.ordinal, sourceContinuation: source.continuation,
             source: (source.name, Data(source.module.utf8)), output: output, program: program,
-            comparisons: compilation.orderedActionComparisons, authoredSourceSHA256: SHA256.hex(authoredSource), catalog: catalog,
-            configuration: config)
+            comparisons: model.orderedActionComparisons, authoredSourceSHA256: SHA256.hex(authoredSource),
+            authored: .init(source: authored, name: modelName), catalog: catalog,
+            rendered: rendered, configuration: config)
     }
 
     package struct CatalogProof {
@@ -172,7 +182,8 @@ package enum ArithmeticAssignmentEvidence {
             #"/\ (\#(prefix)ActualActionValues[\#(slot)] <=> \#(prefix)CertifiedActions(histories)[\#(slot)])"#
         }.joined(separator: "\n    ")
         let nativeDefinitions = try nativeSource.map {
-            try nativeScalarActionDefinitions($0, program: first.program, comparisons: first.comparisons, retainingFailureSites: true)
+            try nativeScalarActionDefinitions($0, program: first.program, comparisons: first.comparisons,
+                retainingFailureSites: true, authored: first.authored)
         }
         let names = TLAValue.function(Dictionary(uniqueKeysWithValues:
             first.program.layout.variables.filter { $0.declaration.origin == .source }.map {
@@ -764,17 +775,17 @@ package enum ArithmeticAssignmentEvidence {
         guard TLCReferencePin.isRevision(sourceSHA) else { throw InitialFailureEvidenceError.invalidSourceSHA }
         guard !nativeSource.contains(0), let native = String(data: nativeSource, encoding: .utf8) else { throw invalid }
 
-        guard let authored = String(data: authoredSource, encoding: .utf8) else { throw invalid }
-        let rendered = try CompiledModel(source: authored, declarationNamed: String(describing: OrderedOverflowModel.self)).render()
         let translation = try Self.translation(authoredSource: authoredSource,
-            modelName: String(describing: OrderedOverflowModel.self), spec: OrderedOverflowModel.spec, rendered: rendered)
+            modelName: String(describing: OrderedOverflowModel.self), spec: OrderedOverflowModel.spec)
+        let rendered = translation.rendered
         let live = try observe(translation.program)
         guard translation.actionOrdinal == live.actionOrdinal,
               translation.sourceAction.utf8.elementsEqual(live.label.utf8),
               let configured = OrderedRHSCFGProof.render(for: rendered, catalog: translation.catalog,
                 actionProofModule: translation.output.name) else { throw invalid }
         let nativeDefinitions = try nativeScalarActionDefinitions(native,
-            program: translation.program, comparisons: translation.comparisons, selectedActionOrdinal: live.actionOrdinal)
+            program: translation.program, comparisons: translation.comparisons,
+            selectedActionOrdinal: live.actionOrdinal, authored: translation.authored)
         let nativeModule = """
         ---- MODULE SwiftTLANativeAssignmentActions ----
         EXTENDS Integers

@@ -1,6 +1,7 @@
 import SwiftTLACompilerSupport
 import Foundation
 import Testing
+import SwiftBasicFormat
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
@@ -346,16 +347,172 @@ import SwiftSyntax
         #expect(terminatingEdges.first?.target == afterRepeat)
     }
 
+    @Test("The public compiler retains overwritten direct copy captures and their targets")
+    func overwrittenCopyTargetsBelongToTheirReturnedBinders() throws {
+        func compileCopies(_ assignments: String) throws -> CompiledModel {
+            try CompiledModel(source: """
+                @TLAModel enum Copies {
+                    struct State { var x = 1; var y = 2; var z = 3 }
+                    enum Action: String, CaseIterable, Sendable { case copy, Terminating }
+                    static var spec: TLASpec {
+                        #spec(State.self, actions: Action.self) { state in
+                            Algorithm("Copies") {
+                                Do(Action.copy) {
+                                    \(assignments)
+                                }
+                            }
+                        }
+                    }
+                }
+                """, declarationNamed: "Copies")
+        }
+
+        for first in ["x", "y"] {
+            let model = try compileCopies("""
+                Assign(state.\(first), to: state.z)
+                Assign(state.x, to: state.z)
+                Assign(state.y, to: state.z)
+                """)
+            let program = model.program
+            let action = try #require(program.layout.actions.first { $0.declaration.name == "copy" })
+            let definitions = try #require(program.verifiedDefinitions[action.id])
+            let targets = try #require(model.sequentialAssignmentTargets[action.id])
+            let returned = try definitions.map { definition in
+                let target = try #require(targets[definition.binder])
+                return program.layout.variables[target.ordinal].declaration.name
+            }
+            #expect(returned == [first, "x", "y"])
+        }
+
+        let model = try compileCopies("""
+            Assign(state.x, to: state.z)
+            Assign(state.y, to: state.x)
+            Assign(state.y, to: state.z)
+            """)
+        let program = model.program
+        let layout = try #require(program.layout.actions.first { $0.declaration.name == "copy" })
+        let action = try #require(program.behavior.actions.first { $0.id == layout.id })
+        let definitions = try #require(program.verifiedDefinitions[action.id])
+        let control = try #require(program.layout.programCounterID())
+        try #require(program.requiresOrderedIntOutput(action.id))
+        try #require(definitions.count == 3)
+        guard case .and(let entry, .define(let first, let firstValue,
+            .define(let middle, let middleValue, .define(let last, let lastValue, let terminal)))) = action.body
+        else {
+            Issue.record("Expected three returned definitions under the entry guard")
+            return
+        }
+        try #require(definitions.map(\.binder) == [first, middle, last])
+        let returnedValues = [firstValue, middleValue, lastValue]
+        try #require(zip(definitions, returnedValues).allSatisfy {
+            $0.0.value.hasSameOccurrence(as: $0.1)
+        })
+        try #require(middleValue.operation == .boundValue(first))
+        var middleIsUsed = false
+        _ = terminal.map { expression in
+            if expression.operation == .boundValue(middle) { middleIsUsed = true }
+            return expression
+        }
+        try #require(!middleIsUsed)
+
+        let original = CompiledAction(id: action.id, bindings: action.bindings, body: .and(entry,
+            .define(first, definitions[0].original,
+                .define(middle, definitions[1].original, .define(last, definitions[2].original, terminal)))))
+        func verify(_ candidate: CompiledAction) throws {
+            let verified = try StraightLineAssignmentCheck.verifyResolved(original, resolved: candidate,
+                variableTypes: program.variableTypes, resolvedVariableTypes: program.variableTypes,
+                resolvedBindingTypes: program.bindingTypes, orderedControl: control)
+            try #require(verified?.map(\.binder) == [first, middle, last])
+        }
+
+        try verify(action)
+        let omitted = CompiledAction(id: action.id, bindings: action.bindings,
+            body: .and(entry, .define(first, firstValue, .define(last, lastValue, terminal))))
+        do {
+            try verify(omitted)
+            Issue.record("Resolved verification accepted an omitted overwritten capture")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.path == "actions[\(action.id.ordinal)].resolvedAssignments")
+        }
+    }
+
+    private func nativeMemberSource(_ model: CompiledModel) throws -> String {
+        let members = try model.nativeMembers()
+        let source = members.map { $0.formatted().description }.joined(separator: "\n")
+        let parsed = Parser.parse(source: source)
+        try #require(!parsed.hasError)
+        let emitted = members.flatMap { $0.tokens(viewMode: .sourceAccurate).map(\.text) }
+        let decoded = parsed.tokens(viewMode: .sourceAccurate).map(\.text).filter { !$0.isEmpty }
+        try #require(emitted.elementsEqual(decoded, by: { $0.utf8.elementsEqual($1.utf8) }))
+        return source
+    }
+
+    @Test("An observed assignment overflow belongs to the compiled initial state")
+    func overflowReceiptRequiresMatchingInitialState() throws {
+        let fixture = packageRoot().appendingPathComponent("Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift")
+        let original = try String(contentsOf: fixture, encoding: .utf8)
+        let literal = "9_223_372_036_854_775_806"
+        try #require(original.components(separatedBy: literal).count == 2)
+        let zero = original.replacingOccurrences(of: literal, with: "0")
+        let name = String(describing: OrderedOverflowModel.self)
+        let compiled = try CompiledModel(source: original, declarationNamed: name)
+        let zeroModel = try CompiledModel(source: zero, declarationNamed: name)
+        #expect(compiled.program.identity != zeroModel.program.identity)
+        let native = try nativeMemberSource(compiled)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func prepare(_ source: String, nativeSource: String? = nil, to destination: URL) throws {
+            try ArithmeticAssignmentEvidence.prepare(sourceSHA: String(repeating: "a", count: 40),
+                authoredSource: Data(source.utf8), nativeSource: Data((nativeSource ?? native).utf8), to: destination)
+        }
+
+        try prepare(original, to: directory)
+        let receipt = try Data(contentsOf: directory.appendingPathComponent("native-assignment-failure.json"))
+        let failure = try JSONDecoder().decode(ArithmeticAssignmentFailureReceipt.self, from: receipt)
+        #expect(failure.before.first { $0.name == "count" }?.value == .int(Int.max - 1))
+        #expect(failure.site == 2)
+        #expect(failure.completed == [.max])
+        #expect(failure.operands == [.max, 1])
+
+        let rejected = directory.appendingPathComponent("zero")
+        #expect(throws: InitialFailureEvidenceError.mismatchedCompilationIdentity) {
+            try prepare(zero, to: rejected)
+        }
+        #expect(!FileManager.default.fileExists(atPath: rejected.path))
+
+        let wrongAlias = directory.appendingPathComponent("wrong-alias")
+        let stateAlias = "typealias State = OrderedOverflowModel.State"
+        try #require(native.components(separatedBy: stateAlias).count == 2)
+        let wrongNative = native.replacingOccurrences(of: stateAlias,
+            with: "typealias State = UnrelatedModel.State")
+        try #require(!Parser.parse(source: wrongNative).hasError)
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            try prepare(original, nativeSource: wrongNative, to: wrongAlias)
+        }
+        #expect(!FileManager.default.fileExists(atPath: wrongAlias.path))
+
+        let flatCapture = directory.appendingPathComponent("flat-capture")
+        let machine = try #require(Parser.parse(source: native).statements.compactMap {
+            $0.item.as(StructDeclSyntax.self)
+        }.first { $0.name.text == "Machine" })
+        let flattened = machine.memberBlock.members.map { $0.decl.formatted().description }.joined(separator: "\n")
+        try #require(!Parser.parse(source: flattened).hasError)
+        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+            try prepare(original, nativeSource: flattened, to: flatCapture)
+        }
+        #expect(!FileManager.default.fileExists(atPath: flatCapture.path))
+    }
+
     @Test("Each authored ordered action supplies proof for its own control transfer")
     func orderedActionsSupplySelectedProofs() throws {
         let fixture = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().appendingPathComponent("OrderedStepFixtures.swift")
         let authored = try Data(contentsOf: fixture)
         let spec = OrderedCopyModel.spec
-        let rendered = try compiledFixture(OrderedCopyModel.self, in: "OrderedStepFixtures.swift").render()
+        let compiled = try compiledFixture(OrderedCopyModel.self, in: "OrderedStepFixtures.swift")
         let proofs = try [OrderedCopyModel.Action.copy, .repeatWrites].map { step in
             try ArithmeticAssignmentEvidence.translation(authoredSource: authored,
-                modelName: String(describing: OrderedCopyModel.self), spec: spec, rendered: rendered,
+                modelName: String(describing: OrderedCopyModel.self), spec: spec,
                 sourceAction: step.rawValue)
         }
 
@@ -364,9 +521,9 @@ import SwiftSyntax
         #expect(body.components(separatedBy: increment).count == 3)
         let replacement = try #require(body.range(of: increment))
         let wrong = body.replacingCharacters(in: replacement, with: "state.x = 1")
-        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+        #expect(throws: InitialFailureEvidenceError.mismatchedCompilationIdentity) {
             try ArithmeticAssignmentEvidence.translation(authoredSource: Data(wrong.utf8),
-                modelName: String(describing: OrderedCopyModel.self), spec: spec, rendered: rendered,
+                modelName: String(describing: OrderedCopyModel.self), spec: spec,
                 sourceAction: OrderedCopyModel.Action.repeatWrites.rawValue)
         }
 
@@ -374,11 +531,8 @@ import SwiftSyntax
         #expect(proofs.map(\.sourceContinuation) == ["repeatWrites", nil])
         #expect(Set(proofs.map { $0.source.name }).count == proofs.count)
         #expect(Set(proofs.map { $0.output.name }).count == proofs.count)
-        let syntax = Parser.parse(source: String(decoding: authored, as: UTF8.self))
-        let model = try #require(syntax.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
-            .first { $0.name.text == String(describing: OrderedCopyModel.self) })
-        var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(model))
-        let native = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        let rendered = try #require(proofs.first).rendered
+        let native = try nativeMemberSource(compiled)
         let catalog = try ArithmeticAssignmentEvidence.catalogProof(for: rendered, translations: proofs, nativeSource: native)
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
             try ArithmeticAssignmentEvidence.catalogProof(for: rendered, translations: Array(proofs.dropLast()))

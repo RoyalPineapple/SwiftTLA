@@ -22,6 +22,8 @@ package final class MacroCompilation: Sendable {
     var machineTypeName: String { namespace && !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) ? typeName + ".Machine" : typeName }
     let api: GeneratedMachineAPI
     package let program: CompiledProgram
+    let orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison]
+    let sequentialAssignmentTargets: [ActionID: [BinderID: VariableID]]
     let directCopySource: DirectCopySource?
     let directCopyLexicalSource: DirectCopyLexicalSource?
     let stackSeedSource: OrderedIntStackSeedSource?
@@ -33,7 +35,9 @@ package final class MacroCompilation: Sendable {
          authoredSwiftStringFields: [CompiledValueType: Set<String>] = [:], isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil, authoredHeader: SpecTypeHeader? = nil, preferredStart: [(String, CompiledValue, CompiledValueType)]? = nil, directCopySource: DirectCopySource? = nil,
          directCopyLexicalSource: DirectCopyLexicalSource? = nil,
          stackSeedSource: OrderedIntStackSeedSource? = nil,
-         procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = []) throws {
+         procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = [],
+         sequentialAssignmentTargets: [ActionID: [BinderID: VariableID]] = [:],
+         orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] = [:]) throws {
         self.authoredStorageRecords = authoredStorageRecords
         self.authoredSwiftStringFields = authoredSwiftStringFields
         self.sourceSetIdentities = sourceSetIdentities
@@ -48,6 +52,8 @@ package final class MacroCompilation: Sendable {
         self.namespace = namespace
         self.typeName = typeName
         self.program = program
+        self.sequentialAssignmentTargets = sequentialAssignmentTargets
+        self.orderedActionComparisons = orderedActionComparisons
         self.directCopySource = directCopySource
         self.directCopyLexicalSource = directCopyLexicalSource
         self.stackSeedSource = stackSeedSource

@@ -5,6 +5,31 @@ EXTENDS WholeVerifiedAction, LocallyCheckedAssignmentReads, ComparedReturnedRhsS
 LOCAL PlanAt(check,i) == AssignmentRhsPlan(check.rows[i])
 LOCAL NativeAt(check,i) == check.native.captures[i]
 LOCAL RenderedAt(check,i) == check.rendered.plans[i]
+LOCAL ScheduledReplayRows(check) ==
+    [i \in DOMAIN check.rows |->
+        [target |-> check.rows[i].target, view |-> check.rows[i].view,
+         emitted |-> check.rows[i].emitted, inverse |-> check.rows[i].inverse,
+         fallback |-> check.rows[i].fallback, binding |-> check.scheduled[i].name]]
+
+LOCAL THEOREM ScheduledReplayRowsRetainTheCertificate ==
+    ASSUME NEW check, SupportedAssignmentList(check.rows)
+    PROVE SupportedAssignmentList(ScheduledReplayRows(check))
+PROOF
+<1>. DEFINE rows == check.rows
+            replay == ScheduledReplayRows(check)
+<1>shape. Len(rows) \in Nat /\ DOMAIN rows=1..Len(rows)
+    BY ONLY SupportedAssignmentList(check.rows) DEF rows,SupportedAssignmentList
+<1>domain. DOMAIN replay=DOMAIN rows /\ Len(replay)=Len(rows)
+    BY ONLY <1>shape,SMT DEF rows,replay,ScheduledReplayRows
+<1>each. \A i \in DOMAIN replay :
+           replay[i].target \in Keys /\ AssignmentRhsCertificate(replay[i])
+    <2>. TAKE i \in DOMAIN replay
+    <2>source. rows[i].target \in Keys /\ AssignmentRhsCertificate(rows[i])
+        BY ONLY <1>domain,(i \in DOMAIN replay),SupportedAssignmentList(check.rows),SMT
+            DEF rows,SupportedAssignmentList
+    <2>. QED BY ONLY <2>source,(i \in DOMAIN replay),SMT DEF rows,replay,ScheduledReplayRows,AssignmentRhsCertificate
+<1>. QED BY ONLY <1>shape,<1>domain,<1>each,SMT DEF SupportedAssignmentList
+
 LOCAL ScheduledReadCell(check,i,n) ==
     check.scheduled[i].value[check.rows[i].emitted.origins[n]]
 LOCAL DeclarationOperation(check,key,slot) ==
@@ -68,7 +93,7 @@ CheckedDeclaredRead(check,i,n) ==
            StateExprReplaceReadName(check.incoming[i],PlanAt(check,i).reads[n])
     /\ ScheduledReadCell(check,i,n).payload =
            IF check.selected[i][n]=0 THEN PlanAt(check,i).reads[n]
-           ELSE check.rows[check.selected[i][n]].binding
+           ELSE check.scheduled[check.selected[i][n]].name
     /\ DecodedReadUsesOperation(check,i-1,NativeAt(check,i).reads[n],check.nodes[i].value[n].operation)
     /\ DecodedReadUsesOperation(check,i-1,RenderedAt(check,i).reads[n],check.nodes[i].value[n].operation)
 
@@ -87,16 +112,20 @@ CheckedDefinitionScalarNodes(plan,nodes) ==
               ELSE /\ original.children = <<>> /\ value.children = <<>>
                    /\ (plan.kinds[n]="literal" => value.operation = <<"literal",plan.literals[n]>>)
 
+LOCAL ScheduledNamesDistinct(check) ==
+    \A i \in DOMAIN check.rows :
+        /\ check.scheduled[i].name \notin Keys
+        /\ \A j \in DOMAIN check.rows : check.scheduled[i].name=check.scheduled[j].name => i=j
+
 \* The incoming name maps and the flattened trees are witnesses checked by
 \* adjacent and local equations. Neither supplies a latest-writer index.
 ComparedAssignmentOutputChecks(check,before) ==
     /\ SupportedAssignmentList(check.rows)
-    /\ RecordedNameMapsFollowRows(check.rows,check.incoming)
+    /\ DOMAIN check.scheduled=DOMAIN check.rows
+    /\ RecordedNameMapsFollowRows(ScheduledReplayRows(check),check.incoming)
     /\ DistinctReadDeclarationIDs(check,DOMAIN check.rows)
+    /\ ScheduledNamesDistinct(check)
     /\ \A i \in DOMAIN check.rows :
-          /\ check.rows[i].binding=check.scheduled[i].name
-          /\ check.rows[i].binding \notin Keys
-          /\ \A j \in DOMAIN check.rows : check.rows[i].binding=check.rows[j].binding => i=j
           /\ RootedRhsProjection(PlanAt(check,i),check.nodes[i],check.definitions[i])
           /\ CheckedDefinitionScalarNodes(PlanAt(check,i),check.nodes[i])
           /\ PhysicalAssignmentOperandsMatch(check.rows[i],NativeAt(check,i))
@@ -138,6 +167,7 @@ LOCAL THEOREM EntryComparisonsSupplyBothCertifiedHistories ==
     PROVE ComparedBlockHistories(check,before,comparison,start)
 PROOF
 <1>. DEFINE rows == check.rows
+             replay == ScheduledReplayRows(check)
              normal == ActualVerifierNormalReturn(first,second,parameters,steps,comparison,observations,check.definitions)
              pair(i) == VerifierPairedDefinitionAt(comparison,i,start)
              observed(i) == VerifierDefinitionCompareAt(observations,i,start)
@@ -156,8 +186,16 @@ PROOF
         BY ONLY <1>shape,(i \in DOMAIN rows),SMT
     <2>. QED BY ONLY normal,<1>shape,<2>bounds,(start \in Nat),VerifierAssignmentEntry(first,rawSpine,Len(check.rows),start),
         TheActualVerifierReturnsEveryDefinitionThatItCompared,SMTT(20) DEF rows,pair,observed,d,VerifierAssignmentVisitTime
-<1>maps. RecordedNameMapsFollowRows(rows,check.incoming)
-    BY ONLY ComparedAssignmentOutputChecks(check,before) DEF rows,ComparedAssignmentOutputChecks
+<1>maps. RecordedNameMapsFollowRows(replay,check.incoming)
+    BY ONLY ComparedAssignmentOutputChecks(check,before) DEF replay,ComparedAssignmentOutputChecks
+<1>replayFacts. SupportedAssignmentList(replay) /\ DOMAIN replay=DOMAIN rows
+    BY ONLY <1>shape,ScheduledReplayRowsRetainTheCertificate,SMT
+        DEF rows,replay,ScheduledReplayRows
+<1>replayFields. \A j \in DOMAIN rows :
+    /\ replay[j].target=rows[j].target /\ replay[j].binding=check.scheduled[j].name
+    BY ONLY SMT DEF rows,replay,ScheduledReplayRows
+<1>names. ScheduledNamesDistinct(check)
+    BY ONLY ComparedAssignmentOutputChecks(check,before),PTL DEF ComparedAssignmentOutputChecks
 <1>reads. \A i \in DOMAIN rows : \A n \in 1..PlanAt(check,i).count : read(i,n) =>
     /\ writer(i,n)
     /\ check.nodes[i].original[n].operation=check.nodes[i].value[n].operation
@@ -220,15 +258,21 @@ PROOF
         BY ONLY <2>checked,PTL DEF slot,key,CheckedDeclaredRead
     <2>incomingLookup. rawName=StateExprReplaceReadName(check.incoming[i],key)
         BY ONLY <2>checked,PTL DEF key,rawName,CheckedDeclaredRead
-    <2>selectedName. rawName=IF slot=0 THEN key ELSE rows[slot].binding
-        BY ONLY <2>checked,PTL DEF rows,slot,key,rawName,CheckedDeclaredRead
-    <2>fresh. /\ \A earlier \in 1..(i-1) : rows[earlier].binding \notin Keys
-              /\ \A p,q \in 1..(i-1) : rows[p].binding=rows[q].binding => p=q
-        BY ONLY <1>shape,ComparedAssignmentOutputChecks(check,before),(i \in DOMAIN rows),SMT
-           DEF ComparedAssignmentOutputChecks,rows
+    <2>prefix. 1..(i-1) \subseteq DOMAIN rows
+        BY ONLY (i \in DOMAIN rows),<1>shape,SMT
+    <2>sourceName. rawName=IF slot=0 THEN key ELSE check.scheduled[slot].name
+        BY ONLY <2>checked,PTL DEF slot,key,rawName,CheckedDeclaredRead
+    <2>selectedName. rawName=IF slot=0 THEN key ELSE replay[slot].binding
+        BY ONLY <2>sourceName,<2>selectedBounds,<2>prefix,<1>replayFields,SMT
+    <2>fresh. /\ \A earlier \in 1..(i-1) : replay[earlier].binding \notin Keys
+              /\ \A p,q \in 1..(i-1) : replay[p].binding=replay[q].binding => p=q
+        BY ONLY <2>prefix,<1>replayFields,<1>names,SMT DEF ScheduledNamesDistinct,rows
+    <2>replayWriter. LastDirectCopy(replay,i-1,key,slot)
+        BY ONLY (i \in DOMAIN rows),<1>replayFacts,<1>maps,<2>selectedBounds,<2>incomingLookup,<2>selectedName,<2>fresh,
+            TheCheckedScheduledReadHasItsPrewriteDefinition,SMT
     <2>writer. writer(i,n)
-        BY ONLY (i \in DOMAIN rows),<1>shape,<1>maps,<2>selectedBounds,<2>incomingLookup,<2>selectedName,<2>fresh,
-            TheCheckedScheduledReadHasItsPrewriteDefinition,SMT DEF writer,slot,key
+        BY ONLY <2>replayWriter,<2>prefix,<1>replayFields,SMT
+            DEF writer,slot,key,LastDirectCopy
     <2>. QED BY ONLY <2>writer,<2>path,<2>sameOperation,<2>returnedOperation
 <1>declarationIDs. DistinctReadDeclarationIDs(check,DOMAIN rows)
     BY ONLY ComparedAssignmentOutputChecks(check,before),PTL DEF rows,ComparedAssignmentOutputChecks

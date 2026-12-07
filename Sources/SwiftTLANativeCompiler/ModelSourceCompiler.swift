@@ -179,7 +179,9 @@ package enum TLASpecVerifier {
                 branchLocations: branchLocations,
                 effectsType: source.effects, authoredHeader: source.header, preferredStart: parser.preferredStart, directCopySource: directCopySource,
                 directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
-                stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources
+                stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources,
+                sequentialAssignmentTargets: compilation.orderedSequentialAssignmentTargets,
+                orderedActionComparisons: compilation.orderedActionComparisons
             )
             return (model, evidence)
         } catch let diagnostic as CompilationDiagnostic {
@@ -214,6 +216,13 @@ package enum TLASpecVerifier {
 /// Compiler entry point for tooling that holds the authored Swift declaration.
 public struct CompiledModel: Sendable {
     private let compilation: MacroCompilation
+
+    package var program: CompiledProgram { compilation.program }
+    package var sequentialAssignmentTargets: [ActionID: [BinderID: VariableID]] { compilation.sequentialAssignmentTargets }
+
+    package var orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] {
+        compilation.orderedActionComparisons
+    }
 
     public init<D: DeclGroupSyntax & NamedDeclSyntax>(declaration: D, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
         if TLASpecVerifier.storedInstanceBinding(in: declaration) != nil {
