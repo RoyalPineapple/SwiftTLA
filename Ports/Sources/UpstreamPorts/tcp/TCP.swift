@@ -5,218 +5,272 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TCPModel {
-    package enum Peer: String, CaseIterable, FiniteTLAValueDomain {
-        case a = "A", b = "B"
+    package enum Peer: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+        case a = "A", b = "B", client = "Client", server = "Server"
         package static let finiteValues = allCases
         package static var defaultValue: Self { .a }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    private enum Step: String, CaseIterable {
-        case passiveOpen = "PASSIVE_OPEN", activeOpen = "ACTIVE_OPEN", send = "SEND"
-        case closeSynSent = "CLOSE_SYN_SENT", closeSynReceived = "CLOSE_SYN_RECEIVED"
-        case closeListen = "CLOSE_LISTEN", closeEstablished = "CLOSE_ESTABLISHED", closeCloseWait = "CLOSE_CLOSE_WAIT"
-        case synSent = "SynSent", synReceived = "SynReceived", listen = "Listen", established = "Established"
-        case finWait1 = "FinWait1", finWait2 = "FinWait2", closing = "Closing", lastAck = "LastAck"
-        case timeWait = "TimeWait", note2 = "Note2", note3 = "Note3"
+
+    package enum Phase: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+        case listening = "LISTEN"
+        case closed = "CLOSED"
+        case synSent = "SYN-SENT"
+        case synReceived = "SYN-RECEIVED"
+        case established = "ESTABLISHED"
+        case finWait1 = "FIN-WAIT-1"
+        case finWait2 = "FIN-WAIT-2"
+        case closing = "CLOSING"
+        case closeWait = "CLOSE-WAIT"
+        case lastAck = "LAST-ACK"
+        case timeWait = "TIME-WAIT"
+        package static let finiteValues = allCases
+        package static var defaultValue: Self { .closed }
+        package var tlaValue: TLAValue { .string(rawValue) }
     }
+
+    package enum Segment: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+        case syn = "SYN"
+        case synAck = "SYN,ACK"
+        case ack = "ACK"
+        case reset = "RST"
+        case fin = "FIN"
+        case ackOfFin = "ACKofFIN"
+        package static let finiteValues = allCases
+        package static var defaultValue: Self { .syn }
+        package var tlaValue: TLAValue { .string(rawValue) }
+    }
+
+    package struct Configuration {
+        @TLAName("Peers") package let peers: FormalSet<Peer>
+    }
+
+    package struct State {
+        @TLAName("tcb") package var hasControlBlock: FormalDictionary<Peer, Bool>
+        @TLAName("connstate") package var phase: FormalDictionary<Peer, Phase>
+        @TLAName("network") package var inbox: FormalDictionary<Peer, [Segment]>
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("PASSIVE_OPEN") case passiveOpen(local: Peer, remote: Peer)
+        @TLAName("ACTIVE_OPEN") case activeOpen(local: Peer, remote: Peer)
+        @TLAName("SEND") case send(local: Peer, remote: Peer)
+        @TLAName("CLOSE_SYN_SENT") case closeSynSent(local: Peer, remote: Peer)
+        @TLAName("CLOSE_SYN_RECEIVED") case closeSynReceived(local: Peer, remote: Peer)
+        @TLAName("CLOSE_LISTEN") case closeListen(local: Peer, remote: Peer)
+        @TLAName("CLOSE_ESTABLISHED") case closeEstablished(local: Peer, remote: Peer)
+        @TLAName("CLOSE_CLOSE_WAIT") case closeCloseWait(local: Peer, remote: Peer)
+        @TLAName("SynSent") case synSent(local: Peer, remote: Peer)
+        @TLAName("SynReceived") case synReceived(local: Peer, remote: Peer)
+        @TLAName("Listen") case listen(local: Peer, remote: Peer)
+        @TLAName("Established") case established(local: Peer, remote: Peer)
+        @TLAName("FinWait1") case finWait1(local: Peer, remote: Peer)
+        @TLAName("FinWait2") case finWait2(local: Peer, remote: Peer)
+        @TLAName("Closing") case closing(local: Peer, remote: Peer)
+        @TLAName("LastAck") case lastAck(local: Peer, remote: Peer)
+        @TLAName("TimeWait") case timeWait(local: Peer, remote: Peer)
+        @TLAName("Note2") case note2(local: Peer, remote: Peer)
+        @TLAName("Note3") case note3(local: Peer, remote: Peer)
+    }
+
     package static var spec: TLASpec {
-        #spec("MCtcp") { scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCtcp") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers, .sequences)
-            let peers = scope.parameter(tlaName: "Peers", as: Set<Peer>.self, in: Set<Set<Peer>>([Set<Peer>([.a, .b])]))
+            let peers = config.peers
             Assume(peers.count == 2)
-            let tcb = scope.sharedVar(initial: Dictionary<Peer, Bool>.mapping(over: peers) { _ in true })
-            let initialStates = peers.mapping { initiator in
-                Dictionary<Peer, String>.mapping(over: peers) { p in If(p == initiator, then: "SYN-SENT", else: "LISTEN") }
+            let initialPhases = peers.mapping { initiator in
+                FormalDictionary<Peer, Phase>.mapping(over: peers) { peer in
+                    If(peer == initiator, then: Phase.synSent, else: Phase.listening)
+                }
             }
-            let connstate = scope.sharedVar(initiallyIn: initialStates)
-            let network = scope.sharedVar(initial: Dictionary<Peer, [String]>.mapping(over: peers) { p in
-                If(connstate[p] == "SYN-SENT", then: [String](), else: ["SYN"])
-            })
+            let state = State.initially(in: scope,
+                hasControlBlock: .value(FormalDictionary<Peer, Bool>.mapping(over: peers) { _ in true }),
+                phase: .oneOf(initialPhases),
+                inbox: .value(FormalDictionary<Peer, [Segment]>.mapping(over: peers) { peer in
+                    If(State.initial(\.phase)[peer] == Phase.synSent, then: [Segment](), else: [Segment.syn])
+                }))
 
-            Do(Step.passiveOpen, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "CLOSED")
-                connstate[local].set("LISTEN")
-                tcb[local].set(true)
-            }
-
-            Do(Step.activeOpen, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "CLOSED")
-                network[remote].append("SYN")
-                connstate[local].set("SYN-SENT")
-                tcb[local].set(true)
+            Do(Action.Label.passiveOpen, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.closed)
+                state.phase[local].set(Phase.listening)
+                state.hasControlBlock[local].set(true)
             }
 
-            let closeSynSent = Do(Step.closeSynSent, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "SYN-SENT")
-                connstate[local].set("CLOSED")
-                tcb[local].set(false)
+            Do(Action.Label.activeOpen, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.closed)
+                state.inbox[remote].append(Segment.syn)
+                state.phase[local].set(Phase.synSent)
+                state.hasControlBlock[local].set(true)
             }
 
-            Do(Step.closeSynReceived, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "SYN-RECEIVED")
-                network[remote].append("FIN")
-                connstate[local].set("FIN-WAIT-1")
+            let closeSynSent = Do(Action.Label.closeSynSent, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.synSent)
+                state.phase[local].set(Phase.closed)
+                state.hasControlBlock[local].set(false)
             }
 
-            Do(Step.send, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "LISTEN")
-                network[remote].append("SYN")
-                connstate[local].set("SYN-SENT")
+            Do(Action.Label.closeSynReceived, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.synReceived)
+                state.inbox[remote].append(Segment.fin)
+                state.phase[local].set(Phase.finWait1)
             }
 
-            Do(Step.closeListen, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "LISTEN")
-                connstate[local].set("CLOSED")
-                tcb[local].set(false)
+            Do(Action.Label.send, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.listening)
+                state.inbox[remote].append(Segment.syn)
+                state.phase[local].set(Phase.synSent)
             }
 
-            Do(Step.closeEstablished, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "ESTABLISHED")
-                network[remote].append("FIN")
-                connstate[local].set("FIN-WAIT-1")
+            Do(Action.Label.closeListen, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.listening)
+                state.phase[local].set(Phase.closed)
+                state.hasControlBlock[local].set(false)
             }
 
-            Do(Step.closeCloseWait, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "CLOSE-WAIT")
-                network[remote].append("FIN")
-                connstate[local].set("LAST-ACK")
+            Do(Action.Label.closeEstablished, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.established)
+                state.inbox[remote].append(Segment.fin)
+                state.phase[local].set(Phase.finWait1)
             }
 
-            let synSent = Do(Step.synSent, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "SYN-SENT" && !network[local].isEmpty)
+            Do(Action.Label.closeCloseWait, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.closeWait)
+                state.inbox[remote].append(Segment.fin)
+                state.phase[local].set(Phase.lastAck)
+            }
+
+            let synSent = Do(Action.Label.synSent, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.synSent && !state.inbox[local].isEmpty)
                 Either {
-                    Guard(network[local].head() == "SYN")
-                    network[local].set(network[local].tail())
-                    network[remote].append("SYN,ACK")
-                    connstate[local].set("SYN-RECEIVED")
+                    Guard(state.inbox[local].head() == Segment.syn)
+                    state.inbox[local].set(state.inbox[local].tail())
+                    state.inbox[remote].append(Segment.synAck)
+                    state.phase[local].set(Phase.synReceived)
                 } or: {
-                    Guard(network[local].head() == "SYN,ACK")
-                    network[local].set(network[local].tail())
-                    network[remote].append("ACK")
-                    connstate[local].set("ESTABLISHED")
+                    Guard(state.inbox[local].head() == Segment.synAck)
+                    state.inbox[local].set(state.inbox[local].tail())
+                    state.inbox[remote].append(Segment.ack)
+                    state.phase[local].set(Phase.established)
                 }
             }
 
-            let synReceived = Do(Step.synReceived, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "SYN-RECEIVED" && !network[local].isEmpty)
+            let synReceived = Do(Action.Label.synReceived, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.synReceived && !state.inbox[local].isEmpty)
                 Either {
-                    Guard(network[local].head() == "RST")
-                    network[local].set(network[local].tail())
-                    connstate[local].set("LISTEN")
+                    Guard(state.inbox[local].head() == Segment.reset)
+                    state.inbox[local].set(state.inbox[local].tail())
+                    state.phase[local].set(Phase.listening)
                 } or: {
-                    Guard(network[local].head() == "ACK")
-                    network[local].set(network[local].tail())
-                    connstate[local].set("ESTABLISHED")
+                    Guard(state.inbox[local].head() == Segment.ack)
+                    state.inbox[local].set(state.inbox[local].tail())
+                    state.phase[local].set(Phase.established)
                 }
             }
 
-            let listen = Do(Step.listen, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "LISTEN" && !network[local].isEmpty)
-                Guard(network[local].head() == "SYN")
-                network[local].set(network[local].tail())
-                network[remote].append("SYN,ACK")
-                connstate[local].set("SYN-RECEIVED")
+            let listen = Do(Action.Label.listen, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.listening && !state.inbox[local].isEmpty)
+                Guard(state.inbox[local].head() == Segment.syn)
+                state.inbox[local].set(state.inbox[local].tail())
+                state.inbox[remote].append(Segment.synAck)
+                state.phase[local].set(Phase.synReceived)
             }
 
-            let established = Do(Step.established, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "ESTABLISHED" && !network[local].isEmpty)
-                Guard(network[local].head() == "FIN")
-                network[local].set(network[local].tail())
-                network[remote].append("ACKofFIN")
-                connstate[local].set("CLOSE-WAIT")
+            let established = Do(Action.Label.established, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.established && !state.inbox[local].isEmpty)
+                Guard(state.inbox[local].head() == Segment.fin)
+                state.inbox[local].set(state.inbox[local].tail())
+                state.inbox[remote].append(Segment.ackOfFin)
+                state.phase[local].set(Phase.closeWait)
             }
 
-            let finWait1 = Do(Step.finWait1, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "FIN-WAIT-1" && !network[local].isEmpty)
+            let finWait1 = Do(Action.Label.finWait1, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.finWait1 && !state.inbox[local].isEmpty)
                 Either {
-                    Guard(network[local].head() == "FIN")
-                    network[local].set(network[local].tail())
-                    network[remote].append("ACKofFIN")
-                    connstate[local].set("CLOSING")
+                    Guard(state.inbox[local].head() == Segment.fin)
+                    state.inbox[local].set(state.inbox[local].tail())
+                    state.inbox[remote].append(Segment.ackOfFin)
+                    state.phase[local].set(Phase.closing)
                 } or: {
-                    Guard(network[local].head() == "ACKofFIN")
-                    network[local].set(network[local].tail())
-                    connstate[local].set("FIN-WAIT-2")
+                    Guard(state.inbox[local].head() == Segment.ackOfFin)
+                    state.inbox[local].set(state.inbox[local].tail())
+                    state.phase[local].set(Phase.finWait2)
                 }
             }
 
-            let finWait2 = Do(Step.finWait2, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "FIN-WAIT-2" && !network[local].isEmpty)
-                Guard(network[local].head() == "FIN")
-                network[local].set(network[local].tail())
-                network[remote].append("ACKofFIN")
-                connstate[local].set("TIME-WAIT")
+            let finWait2 = Do(Action.Label.finWait2, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.finWait2 && !state.inbox[local].isEmpty)
+                Guard(state.inbox[local].head() == Segment.fin)
+                state.inbox[local].set(state.inbox[local].tail())
+                state.inbox[remote].append(Segment.ackOfFin)
+                state.phase[local].set(Phase.timeWait)
             }
 
-            let closing = Do(Step.closing, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "CLOSING" && !network[local].isEmpty)
-                Guard(network[local].head() == "ACKofFIN")
-                network[local].set(network[local].tail())
-                connstate[local].set("TIME-WAIT")
+            let closing = Do(Action.Label.closing, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.closing && !state.inbox[local].isEmpty)
+                Guard(state.inbox[local].head() == Segment.ackOfFin)
+                state.inbox[local].set(state.inbox[local].tail())
+                state.phase[local].set(Phase.timeWait)
             }
 
-            let lastAck = Do(Step.lastAck, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "LAST-ACK" && !network[local].isEmpty)
-                Guard(network[local].head() == "ACKofFIN")
-                network[local].set(network[local].tail())
-                connstate[local].set("CLOSED")
+            let lastAck = Do(Action.Label.lastAck, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.lastAck && !state.inbox[local].isEmpty)
+                Guard(state.inbox[local].head() == Segment.ackOfFin)
+                state.inbox[local].set(state.inbox[local].tail())
+                state.phase[local].set(Phase.closed)
             }
 
-            let timeWait = Do(Step.timeWait, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "TIME-WAIT" && tcb[local])
-                connstate[local].set("CLOSED")
-                tcb[local].set(false)
+            let timeWait = Do(Action.Label.timeWait, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.timeWait && state.hasControlBlock[local])
+                state.phase[local].set(Phase.closed)
+                state.hasControlBlock[local].set(false)
             }
-            let note2 = Do(Step.note2, over: peers, peers) { local, remote in
-                Guard(local != remote && connstate[local] == "FIN-WAIT-1")
-                Guard(network[local].count >= 2 && network[local][1] == "FIN" && network[local][2] == "ACKofFIN")
-                network[local].set(network[local].tail().tail())
-                network[remote].append("ACKofFIN")
-                connstate[local].set("TIME-WAIT")
+            let note2 = Do(Action.Label.note2, over: peers, peers) { local, remote in
+                Guard(local != remote && state.phase[local] == Phase.finWait1)
+                Guard(state.inbox[local].count >= 2 && state.inbox[local][1] == Segment.fin && state.inbox[local][2] == Segment.ackOfFin)
+                state.inbox[local].set(state.inbox[local].tail().tail())
+                state.inbox[remote].append(Segment.ackOfFin)
+                state.phase[local].set(Phase.timeWait)
             }
-            Do(Step.note3, over: peers, peers) { local, remote in
+            Do(Action.Label.note3, over: peers, peers) { local, remote in
                 Guard(local != remote)
                 Either {
-                    Guard(tcb[local])
-                    network[remote].append("RST")
-                    connstate[local].set("TIME-WAIT")
+                    Guard(state.hasControlBlock[local])
+                    state.inbox[remote].append(Segment.reset)
+                    state.phase[local].set(Phase.timeWait)
                 } or: {
-                    Guard(!network[local].isEmpty && network[local].head() == "RST")
-                    network[local].set(network[local].tail())
-                    With(Set<String>(["LISTEN", "CLOSED"])) { next in connstate[local].set(next) }
+                    Guard(!state.inbox[local].isEmpty && state.inbox[local].head() == Segment.reset)
+                    state.inbox[local].set(state.inbox[local].tail())
+                    With(Set<Phase>([Phase.listening, Phase.closed])) { next in state.phase[local].set(next) }
                 }
             }
             WeakFairness(anyOf: [synSent, synReceived, listen, established, finWait1, finWait2, closing, lastAck, timeWait, note2])
             WeakFairness(closeSynSent)
 
-            let states = Set<String>(["LISTEN", "CLOSED", "SYN-SENT", "SYN-RECEIVED", "ESTABLISHED",
-                                      "FIN-WAIT-1", "FIN-WAIT-2", "CLOSING", "CLOSE-WAIT", "LAST-ACK", "TIME-WAIT"])
-            let messages = Set<String>(["SYN", "SYN,ACK", "ACK", "RST", "FIN", "ACKofFIN"])
             Invariant("TypeOK") {
-                Functions(from: peers, to: Bool.all).contains(tcb)
-                    && Functions(from: peers, to: states).contains(connstate)
-                    && network.keys == peers && peers.allSatisfy { p in Sequences(of: messages).contains(network[p]) }
+                Functions(from: peers, to: Bool.all).contains(state.hasControlBlock)
+                    && Functions(from: peers, to: Phase.all).contains(state.phase)
+                    && state.inbox.keys == peers && peers.allSatisfy { p in Sequences(of: Segment.all).contains(state.inbox[p]) }
             }
             Invariant("Inv") {
                 peers.allSatisfy { p in peers.allSatisfy { q in
-                    !network[p].isEmpty || !network[q].isEmpty || ((connstate[p] == "ESTABLISHED") == (connstate[q] == "ESTABLISHED"))
+                    !state.inbox[p].isEmpty || !state.inbox[q].isEmpty || ((state.phase[p] == Phase.established) == (state.phase[q] == Phase.established))
                 } }
             }
             Temporal("Prop", forEach: peers) { p in
-                .leadsTo(connstate[p] == "SYN-SENT", Set<String>(["ESTABLISHED", "LISTEN", "CLOSED"]).contains(connstate[p]))
+                .leadsTo(state.phase[p] == Phase.synSent, Set<Phase>([Phase.established, Phase.listening, Phase.closed]).contains(state.phase[p]))
             }
             Constraint(peers.allSatisfy { p in
-                IntRange(1, through: network[p].count - 1).allSatisfy { i in network[p][i] != network[p][i + 1] }
+                IntRange(1, through: state.inbox[p].count - 1).allSatisfy { i in state.inbox[p][i] != state.inbox[p][i + 1] }
             })
             // SingleActiveOpen excludes any edge satisfying OPEN or SEND, even when another action produced it.
-            ActionConstraint(on: Triple.literal(tcb, connstate, network)) { before, after in
+            ActionConstraint(on: Triple.literal(state.hasControlBlock, state.phase, state.inbox)) { before, after in
                 !peers.contains { local in peers.contains { remote in
                     let remoteUnchanged = after.second()[remote] == before.second()[remote] && after.first()[remote] == before.first()[remote]
-                    let opens = before.second()[local] == "CLOSED" && after.first()[local]
-                    let passive = opens && after.second()[local] == "LISTEN" && after.third()[remote] == before.third()[remote]
-                    let sends = before.second()[local] == "LISTEN" && after.first()[local] == before.first()[local]
-                    let active = (opens || sends) && after.second()[local] == "SYN-SENT"
-                        && after.third()[remote] == before.third()[remote].appending("SYN")
+                    let opens = before.second()[local] == Phase.closed && after.first()[local]
+                    let passive = opens && after.second()[local] == Phase.listening && after.third()[remote] == before.third()[remote]
+                    let sends = before.second()[local] == Phase.listening && after.first()[local] == before.first()[local]
+                    let active = (opens || sends) && after.second()[local] == Phase.synSent
+                        && after.third()[remote] == before.third()[remote].appending(Segment.syn)
                     return local != remote && remoteUnchanged && after.third()[local] == before.third()[local] && (passive || active)
                 } }
             }
@@ -227,7 +281,10 @@ package enum TCPModel {
 package enum TCPChecks {
     package typealias Run = TCPModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws { try .run("Upstream", configuration: .init(peers: [.a, .b]), checking: [.TypeOK, .Inv, .Prop]) }
+    private static func check(_ name: String, peers: FormalSet<TCPModel.Peer>) throws -> Run {
+        try .run(name, configuration: .init(peers: peers), checking: [.TypeOK, .Inv, .Prop])
     }
+
+    package static var upstream: Run { get throws { try check("Upstream", peers: [.a, .b]) } }
+    package static var clientServer: Run { get throws { try check("ClientServer", peers: [.client, .server]) } }
 }
