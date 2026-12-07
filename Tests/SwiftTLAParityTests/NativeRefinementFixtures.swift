@@ -138,36 +138,40 @@ struct EnablednessNativeRefinement {
 }
 
 @TLAModel
-struct RejectedAbstractAssumptionRefinement {
+enum RejectedAbstractAssumptionRefinement {
+    struct State { var count = 0 }
+    enum Action: Hashable, Sendable {}
+
     static var spec: TLASpec {
-        #spec("RejectedAbstractAssumptionRefinement") { scope in
+        #spec(State.self, actions: Action.self, named: "RejectedAbstractAssumptionRefinement") { state in
             let abstract = TLASpec("RejectedAbstractAssumption") {
                 let value = Var<Int>("value")
                 Variable(value, 0)
                 Assume(false)
             }
-            let count = scope.sharedVar(_name: "count", initial: 0)
             let instance = Instance("Counter", of: abstract)
             instance
-            let Refines = Refinement(instance: instance, mappings: [.init(Var<Int>("value"), from: count)])
+            let Refines = Refinement(instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
             Refines
         }
     }
 }
 
 @TLAModel
-struct RejectedConcreteAssumptionRefinement {
+enum RejectedConcreteAssumptionRefinement {
+    struct State { var count = 0 }
+    enum Action: Hashable, Sendable {}
+
     static var spec: TLASpec {
-        #spec("RejectedConcreteAssumptionRefinement") { scope in
+        #spec(State.self, actions: Action.self, named: "RejectedConcreteAssumptionRefinement") { state in
             let abstract = TLASpec("UnrestrictedAbstract") {
                 let value = Var<Int>("value")
                 Variable(value, 0)
             }
-            let count = scope.sharedVar(_name: "count", initial: 0)
             Assume(false)
             let instance = Instance("Counter", of: abstract)
             instance
-            let Refines = Refinement(instance: instance, mappings: [.init(Var<Int>("value"), from: count)])
+            let Refines = Refinement(instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
             Refines
         }
     }

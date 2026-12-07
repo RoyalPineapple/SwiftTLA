@@ -120,7 +120,7 @@ struct NativeRefinementCheckingTests {
     func rejectsAbstractAssumptions() throws {
         #expect(throws: ExplorationError.assumptionViolated) {
             try ReachabilityGraph(
-                initialMachines: RejectedAbstractAssumptionRefinement.initialMachines(), maximumStates: 1)
+                initialMachines: RejectedAbstractAssumptionRefinement.Machine.initialMachines(), maximumStates: 1)
         }
     }
 
@@ -146,8 +146,8 @@ struct NativeRefinementCheckingTests {
         #expect(deadlock.unevaluatedProperties == [.Refines])
 
         #expect(throws: ExplorationError.assumptionViolated) {
-            try ReachabilityGraph<RejectedConcreteAssumptionRefinement>.check(
-                initialMachines: RejectedConcreteAssumptionRefinement.initialMachines(), maximumStates: 1)
+            try ReachabilityGraph<RejectedConcreteAssumptionRefinement.Machine>.check(
+                initialMachines: RejectedConcreteAssumptionRefinement.Machine.initialMachines(), maximumStates: 1)
         }
         #expect(throws: ExplorationError.noInitialStates) {
             try ReachabilityGraph<NativeRefinementCounter>.check(initialMachines: [], maximumStates: 1)

@@ -4,7 +4,9 @@ import SwiftTLACompilerSupport
 
 package final class MacroCompilation: Sendable {
     let branchLocations: [Int: String]
-    var supportsPublicActions: Bool { hasPublicActionDeclarations || (namespace && authoredHeader?.actions != nil) }
+    var supportsPublicActions: Bool {
+        hasPublicActionDeclarations || (namespace && authoredHeader?.actions != nil && !api.actions.isEmpty)
+    }
     let hasPublicActionDeclarations: Bool
     package let isParameterlessRefinementTarget: Bool
     let authoredStorageRecords: Set<CompiledValueType>
