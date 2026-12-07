@@ -109,7 +109,7 @@ private let models: [PortModel] = [
     .init(id: "turing-paxos-consensus", file: "PaxosHowToWinATuringAward/TuringConsensus.swift", scenarios: { TuringConsensusChecks.scenarios }),
     .init(id: "turing-paxos-voting", file: "Paxos/TuringVoting.swift", scenarios: { try TuringVotingChecks.scenarios }),
     .init(id: "turing-paxos-tiny", file: "Paxos/TuringPaxos.swift", scenarios: { try TuringPaxosChecks.scenarios }),
-    .init(id: "paxos-mc-consensus", file: "Paxos/PaxosInductiveConsensus.swift", scenarios: { try [PaxosInductiveConsensusChecks.published] }),
+    .init(id: "paxos-mc-consensus", file: "Paxos/PaxosInductiveConsensus.swift", scenarios: { [PaxosInductiveConsensusChecks.published, PaxosInductiveConsensusChecks.newValues] }),
     .init(id: "simple-allocator", file: "allocator/SimpleAllocator.swift", scenarios: { try [SimpleAllocatorChecks.published] }),
     .init(id: "spanning", file: "spanning/Spanning.swift", scenarios: { try [SpanningChecks.broadcast] }),
     .init(id: "ap-spanning", file: "spanning/APSpanning.swift", scenarios: { try [APSpanningChecks.aPspanning] }),
@@ -124,7 +124,7 @@ private let models: [PortModel] = [
     .init(id: "cigarette-smokers", file: "CigaretteSmokers/CigaretteSmokers.swift", scenarios: { try CigaretteSmokersChecks.scenarios }),
     .init(id: "chameneos", file: "Chameneos/Chameneos.swift", scenarios: { [ChameneosChecks.chameneos, ChameneosChecks.oneMeeting] }),
     .init(id: "prisoners", file: "Prisoners/Prisoners.swift", scenarios: { [PrisonersChecks.prisoners, PrisonersChecks.twoPrisoners] }),
-    .init(id: "prisoners-single-switch", file: "Prisoners_Single_Switch/PrisonerSingleSwitch.swift", scenarios: { try PrisonerSingleSwitchChecks.scenarios }),
+    .init(id: "prisoners-single-switch", file: "Prisoners_Single_Switch/PrisonerSingleSwitch.swift", scenarios: { PrisonerSingleSwitchChecks.scenarios }),
     .init(id: "barrier", file: "barriers/Barrier.swift", scenarios: { [BarrierChecks.safety, BarrierChecks.twoProcessSafety, BarrierChecks.twoProcessRelease, BarrierChecks.release] }),
     .init(id: "readers-writers", file: "ReadersWriters/ReadersWriters.swift", scenarios: {
         [ReadersWritersChecks.publishedSafety, ReadersWritersChecks.safety(actorCount: 2, name: "APReadersWritersTwoActors"),

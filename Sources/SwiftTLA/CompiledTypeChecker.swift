@@ -2711,6 +2711,7 @@ package struct CompiledTypeChecker: Sendable {
         case .checkingLevel: return try checkedType(.int, expected: expected)
         case .checkingDiameter: return try checkedType(.int, expected: expected)
         case .integerSet: return try checkedType(.set(.int), expected: expected)
+        case .stringSet: return try checkedType(.set(.string), expected: expected)
         case .value(let value):
             let type = try literal(value, expected: expected)
             return .init(type: type, computationType: type)

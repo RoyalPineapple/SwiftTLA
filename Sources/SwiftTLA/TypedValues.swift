@@ -260,6 +260,11 @@ extension Int {
   public static var all: Expr<Set<Int>> { Expr(.integerSet) }
 }
 
+extension FormalString {
+  /// The mathematical string domain, rendered as TLA+ `STRING`.
+  public static var all: Expr<Set<FormalString>> { Expr(.stringSet) }
+}
+
 extension Bool {
   /// Both values a Boolean state variable can take.
   public static var all: Expr<Set<Bool>> {

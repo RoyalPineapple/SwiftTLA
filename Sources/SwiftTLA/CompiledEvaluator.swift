@@ -38,6 +38,7 @@ package enum EvalError: Error, CustomStringConvertible, Equatable, Sendable {
     case powerSetTooLarge(actualCount: Int, maximumCount: Int)
     case nonEnumerableSequenceDomain
     case nonEnumerableIntegerDomain
+    case nonEnumerableStringDomain
     case collectionCardinalityOverflow(NativeMachineEvaluationError.CollectionOperation, operands: [Int])
     case divisionByZero
     case negativeModuloDivisor(Int)
@@ -72,6 +73,7 @@ package enum EvalError: Error, CustomStringConvertible, Equatable, Sendable {
         case .collectionState: return "Collection evaluation reached an invalid state"
         case .nonEnumerableSequenceDomain: return NativeMachineEvaluationError.nonEnumerableSequenceDomain.description
         case .nonEnumerableIntegerDomain: return NativeMachineEvaluationError.nonEnumerableIntegerDomain.description
+        case .nonEnumerableStringDomain: return NativeMachineEvaluationError.nonEnumerableStringDomain.description
         case .powerSetTooLarge(let actualCount, let maximumCount):
             return "Power-set input has \(actualCount) members; the maximum is \(maximumCount)"
         case .collectionCardinalityOverflow(let operation, let operands):
@@ -102,6 +104,7 @@ extension EvalError {
             .powerSetTooLarge(actualCount: count, maximumCount: maximum)
         case .nonEnumerableSequenceDomain: .nonEnumerableSequenceDomain
         case .nonEnumerableIntegerDomain: .nonEnumerableIntegerDomain
+        case .nonEnumerableStringDomain: .nonEnumerableStringDomain
         case .collectionCardinalityOverflow(let operation, let operands):
             .collectionCardinalityOverflow(operation, operands: operands)
         case .divisionByZero: .divisionByZero
@@ -131,6 +134,7 @@ extension NativeMachineEvaluationError {
             .powerSetTooLarge(actualCount: count, maximumCount: maximum)
         case .nonEnumerableSequenceDomain: .nonEnumerableSequenceDomain
         case .nonEnumerableIntegerDomain: .nonEnumerableIntegerDomain
+        case .nonEnumerableStringDomain: .nonEnumerableStringDomain
         case .integerOverflow(let operation, let operands): .integerOverflow(operation, operands: operands)
         case .divisionByZero: .divisionByZero
         case .negativeModuloDivisor(let divisor): .negativeModuloDivisor(divisor)
@@ -308,17 +312,18 @@ private struct FoldEvaluation {
 private enum EvaluatorMembershipTest {
     case members(Set<CompiledValue>)
     case range(Int, Int)
-    case integers
+    case shape(FormalValueShape)
     case combine(CompiledOperation)
 }
 
 private extension CompiledExpression {
-    /// Membership in Seq and SUBSET over Int needs only the candidate's shape.
-    var mathematicalIntegerMemberShape: FormalValueShape? {
+    /// Membership in these domains needs only the candidate’s shape.
+    var symbolicMemberShape: FormalValueShape? {
         switch operation {
         case .integerSet: return .integer
-        case .powerSet: return children[0].mathematicalIntegerMemberShape.map(FormalValueShape.set)
-        case .sequenceSet: return children[0].mathematicalIntegerMemberShape.map(FormalValueShape.sequence)
+        case .stringSet: return .string
+        case .powerSet: return children[0].symbolicMemberShape.map(FormalValueShape.set)
+        case .sequenceSet: return children[0].symbolicMemberShape.map(FormalValueShape.sequence)
         default: return nil
         }
     }
@@ -331,7 +336,7 @@ private enum EvaluatorTask {
     case functionSpaceMember(domain: Set<CompiledValue>, range: Set<CompiledValue>)
     case randomFunctionSubset
     case sequenceMember
-    case integerDomainMember(FormalValueShape)
+    case domainMember(FormalValueShape)
     case membershipDomain(CompiledExpression, EvaluatorScope)
     case membershipRange
     case membershipSet
@@ -423,11 +428,11 @@ struct CompiledEvaluator: Sendable {
         var recursiveDepth = 0
 
         // shortcut: other symbolic domain constructors need rules before universal query claims.
-        func hasRangeDomain(_ root: CompiledExpression) -> Bool {
+        func hasSymbolicDomain(_ root: CompiledExpression) -> Bool {
             var pending = [root]
             while let node = pending.popLast() {
                 switch node.operation {
-                case .integerRange: return true
+                case .integerRange, .stringSet: return true
                 case .union, .intersection, .setDifference: pending += node.children
                 case .ifThenElse: pending += node.children.dropFirst()
                 default: break
@@ -455,7 +460,9 @@ struct CompiledEvaluator: Sendable {
                     tasks.append(.membershipBranch(domain.children[1], domain.children[2], scope))
                     tasks.append(.expression(domain.children[0], scope))
                 case .integerSet:
-                    membershipTests.append(.integers)
+                    membershipTests.append(.shape(.integer))
+                case .stringSet:
+                    membershipTests.append(.shape(.string))
                 default:
                     // shortcut: callable and bound domains still materialize; extend their rules before universal query claims.
                     tasks.append(.membershipSet)
@@ -486,8 +493,7 @@ struct CompiledEvaluator: Sendable {
                         if case .integer(let member) = candidate {
                             matches.append(lower <= member && member <= upper)
                         } else { matches.append(false) }
-                    case .integers:
-                        if case .integer = candidate { matches.append(true) } else { matches.append(false) }
+                    case .shape(let shape): matches.append(shape.accepts(candidate))
                     case .combine(let operation):
                         guard let right = matches.popLast(), let left = matches.popLast() else {
                             throw EvalError.collectionState
@@ -554,7 +560,7 @@ struct CompiledEvaluator: Sendable {
                 }
                 values.append(.set(Set(functions.map(CompiledValue.function))))
 
-            case .integerDomainMember(let shape):
+            case .domainMember(let shape):
                 let candidate = try popValue(from: &values)
                 values.append(.boolean(shape.accepts(candidate)))
 
@@ -773,18 +779,18 @@ struct CompiledEvaluator: Sendable {
                         continue
                     }
                 }
-                if case .in = expression.operation, hasRangeDomain(expression.children[1]) {
+                if case .in = expression.operation, hasSymbolicDomain(expression.children[1]) {
                     tasks.append(.membershipCandidate(expression.children[0], scope, start: membershipTests.count))
                     tasks.append(.membershipDomain(expression.children[1], scope))
                     continue
                 }
-                if case .in = expression.operation, let shape = expression.children[1].mathematicalIntegerMemberShape {
-                    tasks.append(.integerDomainMember(shape))
+                if case .in = expression.operation, let shape = expression.children[1].symbolicMemberShape {
+                    tasks.append(.domainMember(shape))
                     tasks.append(.expression(expression.children[0], scope))
                     continue
                 }
-                if case .subset = expression.operation, case .integerSet = expression.children[1].operation {
-                    tasks.append(.integerDomainMember(.set(.integer)))
+                if case .subset = expression.operation, let shape = expression.children[1].symbolicMemberShape {
+                    tasks.append(.domainMember(.set(shape)))
                     tasks.append(.expression(expression.children[0], scope))
                     continue
                 }
@@ -993,7 +999,7 @@ struct CompiledEvaluator: Sendable {
                     let body = expression.children[0]
 
                     tasks.append(.expression(body, scope))
-                case .integerSet, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .assertView, .negate, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .not, .printT, .printReturning, .setLiteral, .in, .subset, .union, .intersection, .setDifference, .cardinality, .powerSet, .sequenceSet, .unionAll, .integerRange, .tupleLiteral, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleAppend, .tupleHead, .tupleTail, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .recordLiteral, .recordAccess, .domain, .sequenceFromSet, .sequenceFromFunction, .setSum, .functionSet, .randomSubset, .randomElement:
+                case .integerSet, .stringSet, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .assertView, .negate, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .not, .printT, .printReturning, .setLiteral, .in, .subset, .union, .intersection, .setDifference, .cardinality, .powerSet, .sequenceSet, .unionAll, .integerRange, .tupleLiteral, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleAppend, .tupleHead, .tupleTail, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .recordLiteral, .recordAccess, .domain, .sequenceFromSet, .sequenceFromFunction, .setSum, .functionSet, .randomSubset, .randomElement:
                     schedule(expression.operation, expression.children)
 
                 }
@@ -1122,6 +1128,7 @@ extension CompiledOperation {
             }
             values.append(.integer(set.count))
         case .integerSet: throw EvalError.nonEnumerableIntegerDomain
+        case .stringSet: throw EvalError.nonEnumerableStringDomain
         case .sequenceSet:
             let value = try popValue(from: &values)
             guard case .set(let members) = value else {

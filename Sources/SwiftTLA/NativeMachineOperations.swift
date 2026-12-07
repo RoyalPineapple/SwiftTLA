@@ -22,6 +22,7 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
     case powerSetTooLarge(actualCount: Int, maximumCount: Int)
     case nonEnumerableSequenceDomain
     case nonEnumerableIntegerDomain
+    case nonEnumerableStringDomain
     case integerOverflow(IntegerOperation, operands: [Int])
     case divisionByZero
     case negativeModuloDivisor(Int)
@@ -38,7 +39,7 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
     @_documentation(visibility: internal)
     public var isModelEvaluationFailure: Bool {
         switch self {
-        case .nonEnumerableIntegerDomain, .nonEnumerableSequenceDomain,
+        case .nonEnumerableIntegerDomain, .nonEnumerableStringDomain, .nonEnumerableSequenceDomain,
              .collectionCardinalityOverflow, .powerSetTooLarge,
              .recursionDepthExceeded, .checkingContextRequired:
             false
@@ -67,6 +68,8 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
             return "Seq over a nonempty set cannot be exhaustively enumerated"
         case .nonEnumerableIntegerDomain:
             return "The mathematical integer domain cannot be exhaustively enumerated"
+        case .nonEnumerableStringDomain:
+            return "The mathematical string domain cannot be exhaustively enumerated"
         case .divisionByZero: return "Division by zero"
         case .negativeModuloDivisor(let divisor): return "Modulo requires a positive divisor; received \(divisor)"
         case .indexOutOfBounds(let index, let count): return "Index \(index) out of bounds (1..\(count))"
@@ -354,6 +357,10 @@ public enum _NativeMachineOperations: Sendable {
             throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Target.self))
         }
         return target
+    }
+
+    public static func stringSet() throws -> Set<FormalString> {
+        throw NativeMachineEvaluationError.nonEnumerableStringDomain
     }
 
     public static func integerSet() throws -> Set<Int> {

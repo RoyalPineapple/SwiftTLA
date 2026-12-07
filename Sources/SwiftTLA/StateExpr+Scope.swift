@@ -16,7 +16,7 @@ extension StateExpr {
         }
         while let (expression, bound) = pending.popLast() {
             switch expression {
-            case .sourceIssue, .value, .integerSet, .parameter, .checkingRegister, .checkingLevel, .checkingDiameter, .currentProcess, .programCounter, .procedureStack, .controlLocation:
+            case .sourceIssue, .value, .integerSet, .stringSet, .parameter, .checkingRegister, .checkingLevel, .checkingDiameter, .currentProcess, .programCounter, .procedureStack, .controlLocation:
                 break
             case .enabledAction(_, let argument):
                 if let argument { pending.append((argument, bound)) }

@@ -1384,6 +1384,8 @@ struct CompiledLowerer {
             case .expression(let expression, let path, let scope):
                 switch expression {
                 case .sourceIssue(let issue): throw issue.compilationDiagnostic(stage: .lowering, path: path)
+                case .stringSet:
+                    lowered.append(.init(expression: .init(operation: .stringSet, children: []), operatorReferences: []))
                 case .integerSet:
                     requiredStandardModules.insert(.integers)
                     lowered.append(.init(expression: .init(operation: .integerSet, children: []), operatorReferences: []))

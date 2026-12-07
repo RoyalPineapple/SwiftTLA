@@ -266,6 +266,7 @@ public indirect enum StateExpr: Hashable, Sendable {
     case sourceIssue(SourceModelIssue)
     case value(TLAValue)
     case integerSet
+    case stringSet
     case variable(String)
     case parameter(ParameterReference)
     case checkingRegister(CheckingRegisterReference)

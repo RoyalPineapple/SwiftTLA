@@ -445,6 +445,7 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
             case .sourceIssue(let issue): parts.append("sourceIssue(\(issue))")
             case .value(let value): parts.append("value(\(typeValueKey(value)))")
             case .integerSet: parts.append("integerSet")
+            case .stringSet: parts.append("stringSet")
             case .variable(let name): parts.append("var(\(environment[name] ?? name))")
             case .parameter(let reference): parts.append("parameter(\(reference.name))")
             case .checkingRegister(let reference): parts.append("checkingRegister(\(reference.name))")

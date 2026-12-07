@@ -8,7 +8,7 @@ import SwiftTLA
 struct PrisonerSingleSwitchCorpusStateGraphTests {
     @Test("solo configurations retain the empty signalling function and every selected check", arguments: [false, true])
     func solo(lightUnknown: Bool) throws {
-        let scenarios = try PrisonerSingleSwitchChecks.scenarios
+        let scenarios = PrisonerSingleSwitchChecks.scenarios
         let scenario = scenarios[lightUnknown ? 3 : 2]
         let initial = try scenario.initialMachines()
         let signalled = try #require(TLAStateProjection.Token(validating: "signalled"))
@@ -22,7 +22,7 @@ struct PrisonerSingleSwitchCorpusStateGraphTests {
 
     @Test("three-prisoner configurations preserve complete graphs and every selected check", arguments: [false, true])
     func threePrisoners(lightUnknown: Bool) throws {
-        let scenario = try PrisonerSingleSwitchChecks.scenarios[lightUnknown ? 1 : 0]
+        let scenario = PrisonerSingleSwitchChecks.scenarios[lightUnknown ? 1 : 0]
         try check(scenario, initialCount: lightUnknown ? 2 : 1,
             states: lightUnknown ? 62 : 16, edges: lightUnknown ? 186 : 48)
     }

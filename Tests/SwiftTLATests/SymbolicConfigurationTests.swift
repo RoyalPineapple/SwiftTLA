@@ -1,7 +1,15 @@
 import Testing
-import SwiftTLA
+@testable import SwiftTLA
 
 struct SymbolicConfigurationTests {
+    @Test func stringDomainChecksMembershipWithoutEnumeratingStrings() throws {
+        #expect(try evaluateClosed(.in(.value(.string("new")), FormalString.all.stateExpr)) == .bool(true))
+        #expect(throws: EvalError.nonEnumerableStringDomain) { try evaluateClosed(FormalString.all.stateExpr) }
+        #expect(throws: NativeMachineEvaluationError.nonEnumerableStringDomain) {
+            _ = try _NativeMachineOperations.stringSet()
+        }
+    }
+
     @Test("Configuration validates symbolic membership without enumerating legal domains")
     func validatesMembership() throws {
         let input = Array(repeating: 2, count: 10_000)

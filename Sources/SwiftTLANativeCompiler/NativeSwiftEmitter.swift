@@ -972,7 +972,7 @@ struct NativeSwiftEmitter {
             case .stateVariable, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                  .enabledAction, .nextState, .stutteringStep, .printT, .printReturning, .call,
                  .checkedCall, .operatorReference, .operatorApplication, .letIn,
-                 .integerSet:
+                 .integerSet, .stringSet:
                 return false
             default: break
             }
@@ -986,7 +986,7 @@ struct NativeSwiftEmitter {
         activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String {
         switch id.operation {
-        case .checkingRegister, .setCheckingRegister, .integerSet, .checkingLevel,
+        case .checkingRegister, .setCheckingRegister, .integerSet, .stringSet, .checkingLevel,
              .checkingDiameter, .stutteringStep, .printT, .printReturning, .nextState:
             return try contextExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate:
@@ -1058,6 +1058,7 @@ struct NativeSwiftEmitter {
             }
             return "(try { () throws -> \(try swiftType(id.resultType)) in\nguard \(context) != nil else { throw NativeMachineEvaluationError.checkingContextRequired }\n\(body)\n}())"
         case .integerSet: return "(try SwiftTLA._NativeMachineOperations.integerSet())"
+        case .stringSet: return "(try SwiftTLA._NativeMachineOperations.stringSet())"
         case .checkingLevel:
             if let checkingLevelName { return checkingLevelName }
             guard let context = checkingContextName else {
@@ -1650,7 +1651,7 @@ struct NativeSwiftEmitter {
         var functions: Set<ResolvedFunctionID> = []
         while let node = pending.popLast() {
             switch node.operation {
-            case .functionSet, .integerRange, .sequenceSet, .integerSet, .powerSet: return true
+            case .functionSet, .integerRange, .sequenceSet, .integerSet, .stringSet, .powerSet: return true
             case .call(let id) where functions.insert(id).inserted:
                 pending.append(program[id].body)
             case .ifThenElse: pending += node.children.dropFirst()
@@ -1685,7 +1686,7 @@ struct NativeSwiftEmitter {
         }
         let body: String
         switch node.operation {
-        case .integerSet:
+        case .integerSet, .stringSet:
             body = "return { _ in true }"
         case .sequenceSet, .powerSet:
             let members = try predicate(node.children[0])

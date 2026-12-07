@@ -28,6 +28,13 @@ package struct AuthoredStateField {
            let element = arguments.first?.argument.as(IdentifierTypeSyntax.self), element.genericArgumentClause == nil {
             return "Subsets(of: \(element.trimmedDescription).all.assuming(\(type.trimmedDescription).self))"
         }
+        if let identifier = type.as(IdentifierTypeSyntax.self) {
+            if identifier.name.text == "FormalString", identifier.genericArgumentClause == nil { return "FormalString.all" }
+            if identifier.name.text == "Set", let arguments = identifier.genericArgumentClause?.arguments,
+               arguments.count == 1, arguments.first?.argument.trimmedDescription == "FormalString" {
+                return "Subsets(of: FormalString.all)"
+            }
+        }
         if let resolved = try? SourceTypeResolver().resolve(type) {
             return domainSource(for: resolved)
         }

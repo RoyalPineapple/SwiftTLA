@@ -3498,7 +3498,7 @@ private extension CompiledModuleMetadata {
             switch expression.operation {
             case .value, .stateVariable, .controlLocation:
                 return true
-            case .integerSet:
+            case .integerSet, .stringSet:
                 return expression.children.isEmpty
             case .convert, .setLiteral, .integerRange, .equal, .ifThenElse:
                 return expression.children.allSatisfy(isTotalInitialExpression)

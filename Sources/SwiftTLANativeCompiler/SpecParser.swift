@@ -727,6 +727,7 @@ package final class ParserSession {
               scope.value(for: base) == nil else { return nil }
         switch base.baseName.sourceIdentifierName {
         case "Int": return (Int.all.stateExpr, .set(.int))
+        case "FormalString": return (FormalString.all.stateExpr, .set(.string))
         case "Bool": return (Bool.all.stateExpr, .set(.bool))
         default: return nil
         }

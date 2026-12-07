@@ -1591,7 +1591,7 @@ func verifyConditionalHistoryHelpers(operations: String, checking: String, requi
         @_documentation(visibility: internal)
         public var isModelEvaluationFailure: Bool {
             switch self {
-            case .nonEnumerableIntegerDomain, .nonEnumerableSequenceDomain,
+            case .nonEnumerableIntegerDomain, .nonEnumerableStringDomain, .nonEnumerableSequenceDomain,
                  .collectionCardinalityOverflow, .powerSetTooLarge,
                  .recursionDepthExceeded, .checkingContextRequired:
                 false

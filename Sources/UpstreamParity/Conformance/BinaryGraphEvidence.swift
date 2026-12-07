@@ -34,6 +34,7 @@ struct BinaryEvaluationFailure: Encodable {
         case .recordFieldUnavailable(let field): self.init(17, detail: field.formalString)
         case .invalidRandomSubsetCount(let count): self.init(18, integers: [count])
         case .emptyRandomElementDomain: self.init(19)
+        case .nonEnumerableStringDomain: self.init(20)
         }
     }
 
@@ -52,7 +53,7 @@ struct BinaryEvaluationFailure: Encodable {
         let valid: Bool
         switch code {
         case 1, 11, 16, 18: valid = detail.isEmpty && count == 1
-        case 2, 3, 4, 7, 8, 10, 14, 15, 19: valid = detail.isEmpty && count == 0
+        case 2, 3, 4, 7, 8, 10, 14, 15, 19, 20: valid = detail.isEmpty && count == 0
         case 5: valid = NativeMachineEvaluationError.CollectionOperation(rawValue: detail) != nil && count == 2
         case 6, 12: valid = detail.isEmpty && count == 2
         case 9:
