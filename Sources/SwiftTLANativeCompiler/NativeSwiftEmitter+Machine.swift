@@ -2689,7 +2689,11 @@ func verifyGeneratedActionRoutingOutput(
     }
     for route in boundRoutes {
         let name = route.name.filter { $0 != "`" }
-        let pattern = ".\(route.name)(" + route.bindings.map { ($0.label == "_" ? "" : $0.label + ": ") + "let " + $0.name }.joined(separator: ", ") + ")"
+        let bindings = route.bindings.map { binding -> String in
+            let name = "let \(binding.name)"
+            return binding.label == "_" ? name : "\(binding.label): \(name)"
+        }
+        let pattern = ".\(route.name)(\(bindings.joined(separator: ", ")))"
         let guards = route.bindings.map { binding in
             "guard \(scalarDomain(binding)).contains(\(binding.name)) else { return [] }"
         }.joined(separator: "\n")
