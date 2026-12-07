@@ -58,6 +58,7 @@ package enum SingleLaneBridgeModel {
             let waitingCars = config.rightLane.filter { _ in lastPosition - bridgeEnd == 1 }
                 .union(config.leftLane.filter { _ in bridgeStart - firstPosition == 1 })
             FormalDefinition("FirstWaitingCar", taking: FormalSet<Car>.self) { remaining -> Expr<Car> in
+                // Upstream CHOOSE admits any waiting car when several arrive together.
                 Select(from: remaining) { _ in true }
             }
             let initialQueue = LetRec("SeqFromSet", taking: FormalSet<Car>.self,
