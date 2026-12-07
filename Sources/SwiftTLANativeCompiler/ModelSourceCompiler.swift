@@ -76,13 +76,21 @@ package enum TLASpecVerifier {
         let parser = ParserSession(sourceTypes: sourceMetadata, importedModules: modules)
         parser.sourceModelTypeName = typeName
         if let header = source.header {
-            guard let state = sourceMetadata.structs[header.state] else {
-                throw SourceParseDiagnostic(message: "#spec state must name a nested Swift struct.", source: source.closure)
-            }
             if let action = header.actions, !memberList.contains(where: { $0.decl.as(EnumDeclSyntax.self)?.name.text == action }) {
                 throw SourceParseDiagnostic(message: "#spec actions must name a nested Swift enum.", source: source.closure)
             }
-            try parser.bindAuthoredState(header, state: state, closure: source.closure)
+            if let stateName = header.state {
+                guard let state = sourceMetadata.structs[stateName] else {
+                    throw SourceParseDiagnostic(message: "#spec state must name a nested Swift struct.", source: source.closure)
+                }
+                try parser.bindAuthoredState(header, state: state, closure: source.closure)
+            } else {
+                let names = ModelSpecificationSyntax.parameterNames(in: source.closure)
+                guard names.count == 1 else {
+                    throw SourceParseDiagnostic(message: "Name the configuration argument.", source: source.closure)
+                }
+                parser.configurationReceiver = names[0]
+            }
             if let name = header.configuration {
                 guard let configuration = sourceMetadata.structs[name] else {
                     throw SourceParseDiagnostic(message: "Declare the registered Configuration as a nested struct.", source: source.closure)
@@ -111,13 +119,17 @@ package enum TLASpecVerifier {
         do {
             let (compilation, evidence) = try compile(parsed)
             try OrderedIntSourceSyntaxCheck.verify(source.closure, parsed: parsed, enums: enumInfos,
-                sourceTypes: sourceMetadata, authoredState: source.header.flatMap { sourceMetadata.structs[$0.state] })
+                sourceTypes: sourceMetadata, authoredState: source.header?.state.flatMap { sourceMetadata.structs[$0] })
             if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
                 throw ModelMacroError.emptyState
             }
             let directCopySource = parsed.sourceAlgorithms.count == 1
                 ? parsed.sourceAlgorithms.first?.model.directScalarCopyInput : nil
             let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
+            if let header = source.header, header.state == nil,
+               !program.layout.variables.isEmpty || !program.behavior.actions.isEmpty {
+                throw SourceParseDiagnostic(message: "Register State for a specification with machine behavior.", source: source.closure)
+            }
             let stackSeedSource = OrderedIntStackSeedSource.check(source.closure, program: program)
             var actionNames = parser.authoredActionNames
             if let action = source.header?.actions,

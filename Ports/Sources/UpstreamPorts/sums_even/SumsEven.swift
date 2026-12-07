@@ -8,11 +8,14 @@ import SwiftTLAMacros
 /// The published MC_sums_even configuration checks a theorem as an assumption.
 @TLAModel
 package enum SumsEvenModel {
+    package struct Configuration {
+        @TLAName("MaxNat") package let maximum: Int
+    }
+
     package static var spec: TLASpec {
-        #spec("MC_sums_even") { scope in
+        #spec(configuration: Configuration.self, named: "MC_sums_even") { config in
             Extends(.naturals)
-            let MaxNat = scope.parameter(as: Int.self, in: 0...1_000_000)
-            Assume(MaxNat >= 0 && IntRange(0, through: MaxNat).allSatisfy { x in
+            Assume(config.maximum >= 0 && IntRange(0, through: config.maximum).allSatisfy { x in
                 (x.expr + x.expr) % 2 == 0
             })
         }
@@ -22,5 +25,5 @@ package enum SumsEvenModel {
 package enum SumsEvenChecks {
     package typealias Run = SumsEvenModel.ValidationScenario
 
-    package static var published: Run { get throws { try .init(name: "MC_sums_even", configuration: .init(MaxNat: 1_000_000)) } }
+    package static let published: Run = .init(name: "MC_sums_even", configuration: .init(maximum: 1_000_000))
 }

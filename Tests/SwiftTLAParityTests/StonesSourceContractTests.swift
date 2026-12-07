@@ -9,9 +9,9 @@ import SwiftTLA
 struct StonesSourceContractTests {
     @Test("the published configuration prints the complete ordered solution")
     func publishedSolution() throws {
-        let scenario = try StonesChecks.published
-        #expect(scenario.configuration.W == 40)
-        #expect(scenario.configuration.N == 4)
+        let scenario = StonesChecks.published
+        #expect(scenario.configuration.totalWeight == 40)
+        #expect(scenario.configuration.stoneCount == 4)
         let result = try scenario.evaluateAssumptions()
         #expect(result.satisfied)
         #expect(result.evaluatedValues == [

@@ -99,6 +99,10 @@ public struct SpecExpressionMacro: ExpressionMacro {
             })
         }
         if let header {
+            guard let state = header.state else {
+                guard let config = header.configuration, params.count == 1 else { throw ModelMacroError.nonLiteralSpecification }
+                return ".init(\(name), scoped: { let \(raw: params[0]) = \(raw: config)._parameters.register(in: $0); \(rewritten.statements) })"
+            }
             if try header.scopedFields(in: closure) != nil {
                 guard header.effects == nil else { throw ModelMacroError.nonLiteralSpecification }
                 if let config = header.configuration {
@@ -112,7 +116,7 @@ public struct SpecExpressionMacro: ExpressionMacro {
                 throw ModelMacroError.nonLiteralSpecification
             }
             let domains = header.domains?.trimmedDescription ?? "()"
-            let binding: CodeBlockItemSyntax = "let \(raw: receiver) = \(raw: header.state)._fields(in: $0, initially: \(raw: domains))\n"
+            let binding: CodeBlockItemSyntax = "let \(raw: receiver) = \(raw: state)._fields(in: $0, initially: \(raw: domains))\n"
             rewritten.statements.insert(binding, at: rewritten.statements.startIndex)
             if hasSeparateScope {
                 let config = header.configuration.map { $0 + "._parameters.register(in: $0)" } ?? "$0"

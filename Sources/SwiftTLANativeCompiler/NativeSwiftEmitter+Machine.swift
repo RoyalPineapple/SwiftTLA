@@ -148,8 +148,8 @@ extension NativeSwiftEmitter {
             (name: $0.swiftIdentifier, type: try swiftType(program.variableTypes[$0.id]!),
              ordinal: $0.id.ordinal, formalName: program.layout.variables[$0.id.ordinal].formalName)
         })
-        if let header = model.authoredHeader {
-            if header.state != "State" { declarations += try nativeDeclarations("public typealias State = \(header.state)") }
+        if let state = model.authoredHeader?.state {
+            if state != "State" { declarations += try nativeDeclarations("public typealias State = \(state)") }
             declarations += stateDeclarations.dropFirst()
         } else {
             declarations += stateDeclarations

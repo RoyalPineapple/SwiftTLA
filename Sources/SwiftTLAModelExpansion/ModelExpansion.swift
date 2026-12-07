@@ -121,7 +121,7 @@ extension ModelExpansion {
             if let host = declaration.asProtocol(NamedDeclSyntax.self),
                let header = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text)?.header,
                record.name.text == header.configuration {
-                let owner = host.name.text + (declaration.is(EnumDeclSyntax.self) ? ".Machine" : "")
+                let owner = host.name.text + (header.state != nil && declaration.is(EnumDeclSyntax.self) ? ".Machine" : "")
                 return [AttributeSyntax(stringLiteral: "@_TLAConfiguration(" + owner + ".self)")]
             }
             if let host = declaration.asProtocol(NamedDeclSyntax.self),

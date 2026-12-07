@@ -8,9 +8,9 @@ import Testing
 struct SumsEvenSourceContractTests {
     @Test("the published million-value assumption has no state-machine graph")
     func checksFullPublishedDomain() throws {
-        let scenario = try SumsEvenChecks.published
+        let scenario = SumsEvenChecks.published
         #expect(scenario.name == "MC_sums_even")
-        #expect(scenario.configuration.MaxNat == 1_000_000)
+        #expect(scenario.configuration.maximum == 1_000_000)
         let evaluation = try scenario.evaluateAssumptions()
         #expect(evaluation.satisfied)
         #expect(evaluation.evaluatedValues.isEmpty)

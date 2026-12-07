@@ -6,19 +6,22 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum CarTalkPuzzleModel {
+    package struct Configuration {
+        @TLAName("N") package let totalWeight: Int
+        @TLAName("P") package let pieceCount: Int
+        package let findSolutions: Bool
+    }
+
     package static var spec: TLASpec {
-        #spec("CarTalkPuzzle") { scope in
+        #spec(configuration: Configuration.self, named: "CarTalkPuzzle") { config in
             Extends(.integers, .sequences, .finiteSets, .tlc)
             Import(FunctionsModule.module)
-            let N = scope.parameter(as: Int.self, in: Int.all)
-            let P = scope.parameter(as: Int.self, in: Int.all)
-            let findSolutions = scope.parameter(as: Bool.self)
-            let indices = IntRange(1, through: P)
-            let weights = IntRange(1, through: N)
+            let indices = IntRange(1, through: config.pieceCount)
+            let weights = IntRange(1, through: config.totalWeight)
             let marker = "$!@$!@$!@$!@$!"
             let breaks = Functions(from: indices, to: weights).filter { pieces in
-                Sum(pieces, over: indices) == N && indices.allSatisfy { i in
-                    IntRange(i.expr + 1, through: P).allSatisfy { j in pieces[i.expr] <= pieces[j.expr] }
+                Sum(pieces, over: indices) == config.totalWeight && indices.allSatisfy { i in
+                    IntRange(i.expr + 1, through: config.pieceCount).allSatisfy { j in pieces[i.expr] <= pieces[j.expr] }
                 }
             }
             let pans = Subsets(of: indices)
@@ -31,9 +34,9 @@ package enum CarTalkPuzzleModel {
                         }
                     }
                 }
-            }.mapping { pieces in SequenceMapping(length: P) { i in pieces[i.expr] } }
+            }.mapping { pieces in SequenceMapping(length: config.pieceCount) { i in pieces[i.expr] } }
             let threeToTheFourth = 3 * 3 * 3 * 3
-            Assume(If(findSolutions, then: PrintT(Pair.literal(marker, solutions)),
+            Assume(If(config.findSolutions, then: PrintT(Pair.literal(marker, solutions)),
                 else: PrintT(Pair.literal(marker, Pair<Int, Int>.literal(threeToTheFourth * 3 - 1, 40 + threeToTheFourth)))))
         }
     }
@@ -42,9 +45,9 @@ package enum CarTalkPuzzleModel {
 package enum CarTalkPuzzleChecks {
     package typealias Run = CarTalkPuzzleModel.ValidationScenario
 
-    package static var arithmetic: Run { get throws { try .init(name: "Arithmetic", configuration: .init(N: 40, P: 4, findSolutions: false)) } }
+    package static let arithmetic: Run = .init(name: "Arithmetic", configuration: .init(totalWeight: 40, pieceCount: 4, findSolutions: false))
 
-    package static var allSolutions: Run { get throws { try .init(name: "AllSolutions", configuration: .init(N: 15, P: 4, findSolutions: true)) } }
+    package static let allSolutions: Run = .init(name: "AllSolutions", configuration: .init(totalWeight: 15, pieceCount: 4, findSolutions: true))
 
-    package static var fivePieceSolutions: Run { get throws { try .init(name: "FivePieceSolutions", configuration: .init(N: 121, P: 5, findSolutions: true)) } }
+    package static let fivePieceSolutions: Run = .init(name: "FivePieceSolutions", configuration: .init(totalWeight: 121, pieceCount: 5, findSolutions: true))
 }

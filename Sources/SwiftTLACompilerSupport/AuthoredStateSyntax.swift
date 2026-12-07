@@ -76,7 +76,7 @@ package struct AuthoredStateField {
 }
 
 package struct SpecTypeHeader {
-    package let state: String
+    package let state: String?
     package let actions: String?
     package let configuration: String?
     package let effects: String?
@@ -112,7 +112,17 @@ package struct SpecTypeHeader {
             else { return nil }
             return member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
         }
-        guard let first = arguments.first, first.label == nil, let state = metatype(first.expression) else { return nil }
+        guard let first = arguments.first else { return nil }
+        if first.label?.text == "configuration" {
+            guard metatype(first.expression) == "Configuration",
+                  arguments.count == 1 || (arguments.count == 2 && arguments.last?.label?.text == "named" &&
+                      arguments.last?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue != nil) else {
+                throw SourceParseDiagnostic(message: "Register Configuration.self and an optional literal name for an assumption.", source: first)
+            }
+            return Self(state: nil, actions: nil, configuration: "Configuration", effects: nil,
+                        name: arguments.last?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, domains: nil)
+        }
+        guard first.label == nil, let state = metatype(first.expression) else { return nil }
         var values: [String: ExprSyntax] = [:]
         for arg in arguments.dropFirst() {
             guard let label = arg.label?.text, ["actions", "configuration", "effects", "named", "initially"].contains(label),

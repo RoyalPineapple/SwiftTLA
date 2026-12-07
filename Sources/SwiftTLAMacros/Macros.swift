@@ -102,6 +102,11 @@ public macro spec<S: _AuthoredModelState, E>(_ state: S.Type, effects: E.Type, n
 @attached(extension, conformances: _AuthoredConfiguration)
 public macro _TLAConfiguration(_ owner: Any.Type) = #externalMacro(module: "SwiftTLAPlugin", type: "AuthoredConfigurationMacro")
 
+/// A configured assumption with no machine state or actions.
+@freestanding(expression)
+public macro spec<C: _AuthoredConfiguration>(configuration: C.Type, named name: StaticString? = nil, @SpecBuilder _ body: (C.Fields) -> [SpecComponent]) -> TLASpec =
+    #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro")
+
 @freestanding(expression)
 public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, C: _AuthoredConfiguration>(_ state: S.Type, actions: A.Type, configuration: C.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, C.Fields) -> [SpecComponent]) -> TLASpec =
     #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void

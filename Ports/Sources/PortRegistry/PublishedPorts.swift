@@ -149,9 +149,9 @@ private let models: [PortModel] = [
 private let assumptions: [PortAssumptions] = [
     .init(id: "block-dag-test", file: "dag-consensus/BlockDAGAssumptions.swift", declaration: "BlockDAGAssumptions", scenarios: { [BlockDAGAssumptionsChecks.published] }),
     .init(id: "reachability-assumptions", file: "MisraReachability/ReachabilityAssumptions.swift", declaration: "ReachabilityAssumptions", scenarios: { try [ReachabilityAssumptionsChecks.allGraphs, ReachabilityAssumptionsChecks.randomGraphs] }),
-    .init(id: "car-talk-puzzle", file: "CarTalkPuzzle/CarTalkPuzzle.swift", declaration: "CarTalkPuzzleModel", scenarios: { try [CarTalkPuzzleChecks.arithmetic, CarTalkPuzzleChecks.allSolutions, CarTalkPuzzleChecks.fivePieceSolutions] }),
+    .init(id: "car-talk-puzzle", file: "CarTalkPuzzle/CarTalkPuzzle.swift", declaration: "CarTalkPuzzleModel", scenarios: { [CarTalkPuzzleChecks.arithmetic, CarTalkPuzzleChecks.allSolutions, CarTalkPuzzleChecks.fivePieceSolutions] }),
     .init(id: "print-values", file: "SpecifyingSystems/AsynchronousInterface/PrintValues.swift", declaration: "PrintValuesModel", scenarios: { [PrintValuesChecks.published] }),
     .init(id: "simple-math", file: "SpecifyingSystems/SimpleMath/SimpleMath.swift", declaration: "SimpleMathModel", scenarios: { try [SimpleMathChecks.published] }),
-    .init(id: "sums-even", file: "sums_even/SumsEven.swift", declaration: "SumsEvenModel", scenarios: { try [SumsEvenChecks.published] }),
-    .init(id: "stones", file: "Stones/Stones.swift", declaration: "StonesModel", scenarios: { try [StonesChecks.published] })
+    .init(id: "sums-even", file: "sums_even/SumsEven.swift", declaration: "SumsEvenModel", scenarios: { [SumsEvenChecks.published] }),
+    .init(id: "stones", file: "Stones/Stones.swift", declaration: "StonesModel", scenarios: { [StonesChecks.published] })
 ]

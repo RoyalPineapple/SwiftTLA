@@ -69,7 +69,7 @@ package enum SwiftNativeCompiler {
         let owner = compilation.typeName
         var aliases: [DeclSyntax] = []
         if let header = compilation.authoredHeader {
-            for name in [Optional(header.state), header.actions, header.configuration].compactMap({ $0 }) {
+            for name in [header.state, header.actions, header.configuration].compactMap({ $0 }) {
                 aliases.append("public typealias \(raw: name) = \(raw: owner).\(raw: name)")
             }
         }
