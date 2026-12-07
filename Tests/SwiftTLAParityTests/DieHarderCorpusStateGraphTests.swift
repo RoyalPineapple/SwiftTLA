@@ -7,6 +7,19 @@ import Testing
 
 @Suite(PublishedPortsScope())
 struct DieHarderCorpusStateGraphTests {
+    @Test("Capacity keys must match the configured jugs exactly")
+    func capacitiesCoverEveryJug() throws {
+        for capacities: [FormalString: Int] in [[:], ["flask": 7, "other": 1]] {
+            #expect(throws: GeneratedMachineStateDiagnostic.self) {
+                try DieHarderModel.Configuration(jugs: ["flask"], capacities: capacities, goal: 7)
+            }
+        }
+        let configuration = try DieHarderModel.Configuration(jugs: ["flask"], capacities: ["flask": 7], goal: 7)
+        var machine = try DieHarderModel.Machine.makeMachine(configuration: configuration)
+        try machine.send(.fillJug(j: "flask"))
+        #expect(machine.state.contents == ["flask": 7])
+    }
+
     @Test("DieHarder reference declarations pin both original configurations and their shared module")
     func pinsIndependentReferences() throws {
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
@@ -27,8 +40,7 @@ struct DieHarderCorpusStateGraphTests {
 
     @Test("DieHarder configurations retain complete labeled graphs and upstream check selections")
     func preservesConfiguredGraphs() throws {
-        let scenarios = try DieHarderChecks.scenarios
-        #expect(scenarios.map(\.name) == ["MCDieHarder", "APDieHarder"])
+        let scenarios = try [DieHarderChecks.mcDieHarder, DieHarderChecks.apDieHarder]
         for scenario in scenarios {
             let run = try NativeScenarioRun(scenario, maximumStates: 100)
             try run.validateExpectations()

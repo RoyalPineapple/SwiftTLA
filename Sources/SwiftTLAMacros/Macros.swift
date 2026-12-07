@@ -46,6 +46,12 @@ public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAPlu
 @attached(peer)
 public macro TLADomain<Domain: FormalSetValue, Expression: TypedExpression<Domain>>(_ domain: Expression) = #externalMacro(module: "SwiftTLAPlugin", type: "ConfigurationDomainMacro")
 
+/// A total dictionary whose keys are exactly the members of an earlier Configuration field.
+@attached(peer)
+public macro TLADomain<Root, Keys: FormalSetValue, Values: FormalSetValue, Expression: TypedExpression<Values>>(
+    keys: KeyPath<Root, Keys>, values: Expression
+) = #externalMacro(module: "SwiftTLAPlugin", type: "ConfigurationDomainMacro")
+
 @attached(memberAttribute)
 @attached(member, names: named(Label))
 public macro _TLAActionPayloads(_ names: String...) = #externalMacro(module: "SwiftTLAPlugin", type: "ModelMacro")

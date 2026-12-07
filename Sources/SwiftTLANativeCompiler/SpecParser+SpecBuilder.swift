@@ -103,7 +103,7 @@ extension ParserSession {
         for field in configurationFields {
             let reference = ParameterReference(name: field.name, tlaName: field.tlaName,
                 sourceOffset: field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset, sourceLength: field.identifier.trimmedLength.utf8Length)
-            guard let syntax = field.configurationDomain, let domain = decodeTypedFacadeValue(syntax, scope: sourceScope),
+            guard let syntax = field.configurationDomain, var domain = decodeTypedFacadeValue(syntax, scope: sourceScope),
                   let shape = try? sourceTypeResolver.resolve(field.type) else {
                 components.diagnostics.append(.init(message: "Invalid Configuration input domain.", source: field.identifier))
                 continue
@@ -111,6 +111,13 @@ extension ParserSession {
             if case .named(let name) = shape, enumDefinition(named: name)?.isFiniteDomain != true {
                 components.diagnostics.append(.init(message: "A named Configuration input requires a finite enum domain.", source: field.identifier))
                 continue
+            }
+            if let index = field.domainKeysIndex {
+                guard let (input, _) = configurationParameters[configurationFields[index].name] else {
+                    components.diagnostics.append(.init(message: "The dictionary keys must be an earlier Configuration input.", source: field.identifier))
+                    continue
+                }
+                domain = .functionSet(.parameter(input), domain)
             }
             components.parameters.append(.init(reference: reference, swiftType: field.type, domain: domain))
             configurationParameters[field.name] = (reference, shape)

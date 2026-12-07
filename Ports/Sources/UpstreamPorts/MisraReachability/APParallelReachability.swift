@@ -1,64 +1,80 @@
-// Two workers mark a shared frontier and publish one successor at a time.
+// Workers mark a shared frontier and publish one successor at a time.
 // https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MisraReachability/APParReach.tla
 import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
 package enum APParallelReachabilityModel {
-    private enum Step: String, CaseIterable {
-        case takeFrontierNode = "a", inspectNode = "b", publishSuccessor = "c"
+    package struct Configuration {
+        @TLAName("Nodes") package let nodes: Set<FormalString>
+        @TLAName("Procs") package let workers: Set<FormalString>
+        @TLAName("Root") package let root: FormalString
+        @TLAName("Succ") @TLADomain(keys: \Configuration.nodes, values: Subsets(of: FormalString.all))
+        package let successors: [FormalString: Set<FormalString>]
+    }
+
+    package struct State {
+        package var marked: Set<FormalString> = []
+        @TLAName("vroot") package var frontier: Set<FormalString>
+        @TLAName("u") package var current: [FormalString: FormalString]
+        @TLAName("toVroot") package var pending: [FormalString: Set<FormalString>]
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("a") case claimFrontierNode(process: FormalString)
+        @TLAName("b") case markOrRemoveNode(process: FormalString)
+        @TLAName("c") case publishNextSuccessor(process: FormalString)
+        @TLAName("Terminating") case terminated
     }
 
     package static var spec: TLASpec {
-        #spec("APParReach") { model in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "APParReach") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers, .finiteSets)
-            let nodeValues = Set<String>(["n1_OF_NODE", "n2_OF_NODE", "n3_OF_NODE"])
-            let workerValues = Set<String>(["p1_OF_PROC", "p2_OF_PROC"])
-            let nodes = model.parameter(tlaName: "Nodes", as: Set<String>.self, in: Subsets(of: nodeValues))
-            let workers = model.parameter(tlaName: "Procs", as: Set<String>.self, in: Subsets(of: workerValues))
-            let root = model.parameter(tlaName: "Root", as: String.self, in: nodeValues)
-            let successors = Dictionary<String, Set<String>>.mapping(over: nodes) { node in nodes.removing(node) }
+            let nodes = config.nodes
+            let workers = config.workers
+            let root = config.root
             Assume(nodes.contains(root) && !workers.isEmpty)
-            Algorithm("ParallelReachability") { scope in
-                let marked = scope.sharedVar(initial: Set<String>())
-                let frontier = scope.sharedVar(tlaName: "vroot", initial: Set<String>().inserting(root))
-                let current = scope.sharedVar(tlaName: "u", initial: Dictionary<String, String>.mapping(over: workers) { _ in root })
-                let pending = scope.sharedVar(tlaName: "toVroot", initial: Dictionary<String, Set<String>>.mapping(over: workers) { _ in Set<String>() })
+            Assume(nodes.allSatisfy { node in config.successors[node].isSubset(of: nodes) })
+            let state = State.initially(in: scope,
+                frontier: .value(Set<FormalString>().inserting(root)),
+                current: .value(Dictionary<FormalString, FormalString>.mapping(over: workers) { _ in root }),
+                pending: .value(Dictionary<FormalString, Set<FormalString>>.mapping(over: workers) { _ in Set<FormalString>() }))
+            Algorithm("ParallelReachability") {
                 Each(workers, fairness: .weak) { worker in
-                    Do(Step.takeFrontierNode) {
-                        If(frontier.isEmpty) { Stop() } else: {
-                            With(frontier) { node in current[worker].set(node) }
-                            Goto(Step.inspectNode)
+                    Do(Action.Label.claimFrontierNode) {
+                        If(state.frontier.isEmpty) { Stop() } else: {
+                            With(state.frontier) { node in state.current[worker].set(node) }
+                            Goto(Action.Label.markOrRemoveNode)
                         }
                     }
-                    Do(Step.inspectNode) {
-                        If(marked.contains(current[worker])) {
-                            frontier.remove(current[worker])
-                            Goto(Step.takeFrontierNode)
+                    Do(Action.Label.markOrRemoveNode) {
+                        If(state.marked.contains(state.current[worker])) {
+                            state.frontier.remove(state.current[worker])
+                            Goto(Action.Label.claimFrontierNode)
                         } else: {
-                            marked.insert(current[worker])
-                            pending[worker].set(successors[current[worker]])
-                            Goto(Step.publishSuccessor)
+                            state.marked.insert(state.current[worker])
+                            state.pending[worker].set(config.successors[state.current[worker]])
+                            Goto(Action.Label.publishNextSuccessor)
                         }
                     }
-                    Do(Step.publishSuccessor) {
-                        If(pending[worker].isEmpty) { Goto(Step.takeFrontierNode) } else: {
-                            With(pending[worker]) { node in
-                                frontier.insert(node)
-                                pending[worker].remove(node)
+                    Do(Action.Label.publishNextSuccessor) {
+                        If(state.pending[worker].isEmpty) { Goto(Action.Label.claimFrontierNode) } else: {
+                            With(state.pending[worker]) { node in
+                                state.frontier.insert(node)
+                                state.pending[worker].remove(node)
                             }
-                            Goto(Step.publishSuccessor)
+                            Goto(Action.Label.publishNextSuccessor)
                         }
                     }
                 }
                 Invariant("Inv") {
-                    marked.isSubset(of: nodes) && frontier.isSubset(of: nodes)
-                    Functions(from: workers, to: nodes).contains(current)
-                    pending.keys == workers && workers.allSatisfy { w in pending[w].isSubset(of: nodes) }
+                    state.marked.isSubset(of: nodes) && state.frontier.isSubset(of: nodes)
+                    Functions(from: workers, to: nodes).contains(state.current)
+                    state.pending.keys == workers && workers.allSatisfy { w in state.pending[w].isSubset(of: nodes) }
                     workers.allSatisfy { w in
-                        (w.isAt(anyOf: Step.takeFrontierNode, .inspectNode, .publishSuccessor) || Finished(w))
-                            && (!(w.isAt(anyOf: Step.takeFrontierNode, .inspectNode) || Finished(w)) || pending[w].isEmpty)
-                            && (!w.isAt(anyOf: Step.inspectNode) || frontier.union(marked).contains(current[w]))
+                        (w.isAt(anyOf: Action.Label.claimFrontierNode, .markOrRemoveNode, .publishNextSuccessor) || Finished(w))
+                            && (!(w.isAt(anyOf: Action.Label.claimFrontierNode, .markOrRemoveNode) || Finished(w)) || state.pending[w].isEmpty)
+                            && (!w.isAt(anyOf: Action.Label.markOrRemoveNode) || state.frontier.union(state.marked).contains(state.current[w]))
                     }
                 }
             }
@@ -69,12 +85,19 @@ package enum APParallelReachabilityModel {
 package enum APParallelReachabilityChecks {
     package typealias Run = APParallelReachabilityModel.Machine.ValidationScenario
 
-    package static var apParReach: Run {
+    private static func check(_ name: String, _ configuration: APParallelReachabilityModel.Configuration) -> Run {
+        .run(name, configuration: configuration, checking: [.Inv], behavior: .initialAndNext)
+    }
+
+    package static var scenarios: [Run] {
         get throws {
-            try .run("APParReach",
-                     configuration: .init(nodes: ["n1_OF_NODE", "n2_OF_NODE", "n3_OF_NODE"], workers: ["p1_OF_PROC", "p2_OF_PROC"], root: "n1_OF_NODE"),
-                     checking: [.Inv],
-                     behavior: .initialAndNext)
+            let nodes: Set<FormalString> = ["n1_OF_NODE", "n2_OF_NODE", "n3_OF_NODE"]
+            let neighbors = Dictionary(uniqueKeysWithValues: nodes.map { ($0, nodes.subtracting([$0])) })
+            return try [
+                check("APParReach", .init(nodes: nodes, workers: ["p1_OF_PROC", "p2_OF_PROC"], root: "n1_OF_NODE", successors: neighbors)),
+                check("DirectedPath", .init(nodes: ["start", "end"], workers: ["worker"], root: "start",
+                                            successors: ["start": ["end"], "end": []]))
+            ]
         }
     }
 }

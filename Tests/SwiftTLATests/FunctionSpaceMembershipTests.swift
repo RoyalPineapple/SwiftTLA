@@ -68,6 +68,14 @@ struct FunctionSpaceMembershipTests {
         }
     }
 
+    @Test("Formal export checks function keys and values without enumerating a symbolic codomain")
+    func symbolicCodomain() throws {
+        let keys = StateExpr.setLiteral([.int(1)])
+        let space = StateExpr.functionSet(keys, .integerSet)
+        #expect(try compiledValue(.in(.value(.function([.int(1): .int(7)])), space)) == .bool(true))
+        #expect(try compiledValue(.in(.value(.function([.int(2): .int(7)])), space)) == .bool(false))
+    }
+
     @Test("Membership does not require a representable function-space cardinality")
     func largeSpace() throws {
         let domain = StateExpr.integerRange(0, 99)

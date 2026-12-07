@@ -319,8 +319,8 @@ private enum EvaluatorMembershipTest {
 private enum EvaluatorTask {
     case expression(CompiledExpression, EvaluatorScope)
     case finish(CompiledOperation, operandCount: Int)
-    case functionSpaceDomain(candidate: CompiledExpression, scope: EvaluatorScope)
-    case functionSpaceMember(domain: Set<CompiledValue>, range: Set<CompiledValue>)
+    case functionSpaceDomain(candidate: CompiledExpression, scope: EvaluatorScope, rangeShape: FormalValueShape?)
+    case functionSpaceMember(domain: Set<CompiledValue>, accepts: (CompiledValue) -> Bool)
     case randomFunctionSubset
     case sequenceMember
     case domainMember(FormalValueShape)
@@ -516,19 +516,23 @@ struct CompiledEvaluator: Sendable {
             case .finish(let operation, let operandCount):
                 try operation.apply(to: &values, operandCount: operandCount)
 
-            case .functionSpaceDomain(let candidate, let scope):
-                let range = try popValue(from: &values)
+            case .functionSpaceDomain(let candidate, let scope, let rangeShape):
+                let range = rangeShape == nil ? try popValue(from: &values) : nil
                 let domain = try popValue(from: &values)
-                guard case .set(let domainValues) = domain, case .set(let rangeValues) = range else {
-                    throw EvalError.expected(.functionSetDomains, actual: [domain, range])
+                switch (domain, range, rangeShape) {
+                case (.set(let keys), _, let shape?):
+                    tasks.append(.functionSpaceMember(domain: keys, accepts: shape.accepts))
+                case (.set(let keys), .set(let members)?, nil):
+                    tasks.append(.functionSpaceMember(domain: keys, accepts: members.contains))
+                default:
+                    throw EvalError.expected(.functionSetDomains, actual: [domain] + [range].compactMap { $0 })
                 }
-                tasks.append(.functionSpaceMember(domain: domainValues, range: rangeValues))
                 tasks.append(.expression(candidate, scope))
 
-            case .functionSpaceMember(let domain, let range):
+            case .functionSpaceMember(let domain, let accepts):
                 let candidate = try popValue(from: &values)
                 if case .function(let function) = candidate {
-                    let matches = Set(function.keys) == domain && function.values.allSatisfy(range.contains)
+                    let matches = Set(function.keys) == domain && function.values.allSatisfy(accepts)
                     values.append(.boolean(matches))
                 } else {
                     values.append(.boolean(false))
@@ -789,8 +793,9 @@ struct CompiledEvaluator: Sendable {
                     continue
                 }
                 if let membership = expression.functionSpaceMembership {
-                    tasks.append(.functionSpaceDomain(candidate: membership.candidate, scope: scope))
-                    tasks.append(.expression(membership.range, scope))
+                    let shape = membership.range.symbolicMemberShape
+                    tasks.append(.functionSpaceDomain(candidate: membership.candidate, scope: scope, rangeShape: shape))
+                    if shape == nil { tasks.append(.expression(membership.range, scope)) }
                     tasks.append(.expression(membership.domain, scope))
                     continue
                 }
