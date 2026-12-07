@@ -27,39 +27,42 @@ package enum VoucherLifeCycleModel {
         @TLAName("Cancel") case cancel(v: Voucher)
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "VoucherLifeCycle") { (scope: SpecificationScope) in
-            let vouchers = scope.parameter(tlaName: "V", as: Set<Voucher>.self, in: Subsets(of: Voucher.all.assuming(Set<Voucher>.self)))
-            let state = State.initially(in: scope,
-                voucherStatus: .value(FormalDictionary<Voucher, Status>.mapping(over: vouchers) { _ in Status.phantom }),
-                lifecyclePhase: .value(FormalDictionary<Voucher, Phase>.mapping(over: vouchers) { _ in Phase.initial }))
+    package struct Configuration {
+        @TLAName("V") package let vouchers: FormalSet<Voucher>
+    }
 
-            Do(Action.Label.issue, over: vouchers) { v in
+    package static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "VoucherLifeCycle") { (scope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: scope,
+                voucherStatus: .value(FormalDictionary<Voucher, Status>.mapping(over: config.vouchers) { _ in Status.phantom }),
+                lifecyclePhase: .value(FormalDictionary<Voucher, Phase>.mapping(over: config.vouchers) { _ in Phase.initial }))
+
+            Do(Action.Label.issue, over: config.vouchers) { v in
                 Guard(state.voucherStatus[v] == Status.phantom && state.lifecyclePhase[v] == Phase.initial)
                 state.voucherStatus[v].set(Status.valid)
                 state.lifecyclePhase[v].set(Phase.working)
             }
-            Do(Action.Label.transfer, over: vouchers) { v in
+            Do(Action.Label.transfer, over: config.vouchers) { v in
                 Guard(state.voucherStatus[v] == Status.valid)
                 Skip()
             }
-            Do(Action.Label.redeem, over: vouchers) { v in
+            Do(Action.Label.redeem, over: config.vouchers) { v in
                 Guard(state.voucherStatus[v] == Status.valid && state.lifecyclePhase[v] == Phase.working)
                 state.voucherStatus[v].set(Status.redeemed)
                 state.lifecyclePhase[v].set(Phase.done)
             }
-            Do(Action.Label.cancel, over: vouchers) { v in
+            Do(Action.Label.cancel, over: config.vouchers) { v in
                 Guard(state.voucherStatus[v] == Status.valid && state.lifecyclePhase[v] == Phase.working)
                 state.voucherStatus[v].set(Status.cancelled)
                 state.lifecyclePhase[v].set(Phase.done)
             }
 
             Invariant("VTypeOK") {
-                Functions(from: vouchers, to: SetExpr<Status>.literal(.phantom, .valid, .redeemed, .cancelled)).contains(state.voucherStatus)
-                Functions(from: vouchers, to: SetExpr<Phase>.literal(.initial, .working, .done)).contains(state.lifecyclePhase)
+                Functions(from: config.vouchers, to: SetExpr<Status>.literal(.phantom, .valid, .redeemed, .cancelled)).contains(state.voucherStatus)
+                Functions(from: config.vouchers, to: SetExpr<Phase>.literal(.initial, .working, .done)).contains(state.lifecyclePhase)
             }
             Invariant("VConsistent") {
-                vouchers.allSatisfy { v in
+                config.vouchers.allSatisfy { v in
                     (state.lifecyclePhase[v] == Phase.done && (state.voucherStatus[v] == Status.redeemed || state.voucherStatus[v] == Status.cancelled))
                         || (state.lifecyclePhase[v] == Phase.initial && state.voucherStatus[v] == Status.phantom)
                         || (state.lifecyclePhase[v] == Phase.working && state.voucherStatus[v] == Status.valid)
@@ -72,12 +75,11 @@ package enum VoucherLifeCycleModel {
 package enum VoucherLifeCycleChecks {
     package typealias Run = VoucherLifeCycleModel.Machine.ValidationScenario
 
-    package static var published: Run {
-        get throws {
-            try .run("published",
-                     configuration: .init(vouchers: [.v1, .v2, .v3]),
-                     checking: [.VTypeOK, .VConsistent],
-                     deadlock: nil)
-        }
+    package static let published = run("published", .init(vouchers: [.v1, .v2, .v3]))
+    package static let oneVoucher = run("OneVoucher", .init(vouchers: [.v2]))
+    package static let scenarios = [published, oneVoucher]
+
+    private static func run(_ name: String, _ configuration: VoucherLifeCycleModel.Configuration) -> Run {
+        .run(name, configuration: configuration, checking: [.VTypeOK, .VConsistent], deadlock: nil)
     }
 }

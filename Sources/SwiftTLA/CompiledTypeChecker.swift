@@ -1421,6 +1421,9 @@ package struct CompiledTypeChecker: Sendable {
                         let hint: CompiledValueType
                         if case .tupleLiteral = value.operation {
                             hint = try inputs.types.declaredView(shape, in: expected) ?? asserted
+                        } else if case .value(let literal) = value.operation, case .set(.finite) = shape,
+                                  shape.accepts(literal) {
+                            hint = asserted
                         } else {
                             hint = .unknown
                         }
