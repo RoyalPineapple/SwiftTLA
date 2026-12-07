@@ -100,7 +100,11 @@ returns every distinct successor machine for an action without changing the
 receiver. These values retain process control state and application collection
 bindings, so each branch can continue independently. A disabled action returns
 an empty array. `send(_:)` requires exactly one successor and rejects ambiguous
-actions; `makeMachine()` likewise requires exactly one initial state.
+actions. A computed `static var initial: Self` on the authored State gives
+`makeMachine()` its default. When fields have explicit initial domains, the
+default must identify one legal snapshot, including its hidden control state.
+Validation explores every legal start in those domains. Without a default,
+`makeMachine()` requires a single legal snapshot.
 
 **Example ID:** `generated-machine-direct-action`
 **Fixture:** `Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DirectAction.swift`

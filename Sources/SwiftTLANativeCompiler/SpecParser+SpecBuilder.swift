@@ -41,7 +41,9 @@ extension ParserSession {
                     throw SourceParseDiagnostic(message: "Supply each initial domain once.", source: arg)
                 }
         }
-        guard Set(ranges.keys) == Set(fields.filter { $0.initial == nil }.map(\.name)) else {
+        let required = Set(fields.filter { $0.fixedInitial == nil }.map(\.name))
+        let configurable = Set(fields.filter { $0.initial == nil || $0.preferredInitial != nil }.map(\.name))
+        guard required.isSubset(of: ranges.keys), Set(ranges.keys).isSubset(of: configurable) else {
             throw SourceParseDiagnostic(message: "Supply exactly one initial domain for each field without an initializer.", source: state)
         }
         authoredFieldsAreScoped = scoped != nil
@@ -49,10 +51,21 @@ extension ParserSession {
         let stateReceiver = scoped?.receiver ?? receiver
         authoredStateTypeName = header.state
         authoredStateReceiver = stateReceiver
+        if !ranges.isEmpty, fields.first?.preferredInitial != nil {
+            preferredStart = try fields.map { field in
+                let type = try field.resolvedType(using: sourceTypeResolver)
+                guard let syntax = field.preferredInitial,
+                      let expression = decodeTypedFacadeValue(syntax, scope: .empty, expectedEnumType: field.type),
+                      let value = try? evaluateClosed(expression) else {
+                    throw SourceParseDiagnostic(message: "The default start must supply a closed value for each field.", source: field.identifier)
+                }
+                return (field.identifier.text, CompiledValue(formal: value), type)
+            }
+        }
         authoredStateFields = try fields.map { field in
             let input: ExprSyntax
             let isDomain: Bool
-            if let value = field.initial {
+            if ranges[field.name] == nil, let value = field.fixedInitial {
                 (input, isDomain) = (value, false)
             } else if let range = ranges[field.name], scoped == nil && field.type == "Int" {
                 (input, isDomain) = (range, true)

@@ -340,6 +340,7 @@ package final class ParserSession {
     }
 
     var authoredFieldsAreScoped = false
+    var preferredStart: [(String, CompiledValue, CompiledValueType)]?
     var authoredStateTypeName: String?
     var initializingStateField: Int?
     var authoredStateReceiver: String?

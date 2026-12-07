@@ -23,6 +23,8 @@ package struct AuthoredStateField {
         }
     }
     package let initial: ExprSyntax?
+    package let preferredInitial: ExprSyntax?
+    package var fixedInitial: ExprSyntax? { preferredInitial ?? initial }
     package let configurationDomain: ExprSyntax?
     package let domainKeysIndex: Int?
     package let implicitDomain: ImplicitConfigurationDomain?
@@ -89,7 +91,31 @@ package struct AuthoredStateField {
 
     package static func read(_ state: StructDeclSyntax, configuration: Bool = false) throws -> [Self] {
         var earlierFields: [String: Int] = [:]
-        return try state.memberBlock.members.map { member in
+        var preferred: [String: ExprSyntax]?
+        var stored: [MemberBlockItemSyntax] = []
+        for member in state.memberBlock.members {
+            guard !configuration, let variable = member.decl.as(VariableDeclSyntax.self),
+                  variable.modifiers.contains(where: { $0.name.text == "static" }) else {
+                stored.append(member)
+                continue
+            }
+            guard preferred == nil, variable.bindingSpecifier.text == "var", variable.bindings.count == 1,
+                  let binding = variable.bindings.first, binding.pattern.trimmedDescription == "initial",
+                  binding.typeAnnotation?.type.trimmedDescription == "Self",
+                  let call = ModelSpecificationSyntax.singleGetterExpression(binding)?.as(FunctionCallExprSyntax.self),
+                  call.calledExpression.trimmedDescription == "Self" || call.calledExpression.trimmedDescription == ".init",
+                  call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
+                throw SourceParseDiagnostic(message: "Declare static var initial: Self with a single memberwise initializer.", source: member.trimmedDescription)
+            }
+            var arguments: [String: ExprSyntax] = [:]
+            for argument in call.arguments {
+                guard let name = argument.label?.identifier?.name, arguments.updateValue(argument.expression, forKey: name) == nil else {
+                    throw SourceParseDiagnostic(message: "Name each initial State field once.", source: argument.trimmedDescription)
+                }
+            }
+            preferred = arguments
+        }
+        let fields = try stored.map { member in
             guard let variable = member.decl.as(VariableDeclSyntax.self),
                   variable.modifiers.allSatisfy({ ["public", "package", "internal"].contains($0.name.text) }),
                   variable.bindingSpecifier.text == (configuration ? "let" : "var"), variable.bindings.count == 1,
@@ -153,8 +179,13 @@ package struct AuthoredStateField {
             }
             earlierFields[identifier.text] = earlierFields.count
             return Self(name: identifier.text, tlaName: tlaName, fieldType: type, initial: initial,
+                        preferredInitial: preferred.flatMap { $0[identifier.identifier?.name ?? identifier.text] ?? initial },
                         configurationDomain: domain, domainKeysIndex: domainKeysIndex, implicitDomain: implicitDomain, identifier: identifier)
         }
+        if let preferred, !Set(preferred.keys).isSubset(of: Set(fields.map(\.name))) || fields.contains(where: { $0.preferredInitial == nil }) {
+            throw SourceParseDiagnostic(message: "Initialize every required State field and use only its stored field names.", source: state.trimmedDescription)
+        }
+        return fields
     }
 }
 

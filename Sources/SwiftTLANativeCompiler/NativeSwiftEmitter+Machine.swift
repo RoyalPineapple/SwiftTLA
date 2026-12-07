@@ -994,6 +994,19 @@ extension NativeSwiftEmitter {
         let initial = try FunctionDeclSyntax("private static func _initialStates(_selectedInitial: State? = nil\(raw: samplingParameter)\(raw: appendedParameters)) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot>") {
             statements
         }
+        let makeDefault: String
+        let preferredFields = try model.preferredStart?.map { name, value, type in
+            name + ": " + (try literal(value, as: type))
+        }
+        if let values = preferredFields {
+            makeDefault = "return try Self.makeMachine(State(" + values.joined(separator: ", ") + ")" + appendedArguments + ")"
+        } else {
+            makeDefault = """
+            let execution = try SwiftTLA._singleNativeOutcome(
+                Self._completedInitialStates(\(unselectedArguments)) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            return Self(execution: execution\(appendedArguments))
+            """
+        }
         var declarations = [DeclSyntax(initial)]
         declarations += try nativeDeclarations("""
         private static func _completedInitialStates(_selectedInitial: State? = nil\(samplingParameter)\(appendedParameters)) throws -> [Snapshot] {
@@ -1008,9 +1021,7 @@ extension NativeSwiftEmitter {
             SwiftTLA._mapNativeOutcomes(try Self._completedInitialStates(\(unselectedArguments)) as [Snapshot]) { Self(execution: $0\(appendedArguments)) }
         }
         public static func makeMachine(\(parameters)) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-                Self._completedInitialStates(\(unselectedArguments)) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
-            return Self(execution: execution\(appendedArguments))
+            \(makeDefault)
         }
         public static func makeMachine(_ initial: State\(appendedParameters)) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
@@ -1027,7 +1038,7 @@ extension NativeSwiftEmitter {
         }
         try verifyInitialDeclarations(declarations, expectedLoops: source.loops,
             expectedCandidateSources: source.candidates, expectedMembershipSources: source.membership,
-            hasRandomSubset: hasRandomSubset)
+            hasRandomSubset: hasRandomSubset, preferredFields: preferredFields)
         if hasRandomSubset {
             declarations += try selectedInitialDeclarations(arguments: arguments)
         }
@@ -1037,7 +1048,7 @@ extension NativeSwiftEmitter {
     private func verifyInitialDeclarations(
         _ declarations: [DeclSyntax], expectedLoops: [String: String],
         expectedCandidateSources: [String: String], expectedMembershipSources: [String: String],
-        hasRandomSubset: Bool
+        hasRandomSubset: Bool, preferredFields: [String]?
     ) throws {
         let initialSlots = Dictionary(uniqueKeysWithValues: program.layout.variables.map {
             ($0.id, variable($0.id))
@@ -1086,7 +1097,7 @@ extension NativeSwiftEmitter {
         try verifyInitialStateAssembly(declarations.first)
         try verifyIntInitialOutput(declarations.first)
         try verifyGeneratedInitialConstruction(declarations, configured: !program.layout.parameters.isEmpty,
-            sampled: hasRandomSubset)
+            sampled: hasRandomSubset, preferredFields: preferredFields)
     }
 
     func verifyInitialSelection(

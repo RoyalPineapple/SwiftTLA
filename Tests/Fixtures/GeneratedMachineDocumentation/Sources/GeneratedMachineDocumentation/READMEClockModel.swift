@@ -8,6 +8,8 @@ public enum ClockModel {
         public var hour: Int
         public var minute: Int
         public var second: Int
+
+        public static var initial: Self { .init(hour: 0, minute: 0, second: 0) }
     }
 
     public enum Action: String, CaseIterable, Sendable {

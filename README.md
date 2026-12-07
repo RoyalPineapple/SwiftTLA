@@ -60,6 +60,8 @@ public enum ClockModel {
         public var hour: Int
         public var minute: Int
         public var second: Int
+
+        public static var initial: Self { .init(hour: 0, minute: 0, second: 0) }
     }
 
     public enum Action: String, CaseIterable, Sendable {
@@ -122,6 +124,8 @@ public enum ClockChecks {
 For a machine that requests work from the app, add one `effects:` argument, such as `effects: CameraEffects.self`. Declare it as an `@TLAEffects` protocol for method dispatch or an `@TLAEffects` enum for a closure that switches over requests. The clock needs neither.
 
 The `validTime` claim describes every legal clock state. The `clockSafety` validation selects that claim for a run. Pass the same `ClockChecks.clockSafety` value to native checking and formal export. Below, `makeMachine` chooses a particular starting time.
+
+Calling `ClockModel.Machine.makeMachine()` starts at midnight. The computed `State.initial` returns a memberwise `Self(...)` or `.init(...)` using supported model expressions. The clock’s validation still starts at every legal time.
 
 The ranges in `initially: .init(hour:minute:second:)` describe the allowed **starting values**.
 `validTime` asks a separate question about **reached values**. For example,

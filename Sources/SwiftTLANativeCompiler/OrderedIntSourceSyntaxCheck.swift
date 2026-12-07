@@ -47,8 +47,10 @@ package enum OrderedIntSourceSyntaxCheck {
                 actual: "the compiled field names or order differ", nextSafeAction: "Report this state registration failure.")
         }
         if unshadowed {
+            let overrides = Set(try header?.scopedFields(in: syntax)?.arguments.compactMap { $0.label?.identifier?.name } ?? [])
+                .union(header?.domains?.as(FunctionCallExprSyntax.self)?.arguments.compactMap { $0.label?.identifier?.name } ?? [])
             for (field, variable) in zip(fields, actual) where ["Int", "Swift.Int"].contains(field.type) {
-                if let initial = field.initial, let expression = initializerValue(initial, roots: [:])?.value {
+                if !overrides.contains(field.name), let initial = field.fixedInitial, let expression = initializerValue(initial, roots: [:])?.value {
                     let expected: VariableInitialization
                     if case .value(let value) = expression { expected = .value(value) }
                     else { expected = .expression(expression) }

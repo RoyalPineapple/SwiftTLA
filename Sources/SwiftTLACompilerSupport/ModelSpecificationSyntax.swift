@@ -36,7 +36,15 @@ package enum ModelSpecificationSyntax {
             else { throw Failure.nonLiteralSpecification }
             return source
         }
-        guard let accessors = binding.accessorBlock?.accessors else { throw Failure.nonLiteralSpecification }
+        let expression = singleGetterExpression(binding)
+        guard let source = try specMacroSource(from: expression, defaultName: defaultName) else {
+            throw Failure.nonLiteralSpecification
+        }
+        return source
+    }
+
+    static func singleGetterExpression(_ binding: PatternBindingSyntax) -> ExprSyntax? {
+        guard let accessors = binding.accessorBlock?.accessors else { return nil }
         let statements: CodeBlockItemListSyntax
         if let body = accessors.as(CodeBlockItemListSyntax.self) {
             statements = body
@@ -48,10 +56,10 @@ package enum ModelSpecificationSyntax {
                   let body = getter.body {
             statements = body.statements
         } else {
-            throw Failure.nonLiteralSpecification
+            return nil
         }
         guard statements.count == 1, let statement = statements.first else {
-            throw Failure.nonLiteralSpecification
+            return nil
         }
         let expression: ExprSyntax?
         if case .expr(let value) = statement.item {
@@ -59,10 +67,7 @@ package enum ModelSpecificationSyntax {
         } else {
             expression = statement.item.as(ReturnStmtSyntax.self)?.expression
         }
-        guard let source = try specMacroSource(from: expression, defaultName: defaultName) else {
-            throw Failure.nonLiteralSpecification
-        }
-        return source
+        return expression
     }
 
     private static func specMacroSource(from expression: ExprSyntax?, defaultName: String?) throws(Failure) -> Specification? {

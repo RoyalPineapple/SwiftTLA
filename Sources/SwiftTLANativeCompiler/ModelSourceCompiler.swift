@@ -166,7 +166,7 @@ package enum TLASpecVerifier {
                 authoredStorageRecords: NativeTypeDeclarations.recordsUsingFormalCollections(in: sourceMetadata, resolver: parser.sourceTypeResolver),
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
                 branchLocations: branchLocations,
-                effectsType: source.effects, authoredHeader: source.header, directCopySource: directCopySource,
+                effectsType: source.effects, authoredHeader: source.header, preferredStart: parser.preferredStart, directCopySource: directCopySource,
                 directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
                 stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources
             )

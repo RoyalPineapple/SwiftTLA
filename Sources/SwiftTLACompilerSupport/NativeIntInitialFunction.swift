@@ -426,12 +426,19 @@ package func checkedIntInitialValue(_ root: CompiledExpression,
 }
 
 package func verifyGeneratedInitialConstruction(_ declarations: [DeclSyntax], configured: Bool,
-                                        sampled: Bool = false) throws {
+                                        sampled: Bool = false, preferredFields: [String]? = nil) throws {
     let parameters = configured ? "configuration: Configuration" : ""
     let appendedParameters = configured ? ", configuration: Configuration" : ""
     let appendedArguments = configured ? ", configuration: configuration" : ""
     let samplingParameter = sampled ? ", _sampleRandomSubset: \(nativeBoolType) = false" : ""
     let unselectedArguments = "_selectedInitial: nil as State?\(sampled ? ", _sampleRandomSubset: false" : "")\(appendedArguments)"
+    let factory = preferredFields.map {
+        "return try Self.makeMachine(State(" + $0.joined(separator: ", ") + ")" + appendedArguments + ")"
+    } ?? """
+        let execution = try SwiftTLA._singleNativeOutcome(
+            Self._completedInitialStates(\(unselectedArguments)) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+        return Self(execution: execution\(appendedArguments))
+        """
     let expected = Parser.parse(source: """
     private static func _completedInitialStates(_selectedInitial: State? = nil\(samplingParameter)\(appendedParameters)) throws -> [Snapshot] {
         let outcome: SwiftTLA.InitialEvaluationOutcomes<Snapshot> = try Self._initialStates(_selectedInitial: _selectedInitial\(sampled ? ", _sampleRandomSubset: _sampleRandomSubset" : "")\(appendedArguments))
@@ -445,9 +452,7 @@ package func verifyGeneratedInitialConstruction(_ declarations: [DeclSyntax], co
         SwiftTLA._mapNativeOutcomes(try Self._completedInitialStates(\(unselectedArguments)) as [Snapshot]) { Self(execution: $0\(appendedArguments)) }
     }
     public static func makeMachine(\(parameters)) throws -> Self {
-        let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(\(unselectedArguments)) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
-        return Self(execution: execution\(appendedArguments))
+        \(factory)
     }
     public static func makeMachine(_ initial: State\(appendedParameters)) throws -> Self {
         let execution = try SwiftTLA._singleNativeOutcome(
