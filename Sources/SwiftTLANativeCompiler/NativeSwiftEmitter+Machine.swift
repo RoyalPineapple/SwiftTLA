@@ -568,19 +568,27 @@ extension NativeSwiftEmitter {
         func access(_ type: CompiledValueType) -> String {
             publicTypes.contains(type) ? "public " : storedTypes.contains(type) ? "" : "private "
         }
+        func hasSharedIdentity(_ type: CompiledValueType) -> Bool {
+            var pending = [type]
+            while let member = pending.popLast() {
+                switch member {
+                case .int: continue
+                case .named(let name) where model.sourceSetIdentities.contains(name): continue
+                case .set(let element) where nativeSetIdentity(for: member) != nil:
+                    pending.append(element)
+                case .dictionary(let key, let value) where nativeDictionaryIdentities(for: member) != nil:
+                    pending.append(key)
+                    pending.append(value)
+                default: return false
+                }
+            }
+            return true
+        }
         for (index, element) in typeDeclarations.identityElements.enumerated() {
             var identityEmitter = self
             // The policy's Element alias must not capture a source enum named Element.
             identityEmitter.sourceNominalPrefix = model.typeName
-            var member = element
-            while case .set(let nested) = member, nativeSetIdentity(for: member) != nil { member = nested }
-            let hasSharedIdentity: Bool
-            switch member {
-            case .int: hasSharedIdentity = true
-            case .named(let name): hasSharedIdentity = model.sourceSetIdentities.contains(name)
-            default: hasSharedIdentity = false
-            }
-            if hasSharedIdentity {
+            if hasSharedIdentity(element) {
                 declarations += try nativeDeclarations("\(access(element))typealias _SetIdentity\(index) = \(try identityEmitter.swiftType(element))")
                 continue
             }

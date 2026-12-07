@@ -102,7 +102,8 @@ package enum TransactionalKeyValueStoreModel {
             let stores = Functions(from: config.keys, to: config.values.inserting(Value.absent))
             Invariant("TypeInvariant") {
                 stores.contains(state.store) && state.openTransactions.isSubset(of: config.transactions)
-                    && Functions(from: config.transactions, to: stores).contains(state.snapshots)
+                    && state.snapshots.keys == config.transactions
+                    && config.transactions.allSatisfy { transaction in stores.contains(state.snapshots[transaction]) }
                     && Functions(from: config.transactions, to: Subsets(of: config.keys)).contains(state.written)
                     && Functions(from: config.transactions, to: Subsets(of: config.keys)).contains(state.missed)
             }
