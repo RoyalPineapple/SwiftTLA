@@ -33,7 +33,7 @@ package struct AuthoredStateField {
         if let identifier = type.as(IdentifierTypeSyntax.self) {
             if identifier.name.text == "FormalString", identifier.genericArgumentClause == nil { return "FormalString.all" }
             if identifier.name.text == "Set", let arguments = identifier.genericArgumentClause?.arguments,
-               arguments.count == 1, let element = arguments.first?.argument,
+               arguments.count == 1, let element = arguments.first?.argument.as(TypeSyntax.self),
                let domain = configurationDomainSource(element) {
                 switch element.trimmedDescription {
                 case "Int", "Bool", "FormalString": return "Subsets(of: " + domain + ")"
