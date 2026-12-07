@@ -37,23 +37,25 @@ package enum BackupTransactionManagerModel {
         case Terminating
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "BackupTransactionManager") { (scope: SpecificationScope) in
-            let resourceManagers = scope.parameter(tlaName: "RM", as: Set<Manager>.self, in: Subsets(of: Manager.all.assuming(Set<Manager>.self)))
-            let resourceManagersMayFail = scope.parameter(tlaName: "RMMAYFAIL", as: Bool.self)
-            let transactionManagerMayFail = scope.parameter(tlaName: "TMMAYFAIL", as: Bool.self)
+    package struct Configuration {
+        @TLAName("RM") package let resourceManagers: FormalSet<Manager>
+        @TLAName("RMMAYFAIL") package let resourceManagersMayFail: Bool
+        @TLAName("TMMAYFAIL") package let transactionManagerMayFail: Bool
+    }
 
+    package static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "BackupTransactionManager") { (scope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: scope,
-                resourceManagerStates: .value(FormalDictionary<Manager, Phase>.mapping(over: resourceManagers) { _ in Phase.working }),
+                resourceManagerStates: .value(FormalDictionary<Manager, Phase>.mapping(over: config.resourceManagers) { _ in Phase.working }),
                 coordinatorDecision: .value(Decision.undecided))
             Algorithm("protocolSteps") {
-                let anyCommitted = resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.committed }
-                let canCommit = resourceManagers.allSatisfy { manager in state.resourceManagerStates[manager] == Phase.prepared } || anyCommitted
-                let canAbort = resourceManagers.contains { manager in
+                let anyCommitted = config.resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.committed }
+                let canCommit = config.resourceManagers.allSatisfy { manager in state.resourceManagerStates[manager] == Phase.prepared } || anyCommitted
+                let canAbort = config.resourceManagers.contains { manager in
                     state.resourceManagerStates[manager] == Phase.aborted || state.resourceManagerStates[manager] == Phase.failed
                 } && !anyCommitted
 
-                Each(resourceManagers, fairness: .weak) { manager in
+                Each(config.resourceManagers, fairness: .weak) { manager in
                     While(Action.Label.prepareDecideOrFail, state.resourceManagerStates[manager] == Phase.working || state.resourceManagerStates[manager] == Phase.prepared) {
                         Either {
                             When(state.resourceManagerStates[manager] == Phase.working) { state.resourceManagerStates[manager].set(Phase.prepared) }
@@ -62,7 +64,7 @@ package enum BackupTransactionManagerModel {
                                 state.resourceManagerStates[manager].set(Phase.aborted)
                             }
                             When(true) {
-                                If(resourceManagersMayFail && !resourceManagers.contains { other in state.resourceManagerStates[other] == Phase.failed }) {
+                                If(config.resourceManagersMayFail && !config.resourceManagers.contains { other in state.resourceManagerStates[other] == Phase.failed }) {
                                     state.resourceManagerStates[manager].set(Phase.failed)
                                 }
                             }
@@ -79,12 +81,12 @@ package enum BackupTransactionManagerModel {
                     }
                     Do(Action.Label.recordPrimaryCommit) { state.coordinatorDecision.set(Decision.commit) }
                     Do(Action.Label.finishAfterCommit) {
-                        If(transactionManagerMayFail) { state.coordinatorDecision.set(Decision.hidden) }
+                        If(config.transactionManagerMayFail) { state.coordinatorDecision.set(Decision.hidden) }
                         Stop()
                     }
                     Do(Action.Label.recordPrimaryAbort) { state.coordinatorDecision.set(Decision.abort) }
                     Do(Action.Label.finishAfterAbort) {
-                        If(transactionManagerMayFail) { state.coordinatorDecision.set(Decision.hidden) }
+                        If(config.transactionManagerMayFail) { state.coordinatorDecision.set(Decision.hidden) }
                     }
                 }
 
@@ -104,11 +106,11 @@ package enum BackupTransactionManagerModel {
                 }
 
                 Invariant("TypeOK") {
-                    Functions(from: resourceManagers, to: SetExpr<Phase>.literal(.working, .prepared, .committed, .aborted, .failed)).contains(state.resourceManagerStates)
+                    Functions(from: config.resourceManagers, to: SetExpr<Phase>.literal(.working, .prepared, .committed, .aborted, .failed)).contains(state.resourceManagerStates)
                     SetExpr<Decision>.literal(.undecided, .commit, .abort, .hidden).contains(state.coordinatorDecision)
                 }
-                Invariant("Consistency") { !anyCommitted || !resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.aborted } }
-                Eventually("Termination", resourceManagers.allSatisfy { manager in Finished(manager) } && Finished(0) && Finished(10))
+                Invariant("Consistency") { !anyCommitted || !config.resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.aborted } }
+                Eventually("Termination", config.resourceManagers.allSatisfy { manager in Finished(manager) } && Finished(0) && Finished(10))
             }
         }
     }
@@ -117,11 +119,11 @@ package enum BackupTransactionManagerModel {
 package enum BackupTransactionManagerChecks {
     package typealias Run = BackupTransactionManagerModel.Machine.ValidationScenario
 
-    package static var threeManagers: Run {
-        get throws {
-            try .run("threeManagers",
-                     configuration: .init(resourceManagers: [.rm1, .rm2, .rm3], resourceManagersMayFail: true, transactionManagerMayFail: true),
-                     checking: [.TypeOK, .Consistency])
-        }
+    package static let threeManagers = run("threeManagers", .init(resourceManagers: [.rm1, .rm2, .rm3], resourceManagersMayFail: true, transactionManagerMayFail: true))
+    package static let oneManager = run("OneManager", .init(resourceManagers: [.rm2], resourceManagersMayFail: true, transactionManagerMayFail: true))
+    package static let scenarios = [threeManagers, oneManager]
+
+    private static func run(_ name: String, _ configuration: BackupTransactionManagerModel.Configuration) -> Run {
+        .run(name, configuration: configuration, checking: [.TypeOK, .Consistency])
     }
 }
