@@ -32,11 +32,11 @@ struct LeastCircularSubstringCorpusModuleContractTests {
       let machines = try scenario.initialMachines()
       #expect(machines.count == expected.2)
       for machine in machines {
-        #expect(machine.state.n == machine.state.b.count)
-        #expect(machine.state.b.values.allSatisfy { $0 >= 0 && $0 < expected.0 })
-        #expect(machine.state.b.count <= expected.1)
-        #expect(machine.state.f == Dictionary(uniqueKeysWithValues: (0...machine.state.n * 2).map { ($0, -1) }))
-        #expect(machine.state.i == -1 && machine.state.j == 1 && machine.state.k == 0)
+        #expect(machine.state.length == machine.state.input.count)
+        #expect(machine.state.input.values.allSatisfy { $0 >= 0 && $0 < expected.0 })
+        #expect(machine.state.input.count <= expected.1)
+        #expect(machine.state.failureLinks == Dictionary(uniqueKeysWithValues: (0...machine.state.length * 2).map { ($0, -1) }))
+        #expect(machine.state.matched == -1 && machine.state.cursor == 1 && machine.state.bestStart == 0)
       }
     }
     #expect(try LeastCircularSubstringModel.spec.compile().description.actions.map(\.name) == [
