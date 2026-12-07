@@ -163,7 +163,7 @@ package enum TLASpecVerifier {
                 authoredActionNames: actionNames, payloadLabels: payloadLabels,
                 constrainedConfigurationFields: Set(parser.configurationFields.filter(\.hasExplicitDomain).map(\.name)),
                 sourceSetIdentities: Set(enumInfos.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities),
-                authoredStorageRecords: NativeTypeDeclarations.recordsUsingFormalSets(in: sourceMetadata, resolver: parser.sourceTypeResolver),
+                authoredStorageRecords: NativeTypeDeclarations.recordsUsingFormalCollections(in: sourceMetadata, resolver: parser.sourceTypeResolver),
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
                 branchLocations: branchLocations,
                 effectsType: source.effects, authoredHeader: source.header, directCopySource: directCopySource,

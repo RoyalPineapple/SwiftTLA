@@ -467,6 +467,13 @@ public struct FieldInitialValue<Value: TLAValueType>: Sendable {
     where Domain.Element == Value {
         Self(initialization: .memberOf(domain.stateExpr))
     }
+
+    /// A function space supplies the same keys and values to a formal dictionary field.
+    public static func oneOf<Key: FormalCollectionElement & Hashable, Element: FormalCollectionElement>(
+        _ domain: some TypedExpression<SetExpr<[Key: Element]>>
+    ) -> Self where Value == FormalDictionary<Key, Element> {
+        Self(initialization: .memberOf(domain.stateExpr))
+    }
 }
 
 public final class SpecificationScope {
