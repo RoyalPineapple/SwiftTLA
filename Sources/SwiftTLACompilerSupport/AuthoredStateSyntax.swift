@@ -143,6 +143,11 @@ package struct SpecTypeHeader {
         return result
     }
 
+    package func stateReceiver(in closure: ClosureExprSyntax) throws -> String? {
+        guard state != nil else { return nil }
+        return try scopedFields(in: closure)?.receiver ?? ModelSpecificationSyntax.parameterNames(in: closure).first
+    }
+
     package func hasScope(parameterCount: Int) -> Bool {
         parameterCount == (effects == nil ? 2 : 3)
     }

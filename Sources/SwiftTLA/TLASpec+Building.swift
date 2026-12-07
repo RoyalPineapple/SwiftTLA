@@ -19,8 +19,9 @@ extension _AuthoredModelState {
 extension TLASpec {
   /// Checks the real builder output against the structural witness emitted by `#spec`.
   public func _checkingOrderedIntSource(
-    algorithm name: String, components: [_OrderedIntSourceComponent]
+    algorithm name: String, components: [_OrderedIntSourceComponent], fieldTypes: [Any.Type] = []
   ) -> TLASpec {
+    guard fieldTypes.allSatisfy({ $0 == Int.self }) else { return self }
     var checked = self
     guard sourceAlgorithms.count == 1,
       sourceAlgorithms[0].model.name == name,

@@ -122,7 +122,7 @@ package enum TLASpecVerifier {
         do {
             let (compilation, evidence) = try compile(parsed)
             try OrderedIntSourceSyntaxCheck.verify(source.closure, parsed: parsed, enums: enumInfos,
-                sourceTypes: sourceMetadata, authoredState: source.header?.state.flatMap { sourceMetadata.structs[$0] })
+                sourceTypes: sourceMetadata, authoredState: source.header?.state.flatMap { sourceMetadata.structs[$0] }, header: source.header)
             if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
                 throw ModelMacroError.emptyState
             }

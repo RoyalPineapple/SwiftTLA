@@ -33,7 +33,7 @@ package enum OrderedIntSourceSyntaxCheck {
     }
 
     static func verify(_ syntax: ClosureExprSyntax, parsed: TLASpec, enums: [SourceEnum],
-                       sourceTypes: SourceTypeMetadata? = nil, authoredState: StructDeclSyntax? = nil) throws {
+                       sourceTypes: SourceTypeMetadata? = nil, authoredState: StructDeclSyntax? = nil, header: SpecTypeHeader? = nil) throws {
         let primitiveNames = ["Int", "Swift", "SwiftTLA", "Expr"]
         let unshadowed = !primitiveNames.contains { name in
             enums.contains { $0.typeName == name }
@@ -61,6 +61,8 @@ package enum OrderedIntSourceSyntaxCheck {
                     path: "variables.authoredIntInitializers")
             }
         }
+        let stateReceiver = try header?.stateReceiver(in: syntax)
+        let ints = Set(fields.filter { ["Int", "Swift.Int"].contains($0.type) }.map(\.name))
         for item in syntax.statements {
             guard let (name, call) = algorithm(in: item) else { continue }
             let matches = parsed.sourceAlgorithms.filter { $0.model.name == name }
@@ -75,7 +77,9 @@ package enum OrderedIntSourceSyntaxCheck {
                 try verifyInitializers(expected, actual: actual,
                     path: "algorithms.\(name).authoredSyntax")
             }
-            guard let expected = components(of: call, enums: enums) else { continue }
+            let authored = stateReceiver.flatMap { components(of: call, receiver: $0, action: header?.actions, enums: enums) }
+            let typedSteps = unshadowed ? authored.flatMap { $0.fields.isSubset(of: ints) ? $0.steps : nil } : nil
+            guard let expected = typedSteps ?? components(of: call, enums: enums) else { continue }
             guard matches.count == 1, matches[0].model.matchesOrderedIntSource(expected) else {
                 throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape,
                     stage: .validation, path: "algorithms.\(name).authoredSyntax",
@@ -195,12 +199,20 @@ package enum OrderedIntSourceSyntaxCheck {
         return sum.overflow ? nil : (.value(.int(sum.partialValue)), false)
     }
 
-    package static func verifyRewrite(_ source: ClosureExprSyntax, rewritten: ClosureExprSyntax) throws {
+    package static func verifyRewrite(_ source: ClosureExprSyntax, rewritten: ClosureExprSyntax, header: SpecTypeHeader? = nil) throws {
         guard source.statements.count == rewritten.statements.count else {
             throw drift("specification")
         }
+        let receiver = try header?.stateReceiver(in: source)
         for (original, expanded) in zip(source.statements, rewritten.statements) {
-            guard let (name, call) = algorithm(in: original), components(of: call, enums: nil) != nil else { continue }
+            guard let (name, call) = algorithm(in: original) else { continue }
+            if let receiver, components(of: call, receiver: receiver, action: header?.actions, enums: nil) != nil {
+                guard let output = algorithm(in: expanded, expanded: true), output.name.utf8.elementsEqual(name.utf8),
+                      original.item.is(VariableDeclSyntax.self) == expanded.item.is(VariableDeclSyntax.self),
+                      sameTokens(call, output.call) else { throw drift(name) }
+                continue
+            }
+            guard components(of: call, enums: nil) != nil else { continue }
             guard let output = algorithm(in: expanded, expanded: true), output.name.utf8.elementsEqual(name.utf8),
                   original.item.is(VariableDeclSyntax.self) == expanded.item.is(VariableDeclSyntax.self),
                   let sourceBody = call.arguments.first(where: { $0.label?.text == "scoped" })?
@@ -258,13 +270,18 @@ package enum OrderedIntSourceSyntaxCheck {
         }
     }
 
-    package static func checkingBuilderOutput(_ source: ClosureExprSyntax, built: ExprSyntax) throws -> ExprSyntax {
+    package static func checkingBuilderOutput(_ source: ClosureExprSyntax, built: ExprSyntax, header: SpecTypeHeader? = nil) throws -> ExprSyntax {
+        let receiver = try header?.stateReceiver(in: source)
         var witnessCalls: [String] = []
         for item in source.statements {
-            guard let (name, call) = algorithm(in: item),
-                  let expected = components(of: call, enums: nil) else { continue }
+            guard let (name, call) = algorithm(in: item) else { continue }
+            let authored = receiver.flatMap { components(of: call, receiver: $0, action: header?.actions, enums: nil) }
+            guard let expected = authored?.steps ?? components(of: call, enums: nil) else { continue }
+            let types = authored?.fields.sorted().compactMap { field in
+                header?.state.map { "Swift.type(of: \\" + $0 + ".`" + field + "`).valueType" }
+            } ?? []
             let rendered = try expected.map(render).joined(separator: ", ")
-            witnessCalls.append("._checkingOrderedIntSource(algorithm: \(String(reflecting: name)), components: [\(rendered)])")
+            witnessCalls.append("._checkingOrderedIntSource(algorithm: \(String(reflecting: name)), components: [\(rendered)], fieldTypes: [\(types.joined(separator: ", "))])")
         }
         guard !witnessCalls.isEmpty else { return built }
         return ExprSyntax(stringLiteral: built.trimmedDescription + witnessCalls.joined())
@@ -321,6 +338,81 @@ package enum OrderedIntSourceSyntaxCheck {
             expected: "the same ordered Int algorithm with only bound identity arguments added",
             actual: "the expanded #spec changes an identity, initializer, step, or assignment",
             nextSafeAction: "Report this #spec expansion failure.")
+    }
+
+    private static func components(of call: FunctionCallExprSyntax, receiver: String, action: String?, enums: [SourceEnum]?)
+        -> (steps: [Component], fields: Set<String>)? {
+        guard call.arguments.allSatisfy({ $0.label?.text == "label" }), let body = call.trailingClosure,
+              body.signature == nil, !body.statements.isEmpty else { return nil }
+        var fields = Set<String>()
+        func root(_ expression: ExprSyntax) -> String? {
+            guard let member = expression.as(MemberAccessExprSyntax.self),
+                  member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == receiver else { return nil }
+            let name = member.declName.baseName.sourceIdentifierName
+            fields.insert(name)
+            return name
+        }
+        var result: [Component] = []
+        for item in body.statements {
+            guard let step = item.item.as(FunctionCallExprSyntax.self),
+                  step.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Do",
+                  step.arguments.first?.label == nil, let label = step.arguments.first?.expression.as(MemberAccessExprSyntax.self),
+                  let statements = step.trailingClosure, step.additionalTrailingClosures.isEmpty else { return nil }
+            let owner = label.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName
+            guard let owner = label.base == nil ? action : owner else { return nil }
+            let member = label.declName.baseName.sourceIdentifierName
+            let identity: String
+            if let enums {
+                guard case .string(let raw) = enums.first(where: { $0.typeName == owner })?.value(named: member) else { return nil }
+                identity = raw
+            } else { identity = owner + "." + member }
+            var writes: [(root: String, value: StateExpr)] = []
+            if StateCopySyntax.matches(step) {
+                guard step.arguments.map({ $0.label?.text }) == [nil, "in"],
+                      let copies = try? StateCopySyntax.fields(in: step) else { return nil }
+                for copy in copies {
+                    let target = copy.target.sourceIdentifierName
+                    fields.insert(target)
+                    let rhs: StateExpr
+                    switch copy.source {
+                    case .integer(let value): rhs = .value(.int(value))
+                    case .field(let token):
+                        fields.insert(token.sourceIdentifierName)
+                        rhs = .variable(token.sourceIdentifierName)
+                    }
+                    writes.append((target, copy.adds ? .add(.variable(target), rhs) : rhs))
+                }
+            } else {
+                guard step.arguments.count == 1, statements.signature == nil else { return nil }
+                for statement in statements.statements {
+                    let target: String
+                    let rhs: StateExpr
+                    if let invocation = statement.item.as(FunctionCallExprSyntax.self),
+                       invocation.trailingClosure == nil, invocation.additionalTrailingClosures.isEmpty {
+                        let args = Array(invocation.arguments)
+                        if let setter = invocation.calledExpression.as(MemberAccessExprSyntax.self),
+                           setter.declName.baseName.text == "set", let base = setter.base, let field = root(base),
+                           args.count == 1, args[0].label == nil, let expression = value(args[0].expression, root: root) {
+                            (target, rhs) = (field, expression)
+                        } else if invocation.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Assign",
+                                  args.count == 2, args[0].label == nil, args[1].label?.text == "to",
+                                  let field = root(args[0].expression), let expression = value(args[1].expression, root: root) {
+                            (target, rhs) = (field, expression)
+                        } else { return nil }
+                    } else if let sequence = statement.item.as(SequenceExprSyntax.self) {
+                        let parts = Array(sequence.elements)
+                        guard parts.count >= 3, parts[1].as(BinaryOperatorExprSyntax.self)?.operator.text == "+=",
+                              let field = root(parts[0]) else { return nil }
+                        let tail = parts.count == 3 ? parts[2] : ExprSyntax(SequenceExprSyntax(elements: ExprListSyntax(parts.dropFirst(2))))
+                        guard let expression = value(tail, root: root) else { return nil }
+                        (target, rhs) = (field, .add(.variable(field), expression))
+                    } else { return nil }
+                    writes.append((target, rhs))
+                }
+            }
+            result.append(.step(label: identity, assignments: writes))
+        }
+        return (result, fields)
     }
 
     private static func components(of call: FunctionCallExprSyntax, enums: [SourceEnum]?) -> [Component]? {
@@ -455,14 +547,20 @@ package enum OrderedIntSourceSyntaxCheck {
 
     private static func value(_ syntax: ExprSyntax, roots: [[UInt8]: String],
                               type: CompiledValueType = .int) -> StateExpr? {
+        value(syntax, root: { expression in
+            expression.as(DeclReferenceExprSyntax.self).flatMap { roots[Array($0.baseName.sourceIdentifierName.utf8)] }
+        }, type: type)
+    }
+
+    private static func value(_ syntax: ExprSyntax, root: (ExprSyntax) -> String?,
+                              type: CompiledValueType = .int) -> StateExpr? {
         if type == .int, let integer = integer(syntax) { return .value(.int(integer)) }
-        if type == .int, let name = syntax.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
-           let root = roots[Array(name.utf8)] { return .variable(root) }
+        if type == .int, let field = root(syntax) { return .variable(field) }
         if let group = syntax.as(TupleExprSyntax.self), group.elements.count == 1,
-           let element = group.elements.first { return value(element.expression, roots: roots, type: type) }
+           let element = group.elements.first { return value(element.expression, root: root, type: type) }
         if type == .int, let prefix = syntax.as(PrefixOperatorExprSyntax.self),
            ["+", "-"].contains(prefix.operator.text),
-           let operand = value(prefix.expression, roots: roots),
+           let operand = value(prefix.expression, root: root),
            case .value(.int(let number)) = operand {
             if prefix.operator.text == "+" { return operand }
             let result = 0.subtractingReportingOverflow(number)
@@ -476,9 +574,9 @@ package enum OrderedIntSourceSyntaxCheck {
                call.arguments.dropFirst().first?.label?.text == "then",
                call.arguments.last?.label?.text == "else" {
                 let arguments = Array(call.arguments)
-                guard let condition = value(arguments[0].expression, roots: roots, type: .bool),
-                      let yes = value(arguments[1].expression, roots: roots, type: type),
-                      let no = value(arguments[2].expression, roots: roots, type: type) else { return nil }
+                guard let condition = value(arguments[0].expression, root: root, type: .bool),
+                      let yes = value(arguments[1].expression, root: root, type: type),
+                      let no = value(arguments[2].expression, root: root, type: type) else { return nil }
                 return .ifThenElse(condition, yes, no)
             }
             if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
@@ -488,7 +586,7 @@ package enum OrderedIntSourceSyntaxCheck {
                generic.genericArgumentClause.arguments.count == 1,
                generic.genericArgumentClause.arguments.first?.argument.as(IdentifierTypeSyntax.self)?.name.text == "Int",
                call.arguments.allSatisfy({ $0.label == nil }) {
-                let members = call.arguments.compactMap { value($0.expression, roots: roots) }
+                let members = call.arguments.compactMap { value($0.expression, root: root) }
                 guard members.count == call.arguments.count, members.allSatisfy(initialDomainMember) else { return nil }
                 return .setLiteral(members)
             }
@@ -501,7 +599,7 @@ package enum OrderedIntSourceSyntaxCheck {
         } else { return nil }
         if type != .int, operands.count == 3,
            let operation = operands[1].as(BinaryOperatorExprSyntax.self)?.operator.text,
-           let lhs = value(operands[0], roots: roots), let rhs = value(operands[2], roots: roots),
+           let lhs = value(operands[0], root: root), let rhs = value(operands[2], root: root),
            initialLeaf(lhs), initialLeaf(rhs) {
             if type == .set(.int), operation == "...",
                case .value = lhs, case .value = rhs { return .integerRange(lhs, rhs) }
@@ -524,7 +622,7 @@ package enum OrderedIntSourceSyntaxCheck {
             guard let first = elements.first else { return nil }
             let expression = elements.count == 1 ? first
                 : ExprSyntax(SequenceExprSyntax(elements: ExprListSyntax(elements)))
-            return value(expression, roots: roots)
+            return value(expression, root: root)
         }
         guard let lhs = operand(operands[..<split.0]),
               let rhs = operand(operands[(split.0 + 1)...]) else { return nil }

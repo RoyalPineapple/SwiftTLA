@@ -90,7 +90,7 @@ public struct SpecExpressionMacro: ExpressionMacro {
         let parameterScope = hasSeparateScope ? params[1] : params.first
         let rewriter = DSLRewriter(context: context, parameterScope: parameterScope)
         var rewritten = rewriter.rewrite(closure).as(ClosureExprSyntax.self) ?? closure
-        try OrderedIntSourceSyntaxCheck.verifyRewrite(closure, rewritten: rewritten)
+        try OrderedIntSourceSyntaxCheck.verifyRewrite(closure, rewritten: rewritten, header: header)
         let items = specBuilderItems(in: closure)
         if items.count != closure.statements.count {
             var originals = rewritten.statements.makeIterator()
@@ -103,14 +103,17 @@ public struct SpecExpressionMacro: ExpressionMacro {
                 guard let config = header.configuration, params.count == 1 else { throw ModelMacroError.nonLiteralSpecification }
                 return ".init(\(name), scoped: { let \(raw: params[0]) = \(raw: config)._parameters.register(in: $0); \(rewritten.statements) })"
             }
+            func checked(_ built: ExprSyntax) throws -> ExprSyntax {
+                try OrderedIntSourceSyntaxCheck.checkingBuilderOutput(closure, built: built, header: header)
+            }
             if try header.scopedFields(in: closure) != nil {
                 guard header.effects == nil else { throw ModelMacroError.nonLiteralSpecification }
                 if let config = header.configuration {
                     guard params.count == 2 else { throw ModelMacroError.nonLiteralSpecification }
-                    return ".init(\(name), scoped: { let \(raw: params[0]) = $0; let \(raw: params[1]) = \(raw: config)._parameters.register(in: $0); \(rewritten.statements) })"
+                    return try checked("SwiftTLA.TLASpec(\(name), scoped: { let \(raw: params[0]) = $0; let \(raw: params[1]) = \(raw: config)._parameters.register(in: $0); \(rewritten.statements) })")
                 }
                 guard params.count == 1 else { throw ModelMacroError.nonLiteralSpecification }
-                return ".init(\(name), scoped: \(rewritten))"
+                return try checked("SwiftTLA.TLASpec(\(name), scoped: \(rewritten))")
             }
             guard let receiver = params.first, params.count == (header.effects == nil ? 1 : 2) || hasSeparateScope else {
                 throw ModelMacroError.nonLiteralSpecification
@@ -126,9 +129,9 @@ public struct SpecExpressionMacro: ExpressionMacro {
             if let effects = header.effects {
                 let effectBinding: CodeBlockItemSyntax = "let \(raw: params.last!) = $1\n"
                 rewritten.statements.insert(effectBinding, at: rewritten.statements.startIndex)
-                return ".init(\(name), effects: \(raw: effects)Requests.self, scoped: { \(rewritten.statements) })"
+                return try checked("SwiftTLA.TLASpec(\(name), effects: \(raw: effects)Requests.self, scoped: { \(rewritten.statements) })")
             }
-            return ".init(\(name), scoped: { \(rewritten.statements) })"
+            return try checked("SwiftTLA.TLASpec(\(name), scoped: { \(rewritten.statements) })")
         }
         if let effects {
             return ".init(\(name), effects: \(effects.expression), scoped: \(rewritten))"
