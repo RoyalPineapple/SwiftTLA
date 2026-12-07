@@ -312,18 +312,6 @@ private enum EvaluatorMembershipTest {
     case combine(CompiledOperation)
 }
 
-private extension CompiledExpression {
-    /// Membership in Seq and SUBSET over Int needs only the candidate's shape.
-    var mathematicalIntegerMemberShape: FormalValueShape? {
-        switch operation {
-        case .integerSet: return .integer
-        case .powerSet: return children[0].mathematicalIntegerMemberShape.map(FormalValueShape.set)
-        case .sequenceSet: return children[0].mathematicalIntegerMemberShape.map(FormalValueShape.sequence)
-        default: return nil
-        }
-    }
-}
-
 private enum EvaluatorTask {
     case expression(CompiledExpression, EvaluatorScope)
     case finish(CompiledOperation, operandCount: Int)

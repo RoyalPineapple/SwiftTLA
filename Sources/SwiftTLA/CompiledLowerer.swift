@@ -1486,7 +1486,8 @@ struct CompiledLowerer {
                         )
                     }
                     requiredStandardModules.formUnion(shape.requiredStandardModules)
-                    scheduleUnary(value, at: path, scope: scope, operation: .assertView(shape), on: &tasks)
+                    schedule([(value, path)], at: path, scope: scope,
+                             build: { .assertView($0[0].expression, shape) }, on: &tasks)
                 case .negate(let value): scheduleUnary(value, at: path, scope: scope, operation: .negate, on: &tasks)
                 case .stutteringStep(let value, let predicate):
                     guard scope.allowsNextState else {

@@ -176,8 +176,20 @@ extension CompiledExpression {
     package static func operatorReference(_ id: OperatorID) -> Self {
         .init(operation: .operatorReference(id), children: [])
     }
+    /// Membership in Seq and SUBSET over Int needs only the candidate's shape.
+    var mathematicalIntegerMemberShape: FormalValueShape? {
+        switch operation {
+        case .integerSet: return .integer
+        case .powerSet: return children[0].mathematicalIntegerMemberShape.map(FormalValueShape.set)
+        case .sequenceSet: return children[0].mathematicalIntegerMemberShape.map(FormalValueShape.sequence)
+        default: return nil
+        }
+    }
+
     package static func assertView(_ value: Self, _ shape: FormalValueShape) -> Self {
-        .init(operation: .assertView(shape), children: [value])
+        // This view describes the domain exactly. Evaluating it as a finite set would enumerate Int.
+        if case .set(let member) = shape, value.mathematicalIntegerMemberShape == member { return value }
+        return .init(operation: .assertView(shape), children: [value])
     }
     package static func ifThenElse(_ condition: Self, _ then: Self, _ otherwise: Self) -> Self {
         .init(operation: .ifThenElse, children: [condition, then, otherwise])

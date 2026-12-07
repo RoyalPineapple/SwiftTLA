@@ -197,6 +197,9 @@ struct MathematicalIntegerDomainTests {
         }
         let values = Set<Int>([Int.min, 0, Int.max])
         #expect(try evaluateClosed(Subsets(of: Int.all).contains(values).stateExpr) == .bool(true))
+        let sets = Subsets(of: Int.all).assuming(Set<Set<Int>>.self)
+        #expect(try evaluateClosed(Subsets(of: sets).contains(Set([values])).stateExpr) == .bool(true))
+        #expect(throws: EvalError.nonEnumerableIntegerDomain) { try evaluateClosed(sets.stateExpr) }
         #expect(try evaluateClosed(values.isSubset(of: Int.all).stateExpr) == .bool(true))
         #expect(try evaluateClosed(Sequences(of: Int.all).contains(values.sorted()).stateExpr) == .bool(true))
         #expect(throws: EvalError.nonEnumerableIntegerDomain) { try evaluateClosed(Int.all.stateExpr) }
