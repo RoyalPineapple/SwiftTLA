@@ -8,7 +8,7 @@ import Testing
 struct LeastCircularSubstringCorpusModuleContractTests {
   @Test("emits the upstream dependency as a separate module with its scoped finite configuration")
   func emitsModuleBundle() throws {
-    let scenarios = try LeastCircularSubstringChecks.scenarios
+    let scenarios = LeastCircularSubstringChecks.scenarios
     let scenario = try #require(scenarios.first)
     let bundle = try renderCorpusValidation(scenario).tlaBundle
     guard let config = bundle.root.cfg else {
@@ -26,17 +26,17 @@ struct LeastCircularSubstringCorpusModuleContractTests {
 
   @Test("preserves both upstream configurations and typed initial values")
   func retainsUpstreamConfigurations() throws {
-    let scenarios = try LeastCircularSubstringChecks.scenarios
+    let scenarios = LeastCircularSubstringChecks.scenarios
     #expect(scenarios.count == 2)
     for (scenario, expected) in zip(scenarios, [(2, 6, 127), (3, 8, 9_841)]) {
       let machines = try scenario.initialMachines()
       #expect(machines.count == expected.2)
       for machine in machines {
-        #expect(machine.state.n == machine.state.b.count)
-        #expect(machine.state.b.values.allSatisfy { $0 >= 0 && $0 < expected.0 })
-        #expect(machine.state.b.count <= expected.1)
-        #expect(machine.state.f == Dictionary(uniqueKeysWithValues: (0...machine.state.n * 2).map { ($0, -1) }))
-        #expect(machine.state.i == -1 && machine.state.j == 1 && machine.state.k == 0)
+        #expect(machine.state.length == machine.state.input.count)
+        #expect(machine.state.input.values.allSatisfy { $0 >= 0 && $0 < expected.0 })
+        #expect(machine.state.input.count <= expected.1)
+        #expect(machine.state.failureLinks == Dictionary(uniqueKeysWithValues: (0...machine.state.length * 2).map { ($0, -1) }))
+        #expect(machine.state.matched == -1 && machine.state.cursor == 1 && machine.state.bestStart == 0)
       }
     }
     #expect(try LeastCircularSubstringModel.spec.compile().description.actions.map(\.name) == [
