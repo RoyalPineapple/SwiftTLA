@@ -1,4 +1,6 @@
 import SwiftTLA
+import SwiftSyntax
+import SwiftTLACompilerSupport
 
 /// Generated nominal types, including nested fields, resolved before Swift emission.
 package struct NativeTypeDeclarations: Sendable {
@@ -55,7 +57,51 @@ package struct NativeTypeDeclarations: Sendable {
         }
     }
 
-    package init(program: CompiledProgram) {
+    /// The IR shares a set type between Swift Set and FormalSet. Inspect the declared field
+    /// before using a record that contains a set with model-owned element identity.
+    static func recordsUsingFormalSets(in metadata: SourceTypeMetadata, resolver: SourceTypeResolver) -> Set<CompiledValueType> {
+        let domainNames = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName))
+        func matches(_ type: CompiledValueType, _ syntax: TypeSyntax) -> Bool {
+            switch type {
+            case .string:
+                return syntax.trimmedDescription == "FormalString"
+            case .set(.named(let name)):
+                return domainNames.contains(name) && syntax.as(IdentifierTypeSyntax.self)?.name.text == "FormalSet"
+            case .array(let element):
+                guard let array = syntax.as(ArrayTypeSyntax.self) else { return false }
+                return matches(element, array.element)
+            case .dictionary(let key, let value):
+                guard !containsNominal(key), let map = syntax.as(DictionaryTypeSyntax.self) else { return false }
+                return matches(key, map.key) && matches(value, map.value)
+            default:
+                guard supportsPublicValueType(type) else { return false }
+                var components = type.components
+                while let component = components.popLast() {
+                    if component == .string { return false }
+                    components.append(contentsOf: component.components)
+                }
+                return true
+            }
+        }
+        var result: Set<CompiledValueType> = []
+        for (name, declaration) in metadata.structs {
+            let properties = declaration.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
+            let bindings = properties.flatMap(\.bindings)
+            guard bindings.contains(where: { $0.typeAnnotation?.type.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == "FormalSet" }) == true }),
+                  let type = try? resolver.resolve(name), case .nominalRecord(_, let fields) = type,
+                  !supportsPublicValueType(type) else { continue }
+            let fits = fields.allSatisfy { field in
+                guard let binding = bindings.first(where: { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == field.name }),
+                      let syntax = binding.typeAnnotation?.type else { return false }
+                return matches(field.type, syntax)
+            }
+            if fits { result.insert(type) }
+        }
+        return result
+    }
+
+    package init(model: MacroCompilation) {
+        let program = model.program
         var types: [CompiledValueType] = []
         var values: [CompiledValue] = []
         var pendingPrograms = [program]
@@ -121,10 +167,10 @@ package struct NativeTypeDeclarations: Sendable {
             }
             pendingPrograms.append(contentsOf: program.refinements.map(\.abstract))
         }
-        self.init(types: types, literals: values, namedDomains: program.enums.domains)
+        self.init(types: types, literals: values, namedDomains: program.enums.domains, authoredRecords: model.authoredStorageRecords)
     }
 
-    init(types: [CompiledValueType], literals: [CompiledValue], namedDomains: [String: Set<CompiledValue>]) {
+    init(types: [CompiledValueType], literals: [CompiledValue], namedDomains: [String: Set<CompiledValue>], authoredRecords: Set<CompiledValueType> = []) {
         var names: [CompiledValueType: String] = [:]
         var records: [CompiledValueType] = []
         var nominalRecords: [CompiledValueType] = []
@@ -147,7 +193,7 @@ package struct NativeTypeDeclarations: Sendable {
             case .tuple where type.tupleDeclaration != nil: break
             case .nominalRecord:
                 nominalRecords.append(type)
-                if !Self.supportsPublicValueType(type) {
+                if !Self.supportsPublicValueType(type) && !authoredRecords.contains(type) {
                     names[type] = "NativeRecord\(records.count)"
                     records.append(type)
                 }

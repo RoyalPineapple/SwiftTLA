@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum DisruptorSPMCModel {
-    package enum ThreadID: String, CaseIterable, FiniteTLAValueDomain {
+    package enum ThreadID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case w, r1, r2, r3
         package static let finiteValues = allCases
         package static var defaultValue: Self { ThreadID.w }
@@ -21,97 +21,120 @@ package enum DisruptorSPMCModel {
     package typealias Slot = OneOf<Int, Empty>
     package struct Buffer: Hashable, Sendable {
         package let slots: [Int: Slot]
-        package let readers: [Int: Set<ThreadID>]
-        package let writers: [Int: Set<ThreadID>]
+        package let readers: [Int: FormalSet<ThreadID>]
+        package let writers: [Int: FormalSet<ThreadID>]
     }
     package struct ReadPosition: Hashable, Sendable {
         package let reader: ThreadID
         package let sequence: Int
     }
-    private enum Step: String, CaseIterable {
-        case beginWrite = "BeginWrite", endWrite = "EndWrite", beginRead = "BeginRead", endRead = "EndRead"
+    package struct Configuration {
+        @TLAName("Writers") package let writers: FormalSet<ThreadID>
+        @TLAName("Readers") package let readers: FormalSet<ThreadID>
+        @TLAName("Size") package let bufferSize: Int
+        @TLAName("MaxPublished") package let maxPublished: Int
+        @TLAName("NULL_1") package let emptySlot: Empty
     }
+
+    package enum Phase: String, CaseIterable, FormalCollectionElement {
+        case advance = "Advance", access = "Access"
+    }
+
+    package struct State {
+        @TLAName("ringbuffer") package var buffer: Buffer
+        package var published: Int = -1
+        @TLAName("read") package var readPosition: FormalDictionary<ThreadID, Int>
+        package var consumed: FormalDictionary<ThreadID, [Int]>
+        @TLAName("pc") package var phase: FormalDictionary<ThreadID, Phase>
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("BeginWrite") case beginWrite(writer: ThreadID)
+        @TLAName("EndWrite") case endWrite(writer: ThreadID)
+        @TLAName("BeginRead") case beginRead(reader: ThreadID)
+        @TLAName("EndRead") case endRead(reader: ThreadID)
+    }
+
     package static var spec: TLASpec {
-        #spec("MCDisruptor_SPMC") { scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCDisruptor_SPMC") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers, .sequences, .finiteSets)
-            let writers = scope.parameter(tlaName: "Writers", as: Set<ThreadID>.self, in: Subsets(of: Set<ThreadID>([ThreadID.w])))
-            let readers = scope.parameter(tlaName: "Readers", as: Set<ThreadID>.self, in: Subsets(of: Set<ThreadID>([ThreadID.r1, ThreadID.r2, ThreadID.r3])))
-            let bufferSize = scope.parameter(tlaName: "Size", as: Int.self, in: Int.all)
-            let maxPublished = scope.parameter(tlaName: "MaxPublished", as: Int.self, in: Int.all)
-            // NULL is the model value; NULL_1 is its parameter in the generated CFG.
-            let emptySlot = scope.parameter(tlaName: "NULL_1", as: Empty.self, in: Set<Empty>([Empty.null]))
+            let writers = config.writers
+            let readers = config.readers
+            let bufferSize = config.bufferSize
+            let maxPublished = config.maxPublished
+            let emptySlot = config.emptySlot
             Assume(writers.count == 1 && !readers.isEmpty && writers.intersection(readers).isEmpty)
             Assume(bufferSize > 0 && maxPublished > 0)
             let threads = writers.union(readers)
             let indices = IntRange(0, through: bufferSize - 1)
-            let emptyAccess = Dictionary<Int, Set<ThreadID>>.mapping(over: indices) { _ in Set<ThreadID>() }
-            let ringBuffer = scope.sharedVar(tlaName: "ringbuffer", initial: Buffer.expression(
-                slots: Dictionary<Int, Slot>.mapping(over: indices) { _ in Slot.second(emptySlot) },
-                readers: emptyAccess, writers: emptyAccess))
-            let published = scope.sharedVar(initial: -1)
-            let read = scope.sharedVar(initial: Dictionary<ThreadID, Int>.mapping(over: readers) { _ in -1 })
-            let consumed = scope.sharedVar(initial: Dictionary<ThreadID, [Int]>.mapping(over: readers) { _ in [Int]() })
-            let pc = scope.sharedVar(initial: Dictionary<ThreadID, String>.mapping(over: threads) { _ in "Advance" })
+            let emptyAccess = Dictionary<Int, FormalSet<ThreadID>>.mapping(over: indices) { _ in FormalSet<ThreadID>() }
+            let state = State.initially(in: scope,
+                buffer: .value(Buffer.expression(
+                    slots: Dictionary<Int, Slot>.mapping(over: indices) { _ in Slot.second(emptySlot) },
+                    readers: emptyAccess, writers: emptyAccess)),
+                readPosition: .value(FormalDictionary<ThreadID, Int>.mapping(over: readers) { _ in -1 }),
+                consumed: .value(FormalDictionary<ThreadID, [Int]>.mapping(over: readers) { _ in [Int]() }),
+                phase: .value(FormalDictionary<ThreadID, Phase>.mapping(over: threads) { _ in Phase.advance }))
 
-            Do(Step.beginWrite, over: writers) { writer in
-                let sequence = published + 1
+            Do(Action.Label.beginWrite, over: writers) { writer in
+                let sequence = state.published + 1
                 let slotIndex = sequence % bufferSize
-                Guard(readers.allSatisfy { reader in read[reader] >= sequence - bufferSize })
-                Guard(pc[writer] == "Advance")
-                pc[writer].set("Access")
-                ringBuffer.writers[slotIndex].insert(writer)
-                ringBuffer.slots[slotIndex].set(Slot.first(sequence))
+                Guard(readers.allSatisfy { reader in state.readPosition[reader] >= sequence - bufferSize })
+                Guard(state.phase[writer] == Phase.advance)
+                state.phase[writer].set(Phase.access)
+                state.buffer.writers[slotIndex].insert(writer)
+                state.buffer.slots[slotIndex].set(Slot.first(sequence))
             }
-            Do(Step.endWrite, over: writers) { writer in
-                let sequence = published + 1
+            Do(Action.Label.endWrite, over: writers) { writer in
+                let sequence = state.published + 1
                 let slotIndex = sequence % bufferSize
-                Guard(pc[writer] == "Access")
-                pc[writer].set("Advance")
-                ringBuffer.writers[slotIndex].remove(writer)
-                published.set(sequence)
+                Guard(state.phase[writer] == Phase.access)
+                state.phase[writer].set(Phase.advance)
+                state.buffer.writers[slotIndex].remove(writer)
+                state.published.set(sequence)
             }
-            let beginRead = Do(Step.beginRead, over: readers) { reader in
-                let sequence = read[reader] + 1
+            let beginRead = Do(Action.Label.beginRead, over: readers) { reader in
+                let sequence = state.readPosition[reader] + 1
                 let slotIndex = sequence % bufferSize
-                Guard(pc[reader] == "Advance" && published >= sequence)
-                pc[reader].set("Access")
-                ringBuffer.readers[slotIndex].insert(reader)
-                consumed[reader].append(ringBuffer.slots[slotIndex].assuming(Int.self))
+                Guard(state.phase[reader] == Phase.advance && state.published >= sequence)
+                state.phase[reader].set(Phase.access)
+                state.buffer.readers[slotIndex].insert(reader)
+                state.consumed[reader].append(state.buffer.slots[slotIndex].assuming(Int.self))
             }
-            let endRead = Do(Step.endRead, over: readers) { reader in
-                let sequence = read[reader] + 1
+            let endRead = Do(Action.Label.endRead, over: readers) { reader in
+                let sequence = state.readPosition[reader] + 1
                 let slotIndex = sequence % bufferSize
-                Guard(pc[reader] == "Access")
-                pc[reader].set("Advance")
-                ringBuffer.readers[slotIndex].remove(reader)
-                read[reader].set(sequence)
+                Guard(state.phase[reader] == Phase.access)
+                state.phase[reader].set(Phase.advance)
+                state.buffer.readers[slotIndex].remove(reader)
+                state.readPosition[reader].set(sequence)
             }
             WeakFairness(each: beginRead)
             WeakFairness(each: endRead)
-            Constraint(published < maxPublished)
+            Constraint(state.published < maxPublished)
             Invariant("NoDataRaces") {
                 indices.allSatisfy { i in
-                    (ringBuffer.readers[i].isEmpty || ringBuffer.writers[i].isEmpty) && ringBuffer.writers[i].count <= 1
+                    (state.buffer.readers[i].isEmpty || state.buffer.writers[i].isEmpty) && state.buffer.writers[i].count <= 1
                 }
             }
             Invariant("TypeOk") {
-                ringBuffer.slots.keys == indices && ringBuffer.readers.keys == indices && ringBuffer.writers.keys == indices
+                state.buffer.slots.keys == indices && state.buffer.readers.keys == indices && state.buffer.writers.keys == indices
                 indices.allSatisfy { i in
-                    (ringBuffer.slots[i] == Slot.second(emptySlot) || Int.all.contains(ringBuffer.slots[i].assuming(Int.self))) &&
-                    ringBuffer.readers[i].isSubset(of: readers) && ringBuffer.writers[i].isSubset(of: writers)
+                    (state.buffer.slots[i] == Slot.second(emptySlot) || Int.all.contains(state.buffer.slots[i].assuming(Int.self))) &&
+                    state.buffer.readers[i].isSubset(of: readers) && state.buffer.writers[i].isSubset(of: writers)
                 }
-                Int.all.contains(published) && Functions(from: readers, to: Int.all).contains(read)
-                Functions(from: threads, to: Set<String>(["Advance", "Access"])).contains(pc)
-                consumed.keys == readers && readers.allSatisfy { reader in
-                    consumed[reader].allSatisfy { sequence in sequence >= 0 }
+                Int.all.contains(state.published) && Functions(from: readers, to: Int.all).contains(state.readPosition)
+                Functions(from: threads, to: Set<Phase>([.advance, .access])).contains(state.phase)
+                state.consumed.keys == readers && readers.allSatisfy { reader in
+                    state.consumed[reader].allSatisfy { sequence in sequence >= 0 }
                 }
             }
             let subjects = readers.flatMapping { r in IntRange(0, through: maxPublished - 1).mapping { i in
                 ReadPosition.expression(reader: r, sequence: i)
             } }
             Temporal("Liveliness", forEach: subjects) { pair in
-                .eventuallyAlways(pair.sequence > published || (consumed[pair.reader].count >= pair.sequence + 1 &&
-                    consumed[pair.reader][pair.sequence + 1] == pair.sequence))
+                .eventuallyAlways(pair.sequence > state.published || (state.consumed[pair.reader].count >= pair.sequence + 1 &&
+                    state.consumed[pair.reader][pair.sequence + 1] == pair.sequence))
             }
         }
     }
@@ -120,12 +143,12 @@ package enum DisruptorSPMCModel {
 package enum DisruptorSPMCChecks {
     package typealias Run = DisruptorSPMCModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(writers: [.w], readers: [.r1, .r2, .r3], bufferSize: 4, maxPublished: 10, emptySlot: .null),
-                     checking: [.NoDataRaces, .TypeOk, .Liveliness],
-                     deadlock: nil)
-        }
-    }
+    package static let upstream = Run.run("Upstream",
+        configuration: .init(writers: [.w], readers: [.r1, .r2, .r3], bufferSize: 4, maxPublished: 10, emptySlot: .null),
+        checking: [.NoDataRaces, .TypeOk, .Liveliness],
+        deadlock: nil)
+
+    package static let small = Run.run("Small",
+        configuration: .init(writers: [.r1], readers: [.w], bufferSize: 2, maxPublished: 3, emptySlot: .null),
+        checking: [.NoDataRaces, .TypeOk, .Liveliness], deadlock: nil)
 }

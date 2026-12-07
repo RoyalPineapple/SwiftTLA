@@ -7,6 +7,7 @@ package final class MacroCompilation: Sendable {
     var supportsPublicActions: Bool { hasPublicActionDeclarations || (namespace && authoredHeader?.actions != nil) }
     let hasPublicActionDeclarations: Bool
     package let isParameterlessRefinementTarget: Bool
+    let authoredStorageRecords: Set<CompiledValueType>
     let sourceSetIdentities: Set<String>
     let constrainedConfigurationFields: Set<String>
     let authoredHeader: SpecTypeHeader?
@@ -22,10 +23,11 @@ package final class MacroCompilation: Sendable {
     let procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource]
 
     package init(typeName: String, namespace: Bool = false, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:], payloadLabels: [String: [String]] = [:], constrainedConfigurationFields: Set<String> = [],
-         sourceSetIdentities: Set<String> = [], isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil, authoredHeader: SpecTypeHeader? = nil, directCopySource: DirectCopySource? = nil,
+         sourceSetIdentities: Set<String> = [], authoredStorageRecords: Set<CompiledValueType> = [], isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil, authoredHeader: SpecTypeHeader? = nil, directCopySource: DirectCopySource? = nil,
          directCopyLexicalSource: DirectCopyLexicalSource? = nil,
          stackSeedSource: OrderedIntStackSeedSource? = nil,
          procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = []) throws {
+        self.authoredStorageRecords = authoredStorageRecords
         self.sourceSetIdentities = sourceSetIdentities
         self.authoredHeader = authoredHeader
         self.effectsType = effectsType

@@ -75,7 +75,7 @@ extension ModelExpansion {
             return prior.facts
         }
         guard let model = compiled ?? (try? TLASpecVerifier.parseAndVerify(declaration, modules: formalModules)) else { return nil }
-        let facts = DeclarationFacts(model, types: sharedTypes ?? NativeTypeDeclarations(program: model.program))
+        let facts = DeclarationFacts(model, types: sharedTypes ?? NativeTypeDeclarations(model: model))
         cache[key] = LastDeclaration(source: source, owner: owner, facts: facts)
         return facts
     }
@@ -195,7 +195,7 @@ extension ModelExpansion {
                       let end = context.location(of: endToken, at: .beforeTrailingTrivia, filePathMode: .filePath) else { return nil }
                 return ".init(file: \(start.file), line: \(start.line), column: \(start.column), endLine: \(end.line), endColumn: \(end.column))"
             }
-            let types = NativeTypeDeclarations(program: model.program)
+            let types = NativeTypeDeclarations(model: model)
             _ = declarationFacts(declaration, compiled: model, sharedTypes: types)
             return try SwiftNativeCompiler.members(for: model, sharedTypes: types)
         } catch let diagnostic as SourceParseDiagnostic {

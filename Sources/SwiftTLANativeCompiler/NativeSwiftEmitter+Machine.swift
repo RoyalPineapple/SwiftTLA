@@ -593,6 +593,8 @@ extension NativeSwiftEmitter {
                     NativeTypeDeclarations.supportsPublicValueType(member): continue
                 case .oneOf where NativeTypeDeclarations.supportsPublicValueType(member) && hasDistinctRecordShapes(member):
                     continue
+                case .array(let element):
+                    pending.append(element)
                 case .set(let element) where nativeSetIdentity(for: member) != nil:
                     pending.append(element)
                 case .dictionary(let key, let value) where nativeDictionaryIdentities(for: member) != nil:
