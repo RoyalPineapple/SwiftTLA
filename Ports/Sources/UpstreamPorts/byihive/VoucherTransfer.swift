@@ -98,8 +98,8 @@ package enum VoucherTransferModel {
             let transferMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.transfer)))
             let abortMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.abort)))
 
-            let allVouchersAreValid = Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(VoucherStatus.valid)).contains(state.voucherStatus)
-            let allLifecyclesAreWorking = Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(LifecyclePhase.working)).contains(state.lifecyclePhase)
+            let allVouchersAreValid = Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(.valid)).contains(state.voucherStatus)
+            let allLifecyclesAreWorking = Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(.working)).contains(state.lifecyclePhase)
 
             Do(Action.Label.providerRecordsPreparedPair, over: participants, participants) { sourceHolder, destinationHolder in
                 Guard(allVouchersAreValid)
@@ -191,11 +191,11 @@ package enum VoucherTransferModel {
             }
 
             Invariant("VTPTypeOK") {
-                Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(VoucherStatus.valid)).contains(state.voucherStatus)
-                Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(LifecyclePhase.working)).contains(state.lifecyclePhase)
-                Functions(from: sourceHolders, to: SetExpr<ParticipantPhase>.literal(ParticipantPhase.holding, ParticipantPhase.prepared, ParticipantPhase.transferred, ParticipantPhase.aborted)).contains(state.sourceHolderState)
-                Functions(from: destinationHolders, to: SetExpr<ParticipantPhase>.literal(ParticipantPhase.waiting, ParticipantPhase.prepared, ParticipantPhase.holding, ParticipantPhase.aborted)).contains(state.destinationHolderState)
-                SetExpr<ProviderPhase>.literal(ProviderPhase.initial, ProviderPhase.done).contains(state.transactionProviderState)
+                Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(.valid)).contains(state.voucherStatus)
+                Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(.working)).contains(state.lifecyclePhase)
+                Functions(from: sourceHolders, to: SetExpr<ParticipantPhase>.literal(.holding, .prepared, .transferred, .aborted)).contains(state.sourceHolderState)
+                Functions(from: destinationHolders, to: SetExpr<ParticipantPhase>.literal(.waiting, .prepared, .holding, .aborted)).contains(state.destinationHolderState)
+                SetExpr<ProviderPhase>.literal(.initial, .done).contains(state.transactionProviderState)
                 state.preparedParticipants.isSubset(of: participants)
                 state.messages.allSatisfy { message in
                     message == transferMessage || message == abortMessage

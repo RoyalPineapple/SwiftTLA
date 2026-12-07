@@ -98,8 +98,8 @@ package enum VoucherCancelModel {
             let cancelMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.cancel)))
             let abortMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.abort)))
 
-            let allVouchersAreValid = Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(VoucherStatus.valid)).contains(state.voucherStatus)
-            let allLifecyclesAreWorking = Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(LifecyclePhase.working)).contains(state.lifecyclePhase)
+            let allVouchersAreValid = Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(.valid)).contains(state.voucherStatus)
+            let allLifecyclesAreWorking = Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(.working)).contains(state.lifecyclePhase)
 
             Do(Action.Label.providerRecordsPreparedPair, over: participants, participants) { holder, issuer in
                 Guard(allVouchersAreValid)
@@ -146,8 +146,8 @@ package enum VoucherCancelModel {
             }
 
             Do(Action.Label.holderReceivesCancel, over: holders) { holder in
-                Guard(Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(VoucherStatus.valid, VoucherStatus.cancelled)).contains(state.voucherStatus))
-                Guard(Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(LifecyclePhase.working, LifecyclePhase.done)).contains(state.lifecyclePhase))
+                Guard(Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(.valid, .cancelled)).contains(state.voucherStatus))
+                Guard(Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(.working, .done)).contains(state.lifecyclePhase))
                 Guard(state.holderState[holder] == ParticipantPhase.holding)
                 Guard(state.messages.contains(cancelMessage))
                 state.holderState[holder].set(ParticipantPhase.cancelled)
@@ -177,8 +177,8 @@ package enum VoucherCancelModel {
             }
 
             Do(Action.Label.issuerReceivesCancel, over: issuers) { issuer in
-                Guard(Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(VoucherStatus.valid, VoucherStatus.cancelled)).contains(state.voucherStatus))
-                Guard(Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(LifecyclePhase.working, LifecyclePhase.done)).contains(state.lifecyclePhase))
+                Guard(Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(.valid, .cancelled)).contains(state.voucherStatus))
+                Guard(Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(.working, .done)).contains(state.lifecyclePhase))
                 Guard(state.issuerState[issuer] == ParticipantPhase.waiting)
                 Guard(state.messages.contains(cancelMessage))
                 state.issuerState[issuer].set(ParticipantPhase.cancelled)
@@ -193,11 +193,11 @@ package enum VoucherCancelModel {
             }
 
             Invariant("VTPTypeOK") {
-                Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(VoucherStatus.valid, VoucherStatus.cancelled)).contains(state.voucherStatus)
-                Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(LifecyclePhase.working, LifecyclePhase.done)).contains(state.lifecyclePhase)
-                Functions(from: holders, to: SetExpr<ParticipantPhase>.literal(ParticipantPhase.holding, ParticipantPhase.prepared, ParticipantPhase.cancelled, ParticipantPhase.aborted)).contains(state.holderState)
-                Functions(from: issuers, to: SetExpr<ParticipantPhase>.literal(ParticipantPhase.waiting, ParticipantPhase.prepared, ParticipantPhase.cancelled, ParticipantPhase.aborted)).contains(state.issuerState)
-                SetExpr<ProviderPhase>.literal(ProviderPhase.initial, ProviderPhase.done).contains(state.transactionProviderState)
+                Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(.valid, .cancelled)).contains(state.voucherStatus)
+                Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(.working, .done)).contains(state.lifecyclePhase)
+                Functions(from: holders, to: SetExpr<ParticipantPhase>.literal(.holding, .prepared, .cancelled, .aborted)).contains(state.holderState)
+                Functions(from: issuers, to: SetExpr<ParticipantPhase>.literal(.waiting, .prepared, .cancelled, .aborted)).contains(state.issuerState)
+                SetExpr<ProviderPhase>.literal(.initial, .done).contains(state.transactionProviderState)
                 state.preparedParticipants.isSubset(of: participants)
                 state.messages.allSatisfy { message in
                     message == cancelMessage || message == abortMessage

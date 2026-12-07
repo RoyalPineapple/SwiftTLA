@@ -98,8 +98,8 @@ package enum VoucherRedeemModel {
             let redeemMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.redeem)))
             let abortMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.abort)))
 
-            let allVouchersAreValid = Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(VoucherStatus.valid)).contains(state.voucherStatus)
-            let allLifecyclesAreWorking = Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(LifecyclePhase.working)).contains(state.lifecyclePhase)
+            let allVouchersAreValid = Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(.valid)).contains(state.voucherStatus)
+            let allLifecyclesAreWorking = Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(.working)).contains(state.lifecyclePhase)
 
             Do(Action.Label.providerRecordsPreparedPair, over: participants, participants) { holder, collector in
                 Guard(allVouchersAreValid)
@@ -146,8 +146,8 @@ package enum VoucherRedeemModel {
             }
 
             Do(Action.Label.holderReceivesRedeem, over: holders) { holder in
-                Guard(Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(VoucherStatus.valid, VoucherStatus.redeemed)).contains(state.voucherStatus))
-                Guard(Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(LifecyclePhase.working, LifecyclePhase.done)).contains(state.lifecyclePhase))
+                Guard(Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(.valid, .redeemed)).contains(state.voucherStatus))
+                Guard(Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(.working, .done)).contains(state.lifecyclePhase))
                 Guard(state.holderState[holder] == ParticipantPhase.holding)
                 Guard(state.messages.contains(redeemMessage))
                 state.holderState[holder].set(ParticipantPhase.redeemed)
@@ -177,8 +177,8 @@ package enum VoucherRedeemModel {
             }
 
             Do(Action.Label.collectorReceivesRedeem, over: collectors) { collector in
-                Guard(Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(VoucherStatus.valid, VoucherStatus.redeemed)).contains(state.voucherStatus))
-                Guard(Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(LifecyclePhase.working, LifecyclePhase.done)).contains(state.lifecyclePhase))
+                Guard(Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(.valid, .redeemed)).contains(state.voucherStatus))
+                Guard(Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(.working, .done)).contains(state.lifecyclePhase))
                 Guard(state.collectorState[collector] == ParticipantPhase.waiting)
                 Guard(state.messages.contains(redeemMessage))
                 state.collectorState[collector].set(ParticipantPhase.redeemed)
@@ -193,11 +193,11 @@ package enum VoucherRedeemModel {
             }
 
             Invariant("VTPTypeOK") {
-                Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(VoucherStatus.valid, VoucherStatus.redeemed)).contains(state.voucherStatus)
-                Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(LifecyclePhase.working, LifecyclePhase.done)).contains(state.lifecyclePhase)
-                Functions(from: holders, to: SetExpr<ParticipantPhase>.literal(ParticipantPhase.holding, ParticipantPhase.prepared, ParticipantPhase.redeemed, ParticipantPhase.aborted)).contains(state.holderState)
-                Functions(from: collectors, to: SetExpr<ParticipantPhase>.literal(ParticipantPhase.waiting, ParticipantPhase.prepared, ParticipantPhase.redeemed, ParticipantPhase.aborted)).contains(state.collectorState)
-                SetExpr<ProviderPhase>.literal(ProviderPhase.initial, ProviderPhase.done).contains(state.transactionProviderState)
+                Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(.valid, .redeemed)).contains(state.voucherStatus)
+                Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(.working, .done)).contains(state.lifecyclePhase)
+                Functions(from: holders, to: SetExpr<ParticipantPhase>.literal(.holding, .prepared, .redeemed, .aborted)).contains(state.holderState)
+                Functions(from: collectors, to: SetExpr<ParticipantPhase>.literal(.waiting, .prepared, .redeemed, .aborted)).contains(state.collectorState)
+                SetExpr<ProviderPhase>.literal(.initial, .done).contains(state.transactionProviderState)
                 state.preparedParticipants.isSubset(of: participants)
                 state.messages.allSatisfy { message in
                     message == redeemMessage || message == abortMessage
