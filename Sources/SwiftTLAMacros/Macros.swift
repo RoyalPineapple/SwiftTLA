@@ -44,7 +44,7 @@ public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAPlu
 
 /// Restricts a Configuration field to an explicit formal set of allowed values.
 @attached(peer)
-public macro TLADomain<Domain: FormalSetValue>(_ domain: some TypedExpression<Domain>) = #externalMacro(module: "SwiftTLAPlugin", type: "ConfigurationDomainMacro")
+public macro TLADomain<Domain: FormalSetValue, Expression: TypedExpression<Domain>>(_ domain: Expression) = #externalMacro(module: "SwiftTLAPlugin", type: "ConfigurationDomainMacro")
 
 @attached(memberAttribute)
 @attached(member, names: named(Label))

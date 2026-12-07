@@ -52,12 +52,12 @@ package enum APGermanDataModel {
     }
 
     package struct Configuration {
-        @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
-        package let nodes: Set<Node>
+        @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(FormalSet<Node>.self)))
+        package let nodes: FormalSet<Node>
         @TLADomain(Set<Node>([.noNode, .apNoNode]))
         package let noNode: Node
-        @TLADomain(NonEmptySubsets(of: Set<Payload>([.d1, .d2, .ap1, .ap2]).assuming(Set<Payload>.self)))
-        package let data: Set<Payload>
+        @TLADomain(NonEmptySubsets(of: Set<Payload>([.d1, .d2, .ap1, .ap2]).assuming(FormalSet<Payload>.self)))
+        package let data: FormalSet<Payload>
         @TLADomain(Set<Payload>([.noData, .apNoData]))
         package let noData: Payload
     }
