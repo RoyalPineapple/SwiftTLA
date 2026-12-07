@@ -10,7 +10,7 @@ struct QuantifiedDictionaryReadTests {
         #expect(try runtime.invariantHolds(predicate, in: state))
 
         let machine = try #require(try QualifiedFieldRead.Machine.initialMachines().first)
-        #expect(try machine.violatedInvariants(checking: [.separateBindings]).isEmpty)
+        #expect(try machine.violatedInvariants(checking: [.separateBindings], atLevel: 1).isEmpty)
     }
 
     @Test func repeatedReadsRespectTheKeyAndFirstReachedFailure() throws {
