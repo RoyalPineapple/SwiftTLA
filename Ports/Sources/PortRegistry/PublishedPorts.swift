@@ -77,7 +77,7 @@ private let models: [PortModel] = [
     .init(id: "sliding-puzzles", file: "SlidingPuzzles/SlidingPuzzles.swift", scenarios: { SlidingPuzzlesChecks.scenarios }),
     .init(id: "misra-parallel-reachable", file: "MisraReachability/ParallelReachable.swift", scenarios: { try [ParallelReachableChecks.upstream] }),
     .init(id: "misra-reachable", file: "MisraReachability/Reachable.swift", scenarios: { try [ReachableChecks.upstream] }),
-    .init(id: "bosco", file: "bosco/Bosco.swift", scenarios: { try [BoscoChecks.fourProcesses] }),
+    .init(id: "bosco", file: "bosco/Bosco.swift", scenarios: { [BoscoChecks.fourProcesses, BoscoChecks.twoCorrectProcesses] }),
     .init(id: "ap-par-reach", file: "MisraReachability/APParallelReachability.swift", scenarios: { try [APParallelReachabilityChecks.apParReach] }),
     .init(id: "multipaxos-smr", file: "MultiPaxos-SMR/MultiPaxosSMR.swift", scenarios: { try [MultiPaxosSMRChecks.small] }),
     .init(id: "buffered-random-access-file", file: "braf/BufferedRandomAccessFile.swift", scenarios: { try [BufferedRandomAccessFileChecks.bufferedFile] }),
