@@ -25,7 +25,7 @@ private let models: [PortModel] = [
     .init(id: "bounded-btree", file: "btree/BoundedBTree.swift", scenarios: { try [BoundedBTreeChecks.upstream] }),
     .init(id: "test-graphs-workers", file: "TLC/OrderedGraphChecker.swift", scenarios: { try OrderedGraphCheckerChecks.scenarios }),
     .init(id: "sailfish", file: "dag-consensus/SailfishConsensus.swift", scenarios: { try SailfishConsensusChecks.scenarios }),
-    .init(id: "test-mc-reachability", file: "TLC/AbstractGraphChecker.swift", scenarios: { try AbstractGraphCheckerChecks.scenarios }),
+    .init(id: "test-mc-reachability", file: "TLC/AbstractGraphChecker.swift", scenarios: { AbstractGraphCheckerChecks.scenarios }),
     .init(id: "yoyo", file: "YoYo/YoYoAllGraphs.swift", scenarios: { try [YoYoAllGraphsChecks.upstream] }),
     .init(id: "folklore-broadcast", file: "bcastFolklore/FolkloreBroadcast.swift", scenarios: { try FolkloreBroadcastChecks.scenarios }),
     .init(id: "checkpoint-coordination", file: "CheckpointCoordination/CheckpointCoordination.swift", scenarios: { try CheckpointCoordinationChecks.scenarios }),
