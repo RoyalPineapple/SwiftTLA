@@ -35,6 +35,23 @@ package enum VoucherTransferModel {
     package struct Broadcast: Hashable, Sendable { package let type: MessageKind }
     package typealias OtherMessage = OneOf<DestinationPrepared, Broadcast>
     package typealias Message = OneOf<SourcePrepared, OtherMessage>
+    package enum VoucherStatus: String, CaseIterable, FormalCollectionElement {
+        case valid
+    }
+
+    package enum LifecyclePhase: String, CaseIterable, FormalCollectionElement {
+        case working
+    }
+
+    package enum ParticipantPhase: String, CaseIterable, FormalCollectionElement {
+        case aborted, holding, prepared, transferred, waiting
+    }
+
+    package enum ProviderPhase: String, CaseIterable, FormalCollectionElement {
+        case initial = "init"
+        case done
+    }
+
     package struct Configuration {
         @TLAName("V") package let vouchers: FormalSet<Voucher>
         @TLAName("SH") package let sourceHolders: FormalSet<Participant>
@@ -42,11 +59,11 @@ package enum VoucherTransferModel {
     }
 
     package struct State {
-        @TLAName("vState") package var voucherStatus: FormalDictionary<Voucher, FormalString>
-        @TLAName("vlcState") package var lifecyclePhase: FormalDictionary<Voucher, FormalString>
-        @TLAName("shState") package var sourceHolderState: FormalDictionary<Participant, FormalString>
-        @TLAName("dhState") package var destinationHolderState: FormalDictionary<Participant, FormalString>
-        @TLAName("vtpState") package var transactionProviderState: FormalString = "init"
+        @TLAName("vState") package var voucherStatus: FormalDictionary<Voucher, VoucherStatus>
+        @TLAName("vlcState") package var lifecyclePhase: FormalDictionary<Voucher, LifecyclePhase>
+        @TLAName("shState") package var sourceHolderState: FormalDictionary<Participant, ParticipantPhase>
+        @TLAName("dhState") package var destinationHolderState: FormalDictionary<Participant, ParticipantPhase>
+        @TLAName("vtpState") package var transactionProviderState: ProviderPhase = ProviderPhase.initial
         @TLAName("vtpTPrepared") package var preparedParticipants: FormalSet<Participant>
         @TLAName("msgs") package var messages: FormalSet<Message>
     }
@@ -72,22 +89,22 @@ package enum VoucherTransferModel {
             let destinationHolders = config.destinationHolders
             let participants = sourceHolders.union(destinationHolders)
             let state = State.initially(in: scope,
-                voucherStatus: .value(FormalDictionary<Voucher, FormalString>.mapping(over: vouchers) { _ in "valid" }),
-                lifecyclePhase: .value(FormalDictionary<Voucher, FormalString>.mapping(over: vouchers) { _ in "working" }),
-                sourceHolderState: .value(FormalDictionary<Participant, FormalString>.mapping(over: sourceHolders) { _ in "holding" }),
-                destinationHolderState: .value(FormalDictionary<Participant, FormalString>.mapping(over: destinationHolders) { _ in "waiting" }),
+                voucherStatus: .value(FormalDictionary<Voucher, VoucherStatus>.mapping(over: vouchers) { _ in VoucherStatus.valid }),
+                lifecyclePhase: .value(FormalDictionary<Voucher, LifecyclePhase>.mapping(over: vouchers) { _ in LifecyclePhase.working }),
+                sourceHolderState: .value(FormalDictionary<Participant, ParticipantPhase>.mapping(over: sourceHolders) { _ in ParticipantPhase.holding }),
+                destinationHolderState: .value(FormalDictionary<Participant, ParticipantPhase>.mapping(over: destinationHolders) { _ in ParticipantPhase.waiting }),
                 preparedParticipants: .value(FormalSet<Participant>()),
                 messages: .value(FormalSet<Message>()))
             let transferMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.transfer)))
             let abortMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.abort)))
 
-            let allVouchersAreValid = Functions(from: vouchers, to: SetExpr<FormalString>.literal("valid")).contains(state.voucherStatus)
-            let allLifecyclesAreWorking = Functions(from: vouchers, to: SetExpr<FormalString>.literal("working")).contains(state.lifecyclePhase)
+            let allVouchersAreValid = Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(VoucherStatus.valid)).contains(state.voucherStatus)
+            let allLifecyclesAreWorking = Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(LifecyclePhase.working)).contains(state.lifecyclePhase)
 
             Do(Action.Label.providerRecordsPreparedPair, over: participants, participants) { sourceHolder, destinationHolder in
                 Guard(allVouchersAreValid)
                 Guard(allLifecyclesAreWorking)
-                Guard(state.transactionProviderState == "init")
+                Guard(state.transactionProviderState == ProviderPhase.initial)
                 Guard(state.messages.contains(Message.first(SourcePrepared.expression(type: MessageKind.prepared, vsh: sourceHolder))))
                 Guard(state.messages.contains(Message.second(OtherMessage.first(DestinationPrepared.expression(type: MessageKind.prepared, vdh: destinationHolder)))))
                 state.preparedParticipants.insert(sourceHolder)
@@ -95,90 +112,90 @@ package enum VoucherTransferModel {
             }
 
             Do(Action.Label.providerTransfer, over: vouchers) { voucher in
-                Guard(state.voucherStatus[voucher] == "valid")
-                Guard(state.lifecyclePhase[voucher] == "working")
-                Guard(state.transactionProviderState == "init")
+                Guard(state.voucherStatus[voucher] == VoucherStatus.valid)
+                Guard(state.lifecyclePhase[voucher] == LifecyclePhase.working)
+                Guard(state.transactionProviderState == ProviderPhase.initial)
                 Guard(state.preparedParticipants == participants)
-                state.transactionProviderState.set("done")
+                state.transactionProviderState.set(ProviderPhase.done)
                 state.messages.insert(transferMessage)
             }
 
             Do(Action.Label.providerAbort, over: vouchers) { voucher in
-                Guard(state.voucherStatus[voucher] == "valid")
-                Guard(state.lifecyclePhase[voucher] == "working")
-                Guard(state.transactionProviderState == "init")
-                state.transactionProviderState.set("done")
+                Guard(state.voucherStatus[voucher] == VoucherStatus.valid)
+                Guard(state.lifecyclePhase[voucher] == LifecyclePhase.working)
+                Guard(state.transactionProviderState == ProviderPhase.initial)
+                state.transactionProviderState.set(ProviderPhase.done)
                 state.messages.insert(abortMessage)
             }
 
             Do(Action.Label.sourcePrepare, over: sourceHolders) { sourceHolder in
                 Guard(allVouchersAreValid)
                 Guard(allLifecyclesAreWorking)
-                Guard(state.sourceHolderState[sourceHolder] == "holding")
-                state.sourceHolderState[sourceHolder].set("prepared")
+                Guard(state.sourceHolderState[sourceHolder] == ParticipantPhase.holding)
+                state.sourceHolderState[sourceHolder].set(ParticipantPhase.prepared)
                 state.messages.insert(Message.first(SourcePrepared.expression(type: MessageKind.prepared, vsh: sourceHolder)))
             }
 
             Do(Action.Label.sourceChooseToAbort, over: sourceHolders) { sourceHolder in
                 Guard(allVouchersAreValid)
                 Guard(allLifecyclesAreWorking)
-                Guard(state.sourceHolderState[sourceHolder] == "holding")
-                state.sourceHolderState[sourceHolder].set("aborted")
+                Guard(state.sourceHolderState[sourceHolder] == ParticipantPhase.holding)
+                state.sourceHolderState[sourceHolder].set(ParticipantPhase.aborted)
             }
 
             Do(Action.Label.sourceReceivesTransfer, over: sourceHolders) { sourceHolder in
                 Guard(allVouchersAreValid)
                 Guard(allLifecyclesAreWorking)
-                Guard(state.sourceHolderState[sourceHolder] == "holding")
+                Guard(state.sourceHolderState[sourceHolder] == ParticipantPhase.holding)
                 Guard(state.messages.contains(transferMessage))
-                state.sourceHolderState[sourceHolder].set("transferred")
+                state.sourceHolderState[sourceHolder].set(ParticipantPhase.transferred)
             }
 
             Do(Action.Label.sourceReceivesAbort, over: sourceHolders) { sourceHolder in
                 Guard(allVouchersAreValid)
                 Guard(allLifecyclesAreWorking)
-                Guard(state.sourceHolderState[sourceHolder] == "holding")
+                Guard(state.sourceHolderState[sourceHolder] == ParticipantPhase.holding)
                 Guard(state.messages.contains(abortMessage))
-                state.sourceHolderState[sourceHolder].set("aborted")
+                state.sourceHolderState[sourceHolder].set(ParticipantPhase.aborted)
             }
 
             Do(Action.Label.destinationPrepare, over: destinationHolders) { destinationHolder in
                 Guard(allVouchersAreValid)
                 Guard(allLifecyclesAreWorking)
-                Guard(state.destinationHolderState[destinationHolder] == "waiting")
-                state.destinationHolderState[destinationHolder].set("prepared")
+                Guard(state.destinationHolderState[destinationHolder] == ParticipantPhase.waiting)
+                state.destinationHolderState[destinationHolder].set(ParticipantPhase.prepared)
                 state.messages.insert(Message.second(OtherMessage.first(DestinationPrepared.expression(type: MessageKind.prepared, vdh: destinationHolder))))
             }
 
             Do(Action.Label.destinationChooseToAbort, over: destinationHolders) { destinationHolder in
                 Guard(allVouchersAreValid)
                 Guard(allLifecyclesAreWorking)
-                Guard(state.destinationHolderState[destinationHolder] == "waiting")
-                state.destinationHolderState[destinationHolder].set("aborted")
+                Guard(state.destinationHolderState[destinationHolder] == ParticipantPhase.waiting)
+                state.destinationHolderState[destinationHolder].set(ParticipantPhase.aborted)
             }
 
             Do(Action.Label.destinationReceivesTransfer, over: destinationHolders) { destinationHolder in
                 Guard(allVouchersAreValid)
                 Guard(allLifecyclesAreWorking)
-                Guard(state.destinationHolderState[destinationHolder] == "waiting")
+                Guard(state.destinationHolderState[destinationHolder] == ParticipantPhase.waiting)
                 Guard(state.messages.contains(transferMessage))
-                state.destinationHolderState[destinationHolder].set("holding")
+                state.destinationHolderState[destinationHolder].set(ParticipantPhase.holding)
             }
 
             Do(Action.Label.destinationReceivesAbort, over: destinationHolders) { destinationHolder in
                 Guard(allVouchersAreValid)
                 Guard(allLifecyclesAreWorking)
-                Guard(state.destinationHolderState[destinationHolder] == "waiting")
+                Guard(state.destinationHolderState[destinationHolder] == ParticipantPhase.waiting)
                 Guard(state.messages.contains(abortMessage))
-                state.destinationHolderState[destinationHolder].set("aborted")
+                state.destinationHolderState[destinationHolder].set(ParticipantPhase.aborted)
             }
 
             Invariant("VTPTypeOK") {
-                Functions(from: vouchers, to: SetExpr<FormalString>.literal("valid")).contains(state.voucherStatus)
-                Functions(from: vouchers, to: SetExpr<FormalString>.literal("working")).contains(state.lifecyclePhase)
-                Functions(from: sourceHolders, to: SetExpr<FormalString>.literal("holding", "prepared", "transferred", "aborted")).contains(state.sourceHolderState)
-                Functions(from: destinationHolders, to: SetExpr<FormalString>.literal("waiting", "prepared", "holding", "aborted")).contains(state.destinationHolderState)
-                SetExpr<FormalString>.literal("init", "done").contains(state.transactionProviderState)
+                Functions(from: vouchers, to: SetExpr<VoucherStatus>.literal(VoucherStatus.valid)).contains(state.voucherStatus)
+                Functions(from: vouchers, to: SetExpr<LifecyclePhase>.literal(LifecyclePhase.working)).contains(state.lifecyclePhase)
+                Functions(from: sourceHolders, to: SetExpr<ParticipantPhase>.literal(ParticipantPhase.holding, ParticipantPhase.prepared, ParticipantPhase.transferred, ParticipantPhase.aborted)).contains(state.sourceHolderState)
+                Functions(from: destinationHolders, to: SetExpr<ParticipantPhase>.literal(ParticipantPhase.waiting, ParticipantPhase.prepared, ParticipantPhase.holding, ParticipantPhase.aborted)).contains(state.destinationHolderState)
+                SetExpr<ProviderPhase>.literal(ProviderPhase.initial, ProviderPhase.done).contains(state.transactionProviderState)
                 state.preparedParticipants.isSubset(of: participants)
                 state.messages.allSatisfy { message in
                     message == transferMessage || message == abortMessage
@@ -189,8 +206,8 @@ package enum VoucherTransferModel {
             Invariant("VTPConsistent") {
                 sourceHolders.allSatisfy { sh in
                     destinationHolders.allSatisfy { dh in
-                        !(state.sourceHolderState[sh] == "transferred" && state.destinationHolderState[dh] == "aborted")
-                            && !(state.sourceHolderState[sh] == "aborted" && state.destinationHolderState[dh] == "holding")
+                        !(state.sourceHolderState[sh] == ParticipantPhase.transferred && state.destinationHolderState[dh] == ParticipantPhase.aborted)
+                            && !(state.sourceHolderState[sh] == ParticipantPhase.aborted && state.destinationHolderState[dh] == ParticipantPhase.holding)
                     }
                 }
             }
