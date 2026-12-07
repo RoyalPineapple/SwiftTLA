@@ -56,7 +56,7 @@ struct GlowingProductCorpusFailureTests {
             tinyHybrid: 0, longLongDouble: 0, shortLongDouble: 0, tinyShortDouble: 0,
             product: 0, stage: "ready", cycle: 0)
         var machine = GlowingProductModel.Machine._machineForRefinement(state,
-            configuration: try .init(DNA: 5, PRIMER: 5))
+            configuration: .init(initialDNA: 5, initialPrimer: 5))
         // (0, 2, 0) fails before (1, 0, 0), whose addition has different operands.
         #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max - 1, 2])) {
             try machine.send(.anneal)

@@ -14,16 +14,19 @@ package enum QueensModel {
 
     package enum Action: String, CaseIterable, Sendable { case placeQueen = "PlaceQueen" }
 
+    package struct Configuration {
+        @TLAName("N") package let boardSize: Int
+    }
+
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Queens") { state, scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Queens") { state, config in
             Extends(.naturals, .sequences)
-            let N = scope.parameter(as: Int.self, in: 1...4)
-            Assume(N > 0)
+            Assume(config.boardSize > 0)
 
             Do(Action.placeQueen) {
                 With(state.pending) { queens in
                     let nextQueen = queens.count + 1
-                    let columns = IntRange(1, through: N).filter { column in
+                    let columns = IntRange(1, through: config.boardSize).filter { column in
                         !IntRange(1, through: queens.count).contains { row in
                             queens.appending(column).at(row.expr) == queens.appending(column).at(nextQueen)
                                 || queens.appending(column).at(row.expr) - queens.appending(column).at(nextQueen)
@@ -33,7 +36,7 @@ package enum QueensModel {
                         }
                     }
                     let extensions = columns.mapping { column in queens.appending(column) }
-                    If(nextQueen == N) {
+                    If(nextQueen == config.boardSize) {
                         state.pending.remove(queens)
                         state.solutions.formUnion(extensions)
                     } else: {
@@ -43,10 +46,10 @@ package enum QueensModel {
             }
             WeakFairnessNext()
 
-            let solutions = Sequences(of: IntRange(1, through: N), lengths: IntRange(N, through: N))
+            let solutions = Sequences(of: IntRange(1, through: config.boardSize), lengths: IntRange(config.boardSize, through: config.boardSize))
                 .filter { placement in
-                    IntRange(1, through: N - 1).allSatisfy { row in
-                        IntRange(row + 1, through: N).allSatisfy { other in
+                    IntRange(1, through: config.boardSize - 1).allSatisfy { row in
+                        IntRange(row + 1, through: config.boardSize).allSatisfy { other in
                             let column = placement[row]
                             let otherColumn = placement[other]
                             let rowDifference = row - other
@@ -58,13 +61,13 @@ package enum QueensModel {
                 }
             Invariant("TypeInvariant") {
                 state.pending.allSatisfy { placement in
-                    placement.count < N && IntRange(1, through: placement.count).allSatisfy { row in
-                        IntRange(1, through: N).contains(placement[row])
+                    placement.count < config.boardSize && IntRange(1, through: placement.count).allSatisfy { row in
+                        IntRange(1, through: config.boardSize).contains(placement[row])
                     }
                 }
                 state.solutions.allSatisfy { placement in
-                    placement.count == N && IntRange(1, through: placement.count).allSatisfy { row in
-                        IntRange(1, through: N).contains(placement[row])
+                    placement.count == config.boardSize && IntRange(1, through: placement.count).allSatisfy { row in
+                        IntRange(1, through: config.boardSize).contains(placement[row])
                     }
                 }
             }
@@ -81,13 +84,14 @@ package enum QueensModel {
 package enum QueensChecks {
     package typealias Run = QueensModel.Machine.ValidationScenario
 
-    package static var fourQueens: Run {
-        get throws {
-            try .run("FourQueens",
-                     configuration: .init(N: 4),
-                     checking: [.TypeInvariant, .Invariant],
-                     expectingViolations: [.NoSolutions],
-                     deadlock: nil)
-        }
+    package static let fourQueens = run("FourQueens", boardSize: 4)
+    package static let oneQueen = run("OneQueen", boardSize: 1)
+
+    private static func run(_ name: String, boardSize: Int) -> Run {
+        .run(name,
+             configuration: .init(boardSize: boardSize),
+             checking: [.TypeInvariant, .Invariant],
+             expectingViolations: [.NoSolutions],
+             deadlock: nil)
     }
 }

@@ -8,7 +8,27 @@ package struct AuthoredStateField {
     package let tlaName: String?
     package let type: String
     package let initial: ExprSyntax?
+    package let configurationDomain: ExprSyntax?
     package let identifier: TokenSyntax
+
+    private static func domainSource(for type: CompiledValueType) -> String? {
+        switch type {
+        case .int: "Int.all"
+        case .bool: "Bool.all"
+        case .array(let element): domainSource(for: element).map { "Sequences(of: " + $0 + ")" }
+        default: nil
+        }
+    }
+
+    private static func configurationDomainSource(_ type: TypeSyntax) -> String? {
+        if let generic = type.as(IdentifierTypeSyntax.self), generic.name.text == "FormalSet",
+           let arguments = generic.genericArgumentClause?.arguments, arguments.count == 1,
+           let element = arguments.first?.argument.as(IdentifierTypeSyntax.self), element.genericArgumentClause == nil {
+            return "Subsets(of: \(element.trimmedDescription).all.assuming(\(type.trimmedDescription).self))"
+        }
+        guard let resolved = try? SourceTypeResolver().resolve(type) else { return nil }
+        return domainSource(for: resolved)
+    }
 
     package static func read(_ state: StructDeclSyntax, configuration: Bool = false) throws -> [Self] {
         try state.memberBlock.members.map { member in
@@ -40,10 +60,17 @@ package struct AuthoredStateField {
             guard let type else {
                 throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type.", source: binding.trimmedDescription)
             }
-            if configuration, initial != nil || !["Int", "Bool"].contains(type) {
-                throw SourceParseDiagnostic(message: "Use an explicitly typed Int or Bool Configuration input.", source: binding.trimmedDescription)
+            var domain: ExprSyntax?
+            if configuration {
+                guard initial == nil, let annotation = binding.typeAnnotation,
+                      let spelling = configurationDomainSource(annotation.type) else {
+                    throw SourceParseDiagnostic(message: "Declare a Configuration input with a supported value domain: Int, Bool, their arrays, or a FormalSet of finite model values.", source: binding.trimmedDescription)
+                }
+                var parser = Parser(spelling)
+                domain = ExprSyntax.parse(from: &parser)
             }
-            return Self(name: identifier.text, tlaName: tlaName, type: type, initial: initial, identifier: identifier)
+            return Self(name: identifier.text, tlaName: tlaName, type: type, initial: initial,
+                        configurationDomain: domain, identifier: identifier)
         }
     }
 }

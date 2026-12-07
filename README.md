@@ -241,6 +241,7 @@ running state, use the generated `Actor`. See
 
 ## Learn more
 
+- [Language design rules](Documentation/DSLDesign.md#language-design-rules)
 - [Compiler design](Documentation/Design.md)
 - [Production readiness](Documentation/ProductionReadiness.md)
 - [Finite graph comparison](Documentation/FiniteGraphComparison.md)

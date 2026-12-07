@@ -8,7 +8,7 @@ import UpstreamParity
 struct MovingCatCorpusStateGraphTests {
     @Test("all published box counts select the complete generated graph and checks")
     func preservesConfiguredGraphsAndChecks() throws {
-        let scenarios = try CatChecks.scenarios
+        let scenarios = CatChecks.scenarios
         #expect(scenarios.map(\.name) == ["CatEvenBoxes", "CatOddBoxes", "APCat"])
         #expect(scenarios.map { $0.configuration.Number_Of_Boxes } == [6, 5, 4])
         for (scenario, counts) in zip(scenarios, [(48, 80), (30, 48), (16, 24)]) {

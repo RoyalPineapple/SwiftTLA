@@ -6,48 +6,62 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum GlowingCleanModel {
-    private enum Step: String, CaseIterable { case heat, cool, anneal, extend }
+    package struct Configuration: Sendable {
+        @TLAName("DNA") package let initialDNA: Int
+        @TLAName("PRIMER") package let initialPrimer: Int
+    }
+
+    package struct State {
+        package var tee: FormalString = "Hot"
+        package var primer: Int
+        package var dna: Int
+        package var template: Int = 0
+        package var hybrid: Int = 0
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case heat
+        case cool
+        case anneal
+        case extend
+    }
 
     package static var spec: TLASpec {
-        #spec("clean") { scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "clean") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let DNA = scope.parameter(as: Int.self, in: 5...5)
-            let PRIMER = scope.parameter(as: Int.self, in: 5...5)
-            let tee = scope.sharedVar(initial: "Hot")
-            let primer = scope.sharedVar(initial: PRIMER)
-            let dna = scope.sharedVar(initial: DNA)
-            let template = scope.sharedVar(initial: 0)
-            let hybrid = scope.sharedVar(initial: 0)
-            let total = template + primer + 2 * (dna + hybrid)
+            let state = State.initially(in: scope,
+                primer: .value(config.initialPrimer),
+                dna: .value(config.initialDNA))
+            let total = state.template + state.primer + 2 * (state.dna + state.hybrid)
 
-            Do(Step.heat, when: tee == "Hot") {
-                tee.set("TooHot")
-                primer.set(primer + hybrid)
-                template.set(template + hybrid + 2 * dna)
-                dna.set(0)
-                hybrid.set(0)
+            Do(Action.heat, when: state.tee == "Hot") {
+                state.tee.set("TooHot")
+                state.primer.set(state.primer + state.hybrid)
+                state.template.set(state.template + state.hybrid + 2 * state.dna)
+                state.dna.set(0)
+                state.hybrid.set(0)
             }
-            Do(Step.cool, when: tee == "TooHot") { tee.set("Hot") }
-            Do(Step.anneal, when: tee == "Hot") {
-                With(IntRange(1, through: If(primer < template, then: primer, else: template))) { k in
-                    tee.set("Warm")
-                    primer.set(primer - k)
-                    template.set(template - k)
-                    hybrid.set(hybrid + k)
+            Do(Action.cool, when: state.tee == "TooHot") { state.tee.set("Hot") }
+            Do(Action.anneal, when: state.tee == "Hot") {
+                With(IntRange(1, through: If(state.primer < state.template, then: state.primer, else: state.template))) { k in
+                    state.tee.set("Warm")
+                    state.primer.set(state.primer - k)
+                    state.template.set(state.template - k)
+                    state.hybrid.set(state.hybrid + k)
                 }
             }
-            Do(Step.extend, when: tee == "Warm") {
-                tee.set("Hot")
-                dna.set(dna + hybrid)
-                hybrid.set(0)
+            Do(Action.extend, when: state.tee == "Warm") {
+                state.tee.set("Hot")
+                state.dna.set(state.dna + state.hybrid)
+                state.hybrid.set(0)
             }
 
             Invariant("TypeOK") {
-                Set<String>(["Warm", "Hot", "TooHot"]).contains(tee)
-                primer >= 0 && dna >= 0 && template >= 0 && hybrid >= 0
+                Set<FormalString>(["Warm", "Hot", "TooHot"]).contains(state.tee)
+                state.primer >= 0 && state.dna >= 0 && state.template >= 0 && state.hybrid >= 0
             }
-            Invariant("primerPositive") { primer >= 0 }
-            Invariant("preservationInvariant") { total == PRIMER + 2 * DNA }
+            Invariant("primerPositive") { state.primer >= 0 }
+            Invariant("preservationInvariant") { total == config.initialPrimer + 2 * config.initialDNA }
             Temporal("preservationProperty", .alwaysStep(on: total) { before, after in before == after })
         }
     }
@@ -56,21 +70,19 @@ package enum GlowingCleanModel {
 package enum GlowingCleanChecks {
     package typealias Run = GlowingCleanModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(DNA: 5, PRIMER: 5),
-                     checking: [.TypeOK, .primerPositive, .preservationInvariant, .preservationProperty])
-        }
+    package static let upstream = publishedChecks("Upstream", .init(initialDNA: 5, initialPrimer: 5))
+    package static let upstreamSmallStock = publishedChecks("UpstreamSmallStock", .init(initialDNA: 1, initialPrimer: 2))
+
+    private static func publishedChecks(_ name: String, _ stock: GlowingCleanModel.Configuration) -> Run {
+        .run(name, configuration: stock, checking: [.TypeOK, .primerPositive, .preservationInvariant, .preservationProperty])
     }
 
-    package static var aPclean: Run {
-        get throws {
-            try .run("APclean",
-                     configuration: .init(DNA: 5, PRIMER: 5),
-                     checking: [.TypeOK, .primerPositive, .preservationInvariant])
-        }
+    package static let aPclean = apChecks("APclean", .init(initialDNA: 5, initialPrimer: 5))
+    package static let aPcleanSmallStock = apChecks("APcleanSmallStock", .init(initialDNA: 1, initialPrimer: 2))
+
+    private static func apChecks(_ name: String, _ stock: GlowingCleanModel.Configuration) -> Run {
+        .run(name, configuration: stock, checking: [.TypeOK, .primerPositive, .preservationInvariant])
     }
 
-    package static var scenarios: [Run] { get throws { try [upstream, aPclean] } }
+    package static let scenarios = [upstream, upstreamSmallStock, aPclean, aPcleanSmallStock]
 }

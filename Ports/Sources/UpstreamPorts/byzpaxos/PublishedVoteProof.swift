@@ -164,7 +164,7 @@ package enum PublishedVoteProofModel {
                 }
             }
             let C = Instance(of: ConsensusModel.Machine.self) {
-                Bind(\.Value, projecting: Value)
+                Bind(\.choices, projecting: Value)
             }
             // Consensus sees only chosen values. Raising a ballot or casting a vote short of a quorum can leave that view unchanged.
             Refinement("Refines", instance: C, behavior: .initialAndNext) {

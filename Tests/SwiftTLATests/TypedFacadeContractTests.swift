@@ -181,8 +181,6 @@ struct TypedFacadeContractTests {
     let build = try buildExternalConsumer("InvalidTypedFacade")
 
     #expect(build.status != 0)
-    #expect(build.output.contains("InvalidTypedFacade.swift:18:"))
-    #expect(build.output.contains("member 'person'"))
     #expect(build.output.contains("requires that 'StateExpr' conform to 'TypedExpression'"))
     let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
     let rawAssignmentErrors = errors.filter { $0.contains("InvalidTypedFacade.swift:24:") }

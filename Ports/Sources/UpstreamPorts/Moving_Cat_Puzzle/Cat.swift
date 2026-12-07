@@ -22,26 +22,29 @@ package enum CatModel {
 
     package enum Action: String, CaseIterable, Sendable { case next = "Next" }
 
+    package struct Configuration {
+        @TLAName("Number_Of_Boxes") package let boxCount: Int
+    }
+
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Cat") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Cat") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let Number_Of_Boxes = scope.parameter(as: Int.self, in: 4...6)
-            Assume(Number_Of_Boxes >= 2)
-            let Boxes = IntRange(1, through: Number_Of_Boxes)
-            let Observed_Boxes = IntRange(2, through: Number_Of_Boxes - 1)
+            Assume(config.boxCount >= 2)
+            let boxes = IntRange(1, through: config.boxCount)
+            let observedBoxes = IntRange(2, through: config.boxCount - 1)
             let state = State.initially(in: scope,
-                catBox: .oneOf(Boxes),
-                observedBox: .oneOf(Observed_Boxes),
+                catBox: .oneOf(boxes),
+                observedBox: .oneOf(observedBoxes),
                 direction: .oneOf(SetExpr<Direction>.literal(.left, .right)))
 
             Do(Action.next) {
-                With(Boxes) { next in
+                With(boxes) { next in
                     Guard(next == state.catBox + 1 || next == state.catBox - 1)
                     state.catBox.set(next)
                 }
                 let nextBox = If(state.direction == Direction.right,
                     then: state.observedBox + 1, else: state.observedBox - 1)
-                If(Observed_Boxes.contains(nextBox)) {
+                If(observedBoxes.contains(nextBox)) {
                     state.observedBox.set(nextBox)
                 } else: {
                     state.direction.set(If(state.direction == Direction.right,
@@ -53,8 +56,8 @@ package enum CatModel {
             WeakFairnessNext(on: state.catBox)
 
             Invariant("TypeOK") {
-                Boxes.contains(state.catBox)
-                    && Observed_Boxes.contains(state.observedBox)
+                boxes.contains(state.catBox)
+                    && observedBoxes.contains(state.observedBox)
                     && SetExpr<Direction>.literal(.left, .right).contains(state.direction)
             }
             Temporal("Victory", .eventually(state.observedBox == state.catBox))
@@ -66,16 +69,16 @@ package enum CatChecks {
     package typealias Run = CatModel.Machine.ValidationScenario
 
     package static var catEvenBoxes: Run {
-        get throws { try .run("CatEvenBoxes", configuration: .init(Number_Of_Boxes: 6), checking: [.TypeOK, .Victory]) }
+        .run("CatEvenBoxes", configuration: .init(boxCount: 6), checking: [.TypeOK, .Victory])
     }
 
     package static var catOddBoxes: Run {
-        get throws { try .run("CatOddBoxes", configuration: .init(Number_Of_Boxes: 5), checking: [.TypeOK, .Victory]) }
+        .run("CatOddBoxes", configuration: .init(boxCount: 5), checking: [.TypeOK, .Victory])
     }
 
     package static var apCat: Run {
-        get throws { try .run("APCat", configuration: .init(Number_Of_Boxes: 4), checking: [.TypeOK]) }
+        .run("APCat", configuration: .init(boxCount: 4), checking: [.TypeOK])
     }
 
-    package static var scenarios: [Run] { get throws { try [catEvenBoxes, catOddBoxes, apCat] } }
+    package static var scenarios: [Run] { [catEvenBoxes, catOddBoxes, apCat] }
 }

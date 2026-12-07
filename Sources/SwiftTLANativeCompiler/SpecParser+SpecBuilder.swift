@@ -103,10 +103,13 @@ extension ParserSession {
         for field in configurationFields {
             let reference = ParameterReference(name: field.name, tlaName: field.tlaName,
                 sourceOffset: field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset, sourceLength: field.identifier.trimmedLength.utf8Length)
-            let isInt = field.type == "Int"
-            let domain: StateExpr = isInt ? .integerSet : Bool.all.stateExpr
+            guard let syntax = field.configurationDomain, let domain = decodeTypedFacadeValue(syntax, scope: sourceScope),
+                  let shape = try? sourceTypeResolver.resolve(field.type) else {
+                components.diagnostics.append(.init(message: "Invalid Configuration input domain.", source: field.identifier))
+                continue
+            }
             components.parameters.append(.init(reference: reference, swiftType: field.type, domain: domain))
-            configurationParameters[field.name] = (reference, isInt ? .int : .bool)
+            configurationParameters[field.name] = (reference, shape)
         }
         func registerFields() {
             defer { initializingStateField = nil }
