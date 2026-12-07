@@ -95,7 +95,7 @@ struct PublishedPortCompilerTests {
         let source = packageRoot()
             .appendingPathComponent("Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift")
         let compiled = try CompiledModel(source: String(contentsOf: source, encoding: .utf8), declarationNamed: "DijkstraMutexModel")
-        let scenarios = try [DijkstraMutexChecks.fourProcessSafety, DijkstraMutexChecks.threeProcessLiveness]
+        let scenarios = [DijkstraMutexChecks.fourProcessSafety, DijkstraMutexChecks.threeProcessLiveness]
         try #require(Set(scenarios.map(\.name)) == ["Safety4Processors", "Liveness3Processors"])
         // Both configurations exercise the same machine with different populations and checks.
         let configurations = [

@@ -14,6 +14,11 @@ extension Int: FormalCollectionElement {
     public static func hash(_ value: Int, into hasher: inout Hasher) { hasher.combine(value) }
 }
 
+extension Bool: FormalCollectionElement {
+    public static func equal(_ lhs: Bool, _ rhs: Bool) -> Bool { lhs == rhs }
+    public static func hash(_ value: Bool, into hasher: inout Hasher) { hasher.combine(value) }
+}
+
 /// A set keyed by the model's declared identity, including when Swift equality groups distinct cases.
 public typealias FormalSet<Member: FormalCollectionElement> = _NativeSet<Member>
 
