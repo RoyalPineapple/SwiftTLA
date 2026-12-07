@@ -115,19 +115,11 @@ package enum ParallelReachableModel {
 package enum ParallelReachableChecks {
     package typealias Run = ParallelReachableModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(nodes: [.n1, .n2, .n3, .n4], start: .n1, workers: [.p1, .p2]),
-                     checking: [.Inv, .Refines])
-        }
-    }
+    package static let upstream = Run.run("Upstream",
+        configuration: .init(nodes: [.n1, .n2, .n3, .n4], start: .n1, workers: [.p1, .p2]),
+        checking: [.Inv, .Refines])
 
-    package static var twoNodes: Run {
-        get throws {
-            try .run("TwoNodes",
-                     configuration: .init(nodes: [.n2, .n3], start: .n2, workers: [.p2]),
-                     checking: [.Inv, .Refines])
-        }
-    }
+    package static let twoNodes = Run.run("TwoNodes",
+        configuration: .init(nodes: [.n2, .n3], start: .n2, workers: [.p2]),
+        checking: [.Inv, .Refines])
 }

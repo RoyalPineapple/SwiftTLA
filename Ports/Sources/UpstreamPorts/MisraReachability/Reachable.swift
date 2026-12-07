@@ -21,7 +21,7 @@ package enum ReachableModel {
     package struct State {
         package var marked: FormalSet<Node>
         @TLAName("vroot") package var frontier: FormalSet<Node>
-        @TLAName("pc") package var location: String = "a"
+        @TLAName("pc") package var location: FormalString = "a"
     }
 
     package enum Action: String, CaseIterable, Sendable {
@@ -94,19 +94,11 @@ package enum ReachableModel {
 package enum ReachableChecks {
     package typealias Run = ReachableModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(nodes: [.n1, .n2, .n3, .n4], start: .n1),
-                     checking: [.TypeOK, .Inv1, .Inv2, .Inv3, .PartialCorrectness, .Termination])
-        }
-    }
+    package static let upstream = Run.run("Upstream",
+        configuration: .init(nodes: [.n1, .n2, .n3, .n4], start: .n1),
+        checking: [.TypeOK, .Inv1, .Inv2, .Inv3, .PartialCorrectness, .Termination])
 
-    package static var twoNodes: Run {
-        get throws {
-            try .run("TwoNodes",
-                     configuration: .init(nodes: [.n2, .n3], start: .n2),
-                     checking: [.TypeOK, .Inv1, .Inv2, .Inv3, .PartialCorrectness, .Termination])
-        }
-    }
+    package static let twoNodes = Run.run("TwoNodes",
+        configuration: .init(nodes: [.n2, .n3], start: .n2),
+        checking: [.TypeOK, .Inv1, .Inv2, .Inv3, .PartialCorrectness, .Termination])
 }
