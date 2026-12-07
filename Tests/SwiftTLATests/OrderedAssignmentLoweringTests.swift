@@ -734,7 +734,7 @@ struct OrderedAssignmentLoweringTests {
                 let projectionEmitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: program))
                 let projection = try projectionEmitter.formalProjectionDeclarations()
                 let fields = try program.layout.variables.map { variable in
-                    let route = projectionEmitter.stateValue(variable.id, prefix: "snapshot.")
+                    let route = try projectionEmitter.stateValue(variable.id, prefix: "snapshot.")
                     let type = program.variableTypes[variable.id]!
                     return (formalName: variable.formalName, route: route, type: type,
                         value: try projectionEmitter.formalValue(route, type: type))

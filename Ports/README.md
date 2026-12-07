@@ -14,7 +14,7 @@ Each model under `Sources/UpstreamPorts` keeps the published action labels. The 
 
 This directory is a Swift package. It depends on SwiftTLA’s library, macros, and checker products. In this repository the dependency resolves to the parent directory. To use the ports in a separate checkout, set `SWIFTTLA_PACKAGE_PATH` to a checkout of the matching SwiftTLA revision.
 
-From the ports directory, `swift run tlc-validate upstream list` lists the registered comparison cases. `swift run tlc-validate oracle export --case kvsnap --output /tmp/kvsnap-export` writes the generated TLA and selected CFG. Native, generated-TLC, and published-TLC comparisons use the same executable. Use the repository’s guarded validation route for local builds and TLC runs.
+From the ports directory, `swift run tlc-validate upstream list` lists the registered comparison cases. `swift run tlc-validate oracle export --case kvsnap --output /tmp/kvsnap-export` writes the generated TLA and selected CFG. Native, generated-TLC, and published-TLC comparisons use the same executable. For local parity, build the checker from this directory with `../scripts/local-validation.sh port-build 4 release`. Run each checker command through `python3 ../scripts/guarded_parity.py --log <new-log-file> -- <checker-path> ...` on the volume holding the results. The guard requires 24 GiB available for writes and includes reclaimable space on macOS.
 
 For an exhaustive case with retained native and generated TLC captures, the guarded driver can run both comparisons together:
 
