@@ -30,8 +30,8 @@ extension Dictionary: _NativeFiniteFunction where Value: Hashable {
 @_documentation(visibility: internal)
 public struct _NativeDictionary<KeyIdentity: _NativeSetIdentity, ValueIdentity: _NativeSetIdentity>:
     Hashable, Sendable, Sequence, ExpressibleByDictionaryLiteral, _NativeFiniteFunction {
-    public typealias Key = KeyIdentity.Element
-    public typealias Value = ValueIdentity.Element
+    public typealias Key = KeyIdentity.IdentifiedValue
+    public typealias Value = ValueIdentity.IdentifiedValue
     public typealias KeySet = _NativeSet<KeyIdentity>
     public typealias Element = (key: Key, value: Value)
 
@@ -98,7 +98,7 @@ public struct _NativeDictionary<KeyIdentity: _NativeSetIdentity, ValueIdentity: 
 }
 
 extension _NativeDictionary: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible
-where KeyIdentity.Element: TLAValueType, ValueIdentity.Element: TLAValueType {
+where KeyIdentity.IdentifiedValue: TLAValueType, ValueIdentity.IdentifiedValue: TLAValueType {
     public static var defaultValue: Self { [:] }
     public static var formalValueShape: FormalValueShape {
         .function(key: Key.formalValueShape, value: Value.formalValueShape)

@@ -62,7 +62,7 @@ private let models: [PortModel] = [
     .init(id: "moving-cat", file: "Moving_Cat_Puzzle/Cat.swift", scenarios: { CatChecks.scenarios }),
     .init(id: "asynch-interface", file: "SpecifyingSystems/AsynchronousInterface/AsynchInterface.swift", scenarios: { AsynchInterfaceChecks.scenarios }),
     .init(id: "majority", file: "Majority/Majority.swift", scenarios: { MajorityChecks.scenarios }),
-    .init(id: "missionaries-and-cannibals", file: "MissionariesAndCannibals/MissionariesAndCannibals.swift", scenarios: { try MissionariesAndCannibalsChecks.scenarios }),
+    .init(id: "missionaries-and-cannibals", file: "MissionariesAndCannibals/MissionariesAndCannibals.swift", scenarios: { MissionariesAndCannibalsChecks.scenarios }),
     .init(id: "n-queens", file: "N-Queens/NQueens.swift", scenarios: { [NQueensChecks.fourQueens, NQueensChecks.oneQueen] }),
     .init(id: "queens", file: "N-Queens/Queens.swift", scenarios: { [QueensChecks.fourQueens, QueensChecks.oneQueen] }),
     .init(id: "acp-nb", file: "acp/NonBlockingAtomicCommit.swift", scenarios: { try NonBlockingAtomicCommitChecks.scenarios }),
