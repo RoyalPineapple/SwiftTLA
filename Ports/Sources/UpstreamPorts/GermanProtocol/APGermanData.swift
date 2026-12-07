@@ -78,9 +78,9 @@ package enum APGermanDataModel {
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GermanData") { (scope: SpecificationScope) in
-            let nodes = scope.parameter(as: Set<Node>.self, in: NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2])))
+            let nodes = scope.parameter(as: Set<Node>.self, in: NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
             let noNode = scope.parameter(as: Node.self, in: Set<Node>([.noNode, .apNoNode]))
-            let data = scope.parameter(as: Set<Payload>.self, in: NonEmptySubsets(of: Set<Payload>([.d1, .d2, .ap1, .ap2])))
+            let data = scope.parameter(as: Set<Payload>.self, in: NonEmptySubsets(of: Set<Payload>([.d1, .d2, .ap1, .ap2]).assuming(Set<Payload>.self)))
             let noData = scope.parameter(as: Payload.self, in: Set<Payload>([.noData, .apNoData]))
             Assume(!nodes.contains(noNode))
             Assume(!data.contains(noData))

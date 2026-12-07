@@ -219,6 +219,11 @@ extension TLASpec {
   private func literalSymmetrySet(_ expression: StateExpr) -> Set<TLAValue>? {
     switch expression {
     case .value(.set(let values)): return values
+    case .assertView(let source, let shape):
+      guard let members = literalSymmetrySet(source), shape.accepts(CompiledValue(formal: .set(members))) else {
+        return nil
+      }
+      return members
     case .setLiteral(let values):
       let members = values.compactMap { value -> TLAValue? in
         if case .value(let literal) = value { return literal }

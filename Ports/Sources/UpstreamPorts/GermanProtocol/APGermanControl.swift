@@ -53,7 +53,7 @@ package enum APGermanControlModel {
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GermanControl") { (scope: SpecificationScope) in
-            let nodes = scope.parameter(as: Set<Node>.self, in: NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2])))
+            let nodes = scope.parameter(as: Set<Node>.self, in: NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
             let noNode = scope.parameter(as: Node.self, in: Set<Node>([.noNode, .apNoNode]))
             let other = scope.parameter(as: Node.self, in: Set<Node>([.other, .apOther]))
             Assume(!nodes.contains(noNode))
