@@ -7,57 +7,65 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum APSpanningModel {
-    package enum Node: String, CaseIterable, FiniteTLAValueDomain {
-        case p1 = "p1_OF_PROC", p2 = "p2_OF_PROC", p3 = "p3_OF_PROC", noParent = "noprnt_OF_PROC"
-        package static var defaultValue: Self { .noParent }
-        package static let finiteValues = allCases
-        package var tlaValue: TLAValue { .string(rawValue) }
+    package struct Configuration {
+        @TLAName("Proc") package let processes: Set<FormalString>
+        @TLAName("NoPrnt") package let noParent: FormalString
+        package let root: FormalString
+        @TLADomain(keys: \Configuration.processes, values: Subsets(of: FormalString.all))
+        package let neighbors: [FormalString: Set<FormalString>]
     }
 
-    private enum Step: String, CaseIterable { case takeSpanningTreeStep = "Next" }
+    package struct State {
+        @TLAName("prnt") package var parent: [FormalString: FormalString]
+        @TLAName("rpt") package var reported: [FormalString: Bool]
+        @TLAName("msg") package var messages: Set<Pair<FormalString, FormalString>> = []
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case takeSpanningTreeStep = "Next"
+    }
 
     package static var spec: TLASpec {
-        #spec("APspanning") { scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "APspanning") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let Proc = scope.parameter(as: Set<Node>.self, in: Subsets(of: Set<Node>([Node.p1, Node.p2, Node.p3])))
-            let NoPrnt = scope.parameter(as: Node.self, in: Set<Node>([Node.noParent]))
-            let root = scope.parameter(as: Node.self, in: Proc)
-            let pairs = Proc.flatMapping { (source: WithValue<Node>) in
-                Proc.mapping { (destination: WithValue<Node>) in Pair<Node, Node>.literal(source, destination) }
+            let processes = config.processes
+            let root = config.root
+            let pairs = processes.flatMapping { (source: WithValue<FormalString>) in
+                processes.mapping { (destination: WithValue<FormalString>) in Pair<FormalString, FormalString>.literal(source, destination) }
             }
-            let nbrs = scope.parameter(as: Set<Pair<Node, Node>>.self, in: Subsets(of: pairs))
-            Assume(!Proc.contains(NoPrnt) && nbrs.isSubset(of: pairs))
-            let prnt: SharedVariable<[Node: Node]> = scope.sharedVar(initial:
-                Dictionary<Node, Node>.mapping(over: Proc) { _ in NoPrnt.expr })
-            let rpt = scope.sharedVar(initial: Dictionary<Node, Bool>.mapping(over: Proc) { _ in false })
-            let msg = scope.sharedVar(initial: Set<Pair<Node, Node>>())
+            Assume(!processes.contains(config.noParent))
+            Assume(processes.allSatisfy { node in config.neighbors[node].isSubset(of: processes) })
+            let missing = config.noParent
+            let state = State.initially(in: scope,
+                parent: .value(Dictionary<FormalString, FormalString>.mapping(over: processes) { _ in missing }),
+                reported: .value(Dictionary<FormalString, Bool>.mapping(over: processes) { _ in false }))
 
-            Do(Step.takeSpanningTreeStep) {
-                With(Proc, Proc) { (node: WithValue<Node>, candidateParent: WithValue<Node>) in
-                    let incomingMessage = Pair<Node, Node>.literal(candidateParent, node)
-                    If(node != root && prnt[node] == NoPrnt && msg.contains(incomingMessage)) {
-                        prnt[node].set(candidateParent.expr)
+            Do(Action.takeSpanningTreeStep) {
+                With(processes, processes) { (node: WithValue<FormalString>, candidateParent: WithValue<FormalString>) in
+                    let incomingMessage = Pair<FormalString, FormalString>.literal(candidateParent, node)
+                    If(node != root && state.parent[node] == missing && state.messages.contains(incomingMessage)) {
+                        state.parent[node].set(candidateParent.expr)
                     } else: {
                         Either {
-                            When(node == root || prnt[node] != NoPrnt) {
-                                With(Proc) { destination in
-                                    let link = Pair<Node, Node>.literal(node, destination)
-                                    Guard(nbrs.contains(link) && !msg.contains(link))
-                                    msg.insert(link)
+                            When(node == root || state.parent[node] != missing) {
+                                With(processes) { destination in
+                                    let link = Pair<FormalString, FormalString>.literal(node, destination)
+                                    Guard(config.neighbors[node].contains(destination) && !state.messages.contains(link))
+                                    state.messages.insert(link)
                                 }
                             }
-                            When(prnt[node] != NoPrnt && !rpt[node]) { rpt[node].set(true) }
+                            When(state.parent[node] != missing && !state.reported[node]) { state.reported[node].set(true) }
                             When(true) { Skip() }
                         }
                     }
                 }
             }
             Invariant("TypeOK") {
-                Proc.allSatisfy { node in
-                    prnt[node] == NoPrnt || nbrs.contains(Pair<Node, Node>.literal(node, prnt[node]))
+                processes.allSatisfy { node in
+                    state.parent[node] == missing || config.neighbors[node].contains(state.parent[node])
                 }
-                Functions(from: Proc, to: Bool.all).contains(rpt)
-                msg.isSubset(of: pairs)
+                Functions(from: processes, to: Bool.all).contains(state.reported)
+                state.messages.isSubset(of: pairs)
             }
         }
     }
@@ -66,12 +74,16 @@ package enum APSpanningModel {
 package enum APSpanningChecks {
     package typealias Run = APSpanningModel.Machine.ValidationScenario
 
-    package static var aPspanning: Run {
+    package static var scenarios: [Run] {
         get throws {
-            try .run("APspanning",
-                     configuration: .init(Proc: [.p1, .p2, .p3], NoPrnt: .noParent, root: .p1, nbrs: [.init(first: .p1, second: .p2), .init(first: .p2, second: .p1), .init(first: .p2, second: .p3), .init(first: .p3, second: .p2)]),
-                     checking: [.TypeOK],
-                     behavior: .initialAndNext)
+            try [
+                .run("APspanning", configuration: .init(
+                    processes: ["p1_OF_PROC", "p2_OF_PROC", "p3_OF_PROC"], noParent: "noprnt_OF_PROC", root: "p1_OF_PROC",
+                    neighbors: ["p1_OF_PROC": ["p2_OF_PROC"], "p2_OF_PROC": ["p1_OF_PROC", "p3_OF_PROC"], "p3_OF_PROC": ["p2_OF_PROC"]]),
+                    checking: [.TypeOK], behavior: .initialAndNext),
+                .run("TwoPeers", configuration: .init(processes: ["east", "west"], noParent: "unset", root: "west",
+                    neighbors: ["east": ["west"], "west": ["east"]]), checking: [.TypeOK], behavior: .initialAndNext)
+            ]
         }
     }
 }
