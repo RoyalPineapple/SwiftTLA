@@ -97,7 +97,7 @@ package enum LockHSModel {
             }
             let P = Instance(of: PetersonModel.Machine.self) {}
             Refinement("PSpec", instance: P) {
-                Map(\.c, projecting: flags)
+                Map(\.interested, projecting: flags)
                 Map(\.turn, projecting: h_turn)
                 Map(\.pc, projecting: translatedPC)
             }

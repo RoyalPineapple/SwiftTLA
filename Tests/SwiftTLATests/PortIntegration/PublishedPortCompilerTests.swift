@@ -95,7 +95,7 @@ struct PublishedPortCompilerTests {
         let source = packageRoot()
             .appendingPathComponent("Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift")
         let compiled = try CompiledModel(source: String(contentsOf: source, encoding: .utf8), declarationNamed: "DijkstraMutexModel")
-        let scenarios = try [DijkstraMutexChecks.fourProcessSafety, DijkstraMutexChecks.threeProcessLiveness]
+        let scenarios = [DijkstraMutexChecks.fourProcessSafety, DijkstraMutexChecks.threeProcessLiveness]
         try #require(Set(scenarios.map(\.name)) == ["Safety4Processors", "Liveness3Processors"])
         // Both configurations exercise the same machine with different populations and checks.
         let configurations = [
@@ -106,7 +106,7 @@ struct PublishedPortCompilerTests {
             let output = try compiled.render(validation: scenario)
             let other = try #require(scenarios.first { $0.name != scenario.name })
             #expect(throws: EvidenceFormatError.self) { try renderCorpusValidation(other, rendered: output) }
-            #expect(SHA256.hex(Data(output.tlaBundle.tla.utf8)) == "7861797453d9b5ac6705a3479d76d8d3a4407989545fef4653fa9d475983b027")
+            #expect(SHA256.hex(Data(output.tlaBundle.tla.utf8)) == "f808fb54afd20fc27a421511c308db43398f1cb11ae06e17ab048249c417dd11")
             #expect(SHA256.hex(Data(output.tlaBundle.cfg.utf8)) == configurations[scenario.name])
             #expect(output.checkNames == Set(scenario.checking.properties.compactMap { scenario.formalPropertyNames[$0] }))
             let machine = try #require(try scenario.initialMachines().first)

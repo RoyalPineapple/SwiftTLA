@@ -576,7 +576,7 @@ extension NativeSwiftEmitter {
             while case .set(let nested) = member, nativeSetIdentity(for: member) != nil { member = nested }
             let hasSharedIdentity: Bool
             switch member {
-            case .int: hasSharedIdentity = true
+            case .bool, .int: hasSharedIdentity = true
             case .named(let name): hasSharedIdentity = model.sourceSetIdentities.contains(name)
             default: hasSharedIdentity = false
             }
