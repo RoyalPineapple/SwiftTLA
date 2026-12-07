@@ -651,7 +651,9 @@ extension ParserSession {
                     generatedSwiftType: stateType.spelling,
                     resolvedValueType: stateType.resolved,
                     origin: variable.origin)
-                sourceScope = sourceScope.declaringField(patternName, root: variable.name, shape: valueType)
+                // Authored fields are addressed through their receiver. A bare name can still refer to a local.
+                let localName = initializingStateField == nil ? patternName : nil
+                sourceScope = sourceScope.declaringField(localName, root: variable.name, shape: valueType)
             }
         }
 
