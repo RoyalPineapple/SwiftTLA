@@ -574,7 +574,7 @@ extension NativeSwiftEmitter {
             identityEmitter.sourceNominalPrefix = model.typeName
             let hasSharedIdentity: Bool
             switch element {
-            case .int: hasSharedIdentity = true
+            case .bool, .int: hasSharedIdentity = true
             case .named(let name): hasSharedIdentity = model.sourceSetIdentities.contains(name)
             default: hasSharedIdentity = false
             }

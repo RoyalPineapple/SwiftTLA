@@ -48,6 +48,7 @@ package enum DijkstraMutexModel {
         @TLAName("Li5") case releaseClaim(process: Process)
         @TLAName("Li6") case withdrawIntent(process: Process)
         @TLAName("ncs") case nonCritical(process: Process)
+        case Terminating
     }
 
     /// The published model's value before a process first writes `temp`.
