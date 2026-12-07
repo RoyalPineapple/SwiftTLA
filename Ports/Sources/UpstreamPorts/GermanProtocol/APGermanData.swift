@@ -140,7 +140,9 @@ package enum APGermanDataModel {
                 state.responseChannel[node].cmd.set(Command.empty)
                 state.responseChannel[node].data.set(noData)
                 state.acknowledgementChannel[node].cmd.set(Command.acknowledge)
-                state.acknowledgementChannel[node].data.set(If(state.cache[node].state == CacheState.exclusive, then: state.cache[node].data, else: noData))
+                let dataToReturn: Expr<Payload> = If(state.cache[node].state == CacheState.exclusive,
+                    then: state.cache[node].data, else: noData)
+                state.acknowledgementChannel[node].data.set(dataToReturn)
                 state.cache[node].state.set(CacheState.invalid)
                 state.cache[node].data.set(noData)
             }

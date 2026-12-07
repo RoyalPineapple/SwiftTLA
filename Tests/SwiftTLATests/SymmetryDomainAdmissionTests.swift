@@ -38,9 +38,9 @@ struct SymmetryDomainAdmissionTests {
     func checkedViewPreservesFiniteMembers() throws {
         func model(_ allowed: [TLAValue]) -> TLASpec {
             let finite = FormalValueShape.finite(typeName: "Member", values: allowed)
-            let members = Expr<Set<Int>>(.assertView(.setLiteral([.value(.int(1)), .value(.int(2))]), .set(finite)))
+            let members = Expr<FormalSet<Int>>(.assertView(.setLiteral([.value(.int(1)), .value(.int(2))]), .set(finite)))
             return TLASpec("CheckedSymmetry") { scope in
-                let selected = scope.parameter(as: Set<Int>.self, in: NonEmptySubsets(of: members), _name: "selected")
+                let selected = scope.parameter(as: FormalSet<Int>.self, in: NonEmptySubsets(of: members), _name: "selected")
                 Symmetry(_name: "Group", selected)
             }
         }

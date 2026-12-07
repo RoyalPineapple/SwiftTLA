@@ -62,17 +62,17 @@ private func finiteSymmetryDeclaration<Member: TLAValueConvertible & Hashable>(
   return SymmetrySetDecl(name, converted, sourceIssue: issue)
 }
 
-public func Symmetry<Member: TLAValueType>(_ name: String, _ members: ModelParameter<Set<Member>>) -> SymmetrySetDecl {
+public func Symmetry<Domain: FormalSetValue>(_ name: String, _ members: ModelParameter<Domain>) -> SymmetrySetDecl {
   SymmetrySetDecl(name, domain: .parameter(members.reference))
 }
 
-public func Symmetry<Member: TLAValueType>(_name: String = "", _ members: ModelParameter<Set<Member>>) -> SymmetrySetDecl {
+public func Symmetry<Domain: FormalSetValue>(_name: String = "", _ members: ModelParameter<Domain>) -> SymmetrySetDecl {
   SymmetrySetDecl(_name, domain: .parameter(members.reference))
 }
 
 /// Permute values within each set independently.
-public func Symmetry<A: TLAValueType, B: TLAValueType>(
-  _name: String = "", independently first: ModelParameter<Set<A>>, _ second: ModelParameter<Set<B>>
+public func Symmetry<A: FormalSetValue, B: FormalSetValue>(
+  _name: String = "", independently first: ModelParameter<A>, _ second: ModelParameter<B>
 ) -> SymmetrySetDecl {
   SymmetrySetDecl(_name, domain: .independentParameters(first.reference, second.reference))
 }
