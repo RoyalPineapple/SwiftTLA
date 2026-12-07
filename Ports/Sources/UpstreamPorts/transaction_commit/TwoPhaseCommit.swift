@@ -7,92 +7,107 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TwoPhaseCommitModel {
-    package enum Manager: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Manager: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case r1, r2, r3
         package static var defaultValue: Self { .r1 }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Phase: String, CaseIterable {
+    package enum Phase: String, CaseIterable, FormalCollectionElement {
         case working, prepared, committed, aborted
     }
 
-    package enum Coordinator: String, CaseIterable {
+    package enum Coordinator: String, CaseIterable, Sendable {
         case undecided = "init"
         case committed, aborted
     }
 
+    package enum MessageKind: String, CaseIterable, Sendable {
+        case prepared = "Prepared"
+        case commit = "Commit"
+        case abort = "Abort"
+    }
+
     package struct Prepared: Hashable, Sendable {
-        package let type: String
+        package let type: MessageKind
         package let rm: Manager
     }
 
     package struct Broadcast: Hashable, Sendable {
-        package let type: String
+        package let type: MessageKind
     }
 
     package typealias Message = OneOf<Prepared, Broadcast>
 
-    private enum Step: String, CaseIterable {
-        case recordPreparedManager = "TMRcvPrepared"
-        case broadcastCommit = "TMCommit"
-        case broadcastAbort = "TMAbort"
-        case prepareAndNotifyCoordinator = "RMPrepare"
-        case abortLocally = "RMChooseToAbort"
-        case applyCommitMessage = "RMRcvCommitMsg"
-        case applyAbortMessage = "RMRcvAbortMsg"
+    package struct State {
+        @TLAName("rmState") package var resourceManagerStates: FormalDictionary<Manager, Phase>
+        @TLAName("tmState") package var coordinatorState: Coordinator = Coordinator.undecided
+        @TLAName("tmPrepared") package var preparedManagers: FormalSet<Manager>
+        @TLAName("msgs") package var messages: FormalSet<Message>
+    }
+
+    package struct Configuration {
+        @TLAName("RM") package let resourceManagers: FormalSet<Manager>
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("TMRcvPrepared") case recordPreparedManager(manager: Manager)
+        @TLAName("TMCommit") case broadcastCommit
+        @TLAName("TMAbort") case broadcastAbort
+        @TLAName("RMPrepare") case prepareAndNotifyCoordinator(manager: Manager)
+        @TLAName("RMChooseToAbort") case abortLocally(manager: Manager)
+        @TLAName("RMRcvCommitMsg") case applyCommitMessage(manager: Manager)
+        @TLAName("RMRcvAbortMsg") case applyAbortMessage(manager: Manager)
     }
 
     package static var spec: TLASpec {
-        #spec("TwoPhase") { scope in
-            let resourceManagers = scope.parameter(tlaName: "RM", as: Set<Manager>.self, in: Subsets(of: Manager.all.assuming(Set<Manager>.self)))
-            let resourceManagerStates = scope.sharedVar(tlaName: "rmState", initial: Dictionary<Manager, Phase>.mapping(over: resourceManagers) { _ in Phase.working })
-            let coordinatorState = scope.sharedVar(tlaName: "tmState", initial: Coordinator.undecided)
-            let preparedManagers = scope.sharedVar(tlaName: "tmPrepared", initial: Set<Manager>())
-            let messages = scope.sharedVar(tlaName: "msgs", initial: Set<Message>())
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "TwoPhase") { (scope: SpecificationScope, config: Configuration.Fields) in
+            let resourceManagers = config.resourceManagers
+            let state = State.initially(in: scope,
+                resourceManagerStates: .value(FormalDictionary<Manager, Phase>.mapping(over: resourceManagers) { _ in Phase.working }),
+                preparedManagers: .value(FormalSet<Manager>()), messages: .value(FormalSet<Message>()))
+            let commitMessage: Message = Message.second(Broadcast(type: MessageKind.commit))
+            let abortMessage: Message = Message.second(Broadcast(type: MessageKind.abort))
 
-            let commitMessage: Message = Message.second(Broadcast(type: "Commit"))
-            let abortMessage: Message = Message.second(Broadcast(type: "Abort"))
-
-            Do(Step.recordPreparedManager, over: resourceManagers) { manager in
-                Guard(coordinatorState == Coordinator.undecided)
-                Guard(messages.contains(Message.first(Prepared.expression(type: "Prepared", rm: manager))))
-                preparedManagers.insert(manager)
+            Do(Action.Label.recordPreparedManager, over: resourceManagers) { manager in
+                Guard(state.coordinatorState == Coordinator.undecided)
+                Guard(state.messages.contains(Message.first(Prepared.expression(type: MessageKind.prepared, rm: manager))))
+                state.preparedManagers.insert(manager)
             }
-            Do(Step.broadcastCommit, when: coordinatorState == Coordinator.undecided && preparedManagers == resourceManagers) {
-                coordinatorState.set(Coordinator.committed)
-                messages.insert(commitMessage)
+            Do(Action.Label.broadcastCommit, when: state.coordinatorState == Coordinator.undecided && state.preparedManagers == resourceManagers) {
+                state.coordinatorState.set(Coordinator.committed)
+                state.messages.insert(commitMessage)
             }
-            Do(Step.broadcastAbort, when: coordinatorState == Coordinator.undecided) {
-                coordinatorState.set(Coordinator.aborted)
-                messages.insert(abortMessage)
+            Do(Action.Label.broadcastAbort, when: state.coordinatorState == Coordinator.undecided) {
+                state.coordinatorState.set(Coordinator.aborted)
+                state.messages.insert(abortMessage)
             }
-            Do(Step.prepareAndNotifyCoordinator, over: resourceManagers) { manager in
-                Guard(resourceManagerStates[manager] == Phase.working)
-                resourceManagerStates[manager].set(Phase.prepared)
-                messages.insert(Message.first(Prepared.expression(type: "Prepared", rm: manager)))
+            Do(Action.Label.prepareAndNotifyCoordinator, over: resourceManagers) { manager in
+                Guard(state.resourceManagerStates[manager] == Phase.working)
+                state.resourceManagerStates[manager].set(Phase.prepared)
+                state.messages.insert(Message.first(Prepared.expression(type: MessageKind.prepared, rm: manager)))
             }
-            Do(Step.abortLocally, over: resourceManagers) { manager in
-                Guard(resourceManagerStates[manager] == Phase.working)
-                resourceManagerStates[manager].set(Phase.aborted)
+            Do(Action.Label.abortLocally, over: resourceManagers) { manager in
+                Guard(state.resourceManagerStates[manager] == Phase.working)
+                state.resourceManagerStates[manager].set(Phase.aborted)
             }
-            Do(Step.applyCommitMessage, over: resourceManagers) { manager in
-                Guard(messages.contains(commitMessage))
-                resourceManagerStates[manager].set(Phase.committed)
+            Do(Action.Label.applyCommitMessage, over: resourceManagers) { manager in
+                Guard(state.messages.contains(commitMessage))
+                state.resourceManagerStates[manager].set(Phase.committed)
             }
-            Do(Step.applyAbortMessage, over: resourceManagers) { manager in
-                Guard(messages.contains(abortMessage))
-                resourceManagerStates[manager].set(Phase.aborted)
+            Do(Action.Label.applyAbortMessage, over: resourceManagers) { manager in
+                Guard(state.messages.contains(abortMessage))
+                state.resourceManagerStates[manager].set(Phase.aborted)
             }
 
             Invariant("TPTypeOK") {
-                Functions(from: resourceManagers, to: SetExpr<Phase>.literal(.working, .prepared, .committed, .aborted)).contains(resourceManagerStates)
-                SetExpr<Coordinator>.literal(.undecided, .committed, .aborted).contains(coordinatorState)
-                preparedManagers.isSubset(of: resourceManagers)
-                messages.allSatisfy { message in
+                Functions(from: resourceManagers, to: SetExpr<Phase>.literal(.working, .prepared, .committed, .aborted)).contains(state.resourceManagerStates)
+                SetExpr<Coordinator>.literal(.undecided, .committed, .aborted).contains(state.coordinatorState)
+                state.preparedManagers.isSubset(of: resourceManagers)
+                state.messages.allSatisfy { message in
                     message == commitMessage || message == abortMessage || resourceManagers.contains { manager in
-                        message == Message.first(Prepared.expression(type: "Prepared", rm: manager))
+                        message == Message.first(Prepared.expression(type: MessageKind.prepared, rm: manager))
                     }
                 }
             }
@@ -103,7 +118,8 @@ package enum TwoPhaseCommitModel {
 package enum TwoPhaseCommitChecks {
     package typealias Run = TwoPhaseCommitModel.Machine.ValidationScenario
 
-    package static var threeManagers: Run {
-        get throws { try .run("threeManagers", configuration: .init(resourceManagers: [.r1, .r2, .r3]), checking: [.TPTypeOK]) }
-    }
+    package static let threeManagers = Run.run("threeManagers",
+        configuration: .init(resourceManagers: [.r1, .r2, .r3]), checking: [.TPTypeOK])
+    package static let singleManager = Run.run("SingleManager",
+        configuration: .init(resourceManagers: [.r2]), checking: [.TPTypeOK])
 }
