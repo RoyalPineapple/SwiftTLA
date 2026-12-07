@@ -6,103 +6,115 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TransactionalKeyValueStoreModel {
-    package enum Key: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Key: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case k1, k2
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Transaction: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Transaction: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case t1, t2, t3
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Value: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Value: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case v1, v2, absent = "NoVal"
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    private enum Step: String, CaseIterable {
-        case open = "OpenTx"
-        case next = "Next"
+    package struct Configuration {
+        @TLAName("Key") package let keys: FormalSet<Key>
+        @TLAName("Val") package let values: FormalSet<Value>
+        @TLAName("TxId") package let transactions: FormalSet<Transaction>
+    }
+
+    package struct State {
+        package var store: FormalDictionary<Key, Value>
+        @TLAName("tx") package var openTransactions: FormalSet<Transaction> = FormalSet<Transaction>()
+        @TLAName("snapshotStore") package var snapshots: FormalDictionary<Transaction, FormalDictionary<Key, Value>>
+        package var written: FormalDictionary<Transaction, FormalSet<Key>>
+        package var missed: FormalDictionary<Transaction, FormalSet<Key>>
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("OpenTx") case open(transaction: Transaction)
+        @TLAName("Next") case advanceOpenTransaction
     }
 
     package static var spec: TLASpec {
-        #spec("MCKVS") { scope in
-            let keys = Set<Key>([Key.k1, Key.k2])
-            let values = SetExpr<Value>.literal(.v1, .v2)
-            let transactions = SetExpr<Transaction>.literal(.t1, .t2, .t3)
-            let emptyStore = Dictionary<Key, Value>.mapping(over: keys) { _ in Value.absent.expr }
-            let emptyLog = Dictionary<Transaction, Set<Key>>.mapping(over: transactions) { _ in Set<Key>() }
-            let store = scope.sharedVar(initial: emptyStore)
-            let tx = scope.sharedVar(initial: Set<Transaction>())
-            let snapshotStore = scope.sharedVar(initial: Dictionary<Transaction, [Key: Value]>.mapping(over: transactions) { _ in emptyStore })
-            let written = scope.sharedVar(initial: emptyLog)
-            let missed = scope.sharedVar(initial: emptyLog)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCKVS") { (scope: SpecificationScope, config: Configuration.Fields) in
+            Assume(!config.values.contains(Value.absent))
+            let emptyStore = FormalDictionary<Key, Value>.mapping(over: config.keys) { _ in Value.absent.expr }
+            let emptyLog = FormalDictionary<Transaction, FormalSet<Key>>.mapping(over: config.transactions) { _ in FormalSet<Key>() }
+            let state = State.initially(in: scope,
+                store: .value(emptyStore),
+                snapshots: .value(FormalDictionary<Transaction, FormalDictionary<Key, Value>>.mapping(over: config.transactions) { _ in emptyStore }),
+                written: .value(emptyLog),
+                missed: .value(emptyLog))
 
-            Do(Step.open, over: transactions) { transaction in
-                Guard(!tx.contains(transaction))
-                tx.insert(transaction)
-                snapshotStore[transaction].set(store)
+            Do(Action.Label.open, over: config.transactions) { transaction in
+                Guard(!state.openTransactions.contains(transaction))
+                state.openTransactions.insert(transaction)
+                state.snapshots[transaction].set(state.store)
             }
 
             // The published Next chooses an open transaction internally for every remaining operation.
-            Do(Step.next) {
-                With(tx) { transaction in
+            Do(Action.Label.advanceOpenTransaction) {
+                With(state.openTransactions) { transaction in
                     Either {
                         When(true) {
-                            With(keys) { key in
-                                With(values) { value in
+                            With(config.keys) { key in
+                                With(config.values) { value in
                                     // Add and Update both write a different value and mark the same key.
-                                    Guard(snapshotStore[transaction][key] != value)
-                                    snapshotStore[transaction].set(snapshotStore[transaction].updating(key, to: value))
-                                    written[transaction].set(written[transaction].inserting(key))
+                                    Guard(state.snapshots[transaction][key] != value)
+                                    state.snapshots[transaction].set(state.snapshots[transaction].updating(key, to: value))
+                                    state.written[transaction].set(state.written[transaction].inserting(key))
                                 }
                             }
                         }
                         When(true) {
-                            With(keys) { key in
-                                Guard(snapshotStore[transaction][key] != Value.absent)
-                                snapshotStore[transaction].set(snapshotStore[transaction].updating(key, to: Value.absent.expr))
-                                written[transaction].set(written[transaction].inserting(key))
+                            With(config.keys) { key in
+                                Guard(state.snapshots[transaction][key] != Value.absent)
+                                state.snapshots[transaction].set(state.snapshots[transaction].updating(key, to: Value.absent.expr))
+                                state.written[transaction].set(state.written[transaction].inserting(key))
                             }
                         }
                         When(true) {
-                            tx.remove(transaction)
-                            snapshotStore[transaction].set(emptyStore)
-                            written[transaction].set(Set<Key>())
-                            missed[transaction].set(Set<Key>())
+                            state.openTransactions.remove(transaction)
+                            state.snapshots[transaction].set(emptyStore)
+                            state.written[transaction].set(FormalSet<Key>())
+                            state.missed[transaction].set(FormalSet<Key>())
                         }
-                        When(missed[transaction].intersection(written[transaction]).isEmpty) {
-                            store.set(Dictionary<Key, Value>.mapping(over: keys) { key in
-                                If(written[transaction].contains(key), then: snapshotStore[transaction][key], else: store[key])
+                        When(state.missed[transaction].intersection(state.written[transaction]).isEmpty) {
+                            state.store.set(FormalDictionary<Key, Value>.mapping(over: config.keys) { key in
+                                If(state.written[transaction].contains(key), then: state.snapshots[transaction][key], else: state.store[key])
                             })
-                            missed.set(Dictionary<Transaction, Set<Key>>.mapping(over: transactions) { other in
-                                If(other != transaction && tx.contains(other), then: missed[other].union(written[transaction]), else: Set<Key>())
+                            state.missed.set(FormalDictionary<Transaction, FormalSet<Key>>.mapping(over: config.transactions) { other in
+                                If(other != transaction && state.openTransactions.contains(other), then: state.missed[other].union(state.written[transaction]), else: FormalSet<Key>())
                             })
-                            tx.remove(transaction)
-                            snapshotStore[transaction].set(emptyStore)
-                            written[transaction].set(Set<Key>())
+                            state.openTransactions.remove(transaction)
+                            state.snapshots[transaction].set(emptyStore)
+                            state.written[transaction].set(FormalSet<Key>())
                         }
                     }
                 }
             }
 
-            let stores = Functions(from: keys, to: values.inserting(Value.absent))
+            let stores = Functions(from: config.keys, to: config.values.inserting(Value.absent))
             Invariant("TypeInvariant") {
-                stores.contains(store) && tx.isSubset(of: transactions)
-                    && Functions(from: transactions, to: stores).contains(snapshotStore)
-                    && Functions(from: transactions, to: Subsets(of: keys)).contains(written)
-                    && Functions(from: transactions, to: Subsets(of: keys)).contains(missed)
+                stores.contains(state.store) && state.openTransactions.isSubset(of: config.transactions)
+                    && Functions(from: config.transactions, to: stores).contains(state.snapshots)
+                    && Functions(from: config.transactions, to: Subsets(of: config.keys)).contains(state.written)
+                    && Functions(from: config.transactions, to: Subsets(of: config.keys)).contains(state.missed)
             }
             Invariant("TxLifecycle") {
-                tx.allSatisfy { transaction in
-                    keys.allSatisfy { key in
-                        store[key] == snapshotStore[transaction][key] || written[transaction].contains(key) || missed[transaction].contains(key)
+                state.openTransactions.allSatisfy { transaction in
+                    config.keys.allSatisfy { key in
+                        state.store[key] == state.snapshots[transaction][key] || state.written[transaction].contains(key) || state.missed[transaction].contains(key)
                     }
                 }
-                transactions.subtracting(tx).allSatisfy { transaction in
-                    keys.allSatisfy { key in snapshotStore[transaction][key] == Value.absent }
-                        && written[transaction].isEmpty && missed[transaction].isEmpty
+                config.transactions.subtracting(state.openTransactions).allSatisfy { transaction in
+                    config.keys.allSatisfy { key in state.snapshots[transaction][key] == Value.absent }
+                        && state.written[transaction].isEmpty && state.missed[transaction].isEmpty
                 }
             }
         }
@@ -113,7 +125,11 @@ package enum TransactionalKeyValueStoreChecks {
     package typealias Run = TransactionalKeyValueStoreModel.Machine.ValidationScenario
 
     package static let small = Run.run("Small",
+        configuration: .init(keys: [.k1, .k2], values: [.v1, .v2], transactions: [.t1, .t2, .t3]),
+        checking: [.TypeInvariant, .TxLifecycle])
+    package static let singleKey = Run.run("SingleKey",
+        configuration: .init(keys: [.k2], values: [.v2], transactions: [.t2, .t3]),
         checking: [.TypeInvariant, .TxLifecycle])
 
-    package static let scenarios = [small]
+    package static let scenarios = [small, singleKey]
 }
