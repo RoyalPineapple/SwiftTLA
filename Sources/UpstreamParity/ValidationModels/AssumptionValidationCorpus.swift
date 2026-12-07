@@ -35,12 +35,13 @@ func assumptionValidationScenarios(for id: String) throws -> [any AssumptionVali
     return try model.scenarios()
 }
 
-package func assumptionValidationScenarios() throws -> [(id: String, scenario: any AssumptionValidationScenario)] {
+package func assumptionValidationScenarios(caseID: String? = nil) throws -> [(id: String, scenario: any AssumptionValidationScenario)] {
     let root = try RetainedFiles.projectRoot(URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
     let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
         from: Data(contentsOf: root.appendingPathComponent("Verification/FiniteGraph/cases.json")))
     return try manifest.cases.compactMap { declaration in
-        guard let scenario = try declaration.resolveAssumptionScenario() else { return nil }
+        guard caseID == nil || declaration.id == caseID,
+              let scenario = try declaration.resolveAssumptionScenario() else { return nil }
         return (declaration.id, scenario)
     }
 }

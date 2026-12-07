@@ -44,10 +44,9 @@ func runCompare(arguments: [String]) -> Never {
         guard arguments.count == 9, arguments[0] == "run", arguments[1] == "--case",
               arguments[3] == "--native", arguments[5] == "--oracle",
               arguments[7] == "--output" else { throw CompareCommandError.usage }
-        let scenarios = try modelValidationScenarios()
-        let assumptions = try assumptionValidationScenarios()
-        let selected = scenarios.filter { arguments[2] == "all" || $0.id == arguments[2] }
-        let selectedAssumptions = assumptions.filter { arguments[2] == "all" || $0.id == arguments[2] }
+        let caseID = arguments[2] == "all" ? nil : arguments[2]
+        let selected = try modelValidationScenarios(caseID: caseID)
+        let selectedAssumptions = try assumptionValidationScenarios(caseID: caseID)
         guard !selected.isEmpty || !selectedAssumptions.isEmpty else {
             throw CompareCommandError.unknownScenario(arguments[2])
         }
@@ -96,7 +95,7 @@ func runCompare(arguments: [String]) -> Never {
 
 private func spoolActions(caseID: String, kind: String) throws -> [RenderedAction] {
     if kind == "native" {
-        guard let scenario = try modelValidationScenarios().first(where: { $0.id == caseID }) else {
+        guard let scenario = try modelValidationScenarios(caseID: caseID).first else {
             throw CompareCommandError.unknownScenario(caseID)
         }
         return try renderCorpusValidation(scenario.scenario).actions

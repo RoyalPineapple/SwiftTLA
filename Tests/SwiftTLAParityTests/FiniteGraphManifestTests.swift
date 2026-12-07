@@ -26,7 +26,17 @@ struct FiniteGraphManifestTests {
       ("ewd840-json-0", "EWD840_json"),
       ("sync-termination-detection-ap", "APSyncTerminationDetection")
     ] {
+      let individual = try modelValidationScenarios(caseID: id)
+      #expect(individual.map(\.id) == [id])
+      #expect(individual.first?.scenario.name == name)
       #expect(scenarios.first { $0.id == id }?.scenario.name == name)
+    }
+    let diagnostic = "diagnostic-nonempty-subset-selection-threemembers"
+    #expect(try modelValidationScenarios(caseID: diagnostic).map(\.id) == [diagnostic])
+    #expect(try modelValidationScenarios(caseID: "diagnostic-nonempty-subset-selection-unknown").isEmpty)
+    for entry in try assumptionValidationScenarios() {
+      #expect(try assumptionValidationScenarios(caseID: entry.id).map(\.id) == [entry.id])
+      #expect(try modelValidationScenarios(caseID: entry.id).isEmpty)
     }
     #expect(ids.isDisjoint(with: ["ewd840-1", "ewd840-2", "sync-termination-detection-1"]))
     #expect(ids.isSuperset(of: [

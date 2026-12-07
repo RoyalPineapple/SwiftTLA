@@ -135,11 +135,18 @@ package func modelValidationScenarios(for id: String) throws -> [any ModelValida
     return try registration.scenarios()
 }
 
-package func modelValidationScenarios() throws -> [(id: String, scenario: any ModelValidationScenario)] {
+package func modelValidationScenarios(caseID: String? = nil) throws -> [(id: String, scenario: any ModelValidationScenario)] {
     let root = try RetainedFiles.projectRoot(URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
     let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
         from: Data(contentsOf: root.appendingPathComponent("Verification/FiniteGraph/cases.json")))
-    let resolved = try modelRegistrations.flatMap { model in
+    if let caseID, let entry = manifest.cases.first(where: { $0.id == caseID }) {
+        guard let scenario = try entry.resolveScenario() else { return [] }
+        return [(caseID, scenario)]
+    }
+    let models = modelRegistrations.filter { model in
+        caseID.map { $0.hasPrefix("diagnostic-\(model.id)-") } ?? true
+    }
+    let resolved = try models.flatMap { model in
         let scenarios = try model.scenarios()
         guard !scenarios.isEmpty else {
             throw EvidenceFormatError.invalidField(record: model.id, field: "no scenarios")
@@ -164,5 +171,5 @@ package func modelValidationScenarios() throws -> [(id: String, scenario: any Mo
     guard Set(resolved.map(\.id)).count == resolved.count else {
         throw EvidenceFormatError.invalidField(record: "model validation scenarios", field: "duplicate case ID")
     }
-    return resolved
+    return caseID.map { id in resolved.filter { $0.id == id } } ?? resolved
 }

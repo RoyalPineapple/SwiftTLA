@@ -52,13 +52,13 @@ func runReference(arguments: [String]) throws {
     if case .failed = outcome { throw UpstreamTLCParityError.invalidOutcome(String(describing: outcome)) }
     if arguments[0] == "compare-witness" {
         guard outcome == .safetyViolation,
-              let entry = try modelValidationScenarios().first(where: { $0.id == arguments[2] }) else {
+              let entry = try modelValidationScenarios(caseID: arguments[2]).first else {
             throw ValidationCLIError.invalidManifest("expected an upstream safety violation and a registered scenario")
         }
         try compareReferenceWitness(entry.scenario, id: arguments[2], directory: output, tools: tools, pin: pin, timeout: timeout)
     }
     if comparing {
-        guard outcome == .completed, let scenario = try modelValidationScenarios().first(where: { $0.id == arguments[2] }) else {
+        guard outcome == .completed, let scenario = try modelValidationScenarios(caseID: arguments[2]).first else {
             throw ValidationCLIError.invalidManifest("complete TLC reference and registered native case required")
         }
         let native = URL(fileURLWithPath: arguments[10]).appendingPathComponent(arguments[2])

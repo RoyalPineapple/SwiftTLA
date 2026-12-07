@@ -61,9 +61,9 @@ func runNative(arguments: [String]) -> Never {
                 to: URL(fileURLWithPath: arguments[4]), branchwise: command == "prepare-branchwise-selection")
             exit(0)
         }
-        let scenarios = try modelValidationScenarios()
-        let assumptions = try assumptionValidationScenarios()
         if arguments == ["list"] {
+            let scenarios = try modelValidationScenarios()
+            let assumptions = try assumptionValidationScenarios()
             print(String(decoding: try JSONEncoder().encode(scenarios.map(\.id) + assumptions.map(\.id)), as: UTF8.self))
             exit(0)
         }
@@ -72,8 +72,9 @@ func runNative(arguments: [String]) -> Never {
               let maximumStates = Int(arguments[6]), maximumStates > 0 else {
             throw NativeCommandError.usage
         }
-        let selected = scenarios.filter { arguments[2] == "all" || $0.id == arguments[2] }
-        let selectedAssumptions = assumptions.filter { arguments[2] == "all" || $0.id == arguments[2] }
+        let caseID = arguments[2] == "all" ? nil : arguments[2]
+        let selected = try modelValidationScenarios(caseID: caseID)
+        let selectedAssumptions = try assumptionValidationScenarios(caseID: caseID)
         guard !selected.isEmpty || !selectedAssumptions.isEmpty else {
             throw NativeCommandError.unknownScenario(arguments[2])
         }

@@ -43,10 +43,9 @@ func runOracle(arguments: [String]) -> Never {
         if arguments.count == 5, arguments[0] == "cache-key", arguments[1] == "--case",
            arguments[3] == "--maximum-states", let maximumStates = Int(arguments[4]),
            maximumStates > 0 {
-            let scenarios = try modelValidationScenarios()
-            let assumptions = try assumptionValidationScenarios()
-            guard scenarios.contains(where: { $0.id == arguments[2] })
-                || assumptions.contains(where: { $0.id == arguments[2] }) else {
+            let scenarios = try modelValidationScenarios(caseID: arguments[2])
+            let assumptions = try assumptionValidationScenarios(caseID: arguments[2])
+            guard !scenarios.isEmpty || !assumptions.isEmpty else {
                 throw OracleCommandError.unknownScenario(arguments[2])
             }
             let root = try RetainedFiles.projectRoot(URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
@@ -58,10 +57,10 @@ func runOracle(arguments: [String]) -> Never {
                 throw OracleCommandError.invalidToolchain
             }
             let pin = try referencePin(from: lock, javaArchive: archive, toolRoot: toolRoot)
-            if let scenario = scenarios.first(where: { $0.id == arguments[2] }) {
+            if let scenario = scenarios.first {
                 print(try GeneratedTLCOracle.cacheKey(scenario: scenario.scenario, id: scenario.id,
                     maximumStates: maximumStates, pin: pin))
-            } else if let scenario = assumptions.first(where: { $0.id == arguments[2] }) {
+            } else if let scenario = assumptions.first {
                 print(try AssumptionValidationEvidence.oracleCacheKey(
                     scenario: scenario.scenario, id: scenario.id,
                     maximumStates: maximumStates, pin: pin))
@@ -73,10 +72,9 @@ func runOracle(arguments: [String]) -> Never {
               let maximumStates = Int(arguments[6]), maximumStates > 0 else {
             throw OracleCommandError.usage
         }
-        let scenarios = try modelValidationScenarios()
-        let assumptions = try assumptionValidationScenarios()
-        let selected = scenarios.filter { arguments[2] == "all" || $0.id == arguments[2] }
-        let selectedAssumptions = assumptions.filter { arguments[2] == "all" || $0.id == arguments[2] }
+        let caseID = arguments[2] == "all" ? nil : arguments[2]
+        let selected = try modelValidationScenarios(caseID: caseID)
+        let selectedAssumptions = try assumptionValidationScenarios(caseID: caseID)
         guard !selected.isEmpty || !selectedAssumptions.isEmpty else {
             throw OracleCommandError.unknownScenario(arguments[2])
         }
