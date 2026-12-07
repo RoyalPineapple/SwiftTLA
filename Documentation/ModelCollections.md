@@ -1,62 +1,46 @@
 # Typed collections in `#spec`
 
-Choose which devices take part in each check. In this example the east and west
-devices each have a phase. Sending `.advance` to a device increments its phase.
+The device model accepts a nonempty set of devices. Each device has its own phase.
+The model declares the population in `Configuration` and stores each phase in `State`.
 
 ```swift
-import SwiftTLA
-import SwiftTLAMacros
-
-@TLAModel
-enum DeviceContract {
-    enum DeviceID: String, CaseIterable { case east, west }
-    enum Label: String, CaseIterable { case advance }
-
-    static var spec: TLASpec {
-        #spec("Devices") { scope in
-            let devices = scope.parameter(as: Set<DeviceID>.self,
-                in: Subsets(of: Set<DeviceID>([.east, .west])))
-            let phase = scope.sharedVar(initial:
-                Dictionary<DeviceID, Int>.mapping(over: devices) { _ in 0 })
-
-            Algorithm("advance") { scope in
-                Each(devices) { (device: ProcessIdentifier<DeviceID>, scope: ProcessScope) in
-                    Do(Label.advance) {
-                        phase[device] += 1
-                        Goto(Label.advance)
-                    }
-                }
-            }
-            Invariant("NonnegativePhase") {
-                devices.allSatisfy { device in phase[device] >= 0 }
-            }
-
-        }
-    }
+struct Configuration {
+    @TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(FormalSet<DeviceID>.self)))
+    let devices: FormalSet<DeviceID>
 }
+struct State { var phase: FormalDictionary<DeviceID, Int> }
+enum Action: Hashable, Sendable {
+    case advance(on: DeviceID)
+    @TLAName("Terminating") case terminated
+}
+```
 
-enum DeviceChecks {
-    static var twoDevices: DeviceContract.Machine.ValidationScenario {
-        get throws {
-            try .run("twoDevices", configuration: .init(devices: [.east, .west]), checking: [.NonnegativePhase])
+Inside the spec, the algorithm assigns a step to each configured device.
+
+```swift
+Algorithm("advance") {
+    Each(config.devices) { device in
+        Do(Action.Label.advance) {
+            state.phase[device] += 1
+            Goto(Action.Label.advance)
         }
     }
 }
 ```
 
-Both devices start at zero. After one `.advance(process: .east)`, east is at
-one and west is still at zero. `NonnegativePhase` checks that every device's
-phase stays at or above zero. A different set of device IDs uses the same Swift
-`State` and `Action` types. The model stores IDs so it can describe a device
-without storing an app object.
-
+The two devices start at zero. Sending one action to east increments only its phase.
 
 ```swift
-let configuration = try DeviceContract.Machine.Configuration(devices: [.east, .west])
+let configuration = try DeviceContract.Configuration(devices: [.east, .west])
 var machine = try DeviceContract.Machine.makeMachine(configuration: configuration)
-try machine.send(.advance(process: .east))
-let firstPhase: Int? = machine.state.phase[.east]
+try machine.send(.advance(on: .east))
+let eastPhase = machine.state.phase[.east]  // 1
+let westPhase = machine.state.phase[.west]  // 0
 ```
+
+The same configuration selects the population for a validation. The external client
+also checks that an empty population is rejected and that the formal action carries
+the same device as the Swift call. [Compiling device example](../Tests/Fixtures/ExternalConsumerContracts/Sources/ConfiguredPopulationConsumer/ConfiguredPopulationConsumer.swift)
 
 The checker treats members as distinct unless the model explicitly declares
 and justifies symmetry. A collection or process population alone never enables
