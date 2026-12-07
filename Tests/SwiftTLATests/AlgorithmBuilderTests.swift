@@ -6,6 +6,36 @@ import SwiftTLAMacros
 
 @Suite("PlusCal algorithm builders")
 struct AlgorithmBuilderTests {
+    @Test("Algorithm control stays separate from enclosing state named pc and pc_1", arguments: [false, true])
+    func controlAvoidsEnclosingState(perProcess: Bool) throws {
+        let pc = Var<Int>("pc")
+        let sibling = Var<Int>("pc_1")
+        let algorithm = Algorithm("Counter") {
+            if perProcess {
+                Each(Set<Int>([1])) { _ in
+                    Do(TestControlLabel.increment) { Assign(pc, to: pc + 1) }
+                }
+            } else {
+                Do(TestControlLabel.increment) { Assign(pc, to: pc + 1) }
+            }
+        }
+        let compiled = try TLASpec("EnclosingState") {
+            Variable(pc, 4)
+            Variable(sibling, 9)
+            algorithm
+        }.compile()
+        let counter = try #require(compiled.layout.programCounterID())
+        let source = try #require(compiled.layout.testVariableID(named: "pc"))
+        let other = try #require(compiled.layout.testVariableID(named: "pc_1"))
+        #expect(counter != source && counter != other)
+        let runtime = CompiledRuntime(compilation: compiled)
+        let initial = try #require(try runtime.initialStates().first)
+        let next = try #require(try runtime.successors(from: initial).first)
+        #expect(try next.state.value(for: source) == .integer(5))
+        #expect(try next.state.value(for: other) == .integer(9))
+        #expect(try next.state.value(for: counter) != initial.value(for: counter))
+    }
+
     @Test("Generic integer expressions retain their type through execution")
     func genericIntegerExpressions() throws {
         func combined(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Int> {

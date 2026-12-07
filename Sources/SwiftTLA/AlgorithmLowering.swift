@@ -54,6 +54,7 @@ enum AlgorithmLowerer {
     static func lower(
         _ algorithm: AlgorithmModel,
         processNames: [String],
+        enclosingStateNames: Set<String> = [],
         formalOperatorDefinitions: [FormalOperatorDefinition] = [],
         enumerateInitialControl: Bool = false
     ) throws -> TLASpec {
@@ -62,6 +63,7 @@ enum AlgorithmLowerer {
         if processes.isEmpty, !algorithm.sequentialSteps.isEmpty {
             return try lowerSequential(
                 algorithm,
+                enclosingStateNames: enclosingStateNames,
                 formalOperatorDefinitions: resolvedFormalOperators,
                 enumerateInitialControl: enumerateInitialControl
             )
@@ -268,7 +270,7 @@ enum AlgorithmLowerer {
             }
             variables.insert(NamedVar(
                 name: StateExpr.freshBoundName(CompilerControlSymbol.programCounter.rawValue,
-                    avoiding: Set(variables.map(\.name) + procedureSlots(procedures).map(\.root))),
+                    avoiding: enclosingStateNames.union(variables.map(\.name) + procedureSlots(procedures).map(\.root))),
                 initialization: initialControl,
                 origin: .programCounter
             ), at: 0)
@@ -565,6 +567,7 @@ enum AlgorithmLowerer {
     /// unparameterized action labels.
     private static func lowerSequential(
         _ algorithm: AlgorithmModel,
+        enclosingStateNames: Set<String>,
         formalOperatorDefinitions: [FormalOperatorDefinition],
         enumerateInitialControl: Bool
     ) throws -> TLASpec {
@@ -654,7 +657,7 @@ enum AlgorithmLowerer {
         let needsProgramCounter = !procedures.isEmpty || !isControlFreeLoop(steps)
         var variables = (needsProgramCounter ? [NamedVar(
             name: StateExpr.freshBoundName(CompilerControlSymbol.programCounter.rawValue,
-                avoiding: Set((sharedVariables + procedureVariables).map(\.name))),
+                avoiding: enclosingStateNames.union((sharedVariables + procedureVariables).map(\.name))),
             initialization: enumerateInitialControl
                 ? .memberOf(.setLiteral(steps.map { sequentialControl.location($0.label.name) }))
                 : .expression(sequentialControl.location(first.label.name)),

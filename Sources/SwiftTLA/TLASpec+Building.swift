@@ -221,9 +221,11 @@ extension TLASpec {
           retainingSequentialAssignmentTargets: retainingSequentialAssignmentTargets && initialInvariantSelections.isEmpty)
         let authoredPlusCalPlan = AuthoredPlusCalAlgorithmPlan(resolved,
           retainingScheduledSteps: retainingSequentialAssignmentTargets)
+        let enclosingStateNames = Set(variables.map(\.name))
         let lowered = try AlgorithmLowerer.lower(
           resolved,
           processNames: authoredPlusCalPlan.processNames,
+          enclosingStateNames: enclosingStateNames,
           formalOperatorDefinitions: formalOperatorDefinitions,
           enumerateInitialControl: !initialInvariantSelections.isEmpty
         )
@@ -241,6 +243,7 @@ extension TLASpec {
         if algorithm.model.processes.isEmpty, algorithm.model.procedures.isEmpty {
           let verified = try StraightLineAssignmentCheck.verifySequential(
             algorithm.model, scheduledCopies: scheduledCopies, lowered: lowered,
+            enclosingStateNames: enclosingStateNames,
             enumerateInitialControl: !initialInvariantSelections.isEmpty,
             scheduledTargets: retainingSequentialAssignmentTargets ? scheduledTargets : nil)
           orderedIntProofActionNames.formUnion(verified.actionNames)

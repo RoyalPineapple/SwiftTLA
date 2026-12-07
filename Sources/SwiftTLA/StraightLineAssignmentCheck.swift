@@ -703,7 +703,7 @@ package enum StraightLineAssignmentCheck {
     }
 
     static func verifySequential(_ algorithm: AlgorithmModel, scheduledCopies: [String: ScalarCopyReceipt],
-                                 lowered: TLASpec, enumerateInitialControl: Bool,
+                                 lowered: TLASpec, enclosingStateNames: Set<String> = [], enumerateInitialControl: Bool,
                                  scheduledTargets: [String: [String: String]]? = nil)
         throws -> (actionNames: Set<String>, scalarCopies: [String: ScalarCopyReceipt]) {
         let steps = algorithm.sequentialSteps
@@ -728,7 +728,7 @@ package enum StraightLineAssignmentCheck {
         guard lowered.variables.count == shared.count + 1,
               lowered.variables[0].origin == .programCounter,
               lowered.variables[0].name == StateExpr.freshBoundName(
-                  CompilerControlSymbol.programCounter.rawValue, avoiding: Set(shared.map(\.root))),
+                  CompilerControlSymbol.programCounter.rawValue, avoiding: enclosingStateNames.union(shared.map(\.root))),
               lowered.variables[0].initialization == initialControl,
               zip(lowered.variables.dropFirst(), shared).allSatisfy({ variable, source in
                   variable.origin == .source && variable.name == source.root &&
