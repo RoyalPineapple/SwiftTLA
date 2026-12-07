@@ -6,15 +6,25 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum YoYoNoPruningModel {
+    package enum Direction: String, TLAValueType {
+        case down, up
+        package static var defaultValue: Self { .down }
+    }
+
+    package enum Reply: String, TLAValueType {
+        case yes, no
+        package static var defaultValue: Self { .no }
+    }
+
     package struct Down: Hashable, Sendable {
-        package let phase: String
+        package let phase: Direction
         package let sndr: Int
         package let val: Int
     }
     package struct Up: Hashable, Sendable {
-        package let phase: String
+        package let phase: Direction
         package let sndr: Int
-        package let reply: String
+        package let reply: Reply
     }
     package typealias Message = OneOf<Down, Up>
     package struct Configuration {
@@ -26,7 +36,7 @@ package enum YoYoNoPruningModel {
         @TLAName("phase") package var phases: [Int: FormalString]
         package var incoming: [Int: Set<Int>]
         package var outgoing: [Int: Set<Int>]
-        package var mailbox: [Int: Set<Message>]
+        package var mailbox: [Int: FormalSet<Message>]
     }
 
     package enum Action: Hashable, Sendable {
@@ -56,7 +66,7 @@ package enum YoYoNoPruningModel {
                 phases: .value(Dictionary<Int, FormalString>.mapping(over: nodes) { _ in "down" }),
                 incoming: .value(Dictionary<Int, Set<Int>>.mapping(over: nodes) { n in neighbors[n].filter { m in m < n } }),
                 outgoing: .value(Dictionary<Int, Set<Int>>.mapping(over: nodes) { n in neighbors[n].filter { m in m > n } }),
-                mailbox: .value(Dictionary<Int, Set<Message>>.mapping(over: nodes) { _ in Set<Message>() }))
+                mailbox: .value(Dictionary<Int, FormalSet<Message>>.mapping(over: nodes) { _ in FormalSet<Message>() }))
             FormalDefinition("Sender", taking: Message.self) { msg -> Expr<Int> in
                 If(msg.recordFields.contains("val"), then: msg.assuming(Down.self).sndr, else: msg.assuming(Up.self).sndr)
             }
@@ -66,8 +76,8 @@ package enum YoYoNoPruningModel {
             Do(Action.Label.sendFromSource, over: nodes) { node in
                 Guard(state.phases[node] == "down")
                 Guard(state.incoming[node].isEmpty)
-                let msg = Message.first(Down.expression(phase: "down", sndr: node, val: node))
-                state.mailbox.set(Dictionary<Int, Set<Message>>.mapping(over: nodes) { m in
+                let msg = Message.first(Down.expression(phase: Direction.down, sndr: node, val: node))
+                state.mailbox.set(Dictionary<Int, FormalSet<Message>>.mapping(over: nodes) { m in
                     If(state.outgoing[node].contains(m), then: state.mailbox[m].inserting(msg), else: state.mailbox[m])
                 })
                 state.phases[node].set("up")
@@ -78,8 +88,8 @@ package enum YoYoNoPruningModel {
                 let downMsgs = state.mailbox[node].filter { msg in msg.recordFields.contains("val") }
                 Guard(downMsgs.mapping { msg in msg.assuming(Down.self).sndr } == state.incoming[node])
                 let value = FormalCall(as: Int.self, "Minimum", downMsgs.mapping { msg in msg.assuming(Down.self).val })
-                let msg = Message.first(Down.expression(phase: "down", sndr: node, val: value))
-                state.mailbox.set(Dictionary<Int, Set<Message>>.mapping(over: nodes) { m in
+                let msg = Message.first(Down.expression(phase: Direction.down, sndr: node, val: value))
+                state.mailbox.set(Dictionary<Int, FormalSet<Message>>.mapping(over: nodes) { m in
                     If(state.outgoing[node].contains(m), then: state.mailbox[m].inserting(msg), else: state.mailbox[m])
                 })
                 state.phases[node].set("up")
@@ -88,7 +98,7 @@ package enum YoYoNoPruningModel {
                 Guard(state.phases[node] == "up")
                 Guard(state.incoming[node].isEmpty)
                 let upMsgs = state.mailbox[node].filter { msg in msg.recordFields.contains("reply") }
-                let rejected = upMsgs.filter { msg in msg.assuming(Up.self).reply == "no" }.mapping { msg in msg.assuming(Up.self).sndr }
+                let rejected = upMsgs.filter { msg in msg.assuming(Up.self).reply == Reply.no }.mapping { msg in msg.assuming(Up.self).sndr }
                 Guard(upMsgs.mapping { msg in msg.assuming(Up.self).sndr } == state.outgoing[node])
 
                 Let(rejected) { no in
@@ -102,7 +112,7 @@ package enum YoYoNoPruningModel {
                 Guard(state.phases[node] == "up")
                 Guard(!state.incoming[node].isEmpty)
                 let upMsgs = state.mailbox[node].filter { msg in msg.recordFields.contains("reply") }
-                let rejected = upMsgs.filter { msg in msg.assuming(Up.self).reply == "no" }.mapping { msg in msg.assuming(Up.self).sndr }
+                let rejected = upMsgs.filter { msg in msg.assuming(Up.self).reply == Reply.no }.mapping { msg in msg.assuming(Up.self).sndr }
                 Guard(upMsgs.mapping { msg in msg.assuming(Up.self).sndr } == state.outgoing[node])
 
                 let downMsgs = state.mailbox[node].filter { msg in
@@ -114,10 +124,10 @@ package enum YoYoNoPruningModel {
                 Let(state.incoming[node]) { previous in
                     Let(If(rejected.isEmpty, then: best, else: rejected)) { nextIncoming in
                         Let(If(rejected.isEmpty, then: state.outgoing[node].union(previous.subtracting(best)), else: state.outgoing[node].subtracting(rejected).union(previous))) { nextOutgoing in
-                            state.mailbox.set(Dictionary<Int, Set<Message>>.mapping(over: nodes) { m in
-                                let reply = If(rejected.isEmpty && best.contains(m), then: "yes", else: "no")
+                            state.mailbox.set(Dictionary<Int, FormalSet<Message>>.mapping(over: nodes) { m in
+                                let reply = If(rejected.isEmpty && best.contains(m), then: Reply.yes, else: Reply.no)
                                 return If(previous.contains(m),
-                                    then: state.mailbox[m].inserting(Message.second(Up.expression(phase: "up", sndr: node, reply: reply))),
+                                    then: state.mailbox[m].inserting(Message.second(Up.expression(phase: Direction.up, sndr: node, reply: reply))),
                                     else: If(m == node, then: state.mailbox[m].subtracting(upMsgs.union(downMsgs)), else: state.mailbox[m]))
                             })
                             state.incoming[node].set(nextIncoming)
@@ -129,10 +139,10 @@ package enum YoYoNoPruningModel {
             }
             WeakFairnessNext()
             let downDomain = nodes.flatMapping { s in nodes.mapping { v in
-                Message.first(Down.expression(phase: "down", sndr: s, val: v))
+                Message.first(Down.expression(phase: Direction.down, sndr: s, val: v))
             } }
-            let replies = Set<String>(["yes", "no"])
-            let upDomain = nodes.flatMapping { s in replies.mapping { r in Message.second(Up.expression(phase: "up", sndr: s, reply: r)) } }
+            let replies = Set<Reply>([.yes, .no])
+            let upDomain = nodes.flatMapping { s in replies.mapping { r in Message.second(Up.expression(phase: Direction.up, sndr: s, reply: r)) } }
             let messages = downDomain.union(upDomain)
             Invariant("TypeOK") {
 
@@ -152,8 +162,8 @@ package enum YoYoNoPruningModel {
             }
             Invariant("NeighborInv") {
                 nodes.allSatisfy { node in nodes.allSatisfy { m in
-                    let toM = Message.second(Up.expression(phase: "up", sndr: node, reply: "no"))
-                    let toN = Message.second(Up.expression(phase: "up", sndr: m, reply: "no"))
+                    let toM = Message.second(Up.expression(phase: Direction.up, sndr: node, reply: Reply.no))
+                    let toN = Message.second(Up.expression(phase: Direction.up, sndr: m, reply: Reply.no))
                     return state.outgoing[node].contains(m) == (state.incoming[m].contains(node)
                         || (state.outgoing[m].contains(node) && (state.mailbox[m].contains(toM) || state.mailbox[node].contains(toN))))
                 } }
@@ -163,7 +173,7 @@ package enum YoYoNoPruningModel {
             let leader = FormalCall(as: Int.self, "Minimum", nodes)
             let stable = sources == Set<Int>().inserting(leader) && nodes.allSatisfy { node in
                 state.mailbox[node].allSatisfy { msg in If(msg.recordFields.contains("val"),
-                    then: msg.assuming(Down.self).val == leader, else: msg.assuming(Up.self).reply == "yes") }
+                    then: msg.assuming(Down.self).val == leader, else: msg.assuming(Up.self).reply == Reply.yes) }
             }
             EventuallyAlways("Liveness", stable)
         }
