@@ -73,8 +73,19 @@ package enum SwiftNativeCompiler {
                 aliases.append("public typealias \(raw: name) = \(raw: owner).\(raw: name)")
             }
         }
-        let conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel" :
-            (compilation.program.layout.parameters.isEmpty ? "SwiftTLA.StateMachine" : "SwiftTLA.ConfiguredGeneratedModel")
+        let header = compilation.authoredHeader
+        for (role, registered) in [("State", header?.state), ("Action", header?.actions)] where role != registered {
+            declarations.append("public typealias \(raw: role) = \(raw: registered ?? "Machine." + role)")
+        }
+        if header?.configuration == nil && !compilation.program.layout.parameters.isEmpty {
+            declarations.append("public typealias Configuration = Machine.Configuration")
+        }
+        if let effects = compilation.effectsType {
+            declarations.append("public typealias Effects = \(raw: effects).Declaration")
+            aliases.append("public typealias Effects = \(raw: owner).Effects")
+        }
+        let conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, SwiftTLA.GeneratedModelMachine" :
+            (compilation.program.layout.parameters.isEmpty ? "SwiftTLA.GeneratedModelMachine" : "SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.GeneratedModelMachine")
         let machine = try StructDeclSyntax("public struct Machine: \(raw: conformance)") {
             for alias in aliases { alias }
             for member in members { member }

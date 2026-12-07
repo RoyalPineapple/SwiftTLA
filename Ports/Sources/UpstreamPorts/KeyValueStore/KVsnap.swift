@@ -7,7 +7,7 @@ import UpstreamFormalModules
 
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: StateMachine, ConfiguredGeneratedModel)
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
 private macro ImportedModel() = #externalMacro(module: "UpstreamModelPlugin", type: "ImportedModelMacro")
 
 /// The bounded KeyValueStore snapshot-isolation model from the upstream

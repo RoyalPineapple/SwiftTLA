@@ -4,39 +4,50 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct DeviceContract {
-    enum DeviceID: String, CaseIterable { case east, west }
-    enum Label: String, CaseIterable { case advance }
+enum DeviceContract {
+    enum DeviceID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+        case east, west
+        static var defaultValue: Self { .east }
+        static let finiteValues = allCases
+    }
+
+    struct Configuration { let devices: FormalSet<DeviceID> }
+    struct State { var phase: FormalDictionary<DeviceID, Int> }
+    enum Action: Hashable, Sendable {
+        case advance(process: DeviceID)
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("Devices") { scope in
-            let devices = scope.parameter(as: Set<DeviceID>.self,
-                in: Subsets(of: Set<DeviceID>([.east, .west])))
-            let phase = scope.sharedVar(initial:
-                Dictionary<DeviceID, Int>.mapping(over: devices) { _ in 0 })
-
-            let advance = Algorithm(scoped: { scope in
-                Each(devices, scoped: { (device: ProcessIdentifier<DeviceID>, scope: ProcessScope) in
-                    Do(Label.advance) {
-                        Assign(phase[device], to: phase[device] + 1)
-                        Goto(Label.advance)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Devices") { (scope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: scope,
+                phase: .value(FormalDictionary<DeviceID, Int>.mapping(over: config.devices) { _ in 0 }))
+            Algorithm("advance") {
+                Each(config.devices) { device in
+                    Do(Action.Label.advance) {
+                        state.phase[device] += 1
+                        Goto(Action.Label.advance)
                     }
-                })
-            })
-            advance
-            Invariant("NonnegativePhase") {
-                ForAll(in: devices) { device in phase[device] >= 0 }
+                }
             }
-
-            let twoDevices = Validation { Bind(devices, to: Set<DeviceID>([.east, .west])) }
-            twoDevices
+            Invariant("NonnegativePhase") {
+                config.devices.allSatisfy { device in state.phase[device] >= 0 }
+            }
         }
     }
 }
 
-let configuration = try DeviceContract.Configuration(devices: [.east, .west])
-var machine = try DeviceContract.makeMachine(configuration: configuration)
-guard machine.state.phase == [.east: 0, .west: 0] else {
+private func initialMachine<M: ModelDefinition>(_ model: M.Type, configuration: M.Configuration) throws -> M.Machine
+    where M.Effects == Never, M.Machine: ConfiguredGeneratedModel {
+    guard let machine = try M.Machine.initialMachines(configuration: configuration).first else {
+        throw FixtureError.invalidInitialState
+    }
+    return machine
+}
+
+let configuration = DeviceContract.Configuration(devices: [.east, .west])
+var machine = try initialMachine(DeviceContract.self, configuration: configuration)
+guard machine.state.phase == [.east: 0, .west: 0], try !machine.isEnabled(.Terminating) else {
     throw FixtureError.invalidInitialState
 }
 try machine.send(.advance(process: .east))
@@ -53,14 +64,14 @@ guard try machine.formalCall(for: .advance(process: .east)) ==
         ]) else {
     throw FixtureError.invalidFormalProjection
 }
-let actor = try DeviceContract.Actor(configuration: configuration)
+let actor = try DeviceContract.Machine.Actor(configuration: configuration)
 try await actor.send(.advance(process: .east))
 guard await actor.state == machine.state else {
     throw FixtureError.invalidActorTransition
 }
-let singletonConfiguration = try DeviceContract.Configuration(devices: [.east])
-var singleton = try DeviceContract.makeMachine(configuration: singletonConfiguration)
-let otherSingleton = try DeviceContract.makeMachine(
+let singletonConfiguration = DeviceContract.Configuration(devices: [.east])
+var singleton = try DeviceContract.Machine.makeMachine(configuration: singletonConfiguration)
+let otherSingleton = try DeviceContract.Machine.makeMachine(
     configuration: .init(devices: [.west]))
 guard singleton.state.phase != otherSingleton.state.phase,
       !singleton.hasSameConfiguration(as: otherSingleton) else {
@@ -80,11 +91,11 @@ do {
         throw FixtureError.invalidRejectedAction
     }
 }
-let scenarios = try DeviceContract.validationScenarios()
+let scenario = DeviceContract.Machine.ValidationScenario.run("twoDevices", configuration: configuration,
+                                                           checking: [.NonnegativePhase])
 let compiled = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "DeviceContract")
-guard scenarios.count == 1,
-      scenarios[0].checking.properties == [.NonnegativePhase],
-      try compiled.render(validation: scenarios[0]).tlaBundle.cfg.contains("CONSTANT devices") else {
+guard scenario.checking.properties == [.NonnegativePhase],
+      try compiled.render(validation: scenario).tlaBundle.cfg.contains("CONSTANT devices") else {
     throw FixtureError.invalidScenario
 }
 
