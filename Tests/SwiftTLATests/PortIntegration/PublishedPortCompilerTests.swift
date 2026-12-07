@@ -68,7 +68,7 @@ struct PublishedPortCompilerTests {
         let run = try NativeScenarioRun(scenario, maximumStates: 12)
         try run.validateExpectations()
         let rendered = try renderCorpusValidation(scenario)
-        let channel = try #require(try ChannelChecks.scenarios.first { $0.name == scenario.name })
+        let channel = try #require(ChannelChecks.scenarios.first { $0.name == scenario.name })
         #expect(throws: EvidenceFormatError.invalidField(record: channel.name, field: "compiled validation identity")) {
             try renderCorpusValidation(channel, rendered: rendered)
         }

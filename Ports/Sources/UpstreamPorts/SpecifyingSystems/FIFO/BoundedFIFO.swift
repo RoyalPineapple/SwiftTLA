@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum BoundedFIFOModel {
-    package enum Datum: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Datum: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m1, m2, m3
         case ap1 = "m1_OF_MSG", ap2 = "m2_OF_MSG", ap3 = "m3_OF_MSG"
         package static var defaultValue: Self { .m1 }
@@ -17,6 +17,12 @@ package enum BoundedFIFOModel {
             case .ap1, .ap2, .ap3: .string(rawValue)
             }
         }
+    }
+
+    package struct Configuration {
+        @TLAName("Message") package let messages: FormalSet<Datum>
+        package let constrainQueue: Bool
+        @TLAName("qLen") package let queueLimit: Int
     }
 
     package struct Channel: Hashable, Sendable {
@@ -39,14 +45,9 @@ package enum BoundedFIFOModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "MCInnerFIFO") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCInnerFIFO") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals, .sequences)
-            let Message = scope.parameter(as: Set<Datum>.self, in: Set<Set<Datum>>([
-                Set<Datum>([Datum.m1, Datum.m2, Datum.m3]), Set<Datum>([Datum.ap1, Datum.ap2, Datum.ap3])
-            ]))
-            let constrainQueue = scope.parameter(as: Bool.self)
-            let qLen = scope.parameter(as: Int.self, in: 3...3)
-            let initialChannels = Message.flatMapping { value in
+            let initialChannels = config.messages.flatMapping { value in
                 Set<Int>([0, 1]).mapping { bit in
                     Channel.expression(val: value, rdy: bit, ack: bit)
                 }
@@ -54,7 +55,7 @@ package enum BoundedFIFOModel {
             let state = State.initially(in: scope, input: .oneOf(initialChannels), output: .oneOf(initialChannels))
 
             // Equal bits mean the channel is free. Flipping rdy offers a value, even if it equals the last one sent.
-            Do(Action.Label.send, over: Message) { message in
+            Do(Action.Label.send, over: config.messages) { message in
                 Guard(state.input.ack == state.input.rdy)
                 state.input.val.set(message)
                 state.input.rdy.set(1 - state.input.rdy)
@@ -72,11 +73,11 @@ package enum BoundedFIFOModel {
             Do(Action.Label.receive, when: state.output.rdy != state.output.ack) {
                 state.output.ack.set(1 - state.output.ack)
             }
-            Constraint(!constrainQueue || state.queue.count <= qLen)
-            let channelsAreValid = Message.contains(state.input.val) && (0...1).contains(state.input.rdy) && (0...1).contains(state.input.ack)
-                && Message.contains(state.output.val) && (0...1).contains(state.output.rdy) && (0...1).contains(state.output.ack)
-            Invariant("TypeInvariant") { channelsAreValid && Sequences(of: Message).contains(state.queue) }
-            Invariant("ChannelTypeInvariants") { channelsAreValid && state.queue.count <= qLen }
+            Constraint(!config.constrainQueue || state.queue.count <= config.queueLimit)
+            let channelsAreValid = config.messages.contains(state.input.val) && (0...1).contains(state.input.rdy) && (0...1).contains(state.input.ack)
+                && config.messages.contains(state.output.val) && (0...1).contains(state.output.rdy) && (0...1).contains(state.output.ack)
+            Invariant("TypeInvariant") { channelsAreValid && Sequences(of: config.messages).contains(state.queue) }
+            Invariant("ChannelTypeInvariants") { channelsAreValid && state.queue.count <= config.queueLimit }
         }
     }
 }
@@ -84,23 +85,19 @@ package enum BoundedFIFOModel {
 package enum BoundedFIFOChecks {
     package typealias Run = BoundedFIFOModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(Message: [.m1, .m2, .m3], constrainQueue: true, qLen: 3),
-                     checking: [.TypeInvariant])
-        }
+    package static let upstream = bounded("Upstream", messages: [.m1, .m2, .m3], queueLimit: 3)
+    package static let oneMessage = bounded("OneMessage", messages: [.m1], queueLimit: 1)
+    package static let apmcInnerFIFO = unbounded("APMCInnerFIFO", messages: [.ap1, .ap2, .ap3], queueLimit: 3)
+    package static let oneAPMessage = unbounded("OneAPMessage", messages: [.ap1], queueLimit: 1)
+    package static let scenarios = [upstream, apmcInnerFIFO, oneMessage, oneAPMessage]
+
+    private static func bounded(_ name: String, messages: FormalSet<BoundedFIFOModel.Datum>, queueLimit: Int) -> Run {
+        .run(name, configuration: .init(messages: messages, constrainQueue: true, queueLimit: queueLimit),
+             checking: [.TypeInvariant])
     }
 
-    package static var apmcInnerFIFO: Run {
-        get throws {
-            try .run("APMCInnerFIFO",
-                     configuration: .init(Message: [.ap1, .ap2, .ap3], constrainQueue: false, qLen: 3),
-                     checking: [],
-                     expectingViolations: [.ChannelTypeInvariants],
-                     checkingMode: .decisiveCounterexample)
-        }
+    private static func unbounded(_ name: String, messages: FormalSet<BoundedFIFOModel.Datum>, queueLimit: Int) -> Run {
+        .run(name, configuration: .init(messages: messages, constrainQueue: false, queueLimit: queueLimit),
+             checking: [], expectingViolations: [.ChannelTypeInvariants], checkingMode: .decisiveCounterexample)
     }
-
-    package static var scenarios: [Run] { get throws { try [upstream, apmcInnerFIFO] } }
 }
