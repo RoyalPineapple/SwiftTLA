@@ -8,7 +8,7 @@ import SwiftTLAMacros
 /// PlusCal auxiliary-variables collection.
 @TLAModel(refinementTarget: true)
 package enum PetersonModel {
-    package enum Process: Int, CaseIterable, FiniteTLAValueDomain {
+    package enum Process: Int, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case one = 1
         case two = 2
 
@@ -18,85 +18,88 @@ package enum PetersonModel {
         package var tlaValue: TLAValue { .int(rawValue) }
     }
 
-    private enum Step: String, CaseIterable {
-        case noncriticalSection = "a0"
-        case raiseInterestFlag = "a1"
-        case giveOtherProcessPriority = "a2"
-        case awaitPermissionToEnter = "a3"
-        case criticalSection = "cs"
-        case clearInterestFlag = "a4"
+    package struct State {
+        @TLAName("c") package var interested: FormalDictionary<Process, Bool>
+        package var turn: Process
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("a0") case noncriticalSection(process: Process)
+        @TLAName("a1") case raiseInterestFlag(process: Process)
+        @TLAName("a2") case giveOtherProcessPriority(process: Process)
+        @TLAName("a3") case awaitPermissionToEnter(process: Process)
+        @TLAName("cs") case criticalSection(process: Process)
+        @TLAName("a4") case clearInterestFlag(process: Process)
+        case Terminating
     }
 
     package static var spec: TLASpec {
-        #spec("Peterson") {
+        #spec(State.self, actions: Action.self, named: "Peterson") { (scope: SpecificationScope) in
             Extends(.integers)
-
-            Algorithm("Peterson") { scope in
-                let c = scope.sharedVar(initial: Function<Process, Bool>.literal(
-                    (.one, false), (.two, false)
-                ))
-                let turn = scope.sharedVar(initial: Process.one)
-
+            let state = State.initially(in: scope,
+                interested: .value(FormalDictionary<Process, Bool>.mapping(over: Process.all) { _ in false }),
+                turn: .value(Process.one))
+            Algorithm("Peterson") {
                 Each(Process.all) { process in
-                    Do(Step.noncriticalSection) {
+                    Do(Action.Label.noncriticalSection) {
                         Skip()
                     }
-                    Do(Step.raiseInterestFlag) {
-                        c.set(c.updating(process, to: true))
+                    Do(Action.Label.raiseInterestFlag) {
+                        state.interested[process].set(true)
                     }
-                    Do(Step.giveOtherProcessPriority) {
-                        turn.set(If(
+                    Do(Action.Label.giveOtherProcessPriority) {
+                        state.turn.set(If(
                             process == .one,
                             then: Process.two,
                             else: Process.one
                         ))
                     }
-                    Do(Step.awaitPermissionToEnter) {
+                    Do(Action.Label.awaitPermissionToEnter) {
                         Let(If(
                                 process == .one,
                                 then: Process.two,
                                 else: Process.one
                             )) { other in
-                            Guard(c[other] == false || turn == process)
+                            Guard(state.interested[other] == false || state.turn == process)
                         }
                     }
-                    Do(Step.criticalSection) {
+                    Do(Action.Label.criticalSection) {
                         Skip()
                     }
-                    Do(Step.clearInterestFlag) {
-                        c.set(c.updating(process, to: false))
-                        Goto(Step.noncriticalSection)
+                    Do(Action.Label.clearInterestFlag) {
+                        state.interested[process].set(false)
+                        Goto(Action.Label.noncriticalSection)
                     }
                 }
 
                 Invariant("TypeOK") {
-                    Process.all.contains(turn)
+                    Process.all.contains(state.turn)
                     Process.all.allSatisfy { process in
-                        (c[process] == false || c[process] == true)
-                            && process.isAt(anyOf: Step.noncriticalSection, .raiseInterestFlag, .giveOtherProcessPriority, .awaitPermissionToEnter, .criticalSection, .clearInterestFlag)
+                        (state.interested[process] == false || state.interested[process] == true)
+                            && process.isAt(anyOf: Action.Label.noncriticalSection, .raiseInterestFlag, .giveOtherProcessPriority, .awaitPermissionToEnter, .criticalSection, .clearInterestFlag)
                     }
                 }
 
-                let holders = Process.all.filter { process in process.isAt(anyOf: Step.criticalSection, .clearInterestFlag) }
+                let holders = Process.all.filter { process in process.isAt(anyOf: Action.Label.criticalSection, .clearInterestFlag) }
                 Invariant("Inv") {
                     Process.all.allSatisfy { process in
-                        c[process] == process.isAt(anyOf: Step.giveOtherProcessPriority, .awaitPermissionToEnter, .criticalSection, .clearInterestFlag)
+                        state.interested[process] == process.isAt(anyOf: Action.Label.giveOtherProcessPriority, .awaitPermissionToEnter, .criticalSection, .clearInterestFlag)
                     }
                     Process.all.allSatisfy { process in
-                        !process.isAt(anyOf: Step.criticalSection, .clearInterestFlag) || turn == process
+                        !process.isAt(anyOf: Action.Label.criticalSection, .clearInterestFlag) || state.turn == process
                             || If(process == .one, then: Process.two, else: Process.one)
-                                .isAt(anyOf: Step.noncriticalSection, .raiseInterestFlag, .giveOtherProcessPriority)
+                                .isAt(anyOf: Action.Label.noncriticalSection, .raiseInterestFlag, .giveOtherProcessPriority)
                     }
                     holders.count <= 1
                 }
             }
             let L = Instance(of: LockModel.Machine.self) {}
             let lockPC = Dictionary<Process, String>.mapping(over: Process.all) { process in
-                If(process.isAt(anyOf: Step.noncriticalSection), then: "l0", else:
-                    If(process.isAt(anyOf: Step.raiseInterestFlag, .giveOtherProcessPriority, .awaitPermissionToEnter), then: "l1", else:
-                        If(process.isAt(anyOf: Step.criticalSection), then: "cs", else: "l2")))
+                If(process.isAt(anyOf: Action.Label.noncriticalSection), then: "l0", else:
+                    If(process.isAt(anyOf: Action.Label.raiseInterestFlag, .giveOtherProcessPriority, .awaitPermissionToEnter), then: "l1", else:
+                        If(process.isAt(anyOf: Action.Label.criticalSection), then: "cs", else: "l2")))
             }
-            let held = Process.all.contains { process in process.isAt(anyOf: Step.criticalSection, .clearInterestFlag) }
+            let held = Process.all.contains { process in process.isAt(anyOf: Action.Label.criticalSection, .clearInterestFlag) }
             Refinement("LSpec", instance: L) {
                 Map(\.lock, from: If(held, then: 0, else: 1))
                 Map(\.pc, projecting: lockPC)
