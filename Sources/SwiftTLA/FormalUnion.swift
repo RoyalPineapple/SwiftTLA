@@ -43,7 +43,7 @@ extension OneOf: Equatable where First: Equatable, Second: Equatable {}
 extension OneOf: Hashable where First: Hashable, Second: Hashable {}
 extension OneOf: FormalRecordValue where First: FormalRecordValue, Second: FormalRecordValue {}
 
-extension OneOf: _NativeSetIdentity, FormalCollectionElement where First: _GeneratedRecordValue, Second: _GeneratedRecordValue {
+extension OneOf: _NativeSetIdentity, FormalCollectionElement where First: FormalRecordValue, Second: FormalRecordValue {
     public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs.tlaValue == rhs.tlaValue }
     public static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value.tlaValue) }
 }

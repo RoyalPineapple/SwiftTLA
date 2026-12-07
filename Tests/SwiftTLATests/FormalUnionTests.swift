@@ -101,6 +101,14 @@ private struct RecordUnionFieldModel {
 }
 
 struct FormalUnionTests {
+    @Test func nestedRecordSetsUseTheWholeRecordAsTheirIdentity() {
+        typealias Token = RecordUnionFieldModel.Token
+        typealias Message = OneOf<Token, OneOf<RecordUnionFieldModel.Payload, Token>>
+        let token = Token(type: "tk", q: 2)
+        let messages: FormalSet<Message> = [.first(token), .second(.second(token)), .first(Token(type: "tk", q: 3))]
+        #expect(messages.elements.map(\.tlaValue) == [token.tlaValue, Token(type: "tk", q: 3).tlaValue])
+    }
+
     @Test("a formal union keeps untagged values and decodes either declared shape")
     func formalUnionRoundTrips() {
         guard case .first(.first)? = OneOf<UnionMember, SetExpr<UnionMember>>(

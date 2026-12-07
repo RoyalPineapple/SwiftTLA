@@ -568,6 +568,21 @@ extension NativeSwiftEmitter {
         func access(_ type: CompiledValueType) -> String {
             publicTypes.contains(type) ? "public " : storedTypes.contains(type) ? "" : "private "
         }
+        func hasDistinctRecordShapes(_ union: CompiledValueType) -> Bool {
+            var pending = [union]
+            var shapes = Set<Set<String>>()
+            while let branch = pending.popLast() {
+                switch branch {
+                case .oneOf(let first, let second):
+                    pending.append(first)
+                    pending.append(second)
+                case .nominalRecord(_, let fields):
+                    guard shapes.insert(Set(fields.map(\.name))).inserted else { return false }
+                default: return false
+                }
+            }
+            return true
+        }
         func hasSharedIdentity(_ type: CompiledValueType) -> Bool {
             var pending = [type]
             while let member = pending.popLast() {
@@ -576,8 +591,7 @@ extension NativeSwiftEmitter {
                 case .named(let name) where model.sourceSetIdentities.contains(name): continue
                 case .nominalRecord(let name, _) where model.sourceSetIdentities.contains(name) &&
                     NativeTypeDeclarations.supportsPublicValueType(member): continue
-                case .oneOf(.nominalRecord(_, let left), .nominalRecord(_, let right))
-                    where NativeTypeDeclarations.supportsPublicValueType(member) && Set(left.map(\.name)) != Set(right.map(\.name)):
+                case .oneOf where NativeTypeDeclarations.supportsPublicValueType(member) && hasDistinctRecordShapes(member):
                     continue
                 case .set(let element) where nativeSetIdentity(for: member) != nil:
                     pending.append(element)
