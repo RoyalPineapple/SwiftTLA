@@ -1298,7 +1298,7 @@ struct NativeCodeGenerationTests {
         #expect(generated.contains("_NativeMachineOperations.divide"))
         let value = try #require(model.program.layout.variables.first { $0.declaration.name == "value" })
         #expect(model.program.variableTypes[value.id] == .oneOf(.named("Left"), .named("Right")))
-        #expect(!NativeTypeDeclarations(program: model.program).finiteValues.contains([.constant("left"), .constant("right")]))
+        #expect(!NativeTypeDeclarations(model: model).finiteValues.contains([.constant("left"), .constant("right")]))
         #expect(generated.contains("public let value: OneOf<Left, Right>"))
         #expect(!generated.contains("case member_outside"))
         #expect(!generated.contains("public let value: _ModelValue"))
