@@ -58,4 +58,5 @@ package enum StonesChecks {
     package typealias Run = StonesModel.ValidationScenario
 
     package static let published: Run = .init(name: "Stones", configuration: .init(totalWeight: 40, stoneCount: 4))
+    package static let small: Run = .init(name: "Small", configuration: .init(totalWeight: 4, stoneCount: 2))
 }

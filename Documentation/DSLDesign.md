@@ -816,11 +816,11 @@ checks select that profile only for the three-process liveness run:
 
 ```swift
 // In the spec
-let NonCriticalMayStutter = FairnessProfile(excluding: [Label.nonCritical])
+let NonCriticalMayStutter = FairnessProfile(excluding: [Action.Label.nonCritical])
 NonCriticalMayStutter
 
 // In DijkstraMutexChecks.threeProcessLiveness
-try Run.run("Liveness3Processors", configuration: .init(Proc: [.one, .two, .three]),
+Run.run("Liveness3Processors", configuration: .init(processes: [.one, .two, .three]),
             checking: [.MutualExclusion, .DeadlockFreedom], fairness: .NonCriticalMayStutter)
 ```
 
@@ -962,17 +962,14 @@ a deadlock result and a valid witness. The latter establishes no deadlock
 verdict. Neither choice permits a truncated graph to pass equivalence validation.
 
 The model is a case-less enum. Instantiate its nested `Machine` to run it.
-Use a peer namespace for the named checks. A parameterless model can store a
-run in a static `let`. A run with a throwing configuration initializer can use
-a throwing static getter. For example, Dijkstra's safety configuration is:
+Store each named run on a peer checks namespace. Dijkstra’s safety run configures four processes and selects mutual exclusion. Its three-process liveness run also selects deadlock freedom and applies the fairness profile shown above.
 
 ```swift
-package static var fourProcessSafety: Run {
-    get throws {
-        try .run("Safety4Processors", configuration: .init(Proc: [.one, .two, .three, .four]),
-                 checking: [.MutualExclusion])
-    }
-}
+package static let fourProcessSafety: Run = .run(
+    "Safety4Processors",
+    configuration: .init(processes: [.one, .two, .three, .four]),
+    checking: [.MutualExclusion]
+)
 ```
 
 The generated property cases belong to this machine. `checking: []` selects

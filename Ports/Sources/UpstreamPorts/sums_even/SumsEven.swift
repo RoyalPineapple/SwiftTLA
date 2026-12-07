@@ -26,4 +26,5 @@ package enum SumsEvenChecks {
     package typealias Run = SumsEvenModel.ValidationScenario
 
     package static let published: Run = .init(name: "MC_sums_even", configuration: .init(maximum: 1_000_000))
+    package static let small: Run = .init(name: "Small", configuration: .init(maximum: 9))
 }
