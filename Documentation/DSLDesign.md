@@ -1318,38 +1318,26 @@ Process domains remain symbolic in TLA+ output. Action metadata contains the
 configured members and complete arguments. Explicit fairness applies separately
 to each process instance. A set does not declare fairness or symmetry.
 
-This settles the process-population syntax and the replacement design for
-fixed `ModelCollection` declarations in B-01. Assume the model declares
-`enum DeviceID: String, CaseIterable { case east, west }` and
-`enum Step: String, CaseIterable { case advance }`. The intended authoring
-shape is:
+The [configured device client](../Tests/Fixtures/ExternalConsumerContracts/Sources/ConfiguredPopulationConsumer/ConfiguredPopulationConsumer.swift) declares its device population in `Configuration` and its per-device counters in `State`. The algorithm uses the same device identity as the public action:
 
 ```swift
-let devices = scope.parameter(as: Set<DeviceID>.self,
-    in: Subsets(of: Set<DeviceID>([.east, .west])))
-let phase = scope.sharedVar(initial:
-    Dictionary<DeviceID, Int>.mapping(over: devices) { _ in 0 })
-
-Algorithm("protocolAlgorithm") { _ in
-    Each(devices) { member in
-        Do(Step.advance) { phase[member] += 1 }
+Each(config.devices) { device in
+    Do(Action.Label.advance) {
+        state.phase[device] += 1
+        Goto(Action.Label.advance)
     }
-}
-
-Validation("pair", label: "Pair") {
-    Bind(devices, to: Set<DeviceID>([.east, .west]))
 }
 ```
 
-`DeviceID` values identify the same members in configuration, actions, state,
-and formal output. A different binding changes the population and dictionary
-domain without changing generated `State` or `Action` types. The compiler must
-reject `Each(activeDevices)` when `activeDevices` is mutable model state, and
-configuration construction must reject a member type whose distinct Swift IDs
-collapse to the same formal value. No parallel `CollectionVar` schema, opaque
-generated member constants, or fixed verification-scope declaration remains in
-the authoring API. The legacy `ModelCollection` callers, fixtures, and API have
-been removed locally; hosted parity on the cutover revision remains required.
+The client chooses the population when it constructs the machine. Sending an action names its device directly:
+
+```swift
+let configuration = try DeviceContract.Configuration(devices: [.east, .west])
+var machine = try DeviceContract.Machine.makeMachine(configuration: configuration)
+try machine.send(.advance(on: .east))
+```
+
+Both devices start at zero. After this action, the east device is at one and the west device is still at zero. This model declares a nonempty population, so constructing its configuration with an empty set throws.
 
 Generated scenarios support empty, singleton, and multi-member populations, including explicit weak and strong fairness.
 Independent validation remains required for every upstream configuration.
