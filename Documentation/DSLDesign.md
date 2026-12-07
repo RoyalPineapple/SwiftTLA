@@ -145,90 +145,61 @@ Use a declaration's Swift name as its default name in reports and diagnostics.
 Authors must not repeat that name as a required string. For example, a property
 bound as `mutualExclusion` must not also require `"MutualExclusion"`.
 
-For a generated model, an unnamed `#spec` uses the enclosing Swift model name as
-the TLA+ module name. `#spec("UpstreamModule") { ... }` remains available when
-the formal module must retain a different name; it is an export identity, not
-a second authoring style.
-
-Allow an optional display label for a more readable report. A label changes
-presentation, not declaration identity, type, references, or machine semantics.
-References must continue to use typed declarations, not display-label strings.
-Two declarations with the same display label must remain distinguishable.
-
-Generate valid, unambiguous TLA+ identifiers from declaration identities and
-source names. A display label containing spaces or punctuation must not become
-an unchecked formal identifier.
-
-When matching a published module, use `tlaName:` on a model parameter or shared
-state declaration to request its exact TLA+ spelling.
+An unnamed `#spec` uses its enclosing model’s Swift name for the TLA+ module. Use
+`named: "TCommit"` when an upstream module has its own published name. Give a
+field or action case an `@TLAName` only when its published name differs.
 
 ```swift
-let writers = scope.parameter(tlaName: "Writers", as: Set<ThreadID>.self, in: writerSets)
-let nextSequence = scope.sharedVar(tlaName: "next_sequence", initial: 0)
+struct Configuration {
+    @TLAName("RM") let resourceManagers: FormalSet<Manager>
+}
+
+struct State {
+    @TLAName("rmState") var resourceManagerStates: FormalDictionary<Manager, Phase>
+}
+
+enum Action: Hashable, Sendable {
+    @TLAName("Prepare") case prepare(manager: Manager)
+    @TLAName("Decide") case commitOrAbort(manager: Manager)
+}
 ```
 
-Use `writers` in `Bind` and `Configuration.writers`, and `nextSequence` in
-assignments and `State.nextSequence`. The CFG binds `Writers`, and formal
-states and traces use `next_sequence`. Compilation diagnoses an invalid,
-reserved, or conflicting request. Omit the argument for automatic naming.
-Process and procedure locals keep their existing scope-qualified naming.
+In Transaction Commit, Swift reads `state.resourceManagerStates[manager]` and
+the application sends `.prepare(manager: .r1)`. The CFG binds `RM`, the trace
+shows `Prepare(r1)`, and the snapshot has the field `rmState`.
+[Transaction Commit source](../Ports/Sources/UpstreamPorts/transaction_commit/TransactionCommit.swift)
 
-Write a validation scenario directly inside `#spec`, for example
-`Validation("exhaustive", label: "Exhaustive check") {}.checkingDeadlock(false)`.
-The first string literal names the scenario. Write `Algorithm("protocolAlgorithm") { ... }`
-when the algorithm needs only a formal name. Bind a component to `let` when another
-rule uses it. The declaration registers the component once.
-The nonempty literal `label:` is optional and only for presentation;
-interpolation is rejected.
-Duplicate labels are allowed; generated scenario `name` remains the identity
-and `displayName` uses the label or falls back to that name. Compiled algorithm
-descriptions expose the same `name`/`displayName` distinction. Named state,
-parameter, property, and refinement declarations follow their binding and
-registration rules below. Inline control constructs such as `Each`, `Do`,
-`Loop`, `While`, `If`, and `With` are structural statements, not declarations that
-need an additional Swift binding or compiler-invented identity. `Do`, `Loop`, and
-`While` use their typed control labels; `Procedure` uses its typed enum case
-as its formal name. Those names affect behavior and are not display labels.
-Use `Loop(Step.tick) { … }` for an unconditional loop. It has the same labeled
-transition as `While(Step.tick, true) { … }`. Use `While` when control should
-advance to the following step once a condition becomes false.
-An anonymous declaration that requires a binding fails at its source location;
-an inline structural statement remains valid without one.
-
-Inside `#spec`, scoped state declarations derive their names from immutable Swift bindings:
+Keep concrete inputs and check selections together on a peer of the model.
+Both backends can take the same run.
 
 ```swift
-let count = scope.sharedVar(initial: 0)
-let hour = scope.sharedVar(initiallyIn: 1...12)
+enum TransactionCommitChecks {
+    typealias Run = TransactionCommitModel.Machine.ValidationScenario
+
+    static let oneManager = Run.run("OneManager",
+        configuration: .init(resourceManagers: [.r1]),
+        checking: [.TCTypeOK, .TCConsistent], deadlock: nil)
+}
+```
+
+A run’s name identifies it. Its optional display label changes how the report
+presents it. Multiple runs may share a display label. Bind a declaration to
+`let` when another declaration needs to reference it. Inline `Each`, `Do`,
+`If` and `With` at their place in the algorithm. Use `Loop` for unconditional
+repetition and `While` when a false condition advances to the following step.
+
+A per-process local belongs inside `Each`. Each process gets its own value,
+including when several processes are at the same control location.
+
+```swift
 let visited = process.localVar(initial: false)
 let publicCount = process.localVar(initial: 0, exposed: true)
-let readable = scope.sharedVar(label: "Current value", initial: 0)
-let limit = scope.parameter(as: Int.self, in: 1...12, label: "Visit limit")
 ```
 
-The same rule applies to specification, algorithm, process, and procedure scopes.
-`Assign` changes the state value, not the handle binding.
-An initial string value is data and does not supply a declaration name.
-The macro supplies the internal `_name` argument for the formal builder boundary.
-The former positional-name signatures are not supported.
-Unbound state declarations are rejected at their source location with guidance
-to use an immutable `let` binding. `sharedVar` and `localVar` accept an optional
-`label:` that must be one nonempty string literal without interpolation. A
-label is presentation metadata: the compiled variable description exposes it
-for every variable, and generated `State.displayNames` exposes labels for public
-state fields keyed by typed Swift key paths, falling back to the Swift binding
-name. Labels do not change the formal identifier, state
-value, transitions, or compilation identity; duplicate labels are permitted.
-Process-local values are internal to generated execution by default. Use
-`exposed: true` only when a typed generated `State` field is needed outside the
-process, such as for a refinement mapping. Exposure does not change the formal
-state or transition semantics; it changes the generated Swift surface.
-
-Parameter handles also derive their names from immutable Swift bindings and
-accept an optional nonempty literal `label:`. The label is available through
-`CompilationDescription.parameters` and generated `Configuration.displayNames`;
-it does not change the parameter identity, binding, legal domain, or TLA+ export.
-Unlabelled parameters display their Swift binding names.
+Use `exposed: true` when a client or refinement needs the local’s typed value.
+Exposure changes its Swift visibility. Each transition still reads and writes
+the same process-local storage. Local display labels may repeat and must be
+nonempty string literals.
 
 Swift backticks escape keywords but are not part of declaration identity.
 For example, a state binding spelled `` `repeat` `` has the formal name `repeat`.
