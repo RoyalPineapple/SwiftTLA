@@ -150,6 +150,7 @@ package enum TLASpecVerifier {
                 typeName: typeName, namespace: declaration.is(EnumDeclSyntax.self), program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
                 authoredActionNames: actionNames,
                 sourceSetIdentities: Set(enumInfos.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities),
+                authoredStorageRecords: NativeTypeDeclarations.recordsUsingFormalSets(in: sourceMetadata, resolver: parser.sourceTypeResolver),
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
                 branchLocations: branchLocations,
                 effectsType: source.effects, authoredHeader: source.header, directCopySource: directCopySource,

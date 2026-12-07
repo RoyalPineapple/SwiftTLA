@@ -14,4 +14,15 @@ extension Array: TLAValueType, TLAValueConvertible, TypedExpression, StateExprCo
     }
 }
 
+extension Array: _NativeSetIdentity, FormalCollectionElement where Element: FormalCollectionElement {
+    public static func equal(_ lhs: Self, _ rhs: Self) -> Bool {
+        lhs.elementsEqual(rhs, by: Element.equal)
+    }
+
+    public static func hash(_ value: Self, into hasher: inout Hasher) {
+        hasher.combine(value.count)
+        for element in value { Element.hash(element, into: &hasher) }
+    }
+}
+
 extension Array: FormalTupleValue, FormalSequenceValue where Element: TLAValueType {}

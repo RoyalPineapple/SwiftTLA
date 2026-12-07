@@ -165,7 +165,7 @@ struct NativeSwiftEmitter {
             enabledActionIDs.formUnion(condition.enabledActions)
         }
         self.enabledActionIDs = enabledActionIDs
-        typeDeclarations = sharedTypes ?? NativeTypeDeclarations(program: program)
+        typeDeclarations = sharedTypes ?? NativeTypeDeclarations(program: program, authoredRecords: model.authoredStorageRecords)
         variableNames = nativeVariableSlots(program.layout)
         stateMemberNames = Dictionary(uniqueKeysWithValues: model.api.variables.map {
             ($0.id, $0.swiftIdentifier)
