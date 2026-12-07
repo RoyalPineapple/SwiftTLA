@@ -91,7 +91,7 @@ private let models: [PortModel] = [
     .init(id: "ap-german-mutex", file: "GermanProtocol/GermanCMPWithMutex.swift", scenarios: { try GermanCMPWithMutexChecks.scenarios }),
     .init(id: "flash-with-mutex", file: "FlashProtocol/FlashWithMutex.swift", scenarios: { try FlashWithMutexChecks.scenarios }),
     .init(id: "ap-german-data", file: "GermanProtocol/APGermanData.swift", scenarios: { try APGermanDataChecks.scenarios }),
-    .init(id: "ap-span-tree", file: "SpanningTree/APSpanTree.swift", scenarios: { try APSpanTreeChecks.scenarios }),
+    .init(id: "ap-span-tree", file: "SpanningTree/APSpanTree.swift", scenarios: { APSpanTreeChecks.scenarios }),
     .init(id: "mc-alternating-bit", file: "SpecifyingSystems/TLC/AlternatingBit.swift", scenarios: { [AlternatingBitChecks.upstream, AlternatingBitChecks.singleValue] }),
     .init(id: "mc-inner-serial", file: "SpecifyingSystems/AdvancedExamples/InnerSerial.swift", scenarios: { try [InnerSerialChecks.upstream] }),
     .init(id: "mc-internal-memory", file: "SpecifyingSystems/CachingMemory/InternalMemory.swift", scenarios: { try InternalMemoryChecks.scenarios }),
