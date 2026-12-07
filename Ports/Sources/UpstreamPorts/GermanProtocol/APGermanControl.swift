@@ -29,12 +29,6 @@ package enum APGermanControlModel {
         case grantShared = "GntS", grantExclusive = "GntE", invalidate = "Inv", acknowledge = "InvAck"
     }
 
-    package struct Configuration {
-        package let nodes: FormalSet<Node>
-        package let noNode: Node
-        package let other: Node
-    }
-
     package struct State {
         package var cache: FormalDictionary<Node, CacheState>
         @TLAName("chan1") package var requestChannel: FormalDictionary<Node, Command>
@@ -58,10 +52,10 @@ package enum APGermanControlModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "GermanControl") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let nodes = config.nodes
-            let noNode = config.noNode
-            let other = config.other
+        #spec(State.self, actions: Action.self, named: "GermanControl") { (scope: SpecificationScope) in
+            let nodes = scope.parameter(as: Set<Node>.self, in: NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2])))
+            let noNode = scope.parameter(as: Node.self, in: Set<Node>([.noNode, .apNoNode]))
+            let other = scope.parameter(as: Node.self, in: Set<Node>([.other, .apOther]))
             Assume(!nodes.contains(noNode))
             Assume(!nodes.contains(other) && other != noNode)
             let requests = SetExpr<Command>.literal(.requestShared, .requestExclusive)
@@ -161,18 +155,30 @@ package enum APGermanControlModel {
 package enum APGermanControlChecks {
     package typealias Run = APGermanControlModel.Machine.ValidationScenario
 
-    package static let upstream = Run.run("Upstream",
-        configuration: .init(nodes: [.ap1, .ap2], noNode: .apNoNode, other: .apOther),
-        checking: [.TypeOK, .Coherence])
+    package static var upstream: Run {
+        get throws {
+            try .run("Upstream",
+                configuration: .init(nodes: [.ap1, .ap2], noNode: .apNoNode, other: .apOther),
+                checking: [.TypeOK, .Coherence])
+        }
+    }
 
-    package static let mcGermanControl = Run.run("MCGermanControl",
-        configuration: .init(nodes: [.n1, .n2], noNode: .noNode, other: .other),
-        checking: [.TypeOK, .Coherence, .Refinement],
-        symmetry: .nodeSymmetry)
+    package static var mcGermanControl: Run {
+        get throws {
+            try .run("MCGermanControl",
+                configuration: .init(nodes: [.n1, .n2], noNode: .noNode, other: .other),
+                checking: [.TypeOK, .Coherence, .Refinement],
+                symmetry: .nodeSymmetry)
+        }
+    }
 
-    package static let singleNode = Run.run("SingleNode",
-        configuration: .init(nodes: [.n2], noNode: .noNode, other: .other),
-        checking: [.TypeOK, .Coherence, .Refinement], symmetry: .nodeSymmetry)
+    package static var singleNode: Run {
+        get throws {
+            try .run("SingleNode",
+                configuration: .init(nodes: [.n2], noNode: .noNode, other: .other),
+                checking: [.TypeOK, .Coherence, .Refinement], symmetry: .nodeSymmetry)
+        }
+    }
 
-    package static let scenarios = [upstream, mcGermanControl, singleNode]
+    package static var scenarios: [Run] { get throws { try [upstream, mcGermanControl, singleNode] } }
 }
