@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct GeneratedSwiftRecord {
-    struct Packet: Hashable, Sendable {
+    struct Packet: Hashable, FormalCollectionElement {
         let count: Int
         let ready: Bool
 

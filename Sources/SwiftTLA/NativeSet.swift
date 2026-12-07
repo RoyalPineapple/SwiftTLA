@@ -9,6 +9,11 @@ public protocol _NativeSetIdentity: Sendable {
 /// A model type whose formal equality and hash operations are supplied by the compiler.
 public protocol FormalCollectionElement: TLAValueType, _NativeSetIdentity where IdentifiedValue == Self {}
 
+extension FormalCollectionElement where Self: _GeneratedRecordValue {
+    public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs.tlaValue == rhs.tlaValue }
+    public static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value.tlaValue) }
+}
+
 extension Int: FormalCollectionElement {
     public static func equal(_ lhs: Int, _ rhs: Int) -> Bool { lhs == rhs }
     public static func hash(_ value: Int, into hasher: inout Hasher) { hasher.combine(value) }

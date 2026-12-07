@@ -574,6 +574,8 @@ extension NativeSwiftEmitter {
                 switch member {
                 case .bool, .int: continue
                 case .named(let name) where model.sourceSetIdentities.contains(name): continue
+                case .nominalRecord(let name, _) where model.sourceSetIdentities.contains(name) &&
+                    NativeTypeDeclarations.supportsPublicValueType(member): continue
                 case .oneOf(.nominalRecord(_, let left), .nominalRecord(_, let right))
                     where NativeTypeDeclarations.supportsPublicValueType(member) && Set(left.map(\.name)) != Set(right.map(\.name)):
                     continue

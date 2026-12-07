@@ -27,7 +27,7 @@ struct GeneratedSwiftRecordTests {
         #expect(authoredArchive.elements.map(\.count).sorted() == [0, 1])
         let machine = try GeneratedSwiftRecord.makeMachine()
         #expect(machine.state.archive.map(\.count).sorted() == [0, 1])
-        let sameArchive = type(of: machine.state.archive).init([
+        let sameArchive: FormalSet<GeneratedSwiftRecord.Packet> = .init([
             GeneratedSwiftRecord.Packet(count: 1, ready: false), .init(count: 0, ready: false),
             .init(count: 1, ready: false)])
         #expect(sameArchive.map(\.count) == [1, 0])

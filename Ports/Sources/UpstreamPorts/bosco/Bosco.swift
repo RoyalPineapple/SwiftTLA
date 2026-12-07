@@ -11,7 +11,7 @@ package enum BoscoModel {
         package static var defaultValue: Self { .zero }
     }
 
-    package struct Vote: Hashable, Sendable {
+    package struct Vote: Hashable, FormalCollectionElement {
         package let sender: Int
         package let echo: Echo
     }

@@ -73,6 +73,9 @@ package enum TLASpecVerifier {
 
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList, actionNamespace: source.header?.actions)
         let enumInfos = sourceMetadata.enums
+        let recordIdentities = sourceMetadata.structs.compactMap { name, record in
+            SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("FormalCollectionElement") ? name : nil
+        }
         let parser = ParserSession(sourceTypes: sourceMetadata, importedModules: modules)
         parser.sourceModelTypeName = typeName
         if let header = source.header {
@@ -146,7 +149,7 @@ package enum TLASpecVerifier {
             let model = try MacroCompilation(
                 typeName: typeName, namespace: declaration.is(EnumDeclSyntax.self), program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
                 authoredActionNames: actionNames,
-                sourceSetIdentities: Set(enumInfos.filter(\.ownsSetIdentity).map(\.typeName)),
+                sourceSetIdentities: Set(enumInfos.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities),
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
                 branchLocations: branchLocations,
                 effectsType: source.effects, authoredHeader: source.header, directCopySource: directCopySource,
