@@ -185,7 +185,7 @@ package enum APGermanControlChecks {
         get throws {
             try .run("SingleNode",
                 configuration: .init(nodes: [.n2], noNode: .noNode, other: .other),
-                checking: [.TypeOK, .Coherence, .Refinement], symmetry: .nodeSymmetry)
+                checking: [.TypeOK, .Coherence, .Refinement], deadlock: .violated, symmetry: .nodeSymmetry)
         }
     }
 
