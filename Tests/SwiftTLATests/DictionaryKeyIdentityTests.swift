@@ -3,6 +3,17 @@ import SwiftTLA
 import SwiftTLAMacros
 
 struct DictionaryKeyIdentityTests {
+    @Test func aDictionaryUsedAsAKeyHasOrderIndependentFormalIdentity() {
+        typealias Store = FormalDictionary<Int, Int>
+        let original: Store = [1: 10, 2: 20]
+        let reordered: Store = [2: 20, 1: 10]
+        let changed: Store = [2: 20, 1: 11]
+        let entries: FormalDictionary<Store, Int> = [original: 7]
+        #expect(entries[reordered] == 7)
+        #expect(entries[changed] == nil)
+        #expect(FormalDictionary<Store, Int>(formalValue: entries.tlaValue) == entries)
+    }
+
     @Test func functionalUpdatesPreserveDictionaryAndKeyTypes() {
         typealias Key = DictionaryKeyIdentityModel.Key
         let values: [Key: Int] = [.first: 1, .second: 2]

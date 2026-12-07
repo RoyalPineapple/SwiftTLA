@@ -97,6 +97,12 @@ public struct _NativeDictionary<KeyIdentity: _NativeSetIdentity, ValueIdentity: 
     }
 }
 
+extension _NativeDictionary: _NativeSetIdentity, FormalCollectionElement
+where KeyIdentity: FormalCollectionElement, ValueIdentity: FormalCollectionElement {
+    public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
+    public static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value) }
+}
+
 extension _NativeDictionary: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible
 where KeyIdentity.IdentifiedValue: TLAValueType, ValueIdentity.IdentifiedValue: TLAValueType {
     public static var defaultValue: Self { [:] }

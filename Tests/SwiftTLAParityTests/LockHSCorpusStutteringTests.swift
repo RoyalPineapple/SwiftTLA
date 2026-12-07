@@ -28,21 +28,33 @@ struct LockHSCorpusStutteringTests {
     @Test("only the acquiring process can advance the two stutters, and only the first changes turn")
     func acquisitionHistory() throws {
         let initial = try LockHSModel.Machine.makeMachine()
-        var machine = try #require(initial.successors(for: .advanceOutsideAcquisition).first { $0.state.pc[1] == "l1" })
+        var machine = try #require(initial.successors(for: .advanceOutsideAcquisition).first { $0.state.locations[1] == "l1" })
         try machine.send(.acquireLockOrAdvanceHistory(process: 1))
         let acquired = machine.state
-        #expect(acquired.lock == 0 && acquired.pc[1] == "cs")
-        #expect(acquired.s == .second(.init(id: "l1", ctxt: 1, val: 2)))
-        #expect(acquired.h_turn == 1)
+        #expect(acquired.lock == 0 && acquired.locations[1] == "cs")
+        guard case .second(let pending) = acquired.acquisition else {
+            Issue.record("Expected a pending acquisition after taking the lock")
+            return
+        }
+        #expect(pending.id == .acquire && pending.ctxt == 1 && pending.val == 2)
+        #expect(acquired.turnHistory == 1)
         #expect(try !machine.isEnabled(.advanceOutsideAcquisition))
         #expect(try !machine.isEnabled(.acquireLockOrAdvanceHistory(process: 2)))
         try machine.send(.acquireLockOrAdvanceHistory(process: 1))
-        #expect(machine.state.h_turn == 2)
-        #expect(machine.state.s == .second(.init(id: "l1", ctxt: 1, val: 1)))
-        #expect(machine.state.pc == acquired.pc && machine.state.lock == acquired.lock)
+        #expect(machine.state.turnHistory == 2)
+        guard case .second(let advanced) = machine.state.acquisition else {
+            Issue.record("Expected one pending stutter")
+            return
+        }
+        #expect(advanced.id == pending.id && advanced.ctxt == pending.ctxt && advanced.val == 1)
+        #expect(machine.state.locations == acquired.locations && machine.state.lock == acquired.lock)
         try machine.send(.acquireLockOrAdvanceHistory(process: 1))
-        #expect(machine.state.s == .first(.init(top: "top")))
-        #expect(machine.state.pc == acquired.pc && machine.state.lock == acquired.lock && machine.state.h_turn == 2)
+        guard case .first(let idle) = machine.state.acquisition else {
+            Issue.record("Expected idle acquisition history after the last stutter")
+            return
+        }
+        #expect(idle.top == .idle)
+        #expect(machine.state.locations == acquired.locations && machine.state.lock == acquired.lock && machine.state.turnHistory == 2)
         #expect(try machine.isEnabled(.advanceOutsideAcquisition))
     }
 }
