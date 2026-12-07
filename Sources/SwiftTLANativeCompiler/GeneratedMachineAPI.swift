@@ -61,10 +61,11 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
             if let labels, labels.count != visible.count {
                 throw SourceParseDiagnostic(message: "Match the action payload to the number of bound arguments.", source: name)
             }
-            var arguments = (labels ?? visible.map(\.sourceName)).makeIterator()
+            let publicNames = Dictionary(uniqueKeysWithValues:
+                zip(visible.map(\.binder), labels ?? visible.map(\.sourceName)))
             let bindings = try action.bindings.map { binding in
-                let exposed = exposesAll || binding.literalMembers?.count != 1
-                return try Binding(formalName: exposed ? arguments.next()! : binding.sourceName, isPublic: exposed)
+                let publicName = publicNames[binding.binder]
+                return try Binding(formalName: publicName ?? binding.sourceName, isPublic: publicName != nil)
             }
             return Action(compiledAction: layoutAction.id, swiftIdentifier: identifier, bindings: bindings)
         }

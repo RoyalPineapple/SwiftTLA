@@ -14,7 +14,7 @@ enum DeviceContract {
     struct Configuration { let devices: FormalSet<DeviceID> }
     struct State { var phase: FormalDictionary<DeviceID, Int> }
     enum Action: Hashable, Sendable {
-        case advance(process: DeviceID)
+        case advance(on: DeviceID)
         @TLAName("Terminating") case terminated
     }
 
@@ -51,11 +51,11 @@ guard machine.state.phase == [.east: 0, .west: 0], try !machine.isEnabled(.termi
       try machine.formalCall(for: .terminated) == FormalActionCall(name: "Terminating", arguments: []) else {
     throw FixtureError.invalidInitialState
 }
-try machine.send(.advance(process: .east))
+try machine.send(.advance(on: .east))
 guard machine.state.phase == [.east: 1, .west: 0] else {
     throw FixtureError.invalidTransition
 }
-guard try machine.formalCall(for: .advance(process: .east)) ==
+guard try machine.formalCall(for: .advance(on: .east)) ==
         FormalActionCall(name: "advance", arguments: [DeviceContract.DeviceID.east.tlaValue]),
       let phaseToken = TLAStateProjection.Token(validating: "phase"),
       try machine.formalProjection(of: machine.snapshot).value(for: phaseToken) ==
@@ -66,7 +66,7 @@ guard try machine.formalCall(for: .advance(process: .east)) ==
     throw FixtureError.invalidFormalProjection
 }
 let actor = try DeviceContract.Machine.Actor(configuration: configuration)
-try await actor.send(.advance(process: .east))
+try await actor.send(.advance(on: .east))
 guard await actor.state == machine.state else {
     throw FixtureError.invalidActorTransition
 }
@@ -85,7 +85,7 @@ do {
 } catch ExplorationError.configurationMismatch {
 }
 do {
-    try singleton.send(.advance(process: .west))
+    try singleton.send(.advance(on: .west))
     throw FixtureError.acceptedAbsentMember
 } catch GeneratedMachineError.noMatchingSuccessor {
     guard singleton.state.phase == [.east: 0] else {
