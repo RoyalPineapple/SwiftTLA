@@ -2,34 +2,45 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct SignedDivisionOutputModel: Sendable {
-    enum Step: String, CaseIterable { case divide, formalDivide, integerDivide, zeroDivide, overflowDivide, formalLocal, rawLocal }
+enum SignedDivisionOutputModel: Sendable {
+    struct State {
+        var quotient: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case divide
+        case formalDivide
+        case integerDivide
+        case formalLocal
+        case rawLocal
+        case zeroDivide
+        case overflowDivide
+    }
 
     static var spec: TLASpec {
-        #spec("SignedDivisionOutputModel") { scope in
-            let quotient = scope.sharedVar(initial: 0)
-            Do(Step.divide) {
-                Assign(quotient, to: 5 / -2)
+        #spec(State.self, actions: Action.self, named: "SignedDivisionOutputModel") { state in
+            Do(Action.divide) {
+                Assign(state.quotient, to: 5 / -2)
             }
-            Do(Step.formalDivide) {
-                Assign(quotient, to: Expr<Int>(5) / -2)
+            Do(Action.formalDivide) {
+                Assign(state.quotient, to: Expr<Int>(5) / -2)
             }
-            Do(Step.integerDivide) {
-                Assign(quotient, to: Expr<Int>(5).integerDivided(by: -2))
+            Do(Action.integerDivide) {
+                Assign(state.quotient, to: Expr<Int>(5).integerDivided(by: -2))
             }
-            Do(Step.formalLocal) {
+            Do(Action.formalLocal) {
                 let value: Expr<Int> = 5 / -2
-                Assign(quotient, to: value)
+                Assign(state.quotient, to: value)
             }
-            Do(Step.rawLocal) {
+            Do(Action.rawLocal) {
                 let value: Int = 5 / -2
-                Assign(quotient, to: value)
+                Assign(state.quotient, to: value)
             }
-            Do(Step.zeroDivide) {
-                Assign(quotient, to: Expr<Int>(5) / 0)
+            Do(Action.zeroDivide) {
+                Assign(state.quotient, to: Expr<Int>(5) / 0)
             }
-            Do(Step.overflowDivide) {
-                Assign(quotient, to: Expr<Int>(Int.min) / -1)
+            Do(Action.overflowDivide) {
+                Assign(state.quotient, to: Expr<Int>(Int.min) / -1)
             }
         }
     }

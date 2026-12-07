@@ -2,51 +2,66 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct BoundStateNamesModel {
-    enum Step: String, CaseIterable { case visit }
+enum BoundStateNamesModel {
+    struct State {
+        @TLAName(label: "Current text") var text: FormalString = "payload"
+        @TLAName(label: "Current text") var Init: Int
+    }
+
+    enum Action: Hashable, Sendable {
+        case visit(process: Int)
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("BoundStateNames") { specification in
-            let text = specification.sharedVar(label: "Current text", initial: "payload")
-            let workers = Algorithm(label: "Workers", scoped: { algorithm in
-                let Init = algorithm.sharedVar(label: "Current text", initiallyIn: 0...1)
+        #spec(State.self, actions: Action.self, named: "BoundStateNames") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope, Init: .oneOf(IntRange(0, through: 1)))
+            let workers = Algorithm(label: "Workers") {
                 Each(Set<Int>([1]), scoped: { member, process in
                     let seen = process.localVar(label: "Visited?", initial: false)
-                    Do(Step.visit) {
-                        Assign(Init, to: Init + member)
-                        Assign(text, to: "visited")
-                        Assign(seen, to: true)
+                    Do(Action.Label.visit) {
+                        state.Init.set(state.Init + member)
+                        state.text.set("visited")
+                        seen.set(true)
                         Stop()
                     }
                 })
-            })
+            }
             workers
         }
     }
 }
 
 @TLAModel
-struct EscapedStateNamesModel {
-    enum Step: String, CaseIterable { case visit }
+enum EscapedStateNamesModel {
+    struct State {
+        var `repeat`: FormalString = "payload"
+        var `default`: Int
+    }
+    struct Configuration {
+        @TLADomain(IntRange(0, through: 1)) let `switch`: Int
+    }
+    enum Action: Hashable, Sendable {
+        case visit(process: Int)
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("EscapedStateNames") { `class` in
-            let `repeat` = `class`.sharedVar(initial: "payload")
-            let `switch` = `class`.parameter(as: Int.self, in: 0...1)
-            let workers = Algorithm(label: "Workers", scoped: { `struct` in
-                let `default` = `struct`.sharedVar(initial: `switch`)
-                Each(Set<Int>([1]), scoped: { member, `enum` in
-                    let `case` = `enum`.localVar(initial: false)
-                    Do(Step.visit) {
-                        Assign(`default`, to: `default` + member)
-                        Assign(`repeat`, to: "visited")
-                        Assign(`case`, to: true)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "EscapedStateNames") { (initialScope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: initialScope, default: .value(config.`switch`))
+            let workers = Algorithm(label: "Workers") {
+                Each(Set<Int>([1]), scoped: { member, process in
+                    let `case` = process.localVar(initial: false)
+                    Do(Action.Label.visit) {
+                        state.`default`.set(state.`default` + member)
+                        state.`repeat`.set("visited")
+                        `case`.set(true)
                         Stop()
                     }
                 })
-                let `defer` = Invariant { `default` <= 2 }
-                Validation("one", label: "One") { Bind(`switch`, to: 1) }.checking(only: [`defer`])
-            })
+                let `defer` = Invariant { state.`default` <= 2 }
+                SwiftTLA.Validation("one", label: "One") { Bind(config.`switch`, to: 1) }.checking(only: [`defer`])
+            }
             workers
         }
     }

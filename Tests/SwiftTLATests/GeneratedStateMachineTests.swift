@@ -17,21 +17,21 @@ struct GeneratedStateMachineTests {
 
     @Test("@TLAModel generates a parameterized action")
     func modelParameterizedAction() throws {
-        var machine = try SingleParameterActionMachine.makeMachine()
+        var machine = try SingleParameterActionMachine.Machine.makeMachine()
         try machine.send(.select(choice: 1))
         #expect(machine.state.value == 1)
     }
 
     @Test("Generated actions retain every declared parameter")
     func generatedActionsRetainEveryDeclaredParameter() throws {
-        var enabled = try ThreeParameterActionMachine.makeMachine()
+        var enabled = try ThreeParameterActionMachine.Machine.makeMachine()
         try enabled.send(.transfer(source: 2, destination: 20, amount: 200))
         #expect(enabled.state.value == 1)
         #expect(ThreeParameterActionMachine.spec.actions[0].bindings.map(\.name) == [
             "source", "destination", "amount"
         ])
 
-        var invalidMiddleParameter = try ThreeParameterActionMachine.makeMachine()
+        var invalidMiddleParameter = try ThreeParameterActionMachine.Machine.makeMachine()
         let before = invalidMiddleParameter.state
         #expect(throws: GeneratedMachineError.self) {
             try invalidMiddleParameter.send(.transfer(source: 2, destination: 30, amount: 200))
@@ -87,7 +87,7 @@ struct GeneratedStateMachineTests {
             [.int(2), .int(20), .int(100)], [.int(2), .int(20), .int(200)]
         ]
         let compilation = try sourceSpecification.compile()
-        let machine = try EndToEndThreeParameterActionMachine.makeMachine()
+        let machine = try EndToEndThreeParameterActionMachine.Machine.makeMachine()
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 100)
         let initialTransitions = try #require(graph.transitions[machine.snapshot])
         #expect(try initialTransitions.map { try machine.formalCall(for: $0.action).arguments } == expectedArguments)
@@ -111,7 +111,7 @@ struct GeneratedStateMachineTests {
             "transfer__1_0_0", "transfer__1_0_1", "transfer__1_1_0", "transfer__1_1_1"
         ])
 
-        var generatedMachine = try EndToEndThreeParameterActionMachine.makeMachine()
+        var generatedMachine = try EndToEndThreeParameterActionMachine.Machine.makeMachine()
         let before = generatedMachine.state
         try generatedMachine.send(.transfer(source: 2, destination: 20, amount: 200))
         #expect(generatedMachine.state.value == 222)
@@ -124,7 +124,7 @@ struct GeneratedStateMachineTests {
 
     @Test("Generated machine preserves typed actions, transitions, and state after rejection")
     func generatedMachineUsesCheckedThreeArgumentActions() throws {
-        var machine = try ThreeParameterActionMachine.makeMachine()
+        var machine = try ThreeParameterActionMachine.Machine.makeMachine()
         let action = ThreeParameterActionMachine.Action.transfer(source: 2, destination: 20, amount: 200)
         let transitionBefore = machine.state
         try machine.send(action)
@@ -141,7 +141,7 @@ struct GeneratedStateMachineTests {
 
     @Test("Sending a parameterized action updates the generated state")
     func generatedExecutionPreservesParameterizedTransition() throws {
-        var machine = try EndToEndThreeParameterActionMachine.makeMachine()
+        var machine = try EndToEndThreeParameterActionMachine.Machine.makeMachine()
         let before = machine.state
 
         let transitionBefore = machine.state
@@ -156,11 +156,11 @@ struct GeneratedStateMachineTests {
 
     @Test("Actor applies the same three-argument action as the machine")
     func actorMatchesGeneratedMachineThreeArgumentTransition() async throws {
-        var machine = try ThreeParameterActionMachine.makeMachine()
+        var machine = try ThreeParameterActionMachine.Machine.makeMachine()
         let expectedBefore = machine.state
         try machine.send(.transfer(source: 2, destination: 20, amount: 200))
 
-        let actor = try ThreeParameterActionMachine.Actor()
+        let actor = try ThreeParameterActionMachine.Machine.Actor()
         let actedBefore = await actor.state
         try await actor.send(.transfer(source: 2, destination: 20, amount: 200))
         let actedAfter = await actor.state
@@ -171,7 +171,7 @@ struct GeneratedStateMachineTests {
 
     @Test("Rejected generated actions preserve machine and actor state")
     func rejectedActionsDoNotMutate() async throws {
-        var machine = try ThreeParameterActionMachine.makeMachine()
+        var machine = try ThreeParameterActionMachine.Machine.makeMachine()
         let machineBefore = machine.state
         do {
             try machine.send(.transfer(source: 2, destination: 30, amount: 200))
@@ -181,7 +181,7 @@ struct GeneratedStateMachineTests {
         }
         #expect(machine.state == machineBefore)
 
-        let actor = try ThreeParameterActionMachine.Actor()
+        let actor = try ThreeParameterActionMachine.Machine.Actor()
         let actorBefore = await actor.state
         await #expect(throws: GeneratedMachineError.self) {
             try await actor.send(.transfer(source: 2, destination: 30, amount: 200))
@@ -205,7 +205,7 @@ struct GeneratedStateMachineTests {
 
     @Test("Algorithm initialization produces the expected generated and explored states")
     func generatedAlgorithmInitialState() throws {
-        var machine = try GeneratedAlgorithmMachine.makeMachine()
+        var machine = try GeneratedAlgorithmMachine.Machine.makeMachine()
         #expect(machine.state.pc == 1)
         let projection = try machine.formalProjection(of: machine.snapshot)
         let user = try #require(TLAStateProjection.Token(validating: "pc"))
@@ -215,7 +215,7 @@ struct GeneratedStateMachineTests {
         #expect(projection.value(for: control) == .string("tick"))
         try machine.send(.tick)
         #expect(machine.state.pc == 2)
-        let graph = try ReachabilityGraph(initialMachines: GeneratedAlgorithmMachine.initialMachines(), maximumStates: 100)
+        let graph = try ReachabilityGraph(initialMachines: GeneratedAlgorithmMachine.Machine.initialMachines(), maximumStates: 100)
         #expect(graph.initialStates.count == 1)
         #expect(graph.transitions.count == 2)
         #expect(graph.safetyViolations.isEmpty)

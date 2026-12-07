@@ -42,9 +42,19 @@ public macro spec(_ name: StaticString, @SpecBuilder scoped body: (Specification
 @attached(peer)
 public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAPlugin", type: "FormalNameMacro")
 
+/// Gives an authored State or Configuration field a report label.
+@attached(peer)
+public macro TLAName(label: StaticString) = #externalMacro(module: "SwiftTLAPlugin", type: "FormalNameMacro")
+
 /// Restricts a Configuration field to an explicit formal set of allowed values.
 @attached(peer)
 public macro TLADomain<Domain: FormalSetValue, Expression: TypedExpression<Domain>>(_ domain: Expression) = #externalMacro(module: "SwiftTLAPlugin", type: "ConfigurationDomainMacro")
+
+/// Computes a domain from the formal value of an earlier Configuration field.
+@attached(peer)
+public macro TLADomain<Root, Input: TLAValueType, Domain: FormalSetValue, Expression: TypedExpression<Domain>>(
+    from input: KeyPath<Root, Input>, _ domain: (ModelParameter<Input>) -> Expression
+) = #externalMacro(module: "SwiftTLAPlugin", type: "ConfigurationDomainMacro")
 
 /// A total dictionary whose keys are exactly the members of an earlier Configuration field.
 @attached(peer)
@@ -58,7 +68,7 @@ public macro _TLAActionPayloads(_ names: String...) = #externalMacro(module: "Sw
 
 @attached(member, names: arbitrary)
 @attached(extension, conformances: _AuthoredModelState)
-public macro _TLAState(_ effects: Any.Type = Never.self) = #externalMacro(module: "SwiftTLAPlugin", type: "AuthoredStateMacro")
+public macro _TLAState(_ effects: Any.Type = Never.self, shadowedInt: Bool = false) = #externalMacro(module: "SwiftTLAPlugin", type: "AuthoredStateMacro")
 
 @freestanding(expression)
 public macro spec<S: _AuthoredModelState>(_ state: S.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields) -> [SpecComponent]) -> TLASpec =

@@ -6,177 +6,205 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum CheckpointCoordinationModel {
-    package enum Member: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, n3, noNode = "NoNode"
         package static var defaultValue: Self { .noNode }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum EmptyLease: String, CaseIterable, FiniteTLAValueDomain {
+    package enum EmptyLease: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case none = "NoCheckpointLease"
         package static var defaultValue: Self { .none }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package struct CheckpointLease: Hashable, Sendable {
+    package struct CheckpointLease: Hashable, Sendable, FormalCollectionElement {
         package let node: Member
         package let counter: Int
     }
-    package struct LogCheckpoint: Hashable, Sendable {
+    package struct LogCheckpoint: Hashable, Sendable, FormalCollectionElement {
         package let log: [Member]
         package let counter: Int
     }
     package typealias Lease = OneOf<CheckpointLease, EmptyLease>
     package typealias Link = Pair<Member, Member>
-    private enum Step: String, CaseIterable {
-        case nodeFailure = "NodeFailure", nodeRecovery = "NodeRecovery"
-        case networkFailure = "NetworkFailure", networkRecovery = "NetworkRecovery", electLeader = "ElectLeader"
-        case send = "SendReplicatedRequest", propagate = "PropagateReplicatedRequest", process = "ProcessReplicatedRequest"
-        case start = "StartCheckpoint", finish = "FinishCheckpoint", timeout = "TriggerTimeout"
+    package struct Configuration {
+        @TLAName("Node") @TLADomain(FormalSet<FormalSet<Member>>([FormalSet<Member>([Member.n1, Member.n2, Member.n3])])) package let node: FormalSet<Member>
+        @TLAName("Majority") @TLADomain(IntRange(2, through: 2)) package let majority: Int
+        @TLAName("MaxLog") @TLADomain(IntRange(3, through: 3)) package let maxLog: Int
+        @TLAName("MaxNat") @TLADomain(IntRange(5, through: 5)) package let maxNat: Int
+        @TLADomain(Set<Bool>([false, true])) package let incorrectlyReplaceLeaderLease: Bool
+    }
+
+    package struct State {
+        @TLAName("IsNodeUp") package var isNodeUp: FormalDictionary<Member, Bool>
+        @TLAName("NetworkPath") package var networkPath: FormalDictionary<Link, Bool>
+        @TLAName("Leader") package var leader: Member = Member.noNode
+        @TLAName("ReplicatedLog") package var replicatedLog: FormalDictionary<Member, [Member]>
+        @TLAName("ExecutionCounter") package var executionCounter: FormalDictionary<Member, Int>
+        @TLAName("LastVotePayload") package var lastVotePayload: FormalDictionary<Member, Int>
+        @TLAName("CurrentLease") package var currentLease: Dictionary<Member, Lease>
+        @TLAName("CanTakeCheckpoint") package var canTakeCheckpoint: FormalDictionary<Member, Bool>
+        @TLAName("IsTakingCheckpoint") package var isTakingCheckpoint: FormalDictionary<Member, Bool>
+        @TLAName("TimeoutCounter") package var timeoutCounter: Int = 1
+        @TLAName("LatestCheckpoint") package var latestCheckpoint: LogCheckpoint
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("NodeFailure") case nodeFailure(n: Member)
+        @TLAName("NodeRecovery") case nodeRecovery(n: Member)
+        @TLAName("NetworkFailure") case networkFailure(src: Member, dst: Member)
+        @TLAName("NetworkRecovery") case networkRecovery(src: Member, dst: Member)
+        @TLAName("StartCheckpoint") case start(n: Member)
+        @TLAName("ElectLeader") case electLeader(n: Member)
+        @TLAName("SendReplicatedRequest") case send(prospect: Member)
+        @TLAName("PropagateReplicatedRequest") case propagate(src: Member, dst: Member)
+        @TLAName("ProcessReplicatedRequest") case process(n: Member)
+        @TLAName("FinishCheckpoint") case finish(n: Member)
+        @TLAName("TriggerTimeout") case timeout
     }
 
     package static var spec: TLASpec {
-        #spec("MCCheckpointCoordination") { scope in
-            let Node = scope.parameter(as: Set<Member>.self, in: Set<Set<Member>>([Set<Member>([Member.n1, Member.n2, Member.n3])]))
-            let Majority = scope.parameter(as: Int.self, in: 2...2)
-            let MaxLog = scope.parameter(as: Int.self, in: 3...3)
-            let MaxNat = scope.parameter(as: Int.self, in: 5...5)
-            let _ = MaxNat
-            let incorrectlyReplaceLeaderLease = scope.parameter(as: Bool.self, in: Set<Bool>([false, true]))
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCCheckpointCoordination") { (scope: SpecificationScope, config: Configuration.Fields) in
+            let members = config.node
+            let majoritySize = config.majority
+            let maxLog = config.maxLog
+            let maxNat = config.maxNat
+            let _ = maxNat
+            let incorrectlyReplaceLeaderLease = config.incorrectlyReplaceLeaderLease
             let NoNode = Member.noNode
             let noLease: Expr<Lease> = Lease.second(EmptyLease.none.expr)
-            let links = Node.flatMapping { (from: WithValue<Member>) in
-                Node.mapping { (to: WithValue<Member>) in Pair<Member, Member>.literal(from, to) }
+            let links = members.flatMapping { (from: WithValue<Member>) in
+                members.mapping { (to: WithValue<Member>) in Pair<Member, Member>.literal(from, to) }
             }
-            let blank = SequenceMapping(length: MaxLog) { _ in Member.noNode.expr }
-            let IsNodeUp = scope.sharedVar(initial: Dictionary<Member, Bool>.mapping(over: Node) { _ in true })
-            let NetworkPath = scope.sharedVar(initial: Dictionary<Link, Bool>.mapping(over: links) { _ in true })
-            let Leader = scope.sharedVar(initial: Member.noNode)
-            let ReplicatedLog = scope.sharedVar(initial: Dictionary<Member, [Member]>.mapping(over: Node) { _ in blank })
-            let ExecutionCounter = scope.sharedVar(initial: Dictionary<Member, Int>.mapping(over: Node) { _ in 1 })
-            let LastVotePayload = scope.sharedVar(initial: Dictionary<Member, Int>.mapping(over: Node) { _ in 1 })
-            let CurrentLease = scope.sharedVar(initial: Dictionary<Member, Lease>.mapping(over: Node) { _ in noLease })
-            let CanTakeCheckpoint = scope.sharedVar(initial: Dictionary<Member, Bool>.mapping(over: Node) { _ in false })
-            let IsTakingCheckpoint = scope.sharedVar(initial: Dictionary<Member, Bool>.mapping(over: Node) { _ in false })
-            let TimeoutCounter = scope.sharedVar(initial: 1)
-            let LatestCheckpoint = scope.sharedVar(initial: LogCheckpoint.expression(log: blank, counter: 1))
+            let blank = SequenceMapping(length: maxLog) { _ in Member.noNode.expr }
+            let state = State.initially(in: scope,
+                isNodeUp: .value(FormalDictionary<Member, Bool>.mapping(over: members) { _ in true }),
+                networkPath: .value(FormalDictionary<Link, Bool>.mapping(over: links) { _ in true }),
+                replicatedLog: .value(FormalDictionary<Member, [Member]>.mapping(over: members) { _ in blank }),
+                executionCounter: .value(FormalDictionary<Member, Int>.mapping(over: members) { _ in 1 }),
+                lastVotePayload: .value(FormalDictionary<Member, Int>.mapping(over: members) { _ in 1 }),
+                currentLease: .value(Dictionary<Member, Lease>.mapping(over: members) { _ in noLease }),
+                canTakeCheckpoint: .value(FormalDictionary<Member, Bool>.mapping(over: members) { _ in false }),
+                isTakingCheckpoint: .value(FormalDictionary<Member, Bool>.mapping(over: members) { _ in false }),
+                latestCheckpoint: .value(LogCheckpoint.expression(log: blank, counter: 1)))
 
-            let oneWay = Dictionary<Link, Bool>.mapping(over: links) { link in
-                IsNodeUp[link.first()] && IsNodeUp[link.second()] && NetworkPath[link]
+            let oneWay = FormalDictionary<Link, Bool>.mapping(over: links) { link in
+                state.isNodeUp[link.first()] && state.isNodeUp[link.second()] && state.networkPath[link]
             }
-            let connected = Dictionary<Link, Bool>.mapping(over: links) { link in
+            let connected = FormalDictionary<Link, Bool>.mapping(over: links) { link in
                 oneWay[link] && oneWay[Pair<Member, Member>.literal(link.second(), link.first())]
             }
-            let quorum = Dictionary<Member, Bool>.mapping(over: Node) { leader in
-                IsNodeUp[leader] && Node.filter { n in connected[Pair<Member, Member>.literal(leader, n)] }.count >= Majority
+            let quorum = FormalDictionary<Member, Bool>.mapping(over: members) { leader in
+                state.isNodeUp[leader] && members.filter { n in connected[Pair<Member, Member>.literal(leader, n)] }.count >= majoritySize
             }
-            let indices = IntRange(1, through: MaxLog)
+            let indices = IntRange(1, through: maxLog)
             let openIndices = indices.filter { i in
-                Node.allSatisfy { n in i > ReplicatedLog[n].count || ReplicatedLog[n].at(i) == NoNode }
+                members.allSatisfy { n in i > state.replicatedLog[n].count || state.replicatedLog[n].at(i) == NoNode }
             }
             let firstOpen = Select(from: openIndices) { i in openIndices.allSatisfy { other in i <= other } }
 
-            Do(Step.nodeFailure, over: Node) { n in
-                IsNodeUp[n].set(false)
-                If(n == Leader) { Leader.set(NoNode) }
-                ExecutionCounter[n].set(1)
-                LastVotePayload[n].set(1)
-                CurrentLease[n].set(noLease)
-                CanTakeCheckpoint[n].set(false)
-                IsTakingCheckpoint[n].set(false)
+            Do(Action.Label.nodeFailure, over: members) { n in
+                state.isNodeUp[n].set(false)
+                If(n == state.leader) { state.leader.set(NoNode) }
+                state.executionCounter[n].set(1)
+                state.lastVotePayload[n].set(1)
+                state.currentLease[n].set(noLease)
+                state.canTakeCheckpoint[n].set(false)
+                state.isTakingCheckpoint[n].set(false)
             }
-            let recover = Do(Step.nodeRecovery, over: Node) { n in
-                Guard(!IsNodeUp[n])
-                IsNodeUp[n].set(true)
-                let saved = LatestCheckpoint.log.prefix(length: LatestCheckpoint.counter - 1)
-                let remaining = If(ReplicatedLog[n].count < LatestCheckpoint.counter, then: 0,
-                                   else: ReplicatedLog[n].count - LatestCheckpoint.counter + 1)
-                ReplicatedLog[n].set(saved.concatenating(SequenceMapping(length: remaining) { i in
-                    ReplicatedLog[n].at(LatestCheckpoint.counter + i - 1)
+            let recover = Do(Action.Label.nodeRecovery, over: members) { n in
+                Guard(!state.isNodeUp[n])
+                state.isNodeUp[n].set(true)
+                let saved = state.latestCheckpoint.log.prefix(length: state.latestCheckpoint.counter - 1)
+                let remaining = If(state.replicatedLog[n].count < state.latestCheckpoint.counter, then: 0,
+                                   else: state.replicatedLog[n].count - state.latestCheckpoint.counter + 1)
+                state.replicatedLog[n].set(saved.concatenating(SequenceMapping(length: remaining) { i in
+                    state.replicatedLog[n].at(state.latestCheckpoint.counter + i - 1)
                 }))
-                ExecutionCounter[n].set(LatestCheckpoint.counter)
-                LastVotePayload[n].set(1)
-                CurrentLease[n].set(noLease)
-                CanTakeCheckpoint[n].set(false)
-                IsTakingCheckpoint[n].set(false)
+                state.executionCounter[n].set(state.latestCheckpoint.counter)
+                state.lastVotePayload[n].set(1)
+                state.currentLease[n].set(noLease)
+                state.canTakeCheckpoint[n].set(false)
+                state.isTakingCheckpoint[n].set(false)
             }
-            Do(Step.networkFailure, over: Node, Node) { src, dst in
+            Do(Action.Label.networkFailure, over: members, members) { src, dst in
                 Guard(src != dst)
-                NetworkPath[Pair<Member, Member>.literal(src, dst)].set(false)
+                state.networkPath[Pair<Member, Member>.literal(src, dst)].set(false)
             }
-            let networkRecovery = Do(Step.networkRecovery, over: Node, Node) { src, dst in
-                NetworkPath[Pair<Member, Member>.literal(src, dst)].set(true)
+            let networkRecovery = Do(Action.Label.networkRecovery, over: members, members) { src, dst in
+                state.networkPath[Pair<Member, Member>.literal(src, dst)].set(true)
             }
-            let start = Do(Step.start, over: Node) { n in
-                Guard(CanTakeCheckpoint[n])
-                IsTakingCheckpoint[n].set(true)
+            let start = Do(Action.Label.start, over: members) { n in
+                Guard(state.canTakeCheckpoint[n])
+                state.isTakingCheckpoint[n].set(true)
             }
-            let elect = Do(Step.electLeader, over: Node) { n in
-                Guard(Leader == NoNode && IsNodeUp[n] && !IsTakingCheckpoint[n] && quorum[n])
-                Guard(ExecutionCounter[n] == firstOpen)
-                Leader.set(n)
-                CanTakeCheckpoint[n].set(false)
+            let elect = Do(Action.Label.electLeader, over: members) { n in
+                Guard(state.leader == NoNode && state.isNodeUp[n] && !state.isTakingCheckpoint[n] && quorum[n])
+                Guard(state.executionCounter[n] == firstOpen)
+                state.leader.set(n)
+                state.canTakeCheckpoint[n].set(false)
             }
-            let send = Do(Step.send, over: Node) { prospect in
-                Guard(Leader != NoNode && quorum[Leader] && Leader != prospect && connected[Pair<Member, Member>.literal(Leader, prospect)])
-                let lease = CurrentLease[Leader]
-                Guard(lease == noLease || lease.assuming(CheckpointLease.self).counter < TimeoutCounter ||
-                     (connected[Pair<Member, Member>.literal(Leader, lease.assuming(CheckpointLease.self).node)] &&
-                      lease.assuming(CheckpointLease.self).counter < LastVotePayload[lease.assuming(CheckpointLease.self).node]) ||
-                     (incorrectlyReplaceLeaderLease && lease.assuming(CheckpointLease.self).node == Leader))
+            let send = Do(Action.Label.send, over: members) { prospect in
+                Guard(state.leader != NoNode && quorum[state.leader] && state.leader != prospect && connected[Pair<Member, Member>.literal(state.leader, prospect)])
+                let lease = state.currentLease[state.leader]
+                Guard(lease == noLease || lease.assuming(CheckpointLease.self).counter < state.timeoutCounter ||
+                     (connected[Pair<Member, Member>.literal(state.leader, lease.assuming(CheckpointLease.self).node)] &&
+                      lease.assuming(CheckpointLease.self).counter < state.lastVotePayload[lease.assuming(CheckpointLease.self).node]) ||
+                     (incorrectlyReplaceLeaderLease && lease.assuming(CheckpointLease.self).node == state.leader))
                 Let(firstOpen) { index in
-                    ReplicatedLog.set(Dictionary<Member, [Member]>.mapping(over: Node) { n in
-                        If(oneWay[Pair<Member, Member>.literal(Leader, n)], then: SequenceMapping(length: MaxLog) { i in
+                    state.replicatedLog.set(FormalDictionary<Member, [Member]>.mapping(over: members) { n in
+                        If(oneWay[Pair<Member, Member>.literal(state.leader, n)], then: SequenceMapping(length: maxLog) { i in
                             If(i == index, then: prospect.expr,
-                               else: If(i <= ReplicatedLog[n].count, then: ReplicatedLog[n].at(i), else: NoNode))
-                        }, else: ReplicatedLog[n])
+                               else: If(i <= state.replicatedLog[n].count, then: state.replicatedLog[n].at(i), else: NoNode))
+                        }, else: state.replicatedLog[n])
                     })
-                    CurrentLease[Leader].set(Lease.first(CheckpointLease.expression(node: prospect, counter: index)))
+                    state.currentLease[state.leader].set(Lease.first(CheckpointLease.expression(node: prospect, counter: index)))
                 }
             }
-            let propagate = Do(Step.propagate, over: Node, Node) { src, dst in
+            let propagate = Do(Action.Label.propagate, over: members, members) { src, dst in
                 Guard(oneWay[Pair<Member, Member>.literal(src, dst)])
-                ReplicatedLog[dst].set(SequenceMapping(length: MaxLog) { i in
-                    If(i <= ReplicatedLog[dst].count && ReplicatedLog[dst].at(i) != NoNode,
-                       then: ReplicatedLog[dst].at(i),
-                       else: If(i <= ReplicatedLog[src].count, then: ReplicatedLog[src].at(i), else: NoNode))
+                state.replicatedLog[dst].set(SequenceMapping(length: maxLog) { i in
+                    If(i <= state.replicatedLog[dst].count && state.replicatedLog[dst].at(i) != NoNode,
+                       then: state.replicatedLog[dst].at(i),
+                       else: If(i <= state.replicatedLog[src].count, then: state.replicatedLog[src].at(i), else: NoNode))
                 })
             }
-            let process = Do(Step.process, over: Node) { n in
-                Guard(IsNodeUp[n] && !IsTakingCheckpoint[n])
-                Let(ExecutionCounter[n]) { i in
-                    Guard(i >= 1 && i <= ReplicatedLog[n].count && ReplicatedLog[n].at(i) != NoNode)
-                    let request = ReplicatedLog[n].at(i)
-                    CanTakeCheckpoint[n].set(Leader != n && n == request && i >= TimeoutCounter)
-                    If(n != Leader) {
-                        CurrentLease[n].set(If(i < TimeoutCounter, then: noLease,
+            let process = Do(Action.Label.process, over: members) { n in
+                Guard(state.isNodeUp[n] && !state.isTakingCheckpoint[n])
+                Let(state.executionCounter[n]) { i in
+                    Guard(i >= 1 && i <= state.replicatedLog[n].count && state.replicatedLog[n].at(i) != NoNode)
+                    let request = state.replicatedLog[n].at(i)
+                    state.canTakeCheckpoint[n].set(state.leader != n && n == request && i >= state.timeoutCounter)
+                    If(n != state.leader) {
+                        state.currentLease[n].set(If(i < state.timeoutCounter, then: noLease,
                             else: Lease.first(CheckpointLease.expression(node: request, counter: i))))
                     }
-                    ExecutionCounter[n].set(i + 1)
+                    state.executionCounter[n].set(i + 1)
                 }
             }
-            let finish = Do(Step.finish, over: Node) { n in
-                Guard(IsTakingCheckpoint[n])
-                LastVotePayload[n].set(ExecutionCounter[n])
-                CurrentLease[n].set(noLease)
-                CanTakeCheckpoint[n].set(false)
-                IsTakingCheckpoint[n].set(false)
-                LatestCheckpoint.set(LogCheckpoint.expression(log: ReplicatedLog[n].prefix(length: ExecutionCounter[n] - 1),
-                                                              counter: ExecutionCounter[n]))
+            let finish = Do(Action.Label.finish, over: members) { n in
+                Guard(state.isTakingCheckpoint[n])
+                state.lastVotePayload[n].set(state.executionCounter[n])
+                state.currentLease[n].set(noLease)
+                state.canTakeCheckpoint[n].set(false)
+                state.isTakingCheckpoint[n].set(false)
+                state.latestCheckpoint.set(LogCheckpoint.expression(log: state.replicatedLog[n].prefix(length: state.executionCounter[n] - 1),
+                                                              counter: state.executionCounter[n]))
             }
-            Do(Step.timeout) {
-                Guard(Node.contains { n in
-                    TimeoutCounter >= 1 && TimeoutCounter <= ReplicatedLog[n].count && ReplicatedLog[n].at(TimeoutCounter) != NoNode
+            Do(Action.Label.timeout) {
+                Guard(members.contains { n in
+                    state.timeoutCounter >= 1 && state.timeoutCounter <= state.replicatedLog[n].count && state.replicatedLog[n].at(state.timeoutCounter) != NoNode
                 })
-                CanTakeCheckpoint.set(Dictionary<Member, Bool>.mapping(over: Node) { n in
-                    CanTakeCheckpoint[n] && CurrentLease[n].assuming(CheckpointLease.self).counter > TimeoutCounter
+                state.canTakeCheckpoint.set(FormalDictionary<Member, Bool>.mapping(over: members) { n in
+                    state.canTakeCheckpoint[n] && state.currentLease[n].assuming(CheckpointLease.self).counter > state.timeoutCounter
                 })
-                IsTakingCheckpoint.set(Dictionary<Member, Bool>.mapping(over: Node) { n in
-                    IsTakingCheckpoint[n] && CurrentLease[n].assuming(CheckpointLease.self).counter > TimeoutCounter
+                state.isTakingCheckpoint.set(FormalDictionary<Member, Bool>.mapping(over: members) { n in
+                    state.isTakingCheckpoint[n] && state.currentLease[n].assuming(CheckpointLease.self).counter > state.timeoutCounter
                 })
-                TimeoutCounter += 1
+                state.timeoutCounter += 1
             }
             WeakFairness(each: recover)
             WeakFairness(each: networkRecovery)
@@ -188,44 +216,44 @@ package enum CheckpointCoordinationModel {
             StrongFairness(each: finish)
 
             Constraint(!openIndices.isEmpty)
-            let logValues = Node.inserting(NoNode)
+            let logValues = members.inserting(NoNode)
             let logs = Sequences(of: logValues)
             Invariant("TypeInvariant") {
-                IsNodeUp.keys == Node && NetworkPath.keys == links && logValues.contains(Leader)
-                ReplicatedLog.keys == Node && Node.allSatisfy { n in logs.contains(ReplicatedLog[n]) }
-                Functions(from: Node, to: indices).contains(ExecutionCounter)
-                Functions(from: Node, to: indices).contains(LastVotePayload)
-                CurrentLease.keys == Node && Node.allSatisfy { n in
-                    CurrentLease[n] == noLease || (Node.contains(CurrentLease[n].assuming(CheckpointLease.self).node)
-                        && indices.contains(CurrentLease[n].assuming(CheckpointLease.self).counter))
+                state.isNodeUp.keys == members && state.networkPath.keys == links && logValues.contains(state.leader)
+                state.replicatedLog.keys == members && members.allSatisfy { n in logs.contains(state.replicatedLog[n]) }
+                Functions(from: members, to: indices).contains(state.executionCounter)
+                Functions(from: members, to: indices).contains(state.lastVotePayload)
+                state.currentLease.keys == members && members.allSatisfy { n in
+                    state.currentLease[n] == noLease || (members.contains(state.currentLease[n].assuming(CheckpointLease.self).node)
+                        && indices.contains(state.currentLease[n].assuming(CheckpointLease.self).counter))
                 }
-                CanTakeCheckpoint.keys == Node && IsTakingCheckpoint.keys == Node
-                indices.contains(TimeoutCounter) && indices.contains(LatestCheckpoint.counter) && logs.contains(LatestCheckpoint.log)
+                state.canTakeCheckpoint.keys == members && state.isTakingCheckpoint.keys == members
+                indices.contains(state.timeoutCounter) && indices.contains(state.latestCheckpoint.counter) && logs.contains(state.latestCheckpoint.log)
             }
             Invariant("SafetyInvariant") {
-                Leader == NoNode || (!CanTakeCheckpoint[Leader] && !IsTakingCheckpoint[Leader] &&
-                    Node.allSatisfy { n in
-                        (!CanTakeCheckpoint[n] && !IsTakingCheckpoint[n]) ||
-                        (CurrentLease[Leader] != noLease && CurrentLease[Leader].assuming(CheckpointLease.self).node == n)
+                state.leader == NoNode || (!state.canTakeCheckpoint[state.leader] && !state.isTakingCheckpoint[state.leader] &&
+                    members.allSatisfy { n in
+                        (!state.canTakeCheckpoint[n] && !state.isTakingCheckpoint[n]) ||
+                        (state.currentLease[state.leader] != noLease && state.currentLease[state.leader].assuming(CheckpointLease.self).node == n)
                     })
-                Node.filter { n in CanTakeCheckpoint[n] }.count <= 1
-                Node.filter { n in IsTakingCheckpoint[n] }.count <= 1
-                Node.allSatisfy { n in
-                    (!IsTakingCheckpoint[n] || CanTakeCheckpoint[n]) &&
-                    (!CanTakeCheckpoint[n] || (CurrentLease[n] != noLease &&
-                        CurrentLease[n].assuming(CheckpointLease.self).node == n &&
-                        CurrentLease[n].assuming(CheckpointLease.self).counter >= TimeoutCounter))
+                members.filter { n in state.canTakeCheckpoint[n] }.count <= 1
+                members.filter { n in state.isTakingCheckpoint[n] }.count <= 1
+                members.allSatisfy { n in
+                    (!state.isTakingCheckpoint[n] || state.canTakeCheckpoint[n]) &&
+                    (!state.canTakeCheckpoint[n] || (state.currentLease[n] != noLease &&
+                        state.currentLease[n].assuming(CheckpointLease.self).node == n &&
+                        state.currentLease[n].assuming(CheckpointLease.self).counter >= state.timeoutCounter))
                 }
                 indices.allSatisfy { i in
-                    Node.allSatisfy { a in Node.allSatisfy { b in
-                        i > ReplicatedLog[a].count || i > ReplicatedLog[b].count ||
-                        ReplicatedLog[a].at(i) == NoNode || ReplicatedLog[b].at(i) == NoNode ||
-                        ReplicatedLog[a].at(i) == ReplicatedLog[b].at(i)
+                    members.allSatisfy { a in members.allSatisfy { b in
+                        i > state.replicatedLog[a].count || i > state.replicatedLog[b].count ||
+                        state.replicatedLog[a].at(i) == NoNode || state.replicatedLog[b].at(i) == NoNode ||
+                        state.replicatedLog[a].at(i) == state.replicatedLog[b].at(i)
                     } }
                 }
             }
 
-            let NodeSymmetry = Symmetry(Node)
+            let NodeSymmetry = Symmetry(members)
             NodeSymmetry
         }
     }
@@ -237,7 +265,7 @@ package enum CheckpointCoordinationChecks {
     package static var upstream: Run {
         get throws {
             try .run("Upstream",
-                     configuration: .init(Node: [.n1, .n2, .n3], Majority: 2, MaxLog: 3, MaxNat: 5, incorrectlyReplaceLeaderLease: false),
+                     configuration: .init(node: [.n1, .n2, .n3], majority: 2, maxLog: 3, maxNat: 5, incorrectlyReplaceLeaderLease: false),
                      checking: [.TypeInvariant, .SafetyInvariant],
                      symmetry: .NodeSymmetry)
         }
@@ -246,7 +274,7 @@ package enum CheckpointCoordinationChecks {
     package static var incorrectLease: Run {
         get throws {
             try .run("IncorrectLease",
-                     configuration: .init(Node: [.n1, .n2, .n3], Majority: 2, MaxLog: 3, MaxNat: 5, incorrectlyReplaceLeaderLease: true),
+                     configuration: .init(node: [.n1, .n2, .n3], majority: 2, maxLog: 3, maxNat: 5, incorrectlyReplaceLeaderLease: true),
                      checking: [.TypeInvariant],
                      expectingViolations: [.SafetyInvariant],
                      symmetry: .NodeSymmetry)

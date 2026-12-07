@@ -109,7 +109,10 @@ extension NativeSwiftEmitter {
                 guard let value = scenario.bindings[parameter.binder] else {
                     throw unsupported("missing scenario binding: \(parameter.reference.name)")
                 }
-                return "\(parameter.reference.name): \(try expression(value, state: ""))"
+                let field = parameter.reference.name
+                let native = try expression(value, state: "")
+                let authored = try authoredConfigurationValue(native, field: field, type: program.bindingTypes[parameter.binder]!)
+                return "\(field): \(authored)"
             }.joined(separator: ", ")
             let selected = zip(properties, identifiers).filter { scenario.checks.contains($0.0.id) }
             let expectations = selected.map { property, identifier in
@@ -196,15 +199,15 @@ extension NativeSwiftEmitter {
             let ordinal = profiles.isEmpty ? "nil" : "fairness.map { Fairness.allCases.firstIndex(of: $0)! }"
             let profileCases = profiles.map { "case `" + $0.name + "` = " + String(reflecting: $0.name) }.joined(separator: "\n")
             peerAPI = """
-            \(viewNames.isEmpty ? "" : "public enum View: Int, Sendable { " + viewCases + " }")
-            \(symmetries.isEmpty ? "" : "public enum Symmetry: String, Sendable { " + symmetryCases + " }")
-            \(profiles.isEmpty ? "" : "public enum Fairness: String, CaseIterable, Sendable { " + profileCases + " }")
+            \(viewNames.isEmpty ? "" : "public enum View: \(nativeIntType), Sendable { " + viewCases + " }")
+            \(symmetries.isEmpty ? "" : "public enum Symmetry: \(nativeStringType), Sendable { " + symmetryCases + " }")
+            \(profiles.isEmpty ? "" : "public enum Fairness: \(nativeStringType), CaseIterable, Sendable { " + profileCases + " }")
             fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
                 guard isExternal else { return nil }
                 return try \(hasConfiguration ? "configuration.formalParameters()" : "SwiftTLA._nativeFormalProjection([])")
             }
-            public static func run(_ name: String, label: String? = nil, \(hasConfiguration ? "configuration: Configuration, " : "")checking: Set<Property>,
+            public static func run(_ name: \(nativeStringType), label: \(nativeStringType)? = nil, \(hasConfiguration ? "configuration: Configuration, " : "")checking: Set<Property>,
                 expectingViolations: Set<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
                 checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(viewNames.isEmpty ? "" : ", view: View? = nil")\(symmetries.isEmpty ? "" : ", symmetry: Symmetry? = nil")\(profileParameter)\(model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")) -> Self {
                 let selected = checking.union(expectingViolations)
@@ -226,7 +229,7 @@ extension NativeSwiftEmitter {
         let declarations = try fragments.declarations("""
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = \(model.machineTypeName)
-            public static var modelDeclarationName: String { \(String(reflecting: model.typeName)) }
+            public static var modelDeclarationName: \(nativeStringType) { \(String(reflecting: model.typeName)) }
             public typealias Property = \(model.machineTypeName).Property
             public var compilationIdentity: \(nativeStringType) { \(String(reflecting: program.identity.value)) }
             public let name: \(nativeStringType)
@@ -246,7 +249,7 @@ extension NativeSwiftEmitter {
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
             \(peerAPI)
-            public var selectedViewOperator: String? { selectedView.map { "__SwiftTLAView" + String($0) } }
+            public var selectedViewOperator: \(nativeStringType)? { selectedView.map { "__SwiftTLAView" + \(nativeStringType)($0) } }
             public var usesView: \(nativeBoolType) { selectedView != nil }
 
             public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> \(nativeBoolType)? {
@@ -385,6 +388,10 @@ func verifyOrderedIntValidationOutput(_ declarations: [DeclSyntax], model: Macro
     }
     let constructors = declarations.compactMap { $0.as(FunctionDeclSyntax.self) }
         .filter { $0.name.text == "validationScenarios" }
+    if model.program.behavior.validationScenarios.isEmpty {
+        guard constructors.isEmpty else { throw selectionMismatch() }
+        return
+    }
     guard constructors.count == 1, let body = constructors.first?.body,
           body.statements.count == 1, let statement = body.statements.first,
           let values = (statement.item.as(ExprSyntax.self)
@@ -405,8 +412,9 @@ func verifyOrderedIntValidationOutput(_ declarations: [DeclSyntax], model: Macro
         let interactionSelections: [LabeledExprSyntax] = constructor.arguments.filter { $0.label?.text == "interactions" }
         if model.supportsPublicActions {
             let names = scenario.publicActionNames.map(String.init(reflecting:)).joined(separator: ", ")
+            let owner = model.namespace ? model.typeName : "Self"
             let expected = scenario.publicActionNames.isEmpty ? "[]" :
-                "try Self.spec._publicActions(for: \(String(reflecting: scenario.name)), names: [\(names)], as: Self.Expect.self)"
+                "try \(owner).spec._publicActions(for: \(String(reflecting: scenario.name)), names: [\(names)], as: Self.Expect.self)"
             let expectedTokens = Parser.parse(source: expected).statements.tokens(viewMode: .sourceAccurate).map(\.text)
             guard interactionSelections.count == 1, let value = interactionSelections.first?.expression,
                   value.tokens(viewMode: .sourceAccurate).map(\.text) == expectedTokens else { throw selectionMismatch() }

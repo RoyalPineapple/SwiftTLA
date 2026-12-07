@@ -2,35 +2,39 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-public struct GeneratedTypedSurface {
-  public struct Packet: Hashable, Sendable {
+public enum GeneratedTypedSurface {
+  public struct Packet: Hashable, Sendable, FormalCollectionElement {
     let count: Int
     let ready: Bool
     let labels: Set<Step>
     let text: String
   }
 
-  public enum Step: String, CaseIterable {
+  public enum Step: String, CaseIterable, FormalCollectionElement {
     case advance
   }
 
-  static var spec: TLASpec {
-    #spec("GeneratedTypedSurface") {
-      let generatedTypedSurface = Algorithm(label: "GeneratedTypedSurface", scoped: { scope in
-        let value = scope.sharedVar(initial: 0)
-        let packet = scope.sharedVar(initial: Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"))
-        let archive = scope.sharedVar(initial: SetExpr<Packet>.literal(
-          Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"),
-          Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")))
-        Do(Step.advance, when: value < 1) {
-          Assign(value, to: packet.count + 1)
-          Assign(packet.count, to: packet.count + 1)
-          Assign(packet.ready, to: true)
-          Assign(archive, to: archive.union(SetExpr<Packet>.literal(
-            Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"))))
+  public struct State {
+    public var value = 0
+    public var packet: Packet = Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")
+    public var archive: FormalSet<Packet> = FormalSet<Packet>([
+      Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"),
+      Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")])
+  }
+
+  public enum Action: String, CaseIterable, Sendable { case advance, Terminating }
+
+  public static var spec: TLASpec {
+    #spec(State.self, actions: Action.self) { state in
+      let generatedTypedSurface = Algorithm(label: "GeneratedTypedSurface") {
+        Do(Action.advance, when: state.value < 1) {
+          state.value.set(state.packet.count + 1)
+          state.packet.count.set(state.packet.count + 1)
+          state.packet.ready.set(true)
+          state.archive.insert(Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"))
         }
-        Invariant("ConsistentCount") { packet.count == value && archive.cardinality == 2 }
-      })
+        Invariant("ConsistentCount") { state.packet.count == state.value && state.archive.cardinality == 2 }
+      }
       generatedTypedSurface
     }
   }
@@ -43,12 +47,12 @@ requireSendable(GeneratedTypedSurface.State.self)
 requireSendable(GeneratedTypedSurface.Action.self)
 requireSendable(GeneratedTypedSurface.Packet.self)
 
-var machine = try GeneratedTypedSurface.makeMachine()
+var machine = try GeneratedTypedSurface.Machine.makeMachine()
 let sourceText = "e\u{301}"
 let requested = GeneratedTypedSurface.State(value: machine.state.value,
   packet: .init(count: machine.state.packet.count, ready: machine.state.packet.ready,
     labels: machine.state.packet.labels, text: "\(sourceText)"), archive: machine.state.archive)
-guard try GeneratedTypedSurface.makeMachine(requested).snapshot == machine.snapshot else {
+guard try GeneratedTypedSurface.Machine.makeMachine(requested).snapshot == machine.snapshot else {
   throw FixtureError.invalidTransition
 }
 let action: GeneratedTypedSurface.Action = .advance

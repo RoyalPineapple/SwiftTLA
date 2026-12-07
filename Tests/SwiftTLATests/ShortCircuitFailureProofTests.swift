@@ -163,7 +163,7 @@ struct ShortCircuitFailureProofTests {
 
     @Test("Boolean assignment output rejects a reversed selected branch")
     func nestedConditionalAssignment() throws {
-        let machines = try ConditionalBooleanAssignmentModel.initialMachines()
+        let machines = try ConditionalBooleanAssignmentModel.Machine.initialMachines()
         #expect(machines.count == 8)
         for machine in machines {
             let state = machine.state
@@ -233,7 +233,7 @@ struct ShortCircuitFailureProofTests {
 
     @Test("Nested conditional guards reject a reversed emitted branch")
     func nestedConditionalBranch() throws {
-        let machines = try BranchingBooleanFailureModel.initialMachines()
+        let machines = try BranchingBooleanFailureModel.Machine.initialMachines()
         #expect(machines.count == 8)
         for machine in machines {
             let state = machine.state
@@ -322,7 +322,7 @@ struct ShortCircuitFailureProofTests {
 
     @Test("Conditional Boolean leaves preserve selected failures and generated output")
     func conditionalBooleanLeaf() throws {
-        let machines = try ConditionalShortCircuitFailureModel.initialMachines()
+        let machines = try ConditionalShortCircuitFailureModel.Machine.initialMachines()
         #expect(machines.count == 8)
         for machine in machines {
             let state = machine.state
@@ -459,7 +459,7 @@ struct ShortCircuitFailureProofTests {
 
     @Test("Nested Boolean steps retain skipped failures and complete output links")
     func nestedBooleanOutcome() throws {
-        let machines = try NestedShortCircuitFailureModel.initialMachines()
+        let machines = try NestedShortCircuitFailureModel.Machine.initialMachines()
         #expect(machines.count == 8)
         for machine in machines {
             let state = machine.state
@@ -519,7 +519,7 @@ struct ShortCircuitFailureProofTests {
             .appendingPathComponent("ChoiceEvaluationFailureFixtures.swift")
         let syntax = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(syntax.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "ShortCircuitFailureModel" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
         func guards(in action: CompiledActionExpr) -> [CompiledExpression] {

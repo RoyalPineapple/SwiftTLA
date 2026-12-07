@@ -139,14 +139,15 @@ struct ImportedModuleConfigurationTests {
 
     @Test("parameter-bound imported sequence domains execute as generated Swift")
     func executesConfiguredSequenceDomains() throws {
-        let scenarios = try ConfiguredSequenceMachine.validationScenarios()
+        let scenarios = try ConfiguredSequenceMachine.Machine.validationScenarios()
+        try #require(scenarios.map(\.name) == ["empty", "pairs"])
         for (scenario, expectedCount) in zip(scenarios, [1, 7]) {
             let machines = try scenario.initialMachines()
             #expect(machines.count == expectedCount)
             for machine in machines {
-                #expect(machine.state.sequence.count == machine.state.length)
+                #expect(machine.state.sequence._indexedValues.count == machine.state.length)
                 let successor = try #require(machine.successors().first)
-                #expect(successor.machine.state.sequence.count == machine.state.length)
+                #expect(successor.machine.state.sequence._indexedValues.count == machine.state.length)
             }
             #expect(try compiledFixture(ConfiguredSequenceMachine.self, in: "ImportedModuleConfigurationFixtures.swift").render(validation: scenario).tlaBundle.imports.map(\.name) == ["ZSequences"])
         }
@@ -284,7 +285,7 @@ struct ImportedModuleConfigurationTests {
 
     @Test("model scenarios configure module exports and generated machines together")
     func variesModuleConfiguration() throws {
-        let scenarios = try ConfiguredModuleMachine.validationScenarios()
+        let scenarios = try ConfiguredModuleMachine.Machine.validationScenarios()
         #expect(scenarios.count == 2)
         for (scenario, maximum) in zip(scenarios, [0, 3]) {
             let rendered = try compiledFixture(ConfiguredModuleMachine.self, in: "ImportedModuleConfigurationFixtures.swift").render(validation: scenario).tlaBundle
@@ -300,10 +301,11 @@ struct ImportedModuleConfigurationTests {
 
     @Test("imported module configuration cannot depend on changing state")
     func rejectsStateDependentConfiguration() throws {
-        let spec = TLASpec("InvalidModuleConfiguration", scoped: { scope in
-            let bound = scope.sharedVar(_name: "bound", initial: 2)
+        let spec = TLASpec("InvalidModuleConfiguration") {
+            let bound = Var<Int>("bound")
+            Variable(bound, 2)
             Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: bound))
-        })
+        }
         do {
             _ = try spec.compile()
             Issue.record("Accepted a state-dependent module configuration")

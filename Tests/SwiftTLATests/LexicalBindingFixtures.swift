@@ -2,23 +2,29 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct SavedValuesMachine {
-    enum Step: String, CaseIterable { case save }
+enum SavedValuesMachine {
+    struct State {
+        var value: Int = 1
+        var result: Int = 0
+        var valid: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case save
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("SavedValues") { scope in
-            let value = scope.sharedVar(_name: "value", initial: 1)
-            let result = scope.sharedVar(_name: "result", initial: 0)
-            let valid = scope.sharedVar(_name: "valid", initial: false)
+        #spec(State.self, actions: Action.self, named: "SavedValues") { state in
             let save = Algorithm(label: "Save") {
-                Do(Step.save) {
-                    let first = value
+                Do(Action.save) {
+                    let first = state.value
                     let second = first + 1
                     let third = second + 1
                     Let(third == 3) { matches in
-                        Assign(value, to: 9)
-                        Assign(result, to: first * 100 + second * 10 + third)
-                        Assign(valid, to: matches)
+                        Assign(state.value, to: 9)
+                        Assign(state.result, to: first * 100 + second * 10 + third)
+                        Assign(state.valid, to: matches)
                         Stop()
                     }
                 }

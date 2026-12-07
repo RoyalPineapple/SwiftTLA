@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct CompleteExplorationSafetyTests {
     @Test("complete native exploration retains every initial branch and safety failure")
     func preservesGraphAndAllSafetyChecks() throws {
-        let scenario = try #require(CompleteExplorationSafetyModel.validationScenarios().first)
+        let scenario = try #require(CompleteExplorationSafetyModel.Machine.validationScenarios().first)
         let graph = try scenario.explore(maximumStates: 10)
 
         #expect(Set(graph.initialStates.map { $0.state.value }) == [0, 10])
@@ -36,17 +36,25 @@ struct CompleteExplorationSafetyTests {
 }
 
 @TLAModel
-private struct CompleteExplorationSafetyModel {
-    enum Step: String, CaseIterable { case advance }
+private enum CompleteExplorationSafetyModel {
+    struct State {
+        var value: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("CompleteSafety") { scope in
-            let value = scope.sharedVar(initiallyIn: Set<Int>([0, 10]))
-            Do(Step.advance, when: value >= 10 && value < 13) {
-                Assign(value, to: value + 1)
+        #spec(State.self, actions: Action.self, named: "CompleteSafety") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                value: .oneOf(Set<Int>([0, 10])))
+
+            Do(Action.advance, when: state.value >= 10 && state.value < 13) {
+                Assign(state.value, to: state.value + 1)
             }
-            Invariant("belowEleven") { value < 11 }
-            Invariant("belowThirteen") { value < 13 }
+            Invariant("belowEleven") { state.value < 11 }
+            Invariant("belowThirteen") { state.value < 13 }
             let completeSafety = Validation(label: "Complete safety") {}
             completeSafety
         }

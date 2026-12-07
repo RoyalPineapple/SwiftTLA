@@ -18,7 +18,7 @@ package enum ScalarCopyActionEvidence {
         authoredSource: Data, nativeSource: String, modelName: String
     ) throws -> Proof? {
         guard source.sourceAlgorithms.count == 1, let model = source.sourceAlgorithms.first?.model,
-              let frontend = model.directScalarCopyInput else { return nil }
+              let frontend = model.directScalarCopyInput(enclosingIntRoots: source.enclosingIntRoots) else { return nil }
         guard let inputText = String(data: authoredSource, encoding: .utf8), !inputText.utf8.contains(0),
               let selection = try? AuthoredCopySyntax.select(source: inputText, modelName: modelName),
               frontend.algorithm.utf8.elementsEqual(selection.algorithm.utf8),

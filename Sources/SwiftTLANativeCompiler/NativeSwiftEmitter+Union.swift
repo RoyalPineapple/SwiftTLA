@@ -70,9 +70,9 @@ extension NativeSwiftEmitter {
            inputs.count == outputs.count, Set(inputs.map(\.name)) == Set(outputs.map(\.name)) {
             let fields = try outputs.enumerated().map { index, output -> String in
                 let sourceIndex = inputs.firstIndex { $0.name == output.name }!
-                let projected = try checkedView("value." + fieldName(source, index: sourceIndex),
+                let projected = try checkedView(fieldRead("value", type: source, index: sourceIndex),
                     from: inputs[sourceIndex].type, to: output.type)
-                return "\(fieldName(target, index: index, escaped: false)): \(projected)"
+                return fieldArgument(projected, type: target, index: index)
             }.joined(separator: ", ")
             return "(try { (value: \(try swiftType(source))) throws -> \(try swiftType(target)) in \(try swiftType(target))(\(fields)) }(\(value)))"
         }
@@ -219,9 +219,11 @@ extension NativeSwiftEmitter {
         }
         if let a = left.recordFields, let b = right.recordFields {
             var body = ""
-            for (x, y) in zip(a.sorted { $0.name < $1.name }, b.sorted { $0.name < $1.name }) {
+            for (i, j) in zip(a.indices.sorted { a[$0].name < a[$1].name }, b.indices.sorted { b[$0].name < b[$1].name }) {
+                let x = a[i], y = b[j]
                 if x.name != y.name { return try closure(body + "return \(x.name < y.name)") }
-                body += try compare("lhs.`\(x.name)`", x.type, "rhs.`\(y.name)`", y.type) + "\n"
+                body += try compare(fieldRead("lhs", type: left, index: i), x.type,
+                    fieldRead("rhs", type: right, index: j), y.type) + "\n"
             }
             return try closure(body + "return \(a.count < b.count)")
         }

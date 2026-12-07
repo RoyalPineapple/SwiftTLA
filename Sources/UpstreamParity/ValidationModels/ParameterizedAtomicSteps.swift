@@ -2,32 +2,40 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct ParameterizedAtomicSteps: Sendable {
-    package enum Step: String, CaseIterable { case select, transfer }
+package enum ParameterizedAtomicSteps: Sendable {
+    package struct Configuration {
+        @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([0]), Set<Int>([0, 1])])) package let members: Set<Int>
+    }
+
+    package struct State {
+        package var value: Int = 0
+        package var copied: Int = 0
+    }
+
+    package enum Action: Hashable, Sendable {
+        case select(member: Int)
+        case transfer(source: Int, destination: Int)
+    }
 
     package static var spec: TLASpec {
-        #spec { scope in
-            let members = scope.parameter(as: Set<Int>.self,
-                in: Set<Set<Int>>([Set<Int>([]), Set<Int>([0]), Set<Int>([0, 1])]))
-            let value = scope.sharedVar(initial: 0)
-            let copied = scope.sharedVar(initial: 0)
-            Do(Step.select, over: members) { member in
-                Assign(value, to: member)
-                Assign(copied, to: value)
-                Assert(copied == member)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
+            Do(Action.Label.select, over: config.members) { member in
+                Assign(state.value, to: member)
+                Assign(state.copied, to: state.value)
+                Assert(state.copied == member)
             }
-            Do(Step.transfer, over: members, members) { source, destination in
-                Guard(source != destination && value == source)
-                Assign(value, to: destination)
-                Assign(copied, to: value)
-                Assert(copied == destination)
+            Do(Action.Label.transfer, over: config.members, config.members) { source, destination in
+                Guard(source != destination && state.value == source)
+                Assign(state.value, to: destination)
+                Assign(state.copied, to: state.value)
+                Assert(state.copied == destination)
             }
-            Invariant("ordered") { value == copied && value >= 0 && value <= 1 }
-            let Empty = Validation { Bind(members, to: Set<Int>([])) }.expectDeadlock(.violated)
+            Invariant("ordered") { state.value == state.copied && state.value >= 0 && state.value <= 1 }
+            let Empty = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([])) }.expectDeadlock(.violated)
             Empty
-            let One = Validation { Bind(members, to: Set<Int>([0])) }
+            let One = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([0])) }
             One
-            let Two = Validation { Bind(members, to: Set<Int>([0, 1])) }
+            let Two = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([0, 1])) }
             Two
         }
     }

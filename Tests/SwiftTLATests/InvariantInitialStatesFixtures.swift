@@ -2,22 +2,31 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct InvariantInitialStatesModel: Sendable {
-    enum Step: String, CaseIterable { case idle, active }
+enum InvariantInitialStatesModel: Sendable {
+    struct State {
+        var value: Int
+    }
+
+    enum Action: Hashable, Sendable {
+        case idle(process: Int)
+        case active(process: Int)
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("InvariantInitialStates") {
+        #spec(State.self, actions: Action.self, named: "InvariantInitialStates") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                value: .oneOf(IntRange(0, through: 1)))
 
-            let invariantInitialStates = Algorithm(label: "InvariantInitialStates", scoped: { scope in
-                let value = scope.sharedVar(initiallyIn: 0...1)
-                Each(Set<Int>([1, 2]), scoped: { (_: ProcessIdentifier<Int>, scope: ProcessScope) in
-                    let choice = scope.localVar(in: Set<Int>([0, 1]))
-                    Do(Step.idle) { Assign(choice, to: choice) }
-                    Do(Step.active) { Assign(choice, to: choice) }
+            let invariantInitialStates = Algorithm(label: "InvariantInitialStates") {
+                Each(Set<Int>([1, 2]), scoped: { _, process in
+                    let choice = process.localVar(in: Set<Int>([0, 1]))
+                    Do(Action.Label.idle) { Assign(choice, to: choice) }
+                    Do(Action.Label.active) { Assign(choice, to: choice) }
                 })
-                let AllowedInitial = Invariant { value == 1 && At(Step.active, Expr<Int>(1)) }
+                let AllowedInitial = Invariant { state.value == 1 && At(Action.Label.active, Expr<Int>(1)) }
                 InitialStates(satisfying: AllowedInitial)
-            })
+            }
             invariantInitialStates
 
         }

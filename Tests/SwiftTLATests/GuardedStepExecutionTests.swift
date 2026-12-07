@@ -11,7 +11,7 @@ import SwiftSyntax
 struct GuardedStepExecutionTests {
     @Test("The first matching arm wins, unreached predicates stay lazy, and a trailing guard can reject the write")
     func prioritizedBranches() throws {
-        for var machine in try PrioritizedStep.initialMachines() {
+        for var machine in try PrioritizedStep.Machine.initialMachines() {
             let before = machine.snapshot
             if machine.state.input == 3 {
                 #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.select) }
@@ -26,7 +26,7 @@ struct GuardedStepExecutionTests {
     @Test("Process and procedure guards suppress failing bodies and discard only blocked choice updates",
         arguments: [0, 1], [0, 1])
     func guardsProcessAndProcedure(entryReady: Int, bodyReady: Int) throws {
-        let initial = try #require(try GuardedProcesses.initialMachines().first {
+        let initial = try #require(try GuardedProcesses.Machine.initialMachines().first {
             $0.state.entryReady == entryReady && $0.state.bodyReady == bodyReady
         })
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 100)
@@ -87,7 +87,7 @@ struct GuardedStepExecutionTests {
                 .appendingPathComponent("GuardedStepExecutionFixtures.swift")
             let authored = try Data(contentsOf: source)
             let parsed = Parser.parse(source: String(decoding: authored, as: UTF8.self))
-            let declaration = try #require(parsed.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            let declaration = try #require(parsed.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
                 .first { $0.name.text == String(describing: GuardedProcesses.self) })
             let frontend = try TLASpecVerifier.parseAndVerify(declaration)
             try #require(frontend.procedureLoopSources.count == 1)
@@ -118,16 +118,16 @@ struct GuardedStepExecutionTests {
 #endif
     }
 
-    private func checkBooleanProcedureGuard(in declaration: StructDeclSyntax) throws {
+    private func checkBooleanProcedureGuard(in declaration: EnumDeclSyntax) throws {
         let booleanSource = declaration.description
-            .replacingOccurrences(of: "let bodyReady = scope.sharedVar(initiallyIn: 0...1)",
-                                  with: "let bodyReady = scope.sharedVar(initial: true)")
+            .replacingOccurrences(of: "var bodyReady: Int", with: "var bodyReady = true")
+            .replacingOccurrences(of: ", bodyReady: .oneOf(IntRange(0, through: 1))", with: "")
             .replacingOccurrences(of: "parameters: Int.self", with: "parameters: Bool.self")
             .replacingOccurrences(of: "divisor > 0", with: "divisor")
             .replacingOccurrences(of: "divisor && value == 1", with: "bodyReady && divisor && value == 1")
             .replacingOccurrences(of: "1 / divisor", with: "1")
         let parsed = Parser.parse(source: booleanSource)
-        let variant = try #require(parsed.statements.first?.item.as(StructDeclSyntax.self))
+        let variant = try #require(parsed.statements.first?.item.as(EnumDeclSyntax.self))
         let compiled = try TLASpecVerifier.parseAndVerify(variant)
         let loop = try #require(compiled.procedureLoopSources.first)
         let shared = try #require(compiled.program.layout.variables.first { $0.declaration.name == "bodyReady" })
@@ -172,7 +172,7 @@ struct GuardedStepExecutionTests {
 
     @Test("Whole-step guards precede body evaluation and preserve every enabled branch", arguments: [0, 1])
     func guardsAlgorithmExecution(ready: Int) throws {
-        var machine = try GuardedAlgorithm.makeMachine(.init(ready: ready, value: 0))
+        var machine = try GuardedAlgorithm.Machine.makeMachine(.init(ready: ready, value: 0))
         let initial = machine.snapshot
         let successors = try machine.successors(for: .choose)
         #expect(try machine.isEnabled(.choose) == (ready == 1))
@@ -198,12 +198,12 @@ struct GuardedStepExecutionTests {
 
     @Test("An overflowing step guard reports failure without a successor")
     func guardOverflowMatchesGeneratedFailure() throws {
-        var successful = try CheckedGuardOverflow.makeMachine(.init(count: 1))
+        var successful = try CheckedGuardOverflow.Machine.makeMachine(.init(count: 1))
         let transitionBefore = successful.state
         try successful.send(.advance)
         #expect(transitionBefore.count == 1 && successful.state.count == 0)
 
-        let failing = try CheckedGuardOverflow.makeMachine(.init(count: Int.max))
+        let failing = try CheckedGuardOverflow.Machine.makeMachine(.init(count: Int.max))
         let before = failing.snapshot
         #expect(throws: NativeMachineEvaluationError.integerOverflow(
             .addition, operands: [Int.max, 1])) {

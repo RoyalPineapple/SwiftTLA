@@ -31,8 +31,9 @@ struct PublicActionExpectationTests {
         let original = PublicActionExpectation<Int, Int>("first", sending: 1, from: 0, toProduce: 1)
         let replacement = PublicActionExpectation<Int, Int>("second", sending: 2, from: 0, toProduce: 2)
         let captured = CapturedCheck(original.reference)
-        let spec = #spec("CapturedCheck") { scope in
-            let count = scope.sharedVar(initial: 0)
+        let spec = #spec("CapturedCheck") {
+            let count = Var<Int>("count")
+            Variable(count, 0)
             SwiftTLA.Action("stay") { count.becomes(0) }
             captured
             Validation("Selected") {}.checking(only: [captured])
@@ -68,15 +69,15 @@ struct PublicActionExpectationTests {
         import SwiftTLA
         import SwiftTLAMacros
         @TLAModel struct Branch {
-            enum Step: String, CaseIterable { case choose, other }
+            struct State { var value = 0 }
+            enum Step: String, CaseIterable, Sendable { case choose, other, Terminating }
             static var spec: TLASpec {
-                #spec { scope in
-                    let value = scope.sharedVar(initial: 0)
+                #spec(State.self, actions: Step.self) { state in
                     Algorithm("branch") {
                         Do(Step.choose) {
                             Either {
-                                When(value == 0) { Goto(Step.choose) }
-                                When(value == 1) { Goto(Step.other) }
+                                When(state.value == 0) { Goto(Step.choose) }
+                                When(state.value == 1) { Goto(Step.other) }
                             }
                         }
                         Do(Step.other) { Goto(Step.choose) }
@@ -90,7 +91,7 @@ struct PublicActionExpectationTests {
         let cases = [
             (clock, "ClockModel", "clockCorrectness", "toProduce: .init(hour: 0", "toProduce: .init(hour: 23"),
             (camera, "CameraWorkflow", "cameraStart", "toFailWith: .noMatchingSuccessor", "toProduce: .init(phase: .recording, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0)"),
-            (branch, "Branch", "selfLoop", "When(value == 1)", "When(value == 0)")
+            (branch, "Branch", "selfLoop", "When(state.value == 1)", "When(state.value == 0)")
         ]
         for (source, model, scenario, original, wrong) in cases {
             try #require(source.components(separatedBy: original).count == 2)
@@ -161,7 +162,7 @@ struct PublicActionExpectationTests {
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: work) }
 
-        let scenario = try #require(ConfiguredWideIntegerSuccessModel.validationScenarios().first { $0.name == "wideSend" })
+        let scenario = try #require(ConfiguredWideIntegerSuccessModel.Machine.validationScenarios().first { $0.name == "wideSend" })
         #expect(try scenario.checkPublicActions().map(\.verdict) == [.passed])
         let rendered = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render(validation: scenario)
         try #require(rendered.tlaBundle.usesConfiguredInt64)
@@ -218,14 +219,14 @@ struct PublicActionExpectationTests {
     @Test("rejection cannot pass after only the hidden control location changes")
     func rejectedControlTransfer() throws {
         typealias Model = ScenarioFairnessSelectionModel
-        let start = try #require(Model.initialMachines().first)
+        let start = try #require(Model.Machine.initialMachines().first)
         let advanced = try #require(start.successors().first).machine
         #expect(start.state == advanced.state)
         try #require(start.snapshot != advanced.snapshot)
         let laterAction = try #require(advanced.successors().first).action
         let expectation = PublicActionExpectation("outOfOrder", sending: laterAction,
                                                   from: start.state, toFailWith: .noMatchingSuccessor)
-        let observed = expectation._check(make: { try Model.makeMachine($0) }, send: { machine, action in
+        let observed = expectation._check(make: { try Model.Machine.makeMachine($0) }, send: { machine, action in
             do { try machine.send(action) } catch {
                 machine = advanced
                 throw error
@@ -253,14 +254,14 @@ struct PublicActionExpectationTests {
     @Test("An overflow selected after compilation uses the failure from the generated action")
     func overflowSelectedAfterCompilation() throws {
         typealias Model = NestedAdditionOverflowModel
-        let machine = try Model.makeMachine()
+        let machine = try Model.Machine.makeMachine()
         let expected = PublicActionExpectation<Model.State, Model.Action>("later", sending: .advance,
             from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
-        let native = expected._check(make: { try Model.makeMachine($0) },
+        let native = expected._check(make: { try Model.Machine.makeMachine($0) },
             send: { try $0.send($1) }, state: { $0.state })
         #expect(native.verdict == .passed)
         let contract = try expected._formalContract(state: { state in
-            let start = try Model.makeMachine(state)
+            let start = try Model.Machine.makeMachine(state)
             return try start.formalProjection(of: start.snapshot)
         }, call: machine.formalCall(for:))
         let rendered = try compiledFixture(Model.self, in: "OrderedStepFixtures.swift").render().selectingChecks(ModelChecks<String>(properties: []),
@@ -284,14 +285,14 @@ struct PublicActionExpectationTests {
     @Test("Expecting overflow from a total action produces a failed formal check")
     func impossibleOverflowIsACheckedOutcome() throws {
         typealias Model = GeneratedSkipFrameModel
-        let machine = try Model.makeMachine()
+        let machine = try Model.Machine.makeMachine()
         let impossible = PublicActionExpectation<Model.State, Model.Action>("impossible", sending: .stay,
             from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
-        let native = impossible._check(make: { try Model.makeMachine($0) },
+        let native = impossible._check(make: { try Model.Machine.makeMachine($0) },
             send: { try $0.send($1) }, state: { $0.state })
         #expect(native.verdict == .failed)
         let contract = try impossible._formalContract(state: { state in
-            let start = try Model.makeMachine(state)
+            let start = try Model.Machine.makeMachine(state)
             return try start.formalProjection(of: start.snapshot)
         }, call: machine.formalCall(for:))
         let rendered = try compiledFixture(Model.self, in: "GeneratedSkipFrameFixtures.swift").render().selectingChecks(ModelChecks<String>(properties: []),
@@ -326,18 +327,18 @@ struct PublicActionExpectationTests {
         import SwiftTLAMacros
 
         @TLAModel struct Accumulator {
-            enum Step: String, CaseIterable { case add }
+            struct State { var value = 9223372036854775807 }
+            struct Configuration { @TLADomain(IntRange(1, through: 2)) let increment: Int }
+            enum Step: String, CaseIterable, Sendable { case add, Terminating }
             static var spec: TLASpec {
-                #spec { scope in
-                    let increment = scope.parameter(as: Int.self, in: 1...2)
-                    let value = scope.sharedVar(initial: 9223372036854775807)
-                    Algorithm("accumulate") { Loop(Step.add) { value += increment } }
+                #spec(State.self, actions: Step.self, configuration: Configuration.self) { state, config in
+                    Algorithm("accumulate") { Loop(Step.add) { state.value += config.increment } }
                     let overflow = Expect(sending: .add, from: .init(value: Int.max),
                                           toFailWith: .integerOverflow(.addition, operands: [Int.max, 2]))
                     let reversed = Expect(sending: .add, from: .init(value: Int.max),
                                           toFailWith: .integerOverflow(.addition, operands: [2, Int.max]))
-                    Validation("one") { Bind(increment, to: 1) }.checking(only: [overflow])
-                    Validation("two") { Bind(increment, to: 2) }.checking(only: [overflow, reversed])
+                    Validation("one") { Bind(config.increment, to: 1) }.checking(only: [overflow])
+                    Validation("two") { Bind(config.increment, to: 2) }.checking(only: [overflow, reversed])
                 }
             }
         }

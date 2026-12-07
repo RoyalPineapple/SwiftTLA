@@ -2,62 +2,86 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct ConstraintReachabilityCounter {
-    enum Step: String, CaseIterable { case advance }
-
-    static var spec: TLASpec {
-        #spec("ConstraintReachabilityCounter") { scope in
-            let counter = Algorithm(label: "Counter", scoped: { scope in
-                let count = scope.sharedVar(initial: 0)
-                Do(Step.advance) {
-                    Assign(count, to: count + 1)
-                    Goto(Step.advance)
-                }
-                StateConstraint(count < 2)
-                Reachable("excluded") { count == 2 }
-            })
-            counter
-        }
+enum ConstraintReachabilityCounter {
+    struct State {
+        var count: Int = 0
     }
-}
 
-@TLAModel
-struct ConstraintBoundaryCounter {
-    enum Step: String, CaseIterable { case advance }
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("ConstraintBoundaryCounter") { scope in
-            let safetyLimit = scope.parameter(as: Int.self, in: 2...3)
-            let count = scope.sharedVar(_name: "count", initial: 0)
+        #spec(State.self, actions: Action.self, named: "ConstraintReachabilityCounter") { state in
             let counter = Algorithm(label: "Counter") {
-                Do(Step.advance) {
-                    Assign(count, to: count + 1)
-                    Goto(Step.advance)
+                Do(Action.advance) {
+                    Assign(state.count, to: state.count + 1)
+                    Goto(Action.advance)
                 }
-                StateConstraint(count < 2)
+                StateConstraint(state.count < 2)
+                Reachable("excluded") { state.count == 2 }
             }
             counter
-            Invariant("Bounded") { count < safetyLimit }
         }
     }
 }
 
 @TLAModel
-struct ConstraintInitialCounter {
-    enum Step: String, CaseIterable { case stay }
+enum ConstraintBoundaryCounter {
+    struct Configuration {
+        @TLADomain(IntRange(2, through: 3)) let safetyLimit: Int
+    }
+
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("ConstraintInitialCounter") { scope in
-            let count = scope.sharedVar(_name: "count", initiallyIn: 0...2)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConstraintBoundaryCounter") { state, config in
             let counter = Algorithm(label: "Counter") {
-                Do(Step.stay) {
+                Do(Action.advance) {
+                    Assign(state.count, to: state.count + 1)
+                    Goto(Action.advance)
+                }
+                StateConstraint(state.count < 2)
+            }
+            counter
+            Invariant("Bounded") { state.count < config.safetyLimit }
+        }
+    }
+}
+
+@TLAModel
+enum ConstraintInitialCounter {
+    struct State {
+        var count: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+        case Terminating
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "ConstraintInitialCounter") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                count: .oneOf(IntRange(0, through: 2)))
+
+            let counter = Algorithm(label: "Counter") {
+                Do(Action.stay) {
                     Skip()
-                    Goto(Step.stay)
+                    Goto(Action.stay)
                 }
-                StateConstraint(count < 2)
+                StateConstraint(state.count < 2)
             }
             counter
-            Invariant("Bounded") { count < 2 }
+            Invariant("Bounded") { state.count < 2 }
         }
     }
 }

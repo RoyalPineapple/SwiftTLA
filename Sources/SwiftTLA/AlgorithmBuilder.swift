@@ -234,9 +234,7 @@ public func Macro(@DoBuilder _ body: () -> [StepStatement]) -> StatementMacro<Vo
     StatementMacro(parameterNames: [], statements: body().map(\.model))
 }
 
-/// A typed shared variable declaration.
-///
-/// Declare it through the scope supplied by `TLASpec` or `Algorithm`.
+/// A typed handle for an authored State field.
 @dynamicMemberLookup
 public struct SharedVariable<Value: TLAValueType>: TypedExpression {
     fileprivate let name: String
@@ -253,23 +251,6 @@ public struct SharedVariable<Value: TLAValueType>: TypedExpression {
         self.init(
             name: name,
             initialization: initial.sourceIssue.map { .expression(.sourceIssue($0)) } ?? .value(initial.tlaValue),
-            displayLabel: displayLabel
-        )
-    }
-
-    fileprivate init<Domain: FormalSetValue>(name: String, in values: some TypedExpression<Domain>, displayLabel: String? = nil)
-    where Domain.Element == Value {
-        self.init(
-            name: name,
-            initialization: .memberOf(values.stateExpr),
-            displayLabel: displayLabel
-        )
-    }
-
-    fileprivate init(name: String, initial: some TypedExpression<Value>, displayLabel: String? = nil) {
-        self.init(
-            name: name,
-            initialization: .expression(initial.stateExpr),
             displayLabel: displayLabel
         )
     }
@@ -440,15 +421,6 @@ public struct AtomicStep: SpecComponent {
 }
 
 private extension SharedVariable {
-    func algorithmElement(tlaName: String?) -> AlgorithmElement {
-        AlgorithmElement(model: .shared(.init(
-            root: name,
-            initialization: initialization,
-            tlaName: tlaName, displayLabel: displayLabel,
-            swiftTypeName: swiftSurfaceTypeName(for: Value.self)
-        )))
-    }
-
     func specificationDeclaration(tlaName: String?) -> VarDecl {
         VarDecl(name, initialization: initialization, tlaName: tlaName, displayLabel: displayLabel,
             generatedSwiftType: swiftSurfaceTypeName(for: Value.self))
@@ -525,121 +497,28 @@ public final class SpecificationScope {
         return ModelParameter(reference: reference)
     }
 
-    public func sharedVar<Value>(_name name: String, tlaName: String? = nil,
-                                 initializing field: FieldInitialValue<Value>) -> SharedVariable<Value> {
-        let variable = SharedVariable<Value>(name: name, initialization: field.initialization)
-        declarations.append(variable.specificationDeclaration(tlaName: tlaName))
-        return variable
-    }
-
-    public func sharedVar<Value: TLAValueType>(
-        _name name: String = "",
-        tlaName: String? = nil,
-        label: String? = nil,
-        initial: Value
+    @_documentation(visibility: internal)
+    public func _registerField<Value>(
+        _ name: String, tlaName: String?, label: String?, initial: FieldInitialValue<Value>
     ) -> SharedVariable<Value> {
-        let variable = SharedVariable(name: name, initial: initial, displayLabel: label)
-        declarations.append(variable.specificationDeclaration(tlaName: tlaName))
-        return variable
+        registerField(SharedVariable(name: name, initialization: initial.initialization, displayLabel: label), tlaName: tlaName)
     }
 
-    public func sharedVar(_name name: String = "", tlaName: String? = nil, label: String? = nil, initiallyIn range: ClosedRange<Int>) -> SharedVariable<Int> {
-        let variable = SharedVariable<Int>(
-            name: name,
-            initialization: .memberOf(.integerRange(.int(range.lowerBound), .int(range.upperBound))),
-            displayLabel: label
-        )
-        declarations.append(variable.specificationDeclaration(tlaName: tlaName))
-        return variable
-    }
-
-    public func sharedVar<Domain: FormalSetValue>(
-        _name name: String = "",
-        tlaName: String? = nil,
-        label: String? = nil,
-        initiallyIn values: some TypedExpression<Domain>
-    ) -> SharedVariable<Domain.Element> {
-        let variable = SharedVariable(name: name, in: values, displayLabel: label)
-        declarations.append(variable.specificationDeclaration(tlaName: tlaName))
-        return variable
-    }
-
-    public func sharedVar<Value: TLAValueType>(
-        _name name: String = "",
-        tlaName: String? = nil,
-        label: String? = nil,
-        initial: some TypedExpression<Value>
+    @_documentation(visibility: internal)
+    public func _registerField<Value>(
+        _ name: String, tlaName: String?, label: String?, fixedValue: Value
     ) -> SharedVariable<Value> {
-        let variable = SharedVariable(name: name, initial: initial, displayLabel: label)
+        registerField(SharedVariable(name: name, initial: fixedValue, displayLabel: label), tlaName: tlaName)
+    }
+
+    private func registerField<Value>(_ variable: SharedVariable<Value>, tlaName: String?) -> SharedVariable<Value> {
         declarations.append(variable.specificationDeclaration(tlaName: tlaName))
         return variable
     }
-}
-
-/// A shared field already registered with its algorithm scope.
-public struct RegisteredSharedField: Sendable {
-    fileprivate init() {}
 }
 
 public final class AlgorithmScope {
-    fileprivate var declarations: [AlgorithmElement] = []
-
     init() {}
-
-    /// Declares a field without creating a local variable handle.
-    public func sharedVar<Fields: GeneratedModelFields, Value: TLAValueType>(
-        _ field: KeyPath<Fields, Value>, initial: Value
-    ) -> RegisteredSharedField {
-        if let identity = Fields.fieldIdentities[field] {
-            _ = sharedVar(_name: identity.formalName, initial: initial)
-        } else {
-            declarations.append(.init(model: .invalidPlacement(.unknownStateField)))
-        }
-        return RegisteredSharedField()
-    }
-
-    public func sharedVar<Value: TLAValueType>(
-        _name name: String = "",
-        tlaName: String? = nil,
-        label: String? = nil,
-        initial: Value
-    ) -> SharedVariable<Value> {
-        let variable = SharedVariable(name: name, initial: initial, displayLabel: label)
-        declarations.append(variable.algorithmElement(tlaName: tlaName))
-        return variable
-    }
-
-    public func sharedVar(_name name: String = "", tlaName: String? = nil, label: String? = nil, initiallyIn range: ClosedRange<Int>) -> SharedVariable<Int> {
-        let variable = SharedVariable<Int>(
-            name: name,
-            initialization: .memberOf(.integerRange(.int(range.lowerBound), .int(range.upperBound))),
-            displayLabel: label
-        )
-        declarations.append(variable.algorithmElement(tlaName: tlaName))
-        return variable
-    }
-
-    public func sharedVar<Domain: FormalSetValue>(
-        _name name: String = "",
-        tlaName: String? = nil,
-        label: String? = nil,
-        initiallyIn values: some TypedExpression<Domain>
-    ) -> SharedVariable<Domain.Element> {
-        let variable = SharedVariable(name: name, in: values, displayLabel: label)
-        declarations.append(variable.algorithmElement(tlaName: tlaName))
-        return variable
-    }
-
-    public func sharedVar<Value: TLAValueType>(
-        _name name: String = "",
-        tlaName: String? = nil,
-        label: String? = nil,
-        initial: some TypedExpression<Value>
-    ) -> SharedVariable<Value> {
-        let variable = SharedVariable(name: name, initial: initial, displayLabel: label)
-        declarations.append(variable.algorithmElement(tlaName: tlaName))
-        return variable
-    }
 }
 
 public final class ProcessScope {
@@ -744,8 +623,6 @@ public enum AlgorithmBuilder {
     public static func buildArray(_ components: [[AlgorithmElement]]) -> [AlgorithmElement] {
         components.flatMap { $0 }
     }
-
-    public static func buildExpression(_: RegisteredSharedField) -> [AlgorithmElement] { [] }
 
     public static func buildExpression(_ component: AlgorithmElement) -> [AlgorithmElement] {
         [component]
@@ -901,7 +778,7 @@ public struct Algorithm: Sendable, SpecComponent {
     ) {
         let scope = AlgorithmScope()
         let bodyElements = body(scope)
-        self.init(name: name, label: label, fairness: fairness, elements: scope.declarations + bodyElements)
+        self.init(name: name, label: label, fairness: fairness, elements: bodyElements)
     }
 
     private init(name: String, label: String?, fairness: SequentialAlgorithmFairness, elements: [AlgorithmElement]) {

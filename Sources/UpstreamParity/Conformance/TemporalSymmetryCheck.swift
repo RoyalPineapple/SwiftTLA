@@ -344,16 +344,16 @@ package func generatedSymmetryConformance(scope: Int, maximumStates: Int) throws
     .appendingPathComponent("Sources/UpstreamParity/ValidationModels/SymmetryConformanceModels.swift")
   switch scope {
   case 2:
-    return try run(SymmetryConformanceScope2.initialMachines(), rendered: CompiledModel(contentsOf: source, declarationNamed: "SymmetryConformanceScope2").render(),
+    return try run(SymmetryConformanceScope2.Machine.initialMachines(), rendered: CompiledModel(contentsOf: source, declarationNamed: "SymmetryConformanceScope2").render(),
       members: SymmetryConformanceScope2.Member.all.map(\.tlaValue))
   case 3:
-    return try run(SymmetryConformanceScope3.initialMachines(), rendered: CompiledModel(contentsOf: source, declarationNamed: "SymmetryConformanceScope3").render(),
+    return try run(SymmetryConformanceScope3.Machine.initialMachines(), rendered: CompiledModel(contentsOf: source, declarationNamed: "SymmetryConformanceScope3").render(),
       members: SymmetryConformanceScope3.Member.all.map(\.tlaValue))
   case 4:
-    return try run(SymmetryConformanceScope4.initialMachines(), rendered: CompiledModel(contentsOf: source, declarationNamed: "SymmetryConformanceScope4").render(),
+    return try run(SymmetryConformanceScope4.Machine.initialMachines(), rendered: CompiledModel(contentsOf: source, declarationNamed: "SymmetryConformanceScope4").render(),
       members: SymmetryConformanceScope4.Member.all.map(\.tlaValue))
   case 5:
-    return try run(SymmetryConformanceScope5.initialMachines(), rendered: CompiledModel(contentsOf: source, declarationNamed: "SymmetryConformanceScope5").render(),
+    return try run(SymmetryConformanceScope5.Machine.initialMachines(), rendered: CompiledModel(contentsOf: source, declarationNamed: "SymmetryConformanceScope5").render(),
       members: SymmetryConformanceScope5.Member.all.map(\.tlaValue))
   default:
     throw EvidenceFormatError.invalidField(record: "symmetry", field: "unsupported scope \(scope)")

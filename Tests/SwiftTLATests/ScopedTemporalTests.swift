@@ -8,7 +8,7 @@ import UpstreamParity
 struct ScopedTemporalTests {
     @Test("all temporal handle kinds retain scope and their typed property identity")
     func checksAllKinds() throws {
-        let scenario = try #require(try ScopedTemporalClaims.validationScenarios().first)
+        let scenario = try #require(try ScopedTemporalClaims.Machine.validationScenarios().first)
         let run = try NativeScenarioRun(scenario, maximumStates: 20)
         try run.validateExpectations()
         let graph = try scenario.explore(maximumStates: 20)
@@ -22,7 +22,7 @@ struct ScopedTemporalTests {
 
     @Test("outer expectations retain an inner member's actionable counterexample")
     func checksExpectedFailure() throws {
-        let scenario = try #require(try RecurringPopulation.validationScenarios().first { $0.name == "outsideCycle" })
+        let scenario = try #require(try RecurringPopulation.Machine.validationScenarios().first { $0.name == "outsideCycle" })
         #expect(scenario.displayName == "Outside cycle")
         let run = try NativeScenarioRun(scenario, maximumStates: 20)
         try run.validateExpectations()

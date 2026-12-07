@@ -2,29 +2,38 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct ScopedTemporalClaims {
-    package enum Step: String, CaseIterable { case toggle }
+package enum ScopedTemporalClaims {
+    package struct Configuration {
+        @TLADomain(Set<Set<Int>>([Set<Int>([0, 1])])) package let members: Set<Int>
+    }
+
+    package struct State {
+        package var value: Int = 0
+    }
+
+    package enum Action: Hashable, Sendable {
+        case toggle(process: Int)
+        case Terminating
+    }
 
     package static var spec: TLASpec {
-        #spec { scope in
-            let members = scope.parameter(as: Set<Int>.self, in: Set<Set<Int>>([Set<Int>([0, 1])]))
-            let value = scope.sharedVar(initial: 0)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
             let Toggle = Algorithm {
-                Each(members, fairness: .weak, scoped: { member, process in
+                Each(config.members, fairness: .weak, scoped: { member, process in
                     let visited = process.localVar(initial: false)
-                    While(Step.toggle, true) {
-                        Assign(value, to: 1 - value)
+                    While(Action.Label.toggle, true) {
+                        Assign(state.value, to: 1 - state.value)
                         Assign(visited, to: true)
                     }
-                    AlwaysEventually("Recurs", value == member)
+                    AlwaysEventually("Recurs", state.value == member)
                     EventuallyAlways("Settles", visited)
                 })
-                Always("Bounded", value >= 0 && value <= 1)
-                LeadsTo("Responds", value == 0, value == 1)
+                Always("Bounded", state.value >= 0 && state.value <= 1)
+                LeadsTo("Responds", state.value == 0, state.value == 1)
             }
             Toggle
-            Eventually("Started", value == 1)
-            let All = Validation { Bind(members, to: Set<Int>([0, 1])) }
+            Eventually("Started", state.value == 1)
+            let All = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([0, 1])) }
             All
         }
     }

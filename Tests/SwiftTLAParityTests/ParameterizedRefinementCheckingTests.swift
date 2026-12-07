@@ -7,7 +7,7 @@ import UpstreamParity
 struct ParameterizedRefinementCheckingTests {
     @Test("configured refinement export binds the abstract module to its typed parameter")
     func exportsMappedAbstractParameters() throws {
-        for (index, scenario) in try ParameterizedRefinementCounter.validationScenarios().enumerated() {
+        for (index, scenario) in try ParameterizedRefinementCounter.Machine.validationScenarios().enumerated() {
             let bundle = try renderCorpusValidation(scenario).tlaBundle
             let abstract = try #require(bundle.imports.first { $0.name.hasSuffix("__Refinement0") })
             #expect(bundle.cfg.contains("CONSTANT limit = \(index + 1)"))
@@ -20,7 +20,7 @@ struct ParameterizedRefinementCheckingTests {
     func checksMappedAbstractParameters() throws {
         for limit in 1...2 {
             let configuration = try ParameterizedRefinementCounter.Configuration(limit: limit)
-            let machines = try ParameterizedRefinementCounter.initialMachines(configuration: configuration)
+            let machines = try ParameterizedRefinementCounter.Machine.initialMachines(configuration: configuration)
             let graph = try ReachabilityGraph(initialMachines: machines, maximumStates: 10)
             #expect(graph.initialStates.map(\.state.count) == [limit + 1])
             #expect(graph.transitions.count == 2)
@@ -30,7 +30,7 @@ struct ParameterizedRefinementCheckingTests {
 
     @Test("both configured refinements keep the no-failure probe state-level and graph-free")
     func checksInitialFailureProbeForBothLimits() throws {
-        for scenario in try ParameterizedRefinementCounter.validationScenarios() {
+        for scenario in try ParameterizedRefinementCounter.Machine.validationScenarios() {
             let rendered = try renderCorpusValidation(scenario)
             let probe = try #require(try rendered.initialEvaluationFailureBundle())
             let initName = probe.root.name + "__ProbeInit"

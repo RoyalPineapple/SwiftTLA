@@ -2,32 +2,48 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct CheckedSummationOverflowModel: Sendable {
-    enum Step: String, CaseIterable { case sum }
+enum CheckedSummationOverflowModel: Sendable {
+    struct State {
+        var values: [Int: Int]
+        var total: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case sum
+    }
 
     static var spec: TLASpec {
-        #spec("CheckedSummationOverflowModel") { scope in
+        #spec(State.self, actions: Action.self, named: "CheckedSummationOverflowModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                values: .value([0: 9223372036854775807, 1: 1, 2: 1]))
             Import(FunctionsModule.module)
-            let values = scope.sharedVar(initial: [0: 9223372036854775807, 1: 1, 2: 1])
-            let total = scope.sharedVar(initial: 0)
-            Do(Step.sum) {
-                Assign(total, to: Sum(values, over: Set<Int>([0, 1, 2])))
+
+            Do(Action.sum) {
+                Assign(state.total, to: Sum(state.values, over: Set<Int>([0, 1, 2])))
             }
         }
     }
 }
 
 @TLAModel
-struct CheckedSummationMissingFunctionValueModel: Sendable {
-    enum Step: String, CaseIterable { case sum }
+enum CheckedSummationMissingFunctionValueModel: Sendable {
+    struct State {
+        var values: [Int: Int]
+        var total: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case sum
+    }
 
     static var spec: TLASpec {
-        #spec("CheckedSummationMissingFunctionValueModel") { scope in
+        #spec(State.self, actions: Action.self, named: "CheckedSummationMissingFunctionValueModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                values: .value([0: 2]))
             Import(FunctionsModule.module)
-            let values = scope.sharedVar(initial: [0: 2])
-            let total = scope.sharedVar(initial: 0)
-            Do(Step.sum) {
-                Assign(total, to: Sum(values, over: Set<Int>([0, 1])))
+
+            Do(Action.sum) {
+                Assign(state.total, to: Sum(state.values, over: Set<Int>([0, 1])))
             }
         }
     }

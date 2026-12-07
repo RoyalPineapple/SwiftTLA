@@ -2,39 +2,50 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct RecordUnionSentinelModel {
-    package enum Sentinel: String, CaseIterable, FiniteTLAValueDomain {
+package enum RecordUnionSentinelModel {
+    package enum Sentinel: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case noBlock = "NoBlock"
         package static var defaultValue: Self { .noBlock }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package struct Block: Hashable, Sendable { package let account: String; package let balance: Int }
-    package struct SignedBlock: Hashable, Sendable { package let block: Block; package let signature: String }
+    package struct Block: Hashable, Sendable, FormalCollectionElement { package let account: FormalString; package let balance: Int }
+    package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: FormalString }
     package typealias Value = OneOf<SignedBlock, Sentinel>
-    enum Step: String, CaseIterable { case create, advance, clear }
+
+    package struct State {
+        package var value: Value
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case create
+        case advance
+        case clear
+    }
 
     package static var spec: TLASpec {
-        #spec("RecordUnionSentinel") { scope in
-            let value = scope.sharedVar(initiallyIn: Set<Value>([
+        #spec(State.self, actions: Action.self, named: "RecordUnionSentinel") { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                value: .oneOf(Set<Value>([
                 Value.second(Sentinel.noBlock),
                 Value.first(SignedBlock(block: Block(account: "NoBlock", balance: 0), signature: "NoBlock")),
                 Value.first(SignedBlock(block: Block(account: "account", balance: 3), signature: "signature"))
-            ]))
-            Do(Step.create, when: value == Value.second(Sentinel.noBlock)) {
-                Assign(value, to: Value.first(SignedBlock(
+            ])))
+
+            Do(Action.create, when: state.value == Value.second(Sentinel.noBlock)) {
+                Assign(state.value, to: Value.first(SignedBlock(
                     block: Block(account: "NoBlock", balance: 0), signature: "NoBlock")))
             }
-            Do(Step.advance) {
-                Guard(value != Value.second(Sentinel.noBlock))
-                let signed = value.assuming(SignedBlock.self)
+            Do(Action.advance) {
+                Guard(state.value != Value.second(Sentinel.noBlock))
+                let signed = state.value.assuming(SignedBlock.self)
                 Guard(signed.block.balance < 3)
-                Assign(value, to: Value.first(SignedBlock.expression(
+                Assign(state.value, to: Value.first(SignedBlock.expression(
                     block: Block.expression(account: signed.block.account, balance: signed.block.balance + 1),
                     signature: signed.signature)))
             }
-            Do(Step.clear, when: value != Value.second(Sentinel.noBlock)) {
-                Assign(value, to: Value.second(Sentinel.noBlock))
+            Do(Action.clear, when: state.value != Value.second(Sentinel.noBlock)) {
+                Assign(state.value, to: Value.second(Sentinel.noBlock))
             }
             let recordsAndModelValueSentinel = Validation(label: "Records and model-value sentinel") {}
             recordsAndModelValueSentinel
@@ -43,26 +54,36 @@ package struct RecordUnionSentinelModel {
 }
 
 @TLAModel
-package struct RecordUnionOrderingModel {
-    package struct First: Hashable, Sendable { package let a: Int; package let z: Int }
-    package struct Second: Hashable, Sendable { package let a: Int; package let b: Int }
-    package struct Third: Hashable, Sendable { package let a: [Int]; package let c: Bool }
+package enum RecordUnionOrderingModel {
+    package struct First: Hashable, Sendable, FormalCollectionElement { package let a: Int; package let z: Int }
+    package struct Second: Hashable, Sendable, FormalCollectionElement { package let a: Int; package let b: Int }
+    package struct Third: Hashable, Sendable, FormalCollectionElement { package let a: [Int]; package let c: Bool }
     package typealias Tail = OneOf<Second, Third>
     package typealias Value = OneOf<First, Tail>
-    enum Step: String, CaseIterable { case finish }
+
+    package struct State {
+        package var value: Value
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case finish
+        case Terminating
+    }
 
     package static var spec: TLASpec {
-        #spec("RecordUnionOrdering") { scope in
-            let value = scope.sharedVar(initiallyIn: Set<Value>([
+        #spec(State.self, actions: Action.self, named: "RecordUnionOrdering") { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                value: .oneOf(Set<Value>([
                 Value.first(First(a: 2, z: 0)),
                 Value.second(Tail.first(Second(a: 2, b: -1))),
                 Value.second(Tail.second(Third(a: [1], c: true))),
                 Value.first(First(a: 0, z: 2)),
                 Value.second(Tail.first(Second(a: 1, b: 9))),
                 Value.second(Tail.second(Third(a: [], c: false)))
-            ]))
+            ])))
+
             let SelectRecord = Algorithm {
-                Do(Step.finish) { Assign(value, to: value); Stop() }
+                Do(Action.finish) { Assign(state.value, to: state.value); Stop() }
             }
             SelectRecord
             let allRecordAlternatives = Validation(label: "All record alternatives") {}
@@ -72,20 +93,30 @@ package struct RecordUnionOrderingModel {
 }
 
 @TLAModel
-package struct RecordUnionFieldDomainModel {
-    package struct Count: Hashable, Sendable { package let value: Int }
-    package struct Flag: Hashable, Sendable { package let value: Bool }
+package enum RecordUnionFieldDomainModel {
+    package struct Count: Hashable, Sendable, FormalCollectionElement { package let value: Int }
+    package struct Flag: Hashable, Sendable, FormalCollectionElement { package let value: Bool }
     package typealias Value = OneOf<Count, Flag>
-    enum Step: String, CaseIterable { case finish }
+
+    package struct State {
+        package var value: Value
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case finish
+        case Terminating
+    }
 
     package static var spec: TLASpec {
-        #spec("RecordUnionFieldDomain") { scope in
-            let value = scope.sharedVar(initiallyIn: Set<Value>([
+        #spec(State.self, actions: Action.self, named: "RecordUnionFieldDomain") { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                value: .oneOf(Set<Value>([
                 Value.second(Flag(value: true)), Value.first(Count(value: 0)),
                 Value.second(Flag(value: false)), Value.first(Count(value: -1))
-            ]))
+            ])))
+
             let SelectRecord = Algorithm {
-                Do(Step.finish) { Assign(value, to: value); Stop() }
+                Do(Action.finish) { Assign(state.value, to: state.value); Stop() }
             }
             SelectRecord
             let allFieldDomains = Validation(label: "All field domains") {}
@@ -95,40 +126,51 @@ package struct RecordUnionFieldDomainModel {
 }
 
 @TLAModel
-package struct SignedBlockAlternativesModel {
-    package enum NoBlock: String, CaseIterable, FiniteTLAValueDomain {
+package enum SignedBlockAlternativesModel {
+    package enum NoBlock: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case value = "NoBlock"
         package static var defaultValue: Self { .value }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package struct Genesis: Hashable, Sendable {
-        package let type: String; package let account: String; package let balance: Int
+    package struct Genesis: Hashable, Sendable, FormalCollectionElement {
+        package let type: FormalString; package let account: FormalString; package let balance: Int
     }
-    package struct Send: Hashable, Sendable {
-        package let previous: String; package let balance: Int; package let destination: String; package let type: String
+    package struct Send: Hashable, Sendable, FormalCollectionElement {
+        package let previous: FormalString; package let balance: Int; package let destination: FormalString; package let type: FormalString
     }
-    package struct Open: Hashable, Sendable {
-        package let account: String; package let source: String; package let rep: String; package let type: String
+    package struct Open: Hashable, Sendable, FormalCollectionElement {
+        package let account: FormalString; package let source: FormalString; package let rep: FormalString; package let type: FormalString
     }
-    package struct Receive: Hashable, Sendable {
-        package let previous: String; package let source: String; package let type: String
+    package struct Receive: Hashable, Sendable, FormalCollectionElement {
+        package let previous: FormalString; package let source: FormalString; package let type: FormalString
     }
-    package struct ChangeRep: Hashable, Sendable {
-        package let previous: String; package let rep: String; package let type: String
+    package struct ChangeRep: Hashable, Sendable, FormalCollectionElement {
+        package let previous: FormalString; package let rep: FormalString; package let type: FormalString
     }
     package typealias Remaining = OneOf<Receive, ChangeRep>
     package typealias OtherBlocks = OneOf<Open, Remaining>
     package typealias NonGenesis = OneOf<Send, OtherBlocks>
     package typealias Block = OneOf<Genesis, NonGenesis>
-    package struct Signature: Hashable, Sendable { package let data: String; package let signedWith: String }
-    package struct SignedBlock: Hashable, Sendable { package let block: Block; package let signature: Signature }
+    package struct Signature: Hashable, Sendable, FormalCollectionElement { package let data: FormalString; package let signedWith: FormalString }
+    package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: Signature }
     package typealias Value = OneOf<SignedBlock, NoBlock>
-    enum Step: String, CaseIterable { case finish }
+
+    package struct State {
+        package var value: Value
+        package var ledger: [FormalString: Value]
+        package var pending: [Value]
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case finish
+        case Terminating
+    }
 
     package static var spec: TLASpec {
-        #spec("SignedBlockAlternatives") { scope in
-            let value = scope.sharedVar(initiallyIn: Set<Value>([
+        #spec(State.self, actions: Action.self, named: "SignedBlockAlternatives") { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                value: .oneOf(Set<Value>([
                 .first(SignedBlock(
                     block: .first(Genesis(type: "genesis", account: "public", balance: 2)),
                     signature: Signature(data: "hash", signedWith: "private"))),
@@ -149,16 +191,15 @@ package struct SignedBlockAlternativesModel {
                         previous: "hash", rep: "public", type: "change"))))),
                     signature: Signature(data: "hash", signedWith: "private"))),
                 .second(NoBlock.value)
-            ]))
-            let ledger: SharedVariable<[String: Value]> = scope.sharedVar(
-                initial: ["hash": .second(NoBlock.value)])
-            let pending: SharedVariable<[Value]> = scope.sharedVar(
-                initial: [.second(NoBlock.value)])
+            ])),
+                ledger: .value(["hash": .second(NoBlock.value)]),
+                pending: .value([.second(NoBlock.value)]))
+
             let CheckBlock = Algorithm {
-                Do(Step.finish) {
-                    Assign(value, to: value)
-                    Assign(ledger, to: ledger)
-                    Assign(pending, to: pending)
+                Do(Action.finish) {
+                    Assign(state.value, to: state.value)
+                    Assign(state.ledger, to: state.ledger)
+                    Assign(state.pending, to: state.pending)
                     Stop()
                 }
             }

@@ -19,17 +19,37 @@ import SwiftTLAMacros
         parserTestEnum("ProcedureName", cases: ["work": .string("work")])
     }
 
+    private func sourceClosure(_ source: String) throws -> ClosureExprSyntax {
+        let statements = Parser.parse(source: source).statements
+        if let expansion = statements.last?.item.as(MacroExpansionExprSyntax.self) {
+            return try #require(expansion.trailingClosure)
+        }
+        return try #require(statements.first?.item.as(ClosureExprSyntax.self))
+    }
+
     private func parseAlgorithm(
         named name: String = "Parsed",
         _ closure: ClosureExprSyntax,
         enums: [SourceEnum] = [],
         sourceTypes: SourceTypeMetadata = .init()
     ) -> TLASpec {
-        SpecParser.parseSpecClosure(named: name,
-            closure,
-            sourceTypes: .init(aliases: sourceTypes.aliases, structs: sourceTypes.structs,
-                enums: [controlLabels] + enums + sourceTypes.enums)
-        )
+        let parser = ParserSession(sourceTypes: .init(
+            aliases: sourceTypes.aliases, structs: sourceTypes.structs,
+            enums: [controlLabels] + enums + sourceTypes.enums
+        ))
+        do {
+            if let expansion = closure.parent?.as(MacroExpansionExprSyntax.self),
+               let file = closure.root.as(SourceFileSyntax.self),
+               let state = file.statements.first?.item.as(StructDeclSyntax.self),
+               let header = try SpecTypeHeader.read(expansion.arguments) {
+                try parser.bindAuthoredState(header, state: state, closure: closure)
+            }
+            return parser.parseSpecClosure(named: name, closure)
+        } catch {
+            var spec = TLASpec(name: name, variables: [], actions: [], invariants: [])
+            spec.diagnostics.append(.init(message: String(describing: error), source: closure))
+            return spec
+        }
     }
 
     private func compile(
@@ -53,13 +73,19 @@ import SwiftTLAMacros
     @Test("copy blocks bind both members to declared state fields of their own receiver")
     func copyBlocksRequireDeclaredFields() throws {
         func parseCopy(_ body: String) throws -> TLASpec {
-            parseAlgorithm(try parseSpecTestClosure("""
-            {
-                let counter = Algorithm { scope in
-                    let x = scope.sharedVar(initial: 2)
-                    let named = scope.sharedVar(_name: "second", initial: 3)
-                    let enabled = scope.sharedVar(initial: true)
-                    let alias = x
+            parseAlgorithm(try sourceClosure("""
+            struct State {
+                var x: Int
+                var second: Int
+                var enabled: Bool
+            }
+            #spec(State.self, actions: TestControlLabel.self) { scope in
+                let state = State.initially(in: scope,
+                    x: .value(2),
+                    second: .value(3),
+                    enabled: .value(true))
+                let counter = Algorithm {
+                    let alias = state.x
                     Do(TestControlLabel.advance, in: State.self) { work in \(body) }
                 }
                 counter
@@ -87,7 +113,7 @@ import SwiftTLAMacros
 
     @Test("process steps reject separate fairness declarations inside Each")
     func processStepFairnessRequiresEachPolicy() throws {
-        let parsed = parseAlgorithm(try parseSpecTestClosure("""
+        let parsed = parseAlgorithm(try sourceClosure("""
         {
             let algorithm = Algorithm {
                 Each(Set<Int>([0]), fairness: .weak) { _ in
@@ -115,7 +141,7 @@ import SwiftTLAMacros
             "Procedure(ProcedureName.work, scoped: { scope in scope.localVar(initial: false) })"
         ] {
             let parsed = parseAlgorithm(
-                try parseSpecTestClosure("{ let Counter = Algorithm { \(body) } }"),
+                try sourceClosure("{ let Counter = Algorithm { \(body) } }"),
                 enums: [parserTestEnum("ParserNode", finiteValues: [.string("left"), .string("right")]), procedureNames]
             )
             let diagnostic = try #require(parsed.diagnostics.first)
@@ -129,14 +155,18 @@ import SwiftTLAMacros
         "If(count == 0, else: externalBranch) { Skip() }"
     ])
     func rejectsUndecodableElseBranch(_ statement: String) throws {
-        let parsed = parseAlgorithm(try parseSpecTestClosure("""
-        {
-            let Conditional = Algorithm(scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
+        let parsed = parseAlgorithm(try sourceClosure("""
+        struct State {
+            var count: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                count: .value(0))
+            let Conditional = Algorithm {
                 Do(TestControlLabel.increment) {
                     \(statement)
                 }
-            })
+            }
         }
         """))
         #expect(!parsed.diagnostics.isEmpty)
@@ -147,14 +177,18 @@ import SwiftTLAMacros
         "when: unknownGuard()", "unless: count == 0", "when: count == 0, when: count == 1"
     ])
     func rejectsInvalidStepGuard(_ argument: String) throws {
-        let parsed = parseAlgorithm(try parseSpecTestClosure("""
-        {
-            let InvalidGuard = Algorithm(scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
+        let parsed = parseAlgorithm(try sourceClosure("""
+        struct State {
+            var count: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                count: .value(0))
+            let InvalidGuard = Algorithm {
                 Do(TestControlLabel.increment, \(argument)) {
-                    Assign(count, to: count + 1)
+                    Assign(state.count, to: state.count + 1)
                 }
-            })
+            }
         }
         """))
         #expect(!parsed.diagnostics.isEmpty)
@@ -164,19 +198,23 @@ import SwiftTLAMacros
     @Test("Algorithm Each Do syntax lowers through the ordinary parser AST")
     func parsesBoundedAlgorithm() throws {
         let source = """
-        {
-            let Counter = Algorithm(scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
+        struct State {
+            var count: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                count: .value(0))
+            let Counter = Algorithm {
                 Each(Node.all) { node in
-                    Do(TestControlLabel.increment, when: count < 2) {
-                        Assign(count, to: count + 1)
+                    Do(TestControlLabel.increment, when: state.count < 2) {
+                        Assign(state.count, to: state.count + 1)
                     }
                 }
-            })
+            }
             Counter
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(
             closure,
             enums: [parserTestEnum("Node", finiteValues: [.string("left"), .string("right")])]
@@ -185,7 +223,7 @@ import SwiftTLAMacros
         #expect(parsed.diagnostics.isEmpty)
         let compilation = try compile(parsed, named: "Counter")
         let specification = try loweredSource(parsed, named: "Counter")
-        #expect(specification.variables.map(\.name) == ["pc", "count"])
+        #expect(specification.variables.map(\.name) == ["count", "pc"])
         #expect(specification.actions.map(\.name) == ["increment", "Terminating"])
         #expect(specification.actions.first?.bindings.map(\.name) == ["process"])
         #expect(specification.actions.first?.bindings.map(\.literalMembers) == [[.string("left"), .string("right")]])
@@ -197,7 +235,7 @@ import SwiftTLAMacros
 
     @Test("parser retains unsupported procedure declarations for compiler diagnostics")
     func retainsUnsupportedProcedureDeclarationForCompilerDiagnostic() throws {
-        let parsed = parseAlgorithm(try parseSpecTestClosure("""
+        let parsed = parseAlgorithm(try sourceClosure("""
         {
             let ProcedureCapability = Algorithm {
                 Procedure(ProcedureName.work) {
@@ -225,19 +263,23 @@ import SwiftTLAMacros
     @Test("Function mapping declarations retain their generated Swift type")
     func preservesFunctionMappingTypeForGeneratedSurface() throws {
         let source = """
-        {
-            let Counter = Algorithm(scoped: { scope in
-                let values = scope.sharedVar(_name: "values", initial: Function<Node, SetExpr<Int>>.mapping { _ in SetExpr<Int>() })
+        struct State {
+            var values: Function<Node, SetExpr<Int>>
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                values: .value(Function<Node, SetExpr<Int>>.mapping { _ in SetExpr<Int>() }))
+            let Counter = Algorithm {
                 Do(TestControlLabel.increment) {
-                    Assign(values, to: values)
+                    Assign(state.values, to: state.values)
                     Stop()
                 }
-            })
+            }
             Counter
         }
         """
         let parsed = parseAlgorithm(
-            try parseSpecTestClosure(source),
+            try sourceClosure(source),
             enums: [parserTestEnum("Node", finiteValues: [.string("only")])]
         )
 
@@ -249,43 +291,52 @@ import SwiftTLAMacros
     @Test("Algorithm parser carries prior shared bindings into mapping initializers")
     func parsesScopedSharedBindingInMappingInitializer() throws {
         let source = """
-        {
-            let MappingScope = Algorithm(scoped: { scope in
-                let enabled = scope.sharedVar(_name: "enabled", initial: true)
-                let values = scope.sharedVar(_name: "values", initial: Function<Node, Int>.mapping { _ in
-                    If(enabled == true, then: 1, else: 0)
-                })
+        struct State {
+            var enabled: Bool
+            var values: Function<Node, Int>
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                enabled: .value(true),
+                values: .value(Function<Node, Int>.mapping { _ in
+                If(State.initial(\\.enabled) == true, then: 1, else: 0)
+            }))
+            let MappingScope = Algorithm {
                 Do(TestControlLabel.done) { Stop() }
-            })
+            }
             MappingScope
         }
         """
         let parsed = parseAlgorithm(
-            try parseSpecTestClosure(source),
+            try sourceClosure(source),
             enums: [parserTestEnum("Node", finiteValues: [.string("only")])]
         )
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
-        #expect(try loweredSource(parsed, named: "MappingScope").variables.map(\.name) == ["pc", "enabled", "values"])
+        #expect(try loweredSource(parsed, named: "MappingScope").variables.map(\.name) == ["enabled", "values", "pc"])
     }
 
     @Test("Algorithm parser carries shared bindings into Each bodies")
     func parsesScopedSharedBindingInEachBody() throws {
         let source = """
-        {
-            let EachScope = Algorithm(scoped: { scope in
-                let enabled = scope.sharedVar(_name: "enabled", initial: true)
+        struct State {
+            var enabled: Bool
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                enabled: .value(true))
+            let EachScope = Algorithm {
                 Each(Node.all) { _ in
-                    Do(TestControlLabel.advance, when: enabled == true) {
+                    Do(TestControlLabel.advance, when: state.enabled == true) {
                         Stop()
                     }
                 }
-            })
+            }
             EachScope
         }
         """
         let parsed = parseAlgorithm(
-            try parseSpecTestClosure(source),
+            try sourceClosure(source),
             enums: [parserTestEnum("Node", finiteValues: [.string("only")])]
         )
 
@@ -296,18 +347,22 @@ import SwiftTLAMacros
     @Test("Algorithm parser carries shared bindings into macro declarations")
     func parsesScopedSharedBindingInMacroDeclaration() throws {
         let source = """
-        {
-            let MacroScope = Algorithm(scoped: { scope in
-                let enabled = scope.sharedVar(_name: "enabled", initial: true)
+        struct State {
+            var enabled: Bool
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                enabled: .value(true))
+            let MacroScope = Algorithm {
                 let waitUntilEnabled = Macro { (value: MacroParameter<Bool>) in
-                    Guard(enabled == value.expr)
+                    Guard(state.enabled == value.expr)
                 }
-                Do(TestControlLabel.advance) { waitUntilEnabled(enabled) }
-            })
+                Do(TestControlLabel.advance) { waitUntilEnabled(state.enabled) }
+            }
             MacroScope
         }
         """
-        let parsed = parseAlgorithm(try parseSpecTestClosure(source))
+        let parsed = parseAlgorithm(try sourceClosure(source))
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         #expect(try loweredSource(parsed, named: "MacroScope").actions.map(\.name) == ["advance", "Terminating"])
@@ -316,23 +371,27 @@ import SwiftTLAMacros
     @Test("Algorithm parser resolves enum cases through lexical and declared type scope", arguments: ["current", "selectedNode"])
     func parsesScopedEnumCases(localName: String) throws {
         let source = """
-        {
-            let EnumScope = Algorithm(scoped: { scope in
-                let phases = scope.sharedVar(_name: "phases", initial: Function<Node, Phase>.mapping { node in
-                    If(node == Node.one, then: .ready, else: .done)
-                })
+        struct State {
+            var phases: Function<Node, Phase>
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                phases: .value(Function<Node, Phase>.mapping { node in
+                If(node == Node.one, then: .ready, else: .done)
+            }))
+            let EnumScope = Algorithm {
                 Each(Worker.all, scoped: { _, scope in
                     let current: LocalVariable<Node> = scope.localVar(_name: "\(localName)", initial: .one)
-                    Do(TestControlLabel.advance, when: phases[current] == .ready) {
+                    Do(TestControlLabel.advance, when: state.phases[current] == .ready) {
                         Stop()
                     }
                 })
-            })
+            }
             EnumScope
         }
         """
         let parsed = parseAlgorithm(
-            try parseSpecTestClosure(source),
+            try sourceClosure(source),
             enums: [
                 parserTestEnum(
                     "Node",
@@ -362,20 +421,24 @@ import SwiftTLAMacros
     @Test("Algorithm parser lowers tuple append inside a lexical binding")
     func parsesTupleAppendInLet() throws {
         let source = """
-        {
-            let TupleAppend = Algorithm(scoped: { scope in
-                let values = scope.sharedVar(_name: "values", initial: TupleExpr<Int>())
+        struct State {
+            var values: TupleExpr<Int>
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                values: .value(TupleExpr<Int>()))
+            let TupleAppend = Algorithm {
                 Do(TestControlLabel.advance) {
-                    Let(values.expr.appending(1)) { extended in
+                    Let(state.values.expr.appending(1)) { extended in
                         Assert(extended.expr.count == 1)
                     }
                     Stop()
                 }
-            })
+            }
             TupleAppend
         }
         """
-        let parsed = parseAlgorithm(try parseSpecTestClosure(source))
+        let parsed = parseAlgorithm(try sourceClosure(source))
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         _ = try compile(parsed, named: "TupleAppend")
@@ -384,20 +447,25 @@ import SwiftTLAMacros
     @Test("Algorithm parser lowers tuple count from its bound value type")
     func parsesTupleCount() throws {
         let source = """
-        {
+        struct State {
+            var values: TupleExpr<Int>
+            var count: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
             Extends(.sequences)
-            let TupleCount = Algorithm(scoped: { scope in
-                let values = scope.sharedVar(_name: "values", initial: TupleExpr<Int>.literal(1, 2))
-                let count = scope.sharedVar(_name: "count", initial: 0)
+            let state = State.initially(in: scope,
+                values: .value(TupleExpr<Int>.literal(1, 2)),
+                count: .value(0))
+            let TupleCount = Algorithm {
                 Do(TestControlLabel.advance) {
-                    Assign(count, to: values.count)
+                    Assign(state.count, to: state.values.count)
                     Stop()
                 }
-            })
+            }
             TupleCount
         }
         """
-        let parsed = parseAlgorithm(try parseSpecTestClosure(source))
+        let parsed = parseAlgorithm(try sourceClosure(source))
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         let module = try compile(parsed, named: "TupleCount").render().tlaBundle.tla
@@ -407,22 +475,27 @@ import SwiftTLAMacros
     @Test("Algorithm parser lowers zero-based sequence count through its domain")
     func parsesZeroBasedSequenceCount() throws {
         let source = """
-        {
-            let ZeroBasedCount = Algorithm(scoped: { scope in
-                let input = scope.sharedVar(_name: "input", initiallyIn: ZeroBasedSequences(
-                    of: SetExpr<Int>.literal(1, 2),
-                    lengths: 1...2
-                ))
-                let count = scope.sharedVar(_name: "count", initial: 0)
+        struct State {
+            var input: ZeroBasedSequence<Int>
+            var count: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                input: .oneOf(ZeroBasedSequences(
+                of: SetExpr<Int>.literal(1, 2),
+                lengths: 1...2
+            )),
+                count: .value(0))
+            let ZeroBasedCount = Algorithm {
                 Do(TestControlLabel.advance) {
-                    Assign(count, to: input.count)
+                    Assign(state.count, to: state.input.count)
                     Stop()
                 }
-            })
+            }
             ZeroBasedCount
         }
         """
-        let parsed = parseAlgorithm(try parseSpecTestClosure(source))
+        let parsed = parseAlgorithm(try sourceClosure(source))
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         let module = try compile(parsed, named: "ZeroBasedCount").render().tlaBundle.tla
@@ -433,29 +506,32 @@ import SwiftTLAMacros
     @Test("Algorithm parser preserves tuple type through With and quantifier bindings", arguments: ["tuple", "Len", "Cardinality", "PrintT", "TLCGet"])
     func parsesBoundTupleCounts(binder: String) throws {
         let source = """
-        {
+        struct State {
+            var pending: SetExpr<TupleExpr<Int>>
+            var count: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
             \(binder == "TLCGet" ? "Extends(.tlc)" : "")
-            let BoundTupleCount = Algorithm(scoped: { scope in
-                let pending = scope.sharedVar(_name: "pending",
-                    initial: SetExpr<TupleExpr<Int>>.literal(TupleExpr<Int>.literal(1))
-                )
-                let count = scope.sharedVar(_name: "count", initial: 0)
+            let state = State.initially(in: scope,
+                pending: .value(SetExpr<TupleExpr<Int>>.literal(TupleExpr<Int>.literal(1))),
+                count: .value(0))
+            let BoundTupleCount = Algorithm {
                 Do(TestControlLabel.advance) {
-                    With(pending) { \(binder) in
-                        Assign(count, to: \(binder).expr.count)
+                    With(state.pending) { \(binder) in
+                        Assign(state.count, to: \(binder).expr.count)
                     }
                     Stop()
                 }
                 Invariant("TupleLengths") {
-                    ForAll(in: pending.expr) { \(binder) in
+                    ForAll(in: state.pending.expr) { \(binder) in
                         \(binder).expr.count == 1
                     }
                 }
-            })
+            }
             BoundTupleCount
         }
         """
-        let parsed = parseAlgorithm(try parseSpecTestClosure(source))
+        let parsed = parseAlgorithm(try sourceClosure(source))
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         let compilation = try compile(parsed, named: "BoundTupleCount")
@@ -476,24 +552,26 @@ import SwiftTLAMacros
     @Test("Algorithm parser preserves tuple-valued finite shared domains")
     func parsesTupleValuedSharedDomain() throws {
         let source = """
-        {
+        struct State {
+            var frontier: TupleExpr<Node>
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
             Extends(.sequences)
-            let TupleDomain = Algorithm(scoped: { scope in
+            let state = State.initially(in: scope,
+                frontier: .oneOf(SetExpr<TupleExpr<Node>>.literal(
+                    TupleExpr<Node>.literal(Node.one, Node.two),
+                    TupleExpr<Node>.literal(Node.two, Node.one)
+                )))
+            let TupleDomain = Algorithm {
                 let domain = SetExpr<TupleExpr<Node>>.literal(
                     TupleExpr<Node>.literal(Node.one, Node.two),
                     TupleExpr<Node>.literal(Node.two, Node.one)
                 )
-                let frontier = scope.sharedVar(_name: "frontier",
-                    initiallyIn: SetExpr<TupleExpr<Node>>.literal(
-                        TupleExpr<Node>.literal(Node.one, Node.two),
-                        TupleExpr<Node>.literal(Node.two, Node.one)
-                    )
-                )
                 Do(TestControlLabel.advance) {
-                    Assert(frontier.count == 2)
+                    Assert(state.frontier.count == 2)
                     Stop()
                 }
-            })
+            }
             TupleDomain
         }
         """
@@ -501,7 +579,7 @@ import SwiftTLAMacros
             "Node",
             cases: .init([.init("one", .int(1)), .init("two", .int(2))])
         )
-        let parsed = parseAlgorithm(try parseSpecTestClosure(source), enums: [nodes])
+        let parsed = parseAlgorithm(try sourceClosure(source), enums: [nodes])
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         let module = try compile(parsed, named: "TupleDomain").render().tlaBundle.tla
@@ -511,33 +589,36 @@ import SwiftTLAMacros
     @Test("Specification parser preserves a bound algorithm identity when PlusCal reserves its spelling")
     func bindsTypedLocalAlgorithmComponent() throws {
         let source = """
-        {
-            let algorithm: Algorithm = Algorithm(scoped: { scope in
-                let _algorithm = scope.sharedVar(_name: "_algorithm", initial: 0)
+        struct State {
+            var _algorithm: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                _algorithm: .value(0))
+            let algorithm: Algorithm = Algorithm {
                 Do(TestControlLabel.increment) {
-                    Assign(_algorithm, to: _algorithm + 1)
+                    Assign(state._algorithm, to: state._algorithm + 1)
                     Stop()
                 }
-            })
+            }
             algorithm
         }
         """
-        let parsed = parseAlgorithm(try parseSpecTestClosure(source))
+        let parsed = parseAlgorithm(try sourceClosure(source))
 
         #expect(parsed.diagnostics.isEmpty)
         #expect(parsed.sourceAlgorithms.count == 1)
         #expect(parsed.sourceAlgorithms.map(\.model.name) == ["algorithm"])
         let compilation = try compile(parsed, named: "Counter")
         #expect(compilation.description.algorithms.map(\.name) == ["algorithm"])
-        #expect(compilation.description.variables.map(\.name) == ["pc", "_algorithm"])
+        #expect(compilation.description.variables.map(\.name) == ["_algorithm", "pc"])
         #expect(compilation.description.actions.map(\.name) == ["increment", "Terminating"])
         #expect(try compilation.render().plusCalBundle().root.tla.contains("(*--algorithm _algorithm_1 {"))
     }
 
     @Test("Variable reports an unsupported initializer")
     func reportsUnsupportedVariableInitializer() throws {
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed",
-            try parseSpecTestClosure("{ let value = Var<Int>(\"value\"); Variable(value, UnsupportedValue()) }")
+        let parsed = parseAlgorithm(named: "Parsed", try sourceClosure("{ let value = Var<Int>(\"value\"); Variable(value, UnsupportedValue()) }")
         )
 
         #expect(parsed.diagnostics.map(\.message) == [
@@ -555,7 +636,7 @@ import SwiftTLAMacros
             })
         }
         """
-        let parsed = parseAlgorithm(try parseSpecTestClosure(source))
+        let parsed = parseAlgorithm(try sourceClosure(source))
 
         #expect(parsed.diagnostics.count == 1)
         #expect(parsed.diagnostics[0].message.contains("Unsupported Algorithm declaration"))
@@ -582,7 +663,7 @@ import SwiftTLAMacros
         """
 
         let parsed = parseAlgorithm(
-            try parseSpecTestClosure(source),
+            try sourceClosure(source),
             enums: [parserTestEnum("Node", finiteValues: [.string("only")])]
         )
 
@@ -603,7 +684,7 @@ import SwiftTLAMacros
             }
         }
         """
-        let parsed = parseAlgorithm(try parseSpecTestClosure(source),
+        let parsed = parseAlgorithm(try sourceClosure(source),
             enums: [parserTestEnum("Node", finiteValues: [.string("only")])])
         #expect(parsed.sourceAlgorithms.isEmpty)
         #expect(parsed.diagnostics.count == 1)
@@ -612,34 +693,42 @@ import SwiftTLAMacros
     @Test("Algorithms inherit renamed state from the enclosing specification")
     func inheritsEnclosingStateBindings() throws {
         let source = """
-        { scope in
-            let count = scope.sharedVar(_name: "storedCount", initial: 0)
+        struct State {
+            @TLAName("storedCount") var count: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                count: .value(0))
             let Counter = Algorithm {
                 Do(TestControlLabel.increment) {
-                    Assign(count, to: count + 1)
+                    Assign(state.count, to: state.count + 1)
                     Stop()
                 }
             }
             Counter
         }
         """
-        let parsed = parseAlgorithm(try parseSpecTestClosure(source))
+        let parsed = parseAlgorithm(try sourceClosure(source))
         #expect(parsed.diagnostics.isEmpty)
         #expect(parsed.sourceAlgorithms.count == 1)
         _ = try parsed.compile()
     }
 
-    @Test("Specification parser binds root scoped shared declarations")
-    func parsesRootScopedSharedDeclaration() throws {
+    @Test("Specification parser binds authored state fields")
+    func parsesRootAuthoredStateDeclaration() throws {
         let source = """
-        { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
-            Invariant("Nonnegative") { count >= 0 }
+        struct State {
+            var count: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                count: .value(0))
+            Invariant("Nonnegative") { state.count >= 0 }
         }
         """
 
-        let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let closure = try sourceClosure(source)
+        let parsed = parseAlgorithm(named: "Parsed", closure)
 
         #expect(parsed.diagnostics.isEmpty)
         #expect(parsed.variables.map(\.name) == ["count"])
@@ -655,8 +744,8 @@ import SwiftTLAMacros
             }
         }
         """
-        let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let closure = try sourceClosure(source)
+        let parsed = parseAlgorithm(named: "Parsed", closure)
 
         #expect(parsed.variables.isEmpty)
         #expect(parsed.actions.isEmpty)
@@ -710,7 +799,7 @@ import SwiftTLAMacros
                 }
             }
             """
-            let parsed = parseAlgorithm(try parseSpecTestClosure(source))
+            let parsed = parseAlgorithm(try sourceClosure(source))
 
             #expect(parsed.sourceAlgorithms.isEmpty)
             let diagnostic = try #require(parsed.diagnostics.first)
@@ -727,16 +816,20 @@ import SwiftTLAMacros
     @Test("Formal expression closures stay outside Algorithm declaration parsing")
     func formalExpressionClosuresDoNotBecomeAlgorithmDeclarations() throws {
         let source = """
-        {
-            let FormalClosureBoundary = Algorithm { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
+        struct State {
+            var count: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                count: .value(0))
+            let FormalClosureBoundary = Algorithm {
                 Do(TestControlLabel.advance) {
-                    let imported: Expr<Int> = ModuleCall("Instance", "Value", count)
-                    Assign(count, to: imported)
+                    let imported: Expr<Int> = ModuleCall("Instance", "Value", state.count)
+                    Assign(state.count, to: imported)
                 }
                 StateConstraint(ForAll(in: SetExpr<Int>.literal(0, 1)) { value in value >= 0 })
                 Invariant("Bounded") {
-                    ForAll(in: SetExpr<Int>.literal(0, 1)) { value in value >= count }
+                    ForAll(in: SetExpr<Int>.literal(0, 1)) { value in value >= state.count }
                 }
                 FormalDefinition("SafeAt", taking: Int.self, Int.self) { ballot, limit in
                     LetRec("SA", over: IntRange(0, through: limit), taking: Int.self, { recursion, current in
@@ -748,7 +841,7 @@ import SwiftTLAMacros
         }
         """
 
-        let parsed = parseAlgorithm(try parseSpecTestClosure(source))
+        let parsed = parseAlgorithm(try sourceClosure(source))
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         #expect(parsed.sourceAlgorithms.map(\.model.name) == ["FormalClosureBoundary"])
@@ -764,8 +857,8 @@ import SwiftTLAMacros
             }
         }
         """
-        let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let closure = try sourceClosure(source)
+        let parsed = parseAlgorithm(named: "Parsed", closure)
 
         #expect(parsed.actions.isEmpty)
         #expect(parsed.diagnostics.map(\.message) == [
@@ -780,8 +873,8 @@ import SwiftTLAMacros
             UnsupportedDeclaration()
         }
         """
-        let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let closure = try sourceClosure(source)
+        let parsed = parseAlgorithm(named: "Parsed", closure)
 
         #expect(parsed.diagnostics.map(\.message) == [
             "Specification body contains an unsupported declaration 'UnsupportedDeclaration'."
@@ -791,16 +884,20 @@ import SwiftTLAMacros
     @Test("Specification aliases accept typed member expressions")
     func parsesDerivedMemberAlias() throws {
         let source = """
-        { scope in
+        struct State {
+            var x: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
             let start = 1
-            let x = scope.sharedVar(_name: "x", initial: 0)
-            let count = IntRange(start, through: x).filtering { value in
+            let state = State.initially(in: scope,
+                x: .value(0))
+            let count = IntRange(start, through: state.x).filtering { value in
                 value.expr > 0
             }.cardinality
             Invariant("nonnegative") { count >= 0 }
         }
         """
-        let parsed = SpecParser.parseSpecClosure(named: "DerivedAlias", try parseSpecTestClosure(source))
+        let parsed = parseAlgorithm(named: "DerivedAlias", try sourceClosure(source))
         #expect(parsed.diagnostics.isEmpty)
         #expect(parsed.invariants.count == 1)
         #expect(try parsed.compile().render().tlaBundle.tla.contains("Cardinality"))
@@ -813,8 +910,8 @@ import SwiftTLAMacros
             let value = arbitrarySwiftFunction()
         }
         """
-        let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let closure = try sourceClosure(source)
+        let parsed = parseAlgorithm(named: "Parsed", closure)
         let declaration = try #require(closure.statements.first?.item.as(VariableDeclSyntax.self))
         let call = try #require(declaration.bindings.first?.initializer?.value.as(FunctionCallExprSyntax.self))
         let diagnostic = try #require(parsed.diagnostics.first)
@@ -836,8 +933,8 @@ import SwiftTLAMacros
             }
         }
         """
-        let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let closure = try sourceClosure(source)
+        let parsed = parseAlgorithm(named: "Parsed", closure)
 
         #expect(parsed.actions.isEmpty)
         #expect(parsed.diagnostics.map(\.message) == [
@@ -876,9 +973,10 @@ import SwiftTLAMacros
                 evaluatedIndices.append(index)
                 return matches(index)
             }
-            let built = #spec("FilteredBuilder") { scope in
+            let built = #spec("FilteredBuilder") {
                 Constant("index", 99)
-                let count = scope.sharedVar(initial: 0)
+                let count = Var<Int>("count")
+                Variable(count, 0)
                 for index in 0...3 where includes(index) {
                     SwiftTLA.Action("step\(index)") { count.becomes(1) }
                 }
@@ -935,9 +1033,10 @@ import SwiftTLAMacros
             let syntax = Parser.parse(source: """
             struct FilteredBuilder {
                 static var spec: TLASpec {
-                    #spec("FilteredBuilder") { scope in
+                    #spec("FilteredBuilder") {
                         Constant("index", 99)
-                        let count = scope.sharedVar(initial: 0)
+                        let count = Var<Int>("count")
+                        Variable(count, 0)
                         let include = false
                         let flag = true
                         let cutoff = 2
@@ -967,8 +1066,8 @@ import SwiftTLAMacros
             }
         }
         """
-        let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let closure = try sourceClosure(source)
+        let parsed = parseAlgorithm(named: "Parsed", closure)
 
         #expect(parsed.actions.isEmpty)
         #expect(parsed.diagnostics.map(\.message) == [
@@ -985,7 +1084,7 @@ import SwiftTLAMacros
             "let InvalidFairness = Algorithm { Each(Node.all, fairness: \(fairness)) { node in } }"
         ] {
             let parsed = parseAlgorithm(
-                try parseSpecTestClosure("{ \(declaration) }"),
+                try sourceClosure("{ \(declaration) }"),
                 enums: [parserTestEnum("Node", finiteValues: [.string("one")])]
             )
             #expect(parsed.diagnostics.contains { $0.message.contains("fairness must be") })
@@ -996,15 +1095,19 @@ import SwiftTLAMacros
     @Test("parser lowers the mechanical PlusCal statements through the shared IR")
     func parsesMechanicalPlusCalStatements() throws {
         let source = """
-        {
-            let Counter = Algorithm { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
+        struct State {
+            var count: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                count: .value(0))
+            let Counter = Algorithm {
                 Each(Node.all, fairness: .strong) { node in
-                    While(TestControlLabel.increment, count < 2) {
-                        Guard(count >= 0)
+                    While(TestControlLabel.increment, state.count < 2) {
+                        Guard(state.count >= 0)
                         With(Node.all) { choice in
                             Assert(choice == node)
-                            Assign(count, to: count + 1)
+                            Assign(state.count, to: state.count + 1)
                         }
                     }
                 }
@@ -1012,7 +1115,7 @@ import SwiftTLAMacros
             Counter
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(
             closure,
             enums: [parserTestEnum("Node", finiteValues: [.string("left"), .string("right")])]
@@ -1027,22 +1130,26 @@ import SwiftTLAMacros
     @Test("Algorithm parser decodes each temporal declaration")
     func parsesAlgorithmTemporalDeclarations() throws {
         let source = """
-        {
-            let Temporal = Algorithm { scope in
-                let value = scope.sharedVar(_name: "value", initial: 0)
+        struct State {
+            var value: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                value: .value(0))
+            let Temporal = Algorithm {
                 Do(TestControlLabel.advance) {
-                    Assign(value, to: value + 1)
+                    Assign(state.value, to: state.value + 1)
                 }
-                LeadsTo("progress", value == 0, value > 0)
-                Eventually("eventual", value > 0)
-                Always("safe", value >= 0)
-                AlwaysEventually("recurs", value > 0)
-                EventuallyAlways("settles", value >= 0)
+                LeadsTo("progress", state.value == 0, state.value > 0)
+                Eventually("eventual", state.value > 0)
+                Always("safe", state.value >= 0)
+                AlwaysEventually("recurs", state.value > 0)
+                EventuallyAlways("settles", state.value >= 0)
             }
             Temporal
         }
         """
-        let parsed = parseAlgorithm(try parseSpecTestClosure(source))
+        let parsed = parseAlgorithm(try sourceClosure(source))
 
         #expect(parsed.diagnostics.isEmpty)
         #expect(try loweredSource(parsed, named: "Temporal").temporalProperties.map(\.name) == [
@@ -1053,21 +1160,25 @@ import SwiftTLAMacros
     @Test("Algorithm parser preserves process-bound formal lambda meaning in both bundles")
     func preservesProcessScopedFormalLambdaMeaning() throws {
         let source = """
-        {
-            let ScopedFormalLambda = Algorithm { scope in
-                let counters = scope.sharedVar(_name: "counters", initial: Function<Worker, Int>.literal(
-                    (.left, 0),
-                    (.right, 0)
-                ))
+        struct State {
+            var counters: Function<Worker, Int>
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                counters: .value(Function<Worker, Int>.literal(
+                (.left, 0),
+                (.right, 0)
+            )))
+            let ScopedFormalLambda = Algorithm {
                 Each(Worker.all) { worker in
                     Do(TestControlLabel.advance) {
-                        Assign(counters, to: counters.updating(worker, to: Expr<Int>(
+                        Assign(state.counters, to: state.counters.updating(worker, to: Expr<Int>(
                             StateExpr.operatorApplication(
                                 .lambda(FormalLambda(
                                     parameters: ["value"],
                                     body: StateExpr.variable("value") + 1
                                 )),
-                                [.value(counters[worker].raw)]
+                                [.value(state.counters[worker].raw)]
                             )
                         )))
                     }
@@ -1076,7 +1187,7 @@ import SwiftTLAMacros
             ScopedFormalLambda
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(
             closure,
             enums: [parserTestEnum(
@@ -1101,19 +1212,23 @@ import SwiftTLAMacros
     @Test("formal operator parsing failure retains all six diagnostic fields")
     func malformedFormalLambdaRetainsSixFieldDiagnostic() throws {
         let source = """
-        {
-            let MalformedFormalLambda = Algorithm { scope in
-                let counter = scope.sharedVar(_name: "counter", initial: 0)
+        struct State {
+            var counter: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                counter: .value(0))
+            let MalformedFormalLambda = Algorithm {
                 Do(TestControlLabel.advance) {
-                    Assign(counter, to: Expr<Int>(StateExpr.operatorApplication(
+                    Assign(state.counter, to: Expr<Int>(StateExpr.operatorApplication(
                         .lambda(FormalLambda(parameters: [], body: .int(1))),
-                        [.value(counter.expr.raw)]
+                        [.value(state.counter.expr.raw)]
                     )))
                 }
             }
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(closure)
         guard let diagnostic = parsed.diagnostics.first else {
             Issue.record("Expected a malformed formal-lambda diagnostic")
@@ -1130,23 +1245,27 @@ import SwiftTLAMacros
     @Test("parser lowers ordered multi-source With bindings")
     func parsesThreeIndependentWithBindings() throws {
         let source = """
-        {
-            let ThreeWith = Algorithm { scope in
-                let selected = scope.sharedVar(_name: "selected", initial: 0)
+        struct State {
+            var selected: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                selected: .value(0))
+            let ThreeWith = Algorithm {
                 Do(TestControlLabel.choose) {
                     With(
                         SetExpr<Int>.literal(1, 2),
                         SetExpr<Int>.literal(10),
                         SetExpr<Int>.literal(100, 200)
                     ) { first, second, third in
-                        Assign(selected, to: first.expr + second.expr + third.expr)
+                        Assign(state.selected, to: first.expr + second.expr + third.expr)
                     }
                 }
             }
             ThreeWith
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(closure)
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
@@ -1159,21 +1278,25 @@ import SwiftTLAMacros
     @Test("parser preserves a bounded statement macro through compilation")
     func parsesStatementMacro() throws {
         let source = """
-        {
-            let MacroLock = Algorithm { scope in
-                let lock = scope.sharedVar(_name: "lock", initial: 1)
+        struct State {
+            var lock: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                lock: .value(1))
+            let MacroLock = Algorithm {
                 let acquire = Macro { (value: MacroParameter<Int>) in
                     Guard(value == 1)
                     Assign(value, to: 0)
                 }
                 Each(Node.all) { _ in
-                    Do(TestControlLabel.acquire) { acquire(lock) }
+                    Do(TestControlLabel.acquire) { acquire(state.lock) }
                 }
             }
             MacroLock
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(
             closure,
             enums: [parserTestEnum("Node", finiteValues: [.string("left"), .string("right")])]
@@ -1203,7 +1326,7 @@ import SwiftTLAMacros
         }
         """
         let parsed = parseAlgorithm(
-            try parseSpecTestClosure(source),
+            try sourceClosure(source),
             enums: [parserTestEnum("Node", finiteValues: [.string("left"), .string("right")])]
         )
 
@@ -1231,7 +1354,7 @@ import SwiftTLAMacros
         }
         """
         let parsed = parseAlgorithm(
-            try parseSpecTestClosure(source),
+            try sourceClosure(source),
             enums: [parserTestEnum("Node", finiteValues: [.string("left"), .string("right")])]
         )
 
@@ -1245,19 +1368,24 @@ import SwiftTLAMacros
     @Test("parser expands every statement macro parameter in caller scope")
     func parsesTwoParameterStatementMacro() throws {
         let source = """
-        {
-            let CopyValue = Algorithm { scope in
-                let destination = scope.sharedVar(_name: "destination", initial: 0)
-                let source = scope.sharedVar(_name: "source", initial: 7)
+        struct State {
+            var destination: Int
+            var source: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                destination: .value(0),
+                source: .value(7))
+            let CopyValue = Algorithm {
                 let copy = Macro { (target: MacroParameter<Int>, value: MacroParameter<Int>) in
                     Assign(target, to: value.expr)
                 }
-                Do(TestControlLabel.copy) { copy(destination, source) }
+                Do(TestControlLabel.copy) { copy(state.destination, state.source) }
             }
             CopyValue
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(closure)
 
         #expect(parsed.diagnostics.isEmpty)
@@ -1273,19 +1401,24 @@ import SwiftTLAMacros
     @Test("parser retains formal expression macro arguments")
     func parsesExpressionStatementMacroArguments() throws {
         let source = """
-        {
-            let OffsetValue = Algorithm { scope in
-                let destination = scope.sharedVar(_name: "destination", initial: 0)
-                let source = scope.sharedVar(_name: "source", initial: 7)
+        struct State {
+            var destination: Int
+            var source: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                destination: .value(0),
+                source: .value(7))
+            let OffsetValue = Algorithm {
                 let copy = Macro { (target: MacroParameter<Int>, value: MacroParameter<Int>) in
                     Assign(target, to: value.expr)
                 }
-                Do(TestControlLabel.copy) { copy(destination, source.expr + 1) }
+                Do(TestControlLabel.copy) { copy(state.destination, state.source.expr + 1) }
             }
             OffsetValue
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(closure)
 
         #expect(parsed.diagnostics.isEmpty)
@@ -1316,7 +1449,7 @@ import SwiftTLAMacros
             PairVote
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(closure)
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
@@ -1329,17 +1462,21 @@ import SwiftTLAMacros
     @Test("parser rejects an expression used for a macro assignment target")
     func diagnosesExpressionMacroAssignmentTarget() throws {
         let source = """
-        {
-            let InvalidMacroTarget = Algorithm { scope in
-                let destination = scope.sharedVar(_name: "destination", initial: 0)
+        struct State {
+            var destination: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                destination: .value(0))
+            let InvalidMacroTarget = Algorithm {
                 let write = Macro { (target: MacroParameter<Int>) in
                     Assign(target, to: 1)
                 }
-                Do(TestControlLabel.write) { write(destination.expr + 1) }
+                Do(TestControlLabel.write) { write(state.destination.expr + 1) }
             }
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(closure)
 
         #expect(parsed.actions.isEmpty)
@@ -1352,13 +1489,17 @@ import SwiftTLAMacros
     @Test("source model compiles procedure bindings to deterministic formal slots", arguments: ["offset", "adjustment"])
     func parsesTypedProcedureBindings(localName: String) throws {
         let source = """
-        {
-            let ProcedureSource = Algorithm { scope in
-                let output = scope.sharedVar(_name: "output", initial: 0)
+        struct State {
+            var output: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                output: .value(0))
+            let ProcedureSource = Algorithm {
                 Procedure(ProcedureName.work, parameters: Int.self, scoped: { value, scope in
                     let offset = scope.localVar(_name: "\(localName)", initial: 1)
                     Do(TestControlLabel.enter, when: value.expr >= 0) {
-                        Assign(output, to: value.expr + offset.expr)
+                        Assign(state.output, to: value.expr + offset.expr)
                         Return()
                     }
                 })
@@ -1368,7 +1509,7 @@ import SwiftTLAMacros
             ProcedureSource
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(closure, enums: [procedureNames])
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
@@ -1380,18 +1521,23 @@ import SwiftTLAMacros
     @Test("statement macro arity diagnostics identify the declaration and safe repair")
     func diagnosesStatementMacroArity() throws {
         let source = """
-        {
-            let BadMacroCall = Algorithm { scope in
-                let destination = scope.sharedVar(_name: "destination", initial: 0)
-                let source = scope.sharedVar(_name: "source", initial: 7)
+        struct State {
+            var destination: Int
+            var source: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                destination: .value(0),
+                source: .value(7))
+            let BadMacroCall = Algorithm {
                 let copy = Macro { (target: MacroParameter<Int>, value: MacroParameter<Int>) in
                     Assign(target, to: value.expr)
                 }
-                Do(TestControlLabel.copy) { copy(destination) }
+                Do(TestControlLabel.copy) { copy(state.destination) }
             }
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(closure)
 
         #expect(parsed.actions.isEmpty)
@@ -1401,18 +1547,22 @@ import SwiftTLAMacros
     @Test("parser expands a parameterless statement macro")
     func parsesParameterlessStatementMacro() throws {
         let source = """
-        {
-            let ParameterlessMacro = Algorithm { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
+        struct State {
+            var count: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                count: .value(0))
+            let ParameterlessMacro = Algorithm {
                 let increment = Macro {
-                    Assign(count, to: count + 1)
+                    Assign(state.count, to: state.count + 1)
                 }
                 Do(TestControlLabel.increment) { increment() }
             }
             ParameterlessMacro
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(closure)
 
         #expect(parsed.diagnostics.isEmpty)
@@ -1427,21 +1577,25 @@ import SwiftTLAMacros
     @Test("parser retains a filtered formal function initial domain")
     func parsesFilteredFunctionInitialDomain() throws {
         let source = """
-        {
-            let FunctionDomain = Algorithm { scope in
-                let successors = scope.sharedVar(_name: "successors", initiallyIn: Where(
-                    Functions(from: Node.all, to: Subsets(of: SetExpr<Node>.literal(.first, .second)))
-                ) { successor in
-                    Node.all.allSatisfy { node in
-                        successor[node].count == 1
-                    }
-                })
+        struct State {
+            var successors: Function<Node, SetExpr<Node>>
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                successors: .oneOf(Where(
+                Functions(from: Node.all, to: Subsets(of: SetExpr<Node>.literal(.first, .second)))
+            ) { successor in
+                Node.all.allSatisfy { node in
+                    successor[node].count == 1
+                }
+            }))
+            let FunctionDomain = Algorithm {
                 Do(TestControlLabel.done) { Stop() }
             }
             FunctionDomain
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(
             closure,
             enums: [parserTestEnum(
@@ -1465,26 +1619,32 @@ import SwiftTLAMacros
     @Test("Algorithm parser decodes scoped function-set invariants")
     func parsesScopedFunctionSetInvariant() throws {
         let source = """
-        {
-            let FunctionSetInvariant = Algorithm(scoped: { scope in
-                let values = scope.sharedVar(_name: "values", initial: Function<Node, Int>.mapping { _ in 0 })
-                let grouped = scope.sharedVar(_name: "grouped", initial: Function<Node, SetExpr<Node>>.mapping { _ in SetExpr<Node>() })
-                let members = scope.sharedVar(_name: "members", initial: SetExpr<Node>())
+        struct State {
+            var values: Function<Node, Int>
+            var grouped: Function<Node, SetExpr<Node>>
+            var members: SetExpr<Node>
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                values: .value(Function<Node, Int>.mapping { _ in 0 }),
+                grouped: .value(Function<Node, SetExpr<Node>>.mapping { _ in SetExpr<Node>() }),
+                members: .value(SetExpr<Node>()))
+            let FunctionSetInvariant = Algorithm {
                 Do(TestControlLabel.done) { Stop() }
                 Invariant("TypeOK") {
-                    Functions(from: Node.all, to: SetExpr<Int>.literal(0, 1)).contains(values.expr)
-                        && members.isSubset(of: SetExpr<Node>.literal(.only))
+                    Functions(from: Node.all, to: SetExpr<Int>.literal(0, 1)).contains(state.values.expr)
+                        && state.members.isSubset(of: SetExpr<Node>.literal(.only))
                         && Functions(
                             from: Node.all,
                             to: Subsets(of: SetExpr<Node>.literal(.only))
-                        ).contains(grouped.expr)
+                        ).contains(state.grouped.expr)
                 }
-            })
+            }
             FunctionSetInvariant
         }
         """
         let parsed = parseAlgorithm(
-            try parseSpecTestClosure(source),
+            try sourceClosure(source),
             enums: [parserTestEnum(
                 "Node",
                 cases: ["only": .string("only")],
@@ -1499,17 +1659,21 @@ import SwiftTLAMacros
     @Test("parser retains a typed record-valued function comprehension")
     func parsesRecordFunctionComprehension() throws {
         let source = """
-        {
-            let RecordFunction = Algorithm { scope in
-                let cars = scope.sharedVar(_name: "cars", initial: Function<Car, CarState>.mapping { _ in
-                    CarState(floor: 4, door: Door.closed)
-                })
-                Do(TestControlLabel.hold) { Assign(cars, to: cars.expr) }
+        struct State {
+            var cars: Function<Car, CarState>
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                cars: .value(Function<Car, CarState>.mapping { _ in
+                CarState(floor: 4, door: Door.closed)
+            }))
+            let RecordFunction = Algorithm {
+                Do(TestControlLabel.hold) { Assign(state.cars, to: state.cars.expr) }
             }
             RecordFunction
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(
             closure,
             enums: [
@@ -1538,15 +1702,19 @@ import SwiftTLAMacros
     @Test("parser retains an empty typed set in a function comprehension")
     func parsesEmptySetFunctionComprehension() throws {
         let source = """
-        {
-            let Votes = Algorithm { scope in
-                let votes = scope.sharedVar(_name: "votes", initial: Function<Acceptor, SetExpr<Int>>.mapping { _ in SetExpr() })
-                Do(TestControlLabel.hold) { Assign(votes, to: votes.expr) }
+        struct State {
+            var votes: Function<Acceptor, SetExpr<Int>>
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                votes: .value(Function<Acceptor, SetExpr<Int>>.mapping { _ in SetExpr() }))
+            let Votes = Algorithm {
+                Do(TestControlLabel.hold) { Assign(state.votes, to: state.votes.expr) }
             }
             Votes
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(
             closure,
             enums: [parserTestEnum("Acceptor", finiteValues: [.string("a1"), .string("a2")])]
@@ -1581,7 +1749,7 @@ import SwiftTLAMacros
             FiniteFunction
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(
             closure,
             enums: [parserTestEnum(
@@ -1598,19 +1766,23 @@ import SwiftTLAMacros
     @Test("source model retains a formal selection until evaluation")
     func parsesStaticFormalSelection() throws {
         let source = """
-        {
-            let StaticChoice = Algorithm { scope in
-                let selected = Select(
-                    from: SetExpr<Int>.literal(1, 2, 3),
-                    matching: { value in value.expr % 2 == 0 }
-                )
-                let current: SharedVariable<Int> = scope.sharedVar(_name: "current", initial: selected)
+        struct State {
+            var current: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let selected = Select(
+                from: SetExpr<Int>.literal(1, 2, 3),
+                matching: { value in value.expr % 2 == 0 }
+            )
+            let state = State.initially(in: scope,
+                current: .value(selected))
+            let StaticChoice = Algorithm {
                 Do(TestControlLabel.done) { Stop() }
             }
             StaticChoice
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(closure)
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
@@ -1630,11 +1802,15 @@ import SwiftTLAMacros
     @Test("parser expands a statement macro with the current process identifier")
     func parsesStatementMacroWithProcessIdentifier() throws {
         let source = """
-        {
-            let MacroProcess = Algorithm { scope in
-                let marked = scope.sharedVar(_name: "marked", initial: Function<Node, Bool>.literal((Node.left, false), (Node.right, false)))
+        struct State {
+            var marked: Function<Node, Bool>
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                marked: .value(Function<Node, Bool>.literal((Node.left, false), (Node.right, false))))
+            let MacroProcess = Algorithm {
                 let mark = Macro { (node: MacroParameter<Node>) in
-                    Assign(marked, to: marked.updating(node, to: true))
+                    Assign(state.marked, to: state.marked.updating(node, to: true))
                 }
                 Each(Node.all) { node in
                     Do(TestControlLabel.mark) { mark(node) }
@@ -1643,7 +1819,7 @@ import SwiftTLAMacros
             MacroProcess
         }
         """
-        let closure = try parseSpecTestClosure(source)
+        let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(
             closure,
             enums: [parserTestEnum(
@@ -1685,8 +1861,8 @@ import SwiftTLAMacros
         }
         """#).statements.first?.item.as(StructDeclSyntax.self))
         let enums = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
-        let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: enums))
+        let closure = try sourceClosure(source)
+        let parsed = parseAlgorithm(named: "Parsed", closure, sourceTypes: .init(enums: enums))
 
         #expect(enums.first?.value(named: "finish") == .string("Finish"))
         #expect(parsed.diagnostics.isEmpty)
@@ -1728,7 +1904,7 @@ import SwiftTLAMacros
                 case "While": statement = "While(\(label), true) { Stop() }"
                 default: statement = "Do(TestControlLabel.advance) { Goto(\(label)) }"
                 }
-                let parsed = parseAlgorithm(try parseSpecTestClosure("""
+                let parsed = parseAlgorithm(try sourceClosure("""
                 {
                     let InvalidLabel = Algorithm {
                         \(statement)
@@ -1766,7 +1942,7 @@ import SwiftTLAMacros
                     """
                 }
                 let parsed = parseAlgorithm(
-                    try parseSpecTestClosure("""
+                    try sourceClosure("""
                     {
                         let InvalidProcedureName = Algorithm {
                             \(body)
@@ -1789,21 +1965,24 @@ import SwiftTLAMacros
     @Test("parsed algorithms compile their declared process owner")
     func parsedAlgorithmCompilesDeclaredProcessOwner() throws {
         let source = """
-        {
-            let Counter = Algorithm(scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
+        struct State {
+            var count: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                count: .value(0))
+            let Counter = Algorithm {
                 Each(ParserNode.all) { _ in
-                    Do(TestControlLabel.increment, when: count < 2) {
-                        Assign(count, to: count + 1)
+                    Do(TestControlLabel.increment, when: state.count < 2) {
+                        Assign(state.count, to: state.count + 1)
                     }
                 }
-            })
+            }
             Counter
         }
         """
         for root in ["count", "pc"] {
-            let closure = try parseSpecTestClosure(source.replacingOccurrences(of: "_name: \"count\"",
-                    with: "_name: \"\(root)\""))
+            let closure = try sourceClosure(source.replacingOccurrences(of: "count", with: root))
             let parsed = parseAlgorithm(
                 closure,
                 enums: [parserTestEnum(
@@ -1814,7 +1993,7 @@ import SwiftTLAMacros
             )
             let parserSpecification = try loweredSource(parsed, named: "Counter")
             let parserCompilation = try parserSpecification.compile()
-            #expect(parserCompilation.description.variables.map(\.name) == [root == "pc" ? "pc_1" : "pc", root])
+            #expect(parserCompilation.description.variables.map(\.name) == [root, root == "pc" ? "pc_1" : "pc"])
             #expect(parserCompilation.description.actions.map(\.name) == ["increment", "Terminating"])
             #expect(parserCompilation.description.controlLocations.first?.owner == .process(
                 algorithm: "Counter",
@@ -1824,25 +2003,26 @@ import SwiftTLAMacros
         }
     }
 
-    @Test("parsed shared initializers retain raw values and explicit formal expressions")
-    func parsedSharedInitializersRetainValueContext() throws {
-        let raw = TLASpec("SharedInitializer") { scope in
-            let _: SharedVariable<Int> = scope.sharedVar(_name: "count", initial: 1 + 2)
-        }
-        let formal = TLASpec("SharedInitializer") { scope in
-            let _: SharedVariable<Int> = scope.sharedVar(_name: "count", initial: Expr<Int>(1) + 2)
-        }
+    @Test("parsed initializers retain checked arithmetic in implicit and explicit expressions")
+    func parsedInitializersRetainCheckedArithmetic() throws {
+        let count = Var<Int>("count")
+        let raw = TLASpec("SharedInitializer") { Variable(count, 1 + 2) }
+        let formal = TLASpec("SharedInitializer") { Variable(count, Expr<Int>(1) + 2) }
         let cases: [(String, VariableInitialization, TLASpec)] = [
             ("1 + 2", .value(.int(3)), raw),
             ("Expr<Int>(1) + 2", .expression(.add(.value(.int(1)), .value(.int(2)))), formal),
         ]
         for (source, expected, built) in cases {
-            let closure = try parseSpecTestClosure("""
-            { scope in
-                let count: SharedVariable<Int> = scope.sharedVar(_name: "count", initial: \(source))
+            let closure = try sourceClosure("""
+            struct State {
+                var count: Int
+            }
+            #spec(State.self, actions: TestControlLabel.self) { scope in
+                let state = State.initially(in: scope,
+                    count: .value(\(source)))
             }
             """)
-            let parsed = SpecParser.parseSpecClosure(named: "SharedInitializer", closure)
+            let parsed = parseAlgorithm(named: "SharedInitializer", closure)
             try #require(parsed.diagnostics.isEmpty)
             let parsedVariable = try #require(try loweredSource(parsed, named: "SharedInitializer").variables.first)
             #expect(parsedVariable.initialization == expected)
@@ -1866,20 +2046,19 @@ import SwiftTLAMacros
         ]
         for (initial, expression, expected, operands) in dependentCases {
             for inAlgorithm in [false, true] {
-                let declarations = """
-                let count = scope.sharedVar(initial: \(initial))
-                let copied = scope.sharedVar(initial: \(expression))
-                """
-                let body = inAlgorithm ? """
-                {
-                    let algorithm = Algorithm(scoped: { scope in
-                        \(declarations)
-                    })
-                    algorithm
+                let copiedExpression = expression.replacingOccurrences(of: "count", with: "State.initial(\\.count)")
+                let body = """
+                struct State {
+                    var count: Int
+                    var copied: Int
                 }
-                """ : "{ scope in \(declarations) }"
-                let parsed = try SpecParser.parseSpecClosure(named: "SharedInitializer",
-                    parseSpecTestClosure(body)).compile()
+                #spec(State.self, actions: TestControlLabel.self) { scope in
+                    let state = State.initially(in: scope,
+                        count: .value(\(initial)), copied: .value(\(copiedExpression)))
+                    \(inAlgorithm ? "Algorithm(\"Empty\") {}" : "")
+                }
+                """
+                let parsed = try parseAlgorithm(named: "SharedInitializer", sourceClosure(body)).compile()
                 let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsed))
                 let outcomes = try CompiledRuntime(program: program).initialOutcomes()
                 let count = try #require(TLAStateProjection.Token(validating: "count"))
@@ -1908,9 +2087,7 @@ import SwiftTLAMacros
     @Test("parsed and built literal initializers and state reads preserve their values and compilation identity")
     func parsedAndBuiltLiteralInitializersShareIdentity() throws {
         func built<Value: TLAValueType>(_ value: Value) -> TLASpec {
-            TLASpec("LiteralInitializer") { scope in
-                let _ = scope.sharedVar(_name: "count", initial: value)
-            }
+            TLASpec("LiteralInitializer") { Variable(Var<Value>("count"), value.expr) }
         }
         let integerCases: [(String, Int)] = [
             ("0", 0), ("-0", 0), ("00012", 12),
@@ -1930,23 +2107,28 @@ import SwiftTLAMacros
         for (source, specification, expected) in cases {
             let built = try specification.compile()
             for inAlgorithm in [false, true] {
-                let declaration = """
-                let count = scope.sharedVar(initial: \(source))
-                let copied = scope.sharedVar(initial: count)
-                """
-                let body = inAlgorithm ? """
-                {
-                    let algorithm = Algorithm(scoped: { scope in
-                        \(declaration)
-                    })
-                    algorithm
+                let type = try #require(built.layout.variables.first?.generatedSwiftType)
+                let body = """
+                struct State {
+                    var count: \(type)
+                    var copied: \(type)
                 }
-                """ : "{ scope in \(declaration) }"
-                let closure = try parseSpecTestClosure(body)
-                let parsed = try SpecParser.parseSpecClosure(named: "LiteralInitializer", closure).compile()
+                #spec(State.self, actions: TestControlLabel.self) { scope in
+                    let state = State.initially(in: scope,
+                        count: .value(\(source)), copied: .value(State.initial(\\.count)))
+                    \(inAlgorithm ? "Algorithm(\"Empty\") {}" : "")
+                }
+                """
+                let closure = try sourceClosure(body)
+                let parsed = try parseAlgorithm(named: "LiteralInitializer", closure).compile()
                 if !inAlgorithm {
-                    let literal = try SpecParser.parseSpecClosure(named: "LiteralInitializer",
-                        parseSpecTestClosure("{ scope in let count = scope.sharedVar(initial: \(source)) }")).compile()
+                    let literalBody = """
+                    struct State { var count: \(type) }
+                    #spec(State.self, actions: TestControlLabel.self) { scope in
+                        let state = State.initially(in: scope, count: .value(\(source)))
+                    }
+                    """
+                    let literal = try parseAlgorithm(named: "LiteralInitializer", sourceClosure(literalBody)).compile()
                     #expect(literal.identity == built.identity, "literal initializer \(source)")
                 }
                 #expect(parsed.layout.variables.count == 2)
@@ -1968,15 +2150,20 @@ import SwiftTLAMacros
 
     @Test("parsed initial domains retain state dependencies")
     func parsedInitialDomainsRetainStateDependencies() throws {
-        let closure = try parseSpecTestClosure("""
-        { scope in
-            let limit = scope.sharedVar(_name: "limit", initiallyIn: 1...2)
-            let choice = scope.sharedVar(_name: "choice", initiallyIn: Where(SetExpr<Int>.literal(1, 2, 3)) { value in
-                value <= limit
-            })
+        let closure = try sourceClosure("""
+        struct State {
+            var limit: Int
+            var choice: Int
+        }
+        #spec(State.self, actions: TestControlLabel.self) { scope in
+            let state = State.initially(in: scope,
+                limit: .oneOf(IntRange(1, through: 2)),
+                choice: .oneOf(Where(SetExpr<Int>.literal(1, 2, 3)) { value in
+            value <= State.initial(\\.limit)
+        }))
         }
         """)
-        let parsed = SpecParser.parseSpecClosure(named: "DependentInitialDomain", closure)
+        let parsed = parseAlgorithm(named: "DependentInitialDomain", closure)
         let compilation = try parsed.compile()
         let limit = try #require(TLAStateProjection.Token(validating: "limit"))
         let choice = try #require(TLAStateProjection.Token(validating: "choice"))
@@ -1995,12 +2182,12 @@ import SwiftTLAMacros
 
     @Test("unsupported variable initializers fail during parsing")
     func rejectsUnsupportedVariableInitializer() throws {
-        let closure = try parseSpecTestClosure("""
+        let closure = try sourceClosure("""
         {
             let count = Var("count", UnsupportedInitialValue())
         }
         """)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = parseAlgorithm(named: "Parsed", closure)
 
         #expect(parsed.variables.isEmpty)
         #expect(parsed.diagnostics.map(\.message) == ["Var requires a supported initial formal value."])

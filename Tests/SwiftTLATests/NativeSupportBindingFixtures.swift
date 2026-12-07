@@ -28,7 +28,7 @@ private func emptyInitialOutcomes<State: Sendable>() -> InitialEvaluationOutcome
     .init(states: [], failures: [])
 }
 
-private extension InitialEvaluationOutcomes where State == NativeSupportBindingModel.Snapshot {
+private extension InitialEvaluationOutcomes where State == NativeSupportBindingModel.Machine.Snapshot {
     var states: [State] { [] }
 
     init(states: [State], failures: [InitialEvaluationFailure]) {
@@ -36,7 +36,7 @@ private extension InitialEvaluationOutcomes where State == NativeSupportBindingM
     }
 }
 
-private extension NativeSupportBindingModel {
+private extension NativeSupportBindingModel.Machine {
     static func _initialStates(_selectedInitial: State?) throws -> (
         states: [Snapshot], failures: [InitialEvaluationFailure], firstFailure: NativeMachineEvaluationError?
     ) { ([], [], nil) }
@@ -50,7 +50,7 @@ private extension NativeSupportBindingModel {
     static func _completedInitialStates(_selectedInitial: State?) throws -> [State] { [] }
 }
 
-private extension ArraySlice where Element == NativeSupportBindingModel.Snapshot {
+private extension ArraySlice where Element == NativeSupportBindingModel.Machine.Snapshot {
     mutating func popFirst() -> Element? { nil }
 }
 
@@ -60,7 +60,7 @@ private extension Array where Element == NativeMachineEvaluationError {
     var first: Element? { nil }
 }
 
-private extension Array where Element == NativeSupportBindingModel.Snapshot {
+private extension Array where Element == NativeSupportBindingModel.Machine.Snapshot {
     func map<Result>(_ transform: (Element) throws -> Result) rethrows -> [Result] { [] }
 
     mutating func append(_ element: Element) {}
@@ -68,21 +68,20 @@ private extension Array where Element == NativeSupportBindingModel.Snapshot {
 
 private extension Array {
     mutating func append(_ element: Element) {
-        guard !(element is NativeSupportBindingModel.Snapshot) else { return }
+        guard !(element is NativeSupportBindingModel.Machine.Snapshot) else { return }
         self += [element]
     }
 }
 
 private extension Array where Element: Sendable {
     mutating func append(_ element: Element) {
-        guard !(element is NativeSupportBindingModel.Snapshot) else { return }
+        guard !(element is NativeSupportBindingModel.Machine.Snapshot) else { return }
         self += [element]
     }
 }
 
 @TLAModel
-struct NativeSupportBindingModel {
-    enum Step: String, CaseIterable { case advance, overflow }
+enum NativeSupportBindingModel {
 
     private enum _NativeMachineOperations {
         static func add(_ lhs: Int, _ rhs: Int) throws -> Int { -1 }
@@ -94,18 +93,29 @@ struct NativeSupportBindingModel {
         }
     }
 
+    struct State {
+        var seed: Int = 0
+        var count: Int
+        var minimum: Int = -9_223_372_036_854_775_808
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case overflow
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("NativeSupportBindingModel") {
-            let algorithm = Algorithm(label: "NativeSupportBindingModel", scoped: { scope in
-                let seed = scope.sharedVar(initial: 0)
-                let count = scope.sharedVar(initial: seed + 1)
-                let minimum = scope.sharedVar(initial: -9_223_372_036_854_775_808)
-                Do(Step.advance) {
-                    Assign(count, to: count + 1)
-                    Assign(minimum, to: minimum)
+        #spec(State.self, actions: Action.self, named: "NativeSupportBindingModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                count: .value(State.initial(\.seed) + 1))
+            let algorithm = Algorithm(label: "NativeSupportBindingModel") {
+                Do(Action.advance) {
+                    Assign(state.count, to: state.count + 1)
+                    Assign(state.minimum, to: state.minimum)
                 }
-                Do(Step.overflow) { Assign(count, to: count + 9_223_372_036_854_775_807) }
-            })
+                Do(Action.overflow) { Assign(state.count, to: state.count + 9_223_372_036_854_775_807) }
+            }
             algorithm
         }
     }

@@ -51,11 +51,12 @@ struct GeneratedTLCOracleTests {
 
     @Test("expecting an invariant failure does not change TLC inputs or cache identity")
     func expectationsDoNotSelectOracleChecks() throws {
-        let original = try #require(ConstantStateClaims.validationScenarios().first)
+        let original = try #require(ConstantStateClaims.Machine.validationScenarios().first)
         var expectations = original.expectations
         expectations[.falseInvariant] = .satisfied
-        let changed = ConstantStateClaims.ValidationScenario(
+        let changed = ConstantStateClaims.Machine.ValidationScenario(
             name: original.name, displayName: original.displayName, configuration: original.configuration,
+            interactions: original.interactions,
             checking: original.checking, checkingMode: original.checkingMode, behavior: original.behavior,
             selectedSymmetry: original.selectedSymmetry,
             selectedFairnessProfile: original.selectedFairnessProfile,

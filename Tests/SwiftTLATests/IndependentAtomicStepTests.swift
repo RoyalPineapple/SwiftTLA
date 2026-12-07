@@ -13,9 +13,11 @@ struct IndependentAtomicStepTests {
     @Test("independent integer overflow retains an earlier write even when a later assignment replaces it")
     func retainsPrecedingWritesOnOverflow() throws {
         let spec = SpecParser.parseSpecClosure(named: "IndependentOverflow", try parseSpecTestClosure("""
-        { scope in
-            let unread = scope.sharedVar(initial: 0)
-            let total = scope.sharedVar(initial: 9223372036854775807)
+        {
+            let unread = Var<Int>("unread")
+            Variable(unread, 0)
+            let total = Var<Int>("total")
+            Variable(total, 9223372036854775807)
             Do(Step.next) {
                 Assign(unread, to: 7)
                 Assign(total, to: total + 1)
@@ -42,8 +44,9 @@ struct IndependentAtomicStepTests {
     @Test("per-instance fairness on a typed independent step retains each action binding")
     func perInstanceFairness() throws {
         let spec = SpecParser.parseSpecClosure(named: "FairIndependentStep", try parseSpecTestClosure("""
-        { scope in
-            let value = scope.sharedVar(initial: 0)
+        {
+            let value = Var<Int>("value")
+            Variable(value, 0)
             let next = Do(Step.next, over: Set<Int>([1, 2])) { member in
                 Assign(value, to: member)
             }
@@ -64,8 +67,9 @@ struct IndependentAtomicStepTests {
     @Test("anyOf fairness is one obligation over independent actions with different bindings")
     func actionDisjunctionFairness() throws {
         let spec = SpecParser.parseSpecClosure(named: "FairActionDisjunction", try parseSpecTestClosure("""
-        { scope in
-            let value = scope.sharedVar(initial: 0)
+        {
+            let value = Var<Int>("value")
+            Variable(value, 0)
             let next = Do(Step.next) { Assign(value, to: 1) }
             let other = Do(Step.other, over: Set<Int>([1, 2])) { member in
                 Assign(value, to: member)
@@ -89,8 +93,9 @@ struct IndependentAtomicStepTests {
     @Test("eachOf fairness gives every member one obligation over the step disjunction")
     func perMemberActionDisjunctionFairness() throws {
         let spec = SpecParser.parseSpecClosure(named: "FairPerMemberDisjunction", try parseSpecTestClosure("""
-        { scope in
-            let value = scope.sharedVar(initial: 0)
+        {
+            let value = Var<Int>("value")
+            Variable(value, 0)
             let next = Do(Step.next, over: Set<Int>([1, 2])) { member in
                 Assign(value, to: member)
             }
@@ -123,8 +128,9 @@ struct IndependentAtomicStepTests {
     @Test("strong anyOf fairness exports one strong disjunction obligation")
     func strongActionDisjunctionFairness() throws {
         let spec = SpecParser.parseSpecClosure(named: "StrongActionDisjunction", try parseSpecTestClosure("""
-        { scope in
-            let value = scope.sharedVar(initial: 0)
+        {
+            let value = Var<Int>("value")
+            Variable(value, 0)
             let next = Do(Step.next) { Assign(value, to: 1) }
             let other = Do(Step.other) { Assign(value, to: 2) }
             next
@@ -145,8 +151,9 @@ struct IndependentAtomicStepTests {
         arguments: ["anyOf", "eachOf"], ["[]", "[next, next]", "[next, missing]"])
     func rejectsInvalidActionDisjunction(_ group: String, _ members: String) throws {
         let spec = SpecParser.parseSpecClosure(named: "InvalidFairActionDisjunction", try parseSpecTestClosure("""
-        { scope in
-            let value = scope.sharedVar(initial: 0)
+        {
+            let value = Var<Int>("value")
+            Variable(value, 0)
             let next = Do(Step.next, over: Set<Int>([1, 2])) { member in
                 Assign(value, to: member)
             }
@@ -179,8 +186,9 @@ struct IndependentAtomicStepTests {
     @Test("specification statement macros expand in ordinary and parameterized independent steps")
     func expandsSpecificationMacros() throws {
         let spec = SpecParser.parseSpecClosure(named: "SharedMacro", try parseSpecTestClosure("""
-        { scope in
-            let value = scope.sharedVar(initial: 0)
+        {
+            let value = Var<Int>("value")
+            Variable(value, 0)
             let advance = Macro { Assign(value, to: value + 1) }
             Do(Step.next) { advance(); advance() }
             Do(Step.other, over: Set<Int>([1, 2])) { amount in
@@ -205,9 +213,11 @@ struct IndependentAtomicStepTests {
     func macroPreservesArrayAccess() throws {
         func rendered(_ step: String) throws -> String {
             let spec = SpecParser.parseSpecClosure(named: "ReadItem", try parseSpecTestClosure("""
-            { scope in
-                let items = scope.sharedVar(initial: [7])
-                let value = scope.sharedVar(initial: 0)
+            {
+                let items = Var<[Int]>("items")
+                Variable(items, [7])
+                let value = Var<Int>("value")
+                Variable(value, 0)
                 \(step)
             }
             """), sourceTypes: sourceTypes)
@@ -229,8 +239,9 @@ struct IndependentAtomicStepTests {
     ])
     func rejectsInvalidSpecificationMacros(_ declarations: String) throws {
         let spec = SpecParser.parseSpecClosure(named: "InvalidMacro", try parseSpecTestClosure("""
-        { scope in
-            let value = scope.sharedVar(initial: 0)
+        {
+            let value = Var<Int>("value")
+            Variable(value, 0)
             \(declarations)
         }
         """), sourceTypes: sourceTypes)
@@ -242,8 +253,9 @@ struct IndependentAtomicStepTests {
     func inheritsAndShadowsSpecificationMacros(shadow: Bool) throws {
         let local = shadow ? "let advance = Macro { Assign(value, to: value + 2) }" : ""
         let spec = SpecParser.parseSpecClosure(named: "MacroScope", try parseSpecTestClosure("""
-        { scope in
-            let value = scope.sharedVar(initial: 0)
+        {
+            let value = Var<Int>("value")
+            Variable(value, 0)
             let advance = Macro { Assign(value, to: value + 1) }
             let advanceOriginal = Macro { advance() }
             let nested = Algorithm(label: "Nested") {
@@ -266,8 +278,9 @@ struct IndependentAtomicStepTests {
     ])
     func rejectsInvalidBoundSteps(_ declarations: String) throws {
         let spec = SpecParser.parseSpecClosure(named: "InvalidBoundSteps", try parseSpecTestClosure("""
-        { scope in
-            let value = scope.sharedVar(initial: 0)
+        {
+            let value = Var<Int>("value")
+            Variable(value, 0)
             \(declarations)
         }
         """), sourceTypes: sourceTypes)
@@ -282,7 +295,7 @@ struct IndependentAtomicStepTests {
         let compilation = try source.compile()
         #expect(compilation.layout.variables.map(\.declaration.name) == ["value", "copied"])
         #expect(compilation.layout.actions.map(\.declaration.name) == ["advance", "reset", "choose", "blocked", "rollback"])
-        var machine = try IndependentAtomicSteps.makeMachine()
+        var machine = try IndependentAtomicSteps.Machine.makeMachine()
         #expect(try !machine.isEnabled(.reset))
         #expect(try !machine.isEnabled(.blocked))
         #expect(try !machine.isEnabled(.rollback))
@@ -297,7 +310,7 @@ struct IndependentAtomicStepTests {
 
     @Test("native exploration retains all choices, guards, and compiler-owned assertions")
     func completeScenario() throws {
-        let scenario = try #require(try IndependentAtomicSteps.validationScenarios().first)
+        let scenario = try #require(try IndependentAtomicSteps.Machine.validationScenarios().first)
         let run = try NativeScenarioRun(scenario, maximumStates: 20)
         try run.validateExpectations()
         let graph = try scenario.explore(maximumStates: 20)
@@ -322,8 +335,9 @@ struct IndependentAtomicStepTests {
     ])
     func rejectsControlTransfer(_ body: String) throws {
         let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
-        { scope in
-            let value = scope.sharedVar(initial: 0)
+        {
+            let value = Var<Int>("value")
+            Variable(value, 0)
             Do(Step.next) { \(body) }
         }
         """), sourceTypes: sourceTypes)
@@ -339,8 +353,9 @@ struct IndependentAtomicStepTests {
     ])
     func rejectsInvalidSteps(_ steps: String) throws {
         let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
-        { scope in
-            let value = scope.sharedVar(initial: 0)
+        {
+            let value = Var<Int>("value")
+            Variable(value, 0)
             \(steps)
         }
         """), sourceTypes: sourceTypes)

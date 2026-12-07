@@ -25,14 +25,14 @@ struct CheckingContextTests {
 
     @Test("generated checking and application calls share transitions and snapshots")
     func sharesGeneratedTransitions() throws {
-        let machine = try ConvergingFrontiers.makeMachine(.init(node: 1))
+        let machine = try ConvergingFrontiers.Machine.makeMachine(.init(node: 1))
         var context = CheckingContext(registers: try machine.initialCheckingRegisters())
         try context.advanceLevel()
         let application = try machine.successors()
         let checking = try machine.successors(checking: &context)
         var streamContext = CheckingContext(registers: try machine.initialCheckingRegisters())
         try streamContext.advanceLevel()
-        var streamed: [(action: ConvergingFrontiers.Action, snapshot: ConvergingFrontiers.Snapshot)] = []
+        var streamed: [(action: ConvergingFrontiers.Action, snapshot: ConvergingFrontiers.Machine.Snapshot)] = []
         let found = try machine.visitSuccessors(checking: &streamContext) { action, successor in
             streamed.append((action, successor.snapshot))
             return true
@@ -44,7 +44,7 @@ struct CheckingContextTests {
         #expect(streamed.map(\.snapshot) == checking.map { $0.machine.snapshot })
         var stoppedContext = CheckingContext(registers: try machine.initialCheckingRegisters())
         try stoppedContext.advanceLevel()
-        var stoppedAfter: [ConvergingFrontiers.Snapshot] = []
+        var stoppedAfter: [ConvergingFrontiers.Machine.Snapshot] = []
         let stoppedWithSuccessor = try machine.visitSuccessors(checking: &stoppedContext) { _, successor in
             stoppedAfter.append(successor.snapshot)
             return false
@@ -52,12 +52,12 @@ struct CheckingContextTests {
         #expect(stoppedWithSuccessor)
         #expect(checking.count > 1)
         #expect(stoppedAfter == [checking[0].machine.snapshot])
-        #expect(machine.snapshot == (try ConvergingFrontiers.makeMachine(.init(node: 1))).snapshot)
+        #expect(machine.snapshot == (try ConvergingFrontiers.Machine.makeMachine(.init(node: 1))).snapshot)
     }
 
     @Test("BFS shares registers across states, uses shortest discovery levels, and resets between runs")
     func threadsRunContext() throws {
-        let initial = CheckingContextProbe(machine: try ConvergingFrontiers.makeMachine(.init(node: 1)))
+        let initial = CheckingContextProbe(machine: try ConvergingFrontiers.Machine.makeMachine(.init(node: 1)))
         for _ in 0..<2 {
             let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 130)
             #expect(graph.transitions.count == 130)

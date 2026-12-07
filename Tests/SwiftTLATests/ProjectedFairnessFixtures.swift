@@ -2,39 +2,54 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct ProjectedProgress {
+enum ProjectedProgress {
     struct Position: Hashable, Sendable {
         let progress: Int
         let noise: Int
     }
-    enum Step: String, CaseIterable { case toggle, advance }
+
+    struct State {
+        var position: Position
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case toggle
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("ProjectedProgress") { scope in
-            let position = scope.sharedVar(initial: Position(progress: 0, noise: 0))
-            Do(Step.toggle) { Assign(position.noise, to: 1 - position.noise) }
-            Do(Step.advance, when: position.progress == 0) { Assign(position.progress, to: 1) }
-            WeakFairnessNext(on: position.progress)
-            StrongFairnessNext(on: position.progress)
-            WeakFairnessNext(preserving: position.noise)
-            Temporal("Complete", .eventually(position.progress == 1))
+        #spec(State.self, actions: Action.self, named: "ProjectedProgress") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                position: .value(Position(progress: 0, noise: 0)))
+
+            Do(Action.toggle) { Assign(state.position.noise, to: 1 - state.position.noise) }
+            Do(Action.advance, when: state.position.progress == 0) { Assign(state.position.progress, to: 1) }
+            WeakFairnessNext(on: state.position.progress)
+            StrongFairnessNext(on: state.position.progress)
+            WeakFairnessNext(preserving: state.position.noise)
+            Temporal("Complete", .eventually(state.position.progress == 1))
         }
     }
 }
 
 @TLAModel
-struct ProjectedStuttering {
-    enum Step: String, CaseIterable { case toggle }
+enum ProjectedStuttering {
+    struct State {
+        var progress: Int = 0
+        var noise: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case toggle
+    }
 
     static var spec: TLASpec {
-        #spec("ProjectedStuttering") { scope in
-            let progress = scope.sharedVar(initial: 0)
-            let noise = scope.sharedVar(initial: 0)
-            let toggle = Do(Step.toggle) { Assign(noise, to: 1 - noise) }
+        #spec(State.self, actions: Action.self, named: "ProjectedStuttering") { state in
+            let toggle = Do(Action.toggle) { Assign(state.noise, to: 1 - state.noise) }
             toggle
-            WeakFairness(toggle, on: progress)
-            StrongFairness(toggle, on: progress)
-            Temporal("Changed", .eventually(noise == 1))
+            WeakFairness(toggle, on: state.progress)
+            StrongFairness(toggle, on: state.progress)
+            Temporal("Changed", .eventually(state.noise == 1))
         }
     }
 }

@@ -4,7 +4,7 @@ import SwiftTLA
 struct GeneratedDependentInitialAlgorithmTests {
     @Test("generated initialization preserves a dependent typed function")
     func generatedInitialStatesPreserveDependency() throws {
-        let machines = try GeneratedDependentInitialAlgorithm.initialMachines()
+        let machines = try GeneratedDependentInitialAlgorithm.Machine.initialMachines()
         let mirrors = try #require(TLAStateProjection.Token(validating: "mirrors"))
         #expect(machines.count == 2)
         #expect(Set(machines.map { $0.state.seed }) == [false, true])

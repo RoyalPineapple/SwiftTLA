@@ -76,7 +76,7 @@ extension NativeSwiftEmitter {
             return "SwiftTLA.TLAValue.tuple([\(values.joined(separator: ", "))])"
         case .record(let fields), .nominalRecord(_, let fields):
             let values = try fields.enumerated().map {
-                ".init(\(String(reflecting: $0.element.name)), \(try formalValue(value + "." + fieldName(type, index: $0.offset), type: $0.element.type)))"
+                ".init(\(String(reflecting: $0.element.name)), \(try formalValue(fieldRead(value, type: type, index: $0.offset), type: $0.element.type)))"
             }
             return "SwiftTLA.TLAValue.record(TLARecord([\(values.joined(separator: ", "))]))"
         case .dictionary(let key, let element):
@@ -161,7 +161,7 @@ extension NativeSwiftEmitter {
                 """)
         case .record(let fields), .nominalRecord(_, let fields):
             let decoded = try fields.enumerated().map { index, field in
-                "\(fieldName(type, index: index, escaped: false)): \(try formalJSONValue("fields[\(String(reflecting: field.name))]!", type: field.type))"
+                fieldArgument(try formalJSONValue("fields[\(String(reflecting: field.name))]!", type: field.type), type: type, index: index)
             }.joined(separator: ", ")
             let names = fields.map { String(reflecting: $0.name) }.joined(separator: ", ")
             return decode("""
@@ -240,7 +240,7 @@ extension NativeSwiftEmitter {
                 let names = fields.map { String(reflecting: $0.name) }.joined(separator: ", ")
                 layouts.append(DeclSyntax(stringLiteral: "private static let \(layout) = SwiftTLA._NativeProjectionRecord([\(names)])"))
                 let cases = try fields.enumerated().map { index, field in
-                    "case \(index): try \(try helper(field.type))(value.\(fieldName(type, index: index)), &child)"
+                    "case \(index): try \(try helper(field.type))(\(fieldRead("value", type: type, index: index)), &child)"
                 }
                 expression = """
                 try out.record(Self.\(layout)) { ordinal, child in

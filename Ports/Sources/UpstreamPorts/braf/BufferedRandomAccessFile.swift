@@ -5,15 +5,21 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum BufferedRandomAccessFileModel {
-    package enum Byte: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Byte: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case a = "A", b = "B", arbitrary = "ArbitrarySymbol"
         package static let finiteValues = allCases
         package static var defaultValue: Self { .arbitrary }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package struct FileArray: Hashable, Sendable {
+    package struct FileArray: Hashable, Sendable, FormalCollectionElement {
         package let elems: [Byte]
     }
+    package struct Configuration {
+        @TLAName("MaxOffset") @TLADomain(IntRange(3, through: 3)) package let maxOffset: Int
+        @TLAName("BuffSz") @TLADomain(IntRange(2, through: 2)) package let bufferSize: Int
+        @TLAName("Symbols") @TLADomain(FormalSet<FormalSet<Byte>>([[.a, .b]])) package let symbols: FormalSet<Byte>
+    }
+
     package struct State {
         package var dirty: Bool = false
         package var length: Int = 0
@@ -35,11 +41,11 @@ package enum BufferedRandomAccessFileModel {
         @TLAName("WriteAtMost") case write(data: FileArray)
     }
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "BufferedRandomAccessFile") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "BufferedRandomAccessFile") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals, .sequences)
-            let maxOffset = scope.parameter(tlaName: "MaxOffset", as: Int.self, in: 3...3)
-            let bufferSize = scope.parameter(tlaName: "BuffSz", as: Int.self, in: 2...2)
-            let symbols = scope.parameter(tlaName: "Symbols", as: Set<Byte>.self, in: Set<Set<Byte>>([Set<Byte>([.a, .b])]))
+            let maxOffset = config.maxOffset
+            let bufferSize = config.bufferSize
+            let symbols = config.symbols
             let bytes = symbols.inserting(Byte.arbitrary)
             let offsets = IntRange(0, through: maxOffset)
             let arguments = Sequences(of: bytes, lengths: IntRange(1, through: maxOffset)).mapping { elements in
@@ -160,9 +166,8 @@ package enum BufferedRandomAccessFileChecks {
     package static var bufferedFile: Run {
         get throws {
             try .run("BufferedFile",
-                     configuration: .init(maxOffset: 3, bufferSize: 2, symbols: [.a, .b]),
-                     checking: [.TypeOK, .Inv1, .Inv3, .Inv4, .Inv5, .Safety],
-                     symmetry: .symbolSymmetry)
+                configuration: .init(maxOffset: 3, bufferSize: 2, symbols: [.a, .b]),
+                checking: [.TypeOK, .Inv1, .Inv3, .Inv4, .Inv5, .Safety], symmetry: .symbolSymmetry)
         }
     }
 }

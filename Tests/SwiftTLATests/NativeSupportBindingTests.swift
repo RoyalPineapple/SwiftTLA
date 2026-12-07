@@ -4,11 +4,11 @@ import SwiftTLA
 @Suite struct NativeSupportBindingTests {
     @Test("Generated initialization retains library behavior under caller overloads")
     func retainsLibraryInitialMeaningUnderCallerOverloads() throws {
-        let initial = try NativeSupportBindingModel.initialOutcomes()
+        let initial = try NativeSupportBindingModel.Machine.initialOutcomes()
         #expect(initial.states.count == 1)
         #expect(initial.failures.isEmpty)
-        #expect(try NativeSupportBindingModel.initialMachines().count == 1)
-        var machine = try NativeSupportBindingModel.makeMachine()
+        #expect(try NativeSupportBindingModel.Machine.initialMachines().count == 1)
+        var machine = try NativeSupportBindingModel.Machine.makeMachine()
         #expect(machine.state.seed == 0 && machine.state.count == 1)
         #expect(machine.state.minimum == Int.min)
         let count = try #require(TLAStateProjection.Token(validating: "count"))

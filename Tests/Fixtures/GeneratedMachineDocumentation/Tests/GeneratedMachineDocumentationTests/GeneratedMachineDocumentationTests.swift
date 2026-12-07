@@ -9,11 +9,12 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("an independent write beside an algorithm can compile and render its frame")
     func independentWriteBesideAlgorithm() throws {
-        let spec = #spec("IndependentWrite") { scope in
-            let value = scope.sharedVar(initial: 0)
-            Do(OrderedFieldCopyModel.Step.copy) { Assign(value, to: 3) }
-            let control = Algorithm {
-                Do(OrderedFieldCopyModel.Step.resetThenCopy) { Assign(value, to: 4) }
+        let value = Var<Int>("value")
+        let spec = TLASpec("IndependentWrite") {
+            Variable(value, 0)
+            Do(OrderedFieldCopyModel.Action.copy) { Assign(value, to: 3) }
+            let control = Algorithm("control") {
+                Do(OrderedFieldCopyModel.Action.resetThenCopy) { Assign(value, to: 4) }
             }
             control
         }
@@ -27,7 +28,7 @@ struct GeneratedMachineDocumentationTests {
     }
     @Test("authored field copies read preceding writes and export the same ordered assignments")
     func copiesUseTheWorkingState() throws {
-        var machine = try OrderedFieldCopyModel.makeMachine()
+        var machine = try OrderedFieldCopyModel.Machine.makeMachine()
         try machine.send(.copy)
         let after = machine.state
         #expect(after == .init(x: 4, y: 2, z: 2))
@@ -42,31 +43,34 @@ struct GeneratedMachineDocumentationTests {
             try machine.send(.overflow)
         }
         #expect(machine.snapshot == beforeOverflow)
-        let reference = #spec("OrderedFieldCopyModel") {
-            let copies = Algorithm { scope in
-                let x = scope.sharedVar(initial: 2)
-                let y = scope.sharedVar(initial: 3)
-                let z = scope.sharedVar(initial: 4)
-                Do(OrderedFieldCopyModel.Step.copy) {
+        let x = Var<Int>("x")
+        let y = Var<Int>("y")
+        let z = Var<Int>("z")
+        let reference = TLASpec("OrderedFieldCopyModel") {
+            Variable(x, 2)
+            Variable(y, 3)
+            Variable(z, 4)
+            let copies = Algorithm("copies") {
+                Do(OrderedFieldCopyModel.Action.copy) {
                     Assign(y, to: x)
                     Assign(x, to: z)
                     Assign(z, to: y)
                 }
-                Do(OrderedFieldCopyModel.Step.copyThenReset) {
+                Do(OrderedFieldCopyModel.Action.copyThenReset) {
                     Assign(x, to: 7)
                     Assign(y, to: x)
                     Assign(x, to: 0)
                 }
-                Do(OrderedFieldCopyModel.Step.resetThenCopy) {
+                Do(OrderedFieldCopyModel.Action.resetThenCopy) {
                     Assign(x, to: 7)
                     Assign(x, to: 0)
                     Assign(y, to: x)
                 }
-                Do(OrderedFieldCopyModel.Step.accumulate) {
+                Do(OrderedFieldCopyModel.Action.accumulate) {
                     Assign(y, to: y + 3)
                     Assign(x, to: x + y)
                 }
-                Do(OrderedFieldCopyModel.Step.overflow) {
+                Do(OrderedFieldCopyModel.Action.overflow) {
                     Assign(x, to: 9_223_372_036_854_775_807)
                     Assign(x, to: x + y)
                 }
@@ -99,15 +103,15 @@ struct GeneratedMachineDocumentationTests {
         #expect(machine.state.value == 1)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.advance) }
 
-        let explicit = #spec("SequentialCounter") { scope in
-            let value = scope.sharedVar(initial: 0)
-            let counter = Algorithm(scoped: { _ in
+        let value = Var<Int>("value")
+        let explicit = TLASpec("SequentialCounter") {
+            Variable(value, 0)
+            Algorithm("counter") {
                 Do(SequentialCounter.Action.advance, when: value < 5) {
                     Assign(value, to: value + 1)
                     Stop()
                 }
-            })
-            counter
+            }
         }
         let reference = try explicit.compile()
         let expected = try reference.render().tlaBundle
@@ -121,11 +125,11 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("integer += reads preceding writes and preserves the snapshot on overflow")
     func additionAssignmentEvaluatesTheWholeRightOperand() throws {
-        var successful = try AdditionAssignmentModel.makeMachine(.init(value: 0))
+        var successful = try AdditionAssignmentModel.Machine.makeMachine(.init(value: 0))
         try successful.send(.advance)
         #expect(successful.state.value == Int.max)
 
-        var failing = try AdditionAssignmentModel.makeMachine(.init(value: 1))
+        var failing = try AdditionAssignmentModel.Machine.makeMachine(.init(value: 1))
         let before = failing.snapshot
         #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max - 3, 4])) {
             try failing.send(.advance)
@@ -221,10 +225,11 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("an inclusive hour range preserves the explicit bounds and their midnight failure")
     func hourRangePreservesBounds() throws {
-        let explicit = #spec("HourRangeFixture") {
-            let clock = Algorithm { scope in
-                let hour = scope.sharedVar(initial: -1)
-                Loop(HourRangeFixture.Step.tick) { hour += 1 }
+        let hour = Var<Int>("hour")
+        let explicit = TLASpec("HourRangeFixture") {
+            Variable(hour, -1)
+            let clock = Algorithm("clock") {
+                Loop(HourRangeFixture.Action.tick) { Assign(hour, to: hour + 1) }
                 Invariant("ValidHour") { hour >= 0 && hour <= 23 }
             }
             clock
@@ -239,7 +244,7 @@ struct GeneratedMachineDocumentationTests {
         #expect(generated.tla == expectedConfigured.tla)
         #expect(generated.cfg == expectedConfigured.cfg)
 
-        var clock = try HourRangeFixture.makeMachine()
+        var clock = try HourRangeFixture.Machine.makeMachine()
         #expect(try clock.violatedInvariants(checking: [.ValidHour], atLevel: 1) == [.ValidHour])
         for hour in 0...23 {
             try clock.send(.tick)
@@ -282,7 +287,7 @@ struct GeneratedMachineDocumentationTests {
     @Test("guarded alternatives retain overlapping successors and skip later guards of a disabled alternative")
     func overlappingAlternatives() throws {
         for (input, expected) in [(0, [3, 4]), (1, [4, 5]), (2, [])] {
-            var machine = try OverlappingGuards.makeMachine(.init(value: input))
+            var machine = try OverlappingGuards.Machine.makeMachine(.init(value: input))
             let before = machine.snapshot
             let successors = try machine.successors(for: .pick)
             #expect(successors.map(\.state.value).sorted() == expected)

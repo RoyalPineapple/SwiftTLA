@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLAPlugin
 @testable import SwiftTLANativeCompiler
@@ -10,7 +11,7 @@ import SwiftTLAMacros
     @Test("Swift string literals enter compiled specifications with canonical identity")
     func canonicalStringLiteral() throws {
         let parsed = SpecParser.parseSpecClosure(named: "StringIdentity", try parseSpecTestClosure(
-            #"{ scope in let text = scope.sharedVar(initial: "e\u{301}") }"#))
+             #"{ let text = Var<FormalString>("text", "e\u{301}") }"#))
         #expect(parsed.diagnostics.isEmpty)
         guard case .value(.string(let value)) = parsed.variables.first?.initialization else {
             Issue.record("Expected a string initializer")
@@ -19,22 +20,21 @@ import SwiftTLAMacros
         #expect(value.utf8.elementsEqual("\u{00E9}".utf8))
     }
 
-    @Test("inferred sequence types survive specification declarations and formal initializer merging")
-    func retainsInferredSequenceTypes() throws {
-        for registration in ["", "Variable(values)"] {
-            let parsed = SpecParser.parseSpecClosure(named: "InferredSequence", try parseSpecTestClosure("""
-            { scope in
-                Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 0))
-                let values = scope.sharedVar(initial: ZSequences.oneBased(from:
-                    ZSequences.zeroBased(from: Array<Int>([]))))
-                \(registration)
-            }
-            """))
-            #expect(parsed.diagnostics.isEmpty)
-            #expect(parsed.variables.count == 1)
-            #expect(parsed.variables.first?.resolvedValueType == .array(.int))
-            #expect(try parsed.compile().layout.variables.first?.resolvedValueType == .array(.int))
+    @Test("sequence types survive formal initializer merging")
+    func retainsDeclaredSequenceType() throws {
+        let parsed = SpecParser.parseSpecClosure(named: "SequenceInitializer", try parseSpecTestClosure("""
+        {
+            Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 0))
+            let values = Var<[Int]>("values")
+            Variable(values, ZSequences.oneBased(from: ZSequences.zeroBased(from: Array<Int>([]))))
         }
+        """))
+        try #require(parsed.diagnostics.isEmpty)
+        #expect(parsed.variables.count == 1)
+        let compilation = try parsed.compile()
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let variable = try #require(program.layout.variables.first)
+        #expect(program.variableTypes[variable.id] == .array(.int))
     }
 
     @Test("Malformed variable declarations cannot replace an existing initializer", arguments: [
@@ -184,7 +184,8 @@ import SwiftTLAMacros
     func retainsAnnotatedVariableType() throws {
         let source = """
         { scope in
-            let mode: SharedVariable<CameraMode> = scope.sharedVar(_name: "mode", initial: CameraMode.idle)
+            let mode = Var<CameraMode>("mode")
+            Variable(mode, CameraMode.idle)
         }
         """
         let closure = try parseSpecTestClosure(source)
@@ -387,8 +388,9 @@ import SwiftTLAMacros
     @Test func algorithmTypedFormalDefinitionParsesWithClosureBinders() throws {
         let source = """
         {
+            let count = Var<Int>("count")
+            Variable(count, 0)
             let Formal = Algorithm(scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
                 FormalDefinition("same", taking: Int.self, Int.self) { ballot, value in
                     ballot == value
                 }
@@ -414,8 +416,8 @@ import SwiftTLAMacros
                 body: .equal(.variable("value0"), .variable("value1"))
             )
         ])
+        let count = Var<Int>("count")
         let built = Algorithm("Formal", scoped: { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
             FormalDefinition("same", taking: Int.self, Int.self) { left, right in left == right }
             Do(TestControlLabel.stop) {
                 Assert(count == 0)
@@ -423,7 +425,10 @@ import SwiftTLAMacros
             }
         })
         let parsedCompilation = try parsed.compile()
-        let builderCompilation = try TLASpec("Formal") { built }.compile()
+        let builderCompilation = try TLASpec("Formal") {
+            Variable(count, 0)
+            built
+        }.compile()
         #expect(parsedCompilation.identity == builderCompilation.identity)
     }
 

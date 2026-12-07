@@ -7,7 +7,7 @@ import SwiftTLA
 struct ScenarioExpectationTests {
     @Test("scenario admission requires complete agreeing checks and declared expectations")
     func validatesIndependentResults() throws {
-        for scenario in try ConfiguredCounter.validationScenarios() {
+        for scenario in try ConfiguredCounter.Machine.validationScenarios() {
             let run = try NativeScenarioRun(scenario, maximumStates: 10)
             if case .counterexample = run.native {
                 let deadlock = try #require(run.native.checks.deadlock)
@@ -59,7 +59,7 @@ struct ScenarioExpectationTests {
 
     @Test("expected failures change only the validation verdict")
     func distinguishesExpectedDeadlock() throws {
-        let scenarios = try DeadlockScenarios.validationScenarios()
+        let scenarios = try DeadlockScenarios.Machine.validationScenarios()
         let unexpected = try NativeScenarioRun(scenarios[0], rendered: compiledFixture(DeadlockScenarios.self, in: "ScenarioValidationFixtures.swift").render(validation: scenarios[0]), maximumStates: 1)
         let expected = try NativeScenarioRun(scenarios[1], rendered: compiledFixture(DeadlockScenarios.self, in: "ScenarioValidationFixtures.swift").render(validation: scenarios[1]), maximumStates: 1)
         #expect(unexpected.native.graph == expected.native.graph)
@@ -71,7 +71,7 @@ struct ScenarioExpectationTests {
 
     @Test("scenario validation rejects omitted checks")
     func rejectsMissingExpectations() throws {
-        let original = try #require(ConfiguredCounter.validationScenarios().first)
+        let original = try #require(ConfiguredCounter.Machine.validationScenarios().first)
         #expect(throws: EvidenceFormatError.invalidField(record: original.name, field: "scenario check coverage")) {
             try NativeScenarioRun(IncompleteCounterScenario(original: original), maximumStates: 10)
         }
@@ -79,10 +79,11 @@ struct ScenarioExpectationTests {
 
     @Test("expected temporal outcomes leave initialization, transitions, fairness, and results unchanged")
     func expectationsPreserveFairBehavior() throws {
-        let original = try #require(WeaklyFairConfiguredProcessMachine.validationScenarios()
+        let original = try #require(WeaklyFairConfiguredProcessMachine.Machine.validationScenarios()
             .first { $0.configuration.nodes == [1] && $0.behavior == .specification })
-        let changed = WeaklyFairConfiguredProcessMachine.ValidationScenario(
+        let changed = WeaklyFairConfiguredProcessMachine.Machine.ValidationScenario(
             name: original.name, displayName: original.displayName, configuration: original.configuration,
+            interactions: original.interactions,
             checking: original.checking, checkingMode: original.checkingMode, behavior: original.behavior,
             selectedSymmetry: original.selectedSymmetry,
             selectedFairnessProfile: original.selectedFairnessProfile,
@@ -113,7 +114,7 @@ struct ScenarioExpectationTests {
 
     @Test("explicit exhaustive Counter exploration retains every result independently of decisive checking")
     func derivesCompleteCounterEvidence() throws {
-        for scenario in try ConfiguredCounter.validationScenarios() {
+        for scenario in try ConfiguredCounter.Machine.validationScenarios() {
             let run = try NativeScenarioRun(scenario, maximumStates: 10)
             let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 10), rendered: renderCorpusValidation(scenario))
             try run.validateExpectations()
@@ -145,7 +146,7 @@ struct ScenarioExpectationTests {
 
     @Test("expected failures do not suppress incomplete exploration")
     func rejectsIncompleteExpectedFailure() throws {
-        let scenario = try #require(ConfiguredCounter.validationScenarios().last)
+        let scenario = try #require(ConfiguredCounter.Machine.validationScenarios().last)
         #expect(throws: ExplorationError.stateLimitExceeded(2)) {
             try NativeScenarioRun(scenario, maximumStates: 2)
         }

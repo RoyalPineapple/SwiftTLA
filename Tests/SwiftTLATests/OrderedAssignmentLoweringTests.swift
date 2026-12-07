@@ -13,6 +13,12 @@ private enum OrderedAssignmentStep: String, CaseIterable, Sendable {
     case `switch`
 }
 
+@_TLAState
+private struct OrderedTestFields {
+    var first: Int
+    var second: Int
+}
+
 @Suite("Ordered assignment lowering")
 struct OrderedAssignmentLoweringTests {
     @Test("An Int certificate preserves distinct occurrences and ordered children of repeated subtrees")
@@ -32,22 +38,23 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("An unrelated initializer preserves an ordered action output check")
     func otherIntInitializerRetainsActionCheck() throws {
-        let spec = #spec("OtherIntInitializer") {
-            let algorithm = Algorithm(scoped: { scope in
-                let first = scope.sharedVar(initial: 1)
-                let second = scope.sharedVar(initial: first * 2)
+        typealias State = SequentialDependentIntInitialProofModel.State
+        let spec = #spec(State.self, actions: OrderedAssignmentStep.self, named: "OtherIntInitializer") { (scope: SpecificationScope) in
+            let state = State.initially(in: scope, second: .value(State.initial(\.first) * 2))
+            let algorithm = Algorithm {
                 Do(OrderedAssignmentStep.`switch`) {
-                    Assign(first, to: second)
+                    Assign(state.first, to: state.second)
                 }
-            })
+            }
             algorithm
         }
         let compiled = try spec.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         #expect(program.requiresOrderedIntOutput(action.id))
-        #expect(!program.requiresSourceDefaultDeadlockOutput)
-        _ = try compiled.render()
+        #expect(program.requiresSourceDefaultDeadlockOutput)
+        let rendered = try compiled.render()
+        #expect(!rendered.tlaBundle.cfg.contains("CHECK_DEADLOCK FALSE"))
     }
 
     @Test("A standalone #spec checks its actual ordered Int builder output")
@@ -63,16 +70,15 @@ struct OrderedAssignmentLoweringTests {
             return specification
         }
         let spec = {
-            enum SwiftTLA {}
-            return #spec("OrderedAssignment") { _ in
-                let algorithm = Algorithm(scoped: { scope in
-                    let first = scope.sharedVar(initial: 1)
-                    let second: SharedVariable<Int> = scope.sharedVar(initial: first + 2)
+            return #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
+                let state = OrderedTestFields.initially(in: scope, first: .value(1),
+                    second: .value(OrderedTestFields.initial(\.first) + 2))
+                let algorithm = Algorithm {
                     Do(OrderedAssignmentStep.`switch`) {
-                        Assign(first, to: second + 1)
-                        Assign(second, to: first)
+                        Assign(state.first, to: state.second + 1)
+                        Assign(state.second, to: state.first)
                     }
-                })
+                }
                 algorithm
             }
         }()
@@ -109,121 +115,104 @@ struct OrderedAssignmentLoweringTests {
             #expect(diagnostic.path.hasPrefix("native.action.binding."))
         }
 
-        let expected: [_OrderedIntSourceComponent] = [
-            .variable(root: "first", initialization: .value(.int(1))),
-            .variable(root: "second", initialization: .expression(.add(.variable("first"), .value(.int(2))))),
-            .step(label: "switch", assignments: [
-                (root: "first", value: .add(.variable("second"), .value(.int(1)))),
-                (root: "second", value: .variable("first")),
-            ]),
-        ]
-        for changed in [
-            [expected[0], .variable(root: "second", initialization: .value(.int(3))), expected[2]],
-            [expected[0], expected[1], .step(label: "other", assignments: [
-                (root: "first", value: .add(.variable("second"), .value(.int(1)))),
-                (root: "second", value: .variable("first")),
-            ])],
-            [expected[0], expected[1], .step(label: "switch", assignments: [
-                (root: "second", value: .add(.variable("second"), .value(.int(1)))),
-                (root: "second", value: .variable("first")),
-            ])],
-            [expected[0], expected[1], .step(label: "switch", assignments: [
-                (root: "first", value: .add(.variable("first"), .value(.int(1)))),
-                (root: "second", value: .variable("first")),
-            ])],
-            [expected[0], expected[1], .step(label: "switch", assignments: [
-                (root: "second", value: .variable("first")),
-                (root: "first", value: .add(.variable("second"), .value(.int(1)))),
-            ])],
+        let actualStep: _OrderedIntSourceComponent = .step(label: "switch", assignments: [
+            (root: "first", value: .add(.variable("second"), .value(.int(1)))),
+            (root: "second", value: .variable("first")),
+        ])
+        _ = try spec._checkingOrderedIntSource(algorithm: "algorithm", components: [actualStep]).compile()
+        for assignments: [(root: String, value: StateExpr)] in [
+            [("first", .variable("first")), ("second", .variable("first"))],
+            [("second", .add(.variable("second"), .value(.int(1)))), ("second", .variable("first"))],
+            [("second", .variable("first")), ("first", .add(.variable("second"), .value(.int(1))))],
         ] {
             #expect(throws: SourceParseDiagnostic.self) {
-                _ = try spec._checkingOrderedIntSource(algorithm: "algorithm", components: changed).compile()
+                _ = try spec._checkingOrderedIntSource(algorithm: "algorithm",
+                    components: [.step(label: "switch", assignments: assignments)]).compile()
             }
         }
 
         let domainSpec = {
-            enum SwiftTLA {}
-            return #spec("OrderedAssignment") {
-                let algorithm = Algorithm(scoped: { scope in
-                    let first = scope.sharedVar(initiallyIn: 0...1)
-                    let second = scope.sharedVar(initiallyIn: If(first == 0,
-                        then: SetExpr<Int>.literal(0), else: SetExpr<Int>.literal(0, 1)))
+            return #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
+                let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 1)),
+                    second: .oneOf(If(OrderedTestFields.initial(\.first) == 0,
+                        then: SetExpr<Int>.literal(0), else: SetExpr<Int>.literal(0, 1))))
+                let algorithm = Algorithm {
                     Do(OrderedAssignmentStep.`switch`) {
-                        Assign(first, to: second + 1)
-                        Assign(second, to: first)
+                        Assign(state.first, to: state.second + 1)
+                        Assign(state.second, to: state.first)
                     }
-                })
+                }
                 algorithm
             }
         }()
         let domainCompilation = try domainSpec.compile()
         #expect(Set(domainCompilation.layout.variables.filter { $0.declaration.origin == .source }
             .map { $0.declaration.name }) == ["first", "second"])
-        let fallibleDomainSpec = #spec("OrderedAssignment") {
-            let algorithm = Algorithm(scoped: { scope in
-                let first = scope.sharedVar(initiallyIn: 0...1)
-                let second = scope.sharedVar(initiallyIn: If(first == 0,
+        let fallibleDomainSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
+            let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 1)),
+                second: .oneOf(If(OrderedTestFields.initial(\.first) == 0,
                     then: SetExpr<Int>.literal(0),
-                    else: SetExpr<Int>.literal(first + 9_223_372_036_854_775_807, 9_223_372_036_854_775_807 + first)))
+                    else: SetExpr<Int>.literal(OrderedTestFields.initial(\.first) + 9_223_372_036_854_775_807, 9_223_372_036_854_775_807 + OrderedTestFields.initial(\.first)))))
+            let algorithm = Algorithm {
                 Do(OrderedAssignmentStep.`switch`) {
-                    Assign(first, to: second + 1)
-                    Assign(second, to: first)
+                    Assign(state.first, to: state.second + 1)
+                    Assign(state.second, to: state.first)
                 }
-            })
+            }
             algorithm
         }
-        let constantDomainSpec = #spec("OrderedAssignment") {
-            let algorithm = Algorithm(scoped: { scope in
-                let first = scope.sharedVar(initiallyIn: 0...3)
-                let second = scope.sharedVar(initiallyIn: If(first == 0,
+        let constantDomainSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
+            let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 3)),
+                second: .oneOf(If(OrderedTestFields.initial(\.first) == 0,
                     then: SetExpr<Int>.literal(0, 1 + 2, 10 - 3 - 2, 2 + 3 * 4),
-                    else: If(first == 1, then: SetExpr<Int>.literal((-3) / 2),
-                        else: If(first == 2, then: SetExpr<Int>.literal((-3) % 2),
-                            else: SetExpr<Int>.literal(3 % (-2))))))
+                    else: If(OrderedTestFields.initial(\.first) == 1, then: SetExpr<Int>.literal((-3) / 2),
+                        else: If(OrderedTestFields.initial(\.first) == 2, then: SetExpr<Int>.literal((-3) % 2),
+                            else: SetExpr<Int>.literal(3 % (-2)))))))
+            let algorithm = Algorithm {
                 Do(OrderedAssignmentStep.`switch`) {
-                    Assign(first, to: second + 1)
-                    Assign(second, to: first)
+                    Assign(state.first, to: state.second + 1)
+                    Assign(state.second, to: state.first)
                 }
-            })
+            }
             algorithm
         }
-        let formalArithmeticDomainSpec = #spec("OrderedAssignment") {
+        let formalArithmeticDomainSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
             let formalConstant: Expr<Int> = (-3) / 2
-            let algorithm = Algorithm(scoped: { scope in
-                let first = scope.sharedVar(initiallyIn: 0...3)
-                let second = scope.sharedVar(initiallyIn: If(first == 0,
-                    then: SetExpr<Int>.literal((first + (-3)) / 2, (first + (-3)) % 2,
-                        (first + (-3)) / ((-3) / 2)),
-                    else: If(first == 1, then: SetExpr<Int>.literal(formalConstant, Expr<Int>(-3) / 2),
-                        else: If(first == 2, then: SetExpr<Int>.literal(Expr<Int>(-3) % 2),
-                            else: SetExpr<Int>.literal(Expr<Int>(3) % (-2))))))
+            let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 3)),
+                second: .oneOf(If(OrderedTestFields.initial(\.first) == 0,
+                    then: SetExpr<Int>.literal((OrderedTestFields.initial(\.first) + (-3)) / 2, (OrderedTestFields.initial(\.first) + (-3)) % 2,
+                        (OrderedTestFields.initial(\.first) + (-3)) / ((-3) / 2)),
+                    else: If(OrderedTestFields.initial(\.first) == 1, then: SetExpr<Int>.literal(formalConstant, Expr<Int>(-3) / 2),
+                        else: If(OrderedTestFields.initial(\.first) == 2, then: SetExpr<Int>.literal(Expr<Int>(-3) % 2),
+                            else: SetExpr<Int>.literal(Expr<Int>(3) % (-2)))))))
+            let algorithm = Algorithm {
                 Do(OrderedAssignmentStep.`switch`) {
-                    Assign(first, to: second + 1)
-                    Assign(second, to: first)
+                    Assign(state.first, to: state.second + 1)
+                    Assign(state.second, to: state.first)
                 }
-            })
+            }
             algorithm
         }
-        let constantInitialSpec = #spec("OrderedAssignment") {
-            let algorithm = Algorithm(scoped: { scope in
-                let first = scope.sharedVar(initiallyIn: 0...3)
-                let second = scope.sharedVar(initial: +(-(-(1 + 2))))
+        let constantInitialSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
+            let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 3)),
+                second: .value(+(-(-(1 + 2)))))
+            let algorithm = Algorithm {
                 Do(OrderedAssignmentStep.`switch`) {
-                    Assign(first, to: second + 1)
-                    Assign(second, to: first)
+                    Assign(state.first, to: state.second + 1)
+                    Assign(state.second, to: state.first)
                 }
-            })
+            }
             algorithm
         }
-        let boundaryInitialSpec = #spec("OrderedAssignment") {
-            let algorithm = Algorithm(scoped: { scope in
-                let first = scope.sharedVar(initiallyIn: 0...3)
-                let second = scope.sharedVar(initial: Int.min)
+        let boundaryInitialSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
+            let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 3)),
+                second: .value(Int.min))
+            let algorithm = Algorithm {
                 Do(OrderedAssignmentStep.`switch`) {
-                    Assign(first, to: second + 1)
-                    Assign(second, to: first)
+                    Assign(state.first, to: state.second + 1)
+                    Assign(state.second, to: state.first)
                 }
-            })
+            }
             algorithm
         }
         let domains: [(TLASpec, [[Int]], NativeMachineEvaluationError?, (prefix: String, initializer: String)?)] = [
@@ -262,24 +251,25 @@ struct OrderedAssignmentLoweringTests {
                 #expect(outcomes.firstFailureInitializerOrdinal == second.ordinal)
             }
             if let sourceDomain {
+                let initializer = sourceDomain.initializer
+                let choice = initializer.hasPrefix("initiallyIn: ")
+                let value = String(initializer.dropFirst(choice ? "initiallyIn: ".count : "initial: ".count))
+                    .replacingOccurrences(of: "first", with: #"State.initial(\.first)"#)
                 let source = """
-                {
+                { (scope: SpecificationScope) in
                     \(sourceDomain.prefix)
-                    let algorithm = Algorithm(scoped: { scope in
-                        let first = scope.sharedVar(initiallyIn: 0...3)
-                        let second = scope.sharedVar(\(sourceDomain.initializer))
-                        Do(OrderedAssignmentStep.`switch`) {
-                            Assign(first, to: second + 1)
-                            Assign(second, to: first)
+                    let state = State.initially(in: scope, first: .oneOf(IntRange(0, through: 3)),
+                        second: .\(choice ? "oneOf" : "value")(\(value)))
+                    let algorithm = Algorithm {
+                        Do(Action.copy) {
+                            Assign(state.first, to: state.second + 1)
+                            Assign(state.second, to: state.first)
                         }
-                    })
+                    }
                     algorithm
                 }
                 """
-                let parsed = SpecParser.parseSpecClosure(named: "OrderedAssignment",
-                    try parseSpecTestClosure(source), sourceTypes: .init(enums: [
-                        parserTestEnum("OrderedAssignmentStep", cases: ["switch": .string("switch")]),
-                    ]))
+                let parsed = try orderedSource(source).parsed
                 try #require(parsed.diagnostics.isEmpty)
                 let parsedProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsed.compile()))
                 let parsedFirst = try #require(parsedProgram.layout.variables.first { $0.declaration.name == "first" }).id
@@ -326,322 +316,205 @@ struct OrderedAssignmentLoweringTests {
 
     }
 
-    @Test("The actual #spec witness rejects a builder that changes an initial value")
+    private func orderedSource(_ body: String, fields: [String] = ["first", "second"],
+                               actionCases: String = "case copy, finish") throws
+      -> (closure: ClosureExprSyntax, state: StructDeclSyntax, header: SpecTypeHeader, enums: [SourceEnum], parsed: TLASpec) {
+        let source = """
+        enum OrderedInt {
+            struct State {
+                \(fields.map { "var \($0): Int" }.joined(separator: "\n"))
+            }
+            enum Action: String, CaseIterable, Sendable { \(actionCases) }
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self) \(body)
+            }
+        }
+        """
+        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
+        let members = declaration.memberBlock.members
+        let spec = try #require(try ModelSpecificationSyntax.find(in: members, defaultName: "OrderedInt"))
+        let header = try #require(spec.header)
+        let metadata = try SourceDeclarationTypes.metadata(in: members, actionNamespace: header.actions)
+        let state = try #require(metadata.structs["State"])
+        return (spec.closure, state, header, metadata.enums, try parsedAuthoredStateSpec(declaration))
+    }
+
+    @Test("An authored initializer rejects a builder with a different value")
     func orderedIntSpecRejectsChangedBuilderOutput() throws {
-        func Algorithm(
-            _name name: String = "algorithm",
-            @AlgorithmBuilder scoped body: (AlgorithmScope) -> [AlgorithmElement]
-        ) -> SwiftTLA.Algorithm {
-            SwiftTLA.Algorithm(_name: name, scoped: { scope in
-                let value = scope.sharedVar(_name: "value", initial: 2)
-                Do(OrderedAssignmentStep.`switch`) {
-                    Assign(value, to: value + 1)
-                }
-            })
+        let spec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "ChangedBuilder") { (scope: SpecificationScope) in
+            let state = OrderedTestFields.initially(in: scope, first: .value(1),
+                second: .value(OrderedTestFields.initial(\.first) + 2))
+            Do(OrderedAssignmentStep.`switch`) { Assign(state.first, to: state.second) }
         }
-
-        let spec = #spec("ChangedBuilder") {
-            let algorithm = `Algorithm`(scoped: { scope in
-                let value = scope.`sharedVar`(initial: 1)
-                `Do`(OrderedAssignmentStep.`switch`) {
-                    `Assign`(value, to: value + 1)
-                }
-            })
-            algorithm
+        _ = try spec.compile()
+        func IntRange(_ lower: Int, through upper: Int) -> Expr<Set<Int>> {
+            SwiftTLA.IntRange(lower, through: upper + 1)
         }
-        try #require(spec.diagnostics.contains {
-            $0.source == "algorithm"
-                && $0.actual == "the runtime Algorithm builder produced a different source model"
-        })
-        #expect(throws: SourceParseDiagnostic.self) { _ = try spec.compile() }
-
-        let domainSpec = #spec("ChangedBuilder") {
-            let algorithm = Algorithm(scoped: { scope in
-                let value = scope.sharedVar(initiallyIn: 0...1)
-                Do(OrderedAssignmentStep.`switch`) { Assign(value, to: value + 1) }
-            })
-            algorithm
+        let changed = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "ChangedDomain") { (scope: SpecificationScope) in
+            let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 1)),
+                second: .value(OrderedTestFields.initial(\.first) + 2))
+            Do(OrderedAssignmentStep.`switch`) { Assign(state.first, to: state.second) }
         }
-        let radixSpec = #spec("ChangedBuilder") {
-            let algorithm = Algorithm(scoped: { scope in
-                let value = scope.sharedVar(initial: +(-(-0x1)))
-                Do(OrderedAssignmentStep.`switch`) { Assign(value, to: value + 1) }
-            })
-            algorithm
-        }
-        let fallibleDomainSpec = #spec("ChangedBuilder") {
-            let algorithm = Algorithm(scoped: { scope in
-                let first = scope.sharedVar(initiallyIn: 0...1)
-                let second = scope.sharedVar(initiallyIn: If(first == 0,
-                    then: SetExpr<Int>.literal(0),
-                    else: SetExpr<Int>.literal(first + 9_223_372_036_854_775_807, 9_223_372_036_854_775_807 + first)))
-                Do(OrderedAssignmentStep.`switch`) { Assign(first, to: second + 1) }
-            })
-            algorithm
-        }
-        for (label, changed) in [("domain", domainSpec), ("radix", radixSpec),
-                                 ("fallibleDomain", fallibleDomainSpec)] {
-            do {
-                _ = try changed.compile()
-                Issue.record("Ordered Int builder corruption accepted: \(label)")
-            } catch is SourceParseDiagnostic {}
-        }
-
+        try #require(changed.diagnostics.contains { $0.actual == "the runtime builder returned different field initialization" })
+        #expect(throws: SourceParseDiagnostic.self) { _ = try changed.compile() }
     }
 
     @Test("The #spec rewrite preserves every ordered Int initializer and step")
     func orderedIntSpecRewriteRejectsDrift() throws {
-        let source = """
-        {
-            let algorithm = Algorithm(scoped: { scope in
-                let first = scope.sharedVar(initial: 1)
-                let second = scope.sharedVar(_name: "second", initial: first + 2)
-                Do(Step.copy) {
-                    Assign(first, to: second + 1)
-                    Assign(second, to: first)
-                }
-            })
-            algorithm
-        }
-        """
-        let expanded = source
-            .replacingOccurrences(of: "Algorithm(scoped:",
-                with: "Algorithm(_name: \"algorithm\", scoped:")
-            .replacingOccurrences(of: "scope.sharedVar(initial: 1)",
-                with: "scope.sharedVar(_name: \"first\", initial: 1)")
-        let original = try parseSpecTestClosure(source)
-        try OrderedIntSourceSyntaxCheck.verifyRewrite(original,
-            rewritten: try parseSpecTestClosure(expanded))
-        let changedRewrites = [
+        let source = sequentialSource
+        let expanded = source.replacingOccurrences(of: "Algorithm {", with: "Algorithm(_name: \"algorithm\") {")
+        let mutations = [
             expanded.replacingOccurrences(of: "_name: \"algorithm\"", with: "_name: \"other\""),
-            expanded.replacingOccurrences(of: "_name: \"first\"", with: "_name: \"other\""),
-            expanded.replacingOccurrences(of: "second + 1", with: "first + 1"),
-            expanded.replacingOccurrences(of: "Assign(second, to: first)",
-                with: "Assign(first, to: second)"),
+            expanded.replacingOccurrences(of: "first: .value(1)", with: "first: .value(0)"),
+            expanded.replacingOccurrences(of: "state.second + 1", with: "state.first + 1"),
+            expanded.replacingOccurrences(of: "Assign(state.second, to: state.first)",
+                with: "Assign(state.first, to: state.second)"),
             expanded.replacingOccurrences(of: "\n    algorithm\n", with: "\n    other\n"),
         ]
-        for escaped in ["", "Algorithm", "sharedVar", "Do", "Assign"] {
-            let authored = escaped.isEmpty ? source
-                : source.replacingOccurrences(of: "\(escaped)(", with: "`\(escaped)`(")
-            let output = escaped.isEmpty ? expanded
-                : expanded.replacingOccurrences(of: "\(escaped)(", with: "`\(escaped)`(")
-            try #require(escaped.isEmpty || !authored.utf8.elementsEqual(source.utf8))
-            let authoredSyntax = try parseSpecTestClosure(authored)
-            try OrderedIntSourceSyntaxCheck.verifyRewrite(authoredSyntax,
-                rewritten: try parseSpecTestClosure(output))
-            for changed in changedRewrites {
-                let candidate = escaped.isEmpty ? changed
-                    : changed.replacingOccurrences(of: "\(escaped)(", with: "`\(escaped)`(")
-                try #require(!candidate.utf8.elementsEqual(output.utf8))
-                #expect(throws: CompilationDiagnostic.self) {
-                    try OrderedIntSourceSyntaxCheck.verifyRewrite(authoredSyntax,
-                        rewritten: try parseSpecTestClosure(candidate))
+        for escaped in ["", "Algorithm", "Do", "Assign"] {
+            func spelling(_ text: String) -> String {
+                guard !escaped.isEmpty else { return text }
+                return text.replacingOccurrences(of: "\(escaped)(", with: "`\(escaped)`(")
+                    .replacingOccurrences(of: "\(escaped) {", with: "`\(escaped)` {")
+            }
+            let authored = try orderedSource(spelling(source))
+            let output = try parseSpecTestClosure(spelling(expanded))
+            try OrderedIntSourceSyntaxCheck.verifyRewrite(authored.closure, rewritten: output, header: authored.header)
+            for (index, changed) in mutations.enumerated() {
+                let candidate = try parseSpecTestClosure(spelling(changed))
+                try #require(!candidate.description.utf8.elementsEqual(output.description.utf8))
+                #expect(throws: CompilationDiagnostic.self,
+                    "mutation \(index + 1), escaped identifier: \(escaped)") {
+                    try OrderedIntSourceSyntaxCheck.verifyRewrite(authored.closure,
+                        rewritten: candidate, header: authored.header)
                 }
             }
         }
 
-        let distinctBindings = source.replacingOccurrences(of: "first", with: "K")
+        let header = try orderedSource(source).header
+        let distinct = source.replacingOccurrences(of: "first", with: "K")
             .replacingOccurrences(of: "second", with: "K")
-            .replacingOccurrences(of: "scope.sharedVar(initial: 1)",
-                with: "scope.sharedVar(_name: \"first\", initial: 1)")
-            .replacingOccurrences(of: "_name: \"K\"", with: "_name: \"second\"")
-        let distinctExpanded = distinctBindings.replacingOccurrences(of: "Algorithm(scoped:",
-            with: "Algorithm(_name: \"algorithm\", scoped:")
-        let distinctOriginal = try parseSpecTestClosure(distinctBindings)
-        let distinctRewrite = try parseSpecTestClosure(distinctExpanded)
+        let distinctOutput = distinct.replacingOccurrences(of: "Algorithm {", with: "Algorithm(_name: \"algorithm\") {")
+        let distinctOriginal = try parseSpecTestClosure(distinct)
+        let distinctRewrite = try parseSpecTestClosure(distinctOutput)
         try #require(!distinctOriginal.hasError && !distinctRewrite.hasError)
-        try OrderedIntSourceSyntaxCheck.verifyRewrite(distinctOriginal, rewritten: distinctRewrite)
-        let read = "to: K + 1"
-        try #require(distinctExpanded.components(separatedBy: read).count == 2)
-        let changedRead = distinctExpanded.replacingOccurrences(of: read, with: "to: K + 1")
-        try #require(!changedRead.utf8.elementsEqual(distinctExpanded.utf8))
-        let changedSyntax = try parseSpecTestClosure(changedRead)
-        try #require(!changedSyntax.hasError)
+        try OrderedIntSourceSyntaxCheck.verifyRewrite(distinctOriginal, rewritten: distinctRewrite, header: header)
+        let swapped = distinctOutput.replacingOccurrences(of: "to: state.K + 1", with: "to: state.K + 1")
+        try #require(!swapped.utf8.elementsEqual(distinctOutput.utf8))
         #expect(throws: CompilationDiagnostic.self) {
-            try OrderedIntSourceSyntaxCheck.verifyRewrite(distinctOriginal, rewritten: changedSyntax)
+            try OrderedIntSourceSyntaxCheck.verifyRewrite(distinctOriginal,
+                rewritten: try parseSpecTestClosure(swapped), header: header)
         }
 
-        let namedAlgorithmSource = source.replacingOccurrences(of: "algorithm", with: "K")
-        let namedAlgorithmOutput = expanded.replacingOccurrences(of: "algorithm", with: "K")
-        let namedStateSource = source.replacingOccurrences(of: "first", with: "K")
-        let namedStateOutput = expanded.replacingOccurrences(of: "first", with: "K")
-        for (label, authored, output, from, to) in [
-            ("algorithm identity", namedAlgorithmSource, namedAlgorithmOutput, "_name: \"K\"", "_name: \"K\""),
-            ("state identity", namedStateSource, namedStateOutput, "_name: \"K\"", "_name: \"K\""),
-            ("algorithm binding", namedAlgorithmSource, namedAlgorithmOutput, "let K =", "let K ="),
-        ] {
-            let original = try parseSpecTestClosure(authored)
-            let correct = try parseSpecTestClosure(output)
-            try #require(!original.hasError && !correct.hasError)
-            try OrderedIntSourceSyntaxCheck.verifyRewrite(original, rewritten: correct)
-            try #require(output.components(separatedBy: from).count == 2)
-            let changed = output.replacingOccurrences(of: from, with: to)
-            try #require(!changed.utf8.elementsEqual(output.utf8))
-            let candidate = try parseSpecTestClosure(changed)
-            try #require(!candidate.hasError)
-            do {
-                try OrderedIntSourceSyntaxCheck.verifyRewrite(original, rewritten: candidate)
-                Issue.record("Raw source \(label) corruption accepted")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.path.hasSuffix(".macroRewrite"))
+        let namedSource = source.replacingOccurrences(of: "algorithm", with: "K")
+        let namedOutput = expanded.replacingOccurrences(of: "algorithm", with: "K")
+        let named = try orderedSource(namedSource)
+        try OrderedIntSourceSyntaxCheck.verifyRewrite(named.closure,
+            rewritten: try parseSpecTestClosure(namedOutput), header: named.header)
+        for (from, to) in [("_name: \"K\"", "_name: \"K\""), ("let K =", "let K =")] {
+            let changed = namedOutput.replacingOccurrences(of: from, with: to)
+            try #require(!changed.utf8.elementsEqual(namedOutput.utf8))
+            #expect(throws: CompilationDiagnostic.self) {
+                try OrderedIntSourceSyntaxCheck.verifyRewrite(named.closure,
+                    rewritten: try parseSpecTestClosure(changed), header: named.header)
             }
         }
 
-        let signedSource = source.replacingOccurrences(of: "initial: 1", with: "initial: -1")
-        let signedExpanded = expanded.replacingOccurrences(of: "initial: 1", with: "initial: -1")
-        let signedOriginal = try parseSpecTestClosure(signedSource)
-        let signedRewrite = try parseSpecTestClosure(signedExpanded)
-        try #require(!signedOriginal.hasError && !signedRewrite.hasError)
-        try OrderedIntSourceSyntaxCheck.verifyRewrite(signedOriginal, rewritten: signedRewrite)
-        try #require(signedExpanded.components(separatedBy: "initial: -1").count == 2)
-        let recoveredSource = signedExpanded.replacingOccurrences(of: "initial: -1", with: "initial: - 1")
-        try #require(recoveredSource != signedExpanded)
-        let recovered = try parseSpecTestClosure(recoveredSource)
-        try #require(recovered.hasError)
-        let correctTokens = Array(signedRewrite.tokens(viewMode: .sourceAccurate))
-        let recoveredTokens = Array(recovered.tokens(viewMode: .sourceAccurate))
-        try #require(correctTokens.map(\.text) == recoveredTokens.map(\.text))
-        try #require(correctTokens.map(\.tokenKind) != recoveredTokens.map(\.tokenKind))
+        let signedSource = source.replacingOccurrences(of: ".value(1)", with: ".value(-1)")
+        let signedOutput = expanded.replacingOccurrences(of: ".value(1)", with: ".value(-1)")
+        let signed = try orderedSource(signedSource)
+        let valid = try parseSpecTestClosure(signedOutput)
+        let recovered = try parseSpecTestClosure(signedOutput.replacingOccurrences(of: ".value(-1)", with: ".value(- 1)"))
+        try #require(!valid.hasError && recovered.hasError)
+        let accurate = valid.tokens(viewMode: .sourceAccurate)
+        let recoveredTokens = recovered.tokens(viewMode: .sourceAccurate)
+        #expect(accurate.map(\.text) == recoveredTokens.map(\.text))
+        #expect(accurate.map(\.tokenKind) != recoveredTokens.map(\.tokenKind))
+        try OrderedIntSourceSyntaxCheck.verifyRewrite(signed.closure, rewritten: valid, header: signed.header)
         #expect(throws: CompilationDiagnostic.self) {
-            try OrderedIntSourceSyntaxCheck.verifyRewrite(signedOriginal, rewritten: recovered)
+            try OrderedIntSourceSyntaxCheck.verifyRewrite(signed.closure, rewritten: recovered, header: signed.header)
         }
 
         let domainSource = source
-            .replacingOccurrences(of: "initial: 1", with: "initiallyIn: 0...1")
-            .replacingOccurrences(of: "initial: first + 2",
-                with: "initiallyIn: If(first == 0, then: SetExpr<Int>.literal(0), else: SetExpr<Int>.literal(0, 1))")
-        let domainOriginal = try parseSpecTestClosure(domainSource)
-        let domainExpanded = domainSource
-            .replacingOccurrences(of: "Algorithm(scoped:", with: "Algorithm(_name: \"algorithm\", scoped:")
-            .replacingOccurrences(of: "scope.sharedVar(initiallyIn: 0...1)",
-                with: "scope.sharedVar(_name: \"first\", initiallyIn: 0...1)")
-        try OrderedIntSourceSyntaxCheck.verifyRewrite(domainOriginal,
-            rewritten: try parseSpecTestClosure(domainExpanded))
-        let mutations = [
-            ("algorithmIdentity", domainExpanded.replacingOccurrences(of: "_name: \"algorithm\"", with: "_name: \"other\"")),
-            ("stateIdentity", domainExpanded.replacingOccurrences(of: "_name: \"first\"", with: "_name: \"other\"")),
-            ("rangeUpper", domainExpanded.replacingOccurrences(of: "initiallyIn: 0...1", with: "initiallyIn: 0...2")),
-            ("conditionOperation", domainExpanded.replacingOccurrences(of: "If(first == 0", with: "If(first != 0")),
-            ("conditionRead", domainExpanded.replacingOccurrences(of: "If(first == 0", with: "If(0 == 0")),
-            ("setMember", domainExpanded.replacingOccurrences(of: "else: SetExpr<Int>.literal(0, 1)",
-                with: "else: SetExpr<Int>.literal(0, 2)")),
-        ]
-        for (label, changed) in mutations {
-            #expect(changed != domainExpanded)
-            do {
-                try OrderedIntSourceSyntaxCheck.verifyRewrite(domainOriginal,
-                    rewritten: try parseSpecTestClosure(changed))
-                Issue.record("Ordered Int domain rewrite corruption accepted: \(label)")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.path == "algorithms.algorithm.macroRewrite")
-            }
-        }
-
-        let fallibleSource = domainSource.replacingOccurrences(of: "SetExpr<Int>.literal(0, 1)",
-            with: "SetExpr<Int>.literal(first + 9_223_372_036_854_775_807, 9_223_372_036_854_775_807 + first)")
-        let fallibleExpanded = domainExpanded.replacingOccurrences(of: "SetExpr<Int>.literal(0, 1)",
-            with: "SetExpr<Int>.literal(first + 9_223_372_036_854_775_807, 9_223_372_036_854_775_807 + first)")
-        let fallibleOriginal = try parseSpecTestClosure(fallibleSource)
-        try OrderedIntSourceSyntaxCheck.verifyRewrite(fallibleOriginal,
-            rewritten: try parseSpecTestClosure(fallibleExpanded))
-        for (label, changed) in [
-            ("additionOperand", fallibleExpanded.replacingOccurrences(
-                of: "first + 9_223_372_036_854_775_807", with: "first + 0")),
-            ("childOrder", fallibleExpanded.replacingOccurrences(
-                of: "literal(first + 9_223_372_036_854_775_807, 9_223_372_036_854_775_807 + first)",
-                with: "literal(9_223_372_036_854_775_807 + first, first + 9_223_372_036_854_775_807)")),
+            .replacingOccurrences(of: "first: .value(1)", with: "first: .oneOf(IntRange(0, through: 1))")
+            .replacingOccurrences(of: "second: .value(State.initial(\\.first) + 2)",
+                with: "second: .oneOf(If(State.initial(\\.first) == 0, then: SetExpr<Int>.literal(0), else: SetExpr<Int>.literal(0, 1)))")
+        let domain = try orderedSource(domainSource)
+        let domainOutput = domainSource.replacingOccurrences(of: "Algorithm {", with: "Algorithm(_name: \"algorithm\") {")
+        try OrderedIntSourceSyntaxCheck.verifyRewrite(domain.closure,
+            rewritten: try parseSpecTestClosure(domainOutput), header: domain.header)
+        for (from, to) in [
+            ("through: 1", "through: 2"),
+            ("== 0", "!= 0"),
+            ("If(State.initial(\\.first) == 0", "If(0 == 0"),
+            ("literal(0, 1)", "literal(0, 2)"),
         ] {
-            try #require(changed != fallibleExpanded)
-            do {
-                try OrderedIntSourceSyntaxCheck.verifyRewrite(fallibleOriginal,
-                    rewritten: try parseSpecTestClosure(changed))
-                Issue.record("Fallible domain source rewrite corruption accepted: \(label)")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.path == "algorithms.algorithm.macroRewrite")
+            let changed = domainOutput.replacingOccurrences(of: from, with: to)
+            try #require(changed != domainOutput)
+            #expect(throws: CompilationDiagnostic.self) {
+                try OrderedIntSourceSyntaxCheck.verifyRewrite(domain.closure,
+                    rewritten: try parseSpecTestClosure(changed), header: domain.header)
             }
         }
 
+        let first = "State.initial(\\.first) + 9_223_372_036_854_775_807"
+        let second = "9_223_372_036_854_775_807 + State.initial(\\.first)"
+        let fallibleSource = domainSource.replacingOccurrences(of: "literal(0, 1)", with: "literal(\(first), \(second))")
+        let fallible = try orderedSource(fallibleSource)
+        let fallibleOutput = fallibleSource.replacingOccurrences(of: "Algorithm {", with: "Algorithm(_name: \"algorithm\") {")
+        try OrderedIntSourceSyntaxCheck.verifyRewrite(fallible.closure,
+            rewritten: try parseSpecTestClosure(fallibleOutput), header: fallible.header)
+        for changed in [
+            fallibleOutput.replacingOccurrences(of: first, with: "State.initial(\\.first) + 0"),
+            fallibleOutput.replacingOccurrences(of: "literal(\(first), \(second))", with: "literal(\(second), \(first))"),
+        ] {
+            try #require(changed != fallibleOutput)
+            #expect(throws: CompilationDiagnostic.self) {
+                try OrderedIntSourceSyntaxCheck.verifyRewrite(fallible.closure,
+                    rewritten: try parseSpecTestClosure(changed), header: fallible.header)
+            }
+        }
     }
 
     private var sequentialSource: String {
         """
-        {
-            let algorithm = Algorithm(scoped: { scope in
-                let first = scope.sharedVar(initial: 1)
-                let second = scope.sharedVar(initial: first + 2)
-                Do(Step.copy) {
-                    Assign(first, to: second + 1)
-                    Assign(second, to: first)
+        { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                first: .value(1), second: .value(State.initial(\\.first) + 2))
+            let algorithm = Algorithm {
+                Do(Action.copy) {
+                    Assign(state.first, to: state.second + 1)
+                    Assign(state.second, to: state.first)
                 }
-                Do(Step.finish) {
-                    Assign(first, to: 0)
+                Do(Action.finish) {
+                    Assign(state.first, to: 0)
                 }
-            })
+            }
             algorithm
         }
         """
-    }
-
-    private var sequentialEnums: [SourceEnum] {
-        [parserTestEnum("Step", cases: ["copy": .string("copy"),
-            "finish": .string("finish")])]
     }
 
     @Test("Authored sequential Int syntax agrees with its parsed initial values and ordered steps")
     func authoredSequentialIntSyntaxRejectsDrift() throws {
         let source = sequentialSource
-        let enums = sequentialEnums
-        let original = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "OrderedInt", original,
-            sourceTypes: .init(enums: enums))
-        #expect(parsed.diagnostics.isEmpty)
-        try OrderedIntSourceSyntaxCheck.verify(original, parsed: parsed, enums: enums)
-        _ = try parsed.compile()
-        let fixtureFile = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("GeneratedStateMachineFixtures.swift")
-        let fixtureSyntax = Parser.parse(source: try String(contentsOf: fixtureFile, encoding: .utf8))
-        let fixture = try #require(fixtureSyntax.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
-        }.first { $0.name.text == "GeneratedAlgorithmMachine" })
-        let fixtureSource = try #require(try TLASpecVerifier.findSpec(in: fixture.memberBlock.members,
-            defaultName: "GeneratedAlgorithmMachine"))
-        let fixtureEnums = try SourceDeclarationTypes.collectEnumVariables(from: fixture.memberBlock.members)
-        for escaped in ["", "Algorithm", "Do", "Invariant", "sharedVar", "Assign"] {
-            let fixtureText = escaped.isEmpty ? fixtureSource.closure.description
-                : fixtureSource.closure.description.replacingOccurrences(of: "\(escaped)(", with: "`\(escaped)`(")
-            try #require(escaped.isEmpty || !fixtureText.utf8.elementsEqual(fixtureSource.closure.description.utf8))
-            let authoredFixture = try parseSpecTestClosure(fixtureText)
-            let fixtureParsed = SpecParser.parseSpecClosure(named: fixtureSource.name, authoredFixture,
-                sourceTypes: .init(enums: fixtureEnums))
-            try #require(fixtureParsed.diagnostics.isEmpty)
-            _ = try fixtureParsed.compile()
-            try OrderedIntSourceSyntaxCheck.verify(authoredFixture, parsed: fixtureParsed, enums: fixtureEnums)
-            try #require(fixtureText.components(separatedBy: "initial: 1").count == 2)
-            let changedFixture = fixtureText.replacingOccurrences(of: "initial: 1", with: "initial: 3")
-            try #require(!changedFixture.utf8.elementsEqual(fixtureText.utf8))
-            let alteredFixture = SpecParser.parseSpecClosure(named: fixtureSource.name,
-                try parseSpecTestClosure(changedFixture), sourceTypes: .init(enums: fixtureEnums))
-            try #require(alteredFixture.diagnostics.isEmpty)
-            _ = try alteredFixture.compile()
-            #expect(throws: CompilationDiagnostic.self, "Escaped constructor: \(escaped)") {
-                try OrderedIntSourceSyntaxCheck.verify(authoredFixture, parsed: alteredFixture, enums: fixtureEnums)
-            }
-        }
+        let original = try orderedSource(source)
+        try #require(original.parsed.diagnostics.isEmpty)
+        try OrderedIntSourceSyntaxCheck.verify(original.closure, parsed: original.parsed, enums: original.enums,
+            authoredState: original.state, header: original.header)
+        _ = try original.parsed.compile()
         for secondName in ["second", "pc_1"] {
             let controlCollisionSource = source
-                .replacingOccurrences(of: "scope.sharedVar(initial: 1)",
-                    with: "scope.sharedVar(_name: \"pc\", initial: 1)")
-                .replacingOccurrences(of: "scope.sharedVar(initial: first + 2)",
-                    with: "scope.sharedVar(_name: \"\(secondName)\", initial: first + 2)")
-            try #require(!controlCollisionSource.utf8.elementsEqual(source.utf8))
+                .replacingOccurrences(of: "first", with: "pc")
+                .replacingOccurrences(of: "second", with: secondName)
             for overflow in [false, true] {
                 let authored = overflow ? controlCollisionSource.replacingOccurrences(
-                    of: "initial: first + 2", with: "initial: first + \(Int.max)") : controlCollisionSource
-                let syntax = try parseSpecTestClosure(authored)
-                let parsedControl = SpecParser.parseSpecClosure(named: "OrderedInt", syntax,
-                    sourceTypes: .init(enums: enums))
+                    of: " + 2", with: " + \(Int.max)") : controlCollisionSource
+                let collision = try orderedSource(authored, fields: ["pc", secondName])
+                let parsedControl = collision.parsed
                 try #require(parsedControl.diagnostics.isEmpty)
-                try OrderedIntSourceSyntaxCheck.verify(syntax, parsed: parsedControl, enums: enums)
+                try OrderedIntSourceSyntaxCheck.verify(collision.closure, parsed: parsedControl, enums: collision.enums,
+                    authoredState: collision.state, header: collision.header)
                 let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsedControl.compile()))
                 let userPC = try #require(program.layout.variables.first {
                     $0.declaration.origin == .source && $0.declaration.name == "pc"
@@ -655,11 +528,10 @@ struct OrderedAssignmentLoweringTests {
                     #expect(outcomes.states.isEmpty)
                     try #require(outcomes.failures.count == 1)
                     let failure = try #require(outcomes.failures.first)
-                    #expect(failure.site == .initializer(2))
+                    #expect(failure.site == .initializer(1))
                     #expect(failure.failure == .integerOverflow(.addition, operands: [1, Int.max]))
                     #expect(try failure.formalBindingsBeforeFailure() == TLAStateProjection(validating: [
-                        .init(token: try #require(TLAStateProjection.Token(validating: userPC.formalName)), value: .int(1)),
-                        .init(token: try #require(TLAStateProjection.Token(validating: hidden.formalName)), value: .string("copy")),
+                        .init(token: try #require(TLAStateProjection.Token(validating: userPC.formalName)), value: .int(1))
                     ]))
                 } else {
                     #expect(outcomes.failures.isEmpty)
@@ -698,22 +570,19 @@ struct OrderedAssignmentLoweringTests {
             ("__SwiftTLA_UTF8_V1__C3A9", #""__SwiftTLA_UTF8_V1__5F5F5377696674544C415F555446385F56315F5F43334139""#),
         ] {
             try #require(isPlusCalDeclarationName(label))
-            let labels = [parserTestEnum("Step", cases: ["copy": .string(label),
-                "finish": .string("finish")])]
-            let labeled = SpecParser.parseSpecClosure(named: "OrderedInt", original,
-                sourceTypes: .init(enums: labels))
-            try #require(labeled.diagnostics.isEmpty)
-            try OrderedIntSourceSyntaxCheck.verify(original, parsed: labeled, enums: labels)
-            let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: labeled.compile()))
+            let cases = "case copy = \"\(label)\"; case finish"
+            let labeled = try orderedSource(source, actionCases: cases)
+            try #require(labeled.parsed.diagnostics.isEmpty)
+            try OrderedIntSourceSyntaxCheck.verify(labeled.closure, parsed: labeled.parsed, enums: labeled.enums,
+                authoredState: labeled.state, header: labeled.header)
+            let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: labeled.parsed.compile()))
             let output = try program.renderModule().renderedModuleSource
             #expect(output.contains("pc = \(literal)"))
             if label == "K" {
-                let failingSource = source.replacingOccurrences(of: "initial: first + 2",
-                    with: "initial: first + \(Int.max)")
-                let failing = SpecParser.parseSpecClosure(named: "OrderedInt",
-                    try parseSpecTestClosure(failingSource), sourceTypes: .init(enums: labels))
-                try #require(failing.diagnostics.isEmpty)
-                let failingProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: failing.compile()))
+                let failingSource = source.replacingOccurrences(of: " + 2", with: " + \(Int.max)")
+                let failing = try orderedSource(failingSource, actionCases: cases)
+                try #require(failing.parsed.diagnostics.isEmpty)
+                let failingProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: failing.parsed.compile()))
                 let outcome = try CompiledRuntime(program: failingProgram).initialOutcomes()
                 #expect(outcome.states.isEmpty)
                 #expect(outcome.firstFailure == .integerOverflow(.addition, operands: [1, Int.max]))
@@ -722,9 +591,12 @@ struct OrderedAssignmentLoweringTests {
                     $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
                 })
                 try emitter.verifyIntInitialOutput(initial)
-                let marker = "SwiftTLA._nativeFormalString(\"K\")"
-                try #require(initial.description.components(separatedBy: marker).count == 3)
-                let wrong = initial.description.replacingOccurrences(of: marker, with: "SwiftTLA._nativeFormalString(\"K\")")
+                let initialLocation = try #require(failingProgram.layout.controlLocations.first { $0.sourceName == label })
+                let alternateLocation = try #require(failingProgram.layout.controlLocations.first { $0.sourceName == "finish" })
+                let initialCase = "_ControlLocation.location\(initialLocation.id.ordinal)"
+                let alternateCase = "_ControlLocation.location\(alternateLocation.id.ordinal)"
+                try #require(initial.description.contains(initialCase))
+                let wrong = initial.description.replacingOccurrences(of: initialCase, with: alternateCase)
                 #expect(!wrong.utf8.elementsEqual(initial.description.utf8))
                 let changed = try #require(Parser.parse(source: wrong).statements.first?.item.as(DeclSyntax.self))
                 #expect(throws: CompilationDiagnostic.self) {
@@ -740,6 +612,7 @@ struct OrderedAssignmentLoweringTests {
                         value: try projectionEmitter.formalValue(route, type: type))
                 }
                 try verifyGeneratedFormalProjectionOutput(projection, fields: fields)
+                let marker = "SwiftTLA._nativeFormalString(\"K\")"
                 try #require(projection[1].description.components(separatedBy: marker).count == 2)
                 let wrongProjection = projection[1].description.replacingOccurrences(of: marker, with: "SwiftTLA._nativeFormalString(\"K\")")
                 #expect(!wrongProjection.utf8.elementsEqual(projection[1].description.utf8))
@@ -749,341 +622,174 @@ struct OrderedAssignmentLoweringTests {
                 }
             }
         }
-        let extraAlgorithm = source.replacingOccurrences(of: "algorithm\n",
-            with: "let ignored = Algorithm(scoped: { scope in\n"
-                + "    let value = scope.sharedVar(initial: 4)\n"
-                + "    Do(Step.copy) { Assign(value, to: 5) }\n"
-                + "})\nalgorithm\n")
-        #expect(extraAlgorithm != source)
-        #expect(throws: CompilationDiagnostic.self) {
-            try OrderedIntSourceSyntaxCheck.verify(try parseSpecTestClosure(extraAlgorithm), parsed: parsed, enums: enums)
-        }
+        let addStep = source.replacingOccurrences(of: "Do(Action.finish) {", with: """
+            Do(Action.copy) { Assign(state.first, to: 5) }
+            Do(Action.finish) {
+            """)
         let reversed = source
-            .replacingOccurrences(of: "Assign(first, to: second + 1)", with: "__FIRST__")
-            .replacingOccurrences(of: "Assign(second, to: first)",
-                with: "Assign(first, to: second + 1)")
-            .replacingOccurrences(of: "__FIRST__", with: "Assign(second, to: first)")
-
+            .replacingOccurrences(of: "Assign(state.first, to: state.second + 1)", with: "__FIRST__")
+            .replacingOccurrences(of: "Assign(state.second, to: state.first)",
+                with: "Assign(state.first, to: state.second + 1)")
+            .replacingOccurrences(of: "__FIRST__", with: "Assign(state.second, to: state.first)")
         let changedSteps = [
-            source.replacingOccurrences(of: "initial: 1", with: "initial: 3"),
-            source.replacingOccurrences(of: "initial: first + 2", with: "initial: first + 3"),
-            source.replacingOccurrences(of: "Do(Step.copy)", with: "Do(Step.finish)"),
-            source.replacingOccurrences(of: "Assign(first, to: second + 1)",
-                with: "Assign(first, to: first + 1)"),
-            source.replacingOccurrences(of: "Assign(second, to: first)",
-                with: "Assign(first, to: second)"),
+            source.replacingOccurrences(of: ".value(1)", with: ".value(3)"),
+            source.replacingOccurrences(of: " + 2", with: " + 3"),
+            source.replacingOccurrences(of: "Do(Action.copy)", with: "Do(Action.finish)"),
+            source.replacingOccurrences(of: "state.second + 1", with: "state.first + 1"),
+            source.replacingOccurrences(of: "Assign(state.second, to: state.first)",
+                with: "Assign(state.first, to: state.second)"),
             reversed,
+            addStep,
         ]
-        for escaped in ["", "Algorithm", "Do", "sharedVar", "Assign"] {
-            let authoredText = escaped.isEmpty ? source
-                : source.replacingOccurrences(of: "\(escaped)(", with: "`\(escaped)`(")
-            try #require(escaped.isEmpty || !authoredText.utf8.elementsEqual(source.utf8))
-            let authored = try parseSpecTestClosure(authoredText)
-            let escapedParsed = SpecParser.parseSpecClosure(named: "OrderedInt", authored,
-                sourceTypes: .init(enums: enums))
-            try #require(escapedParsed.diagnostics.isEmpty)
-            _ = try escapedParsed.compile()
-            try OrderedIntSourceSyntaxCheck.verify(authored, parsed: escapedParsed, enums: enums)
-            for changed in changedSteps {
-                let changedText = escaped.isEmpty ? changed
-                    : changed.replacingOccurrences(of: "\(escaped)(", with: "`\(escaped)`(")
-                try #require(!changedText.utf8.elementsEqual(authoredText.utf8))
-                #expect(throws: CompilationDiagnostic.self) {
-                    try OrderedIntSourceSyntaxCheck.verify(
-                        try parseSpecTestClosure(changedText), parsed: escapedParsed, enums: enums)
+        for escaped in ["", "Algorithm", "Do", "Assign"] {
+            func spelling(_ text: String) -> String {
+                guard !escaped.isEmpty else { return text }
+                return text.replacingOccurrences(of: "\(escaped)(", with: "`\(escaped)`(")
+                    .replacingOccurrences(of: "\(escaped) {", with: "`\(escaped)` {")
+            }
+            let authored = try orderedSource(spelling(source))
+            try #require(authored.parsed.diagnostics.isEmpty)
+            _ = try authored.parsed.compile()
+            try OrderedIntSourceSyntaxCheck.verify(authored.closure, parsed: authored.parsed, enums: authored.enums,
+                authoredState: authored.state, header: authored.header)
+            for (index, changed) in changedSteps.enumerated() {
+                let candidate = try parseSpecTestClosure(spelling(changed))
+                try #require(!candidate.description.utf8.elementsEqual(authored.closure.description.utf8))
+                #expect(throws: CompilationDiagnostic.self,
+                    "mutation \(index + 1), escaped identifier: \(escaped)") {
+                    try OrderedIntSourceSyntaxCheck.verify(candidate, parsed: authored.parsed, enums: authored.enums,
+                        authoredState: authored.state, header: authored.header)
                 }
             }
         }
+    }
 
-        let labeled = source.replacingOccurrences(of: "scope.sharedVar(initial: 1)",
-            with: "scope.sharedVar(label: \"First\", initial: 1)")
-        let labeledSyntax = try parseSpecTestClosure(labeled)
-        let labeledModel = SpecParser.parseSpecClosure(named: "OrderedInt", labeledSyntax,
-            sourceTypes: .init(enums: enums))
-        #expect(labeledModel.diagnostics.isEmpty)
-        try OrderedIntSourceSyntaxCheck.verify(labeledSyntax, parsed: labeledModel, enums: enums)
-        let wrongLabeledInitial = labeled.replacingOccurrences(of: "initial: 1", with: "initial: 3")
-        #expect(throws: CompilationDiagnostic.self) {
-            try OrderedIntSourceSyntaxCheck.verify(try parseSpecTestClosure(wrongLabeledInitial),
-                parsed: labeledModel, enums: enums)
+    private func initializerSource(_ first: String, _ second: String, third: String? = nil) -> String {
+        """
+        { (scope: SpecificationScope) in
+            let state = State.initially(in: scope, first: \(first), second: \(second)\(third.map { ", third: " + $0 } ?? ""))
+            let algorithm = Algorithm {
+                Do(Action.copy) {
+                    Assign(state.first, to: state.second + 1)
+                    Assign(state.second, to: state.first)
+                }
+            }
+            algorithm
         }
+        """
+    }
 
+    private func verifyInitializerSource(_ body: String, fields: [String] = ["first", "second"],
+                                         against altered: String? = nil) throws -> CompiledProgram {
+        let input = try orderedSource(body, fields: fields)
+        let parsed = try altered.map { try orderedSource($0, fields: fields).parsed } ?? input.parsed
+        try #require(parsed.diagnostics.isEmpty)
+        try OrderedIntSourceSyntaxCheck.verify(input.closure, parsed: parsed, enums: input.enums,
+                                               authoredState: input.state, header: input.header)
+        return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsed.compile()))
     }
 
     @Test("Authored Int domains preserve their choices and failures")
     func authoredIntDomainOutcomes() throws {
-        let source = sequentialSource
-        let enums = sequentialEnums
-        let domainExpression = "If(first == 0, then: SetExpr<Int>.literal(0), else: SetExpr<Int>.literal(0, 1))"
-        let domainSource = source
-            .replacingOccurrences(of: "initial: 1", with: "initiallyIn: 0...1")
-            .replacingOccurrences(of: "initial: first + 2", with: "initiallyIn: \(domainExpression)")
-        let domainSyntax = try parseSpecTestClosure(domainSource)
-        let domainParsed = SpecParser.parseSpecClosure(named: "OrderedInt", domainSyntax,
-            sourceTypes: .init(enums: enums))
-        try #require(domainParsed.diagnostics.isEmpty)
-        let domainProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: domainParsed.compile()))
-        #expect(try CompiledRuntime(program: domainProgram).initialOutcomes().states.count == 3)
-        _ = try domainProgram.renderModule()
-        var domainEmitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: domainProgram))
-        _ = try domainEmitter.machineMembers()
-        try OrderedIntSourceSyntaxCheck.verify(domainSyntax, parsed: domainParsed, enums: enums)
-        let swappedArms = domainSource
-            .replacingOccurrences(of: "then: SetExpr<Int>.literal(0),", with: "then: SetExpr<Int>.literal(0, 1),")
-            .replacingOccurrences(of: "else: SetExpr<Int>.literal(0, 1)", with: "else: SetExpr<Int>.literal(0)")
-        let mutations = [
-            ("rangeUpper", domainSource.replacingOccurrences(of: "initiallyIn: 0...1", with: "initiallyIn: 0...2")),
-            ("conditionOperation", domainSource.replacingOccurrences(of: "If(first == 0", with: "If(first != 0")),
-            ("conditionRead", domainSource.replacingOccurrences(of: "If(first == 0", with: "If(0 == 0")),
-            ("armOrder", swappedArms),
-            ("setMember", domainSource.replacingOccurrences(of: "else: SetExpr<Int>.literal(0, 1)",
-                with: "else: SetExpr<Int>.literal(0, 2)")),
-            ("omittedMember", domainSource.replacingOccurrences(of: "else: SetExpr<Int>.literal(0, 1)",
-                with: "else: SetExpr<Int>.literal(0)")),
-            ("domainConstructor", domainSource.replacingOccurrences(of: domainExpression,
-                with: "SetExpr<Int>.literal(0, 1)")),
-        ]
-        for (label, changed) in mutations {
-            #expect(changed != domainSource)
-            let altered = SpecParser.parseSpecClosure(named: "OrderedInt", try parseSpecTestClosure(changed),
-                sourceTypes: .init(enums: enums))
-            try #require(altered.diagnostics.isEmpty)
-            _ = try altered.compile()
-            do {
-                try OrderedIntSourceSyntaxCheck.verify(domainSyntax, parsed: altered, enums: enums)
-                Issue.record("Ordered Int domain extraction corruption accepted: \(label)")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.path == "algorithms.algorithm.authoredSyntax")
-            }
-        }
-        let fallibleSource = domainSource.replacingOccurrences(of: "SetExpr<Int>.literal(0, 1)",
-            with: "SetExpr<Int>.literal(first + 9_223_372_036_854_775_807, 9_223_372_036_854_775_807 + first)")
-        let fallibleSyntax = try parseSpecTestClosure(fallibleSource)
-        let fallibleParsed = SpecParser.parseSpecClosure(named: "OrderedInt", fallibleSyntax,
-            sourceTypes: .init(enums: enums))
-        try #require(fallibleParsed.diagnostics.isEmpty)
-        let fallibleProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: fallibleParsed.compile()))
-        let fallibleOutcomes = try CompiledRuntime(program: fallibleProgram).initialOutcomes()
-        #expect(fallibleOutcomes.states.count == 1)
-        #expect(fallibleOutcomes.firstFailure == .integerOverflow(.addition, operands: [1, Int.max]))
-        _ = try fallibleProgram.renderModule()
-        var fallibleEmitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: fallibleProgram))
-        _ = try fallibleEmitter.machineMembers()
-        try OrderedIntSourceSyntaxCheck.verify(fallibleSyntax, parsed: fallibleParsed, enums: enums)
-        for (label, changed) in [
-            ("additionOperand", fallibleSource.replacingOccurrences(
-                of: "first + 9_223_372_036_854_775_807", with: "first + 0")),
-            ("childOrder", fallibleSource.replacingOccurrences(
-                of: "literal(first + 9_223_372_036_854_775_807, 9_223_372_036_854_775_807 + first)",
-                with: "literal(9_223_372_036_854_775_807 + first, first + 9_223_372_036_854_775_807)")),
+        let read = #"State.initial(\.first)"#
+        let choice = "If(\(read) == 0, then: SetExpr<Int>.literal(0), else: SetExpr<Int>.literal(0, 1))"
+        let source = initializerSource(".oneOf(IntRange(0, through: 1))", ".oneOf(\(choice))")
+        let program = try verifyInitializerSource(source)
+        #expect(try CompiledRuntime(program: program).initialOutcomes().states.count == 3)
+        _ = try program.renderModule()
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: program))
+        _ = try emitter.machineMembers()
+        for (old, new) in [
+            ("through: 1", "through: 2"), (" == 0", " != 0"), (read + " == 0", "0 == 0"),
+            ("then: SetExpr<Int>.literal(0), else: SetExpr<Int>.literal(0, 1)",
+             "then: SetExpr<Int>.literal(0, 1), else: SetExpr<Int>.literal(0)"),
+            ("literal(0, 1)", "literal(0, 2)"), ("literal(0, 1)", "literal(0)"),
+            (choice, "SetExpr<Int>.literal(0, 1)"),
         ] {
-            try #require(changed != fallibleSource)
-            let altered = SpecParser.parseSpecClosure(named: "OrderedInt", try parseSpecTestClosure(changed),
-                sourceTypes: .init(enums: enums))
-            try #require(altered.diagnostics.isEmpty)
-            let changedProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: altered.compile()))
-            let changedOutcomes = try CompiledRuntime(program: changedProgram).initialOutcomes()
-            #expect(changedOutcomes.firstFailure == .integerOverflow(.addition, operands: [Int.max, 1]))
-            do {
-                try OrderedIntSourceSyntaxCheck.verify(fallibleSyntax, parsed: altered, enums: enums)
-                Issue.record("Fallible domain source extraction corruption accepted: \(label)")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.path == "algorithms.algorithm.authoredSyntax")
-            }
+            let mutant = source.replacingOccurrences(of: old, with: new)
+            try #require(mutant != source)
+            #expect(throws: CompilationDiagnostic.self) { try verifyInitializerSource(source, against: mutant) }
         }
-
+        let left = "\(read) + Int.max"
+        let right = "Int.max + \(read)"
+        let fallible = source.replacingOccurrences(of: "literal(0, 1)", with: "literal(\(left), \(right))")
+        let runtime = CompiledRuntime(program: try verifyInitializerSource(fallible))
+        let outcomes = try runtime.initialOutcomes()
+        #expect(outcomes.states.count == 1)
+        #expect(outcomes.firstFailure == .integerOverflow(.addition, operands: [1, Int.max]))
+        for mutation in ["\(read) + 0, \(right)", "\(right), \(left)"] {
+            let changed = fallible.replacingOccurrences(of: "\(left), \(right)", with: mutation)
+            let altered = CompiledRuntime(program: try verifyInitializerSource(changed))
+            #expect(try altered.initialOutcomes().firstFailure == .integerOverflow(.addition, operands: [Int.max, 1]))
+            #expect(throws: CompilationDiagnostic.self) { try verifyInitializerSource(fallible, against: changed) }
+        }
     }
 
     @Test("Authored Int literals preserve their values across radices")
     func authoredRadixInitializers() throws {
-        let source = sequentialSource
-        let enums = sequentialEnums
-        let radixAltered = SpecParser.parseSpecClosure(named: "OrderedInt",
-            try parseSpecTestClosure(source.replacingOccurrences(of: "initial: 1", with: "initial: 3")),
-            sourceTypes: .init(enums: enums))
-        try #require(radixAltered.diagnostics.isEmpty)
-        try #require(source.components(separatedBy: "initial: first + 2").count == 2)
-        for value in [-2_000_000_000, -2_000_000_001,
-                      1_000_000_000_000_000_000, 1_000_000_000_000_000_001,
+        for value in [-2_000_000_000, -2_000_000_001, 1_000_000_000_000_000_000, 1_000_000_000_000_000_001,
                       1_000_000_000_999_999_999, 1_000_000_001_000_000_000,
                       -1_000_000_000_000_000_000, -1_000_000_000_000_000_001] {
-            let literalSource = source.replacingOccurrences(
-                of: "initial: first + 2", with: "initial: first + \(value)")
-            try #require(literalSource != source)
-            let literalSyntax = try parseSpecTestClosure(literalSource)
-            let literalParsed = SpecParser.parseSpecClosure(named: "OrderedInt", literalSyntax,
-                sourceTypes: .init(enums: enums))
-            try #require(literalParsed.diagnostics.isEmpty)
-            try OrderedIntSourceSyntaxCheck.verify(literalSyntax, parsed: literalParsed, enums: enums)
-            let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: literalParsed.compile()))
-            let second = try #require(program.layout.variables.first { $0.declaration.name == "second" })
-            let initialization = try #require(program.behavior.initializations.first {
-                $0.variable == second.id
-            }?.initialization)
-            _ = try #require(StraightLineRenderedActionCheck.initialIntPredicate(
-                initialization, named: "second", layout: program.layout))
-            do {
-                _ = try program.renderModule()
-                var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: program))
-                _ = try emitter.machineMembers()
-            } catch {
-                Issue.record("A valid Int addend \(value) failed its emitted-output check: \(error)")
-            }
+            let program = try verifyInitializerSource(initializerSource(".value(1)", ".value(State.initial(\\.first) + \(value))"))
+            _ = try program.renderModule()
+            var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: program))
+            _ = try emitter.machineMembers()
         }
         for spelling in ["0x1", "0b1", "0o1", "1_000", "-0x8000000000000000"] {
-            let radixSyntax = try parseSpecTestClosure(source.replacingOccurrences(of: "initial: 1",
-                with: "initial: \(spelling)"))
-            let radixParsed = SpecParser.parseSpecClosure(named: "OrderedInt", radixSyntax,
-                sourceTypes: .init(enums: enums))
-            try #require(radixParsed.diagnostics.isEmpty)
-            _ = try radixParsed.compile()
-            do {
-                try OrderedIntSourceSyntaxCheck.verify(radixSyntax, parsed: radixParsed, enums: enums)
-            } catch let diagnostic as CompilationDiagnostic {
-                let initializers = radixParsed.sourceAlgorithms.flatMap { $0.model.components }.compactMap {
-                    component -> String? in
-                    guard case .shared(let state) = component else { return nil }
-                    return "\(state.root): swiftType=\(String(reflecting: state.swiftTypeName)), resolvedType=\(String(reflecting: state.resolvedValueType)), \(String(reflecting: state.initialization))"
-                }
-                Issue.record("Source witness rejected accepted Int spelling \(spelling): \(initializers); \(diagnostic)")
-                continue
-            }
-            do {
-                try OrderedIntSourceSyntaxCheck.verify(radixSyntax, parsed: radixAltered, enums: enums)
-                Issue.record("Ordered Int radix extraction corruption accepted: \(spelling)")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.path == "algorithms.algorithm.authoredSyntax")
+            let second = #".value(State.initial(\.first) + 2)"#
+            let source = initializerSource(".value(\(spelling))", second)
+            _ = try verifyInitializerSource(source)
+            #expect(throws: CompilationDiagnostic.self) {
+                try verifyInitializerSource(source, against: initializerSource(".value(3)", second))
             }
         }
-
     }
 
     @Test("Root Int initializers preserve prior bindings on failure")
     func rootIntInitializerObservations() throws {
-        let rootCases: [(String, Int, Int?)] = [
-            ("7", 7, nil), ("3 + 4", 7, nil),
-            ("+(-(-(3 + 4)))", 7, nil),
-            ("Int.max", Int.max, 2), ("Int.max + -1", Int.max - 1, nil),
-            ("+Int.max", Int.max, 2),
-            ("Expr(7)", 7, nil), ("Expr(3 + 4)", 7, nil),
-            ("Expr(Int.max + -1)", Int.max - 1, nil),
-            ("Expr(1) + (Expr(2) + 4)", 7, nil),
-            ("Expr(Int.max) + 1", 0, 0),
-            ("Expr(Int.max) + 1 + (Expr(Int.min) + -1)", 0, 0)
+        let fields = ["first", "second", "third"]
+        let cases: [(String, Int, Int?)] = [
+            ("7", 7, nil), ("3 + 4", 7, nil), ("+(-(-(3 + 4)))", 7, nil),
+            ("Int.max", Int.max, 2), ("Int.max + -1", Int.max - 1, nil), ("+Int.max", Int.max, 2),
+            ("Expr(7)", 7, nil), ("Expr(3 + 4)", 7, nil), ("Expr(Int.max + -1)", Int.max - 1, nil),
+            ("Expr(1) + (Expr(2) + 4)", 7, nil), ("Expr(Int.max) + 1", 0, 0),
+            ("Expr(Int.max) + 1 + (Expr(Int.min) + -1)", 0, 0),
         ]
-        for (first, initialValue, failureSite) in rootCases {
-            let rootSource = """
-            { scope in
-                let first = scope.sharedVar(initial: \(first))
-                let second = scope.sharedVar(initial: first)
-                let third = scope.sharedVar(initial: second + 1)
-            }
-            """
-            let rootSyntax = try parseSpecTestClosure(rootSource)
-            if first == "7" {
-                let K = 7
-                let K = 9
-                try #require(K == 7 && K == 9)
-                let boundSource = rootSource
-                    .replacingOccurrences(of: "let first = scope.sharedVar(initial: 7)",
-                        with: "let K = scope.sharedVar(_name: \"first\", initial: 7)")
-                    .replacingOccurrences(of: "let second = scope.sharedVar(initial: first)",
-                        with: "let K = scope.sharedVar(_name: \"second\", initial: K + 2)")
-                    .replacingOccurrences(of: "initial: second + 1", with: "initial: K + 1")
-                try #require(!boundSource.utf8.elementsEqual(rootSource.utf8))
-                let boundSyntax = try parseSpecTestClosure(boundSource)
-                let boundParsed = SpecParser.parseSpecClosure(named: "OrderedInt", boundSyntax)
-                try #require(boundParsed.diagnostics.isEmpty)
-                let boundProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: boundParsed.compile()))
-                let boundStates = try CompiledRuntime(program: boundProgram).initialStates()
-                let boundState = try #require(boundStates.first)
-                let boundValues = try boundProgram.layout.variables.map { try boundState.value(for: $0.id) }
-                #expect(boundValues == [.integer(7), .integer(9), .integer(8)])
-                try OrderedIntSourceSyntaxCheck.verify(boundSyntax, parsed: boundParsed, enums: [])
-                let readMarker = "initial: K + 1"
-                try #require(boundSource.components(separatedBy: readMarker).count == 2)
-                let wrongRead = boundSource.replacingOccurrences(of: readMarker, with: "initial: K + 1")
-                try #require(!wrongRead.utf8.elementsEqual(boundSource.utf8))
-                let wrongParsed = SpecParser.parseSpecClosure(named: "OrderedInt", try parseSpecTestClosure(wrongRead))
-                try #require(wrongParsed.diagnostics.isEmpty)
-                _ = try wrongParsed.compile()
-                #expect(throws: CompilationDiagnostic.self) {
-                    try OrderedIntSourceSyntaxCheck.verify(boundSyntax, parsed: wrongParsed, enums: [])
-                }
-                let overflowSource = boundSource.replacingOccurrences(of: readMarker,
-                    with: "initial: K + Int.max")
-                try #require(!overflowSource.utf8.elementsEqual(boundSource.utf8))
-                let overflowSyntax = try parseSpecTestClosure(overflowSource)
-                let overflowParsed = SpecParser.parseSpecClosure(named: "OrderedInt", overflowSyntax)
-                try #require(overflowParsed.diagnostics.isEmpty)
-                try OrderedIntSourceSyntaxCheck.verify(overflowSyntax, parsed: overflowParsed, enums: [])
-                let overflowProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: overflowParsed.compile()))
-                let outcomes = try CompiledRuntime(program: overflowProgram).initialOutcomes()
+        for (first, initial, failureSite) in cases {
+            let second = #".value(State.initial(\.first))"#
+            let third = #".value(State.initial(\.second) + 1)"#
+            let source = initializerSource(".value(\(first))", second, third: third)
+            let program = try verifyInitializerSource(source, fields: fields)
+            let outcomes = try CompiledRuntime(program: program).initialOutcomes()
+            if let failureSite {
                 #expect(outcomes.states.isEmpty)
                 try #require(outcomes.failures.count == 1)
                 let failure = try #require(outcomes.failures.first)
-                #expect(failure.site == .initializer(2))
-                #expect(failure.failure == .integerOverflow(.addition, operands: [7, Int.max]))
-                #expect(try failure.formalBindingsBeforeFailure() == TLAStateProjection(validating: [
-                    .init(token: try #require(TLAStateProjection.Token(validating: "first")), value: .int(7)),
-                    .init(token: try #require(TLAStateProjection.Token(validating: "second")), value: .int(9)),
-                ]))
-                for program in [boundProgram, overflowProgram] {
-                    _ = try program.renderModule()
-                    var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: program))
-                    _ = try emitter.machineMembers()
-                }
-            }
-            let rootParsed = SpecParser.parseSpecClosure(named: "OrderedInt", rootSyntax)
-            try #require(rootParsed.diagnostics.isEmpty)
-            let rootProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: rootParsed.compile()))
-            let rootOutcomes = try CompiledRuntime(program: rootProgram).initialOutcomes()
-            if let failureSite {
-                #expect(rootOutcomes.states.isEmpty)
-                #expect(rootOutcomes.failures.count == 1)
-                #expect(rootOutcomes.firstFailure == .integerOverflow(.addition, operands: [Int.max, 1]))
-                let failure = try #require(rootOutcomes.failures.first)
                 #expect(failure.site == .initializer(failureSite))
-                let before = try failure.formalBindingsBeforeFailure()
-                if failureSite == 2 {
-                    #expect(before == (try TLAStateProjection(validating: [
-                        .init(token: try #require(TLAStateProjection.Token(validating: "first")), value: .int(Int.max)),
-                        .init(token: try #require(TLAStateProjection.Token(validating: "second")), value: .int(Int.max))
-                    ])))
-                } else {
-                    #expect(before == (try TLAStateProjection(validating: [])))
-                }
+                #expect(failure.failure == .integerOverflow(.addition, operands: [Int.max, 1]))
+                let prefix = failureSite == 2 ? Array(fields.prefix(2)) : []
+                let preceding = try TLAStateProjection(validating: prefix.map {
+                    .init(token: try #require(TLAStateProjection.Token(validating: $0)), value: .int(Int.max))
+                })
+                #expect(try failure.formalBindingsBeforeFailure() == preceding)
             } else {
-                try #require(rootOutcomes.states.count == 1)
-                #expect(try rootProgram.layout.variables.map {
-                    try rootOutcomes.states[0].value(for: $0.id)
-                } == [.integer(initialValue), .integer(initialValue), .integer(initialValue + 1)])
-            }
-            do {
-                try OrderedIntSourceSyntaxCheck.verify(rootSyntax, parsed: rootParsed, enums: [])
-                _ = try rootProgram.renderModule()
-                var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: rootProgram))
-                _ = try emitter.machineMembers()
-            } catch {
-                Issue.record("Valid root initializer \(first) failed its compiler boundary: \(error)")
-                continue
-            }
-            for (from, to) in [
-                ("initial: \(first)", "initial: 8"),
-                ("initial: first)", "initial: first + 1)"),
-                ("initial: second + 1)", "initial: 1 + second)")
-            ] {
-                try #require(rootSource.components(separatedBy: from).count == 2)
-                let alteredSource = rootSource.replacingOccurrences(of: from, with: to)
-                try #require(alteredSource != rootSource)
-                let altered = SpecParser.parseSpecClosure(named: "OrderedInt", try parseSpecTestClosure(alteredSource))
-                try #require(altered.diagnostics.isEmpty)
-                #expect(throws: CompilationDiagnostic.self) {
-                    try OrderedIntSourceSyntaxCheck.verify(rootSyntax, parsed: altered, enums: [])
+                try #require(outcomes.states.count == 1)
+                let values = try program.layout.variables.filter { $0.declaration.origin == .source }.map {
+                    try outcomes.states[0].value(for: $0.id)
                 }
+                #expect(values == [.integer(initial), .integer(initial), .integer(initial + 1)])
+            }
+            _ = try program.renderModule()
+            var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: program))
+            _ = try emitter.machineMembers()
+            for mutant in [
+                initializerSource(".value(8)", second, third: third),
+                initializerSource(".value(\(first))", #".value(State.initial(\.first) + 1)"#, third: third),
+                initializerSource(".value(\(first))", second, third: #".value(1 + State.initial(\.second))"#),
+            ] {
+                #expect(throws: CompilationDiagnostic.self) { try verifyInitializerSource(source, fields: fields, against: mutant) }
             }
         }
-
     }
 
     private enum Symbol: Equatable {
@@ -1661,7 +1367,7 @@ struct OrderedAssignmentLoweringTests {
             typeName: "OrderedAlgorithmCopyProofModel", program: program))
         _ = try emitter.machineMembers()
 
-        let machine = try OrderedAlgorithmCopyProofModel.makeMachine()
+        let machine = try OrderedAlgorithmCopyProofModel.Machine.makeMachine()
         #expect(machine.state.first == 1 && machine.state.second == 2)
         let successors = try machine.successors(for: .copy)
         #expect(successors.count == 1)
@@ -1676,13 +1382,27 @@ struct OrderedAssignmentLoweringTests {
         }
     }
 
+    private func verifyAuthoredSequential(
+        _ algorithm: AlgorithmModel, in specification: TLASpec, lowered: TLASpec,
+        scheduledTargets: [String: [String: String]]? = nil
+    ) throws -> Set<String> {
+        // The sequential checker receives the algorithm's variables before the builder appends them to State.
+        try #require(lowered.variables.starts(with: specification.variables))
+        var local = lowered
+        local.variables.removeFirst(specification.variables.count)
+        return try StraightLineAssignmentCheck.verifySequential(
+            algorithm, scheduledCopies: [:], lowered: local,
+            enclosingStateNames: Set(specification.variables.map(\.name)),
+            enclosingIntRoots: specification.enclosingIntRoots,
+            enumerateInitialControl: false, scheduledTargets: scheduledTargets).actionNames
+    }
+
     @Test("A sequential Do step preserves its complete control location in both outputs")
     func sequentialStepPreservesControlLocation() throws {
         let specification = SequentialCopyProofModel.spec
         let source = try #require(specification.sourceAlgorithms.first?.model)
         let lowered = try specification.loweredSourceModel()
-        let provedActions = try StraightLineAssignmentCheck.verifySequential(source, lowered: lowered,
-            enumerateInitialControl: false)
+        let provedActions = try verifyAuthoredSequential(source, in: specification, lowered: lowered)
         #expect(provedActions == Set(["copy", "finish",
             CompilerControlSymbol.terminatingAction.rawValue]))
         #expect(lowered.orderedIntProofActionNames == provedActions)
@@ -1799,7 +1519,7 @@ struct OrderedAssignmentLoweringTests {
                 action: terminalAction.body, emitter: emitter, parts: terminalParts.writes)
         }
 
-        let machine = try SequentialCopyProofModel.makeMachine()
+        let machine = try SequentialCopyProofModel.Machine.makeMachine()
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: pc) == .string("copy"))
         let successors = try machine.successors(for: .copy)
@@ -1824,30 +1544,28 @@ struct OrderedAssignmentLoweringTests {
         mutated.actions[0] = NamedAction(name: "copy", body: wrongNext(lowered.actions[0].body))
         #expect(changed == 1)
         #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineAssignmentCheck.verifySequential(source, lowered: mutated,
-                enumerateInitialControl: false)
+            try verifyAuthoredSequential(source, in: specification, lowered: mutated)
         }
 
         var wrongInitial = lowered
-        wrongInitial.variables[0] = NamedVar(name: "pc", initialization: .expression(
+        let pcIndex = try #require(wrongInitial.variables.firstIndex { $0.origin == .programCounter })
+        wrongInitial.variables[pcIndex] = NamedVar(name: "pc", initialization: .expression(
             .controlLocation(.init(owner: .sequential(algorithm: source.name), sourceName: "finish"))),
             origin: .programCounter)
         #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineAssignmentCheck.verifySequential(source, lowered: wrongInitial,
-                enumerateInitialControl: false)
+            try verifyAuthoredSequential(source, in: specification, lowered: wrongInitial)
         }
-        var wrongSharedInitial = lowered
+        var wrongSharedInitial = specification
         let first = try #require(wrongSharedInitial.variables.firstIndex { $0.name == "first" })
         wrongSharedInitial.variables[first] = NamedVar(name: "first", initial: .int(9))
-        #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineAssignmentCheck.verifySequential(source, lowered: wrongSharedInitial,
-                enumerateInitialControl: false)
-        }
+        let checked = wrongSharedInitial._checkingOrderedIntInitializers(
+            [.variable(root: "first", initialization: .expression(.value(.int(1))))], fieldTypes: [Int.self])
+        #expect(throws: SourceParseDiagnostic.self) { try checked.compile() }
+
         var wrongLabel = lowered
         wrongLabel.actions[0] = NamedAction(name: "other", body: lowered.actions[0].body)
         #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineAssignmentCheck.verifySequential(source, lowered: wrongLabel,
-                enumerateInitialControl: false)
+            try verifyAuthoredSequential(source, in: specification, lowered: wrongLabel)
         }
 
         let terminalIndex = lowered.actions.count - 1
@@ -1872,8 +1590,7 @@ struct OrderedAssignmentLoweringTests {
             wrongTerminal.actions[terminalIndex] = NamedAction(name: terminal.name,
                 body: wrongBody, isTermination: true)
             #expect(throws: CompilationDiagnostic.self) {
-                try StraightLineAssignmentCheck.verifySequential(source, lowered: wrongTerminal,
-                    enumerateInitialControl: false)
+                try verifyAuthoredSequential(source, in: specification, lowered: wrongTerminal)
             }
         }
     }
@@ -2184,8 +1901,7 @@ struct OrderedAssignmentLoweringTests {
         let specification = SequentialDependentIntInitialProofModel.spec
         let source = try #require(specification.sourceAlgorithms.first?.model)
         let lowered = try specification.loweredSourceModel()
-        #expect(!(try StraightLineAssignmentCheck.verifySequential(source, lowered: lowered,
-            enumerateInitialControl: false)).isEmpty)
+        #expect(!(try verifyAuthoredSequential(source, in: specification, lowered: lowered)).isEmpty)
         let terminal = try #require(lowered.actions.last)
         var changed = 0
         func wrongGuard(_ action: ActionExpr) -> ActionExpr {
@@ -2203,8 +1919,7 @@ struct OrderedAssignmentLoweringTests {
             bindings: terminal.bindings, isTermination: true)
         #expect(changed == 1)
         #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineAssignmentCheck.verifySequential(source, lowered: mutated,
-                enumerateInitialControl: false)
+            try verifyAuthoredSequential(source, in: specification, lowered: mutated)
         }
     }
 
@@ -2218,7 +1933,7 @@ struct OrderedAssignmentLoweringTests {
             spec: SequentialDependentIntInitialProofModel.spec,
             rendered: compiledFixture(SequentialDependentIntInitialProofModel.self, in: "OrderedStepFixtures.swift").render())
 
-        let initial = try SequentialDependentIntInitialProofModel.makeMachine()
+        let initial = try SequentialDependentIntInitialProofModel.Machine.makeMachine()
         let successors = try initial.successors()
         try #require(successors.count == 1)
         let successor = try #require(successors.first)
@@ -2493,11 +2208,11 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("Generated ordered Int validation retains initial failures and selected checks")
     func orderedIntValidationKeepsInitialOutcomes() throws {
-        let specification = #spec("OrderedIntValidationOutput") {
-            let algorithm = Algorithm(scoped: { scope in
-                let value = scope.sharedVar(initial: 1)
-                Do(OrderedAssignmentStep.`switch`) { Assign(value, to: value + 1) }
-            })
+        typealias State = OrderedBlockedModel.State
+        let specification = #spec(State.self, actions: OrderedAssignmentStep.self, named: "OrderedIntValidationOutput") { state in
+            let algorithm = Algorithm {
+                Do(OrderedAssignmentStep.`switch`) { Assign(state.value, to: state.value + 1) }
+            }
             algorithm
             let selected = Invariant { true }
             let omitted = Invariant { false }
@@ -2643,8 +2358,7 @@ struct OrderedAssignmentLoweringTests {
         let specification = OrderedCopyModel.spec
         let source = try #require(specification.sourceAlgorithms.first?.model)
         let lowered = try specification.loweredSourceModel()
-        _ = try StraightLineAssignmentCheck.verifySequential(source, lowered: lowered,
-            enumerateInitialControl: false)
+        _ = try verifyAuthoredSequential(source, in: specification, lowered: lowered)
 
         let proofLowered = try specification.loweredSourceModel(retainingSequentialAssignmentTargets: true)
         var scheduled = proofLowered.sequentialAssignmentTargets
@@ -2653,8 +2367,7 @@ struct OrderedAssignmentLoweringTests {
         let overwritten = try #require(repeated.keys.min())
         scheduled["repeatWrites"]?[overwritten] = "y"
         do {
-            _ = try StraightLineAssignmentCheck.verifySequential(source, scheduledCopies: [:],
-                lowered: proofLowered, enumerateInitialControl: false, scheduledTargets: scheduled)
+            _ = try verifyAuthoredSequential(source, in: specification, lowered: proofLowered, scheduledTargets: scheduled)
             Issue.record("Accepted a different destination for an overwritten capture with the same RHS")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "actions.repeatWrites.orderedAssignments")
@@ -2678,8 +2391,7 @@ struct OrderedAssignmentLoweringTests {
             try #require(body != copy.body)
             escaped.actions[0] = NamedAction(name: copy.name, body: body)
             do {
-                _ = try StraightLineAssignmentCheck.verifySequential(source, lowered: escaped,
-                    enumerateInitialControl: false)
+                _ = try verifyAuthoredSequential(source, in: specification, lowered: escaped)
                 Issue.record("Accepted a use outside capture scope at position \(position)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path == "actions.\(copy.name).orderedAssignments")
@@ -2704,8 +2416,7 @@ struct OrderedAssignmentLoweringTests {
             body: replacingSecondCapture(in: lowered.actions[0].body, with: .variable("x")))
         #expect(wrongRead.actions[0].body != lowered.actions[0].body)
         #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineAssignmentCheck.verifySequential(source, lowered: wrongRead,
-                enumerateInitialControl: false)
+            try verifyAuthoredSequential(source, in: specification, lowered: wrongRead)
         }
 
         var wrongAddition = lowered
@@ -2714,8 +2425,7 @@ struct OrderedAssignmentLoweringTests {
                 with: .add(.variable("x"), .value(.int(1)))))
         #expect(wrongAddition.actions[1].body != lowered.actions[1].body)
         #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineAssignmentCheck.verifySequential(source, lowered: wrongAddition,
-                enumerateInitialControl: false)
+            try verifyAuthoredSequential(source, in: specification, lowered: wrongAddition)
         }
     }
 

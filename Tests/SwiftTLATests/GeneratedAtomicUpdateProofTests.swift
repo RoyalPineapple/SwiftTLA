@@ -95,35 +95,37 @@ struct GeneratedAtomicUpdateProofTests {
         let modelName = "GeneratedScalarConditionalSharedPrefixProofModel"
         try #require(original.components(separatedBy: originalName).count == 3)
         let authored = original.replacingOccurrences(of: originalName, with: modelName)
-        let prefix = "If(left < right) {"
-        let field = "let selected = scope.sharedVar(initial: false)"
-        let trueWrite = "Assign(selected, to: true)"
-        let falseWrite = "Assign(selected, to: false)"
+        let prefix = "If(state.left < state.right) {"
+        let field = "var selected: Bool = false"
+        let trueWrite = "Assign(state.selected, to: true)"
+        let falseWrite = "Assign(state.selected, to: false)"
         for marker in [prefix, field, trueWrite, falseWrite] {
             try #require(authored.components(separatedBy: marker).count == 2)
         }
         let variant = authored
             .replacingOccurrences(of: field, with: """
                 \(field)
-                let increment = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(-2, 0, 9223372036854775807))
+                package var increment: Int
                 """)
+            .replacingOccurrences(of: "left: .oneOf(SetExpr<Int>.literal(2, 4)))",
+                with: "left: .oneOf(SetExpr<Int>.literal(2, 4)), increment: .oneOf(SetExpr<Int>.literal(-2, 0, 9223372036854775807)))")
             .replacingOccurrences(of: trueWrite, with: """
-                Assign(right, to: 9223372036854775807 + right)
+                Assign(state.right, to: 9223372036854775807 + state.right)
                 \(trueWrite)
                 """)
             .replacingOccurrences(of: falseWrite, with: """
-                Assign(right, to: 4)
-                Assign(right, to: right)
+                Assign(state.right, to: 4)
+                Assign(state.right, to: state.right)
                 \(falseWrite)
                 """)
             .replacingOccurrences(of: prefix, with: """
-                Assign(selected, to: true)
-                Assign(right, to: 3)
-                Assign(left, to: left + increment)
+                Assign(state.selected, to: true)
+                Assign(state.right, to: 3)
+                Assign(state.left, to: state.left + state.increment)
                 \(prefix)
                 """)
         let declaration = try #require(Parser.parse(source: variant).statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == modelName })
         let (compilation, evidence) = try TLASpecVerifier.parseAndVerifyConditionalAssignments(declaration)
         let program = compilation.program
@@ -151,7 +153,7 @@ struct GeneratedAtomicUpdateProofTests {
 
         @main struct ObserveSharedConditionalWrite {
             static func main() throws {
-                let models = try \#(modelName).initialMachines()
+                let models = try \#(modelName).Machine.initialMachines()
                 for increment in [-2, 0, Int.max] {
                     guard let machine = models.first(where: { $0.state.left == 4 && $0.state.increment == increment })
                     else { fatalError("Missing authored initial state") }
@@ -207,7 +209,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("Conditional overflow retains an unread Boolean in the preceding writes")
     func conditionalOverflowKeepsBooleanPrefix() throws {
-        let machine = try #require(try GeneratedMixedPrefixOverflowModel.initialMachines().first)
+        let machine = try #require(try GeneratedMixedPrefixOverflowModel.Machine.initialMachines().first)
         let reason = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
         let outcome = try MachineValidator.run(initialMachines: [machine], maximumStates: 1,
             checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
@@ -269,29 +271,30 @@ struct GeneratedAtomicUpdateProofTests {
             "Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift")
         let original = try String(contentsOf: fixture, encoding: .utf8)
         let model = "GeneratedNestedAlternativeOverflowModel"
-        let firstWrite = "Assign(selected, to: true)"
+        let firstWrite = "Assign(state.selected, to: true)"
         try #require(original.components(separatedBy: firstWrite).count == 2)
-        let selected = "let selected = scope.sharedVar(initial: false)"
+        let selected = "var selected: Bool = false"
         try #require(original.components(separatedBy: selected).count == 2)
         let authored = original
             .replacingOccurrences(of: "GeneratedScalarConditionalProofModel", with: model)
-            .replacingOccurrences(of: "initiallyIn: SetExpr<Int>.literal(2, 4)", with: "initial: 2")
-            .replacingOccurrences(of: selected, with: selected + "\n            let increment = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(1, 2))")
+            .replacingOccurrences(of: selected, with: selected + "\n        package var increment: Int")
+            .replacingOccurrences(of: "left: .oneOf(SetExpr<Int>.literal(2, 4)))",
+                with: "left: .value(2), increment: .oneOf(SetExpr<Int>.literal(1, 2)))")
             .replacingOccurrences(of: firstWrite, with: """
                 Either {
-                    Assign(selected, to: true)
-                    Assign(left, to: 7)
-                    Guard(increment == 1)
-                    Assign(right, to: 9223372036854775807 + increment)
+                    Assign(state.selected, to: true)
+                    Assign(state.left, to: 7)
+                    Guard(state.increment == 1)
+                    Assign(state.right, to: 9223372036854775807 + state.increment)
                 } or: {
-                    Assign(left, to: 9)
-                    Assign(selected, to: false)
-                    Guard(increment == 1)
-                    Assign(right, to: 9223372036854775807 + increment)
+                    Assign(state.left, to: 9)
+                    Assign(state.selected, to: false)
+                    Guard(state.increment == 1)
+                    Assign(state.right, to: 9223372036854775807 + state.increment)
                 }
                 """)
         let declaration = try #require(Parser.parse(source: authored).statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first)
         let compilation = try TLASpecVerifier.parseAndVerify(declaration)
         let program = compilation.program
@@ -306,7 +309,7 @@ struct GeneratedAtomicUpdateProofTests {
 
         @main struct ObserveNestedAlternatives {
             static func main() throws {
-                let machines = try GeneratedNestedAlternativeOverflowModel.initialMachines()
+                let machines = try GeneratedNestedAlternativeOverflowModel.Machine.initialMachines()
                 guard let machine = machines.first(where: { $0.state.increment == 1 }),
                       let disabled = machines.first(where: { $0.state.increment == 2 })
                 else { fatalError("Missing initial states") }
@@ -402,28 +405,29 @@ struct GeneratedAtomicUpdateProofTests {
         let originalName = "GeneratedScalarConditionalProofModel"
         try #require(original.components(separatedBy: originalName).count == 3)
         var authored = original.replacingOccurrences(of: originalName, with: modelName)
-        let stepCase = "case choose }"
+        let stepCase = "case choose"
         try #require(original.components(separatedBy: stepCase).count == 2)
-        let renamedLabelControl = original.replacingOccurrences(of: stepCase, with: #"case choose = "rawValue" }"#)
-        let selectedField = "let selected = scope.sharedVar(initial: false)"
+        let renamedLabelControl = original.replacingOccurrences(of: stepCase, with: #"@TLAName("rawValue") case choose"#)
+        let selectedField = "var selected: Bool = false"
         try #require(authored.components(separatedBy: selectedField).count == 2)
         authored = authored.replacingOccurrences(of: selectedField, with: """
             \(selectedField)
-            let increment = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(0, 1))
-            """)
+            package var increment: Int
+            """).replacingOccurrences(of: "left: .oneOf(SetExpr<Int>.literal(2, 4)))",
+                with: "left: .oneOf(SetExpr<Int>.literal(2, 4)), increment: .oneOf(SetExpr<Int>.literal(0, 1)))")
         for (flag, prefix, local, target, expression) in [
-            ("true", ["Assign(left, to: 13)"], "left", "right", "left + increment"),
-            ("false", ["Assign(right, to: 9223372036854775807)", "Assign(left, to: increment + 17)"],
-             "right", "left", "(right + increment) + 2"),
+            ("true", ["Assign(state.left, to: 13)"], "left", "right", "state.left + state.increment"),
+            ("false", ["Assign(state.right, to: 9223372036854775807)", "Assign(state.left, to: state.increment + 17)"],
+             "right", "left", "(state.right + state.increment) + 2"),
         ] {
-            let finalWrite = "Assign(selected, to: \(flag))"
+            let finalWrite = "Assign(state.selected, to: \(flag))"
             try #require(authored.components(separatedBy: finalWrite).count == 2)
-            let arithmetic = ["Assign(\(local), to: 9223372036854775807)", "Assign(\(target), to: \(expression))"]
+            let arithmetic = ["Assign(state.\(local), to: 9223372036854775807)", "Assign(state.\(target), to: \(expression))"]
             let writes = flag == "true" ? prefix + [finalWrite] + arithmetic : prefix + arithmetic + [finalWrite]
             authored = authored.replacingOccurrences(of: finalWrite, with: writes.joined(separator: "\n                    "))
         }
         let declaration = try #require(Parser.parse(source: authored).statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == modelName })
         let (compilation, evidence) = try TLASpecVerifier.parseAndVerifyConditionalAssignments(declaration)
         let program = compilation.program
@@ -441,7 +445,7 @@ struct GeneratedAtomicUpdateProofTests {
 
         @main struct ObserveConditionalOverflow {
             static func main() throws {
-                let models = try GeneratedScalarConditionalOverflowProofModel.initialMachines()
+                let models = try GeneratedScalarConditionalOverflowProofModel.Machine.initialMachines()
                 let ordered = models.sorted {
                     ($0.state.left, $0.state.increment) < ($1.state.left, $1.state.increment)
                 }
@@ -482,7 +486,7 @@ struct GeneratedAtomicUpdateProofTests {
                     }
                 }
 
-                let renamed = try GeneratedScalarConditionalProofModel.initialMachines()
+                let renamed = try GeneratedScalarConditionalProofModel.Machine.initialMachines()
                 if var machine = renamed.first(where: { $0.state.left < $0.state.right }) {
                     try machine.send(.choose)
                     let label = try machine.formalCall(for: .choose)
@@ -552,9 +556,9 @@ struct GeneratedAtomicUpdateProofTests {
             }
         }
 
-        let rightInitializer = "scope.sharedVar(initial: 3)"
+        let rightInitializer = "var right: Int = 3"
         try #require(authored.components(separatedBy: rightInitializer).count == 2)
-        let changedInitial = authored.replacingOccurrences(of: rightInitializer, with: "scope.sharedVar(initial: 5)")
+        let changedInitial = authored.replacingOccurrences(of: rightInitializer, with: "var right: Int = 5")
         let changedInput = try #require(try AuthoredCopySyntax.conditionalProofInput(source: changedInitial, modelName: modelName))
         let changedRight = try #require(changedInput.declarations.first { $0.name == "right" })
         #expect(changedRight.initializer?.literal == .int(5))
@@ -565,8 +569,8 @@ struct GeneratedAtomicUpdateProofTests {
 
         // A reordered source has the same field names but assigns different failure-target ordinals.
         var lines = authored.components(separatedBy: "\n")
-        let leftFields = lines.indices.filter { lines[$0].contains("let left = scope.sharedVar(") }
-        let rightFields = lines.indices.filter { lines[$0].contains("let right = scope.sharedVar(") }
+        let leftFields = lines.indices.filter { lines[$0].contains("var left: Int") }
+        let rightFields = lines.indices.filter { lines[$0].contains("var right: Int") }
         try #require(leftFields.count == 1 && rightFields.count == 1)
         lines.swapAt(leftFields[0], rightFields[0])
         let reordered = lines.joined(separator: "\n")
@@ -680,14 +684,14 @@ struct GeneratedAtomicUpdateProofTests {
         let modelName = "OrderedOverflowModel"
         let owner = packageRoot().appendingPathComponent("Sources/UpstreamParity/ValidationModels/\(modelName).swift")
         let original = try String(contentsOf: owner, encoding: .utf8)
-        let assignments = "Assign(count, to: count + 1)\n                    Assign(count, to: count + 1)"
+        let assignments = "Assign(state.count, to: state.count + 1)\n                    Assign(state.count, to: state.count + 1)"
         try #require(original.components(separatedBy: assignments).count == 2)
         let authored = original.replacingOccurrences(of: assignments,
-            with: "Assign(count, to: count + 0)\n                    \(assignments)")
+            with: "Assign(state.count, to: state.count + 0)\n                    \(assignments)")
         let declaration = try #require(Parser.parse(source: authored).statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == modelName })
-        let spec = try parsedConditionalSource(declaration, modelName: modelName)
+        let spec = try parsedAuthoredStateSpec(declaration)
         let (compilation, _) = try spec.compileRetainingSequentialControl(retainingSequentialAssignmentTargets: true)
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let layout = try #require(program.layout.actions.first { $0.declaration.name == "advance" })
@@ -757,16 +761,6 @@ struct GeneratedAtomicUpdateProofTests {
         }
     }
 
-    private func parsedConditionalSource(_ declaration: StructDeclSyntax, modelName: String) throws -> TLASpec {
-        let members = declaration.memberBlock.members
-        let source = try TLASpecVerifier.findSpec(in: members, defaultName: modelName)
-        let literal = try #require(source)
-        let enums = try SourceDeclarationTypes.collectEnumVariables(from: members)
-        let parser = ParserSession(sourceTypes: try SourceDeclarationTypes.metadata(in: members, enums: enums))
-        parser.sourceModelTypeName = modelName
-        return parser.parseSpecClosure(named: literal.name, literal.closure)
-    }
-
     private func recordConditionalProof(modelName: String, authored: String, native: String, tla: String,
                                         configuration: String, modules: [(name: String, bytes: Data)]) {
         Attachment.record(Array(authored.utf8), named: "\(modelName).swift")
@@ -781,7 +775,7 @@ struct GeneratedAtomicUpdateProofTests {
     @Test("The compiler stack action returns the child slots supplied by its visitor")
     func stackActionReturnsItsWrittenChildSlots() throws {
         let before = OrderedIntTraversalPass.State(pending: [.init(first: 7, second: false)], leftChild: 2, rightChild: 3)
-        var machine = OrderedIntTraversalPass._machineForRefinement(before)
+        var machine = OrderedIntTraversalPass.Machine._machineForRefinement(before)
         try machine.send(.expand)
         let expected = OrderedIntTraversalPass.State(pending: [
             .init(first: 7, second: true), .init(first: 3, second: false), .init(first: 2, second: false)
@@ -807,13 +801,34 @@ struct GeneratedAtomicUpdateProofTests {
 
         let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Sources/UpstreamParity/CompilerPasses/OrderedIntTraversalPass.swift")
-        let file = Parser.parse(source: try String(contentsOf: path, encoding: .utf8))
-        let owner = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "OrderedIntTraversalPass" })
-        var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(owner))
-        var members = try emitter.machineMembers()
+        let source = try String(contentsOf: path, encoding: .utf8)
+        func owner(in text: String) throws -> EnumDeclSyntax {
+            let file = Parser.parse(source: text)
+            try #require(!file.hasError)
+            return try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+                .first { $0.name.text == "OrderedIntTraversalPass" })
+        }
+        let declaration = try owner(in: source)
+        let compilation = try TLASpecVerifier.parseAndVerify(declaration)
+        let binding = try #require(compilation.stackSeedSource)
+        #expect(binding.authored.pushes.map(\.source) == ["local", "rightChild", "leftChild"])
+        let changed = source.replacingOccurrences(of: ".literal(state.rightChild, false.expr)",
+                                                  with: ".literal(state.leftChild, false.expr)")
+        let altered = try owner(in: changed)
+        let spec = try #require(try TLASpecVerifier.findSpec(in: altered.memberBlock.members,
+                                                           defaultName: altered.name.text))
+        let state = try #require(altered.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "State" })
+        let authored = try #require(OrderedIntStackSeedSource.authoredExpansion(spec, state: state))
+        #expect(authored.pushes.map(\.source) == ["local", "leftChild", "leftChild"])
+        #expect(OrderedIntStackSeedSource.check(spec, state: state, program: compilation.program) == nil)
+        let originalState = try #require(declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "State" })
+        let generated = try SwiftNativeCompiler.members(for: compilation)
+        let machineDecl = try #require(generated.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
+        var members = machineDecl.memberBlock.members.map(\.decl)
         _ = try decodeGeneratedTraversalSeedOutput(members)
-        let initialization = try decodeGeneratedTraversalSeedInitialization(members)
+        let initialization = try decodeGeneratedTraversalSeedInitialization(members, state: originalState)
         #expect(initialization.leftChild == 0)
         #expect(initialization.rightChild == 0)
         let frameRead = "SwiftTLA._nativeFormalInt(value.first)"
@@ -827,7 +842,7 @@ struct GeneratedAtomicUpdateProofTests {
         let wrongFrame = correctFrame.replacingOccurrences(of: frameRead, with: "SwiftTLA._nativeFormalInt(0)")
         wrongProjection[projector] = try #require(Parser.parse(source: wrongFrame).statements.first?.item.as(DeclSyntax.self))
         do {
-            _ = try decodeGeneratedTraversalSeedInitialization(wrongProjection)
+            _ = try decodeGeneratedTraversalSeedInitialization(wrongProjection, state: originalState)
             Issue.record("The stack proof accepted a conversion that dropped the first field")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.traversal.initial.projection")
@@ -842,7 +857,7 @@ struct GeneratedAtomicUpdateProofTests {
             source: initial.replacingOccurrences(of: constructor, with: wrongType)
         ).statements.first?.item.as(DeclSyntax.self))
         do {
-            _ = try decodeGeneratedTraversalSeedInitialization(wrongInitializer)
+            _ = try decodeGeneratedTraversalSeedInitialization(wrongInitializer, state: originalState)
             Issue.record("The stack proof accepted a different empty array element type")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.traversal.initial.pending")
@@ -1276,7 +1291,7 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(String(declaration) == "compare == (LET __atomic_0 == (mirror = flag) IN (LET __atomic_1 == __atomic_0 IN ((TRUE /\\ flag' = __atomic_1) /\\ UNCHANGED mirror)))")
         #expect(rendered.contains("Init ==\n  /\\ flag = FALSE\n  /\\ mirror = FALSE"))
 
-        let machine = try GeneratedBooleanEqualityProofModel.makeMachine()
+        let machine = try GeneratedBooleanEqualityProofModel.Machine.makeMachine()
         #expect(machine.state.flag == false && machine.state.mirror == false)
         #expect(try machine.formalCall(for: .compare).name == "compare")
         let successor = try #require(machine.successors(for: .compare).first)
@@ -1312,7 +1327,7 @@ struct GeneratedAtomicUpdateProofTests {
             .standardizedFileURL
         #expect(rendered == (try String(contentsOf: proofInput, encoding: .utf8)))
 
-        let machines = try GeneratedCheckedEqualityProofModel.initialMachines()
+        let machines = try GeneratedCheckedEqualityProofModel.Machine.initialMachines()
         #expect(machines.count == 2)
         let passing = try #require(machines.first { $0.state.left == 2 })
         let successor = try #require(passing.successors(for: .compare).first)
@@ -1372,7 +1387,7 @@ struct GeneratedAtomicUpdateProofTests {
             .standardizedFileURL
         #expect(rendered == (try String(contentsOf: proofInput, encoding: .utf8)))
 
-        var machine = try GeneratedPredicateCaptureProofModel.makeMachine()
+        var machine = try GeneratedPredicateCaptureProofModel.Machine.makeMachine()
         #expect(machine.state.left == 2 && machine.state.right == 3)
         try machine.send(.compare)
         #expect(machine.state.matched == false)
@@ -1428,7 +1443,7 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(rendered == (try String(contentsOf: proofInput, encoding: .utf8)),
             "Actual generated TLA+: \(rendered)")
 
-        let machines = try GeneratedScalarGuardProofModel.initialMachines()
+        let machines = try GeneratedScalarGuardProofModel.Machine.initialMachines()
         #expect(machines.count == 2)
         var enabled = try #require(machines.first { $0.state.left == 2 })
         let disabled = try #require(machines.first { $0.state.left == 4 })
@@ -1495,7 +1510,7 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(rendered == (try String(contentsOf: proofInput, encoding: .utf8)),
             "Actual generated TLA+: \(rendered)")
 
-        let machines = try GeneratedStringGuardProofModel.initialMachines()
+        let machines = try GeneratedStringGuardProofModel.Machine.initialMachines()
         #expect(machines.count == 2)
         let machine = try #require(machines.first { $0.state.left == "alpha" })
         let disabled = try #require(machines.first { $0.state.left == "beta" })
@@ -1553,10 +1568,12 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("Pure sequence append and concatenation retain their actual Swift and TLA operands")
     func sequenceConcatenationRetainsOrder() throws {
-        let specification = #spec("SequenceExpressionOutput") { scope in
-            let front = scope.sharedVar(initial: [Int]([1]))
-            let back = scope.sharedVar(initial: [Int]([2, 2]))
-            Do(SequenceConcatenationMachine.Step.combine) {
+        let front = Var<[Int]>("front")
+        let back = Var<[Int]>("back")
+        let specification = TLASpec("SequenceExpressionOutput") {
+            Variable(front, [1])
+            Variable(back, [2, 2])
+            Do(SequenceConcatenationMachine.Action.combine) {
                 Assign(front, to: front.appending(3).concatenating(back))
             }
         }
@@ -1949,7 +1966,7 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(try physicalPlan("changed-write") != physicalPlan("positive"))
         #expect(try physicalPlan("changed-write").contains("<<\"selected\", <<\"literal\", FALSE>>>>"))
 
-        let machines = try GeneratedScalarConditionalProofModel.initialMachines()
+        let machines = try GeneratedScalarConditionalProofModel.Machine.initialMachines()
         #expect(machines.count == 2)
         #expect(Set(machines.map(\.state.left)) == Set([2, 4]))
         #expect(machines.allSatisfy { $0.state.right == 3 && !$0.state.selected })
@@ -1961,25 +1978,25 @@ struct GeneratedAtomicUpdateProofTests {
     }
 
     private func checkScopedConditionalOperands(in source: String) throws {
-        let yes = "Assign(selected, to: true)"
-        let no = "Assign(selected, to: false)"
+        let yes = "Assign(state.selected, to: true)"
+        let no = "Assign(state.selected, to: false)"
         try #require(source.components(separatedBy: yes).count == 2)
         try #require(source.components(separatedBy: no).count == 2)
         let changed = source
             .replacingOccurrences(of: yes, with: """
-                Assign(left, to: (right + 1) + 2)
-                Assign(left, to: left + 2)
-                Assign(right, to: left + 3)
+                Assign(state.left, to: (state.right + 1) + 2)
+                Assign(state.left, to: state.left + 2)
+                Assign(state.right, to: state.left + 3)
                 \(yes)
                 """)
             .replacingOccurrences(of: no, with: """
-                Assign(right, to: left + 4)
-                Assign(right, to: right + 5)
-                Assign(left, to: right + 6)
+                Assign(state.right, to: state.left + 4)
+                Assign(state.right, to: state.right + 5)
+                Assign(state.left, to: state.right + 6)
                 \(no)
                 """)
         let declaration = try #require(Parser.parse(source: changed).statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "GeneratedScalarConditionalProofModel" })
         let compilation = try TLASpecVerifier.parseAndVerify(declaration)
         let program = compilation.program
@@ -2139,7 +2156,7 @@ struct GeneratedAtomicUpdateProofTests {
             #expect(diagnostic.path == "tla.actions.copy")
         }
 
-        let machine = try GeneratedAtomicCopyProofModel.makeMachine()
+        let machine = try GeneratedAtomicCopyProofModel.Machine.makeMachine()
         #expect(try machine.formalCall(for: .copy).name == "copy")
         let successors = try machine.successors(for: .copy)
         #expect(successors.count == 1)
@@ -2203,7 +2220,7 @@ struct GeneratedAtomicUpdateProofTests {
             .appendingPathComponent("GeneratedAtomicUpdateProofFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == name })
         return try TLASpecVerifier.parseAndVerify(declaration)
     }

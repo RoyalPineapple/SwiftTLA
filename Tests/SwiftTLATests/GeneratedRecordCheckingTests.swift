@@ -4,7 +4,7 @@ import SwiftTLA
 struct GeneratedRecordCheckingTests {
     @Test("record-state checking preserves distinct choices and reached failures")
     func replaysCompleteGraph() throws {
-        let machines = try GeneratedSwiftRecord.initialMachines()
+        let machines = try GeneratedSwiftRecord.Machine.initialMachines()
         let initial = try #require(machines.first)
         #expect(machines.count == 1)
         let successors = try initial.successors().map(\.machine)

@@ -12,16 +12,16 @@ import Testing
 struct DependentInitializationOutputProofTests {
     @Test("Generated initial machines and checked TLA module retain dependent choices")
     func emittedInitialStates() throws {
-        let machines = try DependentInitializationOutputProofModel.initialMachines()
+        let machines = try DependentInitializationOutputProofModel.Machine.initialMachines()
         #expect(Set(machines.map { [$0.state.seed, $0.state.choice] }) == [[0, 0], [1, 0], [1, 1]])
         for seed in [-1, 0, 1, 2] {
             for choice in [-1, 0, 1, 2] {
                 let selected = DependentInitializationOutputProofModel.State(seed: seed, choice: choice)
                 if (seed == 0 && choice == 0) || (seed == 1 && (choice == 0 || choice == 1)) {
-                    #expect(try DependentInitializationOutputProofModel.makeMachine(selected).state == selected)
+                    #expect(try DependentInitializationOutputProofModel.Machine.makeMachine(selected).state == selected)
                 } else {
                     #expect(throws: GeneratedMachineError.invalidInitialState) {
-                        try DependentInitializationOutputProofModel.makeMachine(selected)
+                        try DependentInitializationOutputProofModel.Machine.makeMachine(selected)
                     }
                 }
             }
@@ -100,16 +100,18 @@ struct DependentInitializationOutputProofTests {
         }
 
         let fallible = #spec("DependentInitializationOutputProofModel") {
-            let proof = Algorithm(label: "DependentInitializationOutputProofModel", scoped: { scope in
-                let seed = scope.sharedVar(initiallyIn: 0...1)
-                let choice = scope.sharedVar(initiallyIn: If(seed == 0,
+            let seed = Var<Int>("seed")
+            let choice = Var<Int>("choice")
+            Variable(seed, in: IntRange(0, through: 1))
+            Variable(choice, in: If(seed == 0,
                     then: SetExpr<Int>.literal(0),
                     else: SetExpr<Int>.literal(seed, seed + 9_223_372_036_854_775_807)))
-                Do(DependentInitializationOutputProofModel.Step.finish) {
+            let proof = Algorithm(label: "DependentInitializationOutputProofModel") {
+                Do(DependentInitializationOutputProofModel.Action.finish) {
                     Assign(choice, to: choice)
                     Stop()
                 }
-            })
+            }
             proof
         }
         let fallibleProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: fallible.compile()))
@@ -312,25 +314,29 @@ struct DependentInitializationOutputProofTests {
         }
 
         let plainSet = #spec("DependentInitializationOutputProofModel") {
-            let proof = Algorithm(label: "DependentInitializationOutputProofModel", scoped: { scope in
-                let seed = scope.sharedVar(initiallyIn: 0...1)
-                let choice = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(seed, seed + 9_223_372_036_854_775_807))
-                Do(DependentInitializationOutputProofModel.Step.finish) {
+            let seed = Var<Int>("seed")
+            let choice = Var<Int>("choice")
+            Variable(seed, in: IntRange(0, through: 1))
+            Variable(choice, in: SetExpr<Int>.literal(seed, seed + 9_223_372_036_854_775_807))
+            let proof = Algorithm(label: "DependentInitializationOutputProofModel") {
+                Do(DependentInitializationOutputProofModel.Action.finish) {
                     Assign(choice, to: choice)
                     Stop()
                 }
-            })
+            }
             proof
         }
         let afterRange = #spec("DependentInitializationOutputProofModel") {
-            let proof = Algorithm(label: "DependentInitializationOutputProofModel", scoped: { scope in
-                let seed = scope.sharedVar(initiallyIn: 0...1)
-                let choice = scope.sharedVar(initial: seed + 9_223_372_036_854_775_807)
-                Do(DependentInitializationOutputProofModel.Step.finish) {
+            let seed = Var<Int>("seed")
+            let choice = Var<Int>("choice")
+            Variable(seed, in: IntRange(0, through: 1))
+            Variable(choice, seed + 9_223_372_036_854_775_807)
+            let proof = Algorithm(label: "DependentInitializationOutputProofModel") {
+                Do(DependentInitializationOutputProofModel.Action.finish) {
                     Assign(choice, to: choice)
                     Stop()
                 }
-            })
+            }
             proof
         }
         for (label, specification, expectedChoices) in [
@@ -367,7 +373,7 @@ struct DependentInitializationOutputProofTests {
             .appendingPathComponent("DependentInitializationOutputProofFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "DependentInitializationOutputProofModel" })
         let model = try TLASpecVerifier.parseAndVerify(declaration)
         var emitter = NativeSwiftEmitter(model: model)
@@ -566,14 +572,14 @@ struct DependentInitializationOutputProofTests {
             #expect(diagnostic.path == "native._initialStates.selection.\(recordEmitter.variable(packet.id))")
         }
 
-        let namedSource = try String(contentsOf: fixture, encoding: .utf8)
-            .replacingOccurrences(of: "enum Step: String, CaseIterable { case finish }",
-                with: "enum Seed: Int, CaseIterable { case zero = 0, one = 1 }\n    enum Step: String, CaseIterable { case finish }")
-            .replacingOccurrences(of: "let seed = scope.sharedVar(initiallyIn: 0...1)",
-                with: "let seed = scope.sharedVar(initiallyIn: SetExpr<Seed>.literal(.zero, .one))")
-            .replacingOccurrences(of: "If(seed == 0,", with: "If(seed == Seed.zero,")
+        let authoredSource = try String(contentsOf: fixture, encoding: .utf8)
+        let namedSource = authoredSource
+            .replacingOccurrences(of: "var seed: Int", with: "var seed: Seed")
+            .replacingOccurrences(of: "enum Action:", with: "enum Seed: Int, CaseIterable { case zero = 0, one = 1 }\n    enum Action:")
+            .replacingOccurrences(of: "seed: .oneOf(IntRange(0, through: 1))", with: "seed: .oneOf(SetExpr<Seed>.literal(.zero, .one))")
+            .replacingOccurrences(of: #"State.initial(\.seed) == 0"#, with: #"State.initial(\.seed) == Seed.zero"#)
         let namedDeclaration = try #require(Parser.parse(source: namedSource).statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "DependentInitializationOutputProofModel" })
         let named = try TLASpecVerifier.parseAndVerify(namedDeclaration)
         let namedSeed = try #require(named.program.layout.variables.first {
@@ -584,11 +590,10 @@ struct DependentInitializationOutputProofTests {
         var namedEmitter = NativeSwiftEmitter(model: named)
         _ = try namedEmitter.machineMembers()
 
-        let mathematicalSource = try String(contentsOf: fixture, encoding: .utf8)
-            .replacingOccurrences(of: "let seed = scope.sharedVar(initiallyIn: 0...1)",
-                with: "let seed = scope.sharedVar(initiallyIn: Int.all)")
+        let mathematicalSource = authoredSource.replacingOccurrences(of: "seed: .oneOf(IntRange(0, through: 1))",
+            with: "seed: .oneOf(Int.all)")
         let mathematicalDeclaration = try #require(Parser.parse(source: mathematicalSource)
-            .statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            .statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "DependentInitializationOutputProofModel" })
         let mathematical = try TLASpecVerifier.parseAndVerify(mathematicalDeclaration)
         let mathematicalSeed = try #require(mathematical.program.layout.variables.first {

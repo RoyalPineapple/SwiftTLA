@@ -5,7 +5,7 @@ import Testing
 struct CheckedSummationSemanticsTests {
     @Test("Generated Swift and TLA both report an overflowing sum")
     func overflowingSumHasMatchedFailure() throws {
-        let machine = try CheckedSummationOverflowModel.makeMachine()
+        let machine = try CheckedSummationOverflowModel.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.integerOverflow(
             .summation, operands: [1, 1, 9223372036854775807]
         )) {
@@ -26,7 +26,7 @@ struct CheckedSummationSemanticsTests {
 
     @Test("A missing function value fails before summation on both outputs")
     func missingFunctionValueHasMatchedFailure() throws {
-        let machine = try CheckedSummationMissingFunctionValueModel.makeMachine()
+        let machine = try CheckedSummationMissingFunctionValueModel.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.functionArgumentOutsideDomain) {
             try machine.successors(for: .sum)
         }

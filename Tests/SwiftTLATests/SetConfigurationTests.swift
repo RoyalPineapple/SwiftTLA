@@ -7,22 +7,22 @@ import SwiftSyntax
 @testable import SwiftTLANativeCompiler
 
 struct SetConfigurationTests {
-    @Test("shared variable domains accept Swift sets in specification and algorithm scopes")
-    func acceptsSharedVariableDomains() throws {
+    @Test("An authored field accepts an empty, singleton, or multiple-value initial domain")
+    func acceptsFieldDomains() throws {
         for values: Set<Int> in [[], [1], [1, 2]] {
-            let specification = SpecificationScope()
-            let variable: SharedVariable<Int> = specification.sharedVar(_name: "member", initiallyIn: values)
-            #expect(variable.stateExpr == .variable("member"))
-            #expect(specification.declarations[0].initialization == .memberOf(values.stateExpr))
-            let algorithm = AlgorithmScope()
-            let shared: SharedVariable<Int> = algorithm.sharedVar(_name: "member", initiallyIn: values)
-            #expect(shared.stateExpr == variable.stateExpr)
+            let scope = SpecificationScope()
+            _ = FiniteSetInitialStateModel.State.initially(in: scope, value: .oneOf(values))
+            let declarations = scope.declarations
+            try #require(declarations.count == 1)
+            let declaration = declarations[0]
+            #expect(declaration.name == "value")
+            #expect(declaration.initialization == .memberOf(values.stateExpr))
         }
     }
 
     @Test("Swift set parameters preserve generated types across scenario populations")
     func variesPopulation() throws {
-        let scenarios = try SetConfiguredMachine.validationScenarios()
+        let scenarios = try SetConfiguredMachine.Machine.validationScenarios()
         #expect(scenarios.count == 2)
         #expect(scenarios.map { $0.configuration.nodes.count } == [1, 3])
         let first = try compiledFixture(SetConfiguredMachine.self, in: "SetConfigurationFixtures.swift").render(validation: scenarios[0])
@@ -76,11 +76,11 @@ struct SetConfigurationTests {
             return
         }
         #expect(Set<CollidingSetMember>(formalValue: .set([.int(1)])) == nil)
-        let scope = SpecificationScope()
         let parameter = ModelParameter<Set<CollidingSetMember>>(reference: .init(name: "members"))
         let binding = Bind(parameter, to: collision)
         #expect(binding.value == collision.stateExpr)
-        let variable = scope.sharedVar(_name: "members", initial: collision)
+        let scope = SpecificationScope()
+        let variable = scope._registerField("members", tlaName: nil, label: nil, fixedValue: collision)
         guard case .expression(.sourceIssue) = scope.declarations[0].initialization else {
             Issue.record("A variable initializer discarded the invalid set diagnostic")
             return

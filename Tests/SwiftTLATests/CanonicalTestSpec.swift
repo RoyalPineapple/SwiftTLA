@@ -46,3 +46,14 @@ func canonicalTestSpec(
         symmetrySets: symmetrySets
     )
 }
+
+extension Algorithm {
+    func withFormalDeclarations(_ variables: [VarDecl]) -> Algorithm {
+        let declarations = variables.map {
+            AlgorithmComponentModel.shared(.init(root: $0.name, initialization: $0.initialization,
+                tlaName: $0.tlaName, displayLabel: $0.displayLabel, swiftTypeName: $0.generatedSwiftType))
+        }
+        return Algorithm(model: .init(name: model.name, displayLabel: model.displayLabel,
+            sequentialFairness: model.sequentialFairness, components: declarations + model.components))
+    }
+}

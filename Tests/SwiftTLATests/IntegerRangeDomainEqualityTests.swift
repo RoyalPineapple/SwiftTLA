@@ -56,10 +56,10 @@ struct IntegerRangeDomainEqualityTests {
                 let expected = members == (lower <= upper ? Set(lower...upper) : [])
                 let configuration = try IntegerRangeDomainEqualityModel.Configuration(
                     members: members, lower: lower, upper: upper)
-                var machine = try IntegerRangeDomainEqualityModel.makeMachine(configuration: configuration)
+                var machine = try IntegerRangeDomainEqualityModel.Machine.makeMachine(configuration: configuration)
                 try machine.send(.check)
                 #expect(machine.state.result == expected)
-                machine = try IntegerRangeDomainEqualityModel.makeMachine(configuration: configuration)
+                machine = try IntegerRangeDomainEqualityModel.Machine.makeMachine(configuration: configuration)
                 try machine.send(.reversed)
                 #expect(machine.state.result == expected)
                 let compiled = try evaluator(program: program, members: members, lower: lower, upper: upper)
@@ -162,7 +162,7 @@ struct IntegerRangeDomainEqualityTests {
                 #expect(diagnostic.path == "tla.action.scalarAssignments")
             }
         }
-        var machine = try IntegerRangeDomainEqualityModel.makeMachine(configuration: .init(
+        var machine = try IntegerRangeDomainEqualityModel.Machine.makeMachine(configuration: .init(
             members: [], lower: 1, upper: 2))
         let before = machine.snapshot
         do {
@@ -184,7 +184,7 @@ struct IntegerRangeDomainEqualityTests {
 
     @Test("dictionary key-set equality reports the first failing operand")
     func preservesKeySetFailureOrder() throws {
-        var machine = try IntegerRangeDomainEqualityModel.makeMachine(configuration: .init(
+        var machine = try IntegerRangeDomainEqualityModel.Machine.makeMachine(configuration: .init(
             members: [], lower: 1, upper: 2))
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
@@ -198,7 +198,7 @@ struct IntegerRangeDomainEqualityTests {
 
     @Test("domain equality preserves operand failure order")
     func preservesFailureOrder() throws {
-        var machine = try IntegerRangeDomainEqualityModel.makeMachine(configuration: .init(
+        var machine = try IntegerRangeDomainEqualityModel.Machine.makeMachine(configuration: .init(
             members: [], lower: 1, upper: 2))
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {

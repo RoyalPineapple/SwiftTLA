@@ -5,7 +5,7 @@ import SwiftTLA
 struct RecursiveStepTests {
     @Test("a recursive expression executes inside a generated transition")
     func computesWithinGeneratedStep() throws {
-        let scenario = try #require(RecursiveStep.validationScenarios().first)
+        let scenario = try #require(RecursiveStep.Machine.validationScenarios().first)
         var machine = try #require(scenario.initialMachines().first)
         #expect(machine.state.total == 0)
         try machine.send(.compute)

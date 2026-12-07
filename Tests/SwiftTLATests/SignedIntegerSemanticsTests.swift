@@ -109,7 +109,7 @@ import Testing
             let action = try #require(compilation.layout.testActionID(named: label))
             let successor = try #require(try runtime.successors(for: action, from: initial).first)
             #expect(try successor.state.value(for: quotient) == .integer(expected), "Runtime \(label)")
-            var machine = try SignedDivisionOutputModel.makeMachine()
+            var machine = try SignedDivisionOutputModel.Machine.makeMachine()
             #expect(machine.state.quotient == 0)
             try machine.send(step)
             #expect(machine.state.quotient == expected, "Native \(label)")
@@ -120,7 +120,7 @@ import Testing
                 .integerOverflow(.division, operands: [Int.min, -1])),
         ]
         for (step, label, nativeFailure, runtimeFailure) in failures {
-            var machine = try SignedDivisionOutputModel.makeMachine()
+            var machine = try SignedDivisionOutputModel.Machine.makeMachine()
             let before = machine.snapshot
             #expect(throws: nativeFailure) { try machine.send(step) }
             #expect(machine.snapshot == before)
@@ -228,7 +228,7 @@ import Testing
         let remainder = try #require(compilation.layout.variables.first { $0.declaration.name == "remainder" }).id
         let cases: [(SignedModuloOutputModel.Action, String)] = [(.modulo, "modulo"), (.literalModulo, "literalModulo")]
         for (step, label) in cases {
-            var machine = try SignedModuloOutputModel.makeMachine()
+            var machine = try SignedModuloOutputModel.Machine.makeMachine()
             try machine.send(step)
             #expect(machine.state.remainder == 1)
             let action = try #require(compilation.layout.testActionID(named: label))
@@ -240,7 +240,7 @@ import Testing
             (.zeroModulo, "zeroModulo", .divisionByZero, .divisionByZero),
         ]
         for (step, label, nativeFailure, runtimeFailure) in failures {
-            var machine = try SignedModuloOutputModel.makeMachine()
+            var machine = try SignedModuloOutputModel.Machine.makeMachine()
             let before = machine.snapshot
             #expect(throws: nativeFailure) { try machine.send(step) }
             #expect(machine.snapshot == before)
@@ -271,7 +271,7 @@ import Testing
 
     @Test("Generated arithmetic evaluates the right failure before a left overflow")
     func generatedRightOperandFailurePrecedesLeft() throws {
-        var machine = try GeneratedArithmeticFailureOrderModel.makeMachine()
+        var machine = try GeneratedArithmeticFailureOrderModel.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.send(.compute)
@@ -299,7 +299,7 @@ import Testing
 
     @Test("Generated modulo rejects a negative divisor on both checking paths")
     func generatedNegativeModuloFailure() throws {
-        var machine = try GeneratedNegativeModuloFailureModel.makeMachine()
+        var machine = try GeneratedNegativeModuloFailureModel.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.negativeModuloDivisor(-1)) {
             try machine.send(.compute)
@@ -318,7 +318,7 @@ import Testing
 
     @Test("Only the selected conditional branch reports an arithmetic failure")
     func generatedConditionalArithmeticFailure() throws {
-        let machines = try GeneratedConditionalArithmeticFailureModel.initialMachines()
+        let machines = try GeneratedConditionalArithmeticFailureModel.Machine.initialMachines()
         #expect(machines.count == 4)
         for var machine in machines {
             let before = machine.snapshot
@@ -344,7 +344,7 @@ import Testing
 
     @Test("A membership condition reports failure only in its selected branch")
     func generatedMembershipConditionalFailure() throws {
-        let machines = try GeneratedMembershipConditionalFailureModel.initialMachines()
+        let machines = try GeneratedMembershipConditionalFailureModel.Machine.initialMachines()
         #expect(machines.count == 2)
         for var machine in machines {
             let before = machine.snapshot
@@ -375,7 +375,7 @@ import Testing
 
     @Test("A conditional reports condition failure before either branch")
     func generatedFallibleConditionFailureOrder() throws {
-        let machines = try GeneratedFallibleConditionModel.initialMachines()
+        let machines = try GeneratedFallibleConditionModel.Machine.initialMachines()
         #expect(machines.count == 4)
         for var machine in machines {
             let before = machine.snapshot
@@ -417,7 +417,7 @@ import Testing
             try compiledSuccessors(named: "compute", arguments: [], in: compilation, from: initial)
         }
 
-        var machine = try GeneratedMembershipFailureOrderModel.makeMachine()
+        var machine = try GeneratedMembershipFailureOrderModel.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.send(.compute)
@@ -434,7 +434,7 @@ import Testing
 
     @Test("Tuple elements preserve the first arithmetic failure on both outputs")
     func generatedTupleFailureOrder() throws {
-        var machine = try GeneratedTupleFailureOrderModel.makeMachine()
+        var machine = try GeneratedTupleFailureOrderModel.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.send(.compute)
@@ -448,7 +448,7 @@ import Testing
         #expect(lines.contains { $0.hasPrefix("__SwiftTLAOverflowFailure0 == (IF divisor # 0 THEN") })
         #expect(lines.contains { $0.hasPrefix("compute == (IF (IF divisor # 0 THEN") })
 
-        var overflowMachine = try GeneratedTupleFailureOrderModel.makeMachine()
+        var overflowMachine = try GeneratedTupleFailureOrderModel.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition,
             operands: [Int.max, 1])) {
             try overflowMachine.send(.overflow)

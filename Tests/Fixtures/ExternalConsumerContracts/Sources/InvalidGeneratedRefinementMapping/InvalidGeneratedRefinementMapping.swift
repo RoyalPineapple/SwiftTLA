@@ -1,27 +1,27 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-struct AbstractValueModel: ParameterlessGeneratedModel {
-    enum Step: String, CaseIterable { case stay }
+@TLAModel(refinementTarget: true)
+enum AbstractValueModel {
+    struct State { var value = 0 }
+    enum Action: String, CaseIterable, Sendable { case stay }
 
     static var spec: TLASpec {
-        #spec { scope in
-            let value = scope.sharedVar(initial: 0)
-            Do(Step.stay) { Assign(value, to: value) }
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.stay) { state.value.set(state.value) }
         }
     }
 }
 
 @TLAModel
-struct InvalidGeneratedRefinementMapping {
-    enum Step: String, CaseIterable { case stay }
+enum InvalidGeneratedRefinementMapping {
+    struct State { var count = 0 }
+    enum Action: String, CaseIterable, Sendable { case stay }
 
     static var spec: TLASpec {
-        #spec { scope in
-            let count = scope.sharedVar(initial: 0)
-            Do(Step.stay) { Assign(count, to: count) }
-            let abstract = Instance(of: AbstractValueModel.self) {}
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.stay) { state.count.set(state.count) }
+            let abstract = Instance(of: AbstractValueModel.Machine.self) {}
             abstract
             let Refines = Refinement(instance: abstract) {}
             Refines

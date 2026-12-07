@@ -5,13 +5,13 @@ import Testing
 struct BehaviorSelectionTests {
     @Test("INIT/NEXT omits weak specification fairness without changing the full graph")
     func selectsWeaklyFairBehavior() throws {
-        let scenarios = try WeaklyFairConfiguredProcessMachine.validationScenarios()
+        let scenarios = try WeaklyFairConfiguredProcessMachine.Machine.validationScenarios()
         try compare(scenarios[1], scenarios[3])
     }
 
     @Test("INIT/NEXT omits strong specification fairness without changing the full graph")
     func selectsStronglyFairBehavior() throws {
-        let scenarios = try StronglyFairConfiguredProcessMachine.validationScenarios()
+        let scenarios = try StronglyFairConfiguredProcessMachine.Machine.validationScenarios()
         try compare(scenarios[1], scenarios[3])
     }
 

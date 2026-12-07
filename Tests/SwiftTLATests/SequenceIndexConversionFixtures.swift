@@ -2,38 +2,61 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct SequenceIndexConversionMachine: Sendable {
+enum SequenceIndexConversionMachine: Sendable {
     enum Element: String, CaseIterable, FiniteTLAValueDomain, Sendable { case first, second }
-    enum Step: String, CaseIterable, Sendable { case rotate }
+
+    struct Configuration {
+        @TLADomain(Set<[Int]>([Array<Int>([]), Array<Int>([7]), Array<Int>([3, 1, 3])])) package let input: [Int]
+    }
+
+    typealias Offsets = ZeroBasedSequence<Int>
+
+    struct State {
+        var rootMembers: [Element]
+        var zero: Offsets
+        var one: [Int]
+        var empty: [Int]
+        var members: [Element]
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case rotate
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("SequenceIndexConversionMachine") { scope in
-            let input = scope.parameter(as: [Int].self,
-                in: Set<[Int]>([Array<Int>([]), Array<Int>([7]), Array<Int>([3, 1, 3])]))
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SequenceIndexConversionMachine") { (initialScope: SpecificationScope, config: Configuration.Fields) in
             Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 3))
-            let rootMembers = scope.sharedVar(initial: ZSequences.oneBased(from:
-                ZSequences.zeroBased(from: Array<Element>([.second, .first, .second]))))
-            let conversion = Algorithm(label: "Conversion", scoped: { algorithm in
-                let zero = algorithm.sharedVar(initial: ZSequences.zeroBased(from: input))
-                let one = algorithm.sharedVar(initial: ZSequences.oneBased(from: zero))
-                let empty = algorithm.sharedVar(initial: ZSequences.oneBased(from:
-                    ZSequences.zeroBased(from: Array<Int>([]))))
-                let members = algorithm.sharedVar(initial: ZSequences.oneBased(from:
-                    ZSequences.zeroBased(from: rootMembers)))
-                Do(Step.rotate) {
-                    Assign(zero, to: ZSequences.rotation(of: zero, leftBy: 1))
-                    Assign(one, to: ZSequences.oneBased(from: zero))
-                    Goto(Step.rotate)
+            let state = State.initially(in: initialScope,
+                rootMembers: .value(ZSequences.oneBased(from:
+                ZSequences.zeroBased(from: Array<Element>([.second, .first, .second])))),
+                zero: .value(ZSequences.zeroBased(from: config.input)),
+                one: .value(ZSequences.oneBased(from: State.initial(\.zero))),
+                empty: .value(ZSequences.oneBased(from:
+                    ZSequences.zeroBased(from: Array<Int>([])))),
+                members: .value(ZSequences.oneBased(from:
+                    ZSequences.zeroBased(from: State.initial(\.rootMembers)))))
+            let empty = state.empty
+
+
+            let conversion = Algorithm(label: "Conversion") {
+                Do(Action.rotate) {
+                    Assign(state.zero, to: ZSequences.rotation(of: state.zero, leftBy: 1))
+                    Assign(state.one, to: ZSequences.oneBased(from: state.zero))
+                    Goto(Action.rotate)
                 }
-                Invariant("agrees") { one == ZSequences.oneBased(from: zero) && members.count == 3 && empty.count == 0 }
-            })
+                Invariant("agrees") { state.one == ZSequences.oneBased(from: state.zero) && state.members.count == 3 && empty.count == 0 }
+            }
             conversion
-            let empty = Validation(label: "Empty") { Bind(input, to: Array<Int>([])) }
-            empty
-            let single = Validation(label: "Single") { Bind(input, to: Array<Int>([7])) }
-            single
-            let repeated = Validation(label: "Repeated") { Bind(input, to: Array<Int>([3, 1, 3])) }
-            repeated
+            SwiftTLA.Validation("empty", label: "Empty") {
+                Bind(config.input, to: Array<Int>([]))
+            }
+            SwiftTLA.Validation("single", label: "Single") {
+                Bind(config.input, to: Array<Int>([7]))
+            }
+            SwiftTLA.Validation("repeated", label: "Repeated") {
+                Bind(config.input, to: Array<Int>([3, 1, 3]))
+            }
         }
     }
 }

@@ -47,7 +47,7 @@ struct SymmetryParserFidelityTests {
         let parameter = try #require(specification.parameters.first)
         #expect(specification.symmetrySets.map(\.domain) == [.parameter(parameter.reference)])
 
-        let scenarios = try GeneratedParameterSymmetryModel.validationScenarios()
+        let scenarios = try GeneratedParameterSymmetryModel.Machine.validationScenarios()
         #expect(scenarios.count == 2)
         let exported = try scenarios.map {
             try compiledFixture(GeneratedParameterSymmetryModel.self, in: "SymmetryParserFidelityTests.swift").render(configuration: $0.configuration).tlaBundle
@@ -110,7 +110,7 @@ struct SymmetryParserFidelityTests {
 }
 
 @TLAModel
-private struct GeneratedSymmetryModel {
+private enum GeneratedSymmetryModel {
     enum Transaction: String, FiniteTLAValueDomain {
         case t1, t2
 
@@ -118,9 +118,10 @@ private struct GeneratedSymmetryModel {
         static let finiteValues: [Self] = [.t1, .t2]
     }
 
+    struct State { var value = 0 }
     static var spec: TLASpec {
-        #spec("GeneratedSymmetry") { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        #spec(State.self, named: "GeneratedSymmetry") { state in
+            let value = state.value
             let TxId = Symmetry(Set(Transaction.all))
             TxId
             Invariant("TypeOK") { value >= 0 }
@@ -129,25 +130,33 @@ private struct GeneratedSymmetryModel {
 }
 
 @TLAModel
-private struct GeneratedParameterSymmetryModel {
-    enum Step: String, CaseIterable { case stay }
+private enum GeneratedParameterSymmetryModel {
+    struct Configuration {
+        @TLADomain(NonEmptySubsets(of: Set<Int>([1, 2, 3, 4]))) package let members: Set<Int>
+    }
+
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedParameterSymmetry") { scope in
-            let members = scope.parameter(as: Set<Int>.self,
-                in: NonEmptySubsets(of: Set<Int>([1, 2, 3, 4])))
-            let value = scope.sharedVar(initial: 0)
-            let membersSymmetry = Symmetry(members)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "GeneratedParameterSymmetry") { state, config in
+            let membersSymmetry = Symmetry(config.members)
             membersSymmetry
             let algorithm = Algorithm(label: "Stay") {
-                Do(Step.stay) { Assign(value, to: value) }
+                Do(Action.stay) { Assign(state.value, to: state.value) }
             }
             algorithm
-            Invariant("TypeOK") { value >= 0 }
-            let first = Validation { Bind(members, to: Set<Int>([1, 2])) }
+            Invariant("TypeOK") { state.value >= 0 }
+            let first = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([1, 2])) }
                 .usingSymmetry(membersSymmetry)
             first
-            let second = Validation { Bind(members, to: Set<Int>([3, 4])) }
+            let second = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([3, 4])) }
                 .usingSymmetry(membersSymmetry)
             second
         }

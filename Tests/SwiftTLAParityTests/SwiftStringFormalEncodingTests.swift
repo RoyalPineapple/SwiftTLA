@@ -7,7 +7,7 @@ struct SwiftStringFormalEncodingTests {
     @Test("generated machine projection and TLA+ use the same canonical string")
     func generatedOutputsShareStringIdentity() throws {
         let token = try #require(TLAStateProjection.Token(validating: "text"))
-        var machine = try StringLiteralModel.makeMachine()
+        var machine = try StringLiteralModel.Machine.makeMachine()
         let actions = try machine.enabledActions()
         #expect(actions.count == 1)
         try machine.send(try #require(actions.first))

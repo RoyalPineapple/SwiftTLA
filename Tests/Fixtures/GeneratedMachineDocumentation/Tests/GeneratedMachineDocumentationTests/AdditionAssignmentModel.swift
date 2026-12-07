@@ -2,18 +2,26 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct AdditionAssignmentModel {
-    enum Step: String, CaseIterable { case advance }
+enum AdditionAssignmentModel {
+    struct State {
+        var value: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let counter = Algorithm(scoped: { scope in
-                let value = scope.sharedVar(initiallyIn: 0...1)
-                Do(Step.advance) {
-                    value += 1
-                    value += 9_223_372_036_854_775_807 - 3 + value * 2
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                value: .oneOf(IntRange(0, through: 1)))
+            let counter = Algorithm {
+                Do(Action.advance) {
+                    state.value += 1
+                    state.value += 9_223_372_036_854_775_807 - 3 + state.value * 2
                 }
-            })
+            }
             counter
         }
     }

@@ -3,31 +3,37 @@ import SwiftTLAMacros
 import Testing
 
 @TLAModel
-private struct GeneratedHigherOrderFormalModel {
-  enum Step: String, CaseIterable { case advance }
-
-  static var spec: TLASpec {
-    #spec("GeneratedHigherOrderFormalModel") {
-      FormalDefinition(
-        "applyTwice",
-        parameters: [.operator("operation", arity: 1), .value("initial")],
-        body: StateExpr.operatorApplication(
-          .reference("operation", arity: 1),
-          [.value(StateExpr.operatorApplication(
-            .reference("operation", arity: 1),
-            [.value(StateExpr.variable("initial"))]
-          ))]
-        )
-      )
-      let generatedHigherOrderFormalModel = Algorithm(label: "GeneratedHigherOrderFormalModel", scoped: { scope in
-        let counter = scope.sharedVar(_name: "counter", initial: 0)
-        Do(Step.advance) {
-          Assign(counter, to: counter.expr + 1)
-        }
-      })
-      generatedHigherOrderFormalModel
+private enum GeneratedHigherOrderFormalModel {
+    struct State {
+        var counter: Int = 0
     }
-  }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "GeneratedHigherOrderFormalModel") { state in
+            FormalDefinition(
+                "applyTwice",
+                parameters: [.operator("operation", arity: 1), .value("initial")],
+                body: StateExpr.operatorApplication(
+                    .reference("operation", arity: 1),
+                    [.value(StateExpr.operatorApplication(
+                        .reference("operation", arity: 1),
+                        [.value(StateExpr.variable("initial"))]
+                    ))]
+                )
+            )
+            let generatedHigherOrderFormalModel = Algorithm(label: "GeneratedHigherOrderFormalModel") {
+                Do(Action.advance) {
+                    Assign(state.counter, to: state.counter.expr + 1)
+                }
+            }
+            generatedHigherOrderFormalModel
+        }
+    }
 }
 
 @Suite("Formal operators")
@@ -68,7 +74,7 @@ struct FormalOperatorTests {
   @Test("a #spec higher-order formal definition preserves parser and builder trees")
   func generatedHigherOrderFormalDefinitionPreservesParserFidelity() throws {
 
-    var machine = try GeneratedHigherOrderFormalModel.makeMachine()
+    var machine = try GeneratedHigherOrderFormalModel.Machine.makeMachine()
     try machine.send(.advance)
     #expect(machine.state.counter == 1)
   }

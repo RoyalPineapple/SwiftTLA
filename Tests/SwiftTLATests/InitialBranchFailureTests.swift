@@ -14,7 +14,7 @@ private enum InvalidInitialFailureShape: Error { case unexpected }
 struct InitialBranchFailureTests {
     @Test("A failed dependent expression does not discard its valid initial sibling")
     func preservesValidInitialSibling() throws {
-        let generated = try DependentDivisionInitialModel.initialOutcomes()
+        let generated = try DependentDivisionInitialModel.Machine.initialOutcomes()
         #expect(generated.states.map(\.state) == [.init(divisor: 1, quotient: 1)])
         #expect(generated.firstFailure == .divisionByZero)
 
@@ -25,14 +25,12 @@ struct InitialBranchFailureTests {
         let quotient = try #require(compilation.layout.testVariableID(named: "quotient"))
         #expect(try compiled.states[0].value(for: quotient) == .integer(1))
 
-        let closure = try parseSpecTestClosure("""
-        { scope in
-            let first = scope.sharedVar(initiallyIn: 0...2)
-            let second = scope.sharedVar(initial: first + 9223372036854775807)
+        let firstField = Var<Int>("first")
+        let spec = TLASpec("InitialSibling") {
+            Variable(firstField, in: IntRange(0, through: 2))
+            Variable(Var<Int>("second"), firstField + Int.max)
         }
-        """)
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in:
-            SpecParser.parseSpecClosure(named: "InitialSibling", closure).compile()))
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         let outcomes = try CompiledRuntime(program: program).initialOutcomes()
         try #require(outcomes.states.count == 1)
         let first = try #require(TLAStateProjection.Token(validating: "first"))
@@ -133,7 +131,7 @@ struct InitialBranchFailureTests {
 
     @Test("A selected invariant failure retains its valid initial sibling")
     func preservesValidSiblingWhenSelectedInvariantFails() throws {
-        let generated = try SelectedInitialInvariantFailureModel.initialOutcomes()
+        let generated = try SelectedInitialInvariantFailureModel.Machine.initialOutcomes()
         #expect(generated.states.map(\.state) == [.init(divisor: 1, quotient: 1)])
         #expect(generated.firstFailure == .divisionByZero)
 
@@ -147,7 +145,7 @@ struct InitialBranchFailureTests {
 
     @Test("An earlier branch's invariant failure precedes a later initializer failure")
     func preservesFirstFailureOrderAcrossBranches() throws {
-        let generated = try InitialFailureOrderModel.initialOutcomes()
+        let generated = try InitialFailureOrderModel.Machine.initialOutcomes()
         #expect(generated.states.isEmpty)
         #expect(generated.firstFailure == .negativeModuloDivisor(-1))
 
@@ -173,7 +171,7 @@ struct InitialBranchFailureTests {
 
     @Test("An out-of-domain function read retains the valid initial branch")
     func preservesValidFunctionReadSibling() throws {
-        let generated = try DependentFunctionReadInitialModel.initialOutcomes()
+        let generated = try DependentFunctionReadInitialModel.Machine.initialOutcomes()
         #expect(generated.states.count == 1)
         #expect(generated.states[0].state.key == 0)
         #expect(generated.states[0].state.result == 42)
@@ -206,7 +204,7 @@ struct InitialBranchFailureTests {
         }
         #expect(StraightLineRenderedActionCheck.requiredInitialIntFailureObservations(
             parsedModel.program.behavior, layout: parsedModel.program.layout).selected)
-        let generated = try CheckedAdditionPrefixInitialModel.initialOutcomes()
+        let generated = try CheckedAdditionPrefixInitialModel.Machine.initialOutcomes()
         #expect(generated.states.isEmpty)
         #expect(generated.firstFailure == .integerOverflow(.addition,
             operands: [3, Int.max]))
@@ -437,7 +435,7 @@ struct InitialBranchFailureTests {
 
     @Test("Generated validation reports an initial overflow when no state exists")
     func checksFailureOnlyInitialOutcome() throws {
-        let scenario = try #require(CheckedAdditionPrefixInitialModel.validationScenarios().first)
+        let scenario = try #require(CheckedAdditionPrefixInitialModel.Machine.validationScenarios().first)
         var emitted = false
         let result = try scenario.runValidation(maximumStates: 4, checking: scenario.checking,
             stopOnViolation: false, stopOnReachability: false) { _ in emitted = true }

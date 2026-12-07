@@ -1,3 +1,5 @@
+import SwiftParser
+import SwiftSyntax
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
@@ -37,8 +39,10 @@ struct StateDeclarationNamesTests {
     @Test("key-path refinement mappings bind source declarations before formal renaming",
         arguments: [false, true], ["KeepsSource", "Len", "Spec"])
     func retainsRefinementSourceNames(projecting: Bool, claimName: String) throws {
-        let instance = Instance(_name: "abstract", of: FairRefinementTarget.self) {
-            Bind(\FairRefinementTarget.Configuration.N, to: 1)
+        let instance: GeneratedModelInstance<FairRefinementTarget.Machine> = Instance(
+            _name: "abstract", of: FairRefinementTarget.Machine.self, _typeName: "FairRefinementTarget.Machine"
+        ) {
+            Bind(\.N, to: 1)
         }
         func check(_ source: TLASpec, name: String, formalName: String,
                    mapping: GeneratedModelStateMapping<FairRefinementTarget.State>) throws {
@@ -76,8 +80,10 @@ struct StateDeclarationNamesTests {
                     : name == "Spec" ? "Spec__3" : "\(name)__2")
             let source = try parseSpecTestClosure("""
             { scope in
-                let \(name) = scope.sharedVar(initial: 0)
-                let \(sibling) = scope.sharedVar(initial: 1)
+                let \(name) = Var<Int>("\(name)")
+                Variable(\(name), 0)
+                let \(sibling) = Var<Int>("\(sibling)")
+                Variable(\(sibling), 1)
                 Do(TestControlLabel.advance) { Assign(\(name), to: \(name) + 1) }
             }
             """)
@@ -114,9 +120,12 @@ struct StateDeclarationNamesTests {
     func retainsRenamedFailurePrefix() throws {
         let source = try parseSpecTestClosure("""
         { scope in
-            let Spec = scope.sharedVar(initial: 1)
-            let second = scope.sharedVar(initial: Spec + 2)
-            let third = scope.sharedVar(initial: second + Int.max)
+            let Spec = Var<Int>("Spec")
+            let second = Var<Int>("second")
+            let third = Var<Int>("third")
+            Variable(Spec, 1)
+            Variable(second, Spec + 2)
+            Variable(third, second + Int.max)
         }
         """)
         let specification = SpecParser.parseSpecClosure(named: "BoundStateNames", source)
@@ -140,10 +149,11 @@ struct StateDeclarationNamesTests {
         let source = try parseSpecTestClosure("""
         {
             \(imports)
-            let workers = Algorithm(label: "Workers", scoped: { scope in
-                let \(name) = scope.sharedVar(initial: 0)
+            let \(name) = Var<Int>("\(name)")
+            Variable(\(name), 0)
+            let workers = Algorithm(label: "Workers") {
                 Do(TestControlLabel.advance) { Assign(\(name), to: \(name) + 1) }
-            })
+            }
             workers
         }
         """)
@@ -161,7 +171,7 @@ struct StateDeclarationNamesTests {
         let module = try program.renderModule()
         let authored = try #require(try program.renderAuthoredPlusCal(declarations: module))
         let formalName = "\(name)__2"
-        #expect(module.renderedModuleSource.contains("VARIABLES pc, \(formalName)\n"))
+        #expect(module.renderedModuleSource.contains("VARIABLES \(formalName), pc\n"))
         #expect(authored.contains("\(formalName) = 0"))
         #expect(authored.contains("\(formalName) :="))
         #expect(!authored.contains("\(name) :="))
@@ -171,8 +181,10 @@ struct StateDeclarationNamesTests {
     func retainsVarsStateName() throws {
         let source = try parseSpecTestClosure("""
         { scope in
-            let vars = scope.sharedVar(initial: 0)
-            let count = scope.sharedVar(initial: 1)
+            let vars = Var<Int>("vars")
+            Variable(vars, 0)
+            let count = Var<Int>("count")
+            Variable(count, 1)
         }
         """)
         let specification = SpecParser.parseSpecClosure(named: "BoundStateNames", source)
@@ -194,8 +206,8 @@ struct StateDeclarationNamesTests {
         let names = Set(compiled.layout.variables.map(\.declaration.name))
         #expect(names.isSuperset(of: ["repeat", "default", "case"]))
         #expect(names.allSatisfy { !$0.contains("`") })
-        let scenario = try #require(EscapedStateNamesModel.validationScenarios().first)
-        #expect(EscapedStateNamesModel.formalPropertyNames[.`defer`] == "defer")
+        let scenario = try #require(EscapedStateNamesModel.Machine.validationScenarios().first)
+        #expect(EscapedStateNamesModel.Machine.formalPropertyNames[.`defer`] == "defer")
         #expect(EscapedStateNamesModel.State.displayNames[\EscapedStateNamesModel.State.`repeat`] == "repeat")
         let initial = try #require(scenario.initialMachines().first)
         #expect(initial.state.`repeat` == "payload")
@@ -207,29 +219,35 @@ struct StateDeclarationNamesTests {
 
     @Test("mutable state-handle bindings fail before lowering")
     func rejectsMutableStateHandle() throws {
-        let source = try parseSpecTestClosure("""
-        {
-            let counter = Algorithm(label: "Counter", scoped: { scope in
-                var count = scope.sharedVar(initial: 0)
-                Do("advance") { Assign(count, to: count + 1) }
-            })
-            counter
+        let source = """
+        struct MutableHandle {
+            struct State { var count: Int }
+            enum Action: String, CaseIterable, Sendable { case advance }
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+                    var state = State.initially(in: scope, count: .value(0))
+                    Do(Action.advance) { state.count.set(state.count + 1) }
+                }
+            }
         }
-        """)
-        let spec = SpecParser.parseSpecClosure(named: "MutableHandle", source)
-        #expect(!spec.diagnostics.isEmpty)
-        #expect(throws: (any Error).self) { try spec.compile() }
+        """
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: "MutableHandle")
+            Issue.record("A mutable initial-state binding compiled")
+        } catch let diagnostic as SourceParseDiagnostic {
+            #expect(diagnostic.message == "Bind the initial state once in the enclosing specification scope.")
+        }
     }
 
-    @Test("anonymous state declarations require a named Swift binding")
-    func rejectsAnonymousStateDeclaration() throws {
+    @Test("anonymous scope-based declarations are rejected")
+    func rejectsRemovedSharedDeclarationSpelling() throws {
         for source in [
             "{ scope in scope.sharedVar(initial: 0) }",
             "{ let counter = Algorithm(label: \"Counter\", scoped: { scope in scope.sharedVar(initial: 0) }); counter }"
         ] {
             let spec = SpecParser.parseSpecClosure(named: "AnonymousState", try parseSpecTestClosure(source))
             let diagnostic = try #require(spec.diagnostics.first)
-            #expect(diagnostic.message.contains("A state handle must be an immutable named let binding."))
+            #expect(diagnostic.message.contains("unsupported") || diagnostic.message.contains("State"))
             #expect(diagnostic.sourceSpan.location != .unavailable)
             #expect(throws: SourceParseDiagnostic.self) { try spec.compile() }
         }
@@ -238,13 +256,19 @@ struct StateDeclarationNamesTests {
     @Test("state labels require one nonempty literal at the declaration")
     func rejectsInvalidStateDisplayLabels() throws {
         for argument in ["1", "\"\"", "\"count \\(1)\"", "\"one\", label: \"two\""] {
-            let spec = SpecParser.parseSpecClosure(named: "InvalidStateLabel", try parseSpecTestClosure("""
-            { scope in let count = scope.sharedVar(label: \(argument), initial: 0) }
-            """))
-            let diagnostic = try #require(spec.diagnostics.first)
-            #expect(diagnostic.message == "A state label requires one nonempty string literal without interpolation.")
-            #expect(diagnostic.sourceSpan.location != .unavailable)
-            #expect(throws: SourceParseDiagnostic.self) { try spec.compile() }
+            let source = """
+            struct InvalidStateLabel {
+                struct State { @TLAName(label: \(argument)) var count = 0 }
+                static var spec: TLASpec { #spec(State.self) { _ in } }
+            }
+            """
+            do {
+                _ = try CompiledModel(source: source, declarationNamed: "InvalidStateLabel")
+                Issue.record("An invalid state display label compiled")
+            } catch let diagnostic as SourceParseDiagnostic {
+                #expect(diagnostic.sourceSpan.location != .unavailable)
+                #expect(diagnostic.message.contains("display label") || diagnostic.message.contains("attribute"))
+            }
         }
     }
 
@@ -253,10 +277,10 @@ struct StateDeclarationNamesTests {
         let build = try buildExternalConsumer("InvalidStateDisplayLabel")
         #expect(build.status != 0)
         let diagnostics = build.output.split(separator: "\n").filter {
-            $0.contains("A state label requires one nonempty string literal without interpolation.")
+            $0.contains("Use a nonempty literal display label.")
         }
         #expect(!diagnostics.isEmpty, "Expected a state-label diagnostic: \(build.output)")
-        #expect(build.output.contains("InvalidStateDisplayLabel.swift:9:"))
+        #expect(build.output.contains("InvalidStateDisplayLabel.swift:7:"))
     }
 
     @Test("scoped state names derive from Swift bindings across builder scopes")
@@ -272,8 +296,8 @@ struct StateDeclarationNamesTests {
         #expect(BoundStateNamesModel.State.displayNames[\BoundStateNamesModel.State.text] == "Current text")
         #expect(BoundStateNamesModel.State.displayNames[\BoundStateNamesModel.State.Init] == "Current text")
         #expect(BoundStateNamesModel.State.fieldIdentities[\BoundStateNamesModel.State.Init]?.swiftName == "Init")
-        #expect(BoundStateNamesModel.State.fieldIdentities[\BoundStateNamesModel.State.Init]?.formalName == "Init__2")
-        let machines = try BoundStateNamesModel.initialMachines()
+        #expect(BoundStateNamesModel.State.fieldIdentities[\BoundStateNamesModel.State.Init]?.formalName == "Init")
+        let machines = try BoundStateNamesModel.Machine.initialMachines()
         #expect(machines.count == 2)
         #expect(Set(machines.map(\.state.Init)) == [0, 1])
         for machine in machines {
@@ -290,9 +314,14 @@ struct StateDeclarationNamesTests {
     @Test("changing a state display label leaves formal identity unchanged")
     func stateLabelsArePresentationOnly() throws {
         func compile(_ label: String) throws -> CompiledSpecification {
-            try SpecParser.parseSpecClosure(named: "LabelIdentity", parseSpecTestClosure("""
-            { scope in let count = scope.sharedVar(label: "\(label)", initial: 0) }
-            """)).compile()
+            let source = Parser.parse(source: """
+            struct LabelIdentity {
+                struct State { @TLAName(label: "\(label)") var count = 0 }
+                static var spec: TLASpec { #spec(State.self) { _ in } }
+            }
+            """)
+            let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+            return try parsedAuthoredStateSpec(declaration).compile()
         }
         let first = try compile("Count")
         let second = try compile("Number of visits")

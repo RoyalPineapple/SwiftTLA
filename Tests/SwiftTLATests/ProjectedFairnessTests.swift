@@ -7,7 +7,7 @@ import SwiftSyntax
 struct ProjectedFairnessTests {
     @Test("generated checking requires progress in the declared record field")
     func projectedProgress() throws {
-        let machine = try ProjectedProgress.makeMachine()
+        let machine = try ProjectedProgress.Machine.makeMachine()
         let graph = try MachineValidationGraph(initialMachines: [machine], maximumStates: 10)
         #expect(graph.transitions.count == 4)
         #expect(try graph.temporalResults(checking: [.Complete])[.Complete]?.status == .satisfied)
@@ -50,7 +50,7 @@ struct ProjectedFairnessTests {
 
     @Test("fairness on an unchanged variable permits a typed stuttering counterexample")
     func projectedStuttering() throws {
-        let machine = try ProjectedStuttering.makeMachine()
+        let machine = try ProjectedStuttering.Machine.makeMachine()
         let graph = try MachineValidationGraph(initialMachines: [machine], maximumStates: 10)
         #expect(graph.transitions.count == 2)
         let result = try #require(graph.temporalResults(checking: [.Changed])[.Changed])
@@ -100,9 +100,9 @@ struct ProjectedFairnessTests {
 
     @Test("refinement fairness uses abstract projections and all abstract successors")
     func projectedRefinement() throws {
-        let stalled = try MachineValidationGraph(initialMachines: [ProjectedStuttering.makeMachine()], maximumStates: 10)
-        let failure = try stalled.refinementFailure(initialMachines: [ProjectedProgress.makeMachine()]) { snapshot in
-            var abstract = try ProjectedProgress.makeMachine()
+        let stalled = try MachineValidationGraph(initialMachines: [ProjectedStuttering.Machine.makeMachine()], maximumStates: 10)
+        let failure = try stalled.refinementFailure(initialMachines: [ProjectedProgress.Machine.makeMachine()]) { snapshot in
+            var abstract = try ProjectedProgress.Machine.makeMachine()
             if snapshot.state.noise == 1 { try abstract.send(.toggle) }
             return abstract
         }
@@ -111,9 +111,9 @@ struct ProjectedFairnessTests {
             return
         }
         #expect(witness.cycle.allSatisfy { $0.state.progress == 0 })
-        let progressing = try MachineValidationGraph(initialMachines: [ProjectedProgress.makeMachine()], maximumStates: 10)
-        let accepted = try progressing.refinementFailure(initialMachines: [ProjectedStuttering.makeMachine()]) { snapshot in
-            var abstract = try ProjectedStuttering.makeMachine()
+        let progressing = try MachineValidationGraph(initialMachines: [ProjectedProgress.Machine.makeMachine()], maximumStates: 10)
+        let accepted = try progressing.refinementFailure(initialMachines: [ProjectedStuttering.Machine.makeMachine()]) { snapshot in
+            var abstract = try ProjectedStuttering.Machine.makeMachine()
             if snapshot.state.position.noise == 1 { try abstract.send(.toggle) }
             return abstract
         }

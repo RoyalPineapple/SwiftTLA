@@ -4,7 +4,7 @@ import SwiftTLA
 struct GeneratedSavedValueSwapTests {
     @Test("Saved values preserve a swap in an ordered atomic step")
     func generatedMachineSwapsValues() throws {
-        var machine = try GeneratedSavedValueSwap.makeMachine()
+        var machine = try GeneratedSavedValueSwap.Machine.makeMachine()
 
         let transitionBefore = machine.state
         try machine.send(.swap)

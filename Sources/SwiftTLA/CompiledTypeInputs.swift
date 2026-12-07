@@ -282,6 +282,13 @@ package struct CompiledTypeContext: Sendable {
                     return try matches(member.type, field.shape)
                 }
             }
+            switch (type, view) {
+            case (.set(let element), .set(let shape)), (.array(let element), .sequence(let shape)):
+                return try matches(element, shape)
+            case (.dictionary(let key, let value), .function(let keyShape, let valueShape)):
+                return try matches(key, keyShape) && matches(value, valueShape)
+            default: break
+            }
             if case .tuple(let types) = type, case .tuple(let shapes) = view {
                 guard types.count == shapes.count else { return false }
                 return try zip(types, shapes).allSatisfy { try matches($0, $1) }

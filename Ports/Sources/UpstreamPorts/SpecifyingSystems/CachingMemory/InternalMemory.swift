@@ -6,92 +6,107 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum InternalMemoryModel {
-    package enum Atom: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p1, p2, a1, a2, a3, v1, v2, noVal = "NoVal"
         package static var defaultValue: Self { .p1 }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum OperationKind: String, CaseIterable, FiniteTLAValueDomain {
+    package enum OperationKind: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case read = "Rd", write = "Wr"
         package static var defaultValue: Self { .read }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .string(rawValue) }
     }
 
-    package struct Read: Hashable, Sendable {
+    package struct Read: Hashable, Sendable, FormalCollectionElement {
         package let op: OperationKind
         package let adr: Atom
     }
-    package struct Write: Hashable, Sendable {
+    package struct Write: Hashable, Sendable, FormalCollectionElement {
         package let op: OperationKind
         package let adr: Atom
         package let val: Atom
     }
     package typealias Request = OneOf<Read, Write>
     package typealias Message = OneOf<Request, Atom>
-    private enum Step: String, CaseIterable {
-        case acceptRequest = "Req"
-        case serviceRequest = "Do"
-        case sendReply = "Rsp"
+    package struct Configuration {
+        @TLAName("Proc") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.p1, Atom.p2]))) package let processes: FormalSet<Atom>
+        @TLAName("Adr") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.a1, Atom.a2, Atom.a3]))) package let addresses: FormalSet<Atom>
+        @TLAName("Val") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.v1, Atom.v2]))) package let values: FormalSet<Atom>
+        @TLAName("NoVal_1") @TLADomain(FormalSet<Atom>([Atom.noVal])) package let noValue: Atom
+    }
+
+    package struct State {
+        @TLAName("mem") package var memory: FormalDictionary<Atom, Atom>
+        @TLAName("ctl") package var requestPhase: FormalDictionary<Atom, FormalString>
+        @TLAName("buf") package var messageBuffer: FormalDictionary<Atom, Message>
+        @TLAName("memInt") package var memoryInterface: Pair<Atom, Message>
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("Req") case acceptRequest(p: Atom)
+        @TLAName("Do") case serviceRequest(p: Atom)
+        @TLAName("Rsp") case sendReply(p: Atom)
     }
 
     package static var spec: TLASpec {
-        #spec("MCInternalMemory") { scope in
-            let processes = scope.parameter(tlaName: "Proc", as: Set<Atom>.self, in: Subsets(of: Set<Atom>([Atom.p1, Atom.p2])))
-            let addresses = scope.parameter(tlaName: "Adr", as: Set<Atom>.self, in: Subsets(of: Set<Atom>([Atom.a1, Atom.a2, Atom.a3])))
-            let values = scope.parameter(tlaName: "Val", as: Set<Atom>.self, in: Subsets(of: Set<Atom>([Atom.v1, Atom.v2])))
-            let noValue = scope.parameter(tlaName: "NoVal_1", as: Atom.self, in: Set<Atom>([Atom.noVal]))
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCInternalMemory") { (scope: SpecificationScope, config: Configuration.Fields) in
+            let processes = config.processes
+            let addresses = config.addresses
+            let values = config.values
+            let noValue = config.noValue
             let reads = addresses.mapping { a in Request.first(Read.expression(op: OperationKind.read, adr: a)) }
             let writes = addresses.flatMapping { a in values.mapping { v in Request.second(Write.expression(op: OperationKind.write, adr: a, val: v)) } }
             let writeMessages = writes.mapping { r in Message.first(r) }
             let requestMessages = reads.union(writes).mapping { r in Message.first(r) }
             let replyValues = values.inserting(noValue).mapping { v in Message.second(v) }
-            let memory = scope.sharedVar(tlaName: "mem", initiallyIn: Functions(from: addresses, to: values))
-            let requestPhase = scope.sharedVar(tlaName: "ctl", initial: Dictionary<Atom, String>.mapping(over: processes) { _ in "rdy" })
-            let messageBuffer = scope.sharedVar(tlaName: "buf", initial: Dictionary<Atom, Message>.mapping(over: processes) { _ in Message.second(noValue) })
             let firstProcess = Select(from: processes) { _ in true }
-            let memoryInterface = scope.sharedVar(tlaName: "memInt", initial: Pair<Atom, Message>.literal(firstProcess, Message.second(noValue)))
+            let state = State.initially(in: scope,
+                memory: .oneOf(Functions(from: addresses, to: values)),
+                requestPhase: .value(FormalDictionary<Atom, FormalString>.mapping(over: processes) { _ in "rdy" }),
+                messageBuffer: .value(FormalDictionary<Atom, Message>.mapping(over: processes) { _ in Message.second(noValue) }),
+                memoryInterface: .value(Pair<Atom, Message>.literal(firstProcess, Message.second(noValue))))
 
-            Do(Step.acceptRequest, over: processes) { p in
-                Guard(requestPhase[p] == "rdy")
+            Do(Action.Label.acceptRequest, over: processes) { p in
+                Guard(state.requestPhase[p] == "rdy")
                 With(requestMessages) { request in
-                    memoryInterface.set(Pair<Atom, Message>.literal(p, request))
-                    messageBuffer[p].set(request)
-                    requestPhase[p].set("busy")
+                    state.memoryInterface.set(Pair<Atom, Message>.literal(p, request))
+                    state.messageBuffer[p].set(request)
+                    state.requestPhase[p].set("busy")
                 }
             }
-            let serviceRequest = Do(Step.serviceRequest, over: processes) { p in
-                Guard(requestPhase[p] == "busy")
-                let isWrite = writeMessages.contains(messageBuffer[p])
+            let serviceRequest = Do(Action.Label.serviceRequest, over: processes) { p in
+                Guard(state.requestPhase[p] == "busy")
+                let isWrite = writeMessages.contains(state.messageBuffer[p])
                 let reply = If(isWrite, then: Message.second(noValue),
-                    else: Message.second(memory[messageBuffer[p].assuming(Read.self).adr]))
-                memory.set(If(isWrite,
-                    then: memory.updating(messageBuffer[p].assuming(Write.self).adr, to: messageBuffer[p].assuming(Write.self).val),
-                    else: memory))
-                messageBuffer[p].set(reply)
-                requestPhase[p].set("done")
+                    else: Message.second(state.memory[state.messageBuffer[p].assuming(Read.self).adr]))
+                state.memory.set(If(isWrite,
+                    then: state.memory.updating(state.messageBuffer[p].assuming(Write.self).adr, to: state.messageBuffer[p].assuming(Write.self).val),
+                    else: state.memory))
+                state.messageBuffer[p].set(reply)
+                state.requestPhase[p].set("done")
             }
-            let sendReply = Do(Step.sendReply, over: processes) { p in
-                Guard(requestPhase[p] == "done")
-                memoryInterface.set(Pair<Atom, Message>.literal(p, messageBuffer[p]))
-                requestPhase[p].set("rdy")
+            let sendReply = Do(Action.Label.sendReply, over: processes) { p in
+                Guard(state.requestPhase[p] == "done")
+                state.memoryInterface.set(Pair<Atom, Message>.literal(p, state.messageBuffer[p]))
+                state.requestPhase[p].set("rdy")
             }
             WeakFairness(eachOf: [serviceRequest, sendReply])
             Invariant("TypeInvariant") {
-                memory.keys == addresses && addresses.allSatisfy { a in values.contains(memory[a]) }
-                    && requestPhase.keys == processes && messageBuffer.keys == processes
-                    && processes.allSatisfy { p in Set<String>(["rdy","busy","done"]).contains(requestPhase[p])
-                        && requestMessages.union(replyValues).contains(messageBuffer[p])
+                state.memory.keys == addresses && addresses.allSatisfy { a in values.contains(state.memory[a]) }
+                    && state.requestPhase.keys == processes && state.messageBuffer.keys == processes
+                    && processes.allSatisfy { p in Set<FormalString>(["rdy","busy","done"]).contains(state.requestPhase[p])
+                        && requestMessages.union(replyValues).contains(state.messageBuffer[p])
                     }
             }
-            Temporal("LivenessProperty", forEach: processes) { p in .leadsTo(requestPhase[p] == "busy", requestPhase[p] == "rdy") }
+            Temporal("LivenessProperty", forEach: processes) { p in .leadsTo(state.requestPhase[p] == "busy", state.requestPhase[p] == "rdy") }
             Temporal("Liveness", forEach: processes) { p in .all([
-                .leadsTo(requestPhase[p] == "busy", requestPhase[p] != "busy"),
-                .leadsTo(requestPhase[p] == "done", requestPhase[p] != "done")
+                .leadsTo(state.requestPhase[p] == "busy", state.requestPhase[p] != "busy"),
+                .leadsTo(state.requestPhase[p] == "done", state.requestPhase[p] != "done")
             ]) }
             // ISpec has no fairness clauses. LISpec adds one grouped obligation per processor.
-            let ISpec = FairnessProfile(excluding: [Step.serviceRequest, Step.sendReply])
+            let ISpec = FairnessProfile(excluding: [Action.Label.serviceRequest, Action.Label.sendReply])
             ISpec
         }
     }

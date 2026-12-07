@@ -2,17 +2,22 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct CheckingLevelInvariantModel {
-    enum Step: String, CaseIterable { case advance }
+enum CheckingLevelInvariantModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("CheckingLevelInvariantModel") { scope in
-            let value = scope.sharedVar(initial: 0)
-            Do(Step.advance) {
-                Guard(value < 2)
-                Assign(value, to: value + 1)
+        #spec(State.self, actions: Action.self, named: "CheckingLevelInvariantModel") { state, checkingScope in
+            Do(Action.advance) {
+                Guard(state.value < 2)
+                Assign(state.value, to: state.value + 1)
             }
-            Invariant("BeforeThirdState") { scope.checkingLevel < 3 }
+            Invariant("BeforeThirdState") { checkingScope.checkingLevel < 3 }
         }
     }
 }

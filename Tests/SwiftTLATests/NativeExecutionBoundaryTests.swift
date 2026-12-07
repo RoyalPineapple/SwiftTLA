@@ -10,170 +10,258 @@ import SwiftTLAMacros
 import UpstreamParity
 
 @TLAModel
-private struct CartesianInitialSelection {
-    enum Step: String, CaseIterable { case advance }
+private enum CartesianInitialSelection {
+    struct State {
+        var left: Int
+        var right: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("CartesianInitialSelection") {
-            let cartesianInitialSelection = Algorithm(label: "CartesianInitialSelection", scoped: { scope in
-                let left = scope.sharedVar(_name: "left", initiallyIn: Where(Set<Int>([0, 1, 2])) { value in value > 0 })
-                let right = scope.sharedVar(_name: "right", initiallyIn: 3...4)
-                Do(Step.advance) { Assign(left, to: left + right) }
-            })
+        #spec(State.self, actions: Action.self, named: "CartesianInitialSelection") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                left: .oneOf(Where(Set<Int>([0, 1, 2])) { value in value > 0 }),
+                right: .oneOf(IntRange(3, through: 4)))
+            let cartesianInitialSelection = Algorithm(label: "CartesianInitialSelection") {
+                Do(Action.advance) { Assign(state.left, to: state.left + state.right) }
+            }
             cartesianInitialSelection
         }
     }
 }
 
 @TLAModel
-private struct EmptyInitialSelection {
-    enum Step: String, CaseIterable { case advance }
+private enum EmptyInitialSelection {
+    struct State {
+        var count: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("EmptyInitialSelection") {
-            let emptyInitialSelection = Algorithm(label: "EmptyInitialSelection", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initiallyIn: Where(Set<Int>([1])) { value in value < 0 })
-                Do(Step.advance) { Assign(count, to: count + 1) }
-            })
+        #spec(State.self, actions: Action.self, named: "EmptyInitialSelection") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                count: .oneOf(Where(Set<Int>([1])) { value in value < 0 }))
+            let emptyInitialSelection = Algorithm(label: "EmptyInitialSelection") {
+                Do(Action.advance) { Assign(state.count, to: state.count + 1) }
+            }
             emptyInitialSelection
         }
     }
 }
 
 @TLAModel
-private struct DuplicateExecutionPaths {
-    enum Step: String, CaseIterable { case advance }
+private enum DuplicateExecutionPaths {
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("DuplicateExecutionPaths") {
-            let duplicateExecutionPaths = Algorithm(label: "DuplicateExecutionPaths", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
-                Do(Step.advance) {
-                    Either { Assign(count, to: 1) } or: { Assign(count, to: 1) }
+        #spec(State.self, actions: Action.self, named: "DuplicateExecutionPaths") { state in
+            let duplicateExecutionPaths = Algorithm(label: "DuplicateExecutionPaths") {
+                Do(Action.advance) {
+                    Either { Assign(state.count, to: 1) } or: { Assign(state.count, to: 1) }
                 }
-            })
+            }
             duplicateExecutionPaths
         }
     }
 }
 
 @TLAModel
-private struct NestedChoiceExecution {
-    enum Step: String, CaseIterable { case choose }
+private enum NestedChoiceExecution {
+    struct State {
+        var x: Int = 0
+        var y: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case choose
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("NestedChoiceExecution") {
-            let nestedChoiceExecution = Algorithm(label: "NestedChoiceExecution", scoped: { scope in
-                let x = scope.sharedVar(initial: 0)
-                let y = scope.sharedVar(initial: 0)
-                Do(Step.choose, when: x == 0) {
-                    Assign(x, to: 1)
+        #spec(State.self, actions: Action.self, named: "NestedChoiceExecution") { state in
+            let nestedChoiceExecution = Algorithm(label: "NestedChoiceExecution") {
+                Do(Action.choose, when: state.x == 0) {
+                    Assign(state.x, to: 1)
                     Either {
-                        Either { Assign(y, to: 2) } or: { Assign(y, to: 3) }
+                        Either { Assign(state.y, to: 2) } or: { Assign(state.y, to: 3) }
                     } or: {
-                        Assign(y, to: 4)
+                        Assign(state.y, to: 4)
                     }
                 }
-            })
+            }
             nestedChoiceExecution
         }
     }
 }
 
 @TLAModel
-private struct HiddenControlAlternatives {
-    enum Step: String, CaseIterable { case select, left, right }
+private enum HiddenControlAlternatives {
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case select
+        case left
+        case right
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("HiddenControlAlternatives") {
-            let hiddenControlAlternatives = Algorithm(label: "HiddenControlAlternatives", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
-                Do(Step.select) {
-                    Either { Goto(Step.left) } or: { Goto(Step.right) }
+        #spec(State.self, actions: Action.self, named: "HiddenControlAlternatives") { state in
+            let hiddenControlAlternatives = Algorithm(label: "HiddenControlAlternatives") {
+                Do(Action.select) {
+                    Either { Goto(Action.left) } or: { Goto(Action.right) }
                 }
-                Do(Step.left) { Assign(count, to: 1) }
-                Do(Step.right) { Assign(count, to: 2) }
-            })
+                Do(Action.left) { Assign(state.count, to: 1) }
+                Do(Action.right) { Assign(state.count, to: 2) }
+            }
             hiddenControlAlternatives
         }
     }
 }
 
 @TLAModel
-private struct CheckedExecutionOverflow {
-    enum Step: String, CaseIterable { case advance }
+private enum CheckedExecutionOverflow {
+    struct State {
+        var count: Int = 9_223_372_036_854_775_807
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("CheckedExecutionOverflow") {
-            let checkedExecutionOverflow = Algorithm(label: "CheckedExecutionOverflow", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 9_223_372_036_854_775_807)
-                Do(Step.advance) { Assign(count, to: count + 1) }
-            })
+        #spec(State.self, actions: Action.self, named: "CheckedExecutionOverflow") { state in
+            let checkedExecutionOverflow = Algorithm(label: "CheckedExecutionOverflow") {
+                Do(Action.advance) { Assign(state.count, to: state.count + 1) }
+            }
             checkedExecutionOverflow
         }
     }
 }
 
 @TLAModel
-private struct CheckedSubtractionOverflow {
-    enum Step: String, CaseIterable { case advance }
+private enum CheckedSubtractionOverflow {
+    struct State {
+        var count: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("CheckedSubtractionOverflow") {
-            let algorithm = Algorithm(label: "CheckedSubtractionOverflow", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initiallyIn: Set<Int>([3, 9_223_372_036_854_775_807]))
-                Do(Step.advance) { Assign(count, to: count - (-1)) }
-            })
+        #spec(State.self, actions: Action.self, named: "CheckedSubtractionOverflow") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                count: .oneOf(Set<Int>([3, 9_223_372_036_854_775_807])))
+            let algorithm = Algorithm(label: "CheckedSubtractionOverflow") {
+                Do(Action.advance) { Assign(state.count, to: state.count - (-1)) }
+            }
             algorithm
         }
     }
 }
 
 @TLAModel
-private struct CheckedSubtractionUnderflow {
-    enum Step: String, CaseIterable { case advance }
+private enum CheckedSubtractionUnderflow {
+    struct State {
+        var count: Int = -9_223_372_036_854_775_807
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("CheckedSubtractionUnderflow") {
-            let algorithm = Algorithm(label: "CheckedSubtractionUnderflow", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: -9_223_372_036_854_775_807)
-                Do(Step.advance) { Assign(count, to: count - 2) }
-            })
+        #spec(State.self, actions: Action.self, named: "CheckedSubtractionUnderflow") { state in
+            let algorithm = Algorithm(label: "CheckedSubtractionUnderflow") {
+                Do(Action.advance) { Assign(state.count, to: state.count - 2) }
+            }
             algorithm
         }
     }
 }
 
 @TLAModel
-private struct CheckedNestedNegation {
-    enum Step: String, CaseIterable { case advance }
+private enum CheckedNestedNegation {
+    struct State {
+        var count: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("CheckedNestedNegation") {
-            let algorithm = Algorithm(label: "CheckedNestedNegation", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initiallyIn: Set<Int>([3, -9_223_372_036_854_775_807]))
-                Do(Step.advance) { Assign(count, to: -(count - 1)) }
-            })
+        #spec(State.self, actions: Action.self, named: "CheckedNestedNegation") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                count: .oneOf(Set<Int>([3, -9_223_372_036_854_775_807])))
+            let algorithm = Algorithm(label: "CheckedNestedNegation") {
+                Do(Action.advance) { Assign(state.count, to: -(state.count - 1)) }
+            }
             algorithm
         }
     }
 }
 
 @TLAModel
-private struct CheckedExecutionBeyondTLCIntegerRange {
-    enum Step: String, CaseIterable { case advance }
+private enum CheckedExecutionBeyondTLCIntegerRange {
+    struct State {
+        var count: Int = 2_147_483_647
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("CheckedExecutionBeyondTLCIntegerRange") {
-            let algorithm = Algorithm(label: "CheckedExecutionBeyondTLCIntegerRange", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 2_147_483_647)
-                Do(Step.advance) { Assign(count, to: count + 1) }
-            })
+        #spec(State.self, actions: Action.self, named: "CheckedExecutionBeyondTLCIntegerRange") { state in
+            let algorithm = Algorithm(label: "CheckedExecutionBeyondTLCIntegerRange") {
+                Do(Action.advance) { Assign(state.count, to: state.count + 1) }
+            }
             algorithm
         }
     }
 }
 
 @TLAModel
-private struct ReachableInvariantFailure {
-    enum Step: String, CaseIterable { case advance }
+private enum ReachableInvariantFailure {
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("ReachableInvariantFailure") {
-            let reachableInvariantFailure = Algorithm(label: "ReachableInvariantFailure", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
-                Do(Step.advance) { Assign(count, to: 1) }
-                Invariant("Zero") { count == 0 }
-            })
+        #spec(State.self, actions: Action.self, named: "ReachableInvariantFailure") { state in
+            let reachableInvariantFailure = Algorithm(label: "ReachableInvariantFailure") {
+                Do(Action.advance) { Assign(state.count, to: 1) }
+                Invariant("Zero") { state.count == 0 }
+            }
             reachableInvariantFailure
         }
     }
@@ -182,33 +270,33 @@ private struct ReachableInvariantFailure {
 @Suite struct NativeExecutionBoundaryTests {
     @Test("typed initial selection exhausts the Cartesian domain")
     func initialSelection() throws {
-        let initial = try CartesianInitialSelection.initialMachines()
+        let initial = try CartesianInitialSelection.Machine.initialMachines()
         #expect(Set(initial.map { [$0.state.left, $0.state.right] }) == [[1, 3], [1, 4], [2, 3], [2, 4]])
         for lhs in 1...2 {
             for rhs in 3...4 {
-                let machine = try CartesianInitialSelection.makeMachine(.init(left: lhs, right: rhs))
+                let machine = try CartesianInitialSelection.Machine.makeMachine(.init(left: lhs, right: rhs))
                 #expect(machine.state.left == lhs)
                 #expect(machine.state.right == rhs)
             }
         }
         do {
-            _ = try CartesianInitialSelection.makeMachine()
+            _ = try CartesianInitialSelection.Machine.makeMachine()
             Issue.record("Multiple initial states require explicit selection")
         } catch GeneratedMachineError.ambiguousInitialState {}
         do {
-            _ = try CartesianInitialSelection.makeMachine(.init(left: 9, right: 3))
+            _ = try CartesianInitialSelection.Machine.makeMachine(.init(left: 9, right: 3))
             Issue.record("A selection outside the formal initial domain must fail")
         } catch GeneratedMachineError.invalidInitialState {}
 
-        let records = try GeneratedSwiftRecord.initialMachines()
+        let records = try GeneratedSwiftRecord.Machine.initialMachines()
         #expect(records.count == 1)
         let original = try #require(records.first)
         let state = original.state
-        #expect(try GeneratedSwiftRecord.makeMachine(state).snapshot == original.snapshot)
+        #expect(try GeneratedSwiftRecord.Machine.makeMachine(state).snapshot == original.snapshot)
         let reordered = GeneratedSwiftRecord.State(packet: state.packet, previousCount: state.previousCount,
             history: state.history, archive: [.init(count: 1, ready: false), .init(count: 0, ready: false)], lookup: state.lookup)
         #expect(reordered == state)
-        #expect(try GeneratedSwiftRecord.makeMachine(reordered).snapshot == original.snapshot)
+        #expect(try GeneratedSwiftRecord.Machine.makeMachine(reordered).snapshot == original.snapshot)
         let wrongPacket = GeneratedSwiftRecord.State(packet: .init(count: 9, ready: false),
             previousCount: state.previousCount, history: state.history, archive: state.archive, lookup: state.lookup)
         let wrongHistory = GeneratedSwiftRecord.State(packet: state.packet, previousCount: state.previousCount,
@@ -221,30 +309,30 @@ private struct ReachableInvariantFailure {
         for requested in [wrongPacket, wrongHistory, wrongArchive] {
             #expect(requested != state)
             #expect(throws: GeneratedMachineError.invalidInitialState) {
-                try GeneratedSwiftRecord.makeMachine(requested)
+                try GeneratedSwiftRecord.Machine.makeMachine(requested)
             }
         }
     }
 
     @Test("empty initial domains reject both implicit and explicit construction")
     func emptyInitialDomain() throws {
-        #expect(try EmptyInitialSelection.initialMachines().isEmpty)
+        #expect(try EmptyInitialSelection.Machine.initialMachines().isEmpty)
         do {
-            _ = try EmptyInitialSelection.makeMachine()
+            _ = try EmptyInitialSelection.Machine.makeMachine()
             Issue.record("Empty initial domains cannot construct a machine")
         } catch GeneratedMachineError.noInitialState {}
         do {
-            _ = try EmptyInitialSelection.makeMachine(.init(count: 1))
+            _ = try EmptyInitialSelection.Machine.makeMachine(.init(count: 1))
             Issue.record("Explicit selection cannot create a missing initial state")
         } catch GeneratedMachineError.invalidInitialState {}
     }
 
     @Test("duplicate paths coalesce while distinct hidden control states remain ambiguous")
     func successorIdentity() throws {
-        var duplicate = try DuplicateExecutionPaths.makeMachine()
+        var duplicate = try DuplicateExecutionPaths.Machine.makeMachine()
         #expect(try duplicate.enabledActions() == [.advance])
         #expect(try duplicate.successors(for: .advance).count == 1)
-        #expect(DuplicateExecutionPaths.authoredBranchLocations.isEmpty)
+        #expect(DuplicateExecutionPaths.Machine.authoredBranchLocations.isEmpty)
         var context = CheckingContext(registers: try duplicate.initialCheckingRegisters())
         context.startRecordingBranchYields()
         let checked = try duplicate.successors(checking: &context)
@@ -258,7 +346,7 @@ private struct ReachableInvariantFailure {
         #expect(duplicate.state.count == 1)
         try checkDuplicateDeliveryBinding()
 
-        var machine = try HiddenControlAlternatives.makeMachine()
+        var machine = try HiddenControlAlternatives.Machine.makeMachine()
         let before = machine.state
         let successors = try machine.successors()
         #expect(successors.count == 2)
@@ -312,7 +400,7 @@ private struct ReachableInvariantFailure {
 
     @Test("nested choices after an ordered write retain every generated successor")
     func nestedChoiceSuccessors() throws {
-        let initial = try NestedChoiceExecution.makeMachine()
+        let initial = try NestedChoiceExecution.Machine.makeMachine()
         let successors = try initial.successors(for: .choose)
         #expect(successors.count == 3)
         #expect(successors.allSatisfy { $0.state.x == 1 })
@@ -325,7 +413,7 @@ private struct ReachableInvariantFailure {
 
     @Test("checked arithmetic failure is transactional across dispatch and exploration")
     func arithmeticFailureIsTransactional() throws {
-        var machine = try CheckedExecutionOverflow.makeMachine()
+        var machine = try CheckedExecutionOverflow.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
             try machine.successors(for: .advance)
@@ -594,7 +682,7 @@ private struct ReachableInvariantFailure {
         #expect(symbolicOutput == (try String(contentsOf: symbolicProofInput, encoding: .utf8)))
         let direct = mathematicalModule.split(separator: "\n")
         let action = try #require(direct.first { $0.hasPrefix("advance ==") })
-        let machine = try CheckedExecutionOverflow.makeMachine()
+        let machine = try CheckedExecutionOverflow.Machine.makeMachine()
         #expect(try machine.formalCall(for: .advance) == FormalActionCall(name: "advance", arguments: []))
         let initial = try machine.formalProjection(of: machine.snapshot)
         #expect(try renderedInitialStates(in: compiled) == [initial])
@@ -707,16 +795,16 @@ private struct ReachableInvariantFailure {
         let expectedTokens = Array(Parser.parse(source: expectedSwift).tokens(viewMode: .sourceAccurate)).map(\.text)
         #expect(actualTokens == expectedTokens)
 
-        let initial = try CheckedSubtractionOverflow.initialMachines()
+        let initial = try CheckedSubtractionOverflow.Machine.initialMachines()
         #expect(Set(initial.map(\.state.count)) == [3, Int.max])
-        var successful = try CheckedSubtractionOverflow.makeMachine(.init(count: 3))
+        var successful = try CheckedSubtractionOverflow.Machine.makeMachine(.init(count: 3))
         let transitionBefore = successful.state
         try successful.send(.advance)
         #expect(transitionBefore.count == 3 && successful.state.count == 4)
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
-        let machine = try CheckedSubtractionOverflow.makeMachine(.init(count: Int.max))
+        let machine = try CheckedSubtractionOverflow.Machine.makeMachine(.init(count: Int.max))
         #expect(throws: NativeMachineEvaluationError.integerOverflow(
             .subtraction, operands: [Int.max, -1])) {
             try machine.successors(for: .advance)
@@ -740,7 +828,7 @@ private struct ReachableInvariantFailure {
         #expect(plusCal.contains("__SwiftTLAOverflowOperation0 == \"subtraction\""))
         #expect(plusCal.contains("__SwiftTLAOverflowOperands0 == <<count, -1>>"))
 
-        let underflow = try CheckedSubtractionUnderflow.makeMachine()
+        let underflow = try CheckedSubtractionUnderflow.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.integerOverflow(
             .subtraction, operands: [Int.min + 1, 2])) {
             try underflow.successors(for: .advance)
@@ -776,7 +864,7 @@ private struct ReachableInvariantFailure {
         #expect(Array(Parser.parse(source: swiftAction).tokens(viewMode: .sourceAccurate)).map(\.text)
             == Array(Parser.parse(source: expectedSwift).tokens(viewMode: .sourceAccurate)).map(\.text))
 
-        var successful = try CheckedMultiplicationOverflow.makeMachine(.init(count: 3))
+        var successful = try CheckedMultiplicationOverflow.Machine.makeMachine(.init(count: 3))
         let transitionBefore = successful.state
         try successful.send(.advance)
         #expect(transitionBefore.count == 3 && successful.state.count == 6)
@@ -784,7 +872,7 @@ private struct ReachableInvariantFailure {
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
         for count in [Int.max, -Int.max] {
-            let failing = try CheckedMultiplicationOverflow.makeMachine(.init(count: count))
+            let failing = try CheckedMultiplicationOverflow.Machine.makeMachine(.init(count: count))
             let before = failing.snapshot
             #expect(throws: NativeMachineEvaluationError.integerOverflow(
                 .multiplication, operands: [count, 2])) {
@@ -814,14 +902,14 @@ private struct ReachableInvariantFailure {
     @Test("nested negation preserves ordered failure and complete state")
     func negationPreservesGeneratedOutcomes() throws {
         #expect(Int.min == -Int.max - 1)
-        var successful = try CheckedNestedNegation.makeMachine(.init(count: 3))
+        var successful = try CheckedNestedNegation.Machine.makeMachine(.init(count: 3))
         let transitionBefore = successful.state
         try successful.send(.advance)
         #expect(transitionBefore.count == 3 && successful.state.count == -2)
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
-        let failing = try CheckedNestedNegation.makeMachine(.init(count: -Int.max))
+        let failing = try CheckedNestedNegation.Machine.makeMachine(.init(count: -Int.max))
         let before = failing.snapshot
         #expect(throws: NativeMachineEvaluationError.integerOverflow(
             .negation, operands: [Int.min])) {
@@ -858,14 +946,14 @@ private struct ReachableInvariantFailure {
 
     @Test("generated Swift retains valid Int results beyond TLC's integer range")
     func arithmeticAboveTLCIntegerRange() throws {
-        var machine = try CheckedExecutionBeyondTLCIntegerRange.makeMachine()
+        var machine = try CheckedExecutionBeyondTLCIntegerRange.Machine.makeMachine()
         try machine.send(.advance)
         #expect(machine.state.count == 2_147_483_648)
     }
 
     @Test("evidence callback errors do not become model evaluation failures")
     func callbackErrorIsNotModelFailure() throws {
-        let machine = try DuplicateExecutionPaths.makeMachine()
+        let machine = try DuplicateExecutionPaths.Machine.makeMachine()
         let callbackError = NativeMachineEvaluationError.integerOverflow(.addition, operands: [1, 2])
         var modelFailureEvents = 0
         #expect(throws: callbackError) {
@@ -880,7 +968,7 @@ private struct ReachableInvariantFailure {
 
     @Test("invariant violations remain executable and observable")
     func invariantsAreObservations() throws {
-        var machine = try ReachableInvariantFailure.makeMachine()
+        var machine = try ReachableInvariantFailure.Machine.makeMachine()
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         try machine.send(.advance)
         #expect(machine.state.count == 1)
@@ -890,8 +978,8 @@ private struct ReachableInvariantFailure {
 
 
 @TLAModel
-private struct CheckedRecordConversion {
-    enum Step: String, CaseIterable { case valid, change, invalid }
+private enum CheckedRecordConversion {
+
     enum Level: Int, CaseIterable, FiniteTLAValueDomain {
         case zero = 0
         static var defaultValue: Self { .zero }
@@ -900,22 +988,34 @@ private struct CheckedRecordConversion {
     }
     struct IntegerRecord: Hashable, Sendable { let count: Int }
     struct FiniteRecord: Hashable, Sendable { let count: Level }
+    struct State {
+        var record: IntegerRecord
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case valid
+        case change
+        case invalid
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("CheckedRecordConversion") {
-            let checkedRecordConversion = Algorithm(label: "CheckedRecordConversion", scoped: { scope in
-                let record = scope.sharedVar(_name: "record", initial: IntegerRecord(count: 0))
+        #spec(State.self, actions: Action.self, named: "CheckedRecordConversion") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                record: .value(IntegerRecord(count: 0)))
+            let checkedRecordConversion = Algorithm(label: "CheckedRecordConversion") {
                 Do(
-                    Step.valid,
-                    when: record.expr.assuming(FiniteRecord.self).count == Level.zero
+                    Action.valid,
+                    when: state.record.expr.assuming(FiniteRecord.self).count == Level.zero
                 ) {}
-                Do(Step.change) {
-                    Assign(record.count, to: 1)
+                Do(Action.change) {
+                    Assign(state.record.count, to: 1)
                 }
                 Do(
-                    Step.invalid,
-                    when: record.expr.assuming(FiniteRecord.self).count == Level.zero
+                    Action.invalid,
+                    when: state.record.expr.assuming(FiniteRecord.self).count == Level.zero
                 ) {}
-            })
+            }
             checkedRecordConversion
         }
     }
@@ -949,7 +1049,7 @@ extension NativeExecutionBoundaryTests {
 
     @Test("record narrowing preserves valid fields and rejects out-of-domain values")
     func checkedRecordConversion() throws {
-        var machine = try CheckedRecordConversion.makeMachine()
+        var machine = try CheckedRecordConversion.Machine.makeMachine()
         try machine.send(.valid)
         try machine.send(.change)
         let before = machine.state
@@ -972,7 +1072,7 @@ extension NativeExecutionBoundaryTests {
 
         let syntax = Parser.parse(source: try String(contentsOfFile: #filePath, encoding: .utf8))
         let declaration = try #require(syntax.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "CheckedRecordConversion" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let members = try emitter.machineMembers()

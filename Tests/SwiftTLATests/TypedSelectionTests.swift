@@ -5,7 +5,7 @@ import Testing
 struct TypedSelectionTests {
     @Test("Selection reads the current generated state and fails without a matching member")
     func selectionUsesCurrentState() throws {
-        var machine = try IncreasingSelection.makeMachine()
+        var machine = try IncreasingSelection.Machine.makeMachine()
         for _ in 0..<3 {
             guard machine.state.position < 3 else { break }
             let previous = machine.state.position
@@ -90,7 +90,7 @@ struct TypedSelectionTests {
         }
         #expect(members == Set([.boolean(false), .boolean(true)]))
 
-        var machine = try BooleanSelection.makeMachine()
+        var machine = try BooleanSelection.Machine.makeMachine()
         #expect(machine.state.flag)
         #expect(try machine.enabledActions() == [.select])
         try machine.send(.select)
@@ -131,7 +131,7 @@ struct TypedSelectionTests {
             return
         }
 
-        var machine = try EnumSelection.makeMachine()
+        var machine = try EnumSelection.Machine.makeMachine()
         #expect(machine.state.selected == .zed)
         try machine.send(.select)
         #expect(machine.state.selected == .alpha)
@@ -165,7 +165,7 @@ struct TypedSelectionTests {
         }
         #expect(members == Set([.string("alpha"), .string("zed")]))
 
-        var machine = try StringSelection.makeMachine()
+        var machine = try StringSelection.Machine.makeMachine()
         #expect(machine.state.selected == "zed")
         try machine.send(.select)
         #expect(machine.state.selected == "alpha")
@@ -202,7 +202,7 @@ struct TypedSelectionTests {
         }
         #expect(members == Set([.string("z"), .string("é")]))
 
-        var machine = try CanonicalUnicodeStringSelection.makeMachine()
+        var machine = try CanonicalUnicodeStringSelection.Machine.makeMachine()
         try machine.send(.select)
         #expect(machine.state.selected == "z")
 
@@ -225,7 +225,7 @@ struct TypedSelectionTests {
 
     @Test("String selection from a state set selects its least UTF-8 member")
     func stateDependentStringSelectionUsesLeastMember() throws {
-        var machine = try StateDependentUnicodeStringSelection.makeMachine()
+        var machine = try StateDependentUnicodeStringSelection.Machine.makeMachine()
         try machine.send(.select)
         #expect(machine.state.selected == "z")
 
@@ -248,7 +248,7 @@ struct TypedSelectionTests {
             return
         }
 
-        var machine = try SequenceSelection.makeMachine()
+        var machine = try SequenceSelection.Machine.makeMachine()
         #expect(machine.state.selected == [2])
         try machine.send(.select)
         #expect(machine.state.selected == [1])
@@ -275,7 +275,7 @@ struct TypedSelectionTests {
 
     @Test("An empty selection fails transactionally with action identity during checking")
     func closedMissingSelectionDoesNotChangeTheMachine() throws {
-        var machine = try ClosedMissingSelection.makeMachine()
+        var machine = try ClosedMissingSelection.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
             try machine.send(.advance)
@@ -296,7 +296,7 @@ struct TypedSelectionTests {
 
     @Test("A missing String selection has the same evaluation failure in Swift and TLA+")
     func missingStringSelectionHasMatchingFailure() throws {
-        var machine = try MissingStringSelection.makeMachine()
+        var machine = try MissingStringSelection.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
             try machine.send(.select)
@@ -317,7 +317,7 @@ struct TypedSelectionTests {
 
     @Test("A nested empty selection fails natively and emits a TLA failure check")
     func nestedMissingSelectionHasNoTransition() throws {
-        var machine = try NestedMissingSelection.makeMachine()
+        var machine = try NestedMissingSelection.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
             try machine.send(.advance)
@@ -332,7 +332,7 @@ struct TypedSelectionTests {
 
     @Test("An empty choice inside a sequence has no Swift transition and fails the TLA check")
     func aggregateMissingSelectionHasMatchingFailure() throws {
-        var machine = try AggregateMissingSelection.makeMachine()
+        var machine = try AggregateMissingSelection.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
             try machine.send(.select)
@@ -356,7 +356,7 @@ struct TypedSelectionTests {
 
     @Test("A successful nested selection emits a check for subsequent addition overflow")
     func nestedSelectionOverflowHasNoTransition() throws {
-        var machine = try NestedOverflowSelection.makeMachine()
+        var machine = try NestedOverflowSelection.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
             try machine.send(.advance)
@@ -373,7 +373,7 @@ struct TypedSelectionTests {
 
     @Test("Only the selected conditional branch can report an empty choice")
     func conditionalSelectionFailureIsBranchScoped() throws {
-        let machines = try ConditionalSelectionFailure.initialMachines()
+        let machines = try ConditionalSelectionFailure.Machine.initialMachines()
         #expect(machines.count == 2)
         for var machine in machines {
             let before = machine.snapshot
@@ -402,7 +402,7 @@ struct TypedSelectionTests {
 
     @Test("An empty choice in an If condition is a matching evaluation failure")
     func conditionalChoiceConditionFailureHasNoTransition() throws {
-        var machine = try ConditionalChoiceConditionFailure.makeMachine()
+        var machine = try ConditionalChoiceConditionFailure.Machine.makeMachine()
         let before = machine.snapshot
         #expect(machine.state.selected == 0)
         #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
@@ -424,7 +424,7 @@ struct TypedSelectionTests {
 
     @Test("Selection from a state-held sequence set uses the same lexicographic order")
     func dynamicSequenceSelectionUsesLexicographicOrder() throws {
-        var machine = try DynamicSequenceSelection.makeMachine()
+        var machine = try DynamicSequenceSelection.Machine.makeMachine()
         try machine.send(.select)
         #expect(machine.state.selected == [1])
 
@@ -442,7 +442,7 @@ struct TypedSelectionTests {
 
     @Test("Selection from state-held Boolean sequences uses the native lexicographic order")
     func dynamicBooleanSequenceSelectionUsesLexicographicOrder() throws {
-        var machine = try DynamicBooleanSequenceSelection.makeMachine()
+        var machine = try DynamicBooleanSequenceSelection.Machine.makeMachine()
         try machine.send(.select)
         #expect(machine.state.selected == [false])
 

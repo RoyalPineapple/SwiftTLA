@@ -39,10 +39,9 @@ struct RefinementExportTests {
         let instance = Instance("Abstract", of: abstract)
         let source = TLASpec(rootName) {
             if constantName == "WF_Limit" { Constant(constantName, 3) }
-            Algorithm("Loop", scoped: { scope in
-                let state = scope.sharedVar(_name: "value", initial: 0)
-                While(Step.stay, true) { Assign(state, to: state) }
-            })
+            Algorithm("Loop") {
+                While(Step.stay, true) { Assign(value, to: value) }
+            }.withFormalDeclarations([Variable(value, 0)])
             instance
             Refinement(_name: "Refines", instance: instance, mappings: [.init(value, from: value)])
         }

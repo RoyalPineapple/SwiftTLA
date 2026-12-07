@@ -13,7 +13,7 @@ private enum UnionMember: String, FiniteTLAValueDomain {
 }
 
 @TLAModel
-private struct GeneratedFormalUnionAlgorithm {
+private enum GeneratedFormalUnionAlgorithm {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case first
         case second
@@ -33,8 +33,8 @@ private struct GeneratedFormalUnionAlgorithm {
     static var spec: TLASpec {
         #spec("GeneratedFormalUnion") {
             let generatedFormalUnion = Algorithm(label: "GeneratedFormalUnion") {
-                Each(Node.all, scoped: { _, scope in
-                    let temporary: LocalVariable<OneOf<Node, SetExpr<Node>>> = scope.localVar(_name: "temporary", initial: OneOf<Node, SetExpr<Node>>.first(.first)
+                Each(Node.all, scoped: { _, process in
+                    let temporary: LocalVariable<OneOf<Node, SetExpr<Node>>> = process.localVar(_name: "temporary", initial: OneOf<Node, SetExpr<Node>>.first(.first)
                     )
 
                     Do(Label.inspect) {
@@ -61,7 +61,7 @@ private struct GeneratedFormalUnionAlgorithm {
 }
 
 @TLAModel
-private struct RecordUnionFieldModel {
+private enum RecordUnionFieldModel {
     struct Token: Hashable, Sendable {
         let type: String
         let q: Int
@@ -72,35 +72,45 @@ private struct RecordUnionFieldModel {
         let src: OneOf<Token, Int>
     }
 
-    private enum Step: String, CaseIterable { case consume, inspect, hasTokenFields, hasPayloadFields }
+    struct State {
+        var message: OneOf<Token, Payload>
+        var queue: [Pair<Int, OneOf<Token, Int>>] = []
+    }
+    enum Action: String, CaseIterable, Sendable { case consume, inspect, hasTokenFields, hasPayloadFields }
 
     static var spec: TLASpec {
-        #spec("RecordUnionField") { scope in
-            let message = scope.sharedVar(initial: OneOf<Token, Payload>.first(
-                Token.expression(type: "tok", q: 1)))
-            let queue = scope.sharedVar(initial: [Pair<Int, OneOf<Token, Int>>]())
-            Do(Step.hasTokenFields) {
-                Guard(message.recordFields == Set<String>(["q", "type", "q"]))
+        #spec(State.self, actions: Action.self, named: "RecordUnionField") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope, message: .value(OneOf<Token, Payload>.first(Token.expression(type: "tok", q: 1))))
+            Do(Action.hasTokenFields) {
+                Guard(state.message.recordFields == Set<String>(["q", "type", "q"]))
             }
-            Do(Step.hasPayloadFields) {
-                Guard(Set<String>(["src", "type"]) == message.recordFields)
+            Do(Action.hasPayloadFields) {
+                Guard(Set<String>(["src", "type"]) == state.message.recordFields)
             }
-            Do(Step.consume) {
-                Guard(message.recordFields.contains("q"))
-                let token = message.assuming(Token.self)
-                queue.append(Pair<Int, OneOf<Token, Int>>.literal(1, OneOf<Token, Int>.first(token)))
-                Assign(message, to: OneOf<Token, Payload>.second(
+            Do(Action.consume) {
+                Guard(state.message.recordFields.contains("q"))
+                let token = state.message.assuming(Token.self)
+                state.queue.append(Pair<Int, OneOf<Token, Int>>.literal(1, OneOf<Token, Int>.first(token)))
+                Assign(state.message, to: OneOf<Token, Payload>.second(
                     Payload.expression(type: "pl", src: OneOf<Token, Int>.first(Token.expression(type: "original", q: 2)))))
             }
-            Do(Step.inspect) {
-                Guard(message.recordFields.contains("src"))
-                Guard(message.assuming(Payload.self).src.assuming(Token.self).q == 2)
+            Do(Action.inspect) {
+                Guard(state.message.recordFields.contains("src"))
+                Guard(state.message.assuming(Payload.self).src.assuming(Token.self).q == 2)
             }
         }
     }
 }
 
 struct FormalUnionTests {
+    @Test("Formal set membership follows the encoded value across union alternatives")
+    func formalSetCoalescesOverlappingAlternatives() {
+        typealias Element = OneOf<Int, Int>
+        let values: FormalSet<Element> = [.first(1), .second(1), .second(2)]
+        #expect(values.count == 2)
+        #expect(values.contains(.first(2)))
+    }
+
     @Test func nestedRecordSetsUseTheWholeRecordAsTheirIdentity() {
         typealias Token = RecordUnionFieldModel.Token
         typealias Message = OneOf<Token, OneOf<RecordUnionFieldModel.Payload, Token>>
@@ -136,7 +146,7 @@ struct FormalUnionTests {
 
     @Test("record-union field guards distinguish alternatives in generated execution")
     func recordUnionFieldGuard() throws {
-        var machine = try RecordUnionFieldModel.makeMachine()
+        var machine = try RecordUnionFieldModel.Machine.makeMachine()
         #expect(try machine.isEnabled(.consume))
         #expect(try machine.isEnabled(.hasTokenFields))
         #expect(try !machine.isEnabled(.hasPayloadFields))

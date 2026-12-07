@@ -6,171 +6,186 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum MultiCarElevator {
-    package enum PersonID: String, CaseIterable, FiniteTLAValueDomain {
+    package enum PersonID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p1, p2, p3
         package static var defaultValue: Self { .p1 }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum CarID: String, CaseIterable, FiniteTLAValueDomain {
+    package enum CarID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case e1, e2, e3
         package static var defaultValue: Self { .e1 }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
+    package enum Direction: String, CaseIterable, FormalCollectionElement {
+        case up = "Up", down = "Down", stationary = "Stationary"
+    }
+
     package typealias Location = OneOf<Int, CarID>
-    package struct Rider: Hashable, Sendable {
+    package struct Rider: Hashable, Sendable, FormalCollectionElement {
         package let location: Location
         package let destination: Int
         package let waiting: Bool
     }
-    package struct Car: Hashable, Sendable {
+    package struct Car: Hashable, Sendable, FormalCollectionElement {
         package let floor: Int
-        package let direction: String
+        package let direction: Direction
         package let doorsOpen: Bool
         package let buttonsPressed: Set<Int>
     }
-    package struct Call: Hashable, Sendable {
+    package struct Call: Hashable, Sendable, FormalCollectionElement {
         package let floor: Int
-        package let direction: String
+        package let direction: Direction
     }
     package struct LivenessSubject: Hashable, Sendable {
         package let floor: Int
-        package let direction: String
+        package let direction: Direction
         package let person: PersonID
     }
 
-    private enum Step: String, CaseIterable {
-        case pickNewDestination = "PickNewDestination"
-        case callElevator = "CallElevator"
-        case openElevatorDoors = "OpenElevatorDoors"
-        case enterElevator = "EnterElevator"
-        case exitElevator = "ExitElevator"
-        case closeElevatorDoors = "CloseElevatorDoors"
-        case moveElevator = "MoveElevator"
-        case stopElevator = "StopElevator"
-        case dispatchElevator = "DispatchElevator"
+    package struct Configuration {
+        @TLAName("Person") package let people: FormalSet<PersonID>
+        @TLAName("Elevator") package let cars: FormalSet<CarID>
+        @TLAName("FloorCount") @TLADomain(IntRange(1, through: 5)) package let floorCount: Int
+    }
+
+    package struct State {
+        @TLAName("PersonState") package var riders: FormalDictionary<PersonID, Rider>
+        @TLAName("ActiveElevatorCalls") package var calls: FormalSet<Call> = []
+        @TLAName("ElevatorState") package var cars: FormalDictionary<CarID, Car>
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("PickNewDestination") case pickNewDestination(person: PersonID)
+        @TLAName("CallElevator") case callElevator(person: PersonID)
+        @TLAName("OpenElevatorDoors") case openElevatorDoors(car: CarID)
+        @TLAName("EnterElevator") case enterElevator(car: CarID)
+        @TLAName("ExitElevator") case exitElevator(car: CarID)
+        @TLAName("CloseElevatorDoors") case closeElevatorDoors(car: CarID)
+        @TLAName("MoveElevator") case moveElevator(car: CarID)
+        @TLAName("StopElevator") case stopElevator(car: CarID)
+        @TLAName("DispatchElevator") case dispatchElevator(call: Call)
     }
 
     package static var spec: TLASpec {
-        #spec("Elevator") { scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Elevator") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let Person = scope.parameter(as: Set<PersonID>.self, in: Subsets(of: PersonID.all.assuming(Set<PersonID>.self)))
-            let Elevator = scope.parameter(as: Set<CarID>.self, in: Subsets(of: CarID.all.assuming(Set<CarID>.self)))
-            let FloorCount = scope.parameter(as: Int.self, in: 1...5)
-            let Floor = IntRange(1, through: FloorCount)
-            let Direction = Set<String>(["Up", "Down"])
-            let ElevatorCall = Floor.flatMapping { f in Direction.mapping { d in Call.expression(floor: f, direction: d) } }
-            let initialRiders = Floor.flatMapping { f in Floor.mapping { dest in
+            let people = config.people
+            let cars = config.cars
+            let floors = IntRange(1, through: config.floorCount)
+            let directions = Set<Direction>([.up, .down])
+            let calls = floors.flatMapping { floor in directions.mapping { direction in Call.expression(floor: floor, direction: direction) } }
+            let initialRiders = floors.flatMapping { f in floors.mapping { dest in
                 Rider.expression(location: Location.first(f), destination: dest, waiting: false)
             } }
-            let initialCars = Floor.mapping { f in Car.expression(floor: f, direction: "Stationary",
+            let initialCars = floors.mapping { f in Car.expression(floor: f, direction: Direction.stationary,
                 doorsOpen: false, buttonsPressed: Set<Int>()) }
-            let PersonState: SharedVariable<[PersonID: Rider]> = scope.sharedVar(initiallyIn: Functions(from: Person, to: initialRiders))
-            let ActiveElevatorCalls = scope.sharedVar(initial: Set<Call>())
-            let ElevatorState: SharedVariable<[CarID: Car]> = scope.sharedVar(initiallyIn: Functions(from: Elevator, to: initialCars))
+            let state = State.initially(in: scope,
+                riders: .oneOf(Functions(from: people, to: initialRiders)),
+                cars: .oneOf(Functions(from: cars, to: initialCars)))
 
             FormalDefinition("GetDistance", taking: Int.self, Int.self) { a, b -> Expr<Int> in
                 If(a > b, then: a - b, else: b - a)
             }
-            FormalDefinition("GetDirection", taking: Int.self, Int.self) { current, destination -> Expr<String> in
-                If(destination > current, then: "Up", else: "Down")
+            FormalDefinition("GetDirection", taking: Int.self, Int.self) { current, destination -> Expr<Direction> in
+                If(destination > current, then: Direction.up, else: Direction.down)
             }
             FormalDefinition("CanServiceCall", taking: CarID.self, Call.self) { e, c -> Expr<Bool> in
-                ElevatorState[e].floor == c.floor && ElevatorState[e].direction == c.direction
+                state.cars[e].floor == c.floor && state.cars[e].direction == c.direction
             }
-            FormalDefinition("PeopleWaiting", taking: Int.self, String.self) { f, d -> Expr<Set<PersonID>> in
-                Person.filter { p in PersonState[p].location == Location.first(f) && PersonState[p].waiting
-                    && FormalCall(as: String.self, "GetDirection", f, PersonState[p].destination) == d }
+            FormalDefinition("PeopleWaiting", taking: Int.self, Direction.self) { f, d -> Expr<FormalSet<PersonID>> in
+                people.filter { p in state.riders[p].location == Location.first(f) && state.riders[p].waiting
+                    && FormalCall(as: Direction.self, "GetDirection", f, state.riders[p].destination) == d }
             }
-            FormalDefinition("GettingOff", taking: CarID.self) { e -> Expr<Set<PersonID>> in
-                Person.filter { p in PersonState[p].location == Location.second(e)
-                    && PersonState[p].destination == ElevatorState[e].floor }
+            FormalDefinition("GettingOff", taking: CarID.self) { e -> Expr<FormalSet<PersonID>> in
+                people.filter { p in state.riders[p].location == Location.second(e)
+                    && state.riders[p].destination == state.cars[e].floor }
             }
             FormalDefinition("OpenRequested", taking: CarID.self) { e -> Expr<Bool> in
-                ActiveElevatorCalls.contains { c in FormalCall(as: Bool.self, "CanServiceCall", e, c) }
-                    || ElevatorState[e].buttonsPressed.contains(ElevatorState[e].floor)
+                state.calls.contains { c in FormalCall(as: Bool.self, "CanServiceCall", e, c) }
+                    || state.cars[e].buttonsPressed.contains(state.cars[e].floor)
             }
 
-            Do(Step.pickNewDestination, over: Person) { p in
-                Guard(!PersonState[p].waiting && Floor.contains { f in PersonState[p].location == Location.first(f) })
-                With(Floor) { f in
-                    Guard(PersonState[p].location != Location.first(f))
-                    PersonState[p].destination.set(f)
+            Do(Action.Label.pickNewDestination, over: people) { person in
+                Guard(!state.riders[person].waiting && floors.contains { f in state.riders[person].location == Location.first(f) })
+                With(floors) { f in
+                    Guard(state.riders[person].location != Location.first(f))
+                    state.riders[person].destination.set(f)
                 }
             }
-            let callElevator = Do(Step.callElevator, over: Person) { p in
-                Guard(!PersonState[p].waiting && PersonState[p].location != Location.first(PersonState[p].destination))
-                let f = PersonState[p].location.assuming(Int.self)
-                let call = Call.expression(floor: f, direction: FormalCall(as: String.self, "GetDirection", f, PersonState[p].destination))
-                If(!Elevator.contains { e in FormalCall(as: Bool.self, "CanServiceCall", e, call) && ElevatorState[e].doorsOpen }) {
-                    ActiveElevatorCalls.insert(call)
+            let callElevator = Do(Action.Label.callElevator, over: people) { person in
+                Guard(!state.riders[person].waiting && state.riders[person].location != Location.first(state.riders[person].destination))
+                let f = state.riders[person].location.assuming(Int.self)
+                let call = Call.expression(floor: f, direction: FormalCall(as: Direction.self, "GetDirection", f, state.riders[person].destination))
+                If(!cars.contains { e in FormalCall(as: Bool.self, "CanServiceCall", e, call) && state.cars[e].doorsOpen }) {
+                    state.calls.insert(call)
                 }
-                PersonState[p].waiting.set(true)
+                state.riders[person].waiting.set(true)
             }
-            let openElevatorDoors = Do(Step.openElevatorDoors, over: Elevator) { e in
-                let car = ElevatorState[e]
-                Guard(!car.doorsOpen && FormalCall(as: Bool.self, "OpenRequested", e))
-                ActiveElevatorCalls.remove(Call.expression(floor: car.floor, direction: car.direction))
-                ElevatorState[e].buttonsPressed.set(car.buttonsPressed.removing(car.floor))
-                ElevatorState[e].doorsOpen.set(true)
+            let openElevatorDoors = Do(Action.Label.openElevatorDoors, over: cars) { car in
+                let carState = state.cars[car]
+                Guard(!carState.doorsOpen && FormalCall(as: Bool.self, "OpenRequested", car))
+                state.calls.remove(Call.expression(floor: carState.floor, direction: carState.direction))
+                state.cars[car].buttonsPressed.set(carState.buttonsPressed.removing(carState.floor))
+                state.cars[car].doorsOpen.set(true)
             }
-            let enterElevator = Do(Step.enterElevator, over: Elevator) { e in
-                let car = ElevatorState[e]
-                let gettingOn = FormalCall(as: Set<PersonID>.self, "PeopleWaiting", car.floor, car.direction)
-                Guard(car.doorsOpen && car.direction != "Stationary" && !gettingOn.isEmpty)
-                let destinations = gettingOn.mapping { p in PersonState[p].destination }
-                ElevatorState[e].buttonsPressed.set(car.buttonsPressed.union(destinations))
-                PersonState.set(Dictionary<PersonID, Rider>.mapping(over: Person) { p in
-                    If(gettingOn.contains(p), then: Rider.expression(location: Location.second(e),
-                        destination: PersonState[p].destination, waiting: PersonState[p].waiting), else: PersonState[p])
+            let enterElevator = Do(Action.Label.enterElevator, over: cars) { car in
+                let carState = state.cars[car]
+                let gettingOn = FormalCall(as: FormalSet<PersonID>.self, "PeopleWaiting", carState.floor, carState.direction)
+                Guard(carState.doorsOpen && carState.direction != Direction.stationary && !gettingOn.isEmpty)
+                let destinations = gettingOn.mapping { p in state.riders[p].destination }
+                state.cars[car].buttonsPressed.set(carState.buttonsPressed.union(destinations))
+                state.riders.set(FormalDictionary<PersonID, Rider>.mapping(over: people) { p in
+                    If(gettingOn.contains(p), then: Rider.expression(location: Location.second(car),
+                        destination: state.riders[p].destination, waiting: state.riders[p].waiting), else: state.riders[p])
                 })
             }
-            let exitElevator = Do(Step.exitElevator, over: Elevator) { e in
-                let gettingOff = FormalCall(as: Set<PersonID>.self, "GettingOff", e)
-                Guard(ElevatorState[e].doorsOpen && !gettingOff.isEmpty)
-                PersonState.set(Dictionary<PersonID, Rider>.mapping(over: Person) { p in
-                    If(gettingOff.contains(p), then: Rider.expression(location: Location.first(ElevatorState[e].floor),
-                        destination: PersonState[p].destination, waiting: false), else: PersonState[p])
+            let exitElevator = Do(Action.Label.exitElevator, over: cars) { car in
+                let gettingOff = FormalCall(as: FormalSet<PersonID>.self, "GettingOff", car)
+                Guard(state.cars[car].doorsOpen && !gettingOff.isEmpty)
+                state.riders.set(FormalDictionary<PersonID, Rider>.mapping(over: people) { p in
+                    If(gettingOff.contains(p), then: Rider.expression(location: Location.first(state.cars[car].floor),
+                        destination: state.riders[p].destination, waiting: false), else: state.riders[p])
                 })
             }
-            let closeElevatorDoors = Do(Step.closeElevatorDoors, over: Elevator) { e in
-                Guard(ElevatorState[e].doorsOpen)
-                Guard(!enterElevator.isEnabled(for: e))
-                Guard(!exitElevator.isEnabled(for: e))
-                ElevatorState[e].doorsOpen.set(false)
+            let closeElevatorDoors = Do(Action.Label.closeElevatorDoors, over: cars) { car in
+                Guard(state.cars[car].doorsOpen)
+                Guard(!enterElevator.isEnabled(for: car))
+                Guard(!exitElevator.isEnabled(for: car))
+                state.cars[car].doorsOpen.set(false)
             }
-            let moveElevator = Do(Step.moveElevator, over: Elevator) { e in
-                let car = ElevatorState[e]
-                let next = If(car.direction == "Up", then: car.floor + 1, else: car.floor - 1)
-                Guard(car.direction != "Stationary" && !car.doorsOpen && !car.buttonsPressed.contains(car.floor))
-                Guard(ActiveElevatorCalls.allSatisfy { c in !FormalCall(as: Bool.self, "CanServiceCall", e, c)
-                    || Elevator.contains { other in other != e && FormalCall(as: Bool.self, "CanServiceCall", other, c) } })
-                Guard(Floor.contains(next))
-                ElevatorState[e].floor.set(next)
+            let moveElevator = Do(Action.Label.moveElevator, over: cars) { car in
+                let carState = state.cars[car]
+                let next = If(carState.direction == Direction.up, then: carState.floor + 1, else: carState.floor - 1)
+                Guard(carState.direction != Direction.stationary && !carState.doorsOpen && !carState.buttonsPressed.contains(carState.floor))
+                Guard(state.calls.allSatisfy { c in !FormalCall(as: Bool.self, "CanServiceCall", car, c)
+                    || cars.contains { other in other != car && FormalCall(as: Bool.self, "CanServiceCall", other, c) } })
+                Guard(floors.contains(next))
+                state.cars[car].floor.set(next)
             }
-            let stopElevator = Do(Step.stopElevator, over: Elevator) { e in
-                let car = ElevatorState[e]
-                let next = If(car.direction == "Up", then: car.floor + 1, else: car.floor - 1)
-                Guard(!car.doorsOpen && !openElevatorDoors.isEnabled(for: e) && !Floor.contains(next))
-                ElevatorState[e].direction.set("Stationary")
+            let stopElevator = Do(Action.Label.stopElevator, over: cars) { car in
+                let carState = state.cars[car]
+                let next = If(carState.direction == Direction.up, then: carState.floor + 1, else: carState.floor - 1)
+                Guard(!carState.doorsOpen && !openElevatorDoors.isEnabled(for: car) && !floors.contains(next))
+                state.cars[car].direction.set(Direction.stationary)
             }
-            let dispatchElevator = Do(Step.dispatchElevator, over: ElevatorCall) { c in
-                Guard(ActiveElevatorCalls.contains(c))
-                let stationary = Elevator.filter { e in ElevatorState[e].direction == "Stationary" }
-                let approaching = Elevator.filter { e in ElevatorState[e].direction == c.direction
-                    && (ElevatorState[e].floor == c.floor || FormalCall(as: String.self, "GetDirection", ElevatorState[e].floor, c.floor) == c.direction) }
+            let dispatchElevator = Do(Action.Label.dispatchElevator, over: calls) { call in
+                Guard(state.calls.contains(call))
+                let stationary = cars.filter { e in state.cars[e].direction == Direction.stationary }
+                let approaching = cars.filter { e in state.cars[e].direction == call.direction
+                    && (state.cars[e].floor == call.floor || FormalCall(as: Direction.self, "GetDirection", state.cars[e].floor, call.floor) == call.direction) }
                 let eligible = stationary.union(approaching)
                 Guard(!eligible.isEmpty)
                 let closest = Select(from: eligible) { e in eligible.allSatisfy { other in
-                    FormalCall(as: Int.self, "GetDistance", ElevatorState[e].floor, c.floor)
-                        <= FormalCall(as: Int.self, "GetDistance", ElevatorState[other].floor, c.floor)
+                    FormalCall(as: Int.self, "GetDistance", state.cars[e].floor, call.floor)
+                        <= FormalCall(as: Int.self, "GetDistance", state.cars[other].floor, call.floor)
                 } }
                 If(stationary.contains(closest)) {
-                    ElevatorState[closest].floor.set(c.floor)
-                    ElevatorState[closest].direction.set(c.direction)
+                    state.cars[closest].floor.set(call.floor)
+                    state.cars[closest].direction.set(call.direction)
                 }
             }
 
@@ -184,38 +199,44 @@ package enum MultiCarElevator {
             StrongFairness(each: dispatchElevator)
 
             Invariant("TypeInvariant") {
-                PersonState.keys == Person && ElevatorState.keys == Elevator
-                ActiveElevatorCalls.isSubset(of: ElevatorCall)
-                Person.allSatisfy { p in Floor.contains(PersonState[p].destination)
-                    && (Floor.contains { f in PersonState[p].location == Location.first(f) }
-                        || Elevator.contains { e in PersonState[p].location == Location.second(e) }) }
-                Elevator.allSatisfy { e in Floor.contains(ElevatorState[e].floor)
-                    && Direction.inserting("Stationary").contains(ElevatorState[e].direction)
-                    && ElevatorState[e].buttonsPressed.isSubset(of: Floor) }
+                state.riders.keys == people && state.cars.keys == cars
+                state.calls.isSubset(of: calls)
+                people.allSatisfy { p in floors.contains(state.riders[p].destination)
+                    && (floors.contains { f in state.riders[p].location == Location.first(f) }
+                        || cars.contains { e in state.riders[p].location == Location.second(e) }) }
+                cars.allSatisfy { e in floors.contains(state.cars[e].floor)
+                    && directions.inserting(Direction.stationary).contains(state.cars[e].direction)
+                    && state.cars[e].buttonsPressed.isSubset(of: floors) }
             }
             Invariant("SafetyInvariant") {
-                Elevator.allSatisfy { e in ElevatorState[e].buttonsPressed.allSatisfy { f in
-                    Person.contains { p in PersonState[p].location == Location.second(e) && PersonState[p].destination == f } } }
-                Person.allSatisfy { p in Elevator.allSatisfy { e in PersonState[p].location != Location.second(e)
-                    || ElevatorState[e].floor == PersonState[p].destination
-                    || ElevatorState[e].direction == FormalCall(as: String.self, "GetDirection", ElevatorState[e].floor, PersonState[p].destination) } }
-                ActiveElevatorCalls.allSatisfy { c in !FormalCall(as: Set<PersonID>.self, "PeopleWaiting", c.floor, c.direction).isEmpty }
+                cars.allSatisfy { e in state.cars[e].buttonsPressed.allSatisfy { f in
+                    people.contains { p in state.riders[p].location == Location.second(e) && state.riders[p].destination == f } } }
+                people.allSatisfy { p in cars.allSatisfy { e in state.riders[p].location != Location.second(e)
+                    || state.cars[e].floor == state.riders[p].destination
+                    || state.cars[e].direction == FormalCall(as: Direction.self, "GetDirection", state.cars[e].floor, state.riders[p].destination) } }
+                state.calls.allSatisfy { c in !FormalCall(as: FormalSet<PersonID>.self, "PeopleWaiting", c.floor, c.direction).isEmpty }
             }
-            // Calls use floors 1...FloorCount. Floor zero tags a person's arrival obligation.
-            let callSubjects = ElevatorCall.mapping { c in
+            // Floor zero selects the rider's arrival obligation, which reads only the person field.
+            let callSubjects = calls.mapping { c in
                 LivenessSubject.expression(floor: c.floor, direction: c.direction, person: PersonID.p1)
             }
-            let subjects = callSubjects.union(Person.mapping { p in
-                LivenessSubject.expression(floor: 0, direction: "", person: p)
+            let subjects = callSubjects.union(people.mapping { p in
+                LivenessSubject.expression(floor: 0, direction: Direction.stationary, person: p)
             })
             Temporal("TemporalInvariant", forEach: subjects) { s in
                 .conditional(s.floor == 0,
-                    then: .leadsTo(PersonState[s.person].waiting,
-                        PersonState[s.person].location == Location.first(PersonState[s.person].destination)),
-                    else: .leadsTo(ActiveElevatorCalls.contains { c in c.floor == s.floor && c.direction == s.direction },
-                        Elevator.contains { e in ElevatorState[e].floor == s.floor && ElevatorState[e].direction == s.direction }))
+                    then: .leadsTo(state.riders[s.person].waiting,
+                        state.riders[s.person].location == Location.first(state.riders[s.person].destination)),
+                    else: .leadsTo(state.calls.contains { c in c.floor == s.floor && c.direction == s.direction },
+                        cars.contains { e in state.cars[e].floor == s.floor && state.cars[e].direction == s.direction }))
             }
         }
+    }
+}
+
+extension MultiCarElevator.Call {
+    package init(at floor: Int, going direction: MultiCarElevator.Direction) {
+        self.init(floor: floor, direction: direction)
     }
 }
 
@@ -225,7 +246,7 @@ package enum MultiCarElevatorChecks {
     package static var elevatorLivenessLarge: Run {
         get throws {
             try .run("ElevatorLivenessLarge",
-                     configuration: .init(Person: [.p1, .p2], Elevator: [.e1, .e2], FloorCount: 3),
+                     configuration: .init(people: [.p1, .p2], cars: [.e1, .e2], floorCount: 3),
                      checking: [.TypeInvariant, .SafetyInvariant, .TemporalInvariant])
         }
     }
@@ -233,7 +254,7 @@ package enum MultiCarElevatorChecks {
     package static var elevatorLivenessMedium: Run {
         get throws {
             try .run("ElevatorLivenessMedium",
-                     configuration: .init(Person: [.p1, .p2], Elevator: [.e1, .e2], FloorCount: 2),
+                     configuration: .init(people: [.p1, .p2], cars: [.e1, .e2], floorCount: 2),
                      checking: [.TypeInvariant, .SafetyInvariant, .TemporalInvariant])
         }
     }
@@ -241,7 +262,7 @@ package enum MultiCarElevatorChecks {
     package static var elevatorSafetyLarge: Run {
         get throws {
             try .run("ElevatorSafetyLarge",
-                     configuration: .init(Person: [.p1, .p2, .p3], Elevator: [.e1, .e2], FloorCount: 5),
+                     configuration: .init(people: [.p1, .p2, .p3], cars: [.e1, .e2], floorCount: 5),
                      checking: [.TypeInvariant, .SafetyInvariant])
         }
     }
@@ -249,7 +270,7 @@ package enum MultiCarElevatorChecks {
     package static var elevatorSafetyMedium: Run {
         get throws {
             try .run("ElevatorSafetyMedium",
-                     configuration: .init(Person: [.p1, .p2, .p3], Elevator: [.e1, .e2, .e3], FloorCount: 3),
+                     configuration: .init(people: [.p1, .p2, .p3], cars: [.e1, .e2, .e3], floorCount: 3),
                      checking: [.TypeInvariant, .SafetyInvariant])
         }
     }
@@ -257,10 +278,12 @@ package enum MultiCarElevatorChecks {
     package static var elevatorSafetySmall: Run {
         get throws {
             try .run("ElevatorSafetySmall",
-                     configuration: .init(Person: [.p1, .p2], Elevator: [.e1, .e2], FloorCount: 2),
+                     configuration: .init(people: [.p1, .p2], cars: [.e1, .e2], floorCount: 2),
                      checking: [.TypeInvariant, .SafetyInvariant])
         }
     }
 
-    package static var scenarios: [Run] { get throws { try [elevatorLivenessLarge, elevatorLivenessMedium, elevatorSafetyLarge, elevatorSafetyMedium, elevatorSafetySmall] } }
+    package static var scenarios: [Run] {
+        get throws { try [elevatorLivenessLarge, elevatorLivenessMedium, elevatorSafetyLarge, elevatorSafetyMedium, elevatorSafetySmall] }
+    }
 }

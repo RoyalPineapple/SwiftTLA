@@ -6,6 +6,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum DieHardestModel {
+    package struct Configuration {
+        @TLAName("Capacities") @TLADomain(Set<[[FormalString: Int]]>([[["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]]])) package let capacities: [[FormalString: Int]]
+        @TLAName("Goal") @TLADomain(Set<Int>([4])) package let goal: Int
+    }
+
     package struct State {
         package var c1: [FormalString: Int]
         package var c2: [FormalString: Int]
@@ -18,56 +23,55 @@ package enum DieHardestModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "DieHardest") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DieHardest") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let Capacities = scope.parameter(as: [[FormalString: Int]].self,
-                in: Set<[[FormalString: Int]]>([[["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]]]))
-            let Goal = scope.parameter(as: Int.self, in: Set<Int>([4]))
+            let capacities = config.capacities
+            let goal = config.goal
             let state = State.initially(in: scope,
-                c1: .value(Dictionary<FormalString, Int>.mapping(over: Capacities[1].keys) { _ in 0 }),
-                c2: .value(Dictionary<FormalString, Int>.mapping(over: Capacities[2].keys) { _ in 0 }))
+                c1: .value(Dictionary<FormalString, Int>.mapping(over: capacities[1].keys) { _ in 0 }),
+                c2: .value(Dictionary<FormalString, Int>.mapping(over: capacities[2].keys) { _ in 0 }))
 
             Do(Action.nextInterleaved) {
                 With(Set<Int>([1, 2]), Set<Int>([0, 1, 2])) { copy, operation in
                     If(copy == 1) {
-                        With(Capacities[1].keys) { j in
+                        With(capacities[1].keys) { j in
                             If(operation == 0) {
-                                state.c1[j].set(Capacities[1][j])
+                                state.c1[j].set(capacities[1][j])
                             }.ElseIf(operation == 1) {
                                 state.c1[j].set(0)
                             } else: {
-                                With(Capacities[1].keys) { k in
+                                With(capacities[1].keys) { k in
                                     Guard(j != k)
-                                    If(state.c1[j] < Capacities[1][k] - state.c1[k]) {
+                                    If(state.c1[j] < capacities[1][k] - state.c1[k]) {
                                         let amount = state.c1[j]
                                         state.c1[j].set(0)
                                         state.c1[k] += amount
                                     } else: {
-                                        let amount = Capacities[1][k] - state.c1[k]
+                                        let amount = capacities[1][k] - state.c1[k]
                                         state.c1[j].set(state.c1[j] - amount)
-                                        state.c1[k].set(Capacities[1][k])
+                                        state.c1[k].set(capacities[1][k])
                                     }
                                 }
                             }
                         }
                         state.s1 += 1
                     } else: {
-                        With(Capacities[2].keys) { j in
+                        With(capacities[2].keys) { j in
                             If(operation == 0) {
-                                state.c2[j].set(Capacities[2][j])
+                                state.c2[j].set(capacities[2][j])
                             }.ElseIf(operation == 1) {
                                 state.c2[j].set(0)
                             } else: {
-                                With(Capacities[2].keys) { k in
+                                With(capacities[2].keys) { k in
                                     Guard(j != k)
-                                    If(state.c2[j] < Capacities[2][k] - state.c2[k]) {
+                                    If(state.c2[j] < capacities[2][k] - state.c2[k]) {
                                         let amount = state.c2[j]
                                         state.c2[j].set(0)
                                         state.c2[k] += amount
                                     } else: {
-                                        let amount = Capacities[2][k] - state.c2[k]
+                                        let amount = capacities[2][k] - state.c2[k]
                                         state.c2[j].set(state.c2[j] - amount)
-                                        state.c2[k].set(Capacities[2][k])
+                                        state.c2[k].set(capacities[2][k])
                                     }
                                 }
                             }
@@ -77,8 +81,8 @@ package enum DieHardestModel {
                 }
             }
             Invariant("NotSolved") {
-                !(state.c1.keys.contains { j in state.c1[j] == Goal }
-                    && state.c2.keys.contains { j in state.c2[j] == Goal })
+                !(state.c1.keys.contains { j in state.c1[j] == goal }
+                    && state.c2.keys.contains { j in state.c2[j] == goal })
             }
         }
     }
@@ -90,7 +94,7 @@ package enum DieHardestChecks {
     package static var mcDieHardest: Run {
         get throws {
             try .run("MCDieHardest",
-                     configuration: .init(Capacities: [["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]], Goal: 4),
+                     configuration: .init(capacities: [["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]], goal: 4),
                      checking: [],
                      expectingViolations: [.NotSolved],
                      checkingMode: .decisiveCounterexample)

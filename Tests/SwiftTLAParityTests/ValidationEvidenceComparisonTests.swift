@@ -333,7 +333,7 @@ struct ValidationEvidenceComparisonTests {
     func decisivePartialProcessComparesVerdicts() throws {
         let root = try fixture(graphComplete: false, tlcExitStatus: 12)
         defer { try? FileManager.default.removeItem(at: root) }
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == "All" })
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first { $0.name == "All" })
         let result = try ValidationEvidenceComparison.compare(
             scenario: scenario, caseID: "fixture", native: root.appendingPathComponent("native"),
             oracle: root.appendingPathComponent("oracle"), actions: actions,
@@ -351,7 +351,7 @@ struct ValidationEvidenceComparisonTests {
         let root = try fixture(graphComplete: false, tlcExitStatus: 12,
             nativeFailureProperty: "Unselected")
         defer { try? FileManager.default.removeItem(at: root) }
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == "All" })
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first { $0.name == "All" })
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("native decisive witness")) {
             _ = try ValidationEvidenceComparison.compare(
                 scenario: scenario, caseID: "fixture", native: root.appendingPathComponent("native"),
@@ -362,7 +362,7 @@ struct ValidationEvidenceComparisonTests {
 
     @Test("a native evaluation failure cannot be admitted as a safety counterexample")
     func unmatchedNativeEvaluationFailureFails() throws {
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == "All" })
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first { $0.name == "All" })
         for reason in [NativeMachineEvaluationError.noSatisfyingChoice,
                        .integerOverflow(.addition, operands: [Int.max, 1])] {
             let root = try fixture(graphComplete: false, tlcExitStatus: 12,
@@ -410,7 +410,7 @@ struct ValidationEvidenceComparisonTests {
     func otherPartialWitnessesReplay() throws {
         let root = try fixture(graphComplete: false, tlcExitStatus: 12)
         defer { try? FileManager.default.removeItem(at: root) }
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first)
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first)
         let rendered = try renderCorpusValidation(scenario)
         let oracle = root.appendingPathComponent("oracle")
         let reportURL = oracle.appendingPathComponent("oracle.json")
@@ -618,7 +618,7 @@ struct ValidationEvidenceComparisonTests {
         prepared: ValidationEvidenceComparison.GeneratedSpool? = nil) throws -> ValidationEvidenceComparisonReport {
         let report = try JSONDecoder().decode(NativeValidationReport.self,
             from: Data(contentsOf: root.appendingPathComponent("native/report.json")))
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == report.scenario })
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first { $0.name == report.scenario })
         let rendered = try renderCorpusValidation(scenario)
         if let selectedActions {
             return try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
@@ -653,7 +653,7 @@ struct ValidationEvidenceComparisonTests {
         try FileManager.default.createDirectory(at: native, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: tlc, withIntermediateDirectories: true)
         let name = scenarioName ?? (graphComplete ? "graphOnly" : "All")
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == name })
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first { $0.name == name })
         let rendered = try renderCorpusValidation(scenario)
         let graphChecks = rendered.checkNames.intersection(
             rendered.invariantNames.union(rendered.reachabilityNames))

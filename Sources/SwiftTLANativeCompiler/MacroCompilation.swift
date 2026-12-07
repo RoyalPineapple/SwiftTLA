@@ -10,8 +10,10 @@ package final class MacroCompilation: Sendable {
     let hasPublicActionDeclarations: Bool
     package let isParameterlessRefinementTarget: Bool
     let authoredStorageRecords: Set<CompiledValueType>
+    let authoredSwiftStringFields: [CompiledValueType: Set<String>]
     let sourceSetIdentities: Set<String>
     let constrainedConfigurationFields: Set<String>
+    let projectedConfigurationFields: Set<String>
     let preferredStart: [(String, CompiledValue, CompiledValueType)]?
     let authoredHeader: SpecTypeHeader?
     let effectsType: String?
@@ -26,11 +28,14 @@ package final class MacroCompilation: Sendable {
     let procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource]
 
     package init(typeName: String, namespace: Bool = false, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:], payloadLabels: [String: [String]] = [:], constrainedConfigurationFields: Set<String> = [],
-         sourceSetIdentities: Set<String> = [], authoredStorageRecords: Set<CompiledValueType> = [], isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil, authoredHeader: SpecTypeHeader? = nil, preferredStart: [(String, CompiledValue, CompiledValueType)]? = nil, directCopySource: DirectCopySource? = nil,
+         projectedConfigurationFields: Set<String> = [],
+         sourceSetIdentities: Set<String> = [], authoredStorageRecords: Set<CompiledValueType> = [],
+         authoredSwiftStringFields: [CompiledValueType: Set<String>] = [:], isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil, authoredHeader: SpecTypeHeader? = nil, preferredStart: [(String, CompiledValue, CompiledValueType)]? = nil, directCopySource: DirectCopySource? = nil,
          directCopyLexicalSource: DirectCopyLexicalSource? = nil,
          stackSeedSource: OrderedIntStackSeedSource? = nil,
          procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = []) throws {
         self.authoredStorageRecords = authoredStorageRecords
+        self.authoredSwiftStringFields = authoredSwiftStringFields
         self.sourceSetIdentities = sourceSetIdentities
         self.preferredStart = preferredStart
         self.authoredHeader = authoredHeader
@@ -38,6 +43,7 @@ package final class MacroCompilation: Sendable {
         self.isParameterlessRefinementTarget = isParameterlessRefinementTarget
         self.branchLocations = branchLocations
         self.constrainedConfigurationFields = constrainedConfigurationFields
+        self.projectedConfigurationFields = projectedConfigurationFields
         self.hasPublicActionDeclarations = hasPublicActionDeclarations
         self.namespace = namespace
         self.typeName = typeName
@@ -68,7 +74,7 @@ package enum SwiftNativeCompiler {
         var declarations: [DeclSyntax] = []
         if compilation.authoredHeader?.configuration != nil {
             declarations.append("""
-                static func Validation(_ name: String, label: String? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
+                static func Validation(_ name: \(raw: nativeStringType), label: \(raw: nativeStringType)? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
                     configuration._validation(name, label: label)
                 }
                 """)

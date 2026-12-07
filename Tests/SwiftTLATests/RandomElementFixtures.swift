@@ -2,15 +2,21 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct CheckingLevelRandomElementModel {
-    enum Step: String, CaseIterable { case advance }
+enum CheckingLevelRandomElementModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("CheckingLevelRandomElement") { scope in
+        #spec(State.self, actions: Action.self, named: "CheckingLevelRandomElement") { state, checkingScope in
             Extends(.tlc)
-            let value = scope.sharedVar(initial: 0)
-            Do(Step.advance, when: RandomElement(from: IntRange(1, through: scope.checkingLevel)) == 1) {
-                Assign(value, to: value + 1)
+
+            Do(Action.advance, when: RandomElement(from: IntRange(1, through: checkingScope.checkingLevel)) == 1) {
+                Assign(state.value, to: state.value + 1)
             }
         }
     }

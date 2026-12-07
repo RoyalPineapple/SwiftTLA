@@ -7,7 +7,7 @@ import SwiftTLA
 struct MixedStepCompositionTests {
     @Test("independent and algorithm steps share generated state without sharing control")
     func composesIndependentAndAlgorithmSteps() throws {
-        let scenario = try #require(MixedStepComposition.validationScenarios().first)
+        let scenario = try #require(MixedStepComposition.Machine.validationScenarios().first)
         let initial = try #require(scenario.initialMachines().first)
         let advance = try #require(try initial.enabledActions().first)
         #expect(advance != .reset)

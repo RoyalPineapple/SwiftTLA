@@ -15,7 +15,7 @@ struct ConditionalStepProofTests {
             .appendingPathComponent("ConditionalStepProofFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "ConditionalStepProofModel" })
         let model = try TLASpecVerifier.parseAndVerify(declaration)
         var emitter = NativeSwiftEmitter(model: model)
@@ -46,7 +46,7 @@ struct ConditionalStepProofTests {
 
     @Test("A conditional branch reads the value written earlier in its atomic step")
     func generatedConditionalBranches() throws {
-        let initial = try ConditionalStepProofModel.initialMachines()
+        let initial = try ConditionalStepProofModel.Machine.initialMachines()
         #expect(initial.count == 2)
         for machine in initial {
             let successors = try machine.successors(for: .choose)

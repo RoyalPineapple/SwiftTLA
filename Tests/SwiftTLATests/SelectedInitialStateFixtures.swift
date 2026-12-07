@@ -2,31 +2,37 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct SelectedInitialStateModel: Sendable {
-    enum Step: String, CaseIterable { case advance }
+enum SelectedInitialStateModel {
+    struct State {
+        var value: Int
+        var copy: Int
+        var neighbor: Int
+    }
+    enum Action: String, CaseIterable, Sendable { case advance, Terminating }
 
     static var spec: TLASpec {
-        #spec("SelectedInitialState") {
-            let selectedInitialState = Algorithm(label: "SelectedInitialState", scoped: { scope in
-                let value = scope.sharedVar(initiallyIn: 0...100_000)
-                let copy: SharedVariable<Int> = scope.sharedVar(initial: value + 1)
-                let neighbor = scope.sharedVar(initiallyIn: IntRange(value, through: value + 1))
-                Invariant("NeighborWithinCopy") { neighbor <= copy }
-                Do(Step.advance) {
-                    Assign(value, to: value + 1)
-                }
-            })
-            selectedInitialState
+        #spec(State.self, actions: Action.self, named: "SelectedInitialState") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                value: .oneOf(IntRange(0, through: 100_000)),
+                copy: .value(State.initial(\.value) + 1),
+                neighbor: .oneOf(IntRange(State.initial(\.value), through: State.initial(\.value) + 1)))
+            Algorithm("selectedInitialState", label: "SelectedInitialState") {
+                Invariant("NeighborWithinCopy") { state.neighbor <= state.copy }
+                Do(Action.advance) { state.value += 1 }
+            }
         }
     }
 }
 
 @TLAModel
-struct FiniteSetInitialStateModel: Sendable {
+enum FiniteSetInitialStateModel {
+    struct State { var value: Int }
+    enum Action: Hashable, Sendable {}
+
     static var spec: TLASpec {
-        #spec { scope in
-            let value = scope.sharedVar(initiallyIn: Set<Int>([1, 2, 3]))
-            Invariant("TypeOK") { value >= 1 && value <= 3 }
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope, value: .oneOf(Set<Int>([1, 2, 3])))
+            Invariant("TypeOK") { state.value >= 1 && state.value <= 3 }
         }
     }
 }

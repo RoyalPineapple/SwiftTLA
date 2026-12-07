@@ -26,9 +26,11 @@ struct DictionaryKeyIdentityTests {
     }
 
     @Test func generatedStateAndTransitionsPreserveEnumKeysAndValues() throws {
-        var machine = try DictionaryKeyIdentityModel.makeMachine()
-        #expect(machine.state.values == [.first: 1, .second: 2])
-        #expect(machine.state.links == [.first: .second, .second: .first])
+        var machine = try DictionaryKeyIdentityModel.Machine.makeMachine()
+        let ordinary: [DictionaryKeyIdentityModel.Key: Int] = machine.state.values
+        let aliased: DictionaryKeyIdentityModel.Links = machine.state.links
+        #expect(ordinary == [.first: 1, .second: 2])
+        #expect(aliased == [.first: .second, .second: .first])
         #expect(machine.state.labels == [.first: .first, .second: .second])
 
         let transitionBefore = machine.state
@@ -91,21 +93,34 @@ struct DictionaryKeyIdentityTests {
 }
 
 @TLAModel
-private struct DictionaryKeyIdentityModel {
+private enum DictionaryKeyIdentityModel {
     enum Key: Int, CaseIterable { case first = 1, second = 2 }
     enum Label: String, CaseIterable { case first, second }
-    private enum Step: String, CaseIterable { case update }
+
     typealias Links = [Key: Key]
 
+    struct State {
+        var values: [Key: Int]
+        var links: Links
+        var labels: [Label: Key]
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case update
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("DictionaryKeyIdentity") { scope in
-            let values: SharedVariable<[Key: Int]> = scope.sharedVar(initial: [.first: 1, .second: 2])
-            let links: SharedVariable<Links> = scope.sharedVar(initial: [.first: .second, .second: .first])
-            let labels: SharedVariable<[Label: Key]> = scope.sharedVar(initial: [.first: .first, .second: .second])
+        #spec(State.self, actions: Action.self, named: "DictionaryKeyIdentity") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                values: .value([.first: 1, .second: 2]),
+                links: .value([.first: .second, .second: .first]),
+                labels: .value([.first: .first, .second: .second]))
+
             let dictionaryKeyIdentity = Algorithm(label: "DictionaryKeyIdentity") {
-                Do(Step.update) {
-                    Assign(values[.first], to: values[links.expr[.first]])
-                    Assign(labels[.first], to: links[.first])
+                Do(Action.update) {
+                    Assign(state.values[.first], to: state.values[state.links.expr[.first]])
+                    Assign(state.labels[.first], to: state.links[.first])
                     Stop()
                 }
             }

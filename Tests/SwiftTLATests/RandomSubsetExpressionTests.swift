@@ -10,7 +10,7 @@ import SwiftSyntax
 struct RandomSubsetExpressionTests {
     @Test("exhaustive initialization includes every possible random-subset member")
     func completeFiniteInitialSupport() throws {
-        let states = try FiniteRandomSubsetInitialModel.initialMachines().map(\.state.chosen)
+        let states = try FiniteRandomSubsetInitialModel.Machine.initialMachines().map(\.state.chosen)
         #expect(Set(states) == Set([1, 2, 3]))
         #expect(states.count == 3)
 
@@ -31,7 +31,7 @@ struct RandomSubsetExpressionTests {
             .appendingPathComponent("RandomSubsetFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "FiniteRandomSubsetInitialModel" })
         let model = try TLASpecVerifier.parseAndVerify(declaration)
         var emitter = NativeSwiftEmitter(model: model)
@@ -98,14 +98,14 @@ struct RandomSubsetExpressionTests {
 
     @Test("explicit sampling covers large function domains without enumerating the function space")
     func generatedFunctionDomain() throws {
-        let machines = try RandomSubsetFunctionModel.sampledInitialMachines()
+        let machines = try RandomSubsetFunctionModel.Machine.sampledInitialMachines()
         #expect(machines.count == 100)
         let functions = Set(machines.map(\.state.samples))
         #expect(functions.count == 100)
         for function in functions {
             #expect(Set(function.keys) == Set(1...30))
         }
-        let replay = try RandomSubsetFunctionModel.makeMachine(machines[0].state)
+        let replay = try RandomSubsetFunctionModel.Machine.makeMachine(machines[0].state)
         #expect(replay.state.samples == machines[0].state.samples)
     }
 
@@ -113,14 +113,14 @@ struct RandomSubsetExpressionTests {
     func largeDomainIsIncomplete() throws {
         let expected = ExplorationError.initialStateLimitExceeded(
             actualCount: 1 << 30, maximumCount: 1_000_000)
-        #expect(throws: expected) { try RandomSubsetFunctionModel.initialMachines() }
+        #expect(throws: expected) { try RandomSubsetFunctionModel.Machine.initialMachines() }
         let compilation = try RandomSubsetFunctionModel.spec.compile()
         #expect(throws: expected) { try CompiledRuntime(compilation: compilation).initialStates() }
     }
 
     @Test("selected initialization accepts a valid function outside the latest random sample")
     func selectedFunctionOutsideSample() throws {
-        let sampled = Set(try RandomSubsetFunctionModel.sampledInitialMachines().map(\.state.samples))
+        let sampled = Set(try RandomSubsetFunctionModel.Machine.sampledInitialMachines().map(\.state.samples))
         let unsampled = (0...100).lazy.map { pattern in
             Dictionary(uniqueKeysWithValues: (1...30).map { key in
                 (key, key <= 7 && pattern & (1 << (key - 1)) != 0)
@@ -132,27 +132,27 @@ struct RandomSubsetExpressionTests {
         }
 
         let selected = RandomSubsetFunctionModel.State(samples: unsampled)
-        #expect(try RandomSubsetFunctionModel.makeMachine(selected).state == selected)
+        #expect(try RandomSubsetFunctionModel.Machine.makeMachine(selected).state == selected)
         var invalid = unsampled
         invalid[31] = false
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try RandomSubsetFunctionModel.makeMachine(.init(samples: invalid))
+            try RandomSubsetFunctionModel.Machine.makeMachine(.init(samples: invalid))
         }
     }
 
     @Test("selected random-subset initialization preserves zero and negative count outcomes")
     func selectedCountOutcomes() throws {
         #expect(throws: NativeMachineEvaluationError.invalidRandomSubsetCount(-1)) {
-            try RandomSubsetCountModel.makeMachine(.init(limit: -1, chosen: 1))
+            try RandomSubsetCountModel.Machine.makeMachine(.init(limit: -1, chosen: 1))
         }
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try RandomSubsetCountModel.makeMachine(.init(limit: 0, chosen: 1))
+            try RandomSubsetCountModel.Machine.makeMachine(.init(limit: 0, chosen: 1))
         }
     }
 
     @Test("independent initial branches retain a valid state and the first evaluation failure")
     func mixedInitialOutcomes() throws {
-        let outcome = try MixedInitialEvaluationModel.initialOutcomes()
+        let outcome = try MixedInitialEvaluationModel.Machine.initialOutcomes()
         #expect(outcome.states.map(\.state) == [.init(limit: 1, chosen: 7)])
         #expect(outcome.firstFailure == .invalidRandomSubsetCount(-1))
         let compilation = try MixedInitialEvaluationModel.spec.compile()
@@ -162,7 +162,7 @@ struct RandomSubsetExpressionTests {
         #expect(try renderedValue(named: "chosen", in: compiled.states[0], compilation: compilation) == .int(7))
         #expect(compiled.firstFailure == outcome.firstFailure)
         #expect(throws: NativeMachineEvaluationError.invalidRandomSubsetCount(-1)) {
-            try MixedInitialEvaluationModel.initialMachines()
+            try MixedInitialEvaluationModel.Machine.initialMachines()
         }
         #expect(throws: NativeMachineEvaluationError.invalidRandomSubsetCount(-1)) {
             try CompiledRuntime(compilation: compilation).initialStates()
@@ -201,7 +201,7 @@ struct RandomSubsetExpressionTests {
     func mixedInitialValidation() throws {
         var observed: [MixedInitialEvaluationModel.State] = []
         let outcome = try MachineValidator.run(
-            initialOutcomes: MixedInitialEvaluationModel.initialOutcomes(), maximumStates: 4,
+            initialOutcomes: MixedInitialEvaluationModel.Machine.initialOutcomes(), maximumStates: 4,
             checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false
         ) { event in
             if case .state(_, let snapshot, let initial, _, _) = event, initial {
@@ -213,14 +213,14 @@ struct RandomSubsetExpressionTests {
         #expect(outcome.firstEvaluationFailure == .invalidRandomSubsetCount(-1))
         #expect(outcome.completion == .evaluationFailure(.invalidRandomSubsetCount(-1)))
 
-        let scenario = try #require(MixedInitialEvaluationModel.validationScenarios().first)
+        let scenario = try #require(MixedInitialEvaluationModel.Machine.validationScenarios().first)
         let configured = try scenario.runValidation(maximumStates: 4, checking: scenario.checking,
             stopOnViolation: false, stopOnReachability: false) { _ in }
         #expect(configured.initialStates == 1)
         #expect(configured.firstEvaluationFailure == .invalidRandomSubsetCount(-1))
         #expect(configured.completion == .evaluationFailure(.invalidRandomSubsetCount(-1)))
 
-        let failedOnly = try RandomSubsetFailureOrderModel.initialOutcomes()
+        let failedOnly = try RandomSubsetFailureOrderModel.Machine.initialOutcomes()
         #expect(failedOnly.states.isEmpty)
         let emptyOutcome = try MachineValidator.run(
             initialOutcomes: failedOnly, maximumStates: 4,
@@ -236,7 +236,7 @@ struct RandomSubsetExpressionTests {
     @Test("invalid sample count fails before evaluating its domain")
     func countFailurePrecedesDomainFailure() throws {
         let expected = NativeMachineEvaluationError.invalidRandomSubsetCount(-1)
-        #expect(throws: expected) { try RandomSubsetFailureOrderModel.initialMachines() }
+        #expect(throws: expected) { try RandomSubsetFailureOrderModel.Machine.initialMachines() }
         let compilation = try RandomSubsetFailureOrderModel.spec.compile()
         #expect(throws: expected) { try CompiledRuntime(compilation: compilation).initialStates() }
     }

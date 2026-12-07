@@ -15,7 +15,7 @@ struct ExpressionConditionalFailureProofTests {
             .appendingPathComponent("ChoiceEvaluationFailureFixtures.swift")
         let syntax = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(syntax.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "ExpressionConditionalFailureModel" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
         func actionValues(_ action: CompiledActionExpr) -> [CompiledExpression] {

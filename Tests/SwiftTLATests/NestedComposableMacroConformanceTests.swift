@@ -7,12 +7,12 @@ struct NestedComposableMacroConformanceTests {
     @Test("Parameterized execution retains every choice while exploration applies constraints")
     func parameterizedChoicesRetainRawAndConstrainedEdges() throws {
         let graph = try ReachabilityGraph(
-            initialMachines: ConstrainedParameterizedChoice.initialMachines(), maximumStates: 4)
+            initialMachines: ConstrainedParameterizedChoice.Machine.initialMachines(), maximumStates: 4)
         #expect(Set(graph.transitions.keys.map(\.state.value)) == [0, 1, 2])
         #expect(graph.safetyViolations.isEmpty)
 
-        var pending = try ConstrainedParameterizedChoice.initialMachines()
-        var visited: Set<ConstrainedParameterizedChoice.Snapshot> = []
+        var pending = try ConstrainedParameterizedChoice.Machine.initialMachines()
+        var visited: Set<ConstrainedParameterizedChoice.Machine.Snapshot> = []
         while let machine = pending.popLast() {
             guard visited.insert(machine.snapshot).inserted else { continue }
             let raw = try machine.successors()
@@ -39,8 +39,8 @@ struct NestedComposableMacroConformanceTests {
 
     @Test("Nested machine and actor expose matching typed execution")
     func nestedMachineAndActorShareExecution() async throws {
-        var machine = try NestedComposedCounter.makeMachine()
-        let actor = try NestedComposedCounter.Actor()
+        var machine = try NestedComposedCounter.Machine.makeMachine()
+        let actor = try NestedComposedCounter.Machine.Actor()
 
         let machineBefore = machine.state
         try machine.send(.advance)
@@ -56,14 +56,14 @@ struct NestedComposableMacroConformanceTests {
     func threeParameterIdentityRemainsDistinctAcrossExecutionSurfaces() async throws {
         let first = EndToEndThreeParameterActionMachine.Action.transfer(source: 1, destination: 10, amount: 100)
         let selected = EndToEndThreeParameterActionMachine.Action.transfer(source: 2, destination: 20, amount: 200)
-        let available = try EndToEndThreeParameterActionMachine.makeMachine().enabledActions()
-        let actor = try ThreeParameterActionMachine.Actor()
+        let available = try EndToEndThreeParameterActionMachine.Machine.makeMachine().enabledActions()
+        let actor = try ThreeParameterActionMachine.Machine.Actor()
 
         #expect(first != selected)
         #expect(Set(available).count == 8)
         #expect(available.contains(first))
         #expect(available.contains(selected))
-        var machine = try EndToEndThreeParameterActionMachine.makeMachine()
+        var machine = try EndToEndThreeParameterActionMachine.Machine.makeMachine()
         try machine.send(.transfer(source: 2, destination: 20, amount: 200))
         #expect(machine.state.value == 222)
         try await actor.send(.transfer(source: 2, destination: 20, amount: 200))
@@ -73,7 +73,7 @@ struct NestedComposableMacroConformanceTests {
     @MainActor
     func generatedApplicationSurfacesAreSendable() throws {
         requireSendable(NestedComposedCounter.self)
-        requireSendable(NestedComposedCounter.Actor.self)
+        requireSendable(NestedComposedCounter.Machine.Actor.self)
         requireSendable(NestedComposedCounter.Action.self)
         requireSendable(ConfiguredLocalFamilyModel.self)
 
@@ -105,7 +105,7 @@ struct NestedComposableMacroConformanceTests {
         let build = try buildExternalConsumer("InvalidDynamicModelName")
 
         #expect(build.status != 0)
-        #expect(build.output.contains("requires a literal module name"))
+        #expect(build.output.contains("Use a literal module name"))
     }
 
     @Test("@TLAModel rejects class and actor declarations")

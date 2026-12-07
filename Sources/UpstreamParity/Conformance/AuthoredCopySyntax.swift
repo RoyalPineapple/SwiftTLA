@@ -8,8 +8,7 @@ enum AuthoredCopySyntax {
     struct Selection {
         fileprivate let members: MemberBlockItemListSyntax
         let algorithm: String
-        fileprivate let scope: String
-        fileprivate let capturedRoots: [String: String]
+        fileprivate let state: StateFields
         fileprivate let body: CodeBlockItemListSyntax
         fileprivate let sourceStart: Int
         fileprivate let declaration: TokenSyntax
@@ -28,26 +27,67 @@ enum AuthoredCopySyntax {
         let caseName: String
     }
 
-    private static func specification(source: String, modelName: String, requiringModuleName: Bool = false) throws
-        -> (MemberBlockItemListSyntax, ClosureExprSyntax) {
-        let file = Parser.parse(source: source)
-        let models = file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .filter { name($0.name) == modelName }
-        guard !file.hasError, models.count == 1, let model = models.first else { throw unsupported }
-        let members = model.memberBlock.members
-        guard let spec = try ModelSpecificationSyntax.find(in: members, defaultName: modelName),
-              !requiringModuleName || spec.name.utf8.elementsEqual(modelName.utf8) else {
-            throw unsupported
+    fileprivate struct StateFields {
+        struct Field {
+            let identifier: TokenSyntax
+            let initial: ExprSyntax
+            let isDomain: Bool
+            var name: String { AuthoredCopySyntax.name(identifier) }
         }
-        return (members, spec.closure)
+
+        let receiver: String
+        let fields: [Field]
+        let scoped: Bool
+
+        var roots: [String: String] {
+            Dictionary(uniqueKeysWithValues: fields.map { (receiver + "." + $0.name, $0.name) })
+        }
+    }
+
+    private static func specification(source: String, modelName: String, requiringModuleName: Bool = false) throws
+        -> (MemberBlockItemListSyntax, ClosureExprSyntax, StateFields) {
+        let file = Parser.parse(source: source)
+        let models = file.statements.compactMap { item -> MemberBlockItemListSyntax? in
+            if let model = item.item.as(EnumDeclSyntax.self), name(model.name) == modelName { return model.memberBlock.members }
+            if let model = item.item.as(StructDeclSyntax.self), name(model.name) == modelName { return model.memberBlock.members }
+            return nil
+        }
+        guard !file.hasError, models.count == 1, let members = models.first,
+              let spec = try ModelSpecificationSyntax.find(in: members, defaultName: modelName),
+              !requiringModuleName || spec.name.utf8.elementsEqual(modelName.utf8),
+              let header = spec.header, let receiver = try header.stateReceiver(in: spec.closure)
+        else { throw unsupported }
+        let states = members.compactMap { $0.decl.as(StructDeclSyntax.self) }.filter { name($0.name) == header.state }
+        guard states.count == 1, let state = states.first else { throw unsupported }
+        let scoped = try header.scopedFields(in: spec.closure)
+        var inputs: [String: ExprSyntax] = [:]
+        let arguments = scoped?.arguments ?? header.domains?.as(FunctionCallExprSyntax.self)?.arguments ?? []
+        for arg in arguments {
+            guard let label = arg.label, inputs.updateValue(arg.expression, forKey: name(label)) == nil else { throw unsupported }
+        }
+        var names: Set<String> = []
+        let fields = try AuthoredStateField.read(state).map { field -> StateFields.Field in
+            guard names.insert(field.name).inserted else { throw unsupported }
+            if let input = inputs.removeValue(forKey: field.name) {
+                if scoped == nil && field.type == "Int" {
+                    return .init(identifier: field.identifier, initial: input, isDomain: true)
+                }
+                guard let call = input.as(FunctionCallExprSyntax.self),
+                      let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.base == nil,
+                      ["value", "oneOf"].contains(name(member.declName.baseName)),
+                      call.arguments.count == 1, let value = call.arguments.first, value.label == nil,
+                      call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { throw unsupported }
+                return .init(identifier: field.identifier, initial: value.expression, isDomain: name(member.declName.baseName) == "oneOf")
+            }
+            guard let initial = field.fixedInitial else { throw unsupported }
+            return .init(identifier: field.identifier, initial: initial, isDomain: false)
+        }
+        guard inputs.isEmpty else { throw unsupported }
+        return (members, spec.closure, .init(receiver: receiver, fields: fields, scoped: scoped != nil))
     }
 
     static func select(source: String, modelName: String) throws -> Selection {
-        try select(source: source, modelName: modelName, includingCapturedRoots: false)
-    }
-
-    private static func select(source: String, modelName: String, includingCapturedRoots: Bool) throws -> Selection {
-        let (members, specBody) = try specification(source: source, modelName: modelName)
+        let (members, specBody, state) = try specification(source: source, modelName: modelName)
         var bindings: [String: (declaration: TokenSyntax, call: FunctionCallExprSyntax)] = [:]
         var explicitRegistration: (name: String, declaration: TokenSyntax, registration: TokenSyntax, call: FunctionCallExprSyntax)?
         for item in specBody.statements {
@@ -64,50 +104,41 @@ enum AuthoredCopySyntax {
         let selected = explicitRegistration ?? (name: binding.key, declaration: binding.value.declaration,
             registration: binding.value.declaration, call: binding.value.call)
         guard let body = ModelSpecificationSyntax.algorithmBody(selected.call) else { throw unsupported }
-        let parameters = ModelSpecificationSyntax.parameterNames(in: body)
-        let specParameters = ModelSpecificationSyntax.parameterNames(in: specBody)
-        let scope: String
-        var capturedRoots: [String: String] = [:]
-        if parameters.count == 1, let parameter = parameters.first {
-            scope = parameter
-        } else if includingCapturedRoots, body.signature == nil,
-                  specParameters.count == 1, let specScope = specParameters.first {
-            scope = specScope
-            for item in specBody.statements where item.position.utf8Offset < selected.declaration.position.utf8Offset {
-                if let (binding, explicit) = try rootDeclaration(item, in: specScope) {
-                    guard capturedRoots.updateValue(explicit ?? binding, forKey: binding) == nil else { throw unsupported }
-                }
-            }
-        } else {
-            throw unsupported
-        }
-        return Selection(members: members, algorithm: selected.name, scope: scope, capturedRoots: capturedRoots,
+        guard body.signature == nil else { throw unsupported }
+        return Selection(members: members, algorithm: selected.name, state: state,
             body: body.statements,
             sourceStart: specBody.positionAfterSkippingLeadingTrivia.utf8Offset,
             declaration: selected.declaration, registration: selected.registration,
             hasExplicitCapture: specBody.signature?.capture != nil || body.signature?.capture != nil,
-            hasPlainBehavior: hasPlainBehavior(members, specBody: specBody, hasRegistration: explicitRegistration != nil,
+            hasPlainBehavior: hasPlainBehavior(members, specBody: specBody, hasRegistration: explicitRegistration != nil, state: state,
                                                call: selected.call, body: body))
     }
 
     private static func hasPlainBehavior(_ members: MemberBlockItemListSyntax, specBody: ClosureExprSyntax,
-                                         hasRegistration: Bool, call: FunctionCallExprSyntax,
+                                         hasRegistration: Bool, state: StateFields, call: FunctionCallExprSyntax,
                                          body: ClosureExprSyntax) -> Bool {
         func plainParameters(_ closure: ClosureExprSyntax, allowImplicit: Bool) -> Bool {
             guard let signature = closure.signature else { return allowImplicit }
             guard signature.attributes.isEmpty, signature.capture == nil,
                   signature.effectSpecifiers == nil, signature.returnClause == nil,
-                  case .simpleInput(let parameters) = signature.parameterClause else { return false }
-            return parameters.count == 1 && parameters.first?.name.text != "_"
+                  signature.parameterClause != nil else { return false }
+            let parameters = ModelSpecificationSyntax.parameterNames(in: closure)
+            return parameters.count == 1 && parameters[0] != "_"
         }
         func unmodified(_ declaration: VariableDeclSyntax) -> Bool {
             declaration.attributes.isEmpty && declaration.modifiers.isEmpty
         }
 
         // Extra items could register fairness or select another behavior.
-        guard specBody.statements.count == (hasRegistration ? 2 : 1),
-              let binding = specBody.statements.first?.item.as(VariableDeclSyntax.self), unmodified(binding),
-              plainParameters(specBody, allowImplicit: true), plainParameters(body, allowImplicit: false),
+        var items = Array(specBody.statements)[...]
+        if state.scoped {
+            guard let first = items.first, let initializer = first.item.as(VariableDeclSyntax.self), unmodified(initializer),
+                  let (receiver, _) = letBindingTokens(first), name(receiver) == state.receiver else { return false }
+            items = items.dropFirst()
+        }
+        guard items.count == (hasRegistration ? 2 : 1),
+              let binding = items.first?.item.as(VariableDeclSyntax.self), unmodified(binding),
+              plainParameters(specBody, allowImplicit: true), plainParameters(body, allowImplicit: true),
               call.additionalTrailingClosures.isEmpty,
               body.statements.allSatisfy({ item in
                   guard let declaration = item.item.as(VariableDeclSyntax.self) else { return true }
@@ -152,7 +183,7 @@ enum AuthoredCopySyntax {
         func matchesSpan(_ span: DirectCopyLexicalSource.Span, _ syntax: some SyntaxProtocol) -> Bool {
             let start = syntax.positionAfterSkippingLeadingTrivia.utf8Offset
             let end = syntax.endPositionBeforeTrailingTrivia.utf8Offset
-            return start >= selection.sourceStart && end >= start && end <= authoredBytes.count
+            return start >= 0 && end >= start && end <= authoredBytes.count
                 && span.offset == start - selection.sourceStart && span.length == end - start
                 && authoredBytes[start..<end].elementsEqual(syntax.trimmedDescription.utf8)
         }
@@ -160,7 +191,7 @@ enum AuthoredCopySyntax {
             observed.name.utf8.elementsEqual(name(token).utf8) && matchesSpan(observed.span, token)
         }
         if let lexicalSource {
-            guard !selection.hasExplicitCapture, events?.count == selection.body.count,
+            guard !selection.hasExplicitCapture, events?.count == selection.state.fields.count + selection.body.count,
                   matches(lexicalSource.algorithm, selection.declaration),
                   matches(lexicalSource.registration, selection.registration),
                   lexicalSource.algorithm.name.utf8.elementsEqual(lexicalSource.registration.name.utf8)
@@ -181,35 +212,38 @@ enum AuthoredCopySyntax {
             rootsByBinding[Array(binding.utf8)] = root
             lexicalDeclarations.append("[binding |-> \(TLAValue.string(binding)), explicit |-> \(optionalLiteral(root))]")
         }
-        for (index, item) in selection.body.enumerated() {
-            let event = events?[index]
-            if let (binding, explicit) = try rootDeclaration(item, in: selection.scope) {
-                guard localBindings.insert(Array(binding.utf8)).inserted else { throw unsupported }
-                if let event {
-                    guard case .shared(let observed, let override) = event,
-                          let (token, value) = letBindingTokens(item), matches(observed, token),
-                          let call = value.as(FunctionCallExprSyntax.self) else { throw unsupported }
-                    let explicitSyntax = call.arguments.first(where: { $0.label?.text == "_name" })?.expression
-                    if let override {
-                        guard let explicitSyntax, let explicit, override.value.utf8.elementsEqual(explicit.utf8),
-                              matchesSpan(override.span, explicitSyntax) else { throw unsupported }
-                    } else if explicitSyntax != nil { throw unsupported }
-                    operations.append("[kind |-> \"shared\", binding |-> \(TLAValue.string(binding)), "
-                                      + "explicit |-> \(optionalLiteral(explicit)), readBinding |-> \"\"]")
-                    let root = explicit ?? binding
-                    guard sharedRoots.insert(Array(root.utf8)).inserted else { throw unsupported }
-                    appendLexicalRoot(binding, root: root)
-                }
-                declarations.append("[binding |-> \(TLAValue.string(binding)), explicit |-> \(optionalLiteral(explicit))]")
-                continue
+        let declaredNames = Set(selection.state.fields.map(\.name))
+        var aliases: Set<String> = []
+        func operand(_ syntax: ExprSyntax) -> TokenSyntax? {
+            if let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+               reference(member.base) == selection.state.receiver, declaredNames.contains(name(member.declName.baseName)) {
+                return member.declName.baseName
             }
+            guard let token = referenceToken(syntax), aliases.contains(name(token)) else { return nil }
+            return token
+        }
+        for (index, field) in selection.state.fields.enumerated() {
+            let binding = field.name
+            guard localBindings.insert(Array(binding.utf8)).inserted else { throw unsupported }
+            if let event = events?[index] {
+                guard case .shared(let observed, nil) = event, matches(observed, field.identifier) else { throw unsupported }
+                sharedRoots.insert(Array(binding.utf8))
+                operations.append("[kind |-> \"shared\", binding |-> \(TLAValue.string(binding)), "
+                                  + "explicit |-> \(optionalLiteral(nil)), readBinding |-> \"\"]")
+                appendLexicalRoot(binding, root: binding)
+            }
+            declarations.append("[binding |-> \(TLAValue.string(binding)), explicit |-> \(optionalLiteral(nil))]")
+        }
+        for (index, item) in selection.body.enumerated() {
+            let event = events?[selection.state.fields.count + index]
             if case .alias(let observed, let read)? = event {
-                guard let (token, value) = letBindingTokens(item), let rhs = referenceToken(value),
+                guard let (token, value) = letBindingTokens(item), let rhs = operand(value),
                       matches(observed, token), matches(read, rhs),
                       let root = rootsByBinding[Array(name(rhs).utf8)],
                       localBindings.insert(Array(name(token).utf8)).inserted else { throw unsupported }
                 operations.append("[kind |-> \"alias\", binding |-> \(TLAValue.string(name(token))), "
                                   + "explicit |-> \(optionalLiteral(nil)), readBinding |-> \(TLAValue.string(name(rhs)))]")
+                aliases.insert(name(token))
                 appendLexicalRoot(name(token), root: root)
                 continue
             }
@@ -235,12 +269,11 @@ enum AuthoredCopySyntax {
                       assign.trailingClosure == nil, assign.additionalTrailingClosures.isEmpty,
                       assign.arguments.count == 2, let target = assign.arguments.first, target.label == nil,
                       let read = assign.arguments.last, read.label?.text == "to",
-                      let targetName = reference(target.expression), let readName = reference(read.expression),
-                      localBindings.contains(Array(targetName.utf8)),
-                      localBindings.contains(Array(readName.utf8)) else { throw unsupported }
+                      let targetToken = operand(target.expression), let readToken = operand(read.expression)
+                else { throw unsupported }
+                let targetName = name(targetToken), readName = name(readToken)
                 if let observed = observedCopies?[position] {
-                    guard let targetToken = referenceToken(target.expression), let readToken = referenceToken(read.expression),
-                          matches(observed.target, targetToken), matches(observed.read, readToken) else { throw unsupported }
+                    guard matches(observed.target, targetToken), matches(observed.read, readToken) else { throw unsupported }
                 }
                 return "[targetBinding |-> \(TLAValue.string(targetName)), readBinding |-> \(TLAValue.string(readName))]"
             }
@@ -836,7 +869,7 @@ enum AuthoredCopySyntax {
 
     static func capturedSequentialSteps(source: String, modelName: String) throws
         -> (algorithm: String, fields: Set<String>, steps: [AlgorithmStepModel]) {
-        let selection = try select(source: source, modelName: modelName, includingCapturedRoots: true)
+        let selection = try select(source: source, modelName: modelName)
         let authored = try authoredSteps(selection)
         return (selection.algorithm, authored.fields, authored.steps)
     }
@@ -844,9 +877,9 @@ enum AuthoredCopySyntax {
     private static func authoredSteps(_ selection: Selection, numericArithmetic: Bool = false) throws
         -> (fields: Set<String>, steps: [AlgorithmStepModel], literalInitials: [(name: String, value: TLAValue)]?,
             nominalOccurrences: [TLAValue]) {
-        var roots = selection.capturedRoots
+        let roots = selection.state.roots
         var steps: [AlgorithmStepModel] = []
-        var literalInitials: [(name: String, value: TLAValue)]? = roots.isEmpty ? [] : nil
+        var literalInitials: [(name: String, value: TLAValue)]? = []
         var labels: [Label: String] = [:]
         var enumNames: Set<String> = []
         let tables = numericArithmetic ? try SourceDeclarationTypes.metadata(in: selection.members).enums : []
@@ -903,7 +936,7 @@ enum AuthoredCopySyntax {
                       argument.label == nil, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
                       let access = argument.expression.as(MemberAccessExprSyntax.self),
                       access.declName.argumentNames == nil, name(access.declName.baseName) == "stateExpr",
-                      let binding = reference(access.base), let inputRoot = roots[binding],
+                      let binding = operandName(access.base), let inputRoot = roots[binding],
                       let owner = nominalRoots[inputRoot]
                 else { throw unsupported }
                 record("projectInt", syntax: syntax, root: inputRoot, owner: owner, member: "")
@@ -933,21 +966,12 @@ enum AuthoredCopySyntax {
             return label
         }
 
+        for field in selection.state.fields {
+            if !field.isDomain, let literal = enumCase(field.initial) { nominalRoots[field.name] = literal.owner }
+            if !field.isDomain, let value = scalarLiteral(field.initial) { literalInitials?.append((field.name, value)) }
+            else { literalInitials = nil }
+        }
         for item in selection.body {
-            if steps.isEmpty, let declaration = try scopedRootDeclaration(item, in: selection.scope) {
-                let root = declaration.explicit ?? declaration.binding
-                guard roots.updateValue(root, forKey: declaration.binding) == nil else { throw unsupported }
-                if declaration.initializer.label?.text == "initial",
-                   let literal = enumCase(declaration.initializer.expression) {
-                    nominalRoots[root] = literal.owner
-                }
-                if let value = scalarLiteralInitializer(declaration.initializer) {
-                    literalInitials?.append((root, value))
-                } else {
-                    literalInitials = nil
-                }
-                continue
-            }
             guard let call = item.item.as(FunctionCallExprSyntax.self),
                   let kind = reference(call.calledExpression), ["Do", "While"].contains(kind),
                   let label = call.arguments.first, label.label == nil,
@@ -1207,10 +1231,7 @@ enum AuthoredCopySyntax {
         guard matching.count == 1, let ordinal = matching.first else { throw UnsupportedControlSyntax(reason: "Arithmetic source selected authored action did not match") }
         let step = authored.steps[ordinal]
         let action = actual[ordinal]
-        let fields = built.components.compactMap { component -> String? in
-            guard case .shared(let declaration) = component else { return nil }
-            return declaration.root
-        }
+        let fields = spec.variables.map(\.name)
         guard fields.count == authored.fields.count, Set(fields) == authored.fields,
               action.statements.count == step.statements.count else { throw UnsupportedControlSyntax(reason: "Arithmetic source source roots/assignment count did not match") }
         var aliases: ArithmeticLiteralAliases = [:]
@@ -1897,9 +1918,8 @@ enum AuthoredCopySyntax {
     }
 
     static func conditionalProofInput(source: String, modelName: String) throws -> ConditionalInput? {
-        let (members, specBody) = try specification(source: source, modelName: modelName, requiringModuleName: true)
-        guard let parameters = specBody.signature?.parameterClause?.as(ClosureShorthandParameterListSyntax.self),
-              parameters.count == 1, let parameter = parameters.first,
+        let (members, specBody, state) = try specification(source: source, modelName: modelName, requiringModuleName: true)
+        guard specBody.statements.count == (state.scoped ? 2 : 1),
               let call = specBody.statements.last?.item.as(FunctionCallExprSyntax.self),
               reference(call.calledExpression) == "Do",
               call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
@@ -1908,15 +1928,8 @@ enum AuthoredCopySyntax {
               let declaredLabel = try enumBindings(in: members, named: [label.enumName]).first(where: { $0.0 == label })
         else { return nil }
 
-        var roots: [String: String] = [:]
-        var declarations: [(name: String, initializer: ConditionalInput.Initializer?)] = []
-        for item in specBody.statements.dropLast() {
-            guard let declaration = try scopedRootDeclaration(item, in: name(parameter.name)) else { return nil }
-            let root = declaration.explicit ?? declaration.binding
-            guard roots.updateValue(root, forKey: declaration.binding) == nil else { return nil }
-            declarations.append((root, conditionalLiteralInitializer(declaration.initializer)))
-        }
-        guard Set(declarations.map { TLAValue.string($0.name) }).count == declarations.count else { return nil }
+        let roots = state.roots
+        let declarations = state.fields.map { ($0.name, conditionalLiteralInitializer($0)) }
         let statements = try controlStatements(body.statements, roots: roots, resolve: { _ in throw unsupported })
         guard case .ifElse(let predicate, let yes, let no)? = statements.last,
               let guardTerm = scalarComparison(predicate) else { return nil }
@@ -1961,15 +1974,13 @@ enum AuthoredCopySyntax {
     }
 
     static func branchwiseAssignments(source: String, modelName: String) throws -> BranchwiseAssignments {
-        let (members, specBody) = try specification(source: source, modelName: modelName, requiringModuleName: true)
-        let parameters = ModelSpecificationSyntax.parameterNames(in: specBody)
+        let (members, specBody, state) = try specification(source: source, modelName: modelName, requiringModuleName: true)
         let items = Array(specBody.statements)
         let steps = items.indices.filter { index in
             guard let call = items[index].item.as(FunctionCallExprSyntax.self) else { return false }
             return reference(call.calledExpression) == "Do"
         }
-        guard parameters.count == 1, let scope = parameters.first,
-              steps.count == 1, let stepIndex = steps.first,
+        guard steps.count == 1, let stepIndex = steps.first,
               let call = items[stepIndex].item.as(FunctionCallExprSyntax.self),
               call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
               let label = labelReference(argument.expression),
@@ -1977,11 +1988,8 @@ enum AuthoredCopySyntax {
               let declaredLabel = try enumBindings(in: members, named: [label.enumName]).first(where: { $0.0 == label })
         else { throw unsupported }
 
-        var roots: [String: String] = [:]
-        for item in items[..<stepIndex] {
-            guard let (binding, explicit) = try rootDeclaration(item, in: scope),
-                  roots.updateValue(explicit ?? binding, forKey: binding) == nil else { throw unsupported }
-        }
+        guard stepIndex == (state.scoped ? 1 : 0) else { throw unsupported }
+        let roots = state.roots
         let fields = Set(roots.values.map(TLAValue.string))
         let statements = try controlStatements(body.statements, roots: roots, resolve: { _ in throw unsupported })
         guard fields.count == roots.count, let fork = statements.firstIndex(where: {
@@ -2068,7 +2076,7 @@ enum AuthoredCopySyntax {
                 return .goto(.init(name: try resolve(argument.expression)))
             case "Assign":
                 guard call.arguments.count == 2, let target = call.arguments.first, target.label == nil,
-                      let binding = reference(target.expression), let root = roots[binding],
+                      let binding = operandName(target.expression), let root = roots[binding],
                       let value = call.arguments.last, value.label?.text == "to" else { throw error }
                 return .set(target: .root(root), value: try assignment?(root, value.expression) ?? controlExpression(value.expression, roots: roots))
             default: throw error
@@ -2116,9 +2124,9 @@ enum AuthoredCopySyntax {
                                           projectedRead: ((ExprSyntax) throws -> StateExpr?)? = nil) throws -> StateExpr {
         let error = UnsupportedControlSyntax(reason: "Unsupported scalar control expression: \(expression.trimmedDescription)")
         if let projected = try projectedRead?(expression) { return projected }
-        if let binding = reference(expression), let root = roots[binding] { return .variable(root) }
+        if let binding = operandName(expression), let root = roots[binding] { return .variable(root) }
         if let member = expression.as(MemberAccessExprSyntax.self), name(member.declName.baseName) == "expr",
-           let binding = reference(member.base), let root = roots[binding] { return .variable(root) }
+           let binding = operandName(member.base), let root = roots[binding] { return .variable(root) }
         if let literal = expression.as(BooleanLiteralExprSyntax.self) { return .value(.bool(literal.literal.text == "true")) }
         let sign = expression.as(PrefixOperatorExprSyntax.self)
         if sign == nil || sign?.operator.text == "-" || sign?.operator.text == "+",
@@ -2208,27 +2216,12 @@ enum AuthoredCopySyntax {
         return .init(enumName: enumName, caseName: name(access.declName.baseName))
     }
 
-    private static func rootDeclaration(_ item: CodeBlockItemSyntax, in scope: String) throws -> (String, String?)? {
-        try scopedRootDeclaration(item, in: scope).map { ($0.binding, $0.explicit) }
-    }
-
-    private static func scopedRootDeclaration(_ item: CodeBlockItemSyntax, in scope: String) throws
-        -> (binding: String, explicit: String?, initializer: LabeledExprSyntax)? {
-        guard let (binding, value) = letBinding(item), let call = value.as(FunctionCallExprSyntax.self),
-              let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-              reference(member.base) == scope, name(member.declName.baseName) == "sharedVar",
-              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-              call.arguments.lazy.filter({ $0.label?.text == "_name" }).count <= 1,
-              call.arguments.allSatisfy({ ["_name", "label", "initial", "initiallyIn"].contains($0.label?.text ?? "") })
-        else { return nil }
-        let initializers: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "initial" || $0.label?.text == "initiallyIn" }
-        guard initializers.count == 1, let initializer = initializers.first else { return nil }
-        return (binding, try literal(call.arguments.first(where: { $0.label?.text == "_name" })?.expression), initializer)
-    }
-
-    private static func scalarLiteralInitializer(_ initializer: LabeledExprSyntax) -> TLAValue? {
-        guard initializer.label?.text == "initial" else { return nil }
-        return scalarLiteral(initializer.expression)
+    private static func operandName(_ expression: ExprSyntax?) -> String? {
+        if let member = expression?.as(MemberAccessExprSyntax.self),
+           member.declName.argumentNames == nil, let receiver = reference(member.base) {
+            return receiver + "." + name(member.declName.baseName)
+        }
+        return reference(expression)
     }
 
     private static func scalarLiteral(_ syntax: ExprSyntax) -> TLAValue? {
@@ -2240,7 +2233,7 @@ enum AuthoredCopySyntax {
         }
     }
 
-    private static func conditionalLiteralInitializer(_ initializer: LabeledExprSyntax) -> ConditionalInput.Initializer? {
+    private static func conditionalLiteralInitializer(_ field: StateFields.Field) -> ConditionalInput.Initializer? {
         func role(_ literal: TLAValue) -> CompiledValueType? {
             switch literal {
             case .int: return .int
@@ -2248,11 +2241,11 @@ enum AuthoredCopySyntax {
             default: return nil
             }
         }
-        if let literal = scalarLiteralInitializer(initializer), let type = role(literal) {
+        if !field.isDomain, let literal = scalarLiteral(field.initial), let type = role(literal) {
             return .init(literal: literal, type: type)
         }
-        guard initializer.label?.text == "initiallyIn",
-              let call = initializer.expression.as(FunctionCallExprSyntax.self),
+        guard field.isDomain,
+              let call = field.initial.as(FunctionCallExprSyntax.self),
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               let member = call.calledExpression.as(MemberAccessExprSyntax.self),
               name(member.declName.baseName) == "literal", member.declName.argumentNames == nil,

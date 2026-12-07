@@ -26,6 +26,11 @@ struct FormalValueProjectionTests {
     func rejectsInvalidSequences() throws {
         let valid = try #require(ZeroBasedSequence<Int>(formalValue: .function([.int(0): .int(7), .int(1): .int(3)])))
         #expect(valid.element(at: 0) == 7 && valid.element(at: 1) == 3)
+        for offsets in [[1: 7], [-1: 7], [0: 7, 2: 9]] {
+            #expect(throws: TLAStateProjectionDiagnostic.self) {
+                try ZeroBasedSequence<Int>(_validatingOffsets: offsets)
+            }
+        }
         let invalid: [TLAValue] = [
             .set([]), .tuple([.int(1)]), .record(TLARecord([.init("value", .int(1))])),
             .function([.int(1): .int(1)]), .function([.int(-1): .int(1)]),

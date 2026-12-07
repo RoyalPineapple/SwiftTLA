@@ -8,7 +8,7 @@ import UpstreamParity
 struct DictionaryConfigurationTests {
     @Test("dictionary bindings preserve typed configuration, generated state, and complete graphs")
     func validatesDictionaryScenarios() throws {
-        let scenarios = try ConfiguredDictionaryValues.validationScenarios()
+        let scenarios = try ConfiguredDictionaryValues.Machine.validationScenarios()
         #expect(scenarios.count == 4)
         for (index, scenario) in scenarios.enumerated() {
             let run = try NativeScenarioRun(scenario, maximumStates: 10)
@@ -30,7 +30,7 @@ struct DictionaryConfigurationTests {
         }
         let configuration = try ConfiguredDictionaryValues.Configuration(
             jugs: ["small", "big"], capacity: ["small": 3, "big": 5])
-        var machine = try ConfiguredDictionaryValues.makeMachine(configuration: configuration)
+        var machine = try ConfiguredDictionaryValues.Machine.makeMachine(configuration: configuration)
         #expect(machine.state.contents == configuration.capacity)
         try machine.send(.fill(jug: "small"))
         #expect(machine.state.contents == ["small": 3, "big": 5])
@@ -53,7 +53,8 @@ struct DictionaryConfigurationTests {
         { scope in
             let capacity = scope.parameter(as: [String: Int].self,
                 in: Functions(from: Set<String>(["small"]), to: Set<Int>([3, 5])))
-            let count = scope.sharedVar(initial: 0)
+            let count = Var<Int>("count")
+            Variable(count, 0)
             let invalid = Validation(label: "Invalid") { Bind(capacity, to: \(value)) }
             invalid
         }

@@ -2,24 +2,35 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct CheckedViewInvariantMachine {
-    enum Step: String, CaseIterable { case replace, zero }
+enum CheckedViewInvariantMachine {
+
     struct Entry: Hashable, Sendable { let id: Int; let limit: Int }
     typealias Slot = OneOf<Int, Entry>
 
+    struct State {
+        var slot: OneOf<Int, Entry>
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case replace
+        case zero
+    }
+
     static var spec: TLASpec {
-        #spec("CheckedViewInvariantMachine") { scope in
-            let slot = scope.sharedVar(initial: Slot.second(Entry(id: 1, limit: 2)))
-            Do(Step.replace) { slot.set(Slot.first(0)) }
-            Do(Step.zero) { slot.set(Slot.second(Entry.expression(id: 0, limit: 2))) }
+        #spec(State.self, actions: Action.self, named: "CheckedViewInvariantMachine") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                slot: .value(Slot.second(Entry.expression(id: 1, limit: 2))))
+
+            Do(Action.replace) { state.slot.set(Slot.first(0)) }
+            Do(Action.zero) { state.slot.set(Slot.second(Entry.expression(id: 0, limit: 2))) }
             Invariant("WithinLimit") {
-                slot.expr.assuming(Entry.self).id == 1 && slot.expr.assuming(Entry.self).limit == 2
+                state.slot.expr.assuming(Entry.self).id == 1 && state.slot.expr.assuming(Entry.self).limit == 2
             }
             Invariant("ShortCircuit") {
-                slot.expr == Slot.first(0) || slot.expr.assuming(Entry.self).limit == 2
+                state.slot.expr == Slot.first(0) || state.slot.expr.assuming(Entry.self).limit == 2
             }
             Invariant("EarlierFailure") {
-                5 / (slot.expr.assuming(Entry.self).id) == 5 && slot.expr.assuming(Entry.self).limit == 2
+                5 / (state.slot.expr.assuming(Entry.self).id) == 5 && state.slot.expr.assuming(Entry.self).limit == 2
             }
         }
     }

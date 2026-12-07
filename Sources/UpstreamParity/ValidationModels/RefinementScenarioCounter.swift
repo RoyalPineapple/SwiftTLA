@@ -2,30 +2,33 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct RefinementScenarioCounter {
-    package enum Step: String, CaseIterable { case advance }
+package enum RefinementScenarioCounter {
+    package enum Action: String, CaseIterable, Sendable { case advance }
+    package struct Configuration {
+        @TLADomain(IntRange(1, through: 2)) package let stride: Int
+    }
+    package struct State { package var count = 0 }
 
     package static var spec: TLASpec {
-        #spec { scope in
-            let stride = scope.parameter(as: Int.self, in: 1...2)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
             let abstract = TLASpec("UnitCounter") {
-                let UnitLoop = Algorithm(scoped: { scope in
-                    let value = scope.sharedVar(initial: 0)
-                    While(Step.advance, true) {
+                let value = Var<Int>("value")
+                Variable(value, 0)
+                let UnitLoop = Algorithm {
+                    While(Action.advance, true) {
                         Guard(value < 2)
                         Assign(value, to: value + 1)
                     }
-                })
+                }
                 UnitLoop
             }
-            let Loop = Algorithm(scoped: { scope in
-                let count = scope.sharedVar(initial: 0)
-                While(Step.advance, true) {
-                    Guard(count < 2)
-                    Assign(count, to: count + stride)
+            let Loop = Algorithm {
+                While(Action.advance, true) {
+                    Guard(state.count < 2)
+                    Assign(state.count, to: state.count + config.stride)
                 }
-                Invariant("bounded") { count <= 3 }
-            })
+                Invariant("bounded") { state.count <= 3 }
+            }
             Loop
             let target = Instance("Target", of: abstract)
             target
@@ -33,10 +36,10 @@ package struct RefinementScenarioCounter {
                 mappings: [.init(Var<Int>("value"), from: StateExpr.variable("count"))],
                 label: "Unit-step behavior")
             UnitSteps
-            let unitSteps = Validation(label: "Unit steps") { Bind(stride, to: 1) }
+            let unitSteps = SwiftTLA.Validation(label: "Unit steps") { Bind(config.stride, to: 1) }
                 .expectDeadlock(.violated)
             unitSteps
-            let skippedStep = Validation(label: "Skipped step") { Bind(stride, to: 2) }
+            let skippedStep = SwiftTLA.Validation(label: "Skipped step") { Bind(config.stride, to: 2) }
                 .expect(UnitSteps, .violated)
                 .expectDeadlock(.violated)
             skippedStep

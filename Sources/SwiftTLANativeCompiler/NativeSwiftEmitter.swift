@@ -226,7 +226,7 @@ struct NativeSwiftEmitter {
             if let name = typeDeclarations.names[type] { return name }
             return "OneOf<\(try swiftType(first)), \(try swiftType(second))>"
         case .nominalRecord(let name, _): return typeDeclarations.names[type] ?? name
-        case .tuple(let elements) where NativeTypeDeclarations.usesPublicTuple(type):
+        case .tuple(let elements) where NativeTypeDeclarations.usesPublicTuple(type, authoredRecords: model.authoredStorageRecords):
             let name = elements.count == 2 ? "Pair" : elements.count == 3 ? "Triple" : "Quintuple"
             return "\(name)<\(try elements.map(swiftType).joined(separator: ", "))>"
         case .finite, .union, .record, .tuple:
@@ -326,7 +326,7 @@ struct NativeSwiftEmitter {
         switch type {
         case .record(let fields), .nominalRecord(_, let fields): return escaped ? "`\(fields[index].name)`" : fields[index].name
         case .tuple(let elements):
-            if NativeTypeDeclarations.usesPublicTuple(type) {
+            if NativeTypeDeclarations.usesPublicTuple(type, authoredRecords: model.authoredStorageRecords) {
                 return ["first", "second", "third", "fourth", "fifth"][index]
             }
             return elements.count == 2 ? (index == 0 ? "first" : "second") : "element\(index + 1)"
@@ -335,11 +335,19 @@ struct NativeSwiftEmitter {
     }
 
     func fieldRead(_ base: String, type: CompiledValueType, index: Int) -> String {
-        base + "." + fieldName(type, index: index)
+        let read = base + "." + fieldName(type, index: index)
+        guard model.authoredSwiftStringFields[type]?.contains(fieldName(type, index: index, escaped: false)) == true else {
+            return read
+        }
+        return "SwiftTLA._NativeString(sourceString: \(read))"
     }
 
     func fieldArgument(_ value: String, type: CompiledValueType, index: Int) -> String {
-        fieldName(type, index: index, escaped: false) + ": " + value
+        let field = fieldName(type, index: index, escaped: false)
+        if model.authoredSwiftStringFields[type]?.contains(field) == true {
+            return field + ": try SwiftTLA._NativeMachineOperations.checkedProjection(" + value + ")"
+        }
+        return field + ": " + value
     }
 
     func finiteCaseName(_ members: [CompiledValue], index: Int) -> String {
@@ -418,7 +426,7 @@ struct NativeSwiftEmitter {
                 guard let value = value.fields.first(where: { $0.key == .string(field.name) })?.value else {
                     throw unsupported("record field \(field.name)")
                 }
-                return "\(fieldName(type, index: index, escaped: false)): \(try literal(value, as: field.type))"
+                return fieldArgument(try literal(value, as: field.type), type: type, index: index)
             }
             return "\(name)(\(arguments.joined(separator: ", ")))"
         default: throw unsupported("literal \(value) as \(type)")
@@ -616,8 +624,10 @@ struct NativeSwiftEmitter {
             }
             """
         case .record(let fields), .nominalRecord(_, let fields):
-            body = try fields.sorted { $0.name < $1.name }.map { field in
-                "if lhs.`\(field.name)` != rhs.`\(field.name)` { return (\(try ordering(field.type)))(lhs.`\(field.name)`, rhs.`\(field.name)`) }"
+            body = try fields.indices.sorted { fields[$0].name < fields[$1].name }.map { index in
+                let left = fieldRead("lhs", type: type, index: index)
+                let right = fieldRead("rhs", type: type, index: index)
+                return "if \(left) != \(right) { return (\(try ordering(fields[index].type)))(\(left), \(right)) }"
             }.joined(separator: "\n") + "\nreturn false"
         case .tuple(let elements):
             body = try elements.enumerated().map { index, element in
@@ -1241,8 +1251,10 @@ struct NativeSwiftEmitter {
                 return try projected(substitution, from: sourceType ?? node.resultType, to: node.resultType)
             }
             if let parameter = program.layout.parameters.first(where: { $0.binder == id }) {
-                return try projected("configuration.`\(parameter.reference.name)`",
-                    from: sourceType ?? node.resultType, to: node.resultType)
+                let type = sourceType ?? node.resultType
+                let field = parameter.reference.name
+                let native = try nativeConfigurationValue("configuration.`\(field)`", field: field, type: type)
+                return try projected(native, from: type, to: node.resultType)
             }
             return try projected(binder(id), from: sourceType ?? node.resultType, to: node.resultType)
         case .convert:
@@ -2064,7 +2076,7 @@ struct NativeSwiftEmitter {
             }
         case .record(let fields), .nominalRecord(_, let fields):
             if case .value(.string(let name)) = argument {
-                if let index = fields.firstIndex(where: { $0.name.utf8.elementsEqual(name.utf8) }) { access = "return _functionValue.\(fieldName(source, index: index))" }
+                if let index = fields.firstIndex(where: { $0.name.utf8.elementsEqual(name.utf8) }) { access = "return \(fieldRead("_functionValue", type: source, index: index))" }
                 else { access = "throw NativeMachineEvaluationError.recordFieldUnavailable(_functionArgument)" }
             } else {
                 let cases = try fields.indices.map { "case \(try literal(.string(fields[$0].name), as: .string)): return \(fieldRead("_functionValue", type: source, index: $0))" }.joined(separator: "\n")
@@ -2130,8 +2142,9 @@ struct NativeSwiftEmitter {
                 let nativeName = try swiftType(originalType)
                 func replacing(_ selected: Int) -> String {
                     let arguments = fields.indices.map { index in
+                        if index == selected { return fieldArgument("_replacementValue", type: originalType, index: index) }
                         let name = fieldName(originalType, index: index)
-                        return "\(fieldName(originalType, index: index, escaped: false)): " + (index == selected ? "_replacementValue" : "_originalValue.\(name)")
+                        return "\(fieldName(originalType, index: index, escaped: false)): _originalValue.\(name)"
                     }.joined(separator: ", ")
                     return "return \(nativeName)(\(arguments))"
                 }
@@ -2161,7 +2174,7 @@ struct NativeSwiftEmitter {
             guard let fields = result.recordFields else { throw unsupported("record literal") }
             if fields.map(\.name) == declarations {
                 let arguments = try fields.indices.map { index in
-                    "\(fieldName(result, index: index, escaped: false)): \(try emit(index))"
+                    fieldArgument(try emit(index), type: result, index: index)
                 }
                 return "\(try swiftType(result))(\(arguments.joined(separator: ", ")))"
             }
@@ -2170,7 +2183,7 @@ struct NativeSwiftEmitter {
             }
             let arguments = try fields.enumerated().map { index, field in
                 guard let sourceIndex = declarations.firstIndex(of: field.name) else { throw unsupported("record field") }
-                return "\(fieldName(result, index: index, escaped: false)): _recordField\(sourceIndex)"
+                return fieldArgument("_recordField\(sourceIndex)", type: result, index: index)
             }
             return """
             (try { () throws -> \(try swiftType(result)) in
@@ -2179,7 +2192,11 @@ struct NativeSwiftEmitter {
             }())
             """
         case .recordAccess(let name):
-            return "\(try emit(0)).`\(name)`"
+            let source = childType(0)
+            guard let index = source.recordFields?.firstIndex(where: { $0.name.utf8.elementsEqual(name.utf8) }) else {
+                throw unsupported("record field \(name)")
+            }
+            return fieldRead(try emit(0), type: source, index: index)
         default: throw unsupported("aggregateExpression operation")
         }
     }

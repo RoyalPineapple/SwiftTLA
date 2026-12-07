@@ -2,23 +2,32 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct LabeledParametersModel {
-    enum Step: String, CaseIterable { case visit }
+enum LabeledParametersModel {
+    struct Configuration {
+        @TLAName(label: "Visit limit") @TLADomain(IntRange(0, through: 2)) package let limit: Int
+        let enabled: Bool
+    }
+
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case visit
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("LabeledParameters") { scope in
-            let limit = scope.parameter(as: Int.self, in: 0...2, label: "Visit limit")
-            let enabled = scope.parameter(as: Bool.self)
-            let count = scope.sharedVar(initial: 0)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "LabeledParameters") { state, config in
             let visits = Algorithm(label: "Visits") {
-                Do(Step.visit, when: enabled && count < limit) {
-                    Assign(count, to: count + 1)
+                Do(Action.visit, when: config.enabled && state.count < config.limit) {
+                    Assign(state.count, to: state.count + 1)
                 }
             }
             visits
-            let oneVisit = Validation(label: "One visit") {
-                Bind(limit, to: 1)
-                Bind(enabled, to: true)
+            let oneVisit = SwiftTLA.Validation(label: "One visit") {
+                Bind(config.limit, to: 1)
+                Bind(config.enabled, to: true)
             }
             oneVisit
         }
@@ -26,28 +35,31 @@ struct LabeledParametersModel {
 }
 
 @TLAModel
-struct UpstreamDeclarationNames {
-    enum Step: String, CaseIterable { case publish }
+enum UpstreamDeclarationNames {
+    struct Configuration {
+        @TLAName("Writers") @TLADomain(Set<Set<Int>>([[1, 2]])) let writers: Set<Int>
+    }
+    struct State {
+        var published = -1
+        @TLAName("next_sequence") var nextSequence = 0
+    }
+    enum Action: String, CaseIterable, Sendable { case publish }
 
     static var spec: TLASpec {
-        #spec("UpstreamDeclarationNames") { scope in
-            let writerSets = Set<Set<Int>>([Set<Int>([1, 2])])
-            let writers = scope.parameter(tlaName: "Writers", as: Set<Int>.self, in: writerSets)
-            let published = scope.sharedVar(initial: -1)
-            let nextSequence = scope.sharedVar(tlaName: "next_sequence", initial: 0)
-            Do(Step.publish) {
-                Guard(writers.contains(1) && nextSequence == 0)
-                published.set(nextSequence)
-                nextSequence.set(nextSequence + 1)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "UpstreamDeclarationNames") { (state: State.Fields, config: Configuration.Fields) in
+            Do(Action.publish) {
+                Guard(config.writers.contains(1) && state.nextSequence == 0)
+                state.published.set(state.nextSequence)
+                state.nextSequence.set(state.nextSequence + 1)
             }
-            Invariant("Unpublished") { nextSequence == 0 }
-            Validation("TwoWriters") { Bind(writers, to: Set<Int>([1, 2])) }
+            Invariant("Unpublished") { state.nextSequence == 0 }
+            SwiftTLA.Validation("TwoWriters") { Bind(config.writers, to: Set<Int>([1, 2])) }
         }
     }
 }
 
 @TLAModel
-struct ParameterAndModelValueNames {
+enum ParameterAndModelValueNames {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case leader = "Leader", other = "Other"
         static let finiteValues = allCases
@@ -55,16 +67,22 @@ struct ParameterAndModelValueNames {
         var tlaValue: TLAValue { .constant(rawValue) }
     }
 
+    struct Configuration {
+        @TLAName("Leader") let leader: Node
+    }
+    struct State {
+        var fixed: Node = Node.leader
+        var selected: Node
+    }
+    enum Action: Hashable, Sendable {}
+
     static var spec: TLASpec {
-        #spec("ParameterAndModelValueNames") { scope in
-            let nodes = Node.all.assuming(Set<Node>.self)
-            let leader = scope.parameter(tlaName: "Leader", as: Node.self, in: nodes)
-            let fixed = scope.sharedVar(initial: Node.leader)
-            let selected = scope.sharedVar(initial: leader)
-            Invariant("Fixed") { fixed == Node.leader }
-            Invariant("Selected") { selected == leader }
-            Validation("Same") { Bind(leader, to: Node.leader) }
-            Validation("Different") { Bind(leader, to: Node.other) }
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ParameterAndModelValueNames") { (initialScope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: initialScope, selected: .value(config.leader))
+            Invariant("Fixed") { state.fixed == Node.leader }
+            Invariant("Selected") { state.selected == config.leader }
+            SwiftTLA.Validation("Same") { Bind(config.leader, to: Node.leader) }
+            SwiftTLA.Validation("Different") { Bind(config.leader, to: Node.other) }
         }
     }
 }

@@ -2,16 +2,21 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct GeneratedAtomicCopyProofModel {
-    enum Step: String, CaseIterable { case copy }
+enum GeneratedAtomicCopyProofModel {
+    struct State {
+        var first: Int = 0
+        var second: Int = 1
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case copy
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedAtomicCopyProofModel") { scope in
-            let first = scope.sharedVar(initial: 0)
-            let second = scope.sharedVar(initial: 1)
-            let copy = Do(Step.copy) {
-                Assign(first, to: second)
-                Assign(second, to: first)
+        #spec(State.self, actions: Action.self, named: "GeneratedAtomicCopyProofModel") { state in
+            let copy = Do(Action.copy) {
+                Assign(state.first, to: state.second)
+                Assign(state.second, to: state.first)
             }
             copy
         }
@@ -19,16 +24,21 @@ struct GeneratedAtomicCopyProofModel {
 }
 
 @TLAModel
-struct RenamedAtomicCopyProofModel {
-    enum Step: String, CaseIterable { case copy }
+enum RenamedAtomicCopyProofModel {
+    struct State {
+        var left: Int = 0
+        var right: Int = 1
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case copy
+    }
 
     static var spec: TLASpec {
-        #spec("RenamedAtomicCopyProofModel") { scope in
-            let left = scope.sharedVar(initial: 0)
-            let right = scope.sharedVar(initial: 1)
-            let copy = Do(Step.copy) {
-                Assign(left, to: right)
-                Assign(right, to: left)
+        #spec(State.self, actions: Action.self, named: "RenamedAtomicCopyProofModel") { state in
+            let copy = Do(Action.copy) {
+                Assign(state.left, to: state.right)
+                Assign(state.right, to: state.left)
             }
             copy
         }
@@ -36,16 +46,21 @@ struct RenamedAtomicCopyProofModel {
 }
 
 @TLAModel
-struct GeneratedBooleanCaptureProofModel {
-    enum Step: String, CaseIterable { case copy }
+enum GeneratedBooleanCaptureProofModel {
+    struct State {
+        var flag: Bool = false
+        var mirror: Bool = true
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case copy
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedBooleanCaptureProofModel") { scope in
-            let flag = scope.sharedVar(initial: false)
-            let mirror = scope.sharedVar(initial: true)
-            Do(Step.copy) {
-                Let(mirror) { captured in
-                    Assign(flag, to: captured)
+        #spec(State.self, actions: Action.self, named: "GeneratedBooleanCaptureProofModel") { state in
+            Do(Action.copy) {
+                Let(state.mirror) { captured in
+                    Assign(state.flag, to: captured)
                 }
             }
         }
@@ -53,16 +68,21 @@ struct GeneratedBooleanCaptureProofModel {
 }
 
 @TLAModel
-struct GeneratedBooleanEqualityProofModel {
-    enum Step: String, CaseIterable { case compare }
+enum GeneratedBooleanEqualityProofModel {
+    struct State {
+        var flag: Bool = false
+        var mirror: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compare
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedBooleanEqualityProofModel") { scope in
-            let flag = scope.sharedVar(initial: false)
-            let mirror = scope.sharedVar(initial: false)
-            Do(Step.compare) {
-                Let(mirror == flag) { matches in
-                    Assign(flag, to: matches)
+        #spec(State.self, actions: Action.self, named: "GeneratedBooleanEqualityProofModel") { state in
+            Do(Action.compare) {
+                Let(state.mirror == state.flag) { matches in
+                    Assign(state.flag, to: matches)
                 }
             }
         }
@@ -70,17 +90,25 @@ struct GeneratedBooleanEqualityProofModel {
 }
 
 @TLAModel
-struct GeneratedCheckedEqualityProofModel {
-    enum Step: String, CaseIterable { case compare }
+enum GeneratedCheckedEqualityProofModel {
+    struct State {
+        var left: Int
+        var right: Int = 3
+        var matched: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compare
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedCheckedEqualityProofModel") { scope in
-            let left = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(2, 9_223_372_036_854_775_807))
-            let right = scope.sharedVar(initial: 3)
-            let matched = scope.sharedVar(initial: false)
-            Do(Step.compare) {
-                Let(left + 1 == right) { result in
-                    Assign(matched, to: result)
+        #spec(State.self, actions: Action.self, named: "GeneratedCheckedEqualityProofModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                left: .oneOf(SetExpr<Int>.literal(2, 9_223_372_036_854_775_807)))
+
+            Do(Action.compare) {
+                Let(state.left + 1 == state.right) { result in
+                    Assign(state.matched, to: result)
                 }
             }
         }
@@ -88,17 +116,22 @@ struct GeneratedCheckedEqualityProofModel {
 }
 
 @TLAModel
-struct GeneratedPredicateCaptureProofModel {
-    enum Step: String, CaseIterable { case compare }
+enum GeneratedPredicateCaptureProofModel {
+    struct State {
+        var left: Int = 2
+        var right: Int = 3
+        var matched: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compare
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedPredicateCaptureProofModel") { scope in
-            let left = scope.sharedVar(initial: 2)
-            let right = scope.sharedVar(initial: 3)
-            let matched = scope.sharedVar(initial: false)
-            Do(Step.compare) {
-                Let(!(left < right)) { result in
-                    Assign(matched, to: result)
+        #spec(State.self, actions: Action.self, named: "GeneratedPredicateCaptureProofModel") { state in
+            Do(Action.compare) {
+                Let(!(state.left < state.right)) { result in
+                    Assign(state.matched, to: result)
                 }
             }
         }
@@ -106,55 +139,76 @@ struct GeneratedPredicateCaptureProofModel {
 }
 
 @TLAModel
-struct GeneratedScalarGuardProofModel {
-    enum Step: String, CaseIterable { case advance }
+enum GeneratedScalarGuardProofModel {
+    struct State {
+        var left: Int
+        var right: Int = 3
+        var advanced: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedScalarGuardProofModel") { scope in
-            let left = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(2, 4))
-            let right = scope.sharedVar(initial: 3)
-            let advanced = scope.sharedVar(initial: false)
-            Do(Step.advance) {
-                Guard(left < right)
-                Assign(advanced, to: true)
+        #spec(State.self, actions: Action.self, named: "GeneratedScalarGuardProofModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                left: .oneOf(SetExpr<Int>.literal(2, 4)))
+
+            Do(Action.advance) {
+                Guard(state.left < state.right)
+                Assign(state.advanced, to: true)
             }
         }
     }
 }
 
 @TLAModel
-struct GeneratedStringGuardProofModel {
-    enum Step: String, CaseIterable { case advance }
+enum GeneratedStringGuardProofModel {
+    struct State {
+        var left: FormalString
+        var right: FormalString = "alpha"
+        var advanced: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedStringGuardProofModel") { scope in
-            let left = scope.sharedVar(initiallyIn: SetExpr<String>.literal("alpha", "beta"))
-            let right = scope.sharedVar(initial: "alpha")
-            let advanced = scope.sharedVar(initial: false)
-            Do(Step.advance) {
-                Guard((left == right) && (left == "alpha") && (left != "beta"))
-                Assign(advanced, to: true)
+        #spec(State.self, actions: Action.self, named: "GeneratedStringGuardProofModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                left: .oneOf(SetExpr<FormalString>.literal("alpha", "beta")))
+
+            Do(Action.advance) {
+                Guard((state.left == state.right) && (state.left == "alpha") && (state.left != "beta"))
+                Assign(state.advanced, to: true)
             }
         }
     }
 }
 
 @TLAModel
-struct GeneratedMixedPrefixOverflowModel {
-    enum Step: String, CaseIterable { case choose }
+enum GeneratedMixedPrefixOverflowModel {
+    struct State {
+        var count: Int = 0
+        var flag: Bool = false
+        var limit: Int = 9_223_372_036_854_775_807
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case choose
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedMixedPrefixOverflowModel") { scope in
-            let count = scope.sharedVar(initial: 0)
-            let flag = scope.sharedVar(initial: false)
-            let limit = scope.sharedVar(initial: 9_223_372_036_854_775_807)
-            Do(Step.choose) {
-                If(count < limit) {
-                    Assign(count, to: 7)
-                    Assign(flag, to: true)
-                    Assign(count, to: limit + 1)
+        #spec(State.self, actions: Action.self, named: "GeneratedMixedPrefixOverflowModel") { state in
+            Do(Action.choose) {
+                If(state.count < state.limit) {
+                    Assign(state.count, to: 7)
+                    Assign(state.flag, to: true)
+                    Assign(state.count, to: state.limit + 1)
                 } else: {
-                    Assign(flag, to: false)
+                    Assign(state.flag, to: false)
                 }
             }
             let validation = Validation(label: "Overflow") {}

@@ -6,52 +6,52 @@ import Testing
 struct ElevatorBoardingTests {
     @Test("Boarding at one car leaves the other car free to close its doors")
     func independentDoors() throws {
-        let configuration = try MultiCarElevator.Machine.Configuration(
-            Person: [.p1, .p2], Elevator: [.e1, .e2], FloorCount: 2)
+        let configuration = try MultiCarElevator.Configuration(
+            people: [.p1, .p2], cars: [.e1, .e2], floorCount: 2)
         let initial = try MultiCarElevator.Machine.initialMachines(configuration: configuration)
         var machine = try #require(initial.first { machine in
-            machine.state.PersonState[.p1]?.location == .first(1)
-                && machine.state.PersonState[.p1]?.destination == 2
-                && machine.state.PersonState[.p2]?.location == .first(2)
-                && machine.state.PersonState[.p2]?.destination == 1
-                && machine.state.ElevatorState[.e1]?.floor == 1
-                && machine.state.ElevatorState[.e2]?.floor == 2
+            machine.state.riders[.p1]?.location == .first(1)
+                && machine.state.riders[.p1]?.destination == 2
+                && machine.state.riders[.p2]?.location == .first(2)
+                && machine.state.riders[.p2]?.destination == 1
+                && machine.state.cars[.e1]?.floor == 1
+                && machine.state.cars[.e2]?.floor == 2
         })
-        try machine.send(.callElevator(p: .p1))
-        try machine.send(.dispatchElevator(c: .init(floor: 1, direction: "Up")))
-        try machine.send(.openElevatorDoors(e: .e1))
-        try machine.send(.enterElevator(e: .e1))
-        try machine.send(.callElevator(p: .p2))
-        try machine.send(.dispatchElevator(c: .init(floor: 2, direction: "Down")))
-        try machine.send(.openElevatorDoors(e: .e2))
+        try machine.send(.callElevator(person: .p1))
+        try machine.send(.dispatchElevator(call: .init(at: 1, going: .up)))
+        try machine.send(.openElevatorDoors(car: .e1))
+        try machine.send(.enterElevator(car: .e1))
+        try machine.send(.callElevator(person: .p2))
+        try machine.send(.dispatchElevator(call: .init(at: 2, going: .down)))
+        try machine.send(.openElevatorDoors(car: .e2))
 
-        #expect(try machine.isEnabled(.enterElevator(e: .e2)))
-        #expect(try !machine.isEnabled(.closeElevatorDoors(e: .e2)))
-        try machine.send(.closeElevatorDoors(e: .e1))
-        #expect(machine.state.ElevatorState[.e1]?.doorsOpen == false)
-        #expect(machine.state.ElevatorState[.e2]?.doorsOpen == true)
+        #expect(try machine.isEnabled(.enterElevator(car: .e2)))
+        #expect(try !machine.isEnabled(.closeElevatorDoors(car: .e2)))
+        try machine.send(.closeElevatorDoors(car: .e1))
+        #expect(machine.state.cars[.e1]?.doorsOpen == false)
+        #expect(machine.state.cars[.e2]?.doorsOpen == true)
     }
 
     @Test("One EnterElevator action boards everyone waiting at the floor in that direction")
     func boardsBothRiders() throws {
-        let configuration = try MultiCarElevator.Machine.Configuration(
-            Person: [.p1, .p2], Elevator: [.e1, .e2], FloorCount: 2)
+        let configuration = try MultiCarElevator.Configuration(
+            people: [.p1, .p2], cars: [.e1, .e2], floorCount: 2)
         let initial = try MultiCarElevator.Machine.initialMachines(configuration: configuration)
         #expect(initial.count == 64)
         var machine = try #require(initial.first { machine in
-            machine.state.PersonState.values.allSatisfy { $0.location == .first(1) && $0.destination == 2 }
-                && machine.state.ElevatorState[.e1]?.floor == 1
-                && machine.state.ElevatorState[.e2]?.floor == 2
+            machine.state.riders.values.allSatisfy { $0.location == .first(1) && $0.destination == 2 }
+                && machine.state.cars[.e1]?.floor == 1
+                && machine.state.cars[.e2]?.floor == 2
         })
-        try machine.send(.callElevator(p: .p1))
-        try machine.send(.callElevator(p: .p2))
-        try machine.send(.dispatchElevator(c: .init(floor: 1, direction: "Up")))
-        try machine.send(.openElevatorDoors(e: .e1))
-        #expect(try !machine.isEnabled(.closeElevatorDoors(e: .e1)))
-        try machine.send(.enterElevator(e: .e1))
-        #expect(machine.state.PersonState[.p1]?.location == .second(.e1))
-        #expect(machine.state.PersonState[.p2]?.location == .second(.e1))
-        #expect(machine.state.ElevatorState[.e1]?.buttonsPressed == [2])
-        #expect(try machine.isEnabled(.closeElevatorDoors(e: .e1)))
+        try machine.send(.callElevator(person: .p1))
+        try machine.send(.callElevator(person: .p2))
+        try machine.send(.dispatchElevator(call: .init(at: 1, going: .up)))
+        try machine.send(.openElevatorDoors(car: .e1))
+        #expect(try !machine.isEnabled(.closeElevatorDoors(car: .e1)))
+        try machine.send(.enterElevator(car: .e1))
+        #expect(machine.state.riders[.p1]?.location == .second(.e1))
+        #expect(machine.state.riders[.p2]?.location == .second(.e1))
+        #expect(machine.state.cars[.e1]?.buttonsPressed == [2])
+        #expect(try machine.isEnabled(.closeElevatorDoors(car: .e1)))
     }
 }

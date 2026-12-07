@@ -996,11 +996,34 @@ def main():
         caller_source = "Sources/SwiftTLA/StraightLineAssignmentCheck.swift"
         caller_bytes = (root / caller_source).read_bytes()
         installed = installed_seed in inputs
-        caller_uses_seed = b"OrderedIntTraversalPass._machineForRefinement(" in caller_bytes
+        caller_uses_seed = any(call in caller_bytes for call in (
+            b"OrderedIntTraversalPass._machineForRefinement(",
+            b"OrderedIntTraversalPass.Machine._machineForRefinement(",
+        ))
         if installed != caller_uses_seed or (installed and stack_seed not in inputs):
             raise ValueError("production stack pass requires both authored source and its installed Swift expansion")
         stack_files = {}
         if stack_seed in inputs:
+            stack_source = (root / stack_seed).read_bytes()
+
+            def captured_seed_owner(owner, authored_types, members, extension):
+                header = f"package enum {owner}: Sendable {{".encode("ascii")
+                owner_match = list(re.finditer(rb"^" + re.escape(header) + rb"\n(.*?)^}\n",
+                                               stack_source, re.MULTILINE | re.DOTALL))
+                if len(owner_match) != 1:
+                    raise ValueError(f"expected exactly one authored owner for {owner}")
+                authored = []
+                for type_name in authored_types:
+                    declarations = list(re.finditer(
+                        rb"^    package (?:struct|enum) " + re.escape(type_name.encode("ascii"))
+                        + rb"(?:[: ][^\n]*)?\{\n.*?^    }\n",
+                        owner_match[0][1], re.MULTILINE | re.DOTALL))
+                    if len(declarations) != 1:
+                        raise ValueError(f"expected one authored {owner}.{type_name} declaration")
+                    authored.append(declarations[0][0])
+                return (b"// Generated from OrderedIntTraversalPass.swift by the SwiftTLA macro.\n"
+                        + header + b"\n" + b"".join(authored) + members + b"}\n" + extension)
+
             stack_plugin_sha = digest(plugin)
             dumps = capture_model_expansion(stack_seed, "compiler-stack-seed", include_extension=True)
             stack = packet / "compiler-stack-seed"
@@ -1015,16 +1038,15 @@ def main():
                         raise ValueError("unexpected stack pass origin footer")
                     bodies[part] = captured[:-len(suffix)]
                 (stack / f"{part}.swift").write_bytes(captured)
-            if not re.fullmatch(rb"\s*extension OrderedIntTraversalPass: SwiftTLA\.StateMachine\s*\{\s*\}\s*",
+            if not re.fullmatch(rb"\s*extension OrderedIntTraversalPass: SwiftTLA\.ModelDefinition\s*\{\s*\}\s*",
                                 bodies["extension"]):
-                raise ValueError("expected the generated unconfigured state-machine extension")
-            expansion_bytes = (b"// Generated from OrderedIntTraversalPass.swift by the SwiftTLA macro.\n"
-                         b"package struct OrderedIntTraversalPass: Sendable {\n"
-                         + bodies["members"] + b"}\n" + bodies["extension"])
+                raise ValueError("expected the authored traversal model conformance")
+            expansion_bytes = captured_seed_owner("OrderedIntTraversalPass", ("State", "Action"),
+                                                  bodies["members"], bodies["extension"])
             candidate = stack / "OrderedIntTraversalPass.swift"
             candidate.write_bytes(expansion_bytes)
             driver_owner = "OrderedIntCertificatePass"
-            if b"package struct OrderedIntCertificatePass: Sendable {" in (root / stack_seed).read_bytes():
+            if b"package enum OrderedIntCertificatePass: Sendable {" in stack_source:
                 driver = packet / "compiler-certificate-driver"
                 driver.mkdir()
                 driver_plugin_sha = digest(plugin)
@@ -1041,18 +1063,15 @@ def main():
                         raise ValueError(f"unexpected certificate driver {part} origin footer")
                     driver_bodies[part] = captured[:-len(footer)]
                 if not re.fullmatch(
-                    rb"\s*extension OrderedIntCertificatePass: SwiftTLA\.StateMachine,"
-                    rb"\s*SwiftTLA\.ConfiguredGeneratedModel\s*\{\s*\}\s*",
+                    rb"\s*extension OrderedIntCertificatePass: SwiftTLA\.ModelDefinition\s*\{\s*\}\s*",
                     driver_bodies["extension"],
                 ):
                     raise ValueError("the certificate driver lost its configured model conformance")
                 if digest(plugin) != driver_plugin_sha or digest(root / stack_seed) != inputs[stack_seed]:
                     raise ValueError("certificate driver compiler or source changed during capture")
                 packaged = driver / "OrderedIntCertificatePass.swift"
-                packaged.write_bytes(
-                    b"// Generated from OrderedIntTraversalPass.swift by the SwiftTLA macro.\n"
-                    b"package struct OrderedIntCertificatePass: Sendable {\n"
-                    + driver_bodies["members"] + b"}\n" + driver_bodies["extension"])
+                packaged.write_bytes(captured_seed_owner(driver_owner, ("Configuration", "State", "Action"),
+                                                         driver_bodies["members"], driver_bodies["extension"]))
                 receipt["certificateDriverCapture"] = {
                     "sourceSHA": head,
                     "authoredSHA256": inputs[stack_seed],
@@ -1349,7 +1368,7 @@ def main():
             loop_expansion, loop_origin = capture_model_expansion(loop_source, "finishing-loop",
                 owner="FinishingLoop", compiler_module="SwiftTLATests")["members"]
             loop_fixture_lines = loop[Path(loop_source).name].read_text().splitlines()
-            loop_starts = [line for line, text in enumerate(loop_fixture_lines, 1) if text == "struct FinishingLoop {"]
+            loop_starts = [line for line, text in enumerate(loop_fixture_lines, 1) if text == "enum FinishingLoop {"]
             if len(loop_starts) != 1:
                 raise ValueError("expected one FinishingLoop declaration in its fixture")
             loop_end = next((line for line in range(loop_starts[0] + 1, len(loop_fixture_lines) + 1)
@@ -1420,7 +1439,7 @@ def main():
             compiled, origin = capture_model_expansion(swift_source, "ordered-copy",
                 owner="OrderedCopyModel", compiler_module="SwiftTLATests")["members"]
             modeled_source = (root / swift_source).read_text().splitlines()
-            owner_lines = [line for line, text in enumerate(modeled_source, 1) if text == "struct OrderedCopyModel {"]
+            owner_lines = [line for line, text in enumerate(modeled_source, 1) if text == "enum OrderedCopyModel {"]
             if len(owner_lines) != 1:
                 raise ValueError("expected one OrderedCopyModel declaration in the existing fixture")
             owner_end = next(line for line in range(owner_lines[0] + 1, len(modeled_source) + 1)

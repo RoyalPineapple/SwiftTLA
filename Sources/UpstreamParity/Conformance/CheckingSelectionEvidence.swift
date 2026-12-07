@@ -32,11 +32,11 @@ package enum CheckingSelectionEvidence {
         if branchwise {
             try prepare(authoredSource: authoredSource, to: output,
                 modelName: "BranchwiseConjunctionFailureOrderModel", spec: BranchwiseConjunctionFailureOrderModel.spec,
-                scenarios: BranchwiseConjunctionFailureOrderModel.validationScenarios(), branchwise: true)
+                scenarios: BranchwiseConjunctionFailureOrderModel.Machine.validationScenarios(), branchwise: true)
         } else {
             try prepare(authoredSource: authoredSource, to: output,
                 modelName: "SelectedChecksModel", spec: SelectedChecksModel.spec,
-                scenarios: SelectedChecksModel.validationScenarios(), branchwise: false)
+                scenarios: SelectedChecksModel.Machine.validationScenarios(), branchwise: false)
         }
     }
 
@@ -281,7 +281,7 @@ package enum CheckingSelectionEvidence {
     private static func authoredSelection(in text: String, modelName: String, needsInvariantFloors: Bool) throws -> AuthoredSelection {
         let source = Parser.parse(source: text)
         guard !source.hasError else { throw invalid("authored syntax") }
-        let model = try unique(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.filter {
+        let model = try unique(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.filter {
             $0.name.text == modelName
         }, "authored model declaration")
         guard let specification = try ModelSpecificationSyntax.find(in: model.memberBlock.members, defaultName: modelName)

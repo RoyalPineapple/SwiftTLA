@@ -1,70 +1,89 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-struct ConfiguredWideIntegerSuccessModel: ParameterlessGeneratedModel {
-    enum Step: String, CaseIterable { case add }
+@TLAModel(refinementTarget: true)
+enum ConfiguredWideIntegerSuccessModel {
+    struct State {
+        var small: Int = 0
+        var maximum: Int = 0
+        var committed: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case add
+    }
 
     static var spec: TLASpec {
-        #spec("ConfiguredWideIntegerSuccess") { scope in
-            let small = scope.sharedVar(initial: 0)
-            let maximum = scope.sharedVar(initial: 0)
-            let committed = scope.sharedVar(initial: false)
-            Do(Step.add) {
-                Assign(small, to: 2_147_483_647)
-                Assign(small, to: small + 1)
-                Assign(maximum, to: 9_223_372_036_854_775_807)
-                Assign(maximum, to: maximum + 0)
-                Assign(committed, to: true)
+        #spec(State.self, actions: Action.self, named: "ConfiguredWideIntegerSuccess") { state in
+            Do(Action.add) {
+                Assign(state.small, to: 2_147_483_647)
+                Assign(state.small, to: state.small + 1)
+                Assign(state.maximum, to: 9_223_372_036_854_775_807)
+                Assign(state.maximum, to: state.maximum + 0)
+                Assign(state.committed, to: true)
             }
             let add = Expect(sending: .add, from: .init(small: 0, maximum: 0, committed: false),
                 toProduce: .init(small: 2_147_483_648, maximum: Int.max, committed: true))
             Validation("wideSend") {}.checking(only: [add])
             Invariant("CommittedValues") {
-                !committed || (small == 2_147_483_648 && maximum == 9_223_372_036_854_775_807)
+                !state.committed || (state.small == 2_147_483_648 && state.maximum == 9_223_372_036_854_775_807)
             }
         }
     }
 }
 
 @TLAModel
-struct ConfiguredWideIntegerParameterModel {
-    enum Step: String, CaseIterable { case add }
+enum ConfiguredWideIntegerParameterModel {
+    struct Configuration {
+        @TLADomain(IntRange(1, through: 2)) package let increment: Int
+        @TLADomain(Set<Int>([9_223_372_036_854_775_807])) package let ceiling: Int
+    }
+
+    struct State {
+        var value: Int = 2_147_483_647
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case add
+    }
 
     static var spec: TLASpec {
-        #spec("ConfiguredWideIntegerParameter") { scope in
-            let increment = scope.parameter(as: Int.self, in: 1...2)
-            let ceiling = scope.parameter(as: Int.self, in: Set<Int>([9_223_372_036_854_775_807]))
-            let value = scope.sharedVar(initial: 2_147_483_647)
-            Do(Step.add, when: value == 2_147_483_647) { value += increment }
-            Invariant("UnderCeiling") { value <= ceiling }
-            Validation("Boundary") {
-                Bind(increment, to: 2)
-                Bind(ceiling, to: Int.max)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConfiguredWideIntegerParameter") { state, config in
+            Do(Action.add, when: state.value == 2_147_483_647) { state.value += config.increment }
+            Invariant("UnderCeiling") { state.value <= config.ceiling }
+            SwiftTLA.Validation("Boundary") {
+                Bind(config.increment, to: 2)
+                Bind(config.ceiling, to: Int.max)
             }
         }
     }
 }
 
-@TLAModel
-struct ConditionalArithmeticModel: ParameterlessGeneratedModel {
-    enum Step: String, CaseIterable { case copy, arm }
+@TLAModel(refinementTarget: true)
+enum ConditionalArithmeticModel {
+    struct State {
+        var start: Int = 1
+        var limit: Int = 9_223_372_036_854_775_807
+        var armed: Bool = false
+        var first: Int = 0
+        var second: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case copy
+        case arm
+    }
 
     static var spec: TLASpec {
-        #spec("ConditionalArithmetic") { scope in
-            let start = scope.sharedVar(initial: 1)
-            let limit = scope.sharedVar(initial: 9_223_372_036_854_775_807)
-            let armed = scope.sharedVar(initial: false)
-            let first = scope.sharedVar(initial: 0)
-            let second = scope.sharedVar(initial: 0)
-            let end = start + 1
-            let clipped = If(limit < end, then: limit, else: end)
-            let selected = If(armed, then: limit + 2, else: clipped)
-            Do(Step.copy) {
-                first.set(selected)
-                second.set(selected)
+        #spec(State.self, actions: Action.self, named: "ConditionalArithmetic") { state in
+            let end = state.start + 1
+            let clipped = If(state.limit < end, then: state.limit, else: end)
+            let selected = If(state.armed, then: state.limit + 2, else: clipped)
+            Do(Action.copy) {
+                state.first.set(selected)
+                state.second.set(selected)
             }
-            Do(Step.arm) { armed.set(true) }
+            Do(Action.arm) { state.armed.set(true) }
         }
     }
 }

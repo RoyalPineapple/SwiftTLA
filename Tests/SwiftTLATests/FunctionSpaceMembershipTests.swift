@@ -4,7 +4,7 @@ import Testing
 struct FunctionSpaceMembershipTests {
     @Test("parameter-bound function domains retain every total assignment")
     func configuredDomains() throws {
-        let scenarios = try ConfiguredFunctionDomainModel.validationScenarios()
+        let scenarios = try ConfiguredFunctionDomainModel.Machine.validationScenarios()
         let expected: [Set<[Int: Int]>] = [[[:]], [[0: 0, 1: 0], [0: 0, 1: 1], [0: 1, 1: 0], [0: 1, 1: 1]]]
         #expect(scenarios.count == expected.count)
         for (scenario, assignments) in zip(scenarios, expected) {
@@ -21,7 +21,7 @@ struct FunctionSpaceMembershipTests {
 
     @Test("function mappings retain configured domains and lexical keys")
     func configuredMappings() throws {
-        let scenarios = try ConfiguredFunctionMappingModel.validationScenarios()
+        let scenarios = try ConfiguredFunctionMappingModel.Machine.validationScenarios()
         let expected: [[Int: Int]] = [[:], [0: 2, 1: 3]]
         #expect(scenarios.count == expected.count)
         for (scenario, values) in zip(scenarios, expected) {
@@ -86,12 +86,12 @@ struct FunctionSpaceMembershipTests {
 
     @Test("Generated membership accepts large function spaces and preserves failures")
     func generatedMembershipPreservesFailure() throws {
-        var machine = try FunctionSpaceMembershipModel.makeMachine()
+        var machine = try FunctionSpaceMembershipModel.Machine.makeMachine()
         try machine.send(.accepted)
         #expect(machine.state.result)
         try machine.send(.largeAccepted)
         #expect(machine.state.result)
-        var failing = try FunctionSpaceMembershipModel.makeMachine()
+        var failing = try FunctionSpaceMembershipModel.Machine.makeMachine()
         let before = failing.snapshot
         #expect(throws: NativeMachineEvaluationError.divisionByZero) { try failing.send(.candidateFailure) }
         #expect(failing.snapshot == before)
@@ -99,7 +99,7 @@ struct FunctionSpaceMembershipTests {
 
     @Test("Generated function membership checks an unbounded integer codomain symbolically")
     func generatedUnboundedRangeMembership() throws {
-        var machine = try FunctionSpaceMembershipModel.makeMachine()
+        var machine = try FunctionSpaceMembershipModel.Machine.makeMachine()
         try machine.send(.integerRangeAccepted)
         #expect(machine.state.result)
         try machine.send(.integerRangeRejected)

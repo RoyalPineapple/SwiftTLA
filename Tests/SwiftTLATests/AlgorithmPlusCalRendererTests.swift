@@ -38,10 +38,9 @@ struct AlgorithmPlusCalRendererTests {
             var tlaValue: TLAValue { .constant(rawValue) }
         }
         let specification = TLASpec("ModelValueDeclarations") {
-            Algorithm("ModelValueDeclarations", scoped: { scope in
-                let _ = scope.sharedVar(_name: "value", initial: Member.node)
+            Algorithm("ModelValueDeclarations") {
                 Do(TestControlLabel.stop) { Stop() }
-            })
+            }.withFormalDeclarations([Variable(Var<Member>("value"), Member.node)])
         }
         let rendered = try specification.compile().render()
         for bundle in [rendered.tlaBundle, try rendered.plusCalBundle()] {
@@ -52,10 +51,9 @@ struct AlgorithmPlusCalRendererTests {
 
     @Test("renders process declarations, source labels, and structured statements")
     func rendersProcessAlgorithm() throws {
-        let algorithm = Algorithm("RenderedProcess", scoped: { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
-            let flags = scope.sharedVar(_name: "flags", initial: Function<Node, Bool>.literal((.left, false), (.right, false)))
-            let _ = scope.sharedVar(_name: "sentinel", initial: "author text")
+        let count = Var<Int>("count")
+        let flags = Var<Function<Node, Bool>>("flags")
+        let algorithm = Algorithm("RenderedProcess") {
             Each(Node.all, fairness: .strong, scoped: { node, scope in
                 let local = scope.localVar(_name: "local", initial: 0)
                 While(ProcessStep.repeat, count < 2) {
@@ -79,7 +77,11 @@ struct AlgorithmPlusCalRendererTests {
                 }
                 Do(ProcessStep.done) { Stop() }
             })
-        })
+        }.withFormalDeclarations([
+            Variable(count, 0),
+            Variable(flags, Function<Node, Bool>.literal((.left, false), (.right, false))),
+            Variable(Var<String>("sentinel"), "author text")
+        ])
 
         let rendered = try renderedSourceAlgorithmPlusCal(algorithm)
 
@@ -104,15 +106,15 @@ struct AlgorithmPlusCalRendererTests {
 
     @Test("compilation prepares process identifiers for PlusCal")
     func preparesProcessIdentifiers() throws {
-        let algorithm = Algorithm("ProcessIdentifier", scoped: { scope in
-            let flags = scope.sharedVar(_name: "flags", initial: Function<Node, Bool>.literal((.left, false), (.right, false)))
+        let flags = Var<Function<Node, Bool>>("flags")
+        let algorithm = Algorithm("ProcessIdentifier") {
             Each(Node.all) { node in
                 Do(ProcessStep.done) {
                     Assign(flags, to: flags.updating(node, to: true))
                     Stop()
                 }
             }
-        })
+        }.withFormalDeclarations([Variable(flags, Function<Node, Bool>.literal((.left, false), (.right, false)))])
 
         let rendered = try renderedSourceAlgorithmPlusCal(algorithm)
 
@@ -122,10 +124,9 @@ struct AlgorithmPlusCalRendererTests {
 
     @Test("imports Integers when rendering a negative formal value")
     func rendersNegativeFormalValue() throws {
-        let algorithm = Algorithm("Negative", scoped: { scope in
-            let _: SharedVariable<Int> = scope.sharedVar(_name: "previous", initial: -1)
+        let algorithm = Algorithm("Negative") {
             Do(TestControlLabel.stop) { Stop() }
-        })
+        }.withFormalDeclarations([Variable(Var<Int>("previous"), -1)])
 
         let rendered = try renderedSourceAlgorithmPlusCal(algorithm)
 
@@ -135,8 +136,8 @@ struct AlgorithmPlusCalRendererTests {
 
     @Test("renders legal quantified binders in authored expressions")
     func rendersLegalQuantifiedBinder() throws {
-        let algorithm = Algorithm("QuantifiedBinder", scoped: { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
+        let count = Var<Int>("count")
+        let algorithm = Algorithm("QuantifiedBinder") {
             Do(TestControlLabel.stop) {
                 Guard(Expr<Bool>(StateExpr.forAll(
                     .setLiteral([.int(0), .int(1)]),
@@ -145,7 +146,7 @@ struct AlgorithmPlusCalRendererTests {
                 )))
                 Stop()
             }
-        })
+        }.withFormalDeclarations([Variable(count, 0)])
 
         let compilation = try TLASpec("QuantifiedBinder") { algorithm }.compile()
         let rendered = try compilation.render().plusCalBundle().root.tla
@@ -159,8 +160,8 @@ struct AlgorithmPlusCalRendererTests {
     func rendersStructuredDeclarationSections() throws {
         let spec = TLASpec("Sections") {
             FormalDefinition("Bound", parameters: [], body: .value(.int(2)))
-            Algorithm("Sections", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
+            let count = Var<Int>("count")
+            Algorithm("Sections") {
                 FormalDefinition(
                     "UsesCount",
                     parameters: [],
@@ -168,7 +169,7 @@ struct AlgorithmPlusCalRendererTests {
                     plusCalPhase: .define
                 )
                 Do(TestControlLabel.done) { Stop() }
-            })
+            }.withFormalDeclarations([Variable(count, 0)])
         }
 
         let rendered = try spec.compile().render().plusCalBundle().root.tla
@@ -182,13 +183,13 @@ struct AlgorithmPlusCalRendererTests {
 
     @Test("renders formal definitions in their declaration section")
     func rendersDirectFormalDefinitionInDefine() throws {
-        let algorithm = Algorithm("DirectSections", scoped: { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
+        let count = Var<Int>("count")
+        let algorithm = Algorithm("DirectSections") {
             FormalDefinition("Ready", taking: Int.self, plusCalPhase: .define) { _ in
                 count == 0
             }
             Do(TestControlLabel.done) { Stop() }
-        })
+        }.withFormalDeclarations([Variable(count, 0)])
 
         let rendered = try renderedSourceAlgorithmPlusCal(algorithm)
         let variableRange = try #require(rendered.range(of: "count = 0"))
@@ -203,10 +204,9 @@ struct AlgorithmPlusCalRendererTests {
     @Test("renders typed properties outside the authored Algorithm", arguments: ["CountIsZero", "Len", "Spec", "Terminating"])
     func rendersTopLevelTypedProperty(name: String) throws {
         let spec = TLASpec("CompilerProperty") {
-            Algorithm("Counter", scoped: { scope in
-                let _ = scope.sharedVar(_name: "count", initial: 0)
+            Algorithm("Counter") {
                 Do(TestControlLabel.done) { Stop() }
-            })
+            }.withFormalDeclarations([Variable(Var<Int>("count"), 0)])
             Invariant(name) { StateExpr.variable("count") == 0 }
         }
 
@@ -403,10 +403,10 @@ struct AlgorithmPlusCalRendererTests {
         let spec = TLASpec("PhaseDependency") {
             FormalDefinition("Early", parameters: [], body: true, plusCalPhase: .prelude, dependsOn: ["Late"])
             FormalDefinition("Late", parameters: [], body: true, plusCalPhase: .define)
-            Algorithm("PhaseDependency", scoped: { scope in
-                let value = scope.sharedVar(_name: "value", initial: 0)
+            let value = Var<Int>("value")
+            Algorithm("PhaseDependency") {
                 Do(TestControlLabel.stay) { Assign(value, to: value) }
-            })
+            }.withFormalDeclarations([Variable(value, 0)])
         }
         do {
             _ = try spec.compile()
@@ -421,18 +421,18 @@ struct AlgorithmPlusCalRendererTests {
 
     @Test("renders procedure parameters with compiled state names", arguments: [false, true])
     func rendersProcedureParametersWithCompiledStateNames(reservingParameterName: Bool) throws {
-        let algorithm = Algorithm("Procedures", scoped: { scope in
-            let output = scope.sharedVar(_name: "output", initial: 0)
+        let outputField = Var<Int>("output")
+        let algorithm = Algorithm("Procedures") {
             Procedure(ProcedureName.work, parameters: Int.self, scoped: { value, scope in
                 let offset = scope.localVar(_name: "offset", initial: 1)
                 Do(ProcedureStep.enter) {
-                    Assign(output, to: value.expr + offset.expr)
+                    Assign(outputField, to: value.expr + offset.expr)
                     Return()
                 }
             })
             Do(ProcedureStep.start) { Call(ProcedureName.work, with: 7) }
             Do(ProcedureStep.finished) { Stop() }
-        })
+        }.withFormalDeclarations([Variable(outputField, 0)])
 
         let compilation = try TLASpec("Procedures") {
             if reservingParameterName { Constant("parameter0", 9) }
@@ -510,11 +510,11 @@ struct AlgorithmPlusCalRendererTests {
     @Test("compilation renders the authored Algorithm and its state constraint")
     func rendersAuthoredAlgorithmAndStateConstraint() throws {
         let spec = TLASpec("Retained") {
-            Algorithm("Retained", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
+            let count = Var<Int>("count")
+            Algorithm("Retained") {
                 Do(TestControlLabel.stop) { Stop() }
                 StateConstraint(count < 2)
-            })
+            }.withFormalDeclarations([Variable(count, 0)])
         }
 
         let compilation = try spec.compile()
@@ -533,11 +533,11 @@ struct AlgorithmPlusCalRendererTests {
             Constant("N", 2)
             FormalDefinition("Seed", parameters: [], body: .variable("N"))
             Symmetry("member", [1, 2] as Set<Int>)
-            Algorithm("Context", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
+            let count = Var<Int>("count")
+            Algorithm("Context") {
                 Do(TestControlLabel.stop) { Stop() }
                 Invariant("Bounded") { count.expr <= 2 }
-            })
+            }.withFormalDeclarations([Variable(count, 0)])
         }
 
         let module = try spec.compile().render().plusCalBundle().root.tla
@@ -558,10 +558,9 @@ struct AlgorithmPlusCalRendererTests {
         let spec = TLASpec("Modules") {
             Extends(.naturals)
             Extends(.finiteSets)
-            Algorithm("Modules", scoped: { scope in
-                let _ = scope.sharedVar(_name: "count", initial: 0)
+            Algorithm("Modules") {
                 Do(TestControlLabel.stop) { Stop() }
-            })
+            }.withFormalDeclarations([Variable(Var<Int>("count"), 0)])
         }
 
         #expect(spec.extendsModules == [StandardModule.integers, .naturals, .finiteSets])

@@ -8,7 +8,7 @@ import UpstreamParity
 struct ScopedInvariantTests {
     @Test("outer scenarios select inner predicates without changing the complete graph")
     func preservesScopesAndIdentity() throws {
-        let scenarios = try ScopedInvariantMachine.validationScenarios()
+        let scenarios = try ScopedInvariantMachine.Machine.validationScenarios()
         let all = try NativeScenarioRun(scenarios[0], rendered: compiledFixture(ScopedInvariantMachine.self, in: "ScopedInvariantFixtures.swift").render(validation: scenarios[0]), maximumStates: 4)
         let selected = try NativeScenarioRun(scenarios[1], rendered: compiledFixture(ScopedInvariantMachine.self, in: "ScopedInvariantFixtures.swift").render(validation: scenarios[1]), maximumStates: 4)
         try all.validateExpectations()

@@ -24,7 +24,7 @@ struct EnumEncodingTests {
         for value in EncodedEnumDomain.Datum.allCases {
             #expect(try compiledValue(Expr(value).rawValue.stateExpr) == .canonicalSwiftString(value.rawValue))
         }
-        let scenario = try #require(EncodedEnumDomain.validationScenarios().first)
+        let scenario = try #require(EncodedEnumDomain.Machine.validationScenarios().first)
         let machines = try scenario.initialMachines()
         let token = try #require(TLAStateProjection.Token(validating: "value"))
         let expected: Set<TLAValue> = [.constant("d1"), .constant("d2"), .string("e\u{301}")]
@@ -60,13 +60,13 @@ struct EnumEncodingTests {
         #expect(projection.value(for: textsToken) == .set(exactStrings))
         #expect(initial.state.texts.count == 2)
         #expect(try initial.violatedInvariants(checking: [.RawTextPreserved], atLevel: 1).isEmpty)
-        #expect(try EncodedEnumDomain.makeMachine(initial.state, configuration: initial.configuration).snapshot == initial.snapshot)
+        #expect(try EncodedEnumDomain.Machine.makeMachine(initial.state, configuration: initial.configuration).snapshot == initial.snapshot)
         let changedText = EncodedEnumDomain.State(chosen: initial.state.chosen, value: initial.state.value,
             rawText: "é", texts: initial.state.texts)
         #expect(changedText != initial.state)
         #expect(Set([initial.state, changedText]).count == 2)
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            _ = try EncodedEnumDomain.makeMachine(changedText, configuration: initial.configuration)
+            _ = try EncodedEnumDomain.Machine.makeMachine(changedText, configuration: initial.configuration)
         }
         let candidates = try initial.actionCandidates()
         #expect(candidates.count == 3)
@@ -80,7 +80,7 @@ struct EnumEncodingTests {
         #expect(throws: GeneratedMachineStateDiagnostic.self) {
             _ = try EncodedEnumDomain.Configuration(nominal: .text)
         }
-        let secondMachines = try EncodedEnumDomain.initialMachines(configuration: secondConfiguration)
+        let secondMachines = try EncodedEnumDomain.Machine.initialMachines(configuration: secondConfiguration)
         let secondMachine = try #require(secondMachines.first)
         #expect(throws: ExplorationError.configurationMismatch) {
             _ = try ReachabilityGraph(initialMachines: [initial, secondMachine], maximumStates: 3)

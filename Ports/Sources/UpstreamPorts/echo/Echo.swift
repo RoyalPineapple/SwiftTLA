@@ -12,8 +12,12 @@ import SwiftTLAMacros
 /// independently scheduled PlusCal process.
 @TLAModel
 package enum EchoModel {
-    package enum NodeID: String, CaseIterable {
+    package enum NodeID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case a, b, c
+
+        package static let finiteValues = allCases
+        package static var defaultValue: Self { .a }
+        package var tlaValue: TLAValue { .string(rawValue) }
     }
 
     package enum MessageKind: String, CaseIterable {
@@ -21,7 +25,7 @@ package enum EchoModel {
         case acknowledgement = "c"
     }
 
-    package struct Message: Hashable, Sendable {
+    package struct Message: Hashable, Sendable, FormalCollectionElement {
         package let kind: MessageKind
         package let sndr: NodeID
     }
@@ -33,19 +37,40 @@ package enum EchoModel {
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    private enum Step: String, CaseIterable {
-        case n0, n1, n2
+    package struct Configuration {
+        @TLAName("Node") @TLADomain(Subsets(of: NodeID.all.assuming(FormalSet<NodeID>.self)))
+        package let nodes: FormalSet<NodeID>
+        @TLADomain(from: \Configuration.nodes, { nodes in nodes })
+        package let initiator: NodeID
+        @TLAName("R")
+        @TLADomain(from: \Configuration.nodes, { nodes in
+            Subsets(of: nodes.flatMapping { (from: WithValue<NodeID>) in
+                nodes.mapping { (to: WithValue<NodeID>) in Pair<NodeID, NodeID>.literal(from, to) }
+            }.assuming(FormalSet<Pair<NodeID, NodeID>>.self))
+        })
+        package let edges: FormalSet<Pair<NodeID, NodeID>>
+    }
+
+    package struct State {
+        package var inbox: [NodeID: FormalSet<Message>]
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("n0") case startBroadcast(process: NodeID)
+        @TLAName("n1") case receiveUntilAllNeighborsReply(process: NodeID)
+        @TLAName("n2") case acknowledgeParent(process: NodeID)
+        @TLAName("Terminating") case terminated
     }
 
     package static var spec: TLASpec {
-        #spec("Echo") { (spec: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Echo") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.finiteSets)
-            let Node = spec.parameter(as: Set<NodeID>.self, in: Subsets(of: NodeID.all.assuming(Set<NodeID>.self)))
-            let initiator = spec.parameter(as: NodeID.self, in: Node)
+            let Node = config.nodes
+            let initiator = config.initiator
             let pairs = Node.flatMapping { (from: WithValue<NodeID>) in
                 Node.mapping { (to: WithValue<NodeID>) in Pair<NodeID, NodeID>.literal(from, to) }
             }
-            let R = spec.parameter(as: Set<Pair<NodeID, NodeID>>.self, in: Subsets(of: pairs))
+            let R = config.edges
             Assume(Node.contains(initiator))
             Assume(Node.allSatisfy { node in !R.contains(Pair<NodeID, NodeID>.literal(node, node)) })
             Assume(pairs.allSatisfy { edge in
@@ -68,49 +93,49 @@ package enum EchoModel {
                     }
                 }))
 
-            Algorithm("Echo") { (scope: AlgorithmScope) in
-                let inbox: SharedVariable<[NodeID: Set<Message>]> = scope.sharedVar(initial:
-                    Dictionary<NodeID, Set<Message>>.mapping(over: Node) { _ in Set<Message>() })
+            let state = State.initially(in: scope,
+                inbox: .value(Dictionary<NodeID, FormalSet<Message>>.mapping(over: Node) { _ in FormalSet<Message>() }))
 
+            Algorithm("Echo") {
                 Each(Node) { (selfID: ProcessIdentifier<NodeID>, scope: ProcessScope) in
                     let parent: LocalVariable<OneOf<NodeID, NoNode>> = scope.localVar(
                         initial: OneOf<NodeID, NoNode>.second(NoNode.value)
                     )
-                    let children: LocalVariable<Set<NodeID>> = scope.localVar(initial: Set<NodeID>())
+                    let children: LocalVariable<FormalSet<NodeID>> = scope.localVar(initial: FormalSet<NodeID>())
                     let rcvd: LocalVariable<Int> = scope.localVar(initial: 0)
-                    let nbrs: LocalVariable<Set<NodeID>> = scope.localVar(
+                    let nbrs: LocalVariable<FormalSet<NodeID>> = scope.localVar(
                         initial: Node.filter { neighbor in
                             R.contains(Pair<NodeID, NodeID>.literal(neighbor, selfID))
                         }
                     )
 
-                    Do(Step.n0) {
+                    Do(Action.Label.startBroadcast) {
                         If(selfID == initiator) {
-                            inbox.set(
-                                Dictionary<NodeID, Set<Message>>.mapping(over: Node) { (destination: WithValue<NodeID>) -> Expr<Set<Message>> in
+                            state.inbox.set(
+                                Dictionary<NodeID, FormalSet<Message>>.mapping(over: Node) { (destination: WithValue<NodeID>) -> Expr<FormalSet<Message>> in
                                     If(nbrs.expr.contains(destination),
-                                       then: inbox[destination].inserting(Message.expression(kind: MessageKind.message, sndr: selfID)),
-                                       else: inbox[destination])
+                                       then: state.inbox[destination].inserting(Message.expression(kind: MessageKind.message, sndr: selfID)),
+                                       else: state.inbox[destination])
                                 }
                             )
                         }
                     }
 
-                    While(Step.n1, rcvd.expr < nbrs.expr.count) {
-                        With(inbox[selfID]) { (message: WithValue<Message>) in
-                            Let(inbox.updating(selfID, to: inbox[selfID].removing(message))) { (networkAfterReceive: WithValue<[NodeID: Set<Message>]>) in
+                    While(Action.Label.receiveUntilAllNeighborsReply, rcvd.expr < nbrs.expr.count) {
+                        With(state.inbox[selfID]) { (message: WithValue<Message>) in
+                            Let(state.inbox.updating(selfID, to: state.inbox[selfID].removing(message))) { (networkAfterReceive: WithValue<[NodeID: FormalSet<Message>]>) in
                                 If(selfID != initiator && rcvd.expr == 0) {
                                     Assert(message.kind == .message)
                                     parent.set(OneOf<NodeID, NoNode>.first(message.sndr))
-                                    inbox.set(
-                                        Dictionary<NodeID, Set<Message>>.mapping(over: Node) { (destination: WithValue<NodeID>) -> Expr<Set<Message>> in
+                                    state.inbox.set(
+                                        Dictionary<NodeID, FormalSet<Message>>.mapping(over: Node) { (destination: WithValue<NodeID>) -> Expr<FormalSet<Message>> in
                                             If(nbrs.expr.removing(message.sndr).contains(destination),
                                                then: networkAfterReceive[destination].inserting(Message.expression(kind: MessageKind.message, sndr: selfID)),
                                                else: networkAfterReceive[destination])
                                         }
                                     )
                                 } else: {
-                                    inbox.set(networkAfterReceive.expr)
+                                    state.inbox.set(networkAfterReceive.expr)
                                 }
                                 rcvd += 1
                                 If(message.kind == .acknowledgement) {
@@ -120,11 +145,11 @@ package enum EchoModel {
                         }
                     }
 
-                    Do(Step.n2) {
+                    Do(Action.Label.acknowledgeParent) {
                         If(selfID != initiator) {
                             let destination = parent.expr.assuming(NodeID.self)
                             Assert(nbrs.expr.contains(destination))
-                            inbox.set(inbox.updating(destination, to: inbox[destination].inserting(
+                            state.inbox.set(state.inbox.updating(destination, to: state.inbox[destination].inserting(
                                 Message.expression(kind: MessageKind.acknowledgement, sndr: selfID)
                             )))
                         }
@@ -140,8 +165,8 @@ package enum EchoModel {
                         nbrs == Node.filter { neighbor in
                             R.contains(Pair<NodeID, NodeID>.literal(neighbor, selfID))
                         }
-                        inbox.keys == Node.assuming(Set<NodeID>.self)
-                        inbox[selfID].allSatisfy { message in
+                        state.inbox.keys == Node.assuming(Set<NodeID>.self)
+                        state.inbox[selfID].allSatisfy { message in
                             (message.kind == .message || message.kind == .acknowledgement)
                                 && Node.contains(message.sndr)
                                 && nbrs.contains(message.sndr)
@@ -184,7 +209,7 @@ package enum EchoChecks {
     package static var mcEcho: Run {
         get throws {
             try .run("MCEcho",
-                     configuration: .init(Node: [.a, .b, .c], initiator: .a, R: [.init(first: .a, second: .b), .init(first: .b, second: .a), .init(first: .a, second: .c), .init(first: .c, second: .a), .init(first: .b, second: .c), .init(first: .c, second: .b)]),
+                     configuration: .init(nodes: [.a, .b, .c], initiator: .a, edges: [.init(first: .a, second: .b), .init(first: .b, second: .a), .init(first: .a, second: .c), .init(first: .c, second: .a), .init(first: .b, second: .c), .init(first: .c, second: .b)]),
                      checking: [.TypeOK, .AncestorProperties, .__pcal_assert_0, .__pcal_assert_1])
         }
     }

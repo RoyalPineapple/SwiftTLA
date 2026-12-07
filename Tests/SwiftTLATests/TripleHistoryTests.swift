@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct TripleHistoryTests {
     @Test("Generated transitions preserve all three heterogeneous tuple positions")
     func generatedTransitionAndFormalProjection() throws {
-        var machine = try TripleHistoryModel.makeMachine()
+        var machine = try TripleHistoryModel.Machine.makeMachine()
         #expect(machine.state.history == Triple(first: 0, second: 0, third: "init"))
         let token = try #require(TLAStateProjection.Token(validating: "history"))
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: token)
@@ -20,14 +20,22 @@ struct TripleHistoryTests {
 }
 
 @TLAModel
-private struct TripleHistoryModel {
-    enum Step: String, CaseIterable { case record }
+private enum TripleHistoryModel {
+    struct State {
+        var history: Triple<Int, Int, FormalString>
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case record
+    }
 
     static var spec: TLASpec {
-        #spec("TripleHistory") { scope in
-            let history = scope.sharedVar(initial: Triple(first: 0, second: 0, third: "init"))
-            Do(Step.record) {
-                Assign(history, to: Triple.literal(history.first() + 1, history.second(), "recorded"))
+        #spec(State.self, actions: Action.self, named: "TripleHistory") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                history: .value(Triple(first: 0, second: 0, third: "init")))
+
+            Do(Action.record) {
+                Assign(state.history, to: Triple.literal(state.history.first() + 1, state.history.second(), "recorded"))
             }
         }
     }

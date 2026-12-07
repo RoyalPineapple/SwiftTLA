@@ -2,46 +2,55 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct ConfiguredDictionaryValues: Sendable {
-    package enum Step: String, CaseIterable { case fill }
+package enum ConfiguredDictionaryValues: Sendable {
+    package struct Configuration {
+        @TLADomain(Set<Set<FormalString>>([Set<FormalString>([]), Set<FormalString>(["small"]), Set<FormalString>(["small", "big"])])) package let jugs: Set<FormalString>
+        @TLADomain(keys: \Configuration.jugs, values: Set<Int>([3, 5])) package let capacity: [FormalString: Int]
+    }
+
+    package struct State {
+        package var contents: [FormalString: Int]
+    }
+
+    package enum Action: Hashable, Sendable {
+        case fill(jug: FormalString)
+    }
 
     package static var spec: TLASpec {
-        #spec { scope in
-            let jugs = scope.parameter(as: Set<String>.self,
-                in: Set<Set<String>>([Set<String>([]), Set<String>(["small"]), Set<String>(["small", "big"])]))
-            let capacity = scope.parameter(as: [String: Int].self,
-                in: Functions(from: jugs, to: Set<Int>([3, 5])))
-            let contents = scope.sharedVar(initial: capacity)
-            Do(Step.fill, over: jugs) { jug in
-                Assign(contents[jug], to: capacity[jug])
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (scope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: scope,
+                contents: .value(config.capacity))
+
+            Do(Action.Label.fill, over: config.jugs) { jug in
+                Assign(state.contents[jug], to: config.capacity[jug])
             }
-            Invariant("total") { Functions(from: jugs, to: Set<Int>([3, 5])).contains(contents) }
+            Invariant("total") { Functions(from: config.jugs, to: Set<Int>([3, 5])).contains(state.contents) }
             Invariant("sameKey") {
-                ForAll(in: jugs, and: jugs) { first, second in
-                    first != second || contents[first] == contents[second]
+                ForAll(in: config.jugs, and: config.jugs) { first, second in
+                    first != second || state.contents[first] == state.contents[second]
                 }
             }
             Invariant("hasCapacity") {
-                Exists(in: jugs, and: Set<Int>([3, 5])) { jug, amount in contents[jug] == amount } == !jugs.isEmpty
+                Exists(in: config.jugs, and: Set<Int>([3, 5])) { jug, amount in state.contents[jug] == amount } == !config.jugs.isEmpty
             }
-            let Empty = Validation {
-                Bind(jugs, to: Set<String>([]))
-                Bind(capacity, to: [:])
+            let Empty = SwiftTLA.Validation {
+                Bind(config.jugs, to: Set<FormalString>([]))
+                Bind(config.capacity, to: [:])
             }.expectDeadlock(.violated)
             Empty
-            let typedEmpty = Validation(label: "Typed empty") {
-                Bind(jugs, to: Set<String>([]))
-                Bind(capacity, to: Dictionary<String, Int>())
+            let typedEmpty = SwiftTLA.Validation(label: "Typed empty") {
+                Bind(config.jugs, to: Set<FormalString>([]))
+                Bind(config.capacity, to: Dictionary<FormalString, Int>())
             }.expectDeadlock(.violated)
             typedEmpty
-            let oneJug = Validation(label: "One jug") {
-                Bind(jugs, to: Set<String>(["small"]))
-                Bind(capacity, to: ["small": 3])
+            let oneJug = SwiftTLA.Validation(label: "One jug") {
+                Bind(config.jugs, to: Set<FormalString>(["small"]))
+                Bind(config.capacity, to: ["small": 3])
             }
             oneJug
-            let twoJugs = Validation(label: "Two jugs") {
-                Bind(jugs, to: Set<String>(["small", "big"]))
-                Bind(capacity, to: ["small": 3, "big": 5])
+            let twoJugs = SwiftTLA.Validation(label: "Two jugs") {
+                Bind(config.jugs, to: Set<FormalString>(["small", "big"]))
+                Bind(config.capacity, to: ["small": 3, "big": 5])
             }
             twoJugs
         }

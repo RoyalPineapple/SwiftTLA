@@ -5,7 +5,7 @@ import UpstreamParity
 struct ConfiguredProcessTests {
     @Test("configured populations share generated types, transitions, and symbolic export")
     func variesPopulation() throws {
-        let scenarios = try ConfiguredProcessMachine.validationScenarios()
+        let scenarios = try ConfiguredProcessMachine.Machine.validationScenarios()
         #expect(scenarios.count == 3)
         let modules = try scenarios.map { try compiledFixture(ConfiguredProcessMachine.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift").render(validation: $0).tlaBundle.tla }
         #expect(Set(modules).count == 1)
@@ -50,7 +50,7 @@ struct ConfiguredProcessTests {
 
     @Test("weak fairness applies to every configured instance, not the action family")
     func weakFairness() throws {
-        for scenario in try WeaklyFairConfiguredProcessMachine.validationScenarios() {
+        for scenario in try WeaklyFairConfiguredProcessMachine.Machine.validationScenarios() {
             try checkFairness(try #require(scenario.initialMachines().first),
                 population: scenario.configuration.nodes.count, property: .AllVisited, strong: false)
             let tla = try renderCorpusValidation(scenario).tlaBundle.tla
@@ -61,7 +61,7 @@ struct ConfiguredProcessTests {
 
     @Test("strong fairness applies to every configured instance, including empty populations")
     func strongFairness() throws {
-        for scenario in try StronglyFairConfiguredProcessMachine.validationScenarios() {
+        for scenario in try StronglyFairConfiguredProcessMachine.Machine.validationScenarios() {
             try checkFairness(try #require(scenario.initialMachines().first),
                 population: scenario.configuration.nodes.count, property: .AllVisited, strong: true)
             #expect(try renderCorpusValidation(scenario).tlaBundle.tla.contains("(\\A _process \\in nodes: SF_<<selected, pc>>(visit(_process)))"))

@@ -59,49 +59,44 @@ package struct OrderedIntStackSeedSource: Codable, Equatable, Sendable {
     private static let frameType = CompiledValueType.tuple([.int, .bool])
     private static let stackType = CompiledValueType.array(frameType)
 
-    package static func authoredExpansion(_ closure: ClosureExprSyntax) -> Expansion? {
-        let items = Array(closure.statements)
-        guard items.count == 4, let scope = ModelSpecificationSyntax.parameterNames(in: closure).first,
-              ModelSpecificationSyntax.parameterNames(in: closure).count == 1 else { return nil }
-        let declarations = items.prefix(3).compactMap { item -> (name: String, initial: ExprSyntax)? in
-            guard let declaration = item.item.as(VariableDeclSyntax.self), declaration.bindingSpecifier.text == "let",
-                  declaration.bindings.count == 1, let binding = declaration.bindings.first,
-                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-                  let call = binding.initializer?.value.as(FunctionCallExprSyntax.self),
-                  spelling(call.calledExpression) == [scope, ".", "sharedVar"],
-                  call.arguments.count == 1, let argument = call.arguments.first, argument.label?.text == "initial",
-                  call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
-            return (name, argument.expression)
-        }
-        let roots = declarations.map { $0.name }
-        guard roots.count == 3, Set(roots).count == 3, !roots.contains("local"),
-              let initializer = declarations[0].initial.as(FunctionCallExprSyntax.self),
-              initializer.arguments.isEmpty, initializer.trailingClosure == nil, initializer.additionalTrailingClosures.isEmpty,
-              spelling(initializer.calledExpression) == ["TupleExpr", "<", "Pair", "<", "Int", ",", "Bool", ">", ">"],
-              let initialLeft = integerInitializer(declarations[1].initial),
-              let initialRight = integerInitializer(declarations[2].initial),
-              let step = items[3].item.as(FunctionCallExprSyntax.self), spelling(step.calledExpression) == ["Do"],
+    package static func authoredExpansion(_ model: ModelSpecificationSyntax.Specification,
+                                          state: StructDeclSyntax?) -> Expansion? {
+        let closure = model.closure
+        let parameters = ModelSpecificationSyntax.parameterNames(in: closure)
+        guard let state, let header = model.header, header.state == state.name.text,
+              let action = header.actions, parameters.count == 1, let receiver = parameters.first,
+              closure.statements.count == 1, let item = closure.statements.first,
+              let fields = try? AuthoredStateField.read(state), fields.count == 3,
+              fields[0].type.filter({ !$0.isWhitespace }) == "[Pair<Int,Bool>]",
+              let empty = fields[0].fixedInitial?.as(ArrayExprSyntax.self), empty.elements.isEmpty,
+              fields.dropFirst().allSatisfy({ $0.type == "Int" }),
+              let left = fields[1].fixedInitial, let initialLeft = integerInitializer(left),
+              let right = fields[2].fixedInitial, let initialRight = integerInitializer(right),
+              let step = item.item.as(FunctionCallExprSyntax.self), spelling(step.calledExpression) == ["Do"],
               step.arguments.count == 1, let stepArgument = step.arguments.first, stepArgument.label == nil,
               let label = stepArgument.expression.as(MemberAccessExprSyntax.self),
-              spelling(label.base) == ["Step"], let body = step.trailingClosure,
+              spelling(label.base) == [action], let body = step.trailingClosure,
               body.signature == nil, step.additionalTrailingClosures.isEmpty
         else { return nil }
 
+        let roots = fields.map(\.name)
+        guard Set(roots).count == 3, !roots.contains("local") else { return nil }
         let stack = roots[0]
+        let stackPath = [receiver, ".", stack]
         let steps = Array(body.statements)
         guard steps.count == 2,
               let positive = call(steps[0], named: "Guard", arguments: 1, closure: false),
               let gateExpression = positive.arguments.first?.expression,
-              spelling(gateExpression).dropLast().elementsEqual([stack, ".", "count", ">"]),
+              spelling(gateExpression).dropLast().elementsEqual(stackPath + [".", "count", ">"]),
               let countFloor = spelling(gateExpression).last.flatMap(Int.init), countFloor == 0,
               let capture = call(steps[1], named: "Let", arguments: 1, closure: true),
               let lastExpression = capture.arguments.first?.expression,
-              spelling(lastExpression) == [stack, "[", stack, ".", "count", "]"],
+              spelling(lastExpression) == stackPath + ["["] + stackPath + [".", "count", "]"],
               let index = spelling(lastExpression).dropLast().last,
               let scoped = capture.trailingClosure, scoped.signature?.capture == nil,
               ModelSpecificationSyntax.parameterNames(in: scoped).count == 1,
               let local = ModelSpecificationSyntax.parameterNames(in: scoped).first,
-              !roots.contains(local), local != "local"
+              !roots.contains(local), local != receiver, local != "local"
         else { return nil }
 
         let nested = Array(scoped.statements)
@@ -111,19 +106,19 @@ package struct OrderedIntStackSeedSource: Codable, Equatable, Sendable {
               disabledProjection.operator.text == "!",
               let expanded = authoredProjection(spelling(disabledProjection.expression), of: local), expanded == 2,
               let assign = call(nested[1], named: "Assign", arguments: 2, closure: false),
-              let target = assign.arguments.first?.expression.as(DeclReferenceExprSyntax.self)?.baseName.text,
-              let rhs = assign.arguments.last, rhs.label?.text == "to", target == stack,
-              let replacement = authoredPushes(rhs.expression, stack: stack, local: local, roots: roots)
+              spelling(assign.arguments.first?.expression) == stackPath,
+              let rhs = assign.arguments.last, rhs.label?.text == "to",
+              let replacement = authoredPushes(rhs.expression, receiver: receiver, stack: stackPath, local: local, roots: roots)
         else { return nil }
-        return Expansion(label: label.declName.baseName.text, roots: roots, local: local, write: target,
-                         frame: roots.filter { $0 != target }, pushes: replacement.pushes,
+        return Expansion(label: label.declName.baseName.text, roots: roots, local: local, write: stack,
+                         frame: Array(roots.dropFirst()), pushes: replacement.pushes,
                          initializers: .init(elementTypes: ["Int", "Bool"], leftChild: initialLeft, rightChild: initialRight),
                          countFloor: countFloor, lastIndex: index, prefixDrop: replacement.drop,
                          localExpandedPosition: expanded)
     }
 
-    package static func check(_ closure: ClosureExprSyntax, program: CompiledProgram) -> Self? {
-        guard let authored = authoredExpansion(closure),
+    package static func check(_ model: ModelSpecificationSyntax.Specification, state: StructDeclSyntax?, program: CompiledProgram) -> Self? {
+        guard let authored = authoredExpansion(model, state: state),
               program.layout.actions.count == 1, let declaration = program.layout.actions.first,
               program.behavior.enabledActionIndices == [declaration.id.ordinal],
               program[declaration.id].bindings.isEmpty,
@@ -200,7 +195,7 @@ package struct OrderedIntStackSeedSource: Codable, Equatable, Sendable {
         return nil
     }
 
-    private static func authoredPushes(_ rhs: ExprSyntax, stack: String, local: String,
+    private static func authoredPushes(_ rhs: ExprSyntax, receiver: String, stack: [String], local: String,
                                        roots: [String]) -> Replacement? {
         var remaining = rhs
         var reversed: [Push] = []
@@ -220,14 +215,14 @@ package struct OrderedIntStackSeedSource: Codable, Equatable, Sendable {
             guard flag == ["true", ".", "expr"] || flag == ["false", ".", "expr"] else { return nil }
             if let position = authoredProjection(value, of: local), position == 1 {
                 reversed.append(.init(source: "local", position: position, expanded: flag[0] == "true"))
-            } else if value.count == 1, roots.dropFirst().contains(value[0]) {
-                reversed.append(.init(source: value[0], position: 0, expanded: flag[0] == "true"))
+            } else if let field = roots.dropFirst().first(where: { value == [receiver, ".", $0] }) {
+                reversed.append(.init(source: field, position: 0, expanded: flag[0] == "true"))
             } else { return nil }
             remaining = base
         }
         let prefix = spelling(remaining)
         guard reversed.count == 3, prefix.last == ")",
-              prefix.dropLast(2).elementsEqual([stack, ".", "prefix", "(", "length", ":", stack, ".", "count", "-"]),
+              prefix.dropLast(2).elementsEqual(stack + [".", "prefix", "(", "length", ":"] + stack + [".", "count", "-"]),
               let drop = prefix.dropLast().last.flatMap(Int.init), drop == 1
         else { return nil }
         return (drop, Array(reversed.reversed()))

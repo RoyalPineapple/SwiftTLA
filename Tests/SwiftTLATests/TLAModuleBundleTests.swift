@@ -17,35 +17,47 @@ private func parseExpression(_ source: String) throws -> ExprSyntax {
 }
 
 @TLAModel
-private struct ImportedFormalModuleGeneratedModel {
-  enum Step: String, CaseIterable { case keep }
-
-  static var spec: TLASpec {
-    #spec("WF_ImportedFormalModuleGeneratedModel") {
-      Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))
-      let importedFormalModuleGeneratedModel = Algorithm(label: "ImportedFormalModuleGeneratedModel", scoped: { scope in
-        let value = scope.sharedVar(_name: "value", initial: 0)
-        Do(Step.keep) { Assign(value, to: value.expr) }
-      })
-      importedFormalModuleGeneratedModel
+private enum ImportedFormalModuleGeneratedModel {
+    struct State {
+        var value: Int = 0
     }
-  }
+
+    enum Action: String, CaseIterable, Sendable {
+        case keep
+        case Terminating
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "WF_ImportedFormalModuleGeneratedModel") { state in
+            Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))
+            let importedFormalModuleGeneratedModel = Algorithm(label: "ImportedFormalModuleGeneratedModel") {
+                Do(Action.keep) { Assign(state.value, to: state.value.expr) }
+            }
+            importedFormalModuleGeneratedModel
+        }
+    }
 }
 
 @TLAModel
-private struct InstancedFormalModuleGeneratedModel {
-  enum Step: String, CaseIterable { case keep }
-
-  static var spec: TLASpec {
-    #spec("InstancedFormalModuleGeneratedModel") {
-      Instance("Folding", of: Folds.module)
-      let instancedFormalModuleGeneratedModel = Algorithm(label: "InstancedFormalModuleGeneratedModel", scoped: { scope in
-        let value = scope.sharedVar(_name: "value", initial: 0)
-        Do(Step.keep) { Assign(value, to: value.expr) }
-      })
-      instancedFormalModuleGeneratedModel
+private enum InstancedFormalModuleGeneratedModel {
+    struct State {
+        var value: Int = 0
     }
-  }
+
+    enum Action: String, CaseIterable, Sendable {
+        case keep
+        case Terminating
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "InstancedFormalModuleGeneratedModel") { state in
+            Instance("Folding", of: Folds.module)
+            let instancedFormalModuleGeneratedModel = Algorithm(label: "InstancedFormalModuleGeneratedModel") {
+                Do(Action.keep) { Assign(state.value, to: state.value.expr) }
+            }
+            instancedFormalModuleGeneratedModel
+        }
+    }
 }
 
 @Suite("TLA+ module bundles")
@@ -231,12 +243,11 @@ struct TLAModuleBundleTests {
     let rotated = ZSequences.rotation(of: sequence, leftBy: Expr(.int(1)))
     let configured = TLASpec("ConfiguredZSequences") {
       Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))
-      Algorithm("ConfiguredZSequences", scoped: { scope in
-        let rotatedState: SharedVariable<ZeroBasedSequence<Int>> = scope.sharedVar(_name: "rotated",
-          initial: rotated
-        )
+      let rotatedState = Var<ZeroBasedSequence<Int>>("rotated")
+      Variable(rotatedState, rotated)
+      Algorithm("ConfiguredZSequences") {
         Do(TestControlLabel.keep) { Assign(rotatedState, to: rotatedState.expr) }
-      })
+      }
     }
     let compilation = try configured.compile()
     let initial = try firstCompiledState(in: compilation)

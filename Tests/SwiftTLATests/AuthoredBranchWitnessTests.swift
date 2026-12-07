@@ -11,19 +11,19 @@ struct AuthoredBranchWitnessTests {
         // 🕰 — addresses below must index the original UTF-8 source.
         @TLAModel
         struct Duplicate {
-            enum Step: String, CaseIterable { case advance }
+            struct State { var value: Int }
+            enum Step: String, CaseIterable, Sendable { case advance, Terminating }
             static var spec: TLASpec {
-                #spec { scope in
-                    let value = scope.sharedVar(initiallyIn: 0...2)
+                #spec(State.self, actions: Step.self, initially: .init(value: 0...2)) { state in
                     Algorithm("advanceValue") {
                         Loop(Step.advance) {
                             Either {
-                                When(value < 2) { value += 1 } // first
-                                When(value < 2) { value += 1 } // second
+                                When(state.value < 2) { state.value += 1 } // first
+                                When(state.value < 2) { state.value += 1 } // second
                             }
                         }
                     }
-                    Invariant("Safe") { value < 2 }
+                    Invariant("Safe") { state.value < 2 }
                 }
             }
         }
@@ -46,7 +46,7 @@ struct AuthoredBranchWitnessTests {
                     precondition(source.file == #filePath && source.line == source.endLine)
                     let line = lines[source.line - 1]
                     let bytes = Array(line.utf8)
-                    precondition(String(decoding: bytes[(source.column - 1)..<(source.endColumn - 1)], as: UTF8.self) == "When(value < 2)")
+                    precondition(String(decoding: bytes[(source.column - 1)..<(source.endColumn - 1)], as: UTF8.self) == "When(state.value < 2)")
                     precondition(line.hasSuffix(index == 0 ? "// first" : "// second"))
                 }
                 for initial in 0...2 {

@@ -4,28 +4,44 @@ import SwiftTLAMacros
 
 // Public, non-frozen structs do not gain implicit Sendable conformance.
 @TLAModel
-public struct TransferableCounter {
-    enum Step: String, CaseIterable { case advance }
+public enum TransferableCounter {
+
+    public struct State {
+        public var count: Int = 0
+    }
+
+    public enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("TransferableCounter") {
-            let transferableCounter = Algorithm(label: "TransferableCounter", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
-                Do(Step.advance) { Assign(count, to: count + 1) }
-            })
+        #spec(State.self, actions: Action.self, named: "TransferableCounter") { state in
+            let transferableCounter = Algorithm(label: "TransferableCounter") {
+                Do(Action.advance) { Assign(state.count, to: state.count + 1) }
+            }
             transferableCounter
         }
     }
 }
 
 @TLAModel
-public struct ExplicitlyTransferableCounter: Sendable {
-    enum Step: String, CaseIterable { case advance }
+public enum ExplicitlyTransferableCounter: Sendable {
+
+    public struct State {
+        public var count: Int = 0
+    }
+
+    public enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("ExplicitlyTransferableCounter") {
-            let explicitlyTransferableCounter = Algorithm(label: "ExplicitlyTransferableCounter", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
-                Do(Step.advance) { Assign(count, to: count + 1) }
-            })
+        #spec(State.self, actions: Action.self, named: "ExplicitlyTransferableCounter") { state in
+            let explicitlyTransferableCounter = Algorithm(label: "ExplicitlyTransferableCounter") {
+                Do(Action.advance) { Assign(state.count, to: state.count + 1) }
+            }
             explicitlyTransferableCounter
         }
     }
@@ -35,17 +51,17 @@ public struct ExplicitlyTransferableCounter: Sendable {
     @Test("generated machine and scenario values have compiler-checked Sendable conformance")
     func generatedValueConformance() throws {
         func requireSendable<Value: Sendable>(_: Value.Type) {}
-        requireSendable(TransferableCounter.self)
+        requireSendable(TransferableCounter.Machine.self)
         requireSendable(TransferableCounter.State.self)
         requireSendable(TransferableCounter.Action.self)
-        requireSendable(TransferableCounter.Snapshot.self)
-        requireSendable(TransferableCounter.CheckingRegisters.self)
-        requireSendable(TransferableCounter.Property.self)
-        requireSendable(TransferableCounter.Actor.self)
-        requireSendable(ExplicitlyTransferableCounter.self)
+        requireSendable(TransferableCounter.Machine.Snapshot.self)
+        requireSendable(TransferableCounter.Machine.CheckingRegisters.self)
+        requireSendable(TransferableCounter.Machine.Property.self)
+        requireSendable(TransferableCounter.Machine.Actor.self)
+        requireSendable(ExplicitlyTransferableCounter.Machine.self)
         requireSendable(ScenarioExpectations.Configuration.self)
-        requireSendable(ScenarioExpectations.ValidationScenario.self)
-        var machine = try TransferableCounter.makeMachine()
+        requireSendable(ScenarioExpectations.Machine.ValidationScenario.self)
+        var machine = try TransferableCounter.Machine.makeMachine()
         try machine.send(.advance)
         #expect(machine.state.count == 1)
     }

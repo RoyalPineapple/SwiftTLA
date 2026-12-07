@@ -6,7 +6,7 @@ import UpstreamParity
 
 struct NativeFailureProfileTests {
     @Test func profilePreservesBooleanAndIntegerPrefixTypes() throws {
-        let mixed = try #require(GeneratedMixedPrefixOverflowModel.validationScenarios().first)
+        let mixed = try #require(GeneratedMixedPrefixOverflowModel.Machine.validationScenarios().first)
         let mixedProfile = try profile(mixed, initialMachines: mixed.initialMachines())
         #expect(mixedProfile.schema == "swifttla.native-validation-profile.v4")
         #expect(mixedProfile.before.count == 2)
@@ -17,7 +17,7 @@ struct NativeFailureProfileTests {
         #expect(CFGetTypeID(flag) == CFBooleanGetTypeID())
         #expect(flag.boolValue)
 
-        let integer = try #require(BranchwiseConjunctionFailureOrderModel.validationScenarios().first)
+        let integer = try #require(BranchwiseConjunctionFailureOrderModel.Machine.validationScenarios().first)
         let initial = try #require(try integer.initialMachines().first { $0.state.divisor == 0 && $0.state.modulus == 0 })
         let integerProfile = try profile(integer, initialMachines: [initial])
         #expect(integerProfile.schema == "swifttla.native-validation-profile.v3")

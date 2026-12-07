@@ -37,7 +37,7 @@ extension ParserSession {
         }
         var ranges: [String: ExprSyntax] = [:]
         for arg in arguments {
-                guard let name = arg.label?.text, ranges.updateValue(arg.expression, forKey: name) == nil else {
+                guard let name = arg.label?.sourceIdentifierName, ranges.updateValue(arg.expression, forKey: name) == nil else {
                     throw SourceParseDiagnostic(message: "Supply each initial domain once.", source: arg)
                 }
         }
@@ -63,11 +63,12 @@ extension ParserSession {
             }
         }
         authoredStateFields = try fields.map { field in
+            let type = try field.resolvedType(using: sourceTypeResolver)
             let input: ExprSyntax
             let isDomain: Bool
             if ranges[field.name] == nil, let value = field.fixedInitial {
                 (input, isDomain) = (value, false)
-            } else if let range = ranges[field.name], scoped == nil && field.type == "Int" {
+            } else if let range = ranges[field.name], scoped == nil && field.type == "Int" && type == .int {
                 (input, isDomain) = (range, true)
             } else if let call = ranges[field.name]?.as(FunctionCallExprSyntax.self),
                       let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.base == nil,
@@ -78,7 +79,7 @@ extension ParserSession {
             } else {
                 throw SourceParseDiagnostic(message: "Initialize this field with .value(expression) or .oneOf(domain).", source: field.identifier)
             }
-            return (field, try field.resolvedType(using: sourceTypeResolver),
+            return (field, type,
                 try field.authoredCollectionStorage(using: sourceTypeResolver), input, isDomain)
         }
     }
@@ -110,11 +111,19 @@ extension ParserSession {
         }
         if let declarationScope { sourceScope = sourceScope.extendingCheckingScope(declarationScope) }
         for field in configurationFields {
-            let reference = ParameterReference(name: field.name, tlaName: field.tlaName,
+            let reference = ParameterReference(name: field.name, tlaName: field.tlaName, displayLabel: field.displayLabel,
                 sourceOffset: field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset, sourceLength: field.identifier.trimmedLength.utf8Length)
+            var domainScope = sourceScope
+            if case .expression(let index, let binder) = field.domainDependency {
+                guard let earlier = configurationParameters[configurationFields[index].name] else {
+                    components.diagnostics.append(.init(message: "The domain input must be an earlier Configuration field.", source: field.identifier))
+                    continue
+                }
+                domainScope = domainScope.extending(binding: binder, to: .parameter(earlier.reference), shape: earlier.type)
+            }
             let domainExpression: StateExpr?
             if let syntax = field.configurationDomain {
-                domainExpression = decodeTypedFacadeValue(syntax, scope: sourceScope)
+                domainExpression = decodeTypedFacadeValue(syntax, scope: domainScope)
             } else {
                 domainExpression = field.implicitDomain?.expression(using: sourceTypeResolver) { name in
                     guard let info = enumDefinition(named: name), info.isFiniteDomain else { return nil }
@@ -130,7 +139,7 @@ extension ParserSession {
                 components.diagnostics.append(.init(message: "A named Configuration input requires a finite enum domain.", source: field.identifier))
                 continue
             }
-            if let index = field.domainKeysIndex {
+            if case .keys(let index) = field.domainDependency {
                 guard let (input, _) = configurationParameters[configurationFields[index].name] else {
                     components.diagnostics.append(.init(message: "The dictionary keys must be an earlier Configuration input.", source: field.identifier))
                     continue
@@ -155,7 +164,7 @@ extension ParserSession {
                     continue
                 }
                 let storage = sourceTypeResolver.normalizedStateType(field.type, resolved: entry.type)
-                components.variables.append(.init(name: field.name, initialization: initialization, tlaName: field.tlaName,
+                components.variables.append(.init(name: field.name, initialization: initialization, tlaName: field.tlaName, displayLabel: field.displayLabel,
                     generatedSwiftType: entry.collection == nil ? storage.spelling : field.type,
                     resolvedValueType: storage.resolved, authoredCollectionStorage: entry.collection, origin: .source))
                 stateDeclarationOffsets[field.name, default: []].append(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset)
@@ -520,11 +529,7 @@ extension ParserSession {
                     let copySyntax = parsed.copyEvents.map { DirectCopyParserSyntax(binding: bindingToken, events: $0) }
                     specBindings.algorithms[sourceName] = (parsed.algorithm, copySyntax)
                 }
-            } else if let constructor = resolveVarCall(call, in: declarationScope) {
-                if constructor.name == "SharedVar", declaration.bindingSpecifier.text != "let" {
-                    components.diagnostics.append(.init(message: "A state handle must be an immutable named let binding. Use Assign to update its value.", source: binding))
-                    continue
-                }
+            } else if let constructor = resolveVarCall(call) {
                 parseVariableBinding(binding, call: call, constructor: constructor, into: &components)
             } else if let value = decodeTypedFacadeValue(
                 ExprSyntax(call),
@@ -647,7 +652,7 @@ extension ParserSession {
         into components: inout TLASpec
     ) {
         guard let patternName = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName else { return }
-        let domain = fc.arguments.first { $0.label?.text == (constructor.name == "SharedVar" ? "initiallyIn" : "in") }
+        let domain = fc.arguments.first { $0.label?.text == "in" }
         let existingVariableCount = components.variables.count
         defer {
             if components.variables.count > existingVariableCount,
@@ -690,68 +695,7 @@ extension ParserSession {
         let varTypeName = annotatedValueType.flatMap(Self.sourceTypeSpelling) ?? constructor.valueType
         let callName = constructor.name
 
-        if callName == "SharedVar", let annotatedValueType {
-            do {
-                _ = try sourceTypeResolver.resolve(annotatedValueType)
-            } catch {
-                components.diagnostics.append(.init(
-                    message: "State '\(patternName)' has an invalid value type: \(error)",
-                    source: annotatedValueType))
-                return
-            }
-        }
-
         let args = Array(fc.arguments)
-
-        if callName == "SharedVar" {
-            let displayLabel: String?
-            let tlaName: String?
-            do {
-                tlaName = try requestedTLAName(fc, declaration: patternName)
-                displayLabel = try declarationDisplayLabel(fc, kind: "state")
-            } catch {
-                components.diagnostics.append(error)
-                return
-            }
-            let name = args.first(where: { $0.label?.text == "_name" })?
-                .expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue ?? patternName
-            if varTypeName == nil,
-               let initial = args.first(where: { $0.label?.text == "initial" })?.expression,
-               let array = initial.as(ArrayExprSyntax.self), array.elements.isEmpty {
-                components.diagnostics.append(.init(
-                    message: "State '\(patternName)' has an empty collection with no element type.",
-                    source: initial,
-                    expected: "an explicit element type for the empty collection",
-                    nextSafeAction: "Add a concrete type to this state declaration; later assignments cannot infer the initial collection's element type."
-                ))
-                return
-            }
-            if let range = domain?.expression,
-               let domain = finiteStateVariableDomain(range, declaredElementType: varTypeName, scope: sourceScope) {
-                components.variables.append(.init(name: name, initialization: .memberOf(domain.expression),
-                    tlaName: tlaName, displayLabel: displayLabel, generatedSwiftType: varTypeName ?? domain.elementType, origin: .source))
-            } else if let value = args.first(where: { $0.label?.text == "initial" })?.expression,
-                      let initial = decodeTypedFacadeValue(value, scope: sourceScope, expectedEnumType: varTypeName) {
-                components.variables.append(.init(name: name, initialization: .expression(initial),
-                    tlaName: tlaName, displayLabel: displayLabel, generatedSwiftType: varTypeName ?? initialValueTypeName(from: value), origin: .source))
-            } else {
-                if let input = domain ?? args.first(where: { $0.label?.text == "initial" }) {
-                    let kind = domain == nil ? "initializer" : "domain"
-                    components.diagnostics.append(.init(
-                        message: "State '\(patternName)' has an unsupported \(kind) expression.",
-                        source: input.expression,
-                        expected: "a supported typed model expression",
-                        nextSafeAction: "Use a supported typed model value or domain; arbitrary Swift expressions are not translated into generated state or TLA+."
-                    ))
-                } else {
-                    components.diagnostics.append(.init(
-                        message: "A shared variable requires a supported initial expression or finite domain.",
-                        source: fc))
-                }
-            }
-            return
-        }
-
         if callName == "Var", args.count == 1,
            let name = args.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue {
             if components.formalParameters.contains(where: { $0.name == name }) {
@@ -780,7 +724,7 @@ extension ParserSession {
 
         if let rangeExpr = args.first(where: { $0.label?.text == "in" })?.expression {
             components.diagnostics.append(.init(
-                message: "SharedVar '\(patternName)' requires a supported finite set expression.",
+                message: "Declare a finite initial domain in the authored State.",
                 source: rangeExpr
             ))
             return
@@ -842,21 +786,13 @@ extension ParserSession {
     }
 
     /// Resolves a supported low-level variable constructor.
-    func resolveVarCall(
-        _ fc: FunctionCallExprSyntax,
-        in declarationScope: String? = nil
-    ) -> (name: String, valueType: String?)? {
+    func resolveVarCall(_ fc: FunctionCallExprSyntax) -> (name: String, valueType: String?)? {
         if let type = typedFacadeType(fc.calledExpression) {
             guard type.name == "Var" else { return nil }
             return (type.name, type.argument(at: 0).flatMap(Self.sourceTypeSpelling))
         }
         if compilerGrammarName(in: fc.calledExpression) == "Var" {
             return ("Var", nil)
-        }
-        if let member = fc.calledExpression.as(MemberAccessExprSyntax.self),
-           member.declName.baseName.sourceIdentifierName == "sharedVar",
-           member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == declarationScope {
-            return ("SharedVar", nil)
         }
         return nil
     }
@@ -1146,7 +1082,7 @@ extension ParserSession {
             return
         }
         if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-           ["sharedVar", "localVar"].contains(member.declName.baseName.sourceIdentifierName) {
+           member.declName.baseName.sourceIdentifierName == "localVar" {
             components.diagnostics.append(.init(
                 message: "A state handle must be an immutable named let binding. Use Assign to update its value.",
                 source: call
@@ -1420,6 +1356,10 @@ extension ParserSession {
         into components: inout TLASpec
     ) -> SymmetrySetDecl? {
         func setParameter(_ expression: ExprSyntax) -> ParameterReference? {
+            if let field = configurationParameter(expression, in: sourceScope),
+               case .set(let element) = field.type, element.resolved {
+                return field.reference
+            }
             guard let name = expression.as(DeclReferenceExprSyntax.self),
                   case .parameter(let reference)? = sourceScope.value(for: name),
                   case .set(let member)? = sourceScope.shape(for: name), member.resolved else { return nil }

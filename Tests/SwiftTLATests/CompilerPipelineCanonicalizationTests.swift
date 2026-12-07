@@ -35,71 +35,98 @@ private enum SecondGeneratedSurfaceValue: String, FiniteTLAValueDomain {
 }
 
 @TLAModel
-private struct CompilerPipelineGeneratedModel {
-    enum Step: String, CaseIterable { case increment }
+private enum CompilerPipelineGeneratedModel {
+    struct State {
+        var counter: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case increment
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("CompilerPipelineGeneratedModel") {
-            let compilerPipelineGeneratedModel = Algorithm(label: "CompilerPipelineGeneratedModel", scoped: { scope in
-                let counter = scope.sharedVar(_name: "counter", initial: 0)
-                Do(Step.increment) {
-                    Assign(counter, to: counter + 1)
+        #spec(State.self, actions: Action.self, named: "CompilerPipelineGeneratedModel") { state in
+            let compilerPipelineGeneratedModel = Algorithm(label: "CompilerPipelineGeneratedModel") {
+                Do(Action.increment) {
+                    Assign(state.counter, to: state.counter + 1)
                 }
-            })
+            }
             compilerPipelineGeneratedModel
         }
     }
 }
 
 @TLAModel
-private struct CompilerPipelineExplicitFormalNameModel {
-    enum Step: String, CaseIterable { case increment }
+private enum CompilerPipelineExplicitFormalNameModel {
+    struct State {
+        var counter: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case increment
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("CompilerPipelineExplicitFormalName") {
-            let compilerPipelineExplicitFormalName = Algorithm(label: "CompilerPipelineExplicitFormalName", scoped: { scope in
-                let counter = scope.sharedVar(_name: "counter", initial: 0)
-                Do(Step.increment) {
-                    Assign(counter, to: counter + 1)
+        #spec(State.self, actions: Action.self, named: "CompilerPipelineExplicitFormalName") { state in
+            let compilerPipelineExplicitFormalName = Algorithm(label: "CompilerPipelineExplicitFormalName") {
+                Do(Action.increment) {
+                    Assign(state.counter, to: state.counter + 1)
                 }
-            })
+            }
             compilerPipelineExplicitFormalName
         }
     }
 }
 
 @TLAModel
-private struct CompilerPipelineAlgorithmModel {
-    enum Step: String, CaseIterable { case increment }
+private enum CompilerPipelineAlgorithmModel {
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case increment
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("CompilerPipelineAlgorithmModel") {
-            let compilerPipelineAlgorithmModel = Algorithm(label: "CompilerPipelineAlgorithmModel", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
-                Do(Step.increment) {
-                    Assign(count, to: count + 1)
+        #spec(State.self, actions: Action.self, named: "CompilerPipelineAlgorithmModel") { state in
+            let compilerPipelineAlgorithmModel = Algorithm(label: "CompilerPipelineAlgorithmModel") {
+                Do(Action.increment) {
+                    Assign(state.count, to: state.count + 1)
                 }
-            })
+            }
             compilerPipelineAlgorithmModel
         }
     }
 }
 
 @TLAModel
-private struct CompilerPipelineInitializationModel {
-    enum Step: String, CaseIterable { case done }
+private enum CompilerPipelineInitializationModel {
+    struct State {
+        var seed: Int = 0
+        var computed: Int
+        var choice: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case done
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("CompilerPipelineInitializationModel") {
-            let compilerPipelineInitializationModel = Algorithm(label: "CompilerPipelineInitializationModel", scoped: { scope in
-                let seed = scope.sharedVar(_name: "seed", initial: 0)
-                let computed: SharedVariable<Int> = scope.sharedVar(_name: "computed", initial: seed + 1)
-                let choice = scope.sharedVar(_name: "choice", initiallyIn: SetExpr<Int>.literal(1, 2))
-                Do(Step.done) {
-                    Assign(computed, to: computed)
-                    Assign(choice, to: choice)
+        #spec(State.self, actions: Action.self, named: "CompilerPipelineInitializationModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                computed: .value(State.initial(\.seed) + 1),
+                choice: .oneOf(SetExpr<Int>.literal(1, 2)))
+            let compilerPipelineInitializationModel = Algorithm(label: "CompilerPipelineInitializationModel") {
+                Do(Action.done) {
+                    Assign(state.computed, to: state.computed)
+                    Assign(state.choice, to: state.choice)
                 }
-            })
+            }
             compilerPipelineInitializationModel
         }
     }
@@ -399,8 +426,8 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("compiled layout assigns scoped control-location identities")
     func compiledLayoutAssignsScopedControlLocationIDs() throws {
-        let algorithm = Algorithm("ControlLayout", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let value = Var<Int>("value")
+        let algorithm = Algorithm("ControlLayout") {
             Each(CompilerPipelineNode.all) { _ in
                 Do(TestControlLabel.start) {
                     Assign(value, to: value + 1)
@@ -416,7 +443,7 @@ struct CompilerPipelineCanonicalizationTests {
                     Return()
                 }
             }
-        })
+        }.withFormalDeclarations([Variable(value, 0)])
 
         let source = try loweredSourceSpecification(algorithm)
         #expect(source.actions.map(\.isTermination) == [false, false, false, true])
@@ -455,8 +482,7 @@ struct CompilerPipelineCanonicalizationTests {
             $0.owner == .procedure(algorithm: "ControlLayout", name: "second") && $0.sourceName == "start"
         }?.id)
         #expect(Set([processStart, firstProcedureStart, secondProcedureStart]).count == 3)
-        let changed = Algorithm("ControlLayout", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let changed = Algorithm("ControlLayout") {
             Each(CompilerPipelineNode.all) { _ in
                 Do(TestControlLabel.changed) {
                     Assign(value, to: value + 1)
@@ -472,7 +498,7 @@ struct CompilerPipelineCanonicalizationTests {
                     Return()
                 }
             }
-        })
+        }.withFormalDeclarations([Variable(value, 0)])
         let changedCompilation = try loweredSourceSpecification(changed).compile()
         #expect(compilation.identity != changedCompilation.identity)
     }
@@ -498,8 +524,8 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("compiled algorithm control state uses control-location identities")
     func compiledAlgorithmUsesControlLocationIdentities() throws {
-        let algorithm = Algorithm("ControlRuntime", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let value = Var<Int>("value")
+        let algorithm = Algorithm("ControlRuntime") {
             Each(CompilerPipelineNode.all) { _ in
                 Do(TestControlLabel.start) {
                     Assign(value, to: value + 1)
@@ -509,7 +535,7 @@ struct CompilerPipelineCanonicalizationTests {
                     Stop()
                 }
             }
-        })
+        }.withFormalDeclarations([Variable(value, 0)])
         let compilation = try loweredSourceSpecification(algorithm).compile()
         let runtime = CompiledRuntime(compilation: compilation)
         let pc = try #require(compilation.layout.testVariableID(named: "pc"))
@@ -1171,7 +1197,7 @@ struct CompilerPipelineCanonicalizationTests {
         let repeated = try CompilerPipelineAlgorithmModel.spec.compile()
         let rendered = try compilation.render().tlaBundle.tla
         let repeatedRendered = try repeated.render().tlaBundle.tla
-        var machine = try CompilerPipelineAlgorithmModel.makeMachine()
+        var machine = try CompilerPipelineAlgorithmModel.Machine.makeMachine()
         let transitionBefore = machine.state
         try machine.send(.increment)
 

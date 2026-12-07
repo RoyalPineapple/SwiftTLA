@@ -18,26 +18,30 @@ Transition and property meaning comes from compiled declarations.
 
 ## Supported authoring form
 
-New application models use `#spec` and `Algorithm`. Declare shared state with
-`scope.sharedVar` and process-local state with the scope supplied by `Each`.
+New application models use `#spec` and `Algorithm`. Declare persistent fields
+in `State` and process-local state with the scope supplied by `Each`.
 Use `Do` for each labeled atomic step.
 
 ```swift
 @TLAModel
-struct Counter {
-    enum Step: String, CaseIterable {
+enum Counter {
+    struct State {
+        var count = 0
+    }
+
+    enum Action: String, CaseIterable {
         case advance
+        case Terminating
     }
 
     static var spec: TLASpec {
-        #spec("Counter") {
-            let counter = Algorithm { scope in
-                let count = scope.sharedVar(initial: 0)
-
-                Do(Step.advance, when: count < 1) {
-                    count += 1
+        #spec(State.self, actions: Action.self) { state in
+            let counter = Algorithm {
+                Do(Action.advance, when: state.count < 1) {
+                    state.count += 1
                 }
             }
+            counter
         }
     }
 }

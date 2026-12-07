@@ -20,7 +20,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("Send drains later failures and counts distinct snapshots")
     func sendCandidateOrder() throws {
-        var machine = try SendCandidateOrderModel.makeMachine()
+        var machine = try SendCandidateOrderModel.Machine.makeMachine()
         let prior = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.send(.lateFailure)
@@ -34,7 +34,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("The first failing Choose candidate determines the reported failure")
     func orderedCandidateFailures() throws {
-        let machine = try OrderedCandidateFailuresModel.makeMachine()
+        let machine = try OrderedCandidateFailuresModel.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.successors(for: .pick)
         }
@@ -57,7 +57,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("Finite enum Choose candidates use canonical failure order")
     func orderedEnumCandidateFailures() throws {
-        let machine = try OrderedEnumCandidateFailuresModel.makeMachine()
+        let machine = try OrderedEnumCandidateFailuresModel.Machine.makeMachine()
         #expect(machine.state.divisor == 0)
         #expect(machine.state.modulus == -1)
         #expect(machine.state.result == 0)
@@ -102,7 +102,7 @@ struct ChoiceEvaluationFailureTests {
             .appendingPathComponent("ChoiceEvaluationFailureFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "OrderedEnumCandidateFailuresModel" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let update = try #require(try emitter.machineMembers().first {
@@ -117,7 +117,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("Parameterized string candidates retain the first failure on both outputs")
     func parameterizedStringCandidateFailures() throws {
-        let scenarios = try ParameterizedStringCandidateFailuresModel.validationScenarios()
+        let scenarios = try ParameterizedStringCandidateFailuresModel.Machine.validationScenarios()
         #expect(scenarios.count == 2)
         let scenario = try #require(scenarios.first)
         let machine = try #require(scenario.initialMachines().first)
@@ -149,7 +149,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("Finite model-value parameters use one first-failure order in Swift and TLA+")
     func parameterizedModelValueCandidateFailures() throws {
-        let scenarios = try ParameterizedModelValueCandidateFailuresModel.validationScenarios()
+        let scenarios = try ParameterizedModelValueCandidateFailuresModel.Machine.validationScenarios()
         #expect(scenarios.count == 2)
         let both = try #require(scenarios.first)
         let machine = try #require(both.initialMachines().first)
@@ -173,7 +173,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("Finite parameter-derived dictionary keys preserve the first failure across generated outputs")
     func parameterDerivedDictionaryKeyFailureOrder() throws {
-        let scenario = try #require(ParameterDerivedDictionaryKeyFailuresModel.validationScenarios().first)
+        let scenario = try #require(ParameterDerivedDictionaryKeyFailuresModel.Machine.validationScenarios().first)
         let machine = try #require(scenario.initialMachines().first)
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.successors(for: .pick)
@@ -194,7 +194,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("Coordinate candidates report the failure at the lexicographically first coordinate")
     func coordinateFailureOrder() throws {
-        let machine = try CoordinateCandidateFailuresModel.makeMachine()
+        let machine = try CoordinateCandidateFailuresModel.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.successors(for: .pick)
         }
@@ -206,7 +206,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("Record choices report the first failure in field-key and field-value order")
     func recordCandidateFailureOrder() throws {
-        let machine = try RecordCandidateFailuresModel.makeMachine()
+        let machine = try RecordCandidateFailuresModel.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.successors(for: .pick)
         }
@@ -216,7 +216,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("String candidate failure order follows the current state after replacing the candidate set")
     func stateDependentStringCandidateFailureOrder() throws {
-        var machine = try StateDependentStringCandidateFailuresModel.makeMachine()
+        var machine = try StateDependentStringCandidateFailuresModel.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.successors(for: .pick)
         }
@@ -238,12 +238,17 @@ struct ChoiceEvaluationFailureTests {
     @Test("Fallible choice over state-held sequences uses the first lexicographic failure")
     func stateDependentSequenceCandidateOrder() throws {
         enum Step: String, CaseIterable { case pick, replace }
-        let spec = #spec("FallibleSequenceOrder") { scope in
-            let members = scope.sharedVar(initial: Set<[Int]>([[1], [1, 0]]))
-            let replacement = scope.sharedVar(initial: Set<[Int]>([[2], [1, 0]]))
-            let divisor = scope.sharedVar(initial: 0)
-            let modulus = scope.sharedVar(initial: -1)
-            let result = scope.sharedVar(initial: 0)
+        let members = Var<Set<[Int]>>("members")
+        let replacement = Var<Set<[Int]>>("replacement")
+        let divisor = Var<Int>("divisor")
+        let modulus = Var<Int>("modulus")
+        let result = Var<Int>("result")
+        let spec = TLASpec("FallibleSequenceOrder") {
+            Variable(members, Set<[Int]>([[1], [1, 0]]))
+            Variable(replacement, Set<[Int]>([[2], [1, 0]]))
+            Variable(divisor, 0)
+            Variable(modulus, -1)
+            Variable(result, 0)
             Do(Step.replace) { Assign(members, to: replacement) }
             Do(Step.pick) {
                 With(members) { candidate in
@@ -267,7 +272,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("A failing sole candidate is reported by both generated checking paths")
     func soleCandidateFailure() throws {
-        let machine = try SingleCandidateDivisionFailureModel.makeMachine()
+        let machine = try SingleCandidateDivisionFailureModel.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.successors(for: .pick)
         }
@@ -280,7 +285,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("A failing candidate does not hide another candidate's successor")
     func mixedCandidateOutcome() throws {
-        let machine = try MixedCandidateDivisionFailureModel.makeMachine()
+        let machine = try MixedCandidateDivisionFailureModel.Machine.makeMachine()
         var states: [Int: Int] = [:]
         var edges: [(Int, Int)] = []
         var failureSources: [Int] = []
@@ -338,7 +343,7 @@ struct ChoiceEvaluationFailureTests {
             .appendingPathComponent("ChoiceEvaluationFailureFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "MixedCandidateDivisionFailureModel" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
         let action = try #require(compiled.program.behavior.actions.first)
@@ -393,7 +398,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("A failing Either branch does not hide a successful branch")
     func eitherBranchOutcome() throws {
-        let machine = try EitherBranchDivisionFailureModel.makeMachine()
+        let machine = try EitherBranchDivisionFailureModel.Machine.makeMachine()
         var states: [Int: Int] = [:]
         var edges: [(Int, Int)] = []
         var failureSources: [Int] = []
@@ -424,7 +429,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("An earlier Either failure wins when both branches fail differently")
     func eitherFailureOrder() throws {
-        let machine = try EitherDistinctFailuresModel.makeMachine()
+        let machine = try EitherDistinctFailuresModel.Machine.makeMachine()
         #expect(machine.state.divisor == 0 && machine.state.modulus == -1 && machine.state.result == 0)
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.successors(for: .pick)
@@ -472,7 +477,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("An earlier arithmetic failure suppresses a later choice failure")
     func eitherMixedFailureOrder() throws {
-        let machines = try EitherChoiceAfterDivisionFailureModel.initialMachines()
+        let machines = try EitherChoiceAfterDivisionFailureModel.Machine.initialMachines()
         #expect(Set(machines.map(\.state.divisor)) == [0, 1])
         let firstFailure = try #require(machines.first { $0.state.divisor == 0 })
         let laterFailure = try #require(machines.first { $0.state.divisor == 1 })
@@ -507,8 +512,8 @@ struct ChoiceEvaluationFailureTests {
             $0.hasPrefix("__SwiftTLAChoiceFailure0 ==")
         })
         #expect(laterFailurePredicate.contains("divisor # 0"))
-        let proofInput = semanticFixture("EitherChoiceAfterDivisionFailureModel.tla")
-        #expect(rendered.tlaBundle.root.tla == (try String(contentsOf: proofInput, encoding: .utf8)))
+        try expectChoiceModule(rendered.tlaBundle.root.tla, fixture: "EitherChoiceAfterDivisionFailureModel.tla",
+            witnessBinder: "__binder_SpecParser_500_0")
     }
 
     @Test("Emitted Swift preserves ordered alternatives and their continuations")
@@ -528,7 +533,7 @@ struct ChoiceEvaluationFailureTests {
         ] {
             let owner = name == "BranchwiseConjunctionFailureOrderModel" ? branchwiseSource : source
             let declaration = try #require(owner.statements.compactMap {
-                $0.item.as(StructDeclSyntax.self)
+                $0.item.as(EnumDeclSyntax.self)
             }.first { $0.name.text == name })
             let compiled = try TLASpecVerifier.parseAndVerify(declaration)
             var emitter = NativeSwiftEmitter(model: compiled)
@@ -562,14 +567,14 @@ struct ChoiceEvaluationFailureTests {
         }
     }
 
-    private func checkOverwrittenBranchCapture(_ source: StructDeclSyntax) throws {
+    private func checkOverwrittenBranchCapture(_ source: EnumDeclSyntax) throws {
         let authored = source.description
-        let survivingWrite = "Assign(selected, to: 0)"
-        let displacedWrite = "Assign(selected, to: 4)"
+        let survivingWrite = "Assign(state.selected, to: 0)"
+        let displacedWrite = "Assign(state.selected, to: 4)"
         try #require(authored.components(separatedBy: survivingWrite).count == 2)
         let overwritten = authored.replacingOccurrences(of: survivingWrite,
             with: "\(displacedWrite)\n                    \(survivingWrite)")
-        let variant = try #require(Parser.parse(source: overwritten).statements.first?.item.as(StructDeclSyntax.self))
+        let variant = try #require(Parser.parse(source: overwritten).statements.first?.item.as(EnumDeclSyntax.self))
         let compiled = try TLASpecVerifier.parseAndVerify(variant)
         let action = try #require(compiled.program.behavior.actions.first)
         guard case .or(let left, let right) = action.body else {
@@ -596,8 +601,8 @@ struct ChoiceEvaluationFailureTests {
 
         // Both variants publish the same final frame. Only the first capture's target differs.
         try #require(overwritten.components(separatedBy: displacedWrite).count == 2)
-        let otherTarget = overwritten.replacingOccurrences(of: displacedWrite, with: "Assign(result, to: 4)")
-        let otherVariant = try #require(Parser.parse(source: otherTarget).statements.first?.item.as(StructDeclSyntax.self))
+        let otherTarget = overwritten.replacingOccurrences(of: displacedWrite, with: "Assign(state.result, to: 4)")
+        let otherVariant = try #require(Parser.parse(source: otherTarget).statements.first?.item.as(EnumDeclSyntax.self))
         let otherCompiled = try TLASpecVerifier.parseAndVerify(otherVariant)
         #expect(otherCompiled.program.identity != compiled.program.identity)
 
@@ -661,20 +666,14 @@ struct ChoiceEvaluationFailureTests {
     private func checkSharedPrefixBranchCapture(_ authored: String) throws {
         let choice = "                Either {\n"
         try #require(authored.components(separatedBy: choice).count == 2)
-        let prefixed = authored.replacingOccurrences(of: choice, with: "                Assign(selected, to: 4)\n\(choice)")
+        let prefixed = authored.replacingOccurrences(of: choice, with: "                Assign(state.selected, to: 4)\n\(choice)")
         let syntax = Parser.parse(source: prefixed)
         try #require(!syntax.hasError)
-        let variant = try #require(syntax.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        let variant = try #require(syntax.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "BranchwiseConjunctionFailureOrderModel" })
-        let found = try TLASpecVerifier.findSpec(in: variant.memberBlock.members, defaultName: variant.name.text)
-        let literal = try #require(found)
-        let members = variant.memberBlock.members
-        let enums = try SourceDeclarationTypes.collectEnumVariables(from: members)
-        let parser = ParserSession(sourceTypes: try SourceDeclarationTypes.metadata(in: members, enums: enums))
-        parser.sourceModelTypeName = variant.name.text
-        let spec = parser.parseSpecClosure(named: literal.name, literal.closure)
+        let spec = try parsedAuthoredStateSpec(variant)
         let (compilation, receipts) = try spec.compileRetainingAtomicBranchContinuations()
-        let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let rendered = try program.renderModule(retainingCaptureGuards: true)
         let pick = try #require(program.layout.actions.first { $0.declaration.name == "pick" })
         let action = program[pick.id]
@@ -696,9 +695,9 @@ struct ChoiceEvaluationFailureTests {
         #expect(definitions.contains("BranchwiseContinuationPrefix == \(TLAValue.tuple([sourceRow]))"))
         #expect(definitions.contains("BranchwiseScheduledPrefixBindings == <<<<\(prefix.ordinal), \(selected.ordinal)>>>>"))
 
-        let division = "Assign(result, to: 1 / divisor)"
+        let division = "Assign(state.result, to: 1 / state.divisor)"
         try #require(prefixed.components(separatedBy: division).count == 2)
-        let wrongUploadedSource = prefixed.replacingOccurrences(of: division, with: "Assign(result, to: 1 / modulus)")
+        let wrongUploadedSource = prefixed.replacingOccurrences(of: division, with: "Assign(state.result, to: 1 / state.modulus)")
         let mismatch = EvidenceFormatError.invalidField(record: "Branchwise selected checks",
             field: "uploaded continuation assignment")
         #expect(throws: mismatch) {
@@ -770,7 +769,7 @@ struct ChoiceEvaluationFailureTests {
 
         @main struct ObserveBranchwisePrefix {
             static func main() throws {
-                let initial = try BranchwiseConjunctionFailureOrderModel.initialMachines()
+                let initial = try BranchwiseConjunctionFailureOrderModel.Machine.initialMachines()
                 for modulus in [0, 2] {
                     guard let machine = initial.first(where: { $0.state.divisor == 0 && $0.state.modulus == modulus })
                     else { fatalError("Missing authored initial state") }
@@ -802,7 +801,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("A failing candidate retains another candidate's successor in both outputs")
     func candidateChoiceFailure() throws {
-        let machine = try CandidateChoiceFailureModel.makeMachine()
+        let machine = try CandidateChoiceFailureModel.Machine.makeMachine()
         var states: [Int: Int] = [:]
         var edges: [(Int, Int)] = []
         var failures: [(Int, NativeMachineEvaluationError)] = []
@@ -827,15 +826,15 @@ struct ChoiceEvaluationFailureTests {
         #expect(outcome.orderedActionFailureHistory == nil)
 
         let rendered = try compiledFixture(CandidateChoiceFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
-        let proofInput = semanticFixture("CandidateChoiceFailureModel.tla")
-        #expect(rendered.tlaBundle.root.tla == (try String(contentsOf: proofInput, encoding: .utf8)))
+        try expectChoiceModule(rendered.tlaBundle.root.tla, fixture: "CandidateChoiceFailureModel.tla",
+            witnessBinder: "__binder_SpecParser_362_0")
 
         let fixture = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("ChoiceEvaluationFailureFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "CandidateChoiceFailureModel" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
         var emitter = NativeSwiftEmitter(model: compiled)
@@ -843,15 +842,32 @@ struct ChoiceEvaluationFailureTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
         let witness = semanticFixture("CandidateChoiceFailureSwiftWitness.txt")
-        let expected = try #require(Parser.parse(source: nativeWitnessSource(String(contentsOf: witness, encoding: .utf8)))
+        let witnessSource = try nativeWitnessSource(String(contentsOf: witness, encoding: .utf8))
+        let actualTokens = update.tokens(viewMode: .sourceAccurate).map(\.text)
+        let binder = #/^___binder_SpecParser_[0-9]+_0_2$/#
+        let candidates = Set(actualTokens.filter { $0.wholeMatch(of: binder) != nil })
+        try #require(candidates.count == 1)
+        let actualBinder = try #require(candidates.first)
+        let expected = try #require(Parser.parse(source: witnessSource)
             .statements.first?.item.as(FunctionDeclSyntax.self))
-        #expect(update.tokens(viewMode: .sourceAccurate).map(\.text)
-            == expected.tokens(viewMode: .sourceAccurate).map(\.text))
+        let expectedTokens = expected.tokens(viewMode: .sourceAccurate).map(\.text)
+        #expect(actualTokens == expectedTokens.map { $0 == "___binder_SpecParser_3049_0_2" ? actualBinder : $0 })
+    }
+
+    private func expectChoiceModule(_ actual: String, fixture: String, witnessBinder: String) throws {
+        // The parser puts a source offset in the Select binder. Preserve every occurrence and compare the full module.
+        let binder = #/\b__binder_SpecParser_[0-9]+_0\b/#
+        let candidates = Set(actual.matches(of: binder).map { String($0.output) })
+        try #require(candidates.count == 1)
+        let actualBinder = try #require(candidates.first)
+        let witness = try String(contentsOf: semanticFixture(fixture), encoding: .utf8)
+        let expected = witness.replacingOccurrences(of: witnessBinder, with: actualBinder)
+        #expect(actual == expected)
     }
 
     @Test("A Let binding preserves a choice failure in its body")
     func boundBodyChoiceFailure() throws {
-        let machines = try BoundBodyChoiceFailureModel.initialMachines()
+        let machines = try BoundBodyChoiceFailureModel.Machine.initialMachines()
         #expect(Set(machines.map(\.state.source)) == [0, 1])
         let failing = try #require(machines.first { $0.state.source == 0 })
         let succeeding = try #require(machines.first { $0.state.source == 1 })
@@ -869,15 +885,15 @@ struct ChoiceEvaluationFailureTests {
             $0.hasPrefix("__SwiftTLAChoiceFailure0 ==")
         })
         #expect(failure.contains("LET"))
-        let proofInput = semanticFixture("BoundBodyChoiceFailureModel.tla")
-        #expect(rendered.tlaBundle.root.tla == (try String(contentsOf: proofInput, encoding: .utf8)))
+        try expectChoiceModule(rendered.tlaBundle.root.tla, fixture: "BoundBodyChoiceFailureModel.tla",
+            witnessBinder: "__binder_SpecParser_417_0")
 
         let sourceFile = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("ChoiceEvaluationFailureFixtures.swift")
         let syntax = Parser.parse(source: try String(contentsOf: sourceFile, encoding: .utf8))
         let declaration = try #require(syntax.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "BoundBodyChoiceFailureModel" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
         let action = try #require(compiled.program.behavior.actions.first)
@@ -910,7 +926,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("A fallible If condition preserves failures in its selected branch")
     func conditionalChoiceThenModuloFailure() throws {
-        let machines = try ConditionalChoiceThenModuloFailureModel.initialMachines()
+        let machines = try ConditionalChoiceThenModuloFailureModel.Machine.initialMachines()
         #expect(machines.count == 4)
         for machine in machines {
             if machine.state.selector == 0 {
@@ -937,7 +953,7 @@ struct ChoiceEvaluationFailureTests {
             .appendingPathComponent("ChoiceEvaluationFailureFixtures.swift")
         let syntax = Parser.parse(source: try String(contentsOf: sourceFile, encoding: .utf8))
         let declaration = try #require(syntax.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "ConditionalChoiceThenModuloFailureModel" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
         let action = try #require(compiled.program.behavior.actions.first)
@@ -992,7 +1008,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("Expression-level If reports only its selected branch's failure")
     func expressionConditionalFailures() throws {
-        let machines = try ExpressionConditionalFailureModel.initialMachines()
+        let machines = try ExpressionConditionalFailureModel.Machine.initialMachines()
         #expect(machines.count == 4)
         #expect(Set(machines.map { [$0.state.mode, $0.state.divisor] })
             == Set([[0, 0], [0, 1], [1, 0], [1, 1]]))
@@ -1025,7 +1041,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("Boolean expressions report right failures only when the right side is evaluated")
     func shortCircuitFailures() throws {
-        let machines = try ShortCircuitFailureModel.initialMachines()
+        let machines = try ShortCircuitFailureModel.Machine.initialMachines()
         #expect(machines.count == 4)
         #expect(Set(machines.map { [$0.state.enabled ? 1 : 0, $0.state.divisor] })
             == Set([[0, 0], [0, 1], [1, 0], [1, 1]]))
@@ -1064,7 +1080,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("A successful action remains visible when another Boolean action fails")
     func successfulActionAlongsideFailure() throws {
-        let initial = try #require(ShortCircuitFailureModel.initialMachines().first {
+        let initial = try #require(ShortCircuitFailureModel.Machine.initialMachines().first {
             $0.state.enabled && $0.state.divisor == 0
         })
         var results: [Int: Int] = [:]
@@ -1088,7 +1104,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("A failing right conjunct retains successors from every left alternative")
     func conjunctiveAlternativesRetainSuccesses() throws {
-        let machine = try ConjunctiveAlternativeFailureModel.makeMachine()
+        let machine = try ConjunctiveAlternativeFailureModel.Machine.makeMachine()
         var states: [Int: Int] = [:]
         var edges: [(Int, Int)] = []
         var failures: [(Int, NativeMachineEvaluationError)] = []
@@ -1113,7 +1129,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("A successful alternative reaches its failing continuation before a later alternative fails")
     func conjunctiveAlternativesKeepBranchwiseFailureOrder() throws {
-        let machines = try BranchwiseConjunctionFailureOrderModel.initialMachines()
+        let machines = try BranchwiseConjunctionFailureOrderModel.Machine.initialMachines()
         #expect(machines.count == 8)
         for divisor in 0...1 {
             for modulus in [-1, 0, 1, 2] {
@@ -1207,7 +1223,7 @@ struct ChoiceEvaluationFailureTests {
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "actions.pick.branchContinuations")
         }
-        let scenario = try #require(BranchwiseConjunctionFailureOrderModel.validationScenarios().first {
+        let scenario = try #require(BranchwiseConjunctionFailureOrderModel.Machine.validationScenarios().first {
             $0.name == "Selected"
         })
         let configured = try compiledFixture(BranchwiseConjunctionFailureOrderModel.self, in: "../../Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift").render(validation: scenario)
@@ -1221,7 +1237,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("A fallible Let value preserves an arithmetic failure in its body")
     func boundConditionalBodyFailure() throws {
-        let machines = try BoundConditionalBodyFailureModel.initialMachines()
+        let machines = try BoundConditionalBodyFailureModel.Machine.initialMachines()
         #expect(machines.count == 4)
         for machine in machines {
             if machine.state.mode == 1 {
@@ -1249,7 +1265,7 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("A fallible With domain has no successor and retains its evaluation failure")
     func undefinedChoiceDomain() throws {
-        let machines = try UndefinedChoiceDomainModel.initialMachines()
+        let machines = try UndefinedChoiceDomainModel.Machine.initialMachines()
         #expect(machines.count == 2)
         let machine = try #require(machines.first { $0.state.divisor == 0 })
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
@@ -1279,7 +1295,7 @@ struct ChoiceEvaluationFailureTests {
             .appendingPathComponent("ChoiceEvaluationFailureFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "EitherBranchDivisionFailureModel" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
         let action = try #require(compiled.program.behavior.actions.first)

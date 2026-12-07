@@ -22,7 +22,7 @@ struct ConstantStateClaimsTests {
 
     @Test("constant claims retain their outcomes and initial-state witnesses")
     func preservesConstantPredicates() throws {
-        for scenario in try ConstantStateClaims.validationScenarios() {
+        for scenario in try ConstantStateClaims.Machine.validationScenarios() {
             let run = try NativeScenarioRun(scenario, maximumStates: 4)
             try run.validateExpectations()
             let graph = try scenario.explore(maximumStates: 4)

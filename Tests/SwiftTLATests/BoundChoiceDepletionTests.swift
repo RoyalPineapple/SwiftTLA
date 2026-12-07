@@ -5,7 +5,7 @@ struct BoundChoiceDepletionTests {
     @Test("Every bound choice removes its selected member in one generated transition")
     func generatedChoicesDepleteTheSet() throws {
         let graph = try ReachabilityGraph(
-            initialMachines: BoundChoiceDepletionModel.initialMachines(), maximumStates: 20
+            initialMachines: BoundChoiceDepletionModel.Machine.initialMachines(), maximumStates: 20
         )
         #expect(graph.transitions.count == 13)
         #expect(graph.transitions.values.flatMap { $0 }.count == 15)

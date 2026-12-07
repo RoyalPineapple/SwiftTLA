@@ -5,7 +5,7 @@ import Testing
 struct GeneratedFunctionStateTests {
     @Test("a bound function mapping replaces typed state through generated transitions")
     func replacesFunctionState() throws {
-        var machine = try GeneratedFunctionStateModel.makeMachine()
+        var machine = try GeneratedFunctionStateModel.Machine.makeMachine()
         #expect(machine.state.clock[.one] == 0)
         #expect(machine.state.clock[.two] == 0)
 
@@ -18,7 +18,7 @@ struct GeneratedFunctionStateTests {
         #expect(try !machine.isEnabled(.replace))
 
         let graph = try ReachabilityGraph(
-            initialMachines: GeneratedFunctionStateModel.initialMachines(), maximumStates: 10)
+            initialMachines: GeneratedFunctionStateModel.Machine.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.count == 2)
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 1)
         try compiledFixture(GeneratedFunctionStateModel.self, in: "GeneratedFunctionStateTests.swift").render().tlaBundle.validateDeclaredClosure()
@@ -26,7 +26,7 @@ struct GeneratedFunctionStateTests {
 }
 
 @TLAModel
-private struct GeneratedFunctionStateModel {
+private enum GeneratedFunctionStateModel {
     enum Key: Int, CaseIterable, FiniteTLAValueDomain {
         case one = 1, two = 2
 
@@ -34,14 +34,22 @@ private struct GeneratedFunctionStateModel {
         static var defaultValue: Self { .one }
     }
 
-    enum Step: String, CaseIterable { case replace }
+    struct State {
+        var clock: [Key: Int]
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case replace
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedFunctionStateModel") { scope in
-            let clock = scope.sharedVar(initial: Function<Key, Int>.literal((.one, 0), (.two, 0)))
-            Do(Step.replace) {
-                Guard(clock[.one] == 0)
-                Assign(clock, to: Function<Key, Int>.mapping { key in
+        #spec(State.self, actions: Action.self, named: "GeneratedFunctionStateModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                clock: .value([Key.one: 0, Key.two: 0]))
+
+            Do(Action.replace) {
+                Guard(state.clock[.one] == 0)
+                Assign(state.clock, to: Dictionary<Key, Int>.mapping(over: Key.all) { key in
                     If(key == Key.one, then: 10, else: 20)
                 })
             }

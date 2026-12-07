@@ -9,19 +9,19 @@ func swiftRecordModel(target: String = "packet", replacement: String = "Packet(c
         struct RecordMachine {
             struct Packet: Hashable, Sendable { let count: Int; let ready: Bool }
             struct Other: Hashable, Sendable { let count: Int; let ready: Bool }
-            enum Step: String, CaseIterable { case advance }
+            struct State { var packet: Packet = Packet(count: 0, ready: false) }
+            enum Step: String, CaseIterable, Sendable { case advance, Terminating }
             static var spec: TLASpec {
-                #spec("Records") { scope in
-                    let packet = scope.sharedVar(_name: "packet", initial: Packet(count: 0, ready: false))
+                #spec(State.self, actions: Step.self, named: "Records") { state in
                     let records = Algorithm(label: "Records") {
                         Do(Step.advance) {
-                            let saved = packet
-                            Assign(\(target), to: \(replacement))
+                            let saved = state.packet
+                            Assign(state.\(target), to: \(replacement))
                             Stop()
                         }
                     }
                     records
-                    Invariant("Bounded") { packet.count <= 1 }
+                    Invariant("Bounded") { state.packet.count <= 1 }
                 }
             }
         }

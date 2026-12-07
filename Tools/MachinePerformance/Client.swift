@@ -58,7 +58,7 @@ func operation(_ name: String, _ size: Int) throws -> Operation {
         return { let (a,b) = m.touch(); return a.counts[1]! ^ b.counts[1]! }
     case "hand.sameStorage", "helper.touch", "hand.checkedTouch":
         let config = try Inventory.Configuration(size: size)
-        var m = try HandState(counts: Inventory.makeMachine(configuration: config).state.counts)
+        var m = try HandState(counts: Inventory.Machine.makeMachine(configuration: config).state.counts)
         if name == "hand.sameStorage" {
             return { let (a,b) = m.touch(); return a.counts[1]! ^ b.counts[1]! }
         }
@@ -77,9 +77,9 @@ func operation(_ name: String, _ size: Int) throws -> Operation {
     case "hand.append":
         let original = Array(repeating: 0, count: size)
         return { handAppend(original) }
-    case "pulse.make": return { try Pulse.makeMachine().state.count }
+    case "pulse.make": return { try Pulse.Machine.makeMachine().state.count }
     case "pulse.send", "pulse.blocked", "pulse.failure", "pulse.enabled":
-        var m = try Pulse.makeMachine()
+        var m = try Pulse.Machine.makeMachine()
         switch name {
         case "pulse.send": return { let old = m.state.count; try m.send(.increment); return old ^ m.state.count }
         case "pulse.enabled": return { try m.isEnabled(.increment) ? 1 : 0 }
@@ -96,9 +96,9 @@ func operation(_ name: String, _ size: Int) throws -> Operation {
          "inventory.project", "inventory.invariant", "inventory.hash", "inventory.append":
         let config = try Inventory.Configuration(size: size)
         if name == "inventory.make" {
-            return { try Inventory.makeMachine(configuration: config).state.counts.count }
+            return { try Inventory.Machine.makeMachine(configuration: config).state.counts.count }
         }
-        var m = try Inventory.makeMachine(configuration: config)
+        var m = try Inventory.Machine.makeMachine(configuration: config)
         switch name {
         case "inventory.discard": return { try m.send(.touch); return m.state.counts[1]! }
         case "inventory.touch": return { let old = m.state.counts[1]!; try m.send(.touch); return old ^ m.state.counts[1]! }
@@ -129,13 +129,13 @@ func operation(_ name: String, _ size: Int) throws -> Operation {
         }
     case "choices.initials", "choices.selected", "choices.ambiguousInit", "choices.send", "choices.enabled", "choices.successors":
         let config = try Choices.Configuration(size: size)
-        if name == "choices.initials" { return { try Choices.initialMachines(configuration: config).count } }
-        if name == "choices.selected" { return { try Choices.makeMachine(.init(value: size), configuration: config).state.value } }
+        if name == "choices.initials" { return { try Choices.Machine.initialMachines(configuration: config).count } }
+        if name == "choices.selected" { return { try Choices.Machine.makeMachine(.init(value: size), configuration: config).state.value } }
         if name == "choices.ambiguousInit" { return {
-            do { _ = try Choices.makeMachine(configuration: config); preconditionFailure("expected ambiguous initial") }
+            do { _ = try Choices.Machine.makeMachine(configuration: config); preconditionFailure("expected ambiguous initial") }
             catch GeneratedMachineError.ambiguousInitialState { return size }
         } }
-        var m = try Choices.makeMachine(.init(value: size), configuration: config)
+        var m = try Choices.Machine.makeMachine(.init(value: size), configuration: config)
         if name == "choices.enabled" { return { try m.isEnabled(.pick) ? 1 : 0 } }
         if name == "choices.successors" { return { try m.successors(for: .pick).count } }
         return {
@@ -145,11 +145,11 @@ func operation(_ name: String, _ size: Int) throws -> Operation {
     case "counter.cycle", "counter.graph":
         let config = try ConfiguredCounter.Configuration(limit: size, stopAtLimit: true)
         if name == "counter.graph" { return {
-            let g = try ReachabilityGraph(initialMachines: ConfiguredCounter.initialMachines(configuration: config), maximumStates: size + 2)
+            let g = try ReachabilityGraph(initialMachines: ConfiguredCounter.Machine.initialMachines(configuration: config), maximumStates: size + 2)
             precondition(g.safetyViolations.isEmpty && g.transitions.count == size + 1)
             return g.transitions.count
         } }
-        let initial = try ConfiguredCounter.makeMachine(configuration: config)
+        let initial = try ConfiguredCounter.Machine.makeMachine(configuration: config)
         let action = try initial.actionCandidates().first!
         return {
             var m = initial
@@ -202,7 +202,7 @@ func operation(_ name: String, _ size: Int) throws -> Operation {
     }
 }
 
-func actorBurst(_ actor: isolated Pulse.Actor, _ count: Int) throws -> Int {
+func actorBurst(_ actor: isolated Pulse.Machine.Actor, _ count: Int) throws -> Int {
     var total = 0
     for _ in 0..<count {
         let before = actor.state.count
@@ -220,10 +220,10 @@ if arguments.count == 2 && arguments[1] == "layout" {
     let rows = [
         layout("Int",Int.self), layout("[Int:Int]",[Int:Int].self), layout("[Int]",[Int].self),
         layout("Pulse.State",Pulse.State.self), layout("Pulse.Action",Pulse.Action.self),
-        layout("Pulse.Snapshot",Pulse.Snapshot.self),
-        layout("Inventory.State",Inventory.State.self), layout("Inventory.Snapshot",Inventory.Snapshot.self),
+        layout("Pulse.Machine.Snapshot",Pulse.Machine.Snapshot.self),
+        layout("Inventory.State",Inventory.State.self), layout("Inventory.Machine.Snapshot",Inventory.Machine.Snapshot.self),
         layout("ConfiguredCounter.State",ConfiguredCounter.State.self),
-        layout("ConfiguredCounter.Snapshot",ConfiguredCounter.Snapshot.self), layout("BoundedFIFO.State",BoundedFIFOModel.Machine.State.self),
+        layout("ConfiguredCounter.Machine.Snapshot",ConfiguredCounter.Machine.Snapshot.self), layout("BoundedFIFO.State",BoundedFIFOModel.Machine.State.self),
         layout("CoffeeCan.State",CoffeeCanModel.State.self), layout("Nano.State",NanoBlockchainModel.Machine.State.self),
         layout("Nano.Snapshot",NanoBlockchainModel.Machine.Snapshot.self)
     ]
@@ -234,7 +234,7 @@ precondition(arguments.count == 5, "scenario size iterations batches")
 let name = arguments[1], size = Int(arguments[2])!, iterations = Int(arguments[3])!, batches = Int(arguments[4])!
 precondition(min(size, iterations, batches) > 0)
 let body: Operation = name.hasPrefix("pulse.actor") ? { 0 } : try operation(name, size)
-let actor = name.hasPrefix("pulse.actor") ? try Pulse.Actor() : nil
+let actor = name.hasPrefix("pulse.actor") ? try Pulse.Machine.Actor() : nil
 var checksum = 0
 func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }
 let firstStart = now()

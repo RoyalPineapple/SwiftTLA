@@ -17,6 +17,30 @@ extension _AuthoredModelState {
 }
 
 extension TLASpec {
+  /// Checks typed field initializers emitted by the standalone `#spec` builder.
+  @_documentation(visibility: internal)
+  public func _checkingOrderedIntInitializers(
+    _ expected: [_OrderedIntSourceComponent], fieldTypes: [Any.Type]
+  ) -> TLASpec {
+    guard fieldTypes.allSatisfy({ $0 == Int.self }) else { return self }
+    var checked = self
+    guard expected.allSatisfy({ row in
+      guard case .variable(let root, let initialization) = row else { return false }
+      let fields = variables.filter { $0.name.utf8.elementsEqual(root.utf8) }
+      return fields.count == 1 && fields[0].initialization == initialization.normalized
+    }) else {
+      checked.diagnostics.append(.init(
+        message: "The expanded #spec changed an ordered Int initializer.",
+        source: name,
+        expected: "the authored field initializer, read identities, and operand order",
+        actual: "the runtime builder returned different field initialization",
+        nextSafeAction: "Report this #spec builder translation failure."
+      ))
+      return checked
+    }
+    return checked
+  }
+
   /// Checks the real builder output against the structural witness emitted by `#spec`.
   public func _checkingOrderedIntSource(
     algorithm name: String, components: [_OrderedIntSourceComponent], fieldTypes: [Any.Type] = []
@@ -149,6 +173,12 @@ extension TLASpec {
 }
 
 extension TLASpec {
+  package var enclosingIntRoots: Set<String> {
+    Set(variables.lazy.filter {
+      $0.origin == .source && ($0.resolvedValueType == .int || ($0.resolvedValueType == nil && $0.generatedSwiftType == "Int"))
+    }.map(\.name))
+  }
+
   func loweredSourceModel(retainingScalarCopyRoutes: Bool = false,
                           retainingSequentialAssignmentTargets: Bool = false,
                           recordAtomicAssignment: ((String, String, ScheduledAtomicAssignment) -> Void)? = nil) throws -> TLASpec {
@@ -216,19 +246,24 @@ extension TLASpec {
     if algorithmPhase == .source {
       for algorithm in sourceAlgorithms {
         try algorithm.requireValid()
+        let enclosingStateNames = Set(variables.map(\.name))
         let (resolved, scheduledCopies, scheduledTargets) = algorithm.model.resolvingAtomicSteps(
           retainingScalarCopyRoutes: retainingScalarCopyRoutes && initialInvariantSelections.isEmpty,
-          retainingSequentialAssignmentTargets: retainingSequentialAssignmentTargets && initialInvariantSelections.isEmpty)
-        let authoredPlusCalPlan = AuthoredPlusCalAlgorithmPlan(resolved,
+          retainingSequentialAssignmentTargets: retainingSequentialAssignmentTargets && initialInvariantSelections.isEmpty,
+          enclosingStateNames: enclosingStateNames, enclosingIntRoots: enclosingIntRoots)
+        let authoredPlusCalPlan = AuthoredPlusCalAlgorithmPlan(resolved, enclosingVariables: variables,
           retainingScheduledSteps: retainingSequentialAssignmentTargets)
-        let enclosingStateNames = Set(variables.map(\.name))
-        let lowered = try AlgorithmLowerer.lower(
+        var lowered = try AlgorithmLowerer.lower(
           resolved,
           processNames: authoredPlusCalPlan.processNames,
           enclosingStateNames: enclosingStateNames,
           formalOperatorDefinitions: formalOperatorDefinitions,
           enumerateInitialControl: !initialInvariantSelections.isEmpty
         )
+        if !variables.isEmpty, algorithm.model.processes.isEmpty, algorithm.model.procedures.isEmpty {
+          let completeVariables = variables + lowered.variables
+          lowered.actions = try lowered.actions.map { try $0.completingFrame(variables: completeVariables) }
+        }
         if algorithm.model.processes.isEmpty,
            algorithm.model.procedures.isEmpty,
            let sourceStep = algorithm.model.sequentialSteps.first,
@@ -238,12 +273,12 @@ extension TLASpec {
            lowered.actions.count == 1,
            !lowered.variables.contains(where: { $0.origin == .programCounter }) {
           try StraightLineAssignmentCheck.verify(AtomicStep(model: sourceStep),
-            lowered: lowered.actions[0].body, stateRoots: Set(lowered.variables.map(\.name)))
+            lowered: lowered.actions[0].body, stateRoots: enclosingStateNames.union(lowered.variables.map(\.name)))
         }
         if algorithm.model.processes.isEmpty, algorithm.model.procedures.isEmpty {
           let verified = try StraightLineAssignmentCheck.verifySequential(
             algorithm.model, scheduledCopies: scheduledCopies, lowered: lowered,
-            enclosingStateNames: enclosingStateNames,
+            enclosingStateNames: enclosingStateNames, enclosingIntRoots: enclosingIntRoots,
             enumerateInitialControl: !initialInvariantSelections.isEmpty,
             scheduledTargets: retainingSequentialAssignmentTargets ? scheduledTargets : nil)
           orderedIntProofActionNames.formUnion(verified.actionNames)

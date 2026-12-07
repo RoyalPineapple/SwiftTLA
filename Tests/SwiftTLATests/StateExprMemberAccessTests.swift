@@ -32,7 +32,7 @@ import SwiftTLAMacros
     func scopedRawMembers(_ kind: String) throws {
         let source = Parser.parse(source: try String(contentsOf: URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().appendingPathComponent("GeneratedSwiftRecordFixtures.swift"), encoding: .utf8))
-        let model = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        let model = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "GeneratedSwiftRecord" })
         let metadata = try SourceDeclarationTypes.metadata(in: model.memberBlock.members, enums: [])
         let member: String
@@ -53,9 +53,9 @@ import SwiftTLAMacros
         }
         let lookupInitial = kind == "dictionaryString" ? "[\"key\": 1]"
             : kind == "dictionaryNested" ? "[0: [1, 2]]" : "[0: 1]"
-        let lookup = kind == "dictionaryContext"
-            ? "let lookup: SharedVariable<[Int: Int]> = scope.sharedVar(_name: \"storedLookup\", initial: [:])"
-            : "let lookup = scope.sharedVar(_name: \"storedLookup\", initial: \(lookupInitial))"
+        let lookupType = kind == "dictionaryString" ? "[String: Int]"
+            : kind == "dictionaryNested" ? "[Int: [Int]]" : "[Int: Int]"
+        let lookup = kind == "dictionaryContext" ? "[:]" : lookupInitial
         let wrapped = kind.hasPrefix("wrapped")
         let expectedCount = kind.contains("Record") ? 7 : kind == "wrappedArray" ? 2 : 1
         let condition = wrapped ? "\(member) == \(expectedCount)" : "\(member) >= 0"
@@ -68,10 +68,13 @@ import SwiftTLAMacros
                 : selected
         let restored = quantified ? "Invariant(\"Restored\") { Expr<Int>(StateExpr.firstMatch((when: (packet.count >= 0).stateExpr, then: 1), fallback: 0)) == 1 }" : ""
         let parsed = SpecParser.parseSpecClosure(named: "GeneratedSwiftRecord", try parseSpecTestClosure("""
-        { scope in
-            let packet = scope.sharedVar(_name: "storedPacket", initial: Packet(count: 0, ready: false))
-            let history = scope.sharedVar(_name: "storedHistory", initial: [1, 2])
-            \(lookup)
+        {
+            let packet = Var<Packet>("storedPacket")
+            let history = Var<[Int]>("storedHistory")
+            let lookup = Var<\(lookupType)>("storedLookup")
+            Variable(packet, Packet(count: 0, ready: false))
+            Variable(history, [1, 2])
+            Variable(lookup, \(lookup))
             Invariant("Selected") { \(predicate) }
             \(restored)
         }

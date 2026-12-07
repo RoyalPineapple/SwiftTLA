@@ -34,7 +34,7 @@ struct InvariantInitialStatesTests {
 
     @Test("an invariant selects every valid generated initial combination")
     func selectedInitialStates() throws {
-        let native = try InvariantInitialStatesModel.initialMachines()
+        let native = try InvariantInitialStatesModel.Machine.initialMachines()
         let nativeStates = try Set(native.map { try $0.formalProjection(of: $0.snapshot) })
         #expect(nativeStates.count == 8)
         #expect(native.allSatisfy { $0.state.value == 1 })

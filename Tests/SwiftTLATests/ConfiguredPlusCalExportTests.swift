@@ -8,7 +8,7 @@ struct ConfiguredPlusCalExportTests {
     @Test("generated PlusCal shares symbolic parameters and exact scenario configuration with TLA")
     func preservesConfiguration() throws {
         var sources = Set<String>()
-        for scenario in try ConfiguredCounter.validationScenarios() {
+        for scenario in try ConfiguredCounter.Machine.validationScenarios() {
             let rendered = try renderCorpusValidation(scenario)
             let authored = try rendered.plusCalBundle()
             #expect(authored.cfg == rendered.tlaBundle.cfg)

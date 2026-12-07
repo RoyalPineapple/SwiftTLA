@@ -3,23 +3,33 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-private struct IdentitySensitiveSymmetryModel {
-    enum Step: String, CaseIterable { case advance }
+private enum IdentitySensitiveSymmetryModel {
+
     enum Member: String, FiniteTLAValueDomain {
         case a, b
         static var defaultValue: Self { .a }
         static let finiteValues: [Self] = [.a, .b]
     }
 
+    struct State {
+        var member: Member
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec {
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                member: .value(Member.a))
             let members = Symmetry(Set(Member.all))
             members
-            let algorithm = Algorithm(scoped: { scope in
-                let member = scope.sharedVar(initial: Member.a)
-                Do(Step.advance) { Assign(member, to: Member.b) }
-                Invariant("staysA") { member == Member.a }
-            })
+            let algorithm = Algorithm {
+                Do(Action.advance) { Assign(state.member, to: Member.b) }
+                Invariant("staysA") { state.member == Member.a }
+            }
             algorithm
         }
     }
@@ -30,7 +40,7 @@ struct SymmetryCounterexampleTests {
     @Test("native checking retains identity-dependent states and the invariant counterexample")
     func retainsIdentityDependentViolation() throws {
         let graph = try ReachabilityGraph(
-            initialMachines: IdentitySensitiveSymmetryModel.initialMachines(), maximumStates: 4,
+            initialMachines: IdentitySensitiveSymmetryModel.Machine.initialMachines(), maximumStates: 4,
             checking: .init(properties: [.staysA], checkDeadlock: false)
         )
         #expect(Set(graph.initialStates.map { $0.state.member }) == [.a])

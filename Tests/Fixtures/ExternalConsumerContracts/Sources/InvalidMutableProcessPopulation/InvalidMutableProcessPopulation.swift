@@ -2,17 +2,17 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct InvalidMutableProcessPopulationModel {
-    enum Step: String, CaseIterable { case advance }
+enum InvalidMutableProcessPopulationModel {
+    struct State { var activeDevices: Set<String> = ["east", "west"] }
+    enum Action: Hashable, Sendable { case advance(process: String), Terminating }
 
     static var spec: TLASpec {
-        #spec("InvalidMutableProcessPopulation") { scope in
-            let activeDevices = scope.sharedVar(initial: Set<String>(["east", "west"]))
-            let algorithm = Algorithm(scoped: { _ in
-                Each(activeDevices) { _ in
-                    Do(Step.advance) { Skip() }
+        #spec(State.self, actions: Action.self, named: "InvalidMutableProcessPopulation") { state in
+            let algorithm = Algorithm {
+                Each(state.activeDevices) { _ in
+                    Do(Action.Label.advance) { Skip() }
                 }
-            })
+            }
             algorithm
         }
     }

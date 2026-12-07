@@ -2,16 +2,16 @@ import SwiftTLA
 
 struct CollidingReachabilityMachine: StateMachine {
     struct Snapshot: Hashable, Sendable {
-        let base: ReachabilityExportModel.Snapshot
+        let base: ReachabilityExportModel.Machine.Snapshot
 
         func hash(into hasher: inout Hasher) { hasher.combine(0) }
     }
 
     typealias Action = ReachabilityExportModel.Action
-    typealias Property = ReachabilityExportModel.Property
-    typealias CheckingRegisters = ReachabilityExportModel.CheckingRegisters
+    typealias Property = ReachabilityExportModel.Machine.Property
+    typealias CheckingRegisters = ReachabilityExportModel.Machine.CheckingRegisters
 
-    let base: ReachabilityExportModel
+    let base: ReachabilityExportModel.Machine
 
     var snapshot: Snapshot { Snapshot(base: base.snapshot) }
     func hasSameConfiguration(as other: Self) -> Bool { base.hasSameConfiguration(as: other.base) }
@@ -19,9 +19,9 @@ struct CollidingReachabilityMachine: StateMachine {
         try base.formalProjection(of: snapshot.base)
     }
     func formalCall(for action: Action) throws -> FormalActionCall { try base.formalCall(for: action) }
-    static var formalPropertyNames: [Property: String] { ReachabilityExportModel.formalPropertyNames }
-    static var propertyDisplayNames: [Property: String] { ReachabilityExportModel.propertyDisplayNames }
-    static var checksDeadlock: Bool { ReachabilityExportModel.checksDeadlock }
+    static var formalPropertyNames: [Property: String] { ReachabilityExportModel.Machine.formalPropertyNames }
+    static var propertyDisplayNames: [Property: String] { ReachabilityExportModel.Machine.propertyDisplayNames }
+    static var checksDeadlock: Bool { ReachabilityExportModel.Machine.checksDeadlock }
     func assumptionsHold() throws -> Bool { try base.assumptionsHold() }
     func satisfiesStateConstraint() throws -> Bool { try base.satisfiesStateConstraint() }
     func fairnessConditions() throws -> [(name: String, isStrong: Bool, matches: @Sendable (Action) -> Bool,
@@ -31,9 +31,9 @@ struct CollidingReachabilityMachine: StateMachine {
     func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
         try base.violatedInvariants(checking: checking, atLevel: level)
     }
-    static var invariantProperties: [Property] { ReachabilityExportModel.invariantProperties }
-    static var reachabilityProperties: [Property] { ReachabilityExportModel.reachabilityProperties }
-    static var refinementProperties: [Property] { ReachabilityExportModel.refinementProperties }
+    static var invariantProperties: [Property] { ReachabilityExportModel.Machine.invariantProperties }
+    static var reachabilityProperties: [Property] { ReachabilityExportModel.Machine.reachabilityProperties }
+    static var refinementProperties: [Property] { ReachabilityExportModel.Machine.refinementProperties }
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
         try base.matchedReachabilityProperties(checking: checking)
     }

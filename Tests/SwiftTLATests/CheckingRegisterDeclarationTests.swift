@@ -49,13 +49,14 @@ struct CheckingRegisterDeclarationTests {
         #expect(!Parser.parse(source: "struct InitializedCheckingRegisters {\n\(generated)\n}").hasError)
     }
 
-    @Test("Scoped declarations retain their typed handles and initial values")
-    func declaresTypedHandles() {
+    @Test("A typed register registers its own reference and initial value")
+    func declaresTypedHandles() throws {
         let scope = SpecificationScope()
-        let register: CheckingRegister<Int> = scope.checkingRegister(as: Int.self, initial: 999, _name: "freeze")
+        let register = scope.checkingRegister(as: Int.self, initial: 999, _name: "freeze")
+        let declaration = try #require(scope.checkingRegisters.first)
         #expect(scope.checkingRegisters.count == 1)
-        #expect(scope.checkingRegisters[0].reference == register.reference)
-        #expect(scope.checkingRegisters[0].initial == .value(.int(999)))
+        #expect(declaration.reference == register.reference)
+        #expect(declaration.initial == .value(.int(999)))
     }
 
     @Test("Register initializer types are checked before native generation")

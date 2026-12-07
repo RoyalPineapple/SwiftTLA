@@ -7,7 +7,7 @@ import SwiftSyntax
 struct ConfiguredSequenceTests {
     @Test("Algorithm lexical aliases retain configured sequence expressions")
     func algorithmBindings() throws {
-        let scenarios = try ConfiguredAlgorithmBindingMachine.validationScenarios()
+        let scenarios = try ConfiguredAlgorithmBindingMachine.Machine.validationScenarios()
         #expect(scenarios.count == 2)
         for scenario in scenarios {
             let machine = try #require(scenario.initialMachines().first)
@@ -23,7 +23,7 @@ struct ConfiguredSequenceTests {
 
     @Test("configured sequence domains preserve every length, order, and index convention")
     func completeConfiguredDomains() throws {
-        for scenario in try ConfiguredSequenceDomainMachine.validationScenarios() {
+        for scenario in try ConfiguredSequenceDomainMachine.Machine.validationScenarios() {
             let members = scenario.configuration.members
             let rows = Set(([[]] + members.map { [$0] } + members.flatMap { a in members.map { [a, $0] } })
                 .filter { scenario.configuration.lengths.contains($0.count) })
@@ -33,7 +33,7 @@ struct ConfiguredSequenceTests {
             #expect(machines.count == rows.count * sorted.count * zeroBased.count)
             #expect(Set(machines.map { $0.state.row }) == rows)
             #expect(Set(machines.map { $0.state.sorted }) == sorted)
-            #expect(Set(machines.map { $0.state.zeroBased }) == zeroBased)
+            #expect(Set(machines.map { $0.state.zeroBased.tlaValue }) == Set(zeroBased.map(\.tlaValue)))
             let graph = try scenario.explore(maximumStates: 500)
             #expect(graph.initialStates == Set(machines.map(\.snapshot)))
             #expect(graph.transitions.count == machines.count)
@@ -47,12 +47,12 @@ struct ConfiguredSequenceTests {
 
     @Test("sequence elements retain nominal enum types through generated initial states")
     func preservesNominalElements() throws {
-        let scenario = try #require(NominalSequenceMachine.validationScenarios().first)
+        let scenario = try #require(NominalSequenceMachine.Machine.validationScenarios().first)
         let rows: Set<[NominalSequenceMachine.Choice]> = Set(try scenario.initialMachines().map { $0.state.row })
         #expect(rows == [[], [.one], [.two], [.one, .one], [.one, .two], [.two, .one], [.two, .two]])
         for limit in 0...2 {
             let configuration = try NominalSequenceMachine.Configuration(members: [.one, .two], limit: limit)
-            let initial = try NominalSequenceMachine.initialMachines(configuration: configuration)
+            let initial = try NominalSequenceMachine.Machine.initialMachines(configuration: configuration)
             #expect(Set(initial.map { $0.state.row }) == rows.filter { $0.count <= limit })
             #expect(try compiledFixture(NominalSequenceMachine.self, in: "ConfiguredSequenceFixtures.swift").render(configuration: configuration).tlaBundle.tla
                 == compiledFixture(NominalSequenceMachine.self, in: "ConfiguredSequenceFixtures.swift").render(validation: scenario).tlaBundle.tla)
@@ -63,14 +63,14 @@ struct ConfiguredSequenceTests {
     func validatesLengths() throws {
         for (members, lengths): (Set<Int>, Set<Int>) in [([1, 2], []), ([], [1, 2])] {
             let configuration = try ConfiguredSequenceDomainMachine.Configuration(members: members, lengths: lengths)
-            #expect(try ConfiguredSequenceDomainMachine.initialMachines(configuration: configuration).isEmpty)
+            #expect(try ConfiguredSequenceDomainMachine.Machine.initialMachines(configuration: configuration).isEmpty)
             #expect(throws: GeneratedMachineError.noInitialState) {
-                try ConfiguredSequenceDomainMachine.makeMachine(configuration: configuration)
+                try ConfiguredSequenceDomainMachine.Machine.makeMachine(configuration: configuration)
             }
         }
         let invalid = try ConfiguredSequenceDomainMachine.Configuration(members: [1, 2], lengths: [-1, 0])
         #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
-            try ConfiguredSequenceDomainMachine.initialMachines(configuration: invalid)
+            try ConfiguredSequenceDomainMachine.Machine.initialMachines(configuration: invalid)
         }
     }
 

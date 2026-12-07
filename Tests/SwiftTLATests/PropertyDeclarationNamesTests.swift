@@ -90,7 +90,7 @@ struct PropertyDeclarationNamesTests {
 
     @Test("equal display labels preserve distinct identities, selections, and outcomes")
     func keepsLabelsOutOfSemantics() throws {
-        let scenarios = try LabelledPropertyClaims.validationScenarios()
+        let scenarios = try LabelledPropertyClaims.Machine.validationScenarios()
         #expect(scenarios.map(\.name) == ["All", "Selected"])
         #expect(scenarios.map(\.displayName) == ["Shared scenario", "Shared scenario"])
         let all = try NativeScenarioRun(scenarios[0], maximumStates: 4)
@@ -111,15 +111,15 @@ struct PropertyDeclarationNamesTests {
         #expect(all.native.checks.properties["always"] == .unavailable)
         #expect(selected.native.checks.properties["always"] == .satisfied)
         #expect(Set(selected.native.checks.properties.keys) == ["reachable", "always"])
-        #expect(LabelledPropertyClaims.formalPropertyNames.count == 7)
-        #expect(Set(LabelledPropertyClaims.formalPropertyNames.values).count == 7)
-        #expect(Set(LabelledPropertyClaims.propertyDisplayNames.values) == ["Safety / progress"])
+        #expect(LabelledPropertyClaims.Machine.formalPropertyNames.count == 7)
+        #expect(Set(LabelledPropertyClaims.Machine.formalPropertyNames.values).count == 7)
+        #expect(Set(LabelledPropertyClaims.Machine.propertyDisplayNames.values) == ["Safety / progress"])
         #expect(all.coverage.propertyDisplayNames.count == 7)
         #expect(scenarios[1].checking.properties == [.reachable, .always])
         let rendered = try renderCorpusValidation(scenarios[0])
         #expect(!rendered.tlaBundle.tla.contains("Safety / progress"))
         #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
-        #expect(QualifiedPropertyClaims.propertyDisplayNames == QualifiedPropertyClaims.formalPropertyNames)
+        #expect(QualifiedPropertyClaims.Machine.propertyDisplayNames == QualifiedPropertyClaims.Machine.formalPropertyNames)
     }
 
     @Test("invalid display labels fail at their declaration", arguments: [
@@ -140,7 +140,8 @@ struct PropertyDeclarationNamesTests {
         func compiled(_ label: String) throws -> CompiledSpecification {
             try SpecParser.parseSpecClosure(named: "LabelIdentity", parseSpecTestClosure("""
             { scope in
-                let count = scope.sharedVar(initial: 0)
+                let count = Var<Int>("count")
+                Variable(count, 0)
                 let \(name) = \(kind)(label: "\(label)"\(kind == "Always" ? ", count == 0)" : ") { count == 0 }")
             }
             """)).compile()
@@ -171,7 +172,7 @@ struct PropertyDeclarationNamesTests {
 
     @Test("qualified property constructors share Swift names across built and generated models")
     func preservesQualifiedBindingNames() throws {
-        let scenario = try #require(try QualifiedPropertyClaims.validationScenarios().first)
+        let scenario = try #require(try QualifiedPropertyClaims.Machine.validationScenarios().first)
         #expect(scenario.checking.properties == [.safe, .reachable, .always, .eventually, .recurring, .stable, .response])
         let run = try NativeScenarioRun(scenario, rendered: compiledFixture(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").render(validation: scenario), maximumStates: 4)
         try run.validateExpectations()

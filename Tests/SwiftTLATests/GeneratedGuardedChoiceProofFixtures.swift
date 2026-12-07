@@ -2,16 +2,21 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct GeneratedGuardedChoiceProofModel {
-    enum Step: String, CaseIterable { case choose }
+enum GeneratedGuardedChoiceProofModel {
+    struct State {
+        var selected: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case choose
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedGuardedChoiceProofModel") { scope in
-            let selected = scope.sharedVar(initial: 0)
-            let choose = Do(Step.choose) {
-                Guard(selected == 0)
+        #spec(State.self, actions: Action.self, named: "GeneratedGuardedChoiceProofModel") { state in
+            let choose = Do(Action.choose) {
+                Guard(state.selected == 0)
                 Choose(1...2) { value in
-                    Assign(selected, to: value.expr)
+                    Assign(state.selected, to: value.expr)
                 }
             }
             choose

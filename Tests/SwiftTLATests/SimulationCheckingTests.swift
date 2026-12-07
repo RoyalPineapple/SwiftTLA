@@ -6,8 +6,8 @@ import Testing
 struct SimulationCheckingTests {
     @Test("Simulation revisits complete states and never treats a depth cutoff as success")
     func checksEachBehaviorLevel() throws {
-        let initial = try RevisitedStateCheckingLevelModel.makeMachine()
-        let checking = ModelChecks<RevisitedStateCheckingLevelModel.Property>(
+        let initial = try RevisitedStateCheckingLevelModel.Machine.makeMachine()
+        let checking = ModelChecks<RevisitedStateCheckingLevelModel.Machine.Property>(
             properties: [.BeforeThirdState], checkDeadlock: false)
         var generator = SystemRandomNumberGenerator()
 
@@ -35,7 +35,7 @@ struct SimulationCheckingTests {
 
     @Test("Simulation checks every successor of its chosen action before sampling")
     func checksUnchosenCandidate() throws {
-        let initial = try CandidateSafetySimulationModel.makeMachine()
+        let initial = try CandidateSafetySimulationModel.Machine.makeMachine()
         let candidates = try initial.successors(for: .choose)
         #expect(Set(candidates.map { $0.state.value }) == [0, 1])
         var generator = LastCandidateGenerator()
@@ -49,7 +49,7 @@ struct SimulationCheckingTests {
         #expect(witness.violations == [.invariant(.NonZero)])
         #expect(witness.trace.map { $0.state.state.value } == [2, 0])
 
-        let fairness: [MachineFairnessCondition<CandidateSafetySimulationModel.Snapshot,
+        let fairness: [MachineFairnessCondition<CandidateSafetySimulationModel.Machine.Snapshot,
             CandidateSafetySimulationModel.Action>] = [
                 (name: "choose", isStrong: false, matches: { _ in true },
                  changes: { _, _ in throw NativeMachineEvaluationError.noMatchingCase })
@@ -68,7 +68,7 @@ struct SimulationCheckingTests {
 
     @Test("Simulation checks initial invariants before excluding constrained states")
     func checksConstrainedInitialCandidate() throws {
-        let initial = try ConstrainedInitialSafetySimulationModel.initialMachines()
+        let initial = try ConstrainedInitialSafetySimulationModel.Machine.initialMachines()
         #expect(initial.map { $0.state.value } == [0, 1])
         var selectedIndex = FirstCandidateGenerator()
         #expect(Int.random(in: 0..<initial.count, using: &selectedIndex) == 0)
@@ -86,8 +86,8 @@ struct SimulationCheckingTests {
 
     @Test("Simulation checks later traces before reporting inconclusive")
     func checksRequestedTraceCount() throws {
-        let initial = try LaterTraceSafetySimulationModel.initialMachines()
-        let checking = ModelChecks<LaterTraceSafetySimulationModel.Property>(
+        let initial = try LaterTraceSafetySimulationModel.Machine.initialMachines()
+        let checking = ModelChecks<LaterTraceSafetySimulationModel.Machine.Property>(
             properties: [.NonNegative], checkDeadlock: false)
         var firstOnly = LaterTraceCandidateGenerator()
         let one = try MachineSimulator.run(initialMachines: initial, maximumDepth: 2,
@@ -116,7 +116,7 @@ struct SimulationCheckingTests {
 
     @Test("model-owned simulation settings drive generated-machine sampling")
     func configuredScenarioSamplesRequestedTraces() throws {
-        let scenario = try #require(LaterTraceSafetySimulationModel.validationScenarios().first)
+        let scenario = try #require(LaterTraceSafetySimulationModel.Machine.validationScenarios().first)
         #expect(scenario.checkingMode == .simulation(traces: 2, maximumDepth: 2))
         var generator = LaterTraceCandidateGenerator()
         let result = try scenario.simulate(using: &generator)
@@ -130,7 +130,7 @@ struct SimulationCheckingTests {
 
     @Test("a sampled trace reports a temporal counterexample with a lasso")
     func sampledTemporalWitness() throws {
-        let scenario = try #require(SampledTemporalViolationModel.validationScenarios().first)
+        let scenario = try #require(SampledTemporalViolationModel.Machine.validationScenarios().first)
         var generator = FirstCandidateGenerator()
         let result = try scenario.simulate(using: &generator)
         guard case .temporalCounterexample(let property, let witness, let trace) = result else {
@@ -144,7 +144,7 @@ struct SimulationCheckingTests {
 
     @Test("a sampled trace without a temporal violation is inconclusive")
     func sampledTemporalNonproof() throws {
-        let scenario = try #require(SampledTemporalNonproofModel.validationScenarios().first)
+        let scenario = try #require(SampledTemporalNonproofModel.Machine.validationScenarios().first)
         var generator = FirstCandidateGenerator()
         let result = try scenario.simulate(using: &generator)
         guard case .inconclusive(let trace, let reason) = result else {
@@ -157,7 +157,7 @@ struct SimulationCheckingTests {
 
     @Test("constraints and sampling cannot treat an omitted fair action as disabled")
     func fairnessUsesRawEnablednessAcrossConstraintsAndSampling() throws {
-        let scenario = try #require(SampledFairTemporalModel.validationScenarios().first)
+        let scenario = try #require(SampledFairTemporalModel.Machine.validationScenarios().first)
         let initial = try scenario.initialMachines()
         var raw = try #require(initial.first)
         #expect(try raw.isEnabled(.advance))
@@ -184,8 +184,9 @@ struct SimulationCheckingTests {
         let capturedResults = try captured.temporalResults(checking: [.EventuallyOne])
         #expect(capturedResults[.EventuallyOne]?.status == .satisfied)
 
-        let exhaustive = SampledFairTemporalModel.ValidationScenario(
-            name: scenario.name, displayName: scenario.displayName, checking: scenario.checking,
+        let exhaustive = SampledFairTemporalModel.Machine.ValidationScenario(
+            name: scenario.name, displayName: scenario.displayName, interactions: scenario.interactions,
+            checking: scenario.checking,
             checkingMode: .exhaustive, behavior: scenario.behavior,
             selectedSymmetry: scenario.selectedSymmetry,
             selectedFairnessProfile: scenario.selectedFairnessProfile,
@@ -193,7 +194,8 @@ struct SimulationCheckingTests {
             selectedView: scenario.selectedView, selectedPostcondition: scenario.selectedPostcondition,
             postconditionName: scenario.postconditionName,
             postconditionExpectation: scenario.postconditionExpectation,
-            expectations: scenario.expectations, deadlockExpectation: scenario.deadlockExpectation)
+            expectations: scenario.expectations,
+            deadlockExpectation: scenario.deadlockExpectation)
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let report = try NativeValidationRunner.run(scenario: exhaustive,
@@ -204,7 +206,7 @@ struct SimulationCheckingTests {
 
     @Test("a sampled trace reports a fair counterexample when the fair action becomes disabled")
     func sampledFairTemporalWitness() throws {
-        let scenario = try #require(SampledFairTemporalViolationModel.validationScenarios().first)
+        let scenario = try #require(SampledFairTemporalViolationModel.Machine.validationScenarios().first)
         var generator = FirstCandidateGenerator()
         let result = try scenario.simulate(using: &generator)
         guard case .temporalCounterexample(let property, let witness, let trace) = result else {

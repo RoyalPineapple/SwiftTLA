@@ -139,7 +139,7 @@ internal enum AlgorithmPlacementValidator {
                 actual: component.actualPlacement,
                 nextSafeAction: component.nextSafeAction
             )
-        case .parameterizedStep, .unknownStateField, .nestedCheckSelection:
+        case .parameterizedStep, .nestedCheckSelection:
             .init(
                 code: .invalidAlgorithm,
                 stage: .validation,

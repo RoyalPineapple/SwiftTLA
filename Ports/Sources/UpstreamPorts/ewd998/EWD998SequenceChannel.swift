@@ -5,91 +5,108 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum EWD998SequenceChannel {
-    package struct Payload: Hashable, Sendable { package let type: String }
-    package struct Token: Hashable, Sendable { package let type: String; package let q: Int; package let color: String }
+    package struct Payload: Hashable, Sendable { package let type: FormalString }
+    package struct Token: Hashable, Sendable { package let type: FormalString; package let q: Int; package let color: FormalString }
     package typealias Message = OneOf<Payload, Token>
-    package struct RingToken: Hashable, Sendable { package let pos: Int; package let q: Int; package let color: String }
-    private enum Step: String, CaseIterable {
-        case initiate = "InitiateProbe", pass = "PassToken", send = "SendMsg", receive = "RecvMsg", deactivate = "Deactivate"
+    package struct RingToken: Hashable, Sendable { package let pos: Int; package let q: Int; package let color: FormalString }
+    package struct Configuration {
+        @TLAName("N") package let n: Int
+    }
+
+    package struct State {
+        package var active: [Int: Bool]
+        package var color: [Int: FormalString]
+        package var counter: [Int: Int]
+        package var inbox: [Int: [Message]]
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("InitiateProbe") case initiate
+        @TLAName("PassToken") case pass(i: Int)
+        @TLAName("SendMsg") case send(i: Int)
+        @TLAName("RecvMsg") case receive(i: Int)
+        @TLAName("Deactivate") case deactivate(i: Int)
     }
     package static var spec: TLASpec {
-        #spec("EWD998Chan") { scope in
-            let n = scope.parameter(tlaName: "N", as: Int.self, in: Int.all)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "EWD998Chan") { (scope: SpecificationScope, config: Configuration.Fields) in
+            let n = config.n
             Assume(n > 0)
             let nodes = 0..<n
-            let colors = Set<String>(["black", "white"])
-            let active = scope.sharedVar(initiallyIn: Functions(from: nodes, to: Bool.all))
-            let color = scope.sharedVar(initiallyIn: Functions(from: nodes, to: colors))
-            let counter = scope.sharedVar(initial: Dictionary<Int, Int>.mapping(over: nodes) { _ in 0 })
-            let firstToken = Message.second(Token.expression(type: "tok", q: 0, color: "black"))
-            let inbox = scope.sharedVar(initiallyIn: nodes.mapping { holder in
+            let colors = Set<FormalString>(["black", "white"])
+            let firstToken = Message.second(Token.expression(type: Expr<FormalString>("tok"), q: 0, color: Expr<FormalString>("black")))
+            let state = State.initially(in: scope,
+                active: .oneOf(Functions(from: nodes, to: Bool.all)),
+                color: .oneOf(Functions(from: nodes, to: colors)),
+                counter: .value(Dictionary<Int, Int>.mapping(over: nodes) { _ in 0 }),
+                inbox: .oneOf(nodes.mapping { holder in
                 Dictionary<Int, [Message]>.mapping(over: nodes) { i in
                     If(i == holder, then: [Message]().appending(firstToken), else: [Message]())
                 }
-            })
-            let initiate = Do(Step.initiate) {
-                With(IntRange(1, through: inbox[0].count)) { j in
-                    Guard(inbox[0][j].recordFields.contains("q"))
-                    let tok = inbox[0][j].assuming(Token.self)
-                    Guard(tok.color == "black" || color[0] == "black" || counter[0] + tok.q != 0)
-                    inbox[n - 1].set(inbox[n - 1].appending(Message.second(Token.expression(type: "tok", q: 0, color: "white"))))
-                    inbox[0].set(inbox[0].removing(at: j))
-                    color[0].set("white")
+            }))
+
+            let initiate = Do(Action.Label.initiate) {
+                With(IntRange(1, through: state.inbox[0].count)) { j in
+                    Guard(state.inbox[0][j].recordFields.contains("q"))
+                    let tok = state.inbox[0][j].assuming(Token.self)
+                    Guard(tok.color == "black" || state.color[0] == "black" || state.counter[0] + tok.q != 0)
+                    state.inbox[n - 1].set(state.inbox[n - 1].appending(Message.second(Token.expression(type: Expr<FormalString>("tok"), q: 0, color: Expr<FormalString>("white")))))
+                    state.inbox[0].set(state.inbox[0].removing(at: j))
+                    state.color[0].set("white")
                 }
             }
-            let pass = Do(Step.pass, over: 1..<n) { i in
-                Guard(!active[i])
-                With(IntRange(1, through: inbox[i].count)) { j in
-                    Guard(inbox[i][j].recordFields.contains("q"))
-                    let tok = inbox[i][j].assuming(Token.self)
-                    inbox[i - 1].set(inbox[i - 1].appending(Message.second(Token.expression(type: "tok", q: tok.q + counter[i],
-                        color: If(color[i] == "black", then: "black", else: tok.color)))))
-                    inbox[i].set(inbox[i].removing(at: j))
-                    color[i].set("white")
+            let pass = Do(Action.Label.pass, over: 1..<n) { i in
+                Guard(!state.active[i])
+                With(IntRange(1, through: state.inbox[i].count)) { j in
+                    Guard(state.inbox[i][j].recordFields.contains("q"))
+                    let tok = state.inbox[i][j].assuming(Token.self)
+                    state.inbox[i - 1].set(state.inbox[i - 1].appending(Message.second(Token.expression(type: Expr<FormalString>("tok"), q: tok.q + state.counter[i],
+                        color: If(state.color[i] == "black", then: Expr<FormalString>("black"), else: tok.color)))))
+                    state.inbox[i].set(state.inbox[i].removing(at: j))
+                    state.color[i].set("white")
                 }
             }
             WeakFairness(anyOf: [initiate, pass])
-            Do(Step.send, over: nodes) { i in
-                Guard(active[i])
+            Do(Action.Label.send, over: nodes) { i in
+                Guard(state.active[i])
                 With(nodes.removing(i)) { j in
-                    counter[i] += 1
-                    inbox[j].set(inbox[j].appending(Message.first(Payload.expression(type: "pl"))))
+                    state.counter[i] += 1
+                    state.inbox[j].set(state.inbox[j].appending(Message.first(Payload.expression(type: Expr<FormalString>("pl")))))
                 }
             }
-            Do(Step.receive, over: nodes) { i in
-                With(IntRange(1, through: inbox[i].count)) { j in
-                    Guard(!inbox[i][j].recordFields.contains("q"))
-                    counter[i].set(counter[i] - 1)
-                    color[i].set("black")
-                    active[i].set(true)
-                    inbox[i].set(inbox[i].removing(at: j))
+            Do(Action.Label.receive, over: nodes) { i in
+                With(IntRange(1, through: state.inbox[i].count)) { j in
+                    Guard(!state.inbox[i][j].recordFields.contains("q"))
+                    state.counter[i].set(state.counter[i] - 1)
+                    state.color[i].set("black")
+                    state.active[i].set(true)
+                    state.inbox[i].set(state.inbox[i].removing(at: j))
                 }
             }
-            Do(Step.deactivate, over: nodes) { i in Guard(active[i]); active[i].set(false) }
+            Do(Action.Label.deactivate, over: nodes) { i in Guard(state.active[i]); state.active[i].set(false) }
             let pending = Dictionary<Int, Int>.mapping(over: nodes) { i in
-                IntRange(1, through: inbox[i].count).filter { j in !inbox[i][j].recordFields.contains("q") }.count
+                IntRange(1, through: state.inbox[i].count).filter { j in !state.inbox[i][j].recordFields.contains("q") }.count
             }
-            let tokens = nodes.flatMapping { i in IntRange(1, through: inbox[i].count).filter { j in
-                inbox[i][j].recordFields.contains("q")
+            let tokens = nodes.flatMapping { i in IntRange(1, through: state.inbox[i].count).filter { j in
+                state.inbox[i][j].recordFields.contains("q")
             }.mapping { j in Pair<Int, Int>.literal(i, j) } }
-            Constraint(nodes.allSatisfy { i in pending[i] < 3 && counter[i] <= 3 })
+            Constraint(nodes.allSatisfy { i in pending[i] < 3 && state.counter[i] <= 3 })
             Invariant("TypeOK") {
-                active.keys == nodes && counter.keys == nodes && color.keys == nodes && inbox.keys == nodes
-                tokens.count == 1 && nodes.allSatisfy { i in colors.contains(color[i]) && IntRange(1, through: inbox[i].count).allSatisfy { j in
-                    let m = inbox[i][j]
+                state.active.keys == nodes && state.counter.keys == nodes && state.color.keys == nodes && state.inbox.keys == nodes
+                tokens.count == 1 && nodes.allSatisfy { i in colors.contains(state.color[i]) && IntRange(1, through: state.inbox[i].count).allSatisfy { j in
+                    let m = state.inbox[i][j]
                     return If(m.recordFields.contains("q"),
                               then: m.assuming(Token.self).type == "tok" && colors.contains(m.assuming(Token.self).color),
                               else: m.assuming(Payload.self).type == "pl")
                 } }
             }
             let position = Select(from: tokens) { _ in true }
-            let tok = inbox[position.first()][position.second()].assuming(Token.self)
+            let tok = state.inbox[position.first()][position.second()].assuming(Token.self)
             let projectedToken = RingToken.expression(pos: position.first(), q: tok.q, color: tok.color)
-            let abstract = Instance(of: SafraTerminationDetectionModel.Machine.self) { Bind(\.N, to: n) }
+            let abstract = Instance(of: SafraTerminationDetectionModel.Machine.self) { Bind(\.n, to: n) }
             Refinement("EWD998Spec", instance: abstract) {
-                Map(\.active, from: active)
-                Map(\.color, projecting: color)
-                Map(\.counter, from: counter)
+                Map(\.active, from: state.active)
+                Map(\.color, projecting: state.color)
+                Map(\.counter, from: state.counter)
                 Map(\.pending, projecting: pending)
                 Map(\.token, projecting: projectedToken)
             }
@@ -102,7 +119,7 @@ package enum EWD998SequenceChannelChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                      configuration: .init(n: 3),
                      checking: [.TypeOK, .EWD998Spec],
                      deadlock: nil)

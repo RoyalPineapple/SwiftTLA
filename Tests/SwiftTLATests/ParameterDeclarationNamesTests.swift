@@ -7,9 +7,9 @@ import Testing
     @Test("exact upstream names survive configuration, execution and formal export")
     func exactNamesAcrossGeneratedMachine() throws {
         let configuration = try UpstreamDeclarationNames.Configuration(writers: [1, 2])
-        let scenario = try #require(UpstreamDeclarationNames.validationScenarios().first)
+        let scenario = try #require(UpstreamDeclarationNames.Machine.validationScenarios().first)
         #expect(scenario.configuration == configuration)
-        var machine = try UpstreamDeclarationNames.makeMachine(configuration: configuration)
+        var machine = try UpstreamDeclarationNames.Machine.makeMachine(configuration: configuration)
         #expect(machine.configuration.writers == [1, 2])
         #expect(machine.state.published == -1)
         try machine.send(.publish)
@@ -36,15 +36,23 @@ import Testing
     @Test("an exact request identifies its Swift declaration when allocation cannot honor it",
           arguments: ["published", "Writers", "IF", "Init", "vars", "Bad-Name", ""])
     func rejectsUnavailableExactNames(_ requested: String) throws {
-        let spec = SpecParser.parseSpecClosure(named: "UnavailableName", try parseSpecTestClosure("""
-            { scope in
-                let writers = scope.parameter(tlaName: "Writers", as: Bool.self)
-                let published = scope.sharedVar(initial: -1)
-                let nextSequence = scope.sharedVar(tlaName: "\(requested)", initial: 0)
+        let source = """
+        struct UnavailableName {
+            struct Configuration { @TLAName("Writers") let writers: Bool }
+            struct State {
+                var published = -1
+                @TLAName("\(requested)") var nextSequence = 0
             }
-            """))
+            enum Action: String, CaseIterable, Sendable { case stay }
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, _ in
+                    Do(Action.stay) { state.published.set(state.published) }
+                }
+            }
+        }
+        """
         do {
-            _ = try spec.compile()
+            _ = try CompiledModel(source: source, declarationNamed: "UnavailableName")
             Issue.record("Accepted unavailable name '\(requested)'")
         } catch let error as CompilationDiagnostic {
             #expect(error.code == .invalidFormalDeclaration)
@@ -55,7 +63,7 @@ import Testing
 
     @Test("a configured parameter and a model value can share their published spelling")
     func modelValueCollision() throws {
-        let scenarios = try ParameterAndModelValueNames.validationScenarios()
+        let scenarios = try ParameterAndModelValueNames.Machine.validationScenarios()
         try #require(scenarios.count == 2)
         for scenario in scenarios {
             let selected = scenario.configuration.leader
@@ -86,7 +94,7 @@ import Testing
         #expect(LabeledParametersModel.Configuration.displayNames[\LabeledParametersModel.Configuration.limit] == "Visit limit")
         #expect(LabeledParametersModel.Configuration.displayNames[\LabeledParametersModel.Configuration.enabled] == "enabled")
 
-        let scenario = try #require(LabeledParametersModel.validationScenarios().first)
+        let scenario = try #require(LabeledParametersModel.Machine.validationScenarios().first)
         let machine = try #require(scenario.initialMachines().first)
         #expect(machine.configuration.limit == 1)
         #expect(try !compiledFixture(LabeledParametersModel.self, in: "ParameterDeclarationNamesFixtures.swift").render(validation: scenario).tlaBundle.tla.contains("Visit limit"))

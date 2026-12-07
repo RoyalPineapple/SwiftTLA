@@ -89,7 +89,7 @@ package enum InitialFailureEvidence {
         guard TLCReferencePin.isRevision(sourceSHA) else {
             throw InitialFailureEvidenceError.invalidSourceSHA
         }
-        let native = try CheckedAdditionPrefixInitialModel.initialOutcomes()
+        let native = try CheckedAdditionPrefixInitialModel.Machine.initialOutcomes()
         guard native.states.isEmpty, let site = native.firstFailureInitializerOrdinal,
               case .integerOverflow(.addition, let operands)? = native.firstFailure,
               operands.count == 2 else {

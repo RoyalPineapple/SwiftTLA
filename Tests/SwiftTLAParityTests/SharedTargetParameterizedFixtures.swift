@@ -2,14 +2,19 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct SharedTargetParameterizedModel {
-    enum Step: String, CaseIterable { case openDoor }
+enum SharedTargetParameterizedModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: Hashable, Sendable {
+        case openDoor(trigger: Int)
+    }
 
     static var spec: TLASpec {
-        #spec { scope in
-            let value = scope.sharedVar(initial: 0)
-            Do(Step.openDoor, over: Set<Int>([0, 1])) { trigger in
-                Assign(value, to: 1)
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.Label.openDoor, over: Set<Int>([0, 1])) { trigger in
+                Assign(state.value, to: 1)
             }
         }
     }

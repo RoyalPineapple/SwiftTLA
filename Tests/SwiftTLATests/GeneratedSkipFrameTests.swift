@@ -15,7 +15,7 @@ struct GeneratedSkipFrameTests {
             .appendingPathComponent("GeneratedSkipFrameFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "GeneratedSkipFrameModel" })
         let model = try TLASpecVerifier.parseAndVerify(declaration)
         let actions = model.program.behavior.actions
@@ -69,7 +69,7 @@ struct GeneratedSkipFrameTests {
             .standardizedFileURL
         #expect(tla == (try String(contentsOf: module, encoding: .utf8)))
 
-        let machine = try GeneratedSkipFrameModel.makeMachine()
+        let machine = try GeneratedSkipFrameModel.Machine.makeMachine()
         let successors = try machine.successors(for: .stay)
         #expect(successors.count == 1)
         let successor = try #require(successors.first)

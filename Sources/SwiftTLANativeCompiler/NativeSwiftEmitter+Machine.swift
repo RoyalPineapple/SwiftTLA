@@ -35,6 +35,18 @@ extension NativeSwiftEmitter {
         let registerInitializers = try zip(registers, registerNames).map { register, name in
             "\(name): \(try expression(program.behavior.checkingRegisterInitializations[register.id]!))"
         }.joined(separator: ", ")
+        let configurationComparison: String
+        if program.layout.parameters.isEmpty {
+            configurationComparison = "true"
+        } else if model.projectedConfigurationFields.isEmpty {
+            configurationComparison = "configuration == other.configuration"
+        } else {
+            configurationComparison = """
+            guard let left = try? configuration.formalParameters(),
+                  let right = try? other.configuration.formalParameters() else { return false }
+            return left == right
+            """
+        }
         var machineDeclarations = try nativeDeclarations("""
         public struct CheckingRegisters: Sendable {
             \(registerFields)
@@ -107,7 +119,7 @@ extension NativeSwiftEmitter {
         declarations += try nativeDeclarations("""
         public func describeForReport(_ snapshot: Snapshot) -> \(nativeStringType) { snapshot.state._nativeReportFields }
         public func hasSameConfiguration(as other: Self) -> \(nativeBoolType) {
-            \(program.layout.parameters.isEmpty ? "true" : "configuration == other.configuration")
+            \(configurationComparison)
         }
         """)
         let stateFields = try api.variables.map { variable in
@@ -468,10 +480,12 @@ extension NativeSwiftEmitter {
             let equalityBody: String
             let hashBody: String
             if let members = type.recordFields {
-                equalityBody = members.map {
-                    "guard \(equal($0.type, "lhs.`" + $0.name + "`", "rhs.`" + $0.name + "`")) else { return false }"
+                equalityBody = members.enumerated().map { index, member in
+                    "guard \(equal(member.type, fieldRead("lhs", type: type, index: index), fieldRead("rhs", type: type, index: index))) else { return false }"
                 }.joined(separator: "\n") + "\nreturn true"
-                hashBody = members.map { hash($0.type, "value.`" + $0.name + "`", into: "hasher") }.joined(separator: "\n")
+                hashBody = members.enumerated().map { index, member in
+                    hash(member.type, fieldRead("value", type: type, index: index), into: "hasher")
+                }.joined(separator: "\n")
             } else {
                 switch type {
                 case .named(let name):
@@ -609,12 +623,18 @@ extension NativeSwiftEmitter {
             var pending = [type]
             while let member = pending.popLast() {
                 switch member {
-                case .bool, .int: continue
+                case .bool, .int, .string: continue
+                case .tuple(let fields) where fields.count == 2 && NativeTypeDeclarations.usesPublicTuple(member, authoredRecords: model.authoredStorageRecords):
+                    pending.append(contentsOf: fields)
                 case .named(let name) where model.sourceSetIdentities.contains(name): continue
                 case .nominalRecord(let name, _) where model.sourceSetIdentities.contains(name) &&
                     (NativeTypeDeclarations.supportsPublicValueType(member) || model.authoredStorageRecords.contains(member)): continue
-                case .oneOf where NativeTypeDeclarations.supportsPublicValueType(member) && hasDistinctRecordShapes(member):
-                    continue
+                case .oneOf where NativeTypeDeclarations.supportsPublicValueType(member) && hasDistinctRecordShapes(member): continue
+                case .oneOf(let left, let right):
+                    guard NativeTypeDeclarations.supportsPublicValueType(member, authoredRecords: model.authoredStorageRecords),
+                          (try? CompiledValueType.preservingUnion(left, right, namedDomains: program.enums.domains)) != nil else { return false }
+                    pending.append(left)
+                    pending.append(right)
                 case .array(let element):
                     pending.append(element)
                 case .set(let element) where nativeSetIdentity(for: member) != nil:
@@ -3651,7 +3671,7 @@ struct ActionOperandCheck {
         guard expression.resultType == .int || expression.resultType == .bool else { return nil }
         switch expression.operation {
         case .stateVariable(let variable):
-            return stateFields[variable].map { ["state", ".", "state", ".", $0] }
+            return stateFields[variable].map { ["state", ".", "state"] + $0.split(separator: ".").flatMap { [".", String($0)] } }
         case .tupleLength where expression.resultType == .int && expression.children.count == 1:
             let sequence = expression.children[0]
             guard case .array = sequence.resultType,

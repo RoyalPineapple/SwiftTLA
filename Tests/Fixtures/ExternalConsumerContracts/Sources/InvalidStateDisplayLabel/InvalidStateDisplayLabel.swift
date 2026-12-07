@@ -2,12 +2,12 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct InvalidStateDisplayLabel {
+enum InvalidStateDisplayLabel {
+    struct State {
+        @TLAName(label: "") var count = 0
+    }
+
     static var spec: TLASpec {
-        #spec("InvalidStateDisplayLabel") { scope in
-            let valid = scope.sharedVar(initial: 0)
-            let empty = scope.sharedVar(label: "", initial: 0)
-            Invariant("safe") { valid == 0 }
-        }
+        #spec(State.self) { state in Invariant("Safe") { state.count == 0 } }
     }
 }

@@ -144,6 +144,7 @@ extension TypedExpression where ExpressionValue: _GeneratedRecordValue {
 public struct Expr<T: TLAValueType>: TypedExpression {
   public var expr: Self { self }
   public let raw: StateExpr
+  @_disfavoredOverload
   public init(_ raw: StateExpr) { self.raw = raw }
   public init(_ value: T) { raw = value.sourceIssue.map(StateExpr.sourceIssue) ?? .value(value.tlaValue) }
   public var stateExpr: StateExpr { raw }

@@ -127,8 +127,14 @@ extension ModelExpansion {
             if let host = declaration.asProtocol(NamedDeclSyntax.self),
                let header = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text)?.header,
                record.name.text == header.state {
-                if let effects = header.effects { return [AttributeSyntax(stringLiteral: "@_TLAState(\(effects)Requests.self)")] }
-                return ["@_TLAState"]
+                var arguments = header.effects.map { ["\($0)Requests.self"] } ?? []
+                if declaration.memberBlock.members.contains(where: {
+                    $0.decl.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == "Int"
+                }) {
+                    arguments.append("shadowedInt: true")
+                }
+                let suffix = arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))"
+                return [AttributeSyntax(stringLiteral: "@_TLAState" + suffix)]
             }
             guard !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType"),
                   let source = declaration.memberBlock.members.compactMap({ $0.decl.as(StructDeclSyntax.self) })

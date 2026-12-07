@@ -5,10 +5,16 @@ import SwiftTLA
 package struct AuthoredStateField {
     package let name: String
     package let tlaName: String?
+    package let displayLabel: String?
     private enum FieldType {
         case annotated(TypeSyntax), inferred(CompiledValueType)
     }
     private let fieldType: FieldType
+    package var annotatedType: TypeSyntax? {
+        guard case .annotated(let type) = fieldType else { return nil }
+        return type
+    }
+
     package var type: String {
         switch fieldType {
         case .annotated(let type): type.trimmedDescription
@@ -31,7 +37,11 @@ package struct AuthoredStateField {
     package let preferredInitial: ExprSyntax?
     package var fixedInitial: ExprSyntax? { preferredInitial ?? initial }
     package let configurationDomain: ExprSyntax?
-    package let domainKeysIndex: Int?
+    package enum DomainDependency {
+        case keys(Int)
+        case expression(input: Int, binder: String)
+    }
+    package let domainDependency: DomainDependency?
     package let implicitDomain: ImplicitConfigurationDomain?
     package var hasExplicitDomain: Bool { configurationDomain != nil }
     package let identifier: TokenSyntax
@@ -129,8 +139,9 @@ package struct AuthoredStateField {
                 throw SourceParseDiagnostic(message: configuration ? "Declare each Configuration input as a stored let." : "Declare each persistent State field as a stored var.", source: member)
             }
             var tlaName: String?
+            var displayLabel: String?
             var domain: ExprSyntax?
-            var domainKeysIndex: Int?
+            var dependency: DomainDependency?
             for entry in variable.attributes {
                 guard let attribute = entry.as(AttributeSyntax.self),
                       let arguments = attribute.arguments?.as(LabeledExprListSyntax.self), let argument = arguments.first else {
@@ -142,16 +153,38 @@ package struct AuthoredStateField {
                         throw SourceParseDiagnostic(message: "Use a literal formal name with @TLAName.", source: attribute)
                     }
                     tlaName = name
+                case "TLAName" where displayLabel == nil && arguments.count == 1 && argument.label?.text == "label":
+                    guard let label = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+                          !label.isEmpty else {
+                        throw SourceParseDiagnostic(message: "Use a nonempty literal display label.", source: attribute)
+                    }
+                    displayLabel = label
                 case "TLADomain" where configuration && domain == nil:
                     if arguments.count == 1, argument.label == nil {
                         domain = argument.expression
-                    } else if arguments.count == 2, argument.label?.text == "keys", arguments.last?.label?.text == "values",
+                    } else if arguments.count == 2,
                               let path = argument.expression.as(KeyPathExprSyntax.self),
                               path.root?.trimmedDescription == state.name.text, path.components.count == 1,
                               let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
-                              let index = earlierFields[property.declName.baseName.text] {
-                        domainKeysIndex = index
-                        domain = arguments.last?.expression
+                              let index = earlierFields[property.declName.baseName.sourceIdentifierName],
+                              let last = arguments.last {
+                        switch (argument.label?.text, last.label?.text) {
+                        case ("keys", "values"):
+                            dependency = .keys(index)
+                            domain = last.expression
+                        case ("from", nil):
+                            guard let closure = last.expression.as(ClosureExprSyntax.self),
+                                  ModelSpecificationSyntax.parameterNames(in: closure).count == 1,
+                                  let binder = ModelSpecificationSyntax.parameterNames(in: closure).first,
+                                  closure.statements.count == 1,
+                                  let expression = closure.statements.first?.item.as(ExprSyntax.self) else {
+                                throw SourceParseDiagnostic(message: "Give the domain one input and one expression.", source: last)
+                            }
+                            dependency = .expression(input: index, binder: binder)
+                            domain = expression
+                        default:
+                            throw SourceParseDiagnostic(message: "Invalid dependent configuration domain.", source: attribute)
+                        }
                     } else {
                         throw SourceParseDiagnostic(message: "Use a value domain or a key path to an earlier Configuration field and a value domain.", source: attribute)
                     }
@@ -182,10 +215,10 @@ package struct AuthoredStateField {
                     }
                 }
             }
-            earlierFields[identifier.text] = earlierFields.count
-            return Self(name: identifier.text, tlaName: tlaName, fieldType: type, initial: initial,
+            earlierFields[identifier.sourceIdentifierName] = earlierFields.count
+            return Self(name: identifier.sourceIdentifierName, tlaName: tlaName, displayLabel: displayLabel, fieldType: type, initial: initial,
                         preferredInitial: preferred.flatMap { $0[identifier.identifier?.name ?? identifier.text] ?? initial },
-                        configurationDomain: domain, domainKeysIndex: domainKeysIndex, implicitDomain: implicitDomain, identifier: identifier)
+                        configurationDomain: domain, domainDependency: dependency, implicitDomain: implicitDomain, identifier: identifier)
         }
         if let preferred, !Set(preferred.keys).isSubset(of: Set(fields.map(\.name))) || fields.contains(where: { $0.preferredInitial == nil }) {
             throw SourceParseDiagnostic(message: "Initialize every required State field and use only its stored field names.", source: state)

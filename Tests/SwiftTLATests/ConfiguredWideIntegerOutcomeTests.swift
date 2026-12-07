@@ -5,7 +5,7 @@ import Testing
 struct ConfiguredWideIntegerOutcomeTests {
     @Test("Configured output retains successful wide additions")
     func wideValuesCommit() throws {
-        var machine = try ConfiguredWideIntegerSuccessModel.makeMachine()
+        var machine = try ConfiguredWideIntegerSuccessModel.Machine.makeMachine()
         try machine.send(.add)
         #expect(machine.state.small == 2_147_483_648)
         #expect(machine.state.maximum == Int.max)
@@ -30,7 +30,7 @@ struct ConfiguredWideIntegerOutcomeTests {
 
     @Test("Configured ranges and literal domains bind the selected wide integer values")
     func wideIntegerParameterBindings() throws {
-        let scenario = try #require(ConfiguredWideIntegerParameterModel.validationScenarios().first)
+        let scenario = try #require(ConfiguredWideIntegerParameterModel.Machine.validationScenarios().first)
         let rendered = try compiledFixture(ConfiguredWideIntegerParameterModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render(validation: scenario)
         try retainConfiguredOutput(rendered)
         let cfg = try #require(rendered.tlaBundle.root.cfg)
@@ -45,7 +45,7 @@ struct ConfiguredWideIntegerOutcomeTests {
     func integerRefinementSubstitutions() throws {
         let source = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render()
         let linked = try source.addingGeneratedRefinement("Projected", instance: "projected",
-            of: ConfiguredWideIntegerSuccessModel.self, compiler: compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift"), configuration: .init(),
+            of: ConfiguredWideIntegerSuccessModel.Machine.self, compiler: compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift"), configuration: .init(),
             parameters: [], state: [(\ConfiguredWideIntegerSuccessModel.State.small, "0"),
                                     (\ConfiguredWideIntegerSuccessModel.State.maximum, "limit"),
                                     (\ConfiguredWideIntegerSuccessModel.State.committed, "flag")])
@@ -58,7 +58,7 @@ struct ConfiguredWideIntegerOutcomeTests {
 
     @Test("Shared conditional arithmetic evaluates only its selected arm")
     func selectedArmDeterminesTheFailure() throws {
-        var machine = try ConditionalArithmeticModel.makeMachine()
+        var machine = try ConditionalArithmeticModel.Machine.makeMachine()
         try machine.send(.copy)
         #expect(machine.state.first == 2 && machine.state.second == 2)
         try machine.send(.arm)

@@ -8,7 +8,7 @@ import UpstreamParity
 struct ScopedReachabilityTests {
     @Test("scoped reachability requires one coherent all-member witness")
     func checksOneState() throws {
-        let scenarios = try ScopedReachabilityClaims.validationScenarios()
+        let scenarios = try ScopedReachabilityClaims.Machine.validationScenarios()
         let graph = try scenarios[0].explore(maximumStates: 20)
         #expect(graph.reachabilityResults[.AllOwn] == .unreachable)
         guard case .reached(let state) = graph.reachabilityResults[.AllVisited] else {
@@ -67,7 +67,7 @@ struct ScopedReachabilityTests {
         let goal = Reachable("Goal") { true }
         let spec = TLASpec("Sequential") {
             Algorithm("Worker") {
-                Do(ScopedReachabilityClaims.Step.visit) { Skip() }
+                Do(ScopedReachabilityClaims.Action.Label.visit) { Skip() }
                 goal
             }
             Validation("Check") {}.checking(only: [goal])

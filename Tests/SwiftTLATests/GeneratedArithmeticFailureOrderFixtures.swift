@@ -2,86 +2,116 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct GeneratedArithmeticFailureOrderModel: Sendable {
-    enum Step: String, CaseIterable { case compute }
+enum GeneratedArithmeticFailureOrderModel: Sendable {
+    struct State {
+        var numerator: Int = 9_223_372_036_854_775_807
+        var divisor: Int = 0
+        var quotient: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compute
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedArithmeticFailureOrderModel") { scope in
-            let numerator = scope.sharedVar(initial: 9_223_372_036_854_775_807)
-            let divisor = scope.sharedVar(initial: 0)
-            let quotient = scope.sharedVar(initial: 0)
-            Do(Step.compute) {
-                Assign(quotient, to: (numerator + 1) / (1 / divisor))
+        #spec(State.self, actions: Action.self, named: "GeneratedArithmeticFailureOrderModel") { state in
+            Do(Action.compute) {
+                Assign(state.quotient, to: (state.numerator + 1) / (1 / state.divisor))
             }
         }
     }
 }
 
 @TLAModel
-struct GeneratedNegativeModuloFailureModel: Sendable {
-    enum Step: String, CaseIterable { case compute }
+enum GeneratedNegativeModuloFailureModel: Sendable {
+    struct State {
+        var dividend: Int = -7
+        var divisor: Int = -1
+        var remainder: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compute
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedNegativeModuloFailureModel") { scope in
-            let dividend = scope.sharedVar(initial: -7)
-            let divisor = scope.sharedVar(initial: -1)
-            let remainder = scope.sharedVar(initial: 0)
-            Do(Step.compute) {
-                Assign(remainder, to: dividend % divisor)
+        #spec(State.self, actions: Action.self, named: "GeneratedNegativeModuloFailureModel") { state in
+            Do(Action.compute) {
+                Assign(state.remainder, to: state.dividend % state.divisor)
             }
         }
     }
 }
 
 @TLAModel
-struct GeneratedMembershipFailureOrderModel: Sendable {
-    enum Step: String, CaseIterable { case compute }
+enum GeneratedMembershipFailureOrderModel: Sendable {
+    struct State {
+        var numerator: Int = 9_223_372_036_854_775_807
+        var divisor: Int = 0
+        var found: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compute
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedMembershipFailureOrderModel") { scope in
-            let numerator = scope.sharedVar(initial: 9_223_372_036_854_775_807)
-            let divisor = scope.sharedVar(initial: 0)
-            let found = scope.sharedVar(initial: false)
-            Do(Step.compute) {
-                Assign(found, to: SetExpr<Int>.literal(1 / divisor).contains(numerator + 1))
+        #spec(State.self, actions: Action.self, named: "GeneratedMembershipFailureOrderModel") { state in
+            Do(Action.compute) {
+                Assign(state.found, to: SetExpr<Int>.literal(1 / state.divisor).contains(state.numerator + 1))
             }
         }
     }
 }
 
 @TLAModel
-struct GeneratedTupleFailureOrderModel: Sendable {
-    enum Step: String, CaseIterable { case compute, overflow }
+enum GeneratedTupleFailureOrderModel: Sendable {
+    struct State {
+        var numerator: Int = 9_223_372_036_854_775_807
+        var divisor: Int = 0
+        var result: [Int] = []
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compute
+        case overflow
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedTupleFailureOrderModel") { scope in
-            let numerator = scope.sharedVar(initial: 9_223_372_036_854_775_807)
-            let divisor = scope.sharedVar(initial: 0)
-            let result = scope.sharedVar(initial: TupleExpr<Int>())
-            Do(Step.compute) {
-                Assign(result, to: TupleExpr<Int>.literal(1 / divisor, numerator + 1))
+        #spec(State.self, actions: Action.self, named: "GeneratedTupleFailureOrderModel") { state in
+            Do(Action.compute) {
+                Assign(state.result, to: TupleExpr<Int>.literal(1 / state.divisor, state.numerator + 1).assuming(Array<Int>.self))
             }
-            Do(Step.overflow) {
-                Assign(result, to: TupleExpr<Int>.literal(numerator + 1, 0))
+            Do(Action.overflow) {
+                Assign(state.result, to: TupleExpr<Int>.literal(state.numerator + 1, 0).assuming(Array<Int>.self))
             }
         }
     }
 }
 
 @TLAModel
-struct GeneratedConditionalArithmeticFailureModel: Sendable {
-    enum Step: String, CaseIterable { case compute }
+enum GeneratedConditionalArithmeticFailureModel: Sendable {
+    struct State {
+        var attempt: Bool
+        var divisor: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compute
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedConditionalArithmeticFailureModel") { scope in
-            let attempt = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, true))
-            let divisor = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(-1, 0))
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.compute) {
-                If(attempt) {
-                    Assign(result, to: 1 / divisor)
+        #spec(State.self, actions: Action.self, named: "GeneratedConditionalArithmeticFailureModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                attempt: .oneOf(SetExpr<Bool>.literal(false, true)),
+                divisor: .oneOf(SetExpr<Int>.literal(-1, 0)))
+
+            Do(Action.compute) {
+                If(state.attempt) {
+                    Assign(state.result, to: 1 / state.divisor)
                 } else: {
-                    Assign(result, to: 1 / (divisor + 1))
+                    Assign(state.result, to: 1 / (state.divisor + 1))
                 }
             }
         }
@@ -89,18 +119,26 @@ struct GeneratedConditionalArithmeticFailureModel: Sendable {
 }
 
 @TLAModel
-struct GeneratedFallibleConditionModel: Sendable {
-    enum Step: String, CaseIterable { case compute }
+enum GeneratedFallibleConditionModel: Sendable {
+    struct State {
+        var divisor: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compute
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedFallibleConditionModel") { scope in
-            let divisor = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(9_223_372_036_854_775_807, -3, -2, 0))
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.compute) {
-                If(divisor + 1 > 0) {
-                    Assign(result, to: 1 / divisor)
+        #spec(State.self, actions: Action.self, named: "GeneratedFallibleConditionModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                divisor: .oneOf(SetExpr<Int>.literal(9_223_372_036_854_775_807, -3, -2, 0)))
+
+            Do(Action.compute) {
+                If(state.divisor + 1 > 0) {
+                    Assign(state.result, to: 1 / state.divisor)
                 } else: {
-                    Assign(result, to: 1 / (divisor + 2))
+                    Assign(state.result, to: 1 / (state.divisor + 2))
                 }
             }
         }
@@ -108,19 +146,27 @@ struct GeneratedFallibleConditionModel: Sendable {
 }
 
 @TLAModel
-struct GeneratedMembershipConditionalFailureModel: Sendable {
-    enum Step: String, CaseIterable { case compute }
+enum GeneratedMembershipConditionalFailureModel: Sendable {
+    struct State {
+        var member: Int
+        var divisor: Int = 0
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compute
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedMembershipConditionalFailureModel") { scope in
-            let member = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(1, 2))
-            let divisor = scope.sharedVar(initial: 0)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.compute) {
-                If(SetExpr<Int>.literal(1).contains(member)) {
-                    Assign(result, to: 1 / divisor)
+        #spec(State.self, actions: Action.self, named: "GeneratedMembershipConditionalFailureModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                member: .oneOf(SetExpr<Int>.literal(1, 2)))
+
+            Do(Action.compute) {
+                If(SetExpr<Int>.literal(1).contains(state.member)) {
+                    Assign(state.result, to: 1 / state.divisor)
                 } else: {
-                    Assign(result, to: 1)
+                    Assign(state.result, to: 1)
                 }
             }
         }

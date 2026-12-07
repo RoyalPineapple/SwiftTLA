@@ -20,7 +20,7 @@ struct MathematicalIntegerDomainTests {
         for values: Set<Int> in [[], [-7, 42], [Int.min, Int.max]] {
             let configuration = try MathematicalIntegerDomainModel.Configuration(Values: values)
             let input = values.sorted()
-            var machine = try MathematicalIntegerDomainModel.makeMachine(
+            var machine = try MathematicalIntegerDomainModel.Machine.makeMachine(
                 .init(value: Int.min, copy: Int.min + 1, sequence: input), configuration: configuration)
             try machine.send(.increment)
             #expect(machine.state.value == Int.min + 1)
@@ -28,15 +28,15 @@ struct MathematicalIntegerDomainTests {
             #expect(machine.state.sequence == input)
             for value in [Int.min, 0, Int.max - 1] {
                 let state = MathematicalIntegerDomainModel.State(value: value, copy: value + 1, sequence: input)
-                #expect(try MathematicalIntegerDomainModel.makeMachine(state,
+                #expect(try MathematicalIntegerDomainModel.Machine.makeMachine(state,
                     configuration: configuration).state == state)
             }
             #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
-                try MathematicalIntegerDomainModel.makeMachine(
+                try MathematicalIntegerDomainModel.Machine.makeMachine(
                     .init(value: Int.max, copy: Int.max, sequence: input), configuration: configuration)
             }
             #expect(throws: NativeMachineEvaluationError.nonEnumerableIntegerDomain) {
-                try MathematicalIntegerDomainModel.initialMachines(configuration: configuration)
+                try MathematicalIntegerDomainModel.Machine.initialMachines(configuration: configuration)
             }
             let bundle = try compiledFixture(MathematicalIntegerDomainModel.self, in: "MathematicalIntegerDomainFixtures.swift").render(configuration: configuration).tlaBundle
             #expect(bundle.tla.contains("ASSUME Values \\in SUBSET (Int)"))
@@ -176,7 +176,7 @@ struct MathematicalIntegerDomainTests {
         }
         let unavailableConfiguration = try MathematicalIntegerDomainModel.Configuration(Values: [])
         do {
-            let result = try MathematicalIntegerDomainModel.initialOutcomes(configuration: unavailableConfiguration)
+            let result = try MathematicalIntegerDomainModel.Machine.initialOutcomes(configuration: unavailableConfiguration)
             Issue.record("Native non-enumerable Int returned model outcomes: states=\(result.states.count), failure=\(String(describing: result.firstFailure)), initializer=\(String(describing: result.firstFailureInitializerOrdinal))")
         } catch let failure as NativeMachineEvaluationError {
             #expect(failure == .nonEnumerableIntegerDomain)

@@ -17,14 +17,16 @@ struct EvaluatedNumericEnumProjectionFixture {
 
     static var spec: TLASpec {
         #spec {
-            let algorithm = Algorithm(label: "EvaluatedNumericEnumProjection", scoped: { scope in
-                let number = scope.sharedVar(initial: Number.one)
-                let sum = scope.sharedVar(initial: 0)
+            let number = Var<Number>("number")
+            let sum = Var<Int>("sum")
+            Variable(number, Number.one)
+            Variable(sum, 0)
+            let algorithm = Algorithm(label: "EvaluatedNumericEnumProjection") {
                 Do(Step.advance) {
                     Assign(number, to: Number.one)
                     Assign(sum, to: Expr<Int>(number.stateExpr) + 9223372036854775807)
                 }
-            })
+            }
             algorithm
         }
     }

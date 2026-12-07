@@ -2,21 +2,32 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct NonEmptySubsetSelectionModel: Sendable {
-    package enum Step: String, CaseIterable { case keep }
+package enum NonEmptySubsetSelectionModel: Sendable {
+    package struct Configuration {
+        @TLADomain(Set<Set<Int>>([Set<Int>([1, 2]), Set<Int>([1, 2, 3])])) package let members: Set<Int>
+    }
+
+    package struct State {
+        package var selectedKeys: Set<Int>
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case keep
+        case Terminating
+    }
 
     package static var spec: TLASpec {
-        #spec("NonEmptySubsetSelection") { model in
-            let members = model.parameter(as: Set<Int>.self,
-                in: Set<Set<Int>>([Set<Int>([1, 2]), Set<Int>([1, 2, 3])]))
-            let selection = Algorithm(scoped: { scope in
-                let selectedKeys = scope.sharedVar(initiallyIn: NonEmptySubsets(of: members))
-                Do(Step.keep) { Assign(selectedKeys, to: selectedKeys.expr) }
-            })
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "NonEmptySubsetSelection") { (scope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: scope,
+                selectedKeys: .oneOf(NonEmptySubsets(of: config.members)))
+
+            let selection = Algorithm {
+                Do(Action.keep) { Assign(state.selectedKeys, to: state.selectedKeys.expr) }
+            }
             selection
-            let twoMembers = Validation { Bind(members, to: Set<Int>([1, 2])) }
+            let twoMembers = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([1, 2])) }
             twoMembers
-            let threeMembers = Validation { Bind(members, to: Set<Int>([1, 2, 3])) }
+            let threeMembers = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([1, 2, 3])) }
             threeMembers
         }
     }

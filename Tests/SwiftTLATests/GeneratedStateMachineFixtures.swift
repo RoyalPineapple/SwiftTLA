@@ -7,7 +7,7 @@ import SwiftParser
 import SwiftSyntax
 
 @TLAModel
-struct SanitizedActionModel {
+enum SanitizedActionModel {
     static var spec: TLASpec {
         #spec("SanitizedActionModel") {
             let value = Var<Int>("value")
@@ -21,7 +21,7 @@ struct SanitizedActionModel {
 }
 
 @TLAModel
-struct InvocationNamedActionModel {
+enum InvocationNamedActionModel {
     static var spec: TLASpec {
         #spec("InvocationNamedActionModel") {
             let value = Var<Int>("value")
@@ -32,8 +32,7 @@ struct InvocationNamedActionModel {
 }
 
 @TLAModel
-struct GeneratedAlgorithmCounter {
-    enum Step: String, CaseIterable { case increment }
+enum GeneratedAlgorithmCounter {
 
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case left
@@ -44,50 +43,63 @@ struct GeneratedAlgorithmCounter {
         var tlaValue: TLAValue { .string(rawValue) }
     }
 
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: Hashable, Sendable {
+        case increment(process: Node)
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("GeneratedAlgorithmCounter") {
-            let generatedAlgorithmCounter = Algorithm(label: "GeneratedAlgorithmCounter", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
+        #spec(State.self, actions: Action.self, named: "GeneratedAlgorithmCounter") { state in
+            let generatedAlgorithmCounter = Algorithm(label: "GeneratedAlgorithmCounter") {
                 Each(Node.all, fairness: .weak) { _ in
-                    While(Step.increment, count < 2) {
-                        Guard(count < 2)
-                        Assert(count >= 0)
-                        Assign(count, to: count + 1)
+                    While(Action.Label.increment, state.count < 2) {
+                        Guard(state.count < 2)
+                        Assert(state.count >= 0)
+                        Assign(state.count, to: state.count + 1)
                     }
                 }
-            })
+            }
             generatedAlgorithmCounter
         }
     }
 }
 
 @TLAModel
-struct SeededCounterMachine {
-    enum Step: String, CaseIterable { case advance }
+enum SeededCounterMachine {
+    struct State {
+        var value: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("SeededCounterMachine") {
-            let seededCounterMachine = Algorithm(label: "SeededCounterMachine", scoped: { scope in
-                let value = scope.sharedVar(_name: "value", initiallyIn: 0...2)
-
-                While(Step.advance, true) {
+        #spec(State.self, actions: Action.self, named: "SeededCounterMachine") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                value: .oneOf(IntRange(0, through: 2)))
+            let seededCounterMachine = Algorithm(label: "SeededCounterMachine") {
+                While(Action.advance, true) {
                     Either {
-                        Guard(value < 2)
-                        Assign(value, to: value + 1)
+                        Guard(state.value < 2)
+                        Assign(state.value, to: state.value + 1)
                     } or: {
-                        Guard(value == 2)
-                        Assign(value, to: 0)
+                        Guard(state.value == 2)
+                        Assign(state.value, to: 0)
                     }
                 }
-            })
+            }
             seededCounterMachine
         }
     }
 }
 
 @TLAModel
-struct GeneratedRestrictedProcessDomain {
-    enum Step: String, CaseIterable { case increment }
+enum GeneratedRestrictedProcessDomain {
 
     enum Member: Int, CaseIterable, FiniteTLAValueDomain {
         case worker = 1
@@ -97,111 +109,140 @@ struct GeneratedRestrictedProcessDomain {
         var tlaValue: TLAValue { .int(rawValue) }
     }
 
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case increment
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("GeneratedRestrictedProcessDomain") {
-            let generatedRestrictedProcessDomain = Algorithm(label: "GeneratedRestrictedProcessDomain", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
+        #spec(State.self, actions: Action.self, named: "GeneratedRestrictedProcessDomain") { state in
+            let generatedRestrictedProcessDomain = Algorithm(label: "GeneratedRestrictedProcessDomain") {
                 Each(Member.all) { _ in
-                    Do(Step.increment) {
-                        Assign(count, to: count + 1)
+                    Do(Action.increment) {
+                        Assign(state.count, to: state.count + 1)
                     }
                 }
-            })
+            }
             generatedRestrictedProcessDomain
         }
     }
 }
 
 @TLAModel
-struct GeneratedSequentialCounter {
-    enum Step: String, CaseIterable {
+enum GeneratedSequentialCounter {
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
         case increment
         case finish
+        case Terminating
     }
 
     static var spec: TLASpec {
-        #spec("GeneratedSequentialCounter") {
-            let generatedSequentialCounter = Algorithm(label: "GeneratedSequentialCounter", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
-                Do(Step.increment) {
-                    Let(count + 1) { nextCount in
-                        Assign(count, to: nextCount.expr)
+        #spec(State.self, actions: Action.self, named: "GeneratedSequentialCounter") { state in
+            let generatedSequentialCounter = Algorithm(label: "GeneratedSequentialCounter") {
+                Do(Action.increment) {
+                    Let(state.count + 1) { nextCount in
+                        Assign(state.count, to: nextCount.expr)
                     }
                 }
-                Do(Step.finish) {
+                Do(Action.finish) {
                     Stop()
                 }
-            })
+            }
             generatedSequentialCounter
         }
     }
 }
 
 @TLAModel
-struct GeneratedSavedValueSwap {
-    enum Step: String, CaseIterable { case swap }
+enum GeneratedSavedValueSwap {
+    struct State {
+        var left: Int = 1
+        var right: Int = 2
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case swap
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedSavedValueSwap") {
-            let generatedSavedValueSwap = Algorithm(label: "GeneratedSavedValueSwap", scoped: { scope in
-                let left = scope.sharedVar(_name: "left", initial: 1)
-                let right = scope.sharedVar(_name: "right", initial: 2)
-                Do(Step.swap) {
-                    let originalLeft = left
-                    Assign(left, to: right)
-                    Assign(right, to: originalLeft)
+        #spec(State.self, actions: Action.self, named: "GeneratedSavedValueSwap") { state in
+            let generatedSavedValueSwap = Algorithm(label: "GeneratedSavedValueSwap") {
+                Do(Action.swap) {
+                    let originalLeft = state.left
+                    Assign(state.left, to: state.right)
+                    Assign(state.right, to: originalLeft)
                 }
-            })
+            }
             generatedSavedValueSwap
         }
     }
 }
 
 @TLAModel
-struct GeneratedPairPattern {
-    enum Step: String, CaseIterable { case choose }
+enum GeneratedPairPattern {
+    struct State {
+        var selected: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case choose
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedPairPattern") {
-            let generatedPairPattern = Algorithm(label: "GeneratedPairPattern", scoped: { scope in
-                let selected = scope.sharedVar(_name: "selected", initial: 0)
-                Do(Step.choose) {
+        #spec(State.self, actions: Action.self, named: "GeneratedPairPattern") { state in
+            let generatedPairPattern = Algorithm(label: "GeneratedPairPattern") {
+                Do(Action.choose) {
                     With(SetExpr<Pair<Int, Bool>>.literal(
                         Pair(first: 1, second: true),
                         Pair(first: 2, second: false)
                     )) { number, flag in
                         Assert((number.expr == 1) || !flag.expr)
-                        Assign(selected, to: number.expr)
+                        Assign(state.selected, to: number.expr)
                     }
                 }
-            })
+            }
             generatedPairPattern
         }
     }
 }
 
 @TLAModel
-struct GeneratedDuplicateSuccessor {
-    enum Step: String, CaseIterable { case choose }
+enum GeneratedDuplicateSuccessor {
+    struct State {
+        var selected: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case choose
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedDuplicateSuccessor") {
-            let generatedDuplicateSuccessor = Algorithm(label: "GeneratedDuplicateSuccessor", scoped: { scope in
-                let selected = scope.sharedVar(_name: "selected", initial: 0)
-                Do(Step.choose) {
+        #spec(State.self, actions: Action.self, named: "GeneratedDuplicateSuccessor") { state in
+            let generatedDuplicateSuccessor = Algorithm(label: "GeneratedDuplicateSuccessor") {
+                Do(Action.choose) {
                     With(SetExpr<Int>.literal(1, 2)) { _ in
-                        Assign(selected, to: 1)
+                        Assign(state.selected, to: 1)
                     }
                 }
-            })
+            }
             generatedDuplicateSuccessor
         }
     }
 }
 
 @TLAModel
-struct GeneratedRangeInitializedAlgorithm {
-    enum Step: String, CaseIterable { case advance }
+enum GeneratedRangeInitializedAlgorithm {
 
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case clock
@@ -211,24 +252,33 @@ struct GeneratedRangeInitializedAlgorithm {
         var tlaValue: TLAValue { .string(rawValue) }
     }
 
+    struct State {
+        var hour: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("GeneratedRangeInitializedAlgorithm") {
-            let generatedRangeInitializedAlgorithm = Algorithm(label: "GeneratedRangeInitializedAlgorithm", scoped: { scope in
-                let hour = scope.sharedVar(_name: "hour", initiallyIn: 1...3)
+        #spec(State.self, actions: Action.self, named: "GeneratedRangeInitializedAlgorithm") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                hour: .oneOf(IntRange(1, through: 3)))
+            let generatedRangeInitializedAlgorithm = Algorithm(label: "GeneratedRangeInitializedAlgorithm") {
                 Each(Node.all) { _ in
-                    Do(Step.advance, when: hour < 3) {
-                        Assign(hour, to: hour + 1)
+                    Do(Action.advance, when: state.hour < 3) {
+                        Assign(state.hour, to: state.hour + 1)
                     }
                 }
-            })
+            }
             generatedRangeInitializedAlgorithm
         }
     }
 }
 
 @TLAModel
-struct GeneratedIntegerChoiceAlgorithm {
-    enum Step: String, CaseIterable { case choose }
+enum GeneratedIntegerChoiceAlgorithm {
 
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case only
@@ -238,25 +288,33 @@ struct GeneratedIntegerChoiceAlgorithm {
         var tlaValue: TLAValue { .string(rawValue) }
     }
 
+    struct State {
+        var selected: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case choose
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("GeneratedIntegerChoice") {
-            let generatedIntegerChoice = Algorithm(label: "GeneratedIntegerChoice", scoped: { scope in
-                let selected = scope.sharedVar(_name: "selected", initial: 0)
+        #spec(State.self, actions: Action.self, named: "GeneratedIntegerChoice") { state in
+            let generatedIntegerChoice = Algorithm(label: "GeneratedIntegerChoice") {
                 Each(Node.all) { _ in
-                    Do(Step.choose) {
+                    Do(Action.choose) {
                         Choose(1...3) { choice in
-                            Assign(selected, to: choice.expr)
+                            Assign(state.selected, to: choice.expr)
                         }
                     }
                 }
-            })
+            }
             generatedIntegerChoice
         }
     }
 }
 
 @TLAModel
-struct GeneratedProcessLocalInvariant {
+enum GeneratedProcessLocalInvariant {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case left
         case right
@@ -272,9 +330,9 @@ struct GeneratedProcessLocalInvariant {
 
     static var spec: TLASpec {
         #spec("GeneratedProcessLocalInvariant") {
-            let generatedProcessLocalInvariant = Algorithm(label: "GeneratedProcessLocalInvariant", scoped: { scope in
-                Each(Node.all, scoped: { selfID, scope in
-                    let count = scope.localVar(_name: "count", initial: 0)
+            let generatedProcessLocalInvariant = Algorithm(label: "GeneratedProcessLocalInvariant") {
+                Each(Node.all, scoped: { selfID, process in
+                    let count = process.localVar(_name: "count", initial: 0)
                     Do(Label.receive) {
                         Skip()
                     }
@@ -283,17 +341,15 @@ struct GeneratedProcessLocalInvariant {
                         At(Label.receive, selfID) || Finished(selfID)
                     }
                 })
-            })
+            }
             generatedProcessLocalInvariant
         }
     }
 }
 
 @TLAModel
-struct GeneratedDependentInitialAlgorithm {
-    enum Step: String, CaseIterable { case stop }
-
-    enum Node: String, CaseIterable, FiniteTLAValueDomain {
+enum GeneratedDependentInitialAlgorithm {
+    enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case left
         case right
 
@@ -302,7 +358,7 @@ struct GeneratedDependentInitialAlgorithm {
         var tlaValue: TLAValue { .string(rawValue) }
     }
 
-    enum Phase: String, CaseIterable, FiniteTLAValueDomain {
+    enum Phase: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case active
         case inactive
 
@@ -311,33 +367,43 @@ struct GeneratedDependentInitialAlgorithm {
         var tlaValue: TLAValue { .string(rawValue) }
     }
 
+    struct State {
+        var seed: Bool
+        var mirrors: FormalDictionary<Node, Phase>
+    }
+    enum Action: Hashable, Sendable { case stop(process: Node), Terminating }
+
     static var spec: TLASpec {
-        #spec("GeneratedDependentInitialAlgorithm") {
-            let generatedDependentInitialAlgorithm = Algorithm(label: "GeneratedDependentInitialAlgorithm", scoped: { scope in
-                let seed = scope.sharedVar(_name: "seed", initiallyIn: SetExpr<Bool>.literal(false, true))
-                let mirrors = scope.sharedVar(_name: "mirrors", initial: Function<Node, Phase>.mapping { node in
-                    If(node == Node.left && seed == true, then: Phase.active, else: Phase.inactive)
-                })
+        #spec(State.self, actions: Action.self, named: "GeneratedDependentInitialAlgorithm") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                seed: .oneOf(Set<Bool>([false, true])),
+                mirrors: .value(FormalDictionary<Node, Phase>.mapping(over: Node.all) { node in
+                    If(node == Node.left && State.initial(\.seed) == true, then: Phase.active, else: Phase.inactive)
+                }))
+            let generatedDependentInitialAlgorithm = Algorithm(label: "GeneratedDependentInitialAlgorithm") {
                 Each(Node.all) { _ in
-                    Do(Step.stop) {
-                        Assign(mirrors, to: mirrors)
+                    Do(Action.Label.stop) {
+                        state.mirrors.set(state.mirrors)
                         Stop()
                     }
                 }
-            })
+            }
             generatedDependentInitialAlgorithm
         }
     }
 }
 
 @TLAModel
-struct GeneratedAlgorithmMachine {
+enum GeneratedAlgorithmMachine {
     enum Step: String, CaseIterable { case tick }
 
+    struct State { var pc = 1 }
+    enum Action: String, CaseIterable, Sendable { case tick, Terminating }
+
     static var spec: TLASpec {
-        #spec("GeneratedAlgorithmMachine") {
-            let generatedAlgorithmMachine = Algorithm(label: "GeneratedAlgorithmMachine", scoped: { scope in
-                let count = scope.sharedVar(_name: "pc", initial: 1)
+        #spec(State.self, actions: Action.self, named: "GeneratedAlgorithmMachine") { state in
+            let generatedAlgorithmMachine = Algorithm(label: "GeneratedAlgorithmMachine") {
+                let count = state.pc
                 Do(Step.tick) {
                     If(count < 12) {
                         Assign(count, to: count + 1)
@@ -346,14 +412,14 @@ struct GeneratedAlgorithmMachine {
                     }
                 }
                 Invariant("valid") { count >= 1 && count <= 12 }
-            })
+            }
             generatedAlgorithmMachine
         }
     }
 }
 
 @TLAModel
-struct SingleParameterActionMachine {
+enum SingleParameterActionMachine {
     static var spec: TLASpec {
         #spec("SingleParameterActionMachine") {
             let value = Var<Int>("value")
@@ -367,7 +433,7 @@ struct SingleParameterActionMachine {
 }
 
 @TLAModel
-struct ThreeParameterActionMachine {
+enum ThreeParameterActionMachine {
     static var spec: TLASpec {
         #spec("ThreeParameterActionMachine") {
             let value = Var<Int>("value")
@@ -385,7 +451,7 @@ struct ThreeParameterActionMachine {
 }
 
 @TLAModel
-struct EndToEndThreeParameterActionMachine {
+enum EndToEndThreeParameterActionMachine {
     static var spec: TLASpec {
         #spec("EndToEndThreeParameterActionMachine") {
             let value = Var<Int>("value")
@@ -405,7 +471,7 @@ struct EndToEndThreeParameterActionMachine {
 }
 
 @TLAModel
-struct NestedComposedCounter {
+enum NestedComposedCounter {
     static var spec: TLASpec {
         #spec("NestedComposedCounter") {
             let count = Var<Int>("count")

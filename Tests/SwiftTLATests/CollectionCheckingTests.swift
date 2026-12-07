@@ -10,7 +10,7 @@ struct CollectionCheckingTests {
     @Test("Send preserves the first failure and rolls back an earlier collection write")
     func sendFailureOrder() throws {
         for divisor in 0...1 {
-            var machine = try OrderedCollectionCommitFailure.makeMachine(configuration: .init(start: divisor))
+            var machine = try OrderedCollectionCommitFailure.Machine.makeMachine(configuration: .init(start: divisor))
             let prior = machine.snapshot
             let reason: NativeMachineEvaluationError = divisor == 0
                 ? .divisionByZero : .integerOverflow(.addition, operands: [Int.max, 1])
@@ -30,7 +30,7 @@ struct CollectionCheckingTests {
 
     @Test("independent set steps preserve the complete generated graph")
     func checksSetSteps() throws {
-        let graph = try ReachabilityGraph(initialMachines: SetStepMachine.initialMachines(), maximumStates: 10)
+        let graph = try ReachabilityGraph(initialMachines: SetStepMachine.Machine.initialMachines(), maximumStates: 10)
         #expect(graph.initialStates.count == 1)
         #expect(Set(graph.transitions.keys.map(\.state.seen)) == [Set<Int>(), Set<Int>([1])])
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 3)
@@ -49,7 +49,7 @@ struct CollectionCheckingTests {
 
     @Test("bounded array append has exactly one unfinished deadlock")
     func checksArraySteps() throws {
-        let graph = try ReachabilityGraph(initialMachines: ArrayStepMachine.initialMachines(), maximumStates: 10)
+        let graph = try ReachabilityGraph(initialMachines: ArrayStepMachine.Machine.initialMachines(), maximumStates: 10)
         #expect(graph.initialStates.count == 1)
         #expect(Set(graph.initialStates.map(\.state.values)) == [[]])
         #expect(Set(graph.transitions.keys.map(\.state.values)) == [[], [1], [1, 1]])
@@ -63,11 +63,11 @@ struct CollectionCheckingTests {
             #expect(outgoing.count == 1)
             #expect(outgoing.contains { $0.action == .append && $0.target.state.values == target })
         }
-        var committed = try ArrayStepMachine.makeMachine()
+        var committed = try ArrayStepMachine.Machine.makeMachine()
         var checking = CheckingContext(registers: try committed.initialCheckingRegisters())
         for expected in [[1], [1, 1]] {
             checking.startRecordingBranchYields()
-            var reached: [ArrayStepMachine.Snapshot] = []
+            var reached: [ArrayStepMachine.Machine.Snapshot] = []
             #expect(try committed.visitSuccessors(for: .append, checking: &checking) {
                 reached.append($0.snapshot)
                 return true
@@ -133,7 +133,7 @@ struct CollectionCheckingTests {
     @Test("sequence concatenation preserves order, repeated values, and complete states")
     func checksSequenceConcatenation() throws {
         let graph = try ReachabilityGraph(
-            initialMachines: SequenceConcatenationMachine.initialMachines(), maximumStates: 10)
+            initialMachines: SequenceConcatenationMachine.Machine.initialMachines(), maximumStates: 10)
         #expect(graph.initialStates.count == 1)
         #expect(Set(graph.transitions.keys.map(\.state.front)) == [[1], [1, 2, 2]])
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 1)
@@ -157,7 +157,7 @@ struct CollectionCheckingTests {
 
     @Test("sequence concatenation retains successes and first operand failures")
     func checksFallibleSequenceConcatenation() throws {
-        let machines = try FallibleSequenceConcatenationMachine.initialMachines()
+        let machines = try FallibleSequenceConcatenationMachine.Machine.initialMachines()
         #expect(machines.count == 4)
         for machine in machines {
             switch (machine.state.frontLength, machine.state.backLength) {
@@ -189,7 +189,7 @@ struct CollectionCheckingTests {
 
     @Test("sequence append preserves the failure of its prefix operand")
     func checksFallibleSequenceAppend() throws {
-        let machines = try FallibleSequenceAppendMachine.initialMachines()
+        let machines = try FallibleSequenceAppendMachine.Machine.initialMachines()
         #expect(machines.count == 2)
         for machine in machines {
             #expect(machine.state.values == [1])
@@ -219,7 +219,7 @@ struct CollectionCheckingTests {
 
     @Test("sequence length preserves failure from its sequence operand")
     func checksFallibleSequenceLength() throws {
-        let machines = try FallibleSequenceLengthMachine.initialMachines()
+        let machines = try FallibleSequenceLengthMachine.Machine.initialMachines()
         #expect(machines.count == 2)
         for machine in machines {
             #expect(machine.state.values == [1])
@@ -250,7 +250,7 @@ struct CollectionCheckingTests {
 
     @Test("head preserves ordered failures from its prefix operand")
     func checksFallibleSequenceHead() throws {
-        let machines = try FallibleSequenceHeadMachine.initialMachines()
+        let machines = try FallibleSequenceHeadMachine.Machine.initialMachines()
         #expect(machines.count == 3)
         for machine in machines {
             #expect(machine.state.values == [1] && machine.state.result == 0)
@@ -282,7 +282,7 @@ struct CollectionCheckingTests {
 
     @Test("finite initial domain retains both states and an unfinished deadlock")
     func checksFiniteInitialStates() throws {
-        let graph = try ReachabilityGraph(initialMachines: FiniteInitialStepMachine.initialMachines(), maximumStates: 10)
+        let graph = try ReachabilityGraph(initialMachines: FiniteInitialStepMachine.Machine.initialMachines(), maximumStates: 10)
         #expect(Set(graph.initialStates.map(\.state.phase)) == [1, 2])
         #expect(Set(graph.transitions.keys.map(\.state.phase)) == [1, 2])
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 1)

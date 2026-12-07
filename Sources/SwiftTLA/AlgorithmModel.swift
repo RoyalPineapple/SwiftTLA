@@ -117,12 +117,13 @@ package struct AlgorithmModel: Sendable {
     }
 
     func resolvingAtomicSteps(
-        retainingScalarCopyRoutes: Bool, retainingSequentialAssignmentTargets: Bool = false
+        retainingScalarCopyRoutes: Bool, retainingSequentialAssignmentTargets: Bool = false,
+        enclosingStateNames: Set<String> = [], enclosingIntRoots: Set<String> = []
     ) -> (model: AlgorithmModel, scalarCopies: [String: StraightLineAssignmentCheck.ScalarCopyReceipt],
           assignmentTargets: [String: [String: String]]) {
-        var usedBindings = authoredIdentifiers
+        var usedBindings = authoredIdentifiers.union(enclosingStateNames)
         var nextBinding = 0
-        let scalarRoots = orderedIntCopyRoots
+        let scalarRoots = orderedIntCopyRoots(enclosingIntRoots: enclosingIntRoots)
         let retainSequentialTargets = retainingSequentialAssignmentTargets && processes.isEmpty && procedures.isEmpty
         var scalarCopies: [String: StraightLineAssignmentCheck.ScalarCopyReceipt] = [:]
         var assignmentTargets: [String: [String: String]] = [:]
@@ -183,10 +184,10 @@ package struct AlgorithmModel: Sendable {
         return (resolved, scalarCopies, assignmentTargets)
     }
 
-    package var directScalarCopyInput: DirectCopySource? {
+    package func directScalarCopyInput(enclosingIntRoots: Set<String>) -> DirectCopySource? {
         let steps = sequentialSteps
-        guard let roots = orderedIntCopyRoots, !steps.isEmpty,
-              components.count == roots.count + steps.count else { return nil }
+        guard let roots = orderedIntCopyRoots(enclosingIntRoots: enclosingIntRoots), !steps.isEmpty,
+              components.count == roots.subtracting(enclosingIntRoots).count + steps.count else { return nil }
         var rows: [DirectCopySource.Row] = []
         for step in steps {
             guard let copies = directScalarCopyOperands(step.statements, roots: roots) else { return nil }
@@ -195,9 +196,9 @@ package struct AlgorithmModel: Sendable {
         return DirectCopySource(algorithm: name, fields: roots, rows: rows)
     }
 
-    private var orderedIntCopyRoots: Set<String>? {
+    private func orderedIntCopyRoots(enclosingIntRoots: Set<String>) -> Set<String>? {
         guard processes.isEmpty, procedures.isEmpty, sequentialSteps.allSatisfy({ $0.loopCondition == nil }) else { return nil }
-        var roots: Set<String> = []
+        var roots = enclosingIntRoots
         for component in components {
             guard case .shared(let state) = component else { continue }
             guard state.swiftTypeName == "Int",
@@ -207,7 +208,7 @@ package struct AlgorithmModel: Sendable {
         return roots.isEmpty ? nil : roots
     }
 
-    func plusCalProjection() -> AlgorithmModel {
+    func plusCalProjection(enclosingVariables: [NamedVar]) -> AlgorithmModel {
         let localRoots: Set<String> = Set(processes.flatMap { process in
             process.components.compactMap { component in
                 guard case .local(let declaration) = component else { return nil }
@@ -321,10 +322,16 @@ package struct AlgorithmModel: Sendable {
             }
         }
 
+        let enclosingFields: [AlgorithmComponentModel] = enclosingVariables.compactMap { variable in
+            guard variable.origin == .source else { return nil }
+            return .shared(state(.init(root: variable.name, initialization: variable.initialization,
+                tlaName: variable.tlaName, displayLabel: variable.displayLabel,
+                swiftTypeName: variable.generatedSwiftType, resolvedValueType: variable.resolvedValueType)))
+        }
         return .init(
             name: name,
             sequentialFairness: sequentialFairness,
-            components: components.map(component)
+            components: enclosingFields + components.map(component)
         )
     }
 }
@@ -371,9 +378,9 @@ internal struct AuthoredPlusCalAlgorithmPlan: Sendable {
     let sequentialSteps: [AlgorithmStepModel]
     let scheduledSequentialSteps: [AlgorithmStepModel]?
 
-    init(_ source: AlgorithmModel, retainingScheduledSteps: Bool = false) {
+    init(_ source: AlgorithmModel, enclosingVariables: [NamedVar] = [], retainingScheduledSteps: Bool = false) {
         scheduledSequentialSteps = retainingScheduledSteps ? source.sequentialSteps : nil
-        let algorithm = source.plusCalProjection()
+        let algorithm = source.plusCalProjection(enclosingVariables: enclosingVariables)
         var used = algorithm.authoredIdentifiers
         var renderedName = algorithm.name
         while isPlusCalDeclarationName(renderedName) == false {
@@ -558,12 +565,10 @@ package enum InvalidAlgorithmComponent: String, Sendable {
     case nestedCheckSelection
     case assumption
     case parameterizedStep
-    case unknownStateField
 
     package var expectedPlacement: String {
         switch self {
         case .nestedCheckSelection: "a check selected at model or algorithm scope"
-        case .unknownStateField: "a whole generated State field"
         case .genericFairness:
             "Algorithm(..., fairness:) for sequential fairness or Each(..., fairness:) for process fairness"
         case .assumption:
@@ -576,7 +581,6 @@ package enum InvalidAlgorithmComponent: String, Sendable {
     package var actualPlacement: String {
         switch self {
         case .nestedCheckSelection: "a check selected inside a process or procedure"
-        case .unknownStateField: "unregistered state key path"
         case .genericFairness: "generic fairness declaration inside Algorithm"
         case .assumption: "Assume declaration inside Algorithm"
         case .parameterizedStep: "parameterized Do inside Algorithm"
@@ -586,7 +590,6 @@ package enum InvalidAlgorithmComponent: String, Sendable {
     package var nextSafeAction: String {
         switch self {
         case .nestedCheckSelection: "Move this check selection to the enclosing Algorithm."
-        case .unknownStateField: "Use a direct key path to a generated state field."
         case .genericFairness: "Move the fairness requirement to Algorithm or Each."
         case .assumption: "Move the assumption outside Algorithm."
         case .parameterizedStep: "Declare independent actions outside Algorithm, or use Each for processes and With for local choices."

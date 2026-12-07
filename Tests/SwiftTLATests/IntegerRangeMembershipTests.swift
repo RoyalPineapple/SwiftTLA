@@ -146,7 +146,7 @@ struct IntegerRangeMembershipTests {
         for lower in -3...3 {
             for upper in -3...3 {
                 for value in -4...4 {
-                    var machine = try IntegerRangeMembershipModel.makeMachine(
+                    var machine = try IntegerRangeMembershipModel.Machine.makeMachine(
                         configuration: .init(lower: lower, upper: upper, value: value))
                     try machine.send(.check)
                     #expect(machine.state.result == (lower <= value && value <= upper))
@@ -162,7 +162,7 @@ struct IntegerRangeMembershipTests {
 
     @Test("generated membership accepts a logical member beyond the enumeration width budget")
     func checksLargeRangeWithoutEnumeration() throws {
-        var machine = try IntegerRangeMembershipModel.makeMachine(configuration: .init(lower: 0, upper: 0, value: 4))
+        var machine = try IntegerRangeMembershipModel.Machine.makeMachine(configuration: .init(lower: 0, upper: 0, value: 4))
         try machine.send(.large)
         #expect(machine.state.result)
         let compilation = try IntegerRangeMembershipModel.spec.compile()
@@ -218,7 +218,7 @@ struct IntegerRangeMembershipTests {
 
     @Test("range membership preserves child failures independently of enumeration width")
     func preservesFailures() throws {
-        var machine = try IntegerRangeMembershipModel.makeMachine(configuration: .init(lower: 0, upper: 0, value: 0))
+        var machine = try IntegerRangeMembershipModel.Machine.makeMachine(configuration: .init(lower: 0, upper: 0, value: 0))
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.send(.overflow)

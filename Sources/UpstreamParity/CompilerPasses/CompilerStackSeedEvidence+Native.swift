@@ -317,7 +317,7 @@ struct NativeTraversalSeedInitialization: Sendable, Equatable {
 }
 
 /// Read the typed literal slots and check how the unselected initial branch returns them.
-func decodeGeneratedTraversalSeedInitialization(_ declarations: [DeclSyntax]) throws -> NativeTraversalSeedInitialization {
+func decodeGeneratedTraversalSeedInitialization(_ declarations: [DeclSyntax], state: StructDeclSyntax) throws -> NativeTraversalSeedInitialization {
     func invalid(_ field: String) -> CompilationDiagnostic {
         CompilationDiagnostic(
             code: .unsupportedGeneratedValueShape, stage: .validation,
@@ -361,7 +361,7 @@ func decodeGeneratedTraversalSeedInitialization(_ declarations: [DeclSyntax]) th
         }
         guard matchesBody.count == 1, let name = matchesBody.first?.name.text,
               functions.filter({ $0.name.text == name }).count == 1 else { throw invalid("projection") }
-        return "OrderedIntTraversalPass." + name
+        return "OrderedIntTraversalPass.Machine." + name
     }
     let projectFrame = try projection(frameType, returning:
         "SwiftTLA.TLAValue.tuple([SwiftTLA._nativeFormalInt(value.first), SwiftTLA.TLAValue.bool(value.second)])")
@@ -438,25 +438,20 @@ func decodeGeneratedTraversalSeedInitialization(_ declarations: [DeclSyntax]) th
 
     let structs = declarations.compactMap { $0.as(StructDeclSyntax.self) }
     let snapshots = structs.filter { $0.name.text == "Snapshot" }
-    let states = structs.filter { $0.name.text == "State" }
-    guard snapshots.count == 1, let snapshot = snapshots.first, states.count == 1, let state = states.first,
-          matches(snapshot, "public struct Snapshot: Hashable, Sendable { public let state: State }") else {
-        throw invalid("snapshot")
-    }
-    let fieldsAndConstructors = state.memberBlock.members.map(\.decl).filter { declaration in
-        declaration.as(VariableDeclSyntax.self)?.modifiers.contains { $0.name.text == "static" } != true
-    }
-    let storage = fields.indices.map { "public let \(fields[$0]): \(types[$0])" }.joined(separator: "\n")
-    let inputs = fields.indices.map { "\(fields[$0]) _value\($0): \(types[$0])" }.joined(separator: ", ")
-    let assigns = fields.indices.map { "self.\(fields[$0]) = _value\($0)" }.joined(separator: "\n")
-    let syntax = Parser.parse(source: """
-        struct Checked {
-            \(storage)
-            public init(\(inputs)) { \(assigns) }
-        }
-        """).statements.first?.item.as(StructDeclSyntax.self)?.memberBlock.members
-    guard let syntax, fieldsAndConstructors.map({ words($0) }) == syntax.map({ words($0.decl) })
-    else { throw invalid("state") }
+    guard snapshots.count == 1, let snapshot = snapshots.first,
+          matches(snapshot, "public struct Snapshot: Hashable, Sendable { public let state: State }"),
+          declarations.filter({ $0.as(TypeAliasDeclSyntax.self)?.name.text == "State" }).count == 1,
+          declarations.contains(where: { matches($0, "public typealias State = OrderedIntTraversalPass.State") })
+    else { throw invalid("snapshot") }
+
+    // With only stored fields, Swift supplies the memberwise initializer called by Snapshot.
+    let stored = state.memberBlock.members.map(\.decl)
+    let authoredTypes = ["[Pair<Int, Bool>]", "Int", "Int"]
+    guard state.name.text == "State", stored.count == fields.count,
+          fields.indices.allSatisfy({ index in
+              let value = index == 0 ? "[]" : literals[index]
+              return matches(stored[index], "package var \(fields[index]): \(authoredTypes[index]) = \(value)")
+          }) else { throw invalid("state") }
 
     let constructors = declarations.compactMap { $0.as(InitializerDeclSyntax.self) }.filter {
         $0.signature.parameterClause.parameters.first?.firstName.text == "execution"

@@ -5,15 +5,20 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum RandomAccessFileModel {
-    package enum Byte: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Byte: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case a = "A", b = "B", arbitrary = "ArbitrarySymbol"
         package static let finiteValues = allCases
         package static var defaultValue: Self { .arbitrary }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package struct FileArray: Hashable, Sendable {
+    package struct FileArray: Hashable, Sendable, FormalCollectionElement {
         package let elems: [Byte]
     }
+    package struct Configuration {
+        @TLAName("MaxOffset") @TLADomain(IntRange(3, through: 3)) package let maxOffset: Int
+        @TLAName("Symbols") @TLADomain(FormalSet<FormalSet<Byte>>([[.a, .b]])) package let symbols: FormalSet<Byte>
+    }
+
     package struct State {
         @TLAName("file_content") package var content: FileArray = FileArray(elems: [])
         @TLAName("file_pointer") package var pointer: Int = 0
@@ -27,16 +32,15 @@ package enum RandomAccessFileModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "RandomAccessFile") { state, scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "RandomAccessFile") { (state: State.Fields, config: Configuration.Fields) in
             Extends(.naturals, .sequences)
-            let maxOffset = scope.parameter(tlaName: "MaxOffset", as: Int.self, in: 3...3)
-            let symbols = scope.parameter(tlaName: "Symbols", as: Set<Byte>.self, in: Set<Set<Byte>>([Set<Byte>([.a, .b])]))
+            let maxOffset = config.maxOffset
+            let symbols = config.symbols
             let bytes = symbols.inserting(Byte.arbitrary)
             let offsets = IntRange(0, through: maxOffset)
             let arguments = Sequences(of: bytes, lengths: IntRange(1, through: maxOffset)).mapping { elements in
                 FileArray.expression(elems: elements)
             }
-
 
             Do(Action.Label.seek, over: offsets) { offset in
                 state.pointer.set(offset)
@@ -78,7 +82,8 @@ package enum RandomAccessFileModel {
 package enum RandomAccessFileChecks {
     package static var fileContract: RandomAccessFileModel.Machine.ValidationScenario {
         get throws {
-            try .run("FileContract", configuration: .init(maxOffset: 3, symbols: [.a, .b]), checking: [.TypeOK])
+            try .run("FileContract",
+                configuration: .init(maxOffset: 3, symbols: [.a, .b]), checking: [.TypeOK])
         }
     }
 }

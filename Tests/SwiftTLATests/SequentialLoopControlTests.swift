@@ -25,7 +25,7 @@ struct SequentialLoopControlTests {
 
     @Test("a blocked endless loop remains a deadlock without synthetic termination")
     func preservesDeadlock() throws {
-        let graph = try ReachabilityGraph(initialMachines: GuardedEndlessLoop.initialMachines(), maximumStates: 4)
+        let graph = try ReachabilityGraph(initialMachines: GuardedEndlessLoop.Machine.initialMachines(), maximumStates: 4)
         #expect(graph.transitions.count == 2)
         #expect(graph.deadlockedStates.map { $0.state.value } == [1])
         #expect(try compiledFixture(GuardedEndlessLoop.self, in: "SequentialLoopControlFixtures.swift").render().tlaBundle.tla.contains("VARIABLES value\n"))
@@ -33,7 +33,7 @@ struct SequentialLoopControlTests {
 
     @Test("a conditional loop retains control state and normal completion")
     func preservesCompletion() throws {
-        let graph = try ReachabilityGraph(initialMachines: FinishingLoop.initialMachines(), maximumStates: 4)
+        let graph = try ReachabilityGraph(initialMachines: FinishingLoop.Machine.initialMachines(), maximumStates: 4)
         #expect(graph.transitions.count == 3)
         #expect(graph.deadlockedStates.isEmpty)
         let (_, evidence) = try FinishingLoop.spec.compileRetainingSequentialControl()
@@ -58,7 +58,7 @@ struct SequentialLoopControlTests {
         let rendered = try compiledFixture(FinishingLoop.self, in: "SequentialLoopControlFixtures.swift").render()
         let syntax = Parser.parse(source: String(decoding: authored, as: UTF8.self))
         let modelName = String(describing: FinishingLoop.self)
-        let model = try #require(syntax.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        let model = try #require(syntax.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == modelName })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(model))
         let members = try emitter.machineMembers().map(\.description).joined(separator: "\n")
@@ -71,11 +71,11 @@ struct SequentialLoopControlTests {
             native: (Data(members.utf8), operations, checking)))
         let equivalence = "Spec <=>"
         #expect(String(decoding: proof.configured, as: UTF8.self).contains(equivalence))
-        let plain = "#spec(\"FinishingLoop\") {\n            let loop = Algorithm(label: \"Loop\", scoped:"
+        let plain = "Algorithm(label: \"Loop\") {"
         let authoredText = String(decoding: authored, as: UTF8.self)
         try #require(authoredText.components(separatedBy: plain).count == 2)
         let fair = authoredText.replacingOccurrences(of: plain,
-            with: plain.replacingOccurrences(of: "scoped:", with: "fairness: .weak, scoped:"))
+            with: "Algorithm(label: \"Loop\", fairness: .weak) {")
         try #require(fair != authoredText)
         let fairProof = try #require(try SequentialControlOutputEvidence.proof(authoredSource: Data(fair.utf8),
             modelName: modelName, spec: FinishingLoop.spec, rendered: rendered,
@@ -116,27 +116,25 @@ struct SequentialLoopControlTests {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("SequentialLoopControlFixtures.swift")
         let source = try String(contentsOf: fixture, encoding: .utf8)
-        let loop = "While(Step.advance, value < 1) {\n                    Assign(value, to: value + 1)"
+        let loop = "While(Action.advance, state.value < 1) {\n                    Assign(state.value, to: state.value + 1)"
         try #require(source.components(separatedBy: loop).count == 2)
 
         func variant(first: String, second: String) -> String {
-            source.replacingOccurrences(of: loop, with: """
-            let other = scope.sharedVar(_name: "other", initial: 0)
-            While(Step.advance, value < 1) {
-                Assign(\(first), to: 1)
-                Assign(\(second), to: 1)
-                Assign(value, to: 2)
-                Assign(other, to: 2)
+            source.replacingOccurrences(of: "var value: Int = 0", with: "var value: Int = 0\n        var other = 0")
+                .replacingOccurrences(of: loop, with: """
+            While(Action.advance, state.value < 1) {
+                Assign(state.\(first), to: 1)
+                Assign(state.\(second), to: 1)
+                Assign(state.value, to: 2)
+                Assign(state.other, to: 2)
             """)
         }
 
         func compile(_ source: String) throws -> (TLASpec, RenderedSpecification, SequentialControlEvidence.Machine) {
             let declaration = try #require(Parser.parse(source: source).statements.compactMap {
-                $0.item.as(StructDeclSyntax.self)
+                $0.item.as(EnumDeclSyntax.self)
             }.first { $0.name.text == "FinishingLoop" })
-            let model = try #require(try ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: declaration.name.text))
-            let enums = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
-            let spec = SpecParser.parseSpecClosure(named: model.name, model.closure, sourceTypes: .init(enums: enums))
+            let spec = try parsedAuthoredStateSpec(declaration)
             let (compilation, evidence) = try spec.compileRetainingSequentialControl()
             let control = try #require(evidence)
             let effectiveTrace = try #require(control.authored.canonicalTraces(sourceWrites: true))
@@ -162,27 +160,25 @@ struct SequentialLoopControlTests {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("SequentialLoopControlFixtures.swift")
         let source = try String(contentsOf: fixture, encoding: .utf8)
-        let loop = "While(Step.advance, value < 1) {\n                    Assign(value, to: value + 1)"
+        let loop = "While(Action.advance, state.value < 1) {\n                    Assign(state.value, to: state.value + 1)"
         try #require(source.components(separatedBy: loop).count == 2)
-        let assignment = "Assign(value, to: value + 9_223_372_036_854_775_807)"
+        let assignment = "Assign(state.value, to: state.value + 9_223_372_036_854_775_807)"
         let disabled = "Guard(false)"
 
         for captureFirst in [true, false] {
             let first = captureFirst ? assignment : disabled
             let second = captureFirst ? disabled : assignment
             let variant = source.replacingOccurrences(of: loop, with: """
-                While(Step.advance, value < 2) {
-                    Assign(value, to: value)
+                While(Action.advance, state.value < 2) {
+                    Assign(state.value, to: state.value)
                     \(first)
                     \(second)
                 """)
             try #require(variant != source)
             let declaration = try #require(Parser.parse(source: variant).statements.compactMap {
-                $0.item.as(StructDeclSyntax.self)
+                $0.item.as(EnumDeclSyntax.self)
             }.first { $0.name.text == "FinishingLoop" })
-            let model = try #require(try ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: declaration.name.text))
-            let enums = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
-            let spec = SpecParser.parseSpecClosure(named: model.name, model.closure, sourceTypes: .init(enums: enums))
+            let spec = try parsedAuthoredStateSpec(declaration)
             let (compilation, evidence) = try spec.compileRetainingSequentialControl()
             let control = try #require(evidence)
             let authored = try #require(control.authored.canonicalTraces(sourceWrites: true))
@@ -233,7 +229,7 @@ struct SequentialLoopControlTests {
             let operations = try Data(contentsOf: library.appendingPathComponent("NativeMachineOperations.swift"))
             let checking = try Data(contentsOf: library.appendingPathComponent("CheckingContext.swift"))
             _ = try #require(try SequentialControlOutputEvidence.proof(authoredSource: Data(variant.utf8),
-                modelName: model.name, spec: spec, rendered: rendered,
+                modelName: declaration.name.text, spec: spec, rendered: rendered,
                 native: (Data(members.utf8), operations, checking)))
         }
     }

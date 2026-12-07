@@ -517,6 +517,18 @@ public struct Pair<First: TLAValueType, Second: TLAValueType>: TLAValueType, Has
 
 extension Pair: FormalTupleValue {}
 
+extension Pair: _NativeSetIdentity, FormalCollectionElement
+where First: FormalCollectionElement, Second: FormalCollectionElement {
+  public static func equal(_ lhs: Self, _ rhs: Self) -> Bool {
+    First.equal(lhs.first, rhs.first) && Second.equal(lhs.second, rhs.second)
+  }
+
+  public static func hash(_ value: Self, into hasher: inout Hasher) {
+    First.hash(value.first, into: &hasher)
+    Second.hash(value.second, into: &hasher)
+  }
+}
+
 /// A typed three-member TLA+ tuple with independently typed positions.
 public struct Triple<First: TLAValueType, Second: TLAValueType, Third: TLAValueType>: TLAValueType, Hashable, Sendable {
   public static var formalValueShape: FormalValueShape {

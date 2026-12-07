@@ -45,72 +45,90 @@ private func renderedLocalOperatorDefinitions(_ definitions: [FormalOperatorDefi
 }
 
 @TLAModel
-private struct GeneratedTypedLocalRecursionModel {
-  enum Step: String, CaseIterable { case advance }
-
-  static var spec: TLASpec {
-    #spec("GeneratedTypedLocalRecursionModel") {
-      FormalDefinition(
-        "CountDown",
-        parameters: [],
-        body: LetRec("Count", over: IntRange(0, through: 4), taking: Int.self, { (recursion: LocalRecursion<Int, Int>, number: WithValue<Int>) in
-          If(number == 0, then: 0, else: recursion(number.expr - 1))
-        }, in: { recursion in recursion(4) })
-      )
-      let generatedTypedLocalRecursionModel = Algorithm(label: "GeneratedTypedLocalRecursionModel", scoped: { scope in
-        let counter = scope.sharedVar(_name: "counter", initial: 0)
-        Do(Step.advance) {
-          Assign(counter, to: counter.expr + 1)
-        }
-      })
-      generatedTypedLocalRecursionModel
+private enum GeneratedTypedLocalRecursionModel {
+    struct State {
+        var counter: Int = 0
     }
-  }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "GeneratedTypedLocalRecursionModel") { state in
+            FormalDefinition(
+                "CountDown",
+                parameters: [],
+                body: LetRec("Count", over: IntRange(0, through: 4), taking: Int.self, { (recursion: LocalRecursion<Int, Int>, number: WithValue<Int>) in
+                    If(number == 0, then: 0, else: recursion(number.expr - 1))
+                }, in: { recursion in recursion(4) })
+            )
+            let generatedTypedLocalRecursionModel = Algorithm(label: "GeneratedTypedLocalRecursionModel") {
+                Do(Action.advance) {
+                    Assign(state.counter, to: state.counter.expr + 1)
+                }
+            }
+            generatedTypedLocalRecursionModel
+        }
+    }
 }
 
 @TLAModel
-private struct GeneratedTypedFormalDefinitionAlgorithm {
-  enum Step: String, CaseIterable { case advance }
-
-  static var spec: TLASpec {
-    #spec("GeneratedTypedFormalDefinitionAlgorithm") {
-      FormalDefinition("SafeAt", taking: Int.self, Int.self) { ballot, limit in
-        LetRec("SA", over: IntRange(0, through: limit), taking: Int.self, { recursion, current in
-          If(current == 0, then: true, else: recursion(current.expr - 1))
-        }, in: { recursion in recursion(ballot) })
-      }
-      let generatedTypedFormalDefinitionAlgorithm = Algorithm(label: "GeneratedTypedFormalDefinitionAlgorithm", scoped: { scope in
-        let counter = scope.sharedVar(_name: "counter", initial: 0)
-        Do(Step.advance) {
-          Assign(counter, to: counter.expr + 1)
-        }
-      })
-      generatedTypedFormalDefinitionAlgorithm
+private enum GeneratedTypedFormalDefinitionAlgorithm {
+    struct State {
+        var counter: Int = 0
     }
-  }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "GeneratedTypedFormalDefinitionAlgorithm") { state in
+            FormalDefinition("SafeAt", taking: Int.self, Int.self) { ballot, limit in
+                LetRec("SA", over: IntRange(0, through: limit), taking: Int.self, { recursion, current in
+                    If(current == 0, then: true, else: recursion(current.expr - 1))
+                }, in: { recursion in recursion(ballot) })
+            }
+            let generatedTypedFormalDefinitionAlgorithm = Algorithm(label: "GeneratedTypedFormalDefinitionAlgorithm") {
+                Do(Action.advance) {
+                    Assign(state.counter, to: state.counter.expr + 1)
+                }
+            }
+            generatedTypedFormalDefinitionAlgorithm
+        }
+    }
 }
 
 @TLAModel
-private struct GeneratedTopLevelTypedFormalDefinitionModel {
-  enum Step: String, CaseIterable { case advance }
-
-  static var spec: TLASpec {
-    #spec("GeneratedTopLevelTypedFormalDefinitionModel") { scope in
-      let bound = scope.sharedVar(_name: "bound", initial: 2)
-      let counter = scope.sharedVar(_name: "counter", initial: 0)
-      FormalDefinition("SafeAt", taking: Int.self) { ballot in
-        LetRec("SA", over: IntRange(0, through: bound.expr), taking: Int.self, { recursion, current in
-          If(current == 0, then: true, else: recursion(current.expr - 1))
-        }, in: { recursion in recursion(ballot) })
-      }
-      let generatedTopLevelTypedFormalDefinitionModel = Algorithm(label: "GeneratedTopLevelTypedFormalDefinitionModel") {
-        Do(Step.advance) {
-          Assign(counter, to: counter.expr + 1)
-        }
-      }
-      generatedTopLevelTypedFormalDefinitionModel
+private enum GeneratedTopLevelTypedFormalDefinitionModel {
+    struct State {
+        var bound: Int = 2
+        var counter: Int = 0
     }
-  }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "GeneratedTopLevelTypedFormalDefinitionModel") { state in
+            FormalDefinition("SafeAt", taking: Int.self) { ballot in
+                LetRec("SA", over: IntRange(0, through: state.bound.expr), taking: Int.self, { recursion, current in
+                    If(current == 0, then: true, else: recursion(current.expr - 1))
+                }, in: { recursion in recursion(ballot) })
+            }
+            let generatedTopLevelTypedFormalDefinitionModel = Algorithm(label: "GeneratedTopLevelTypedFormalDefinitionModel") {
+                Do(Action.advance) {
+                    Assign(state.counter, to: state.counter.expr + 1)
+                }
+            }
+            generatedTopLevelTypedFormalDefinitionModel
+        }
+    }
 }
 
 @Suite("Local TLA+ operators")
@@ -318,7 +336,7 @@ struct LocalOperatorTests {
     #expect(rendered.contains("LET Count["))
     #expect(!rendered.contains("LET RECURSIVE Count"))
 
-    var machine = try GeneratedTypedLocalRecursionModel.makeMachine()
+    var machine = try GeneratedTypedLocalRecursionModel.Machine.makeMachine()
     try machine.send(.advance)
     #expect(machine.state.counter == 1)
   }
@@ -340,7 +358,7 @@ struct LocalOperatorTests {
     let operation = try #require(compilation.semantics.operators[id])
     #expect(operation.isRecursive)
 
-    var machine = try GeneratedTypedFormalDefinitionAlgorithm.makeMachine()
+    var machine = try GeneratedTypedFormalDefinitionAlgorithm.Machine.makeMachine()
     try machine.send(.advance)
     #expect(machine.state.counter == 1)
   }
@@ -355,7 +373,7 @@ struct LocalOperatorTests {
     #expect(rendered.contains("0..bound"))
     #expect(rendered.contains("SA[value0]"))
 
-    var machine = try GeneratedTopLevelTypedFormalDefinitionModel.makeMachine()
+    var machine = try GeneratedTopLevelTypedFormalDefinitionModel.Machine.makeMachine()
     try machine.send(.advance)
     #expect(machine.state.counter == 1)
   }

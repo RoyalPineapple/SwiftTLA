@@ -2,63 +2,78 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct ActionConstrainedCounter {
-    enum Step: String, CaseIterable { case advance }
+enum ActionConstrainedCounter {
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("ActionConstrainedCounter") { scope in
-            let counter = Algorithm(label: "ActionConstrainedCounter", scoped: { scope in
-                let count = scope.sharedVar(initial: 0)
-                While(Step.advance, true) {
-                    Guard(count < 3)
-                    Assign(count, to: count + 1)
+        #spec(State.self, actions: Action.self, named: "ActionConstrainedCounter") { state in
+            let counter = Algorithm(label: "ActionConstrainedCounter") {
+                While(Action.advance, true) {
+                    Guard(state.count < 3)
+                    Assign(state.count, to: state.count + 1)
                 }
-                ActionConstraint(on: count) { before, after in after <= 1 }
-                Invariant("BelowTwo") { count < 2 }
-            })
+                ActionConstraint(on: state.count) { before, after in after <= 1 }
+                Invariant("BelowTwo") { state.count < 2 }
+            }
             counter
         }
     }
 }
 
 @TLAModel
-struct ActionConstrainedRegisterCounter {
-    enum Step: String, CaseIterable { case advance }
+enum ActionConstrainedRegisterCounter {
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("ActionConstrainedRegisterCounter") { scope in
-            let inspections = scope.checkingRegister(as: Int.self, initial: 0)
-            let counter = Algorithm(label: "ActionConstrainedRegisterCounter", scoped: { scope in
-                let count = scope.sharedVar(initial: 0)
-                While(Step.advance, true) {
-                    Guard(count < 3)
-                    Assign(count, to: count + 1)
+        #spec(State.self, actions: Action.self, named: "ActionConstrainedRegisterCounter") { state, checkingScope in
+            let inspections = checkingScope.checkingRegister(as: Int.self, initial: 0)
+            let counter = Algorithm(label: "ActionConstrainedRegisterCounter") {
+                While(Action.advance, true) {
+                    Guard(state.count < 3)
+                    Assign(state.count, to: state.count + 1)
                 }
-                ActionConstraint(on: count) { before, after in
+                ActionConstraint(on: state.count) { before, after in
                     (before < after) && inspections.set(inspections + 1) && after <= 1
                 }
-            })
+            }
             counter
         }
     }
 }
 
 @TLAModel
-struct ActionConstrainedMixedOutcomeModel {
-    enum Step: String, CaseIterable { case pick }
+enum ActionConstrainedMixedOutcomeModel {
+    struct State {
+        var divisor: Int = 0
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("ActionConstrainedMixedOutcomeModel") { scope in
-            let divisor = scope.sharedVar(initial: 0)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
+        #spec(State.self, actions: Action.self, named: "ActionConstrainedMixedOutcomeModel") { state in
+            Do(Action.pick) {
                 Either {
-                    Assign(result, to: 1)
+                    Assign(state.result, to: 1)
                 } or: {
-                    Assign(result, to: 1 / divisor)
+                    Assign(state.result, to: 1 / state.divisor)
                 }
             }
-            ActionConstraint(on: result) { _, after in after >= 0 }
+            ActionConstraint(on: state.result) { _, after in after >= 0 }
         }
     }
 }

@@ -7,7 +7,7 @@ import SwiftTLAMacros
 struct SampledTraceReplayTests {
     @Test("a sampled TLC initial state replays even when Swift sampled another valid state")
     func replaysIndependentRandomInitialState() throws {
-        let initial = try RandomizedInitialReplay.sampledInitialMachines()
+        let initial = try RandomizedInitialReplay.Machine.sampledInitialMachines()
         let sampled = try #require(initial.first)
         #expect(initial.count == 1)
         let selected = sampled.state.x == 0 ? 1 : 0
@@ -27,7 +27,7 @@ struct SampledTraceReplayTests {
 
     @Test("sampled replay reconstructs typed functions and records from TLC JSON")
     func replaysRandomFunctionInitialState() throws {
-        let initial = try RandomizedFunctionReplay.sampledInitialMachines()
+        let initial = try RandomizedFunctionReplay.Machine.sampledInitialMachines()
         let sampled = try #require(initial.first)
         #expect(initial.count == 1)
         let choices = (0..<4).map { bits in
@@ -72,7 +72,7 @@ struct SampledTraceReplayTests {
 
     @Test("sampled TLC traces replay as bounded generated-machine paths")
     func replaysBoundedPath() throws {
-        let initial = try TraceReplayCounter.initialMachines()
+        let initial = try TraceReplayCounter.Machine.initialMachines()
         let actions = try compiledFixture(TraceReplayCounter.self, in: "DecisiveScenarioFixtures.swift").render().actions
         let data = try decisiveTraceData()
         let replay = try TLCTraceParser().replaySampledCounterexample(
@@ -96,7 +96,7 @@ struct SampledTraceReplayTests {
 }
 
 @TLAModel
-private struct RandomizedFunctionReplay {
+private enum RandomizedFunctionReplay {
     enum Color: String, TLAValueType {
         case white, black
         static var defaultValue: Self { .white }
@@ -107,34 +107,52 @@ private struct RandomizedFunctionReplay {
         let color: Color
     }
 
-    enum Step: String, CaseIterable { case stay }
+    struct State {
+        var samples: [Int: Bool]
+        var mapping: [Int: Bool]
+        var token: Token
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+    }
 
     static var spec: TLASpec {
-        #spec("RandomizedFunctionReplay") { scope in
+        #spec(State.self, actions: Action.self, named: "RandomizedFunctionReplay") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                samples: .oneOf(RandomSubset(upTo: 1,
+                from: Functions(from: IntRange(1, through: 2), to: SetExpr<Bool>.literal(false, true)))),
+                mapping: .oneOf(RandomSubset(upTo: 1,
+                from: Functions(from: SetExpr<Int>.literal(0, 2), to: SetExpr<Bool>.literal(false, true)))),
+                token: .value(Token.expression(pos: 0, color: Color.white)))
             Extends(.randomization)
-            let samples = scope.sharedVar(initiallyIn: RandomSubset(upTo: 1,
-                from: Functions(from: IntRange(1, through: 2), to: SetExpr<Bool>.literal(false, true))))
-            let mapping = scope.sharedVar(initiallyIn: RandomSubset(upTo: 1,
-                from: Functions(from: SetExpr<Int>.literal(0, 2), to: SetExpr<Bool>.literal(false, true))))
-            let token = scope.sharedVar(initial: Token.expression(pos: 0, color: Color.white))
-            Do(Step.stay) {
-                Assign(samples, to: samples)
-                Assign(mapping, to: mapping)
-                Assign(token, to: token)
+
+            Do(Action.stay) {
+                Assign(state.samples, to: state.samples)
+                Assign(state.mapping, to: state.mapping)
+                Assign(state.token, to: state.token)
             }
         }
     }
 }
 
 @TLAModel
-private struct RandomizedInitialReplay {
-    enum Step: String, CaseIterable { case stay }
+private enum RandomizedInitialReplay {
+    struct State {
+        var x: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+    }
 
     static var spec: TLASpec {
-        #spec("RandomizedInitialReplay") { scope in
+        #spec(State.self, actions: Action.self, named: "RandomizedInitialReplay") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                x: .oneOf(RandomSubset(upTo: 1, from: SetExpr<Int>.literal(0, 1))))
             Extends(.randomization)
-            let x = scope.sharedVar(initiallyIn: RandomSubset(upTo: 1, from: SetExpr<Int>.literal(0, 1)))
-            Do(Step.stay) { Assign(x, to: x) }
+
+            Do(Action.stay) { Assign(state.x, to: state.x) }
         }
     }
 }

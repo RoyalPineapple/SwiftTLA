@@ -6,26 +6,26 @@ import UpstreamParity
 struct DecisiveScenarioComparisonTests {
     @Test("targeted reachability shares BFS transitions and retains witnesses before the state limit")
     func boundsReachabilitySearch() throws {
-        let initial = try TraceReplayQueries.initialMachines()
-        let first = try #require(try ReachabilityGraph<TraceReplayQueries>.reachabilityWitness(
+        let initial = try TraceReplayQueries.Machine.initialMachines()
+        let first = try #require(try ReachabilityGraph<TraceReplayQueries.Machine>.reachabilityWitness(
             initialMachines: initial, property: .Started, maximumStates: 1))
         #expect(first.map { $0.state.state.x } == [0])
-        let later = try #require(try ReachabilityGraph<TraceReplayQueries>.reachabilityWitness(
+        let later = try #require(try ReachabilityGraph<TraceReplayQueries.Machine>.reachabilityWitness(
             initialMachines: initial, property: .Later, maximumStates: 4))
         #expect(later.map { $0.state.state.x } == [0, 1, 2, 3, 4])
         #expect(throws: ExplorationError.stateLimitExceeded(3)) {
-            try ReachabilityGraph<TraceReplayQueries>.reachabilityWitness(
+            try ReachabilityGraph<TraceReplayQueries.Machine>.reachabilityWitness(
                 initialMachines: initial, property: .Later, maximumStates: 3)
         }
         #expect(throws: ExplorationError.self) {
-            try ReachabilityGraph<TraceReplayQueries>.reachabilityWitness(
+            try ReachabilityGraph<TraceReplayQueries.Machine>.reachabilityWitness(
                 initialMachines: initial, property: .BelowThree, maximumStates: 4)
         }
     }
 
     @Test("initial invariant failures use the pinned TLC diagnostic and retain the full one-state witness")
     func comparesInitialFailure() throws {
-        let scenario = try #require(TraceReplayInitialFailure.validationScenarios().first)
+        let scenario = try #require(TraceReplayInitialFailure.Machine.validationScenarios().first)
         let run = try NativeScenarioRun(scenario, rendered: compiledFixture(TraceReplayInitialFailure.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario), maximumStates: 1)
         guard case .counterexample(let native) = run.native else {
             Issue.record("Expected an initial counterexample")
@@ -40,7 +40,7 @@ struct DecisiveScenarioComparisonTests {
 
     @Test("a decisive deadlock comparison checks the final state's generated successors")
     func comparesDeadlock() throws {
-        let scenario = try #require(TraceReplayDeadlock.validationScenarios().first)
+        let scenario = try #require(TraceReplayDeadlock.Machine.validationScenarios().first)
         let run = try NativeScenarioRun(scenario, rendered: compiledFixture(TraceReplayDeadlock.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario), maximumStates: 1)
         guard case .counterexample(let native) = run.native else {
             Issue.record("Expected a deadlock counterexample")
@@ -55,7 +55,7 @@ struct DecisiveScenarioComparisonTests {
 
     @Test("an infinite scenario compares a complete counterexample without requiring a graph")
     func comparesDecisiveTrace() throws {
-        let scenario = try #require(TraceReplayCounter.validationScenarios().first)
+        let scenario = try #require(TraceReplayCounter.Machine.validationScenarios().first)
         let run = try NativeScenarioRun(scenario, rendered: compiledFixture(TraceReplayCounter.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario), maximumStates: 3)
         guard case .counterexample(let native) = run.native else {
             Issue.record("Expected decisive checking")
@@ -86,7 +86,7 @@ struct DecisiveScenarioComparisonTests {
 
     @Test("trace replay rejects noninitial states, invalid transitions, labels, and incomplete witnesses")
     func rejectsInvalidTraces() throws {
-        let initial = try TraceReplayCounter.initialMachines()
+        let initial = try TraceReplayCounter.Machine.initialMachines()
         let actions = try compiledFixture(TraceReplayCounter.self, in: "DecisiveScenarioFixtures.swift").render().actions
         let original = String(decoding: try decisiveTraceData(), as: UTF8.self)
         for text in [original.replacingOccurrences(of: "\"x\":0", with: "\"x\":1"),

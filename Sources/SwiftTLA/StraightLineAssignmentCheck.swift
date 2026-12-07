@@ -703,7 +703,8 @@ package enum StraightLineAssignmentCheck {
     }
 
     static func verifySequential(_ algorithm: AlgorithmModel, scheduledCopies: [String: ScalarCopyReceipt],
-                                 lowered: TLASpec, enclosingStateNames: Set<String> = [], enumerateInitialControl: Bool,
+                                 lowered: TLASpec, enclosingStateNames: Set<String> = [], enclosingIntRoots: Set<String> = [],
+                                 enumerateInitialControl: Bool,
                                  scheduledTargets: [String: [String: String]]? = nil)
         throws -> (actionNames: Set<String>, scalarCopies: [String: ScalarCopyReceipt]) {
         let steps = algorithm.sequentialSteps
@@ -743,8 +744,9 @@ package enum StraightLineAssignmentCheck {
               zip(lowered.actions, steps).allSatisfy({ action, step in
                   !action.isTermination && action.name == step.label.name
               }) else { throw mismatch() }
-        let roots = Set(shared.map(\.root))
+        let roots = enclosingStateNames.union(shared.map(\.root))
         var orderedIntSteps = !enumerateInitialControl
+            && enclosingStateNames == enclosingIntRoots
             && steps.allSatisfy { $0.loopCondition == nil }
             && shared.allSatisfy { $0.swiftTypeName == "Int" }
         var scalarCopies: [String: ScalarCopyReceipt] = [:]
@@ -772,6 +774,7 @@ package enum StraightLineAssignmentCheck {
                     purpose: CompilerControlSymbol.done.rawValue),
                 sourceName: CompilerControlSymbol.done.rawValue))
             var missingFrames = Set(lowered.variables.map { ActionTarget.named($0.name) })
+                .union(enclosingStateNames.map(ActionTarget.named))
             var sawDoneGuard = false
             var sawResolvedControlFrame = false
             guard let termination = lowered.actions.last, termination.bindings.isEmpty else { throw mismatch() }
@@ -1211,8 +1214,9 @@ package enum StraightLineAssignmentCheck {
             guard scheduledTargets.count == captured else { throw mismatch() }
         }
         if let scheduledCopy {
+            let copyWrites = writes.filter { scheduledCopy.writes[$0.key] != nil }
             guard scheduledCopy.reads.count == captured,
-                  scheduledCopy.writes == writes.mapValues(reference) else { throw mismatch() }
+                  scheduledCopy.writes == copyWrites.mapValues(reference) else { throw mismatch() }
         }
         return VerifiedSequentialIntAction(scalarCopy: scheduledCopy)
     }

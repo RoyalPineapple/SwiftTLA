@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct QuintupleValueTests {
     @Test("generated Swift transitions and TLA export preserve five heterogeneous tuple fields")
     func generatedTransitionAndFormalProjection() throws {
-        var machine = try QuintupleValueModel.makeMachine()
+        var machine = try QuintupleValueModel.Machine.makeMachine()
         let token = try #require(TLAStateProjection.Token(validating: "value"))
         #expect(machine.state.value == Quintuple(
             first: 0, second: false, third: "open", fourth: 1, fifth: true))
@@ -23,17 +23,25 @@ struct QuintupleValueTests {
 }
 
 @TLAModel
-private struct QuintupleValueModel {
-    enum Step: String, CaseIterable { case advance }
+private enum QuintupleValueModel {
+    struct State {
+        var value: Quintuple<Int, Bool, FormalString, Int, Bool>
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("QuintupleValue") { scope in
-            let value = scope.sharedVar(initial: Quintuple(
-                first: 0, second: false, third: "open", fourth: 1, fifth: true))
-            Do(Step.advance) {
-                Assign(value, to: Quintuple.literal(
-                    value.first() + 1, value.second(), value.third(),
-                    value.fourth() + 1, value.fifth()))
+        #spec(State.self, actions: Action.self, named: "QuintupleValue") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                value: .value(Quintuple(
+                first: 0, second: false, third: "open", fourth: 1, fifth: true)))
+
+            Do(Action.advance) {
+                Assign(state.value, to: Quintuple.literal(
+                    state.value.first() + 1, state.value.second(), state.value.third(),
+                    state.value.fourth() + 1, state.value.fifth()))
             }
         }
     }

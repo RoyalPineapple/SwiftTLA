@@ -62,7 +62,7 @@ struct ConditionalTemporalTests {
 
     @Test("generated conditional claims preserve typed identities, fairness, export, and actionable traces")
     func generatedClaims() throws {
-        let scenario = try #require(try ConditionalTemporalClaims.validationScenarios().first)
+        let scenario = try #require(try ConditionalTemporalClaims.Machine.validationScenarios().first)
         let run = try NativeScenarioRun(scenario, maximumStates: 20)
         try run.validateExpectations()
         let graph = try scenario.explore(maximumStates: 20)

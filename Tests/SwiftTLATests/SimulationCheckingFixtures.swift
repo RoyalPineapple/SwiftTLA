@@ -2,31 +2,41 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct RevisitedStateCheckingLevelModel {
-    enum Step: String, CaseIterable { case loop }
+enum RevisitedStateCheckingLevelModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case loop
+    }
 
     static var spec: TLASpec {
-        #spec("RevisitedStateCheckingLevel") { scope in
-            let value = scope.sharedVar(initial: 0)
-            Do(Step.loop) { Assign(value, to: value) }
-            Invariant("BeforeThirdState") { scope.checkingLevel < 3 }
+        #spec(State.self, actions: Action.self, named: "RevisitedStateCheckingLevel") { state, checkingScope in
+            Do(Action.loop) { Assign(state.value, to: state.value) }
+            Invariant("BeforeThirdState") { checkingScope.checkingLevel < 3 }
         }
     }
 }
 
 @TLAModel
-struct CandidateSafetySimulationModel {
-    enum Step: String, CaseIterable { case choose }
+enum CandidateSafetySimulationModel {
+    struct State {
+        var value: Int = 2
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case choose
+    }
 
     static var spec: TLASpec {
-        #spec("CandidateSafetySimulation") { scope in
-            let value = scope.sharedVar(initial: 2)
-            Do(Step.choose) {
+        #spec(State.self, actions: Action.self, named: "CandidateSafetySimulation") { state in
+            Do(Action.choose) {
                 With(IntRange(0, through: 1)) { choice in
-                    Assign(value, to: choice)
+                    Assign(state.value, to: choice)
                 }
             }
-            Invariant("NonZero") { value != 0 }
+            Invariant("NonZero") { state.value != 0 }
         }
     }
 }
@@ -36,10 +46,13 @@ struct LastCandidateGenerator: RandomNumberGenerator {
 }
 
 @TLAModel
-struct ConstrainedInitialSafetySimulationModel {
+enum ConstrainedInitialSafetySimulationModel {
+    struct State { var value: Int }
+    enum Action: Hashable, Sendable {}
     static var spec: TLASpec {
-        #spec("ConstrainedInitialSafetySimulation") { scope in
-            let value = scope.sharedVar(initiallyIn: IntRange(0, through: 1))
+        #spec(State.self, actions: Action.self, named: "ConstrainedInitialSafetySimulation") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope, value: .oneOf(IntRange(0, through: 1)))
+            let value = state.value
             Constraint(value == 0)
             Invariant("OnlyZero") { value == 0 }
         }
@@ -51,19 +64,24 @@ struct FirstCandidateGenerator: RandomNumberGenerator {
 }
 
 @TLAModel
-struct LaterTraceSafetySimulationModel {
-    enum Step: String, CaseIterable { case choose }
+enum LaterTraceSafetySimulationModel {
+    struct State {
+        var value: Int = 2
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case choose
+    }
 
     static var spec: TLASpec {
-        #spec("LaterTraceSafetySimulation") { scope in
-            let value = scope.sharedVar(initial: 2)
-            Do(Step.choose) {
-                Guard(value != 0)
+        #spec(State.self, actions: Action.self, named: "LaterTraceSafetySimulation") { state, checkingScope in
+            Do(Action.choose) {
+                Guard(state.value != 0)
                 With(IntRange(0, through: 1)) { choice in
-                    Assign(value, to: If(value == 2, then: choice, else: -1))
+                    Assign(state.value, to: If(state.value == 2, then: choice, else: -1))
                 }
             }
-            let NonNegative = Invariant { value >= 0 && scope.checkingLevel <= 3 }
+            let NonNegative = Invariant { state.value >= 0 && checkingScope.checkingLevel <= 3 }
             let sampled = Validation {}.checking(only: [NonNegative])
                 .checkingDeadlock(false).simulating(traces: 2, maximumDepth: 2)
             sampled
@@ -81,14 +99,19 @@ struct LaterTraceCandidateGenerator: RandomNumberGenerator {
 }
 
 @TLAModel
-struct SampledTemporalViolationModel {
-    enum Step: String, CaseIterable { case advance }
+enum SampledTemporalViolationModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("SampledTemporalViolation") { scope in
-            let value = scope.sharedVar(initial: 0)
-            Do(Step.advance, when: value < 2) { Assign(value, to: value + 1) }
-            let EventuallyThree = Temporal(.eventually(value == 3))
+        #spec(State.self, actions: Action.self, named: "SampledTemporalViolation") { state in
+            Do(Action.advance, when: state.value < 2) { Assign(state.value, to: state.value + 1) }
+            let EventuallyThree = Temporal(.eventually(state.value == 3))
             let sampled = Validation {}.checking(only: [EventuallyThree])
                 .checkingDeadlock(false).simulating(traces: 1, maximumDepth: 2)
                 .expect(EventuallyThree, .violated)
@@ -98,14 +121,19 @@ struct SampledTemporalViolationModel {
 }
 
 @TLAModel
-struct SampledTemporalNonproofModel {
-    enum Step: String, CaseIterable { case advance }
+enum SampledTemporalNonproofModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("SampledTemporalNonproof") { scope in
-            let value = scope.sharedVar(initial: 0)
-            Do(Step.advance, when: value == 0) { Assign(value, to: 1) }
-            let EventuallyZero = Temporal(.eventually(value == 0))
+        #spec(State.self, actions: Action.self, named: "SampledTemporalNonproof") { state in
+            Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 1) }
+            let EventuallyZero = Temporal(.eventually(state.value == 0))
             let sampled = Validation {}.checking(only: [EventuallyZero])
                 .checkingDeadlock(false).simulating(traces: 1, maximumDepth: 1)
             sampled
@@ -114,19 +142,25 @@ struct SampledTemporalNonproofModel {
 }
 
 @TLAModel
-struct SampledFairTemporalModel {
-    enum Step: String, CaseIterable { case advance, stay }
+enum SampledFairTemporalModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case stay
+    }
 
     static var spec: TLASpec {
-        #spec("SampledFairTemporal") { scope in
-            let value = scope.sharedVar(initial: 0)
-            let advance = Do(Step.advance, when: value == 0) { Assign(value, to: 1) }
-            let stay = Do(Step.stay) { Skip() }
+        #spec(State.self, actions: Action.self, named: "SampledFairTemporal") { state in
+            let advance = Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 1) }
+            let stay = Do(Action.stay) { Skip() }
             advance
             stay
             WeakFairness(advance)
-            Constraint(value == 0)
-            let EventuallyOne = Temporal(.eventually(value == 1))
+            Constraint(state.value == 0)
+            let EventuallyOne = Temporal(.eventually(state.value == 1))
             let sampled = Validation {}.checking(only: [EventuallyOne])
                 .checkingDeadlock(false).simulating(traces: 1, maximumDepth: 1)
             sampled
@@ -135,16 +169,21 @@ struct SampledFairTemporalModel {
 }
 
 @TLAModel
-struct SampledFairTemporalViolationModel {
-    enum Step: String, CaseIterable { case advance }
+enum SampledFairTemporalViolationModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("SampledFairTemporalViolation") { scope in
-            let value = scope.sharedVar(initial: 0)
-            let advance = Do(Step.advance, when: value == 0) { Assign(value, to: 1) }
+        #spec(State.self, actions: Action.self, named: "SampledFairTemporalViolation") { state in
+            let advance = Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 1) }
             advance
             WeakFairness(advance)
-            let EventuallyTwo = Temporal(.eventually(value == 2))
+            let EventuallyTwo = Temporal(.eventually(state.value == 2))
             let sampled = Validation {}.checking(only: [EventuallyTwo])
                 .checkingDeadlock(false).simulating(traces: 1, maximumDepth: 1)
                 .expect(EventuallyTwo, .violated)

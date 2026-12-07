@@ -7,12 +7,12 @@ import UpstreamParity
 struct RefinementScenarioTests {
     @Test("refinement scenarios preserve all checks and retain expected failure traces")
     func checksRefinementScenarios() throws {
-        let scenarios = try RefinementScenarioCounter.validationScenarios()
-        #expect(RefinementScenarioCounter.formalPropertyNames[.UnitSteps] == "UnitSteps")
-        #expect(RefinementScenarioCounter.propertyDisplayNames[.UnitSteps] == "Unit-step behavior")
+        let scenarios = try RefinementScenarioCounter.Machine.validationScenarios()
+        #expect(RefinementScenarioCounter.Machine.formalPropertyNames[.UnitSteps] == "UnitSteps")
+        #expect(RefinementScenarioCounter.Machine.propertyDisplayNames[.UnitSteps] == "Unit-step behavior")
         #expect(scenarios.count == 2)
         for scenario in scenarios {
-            #expect(scenario.checking.properties == Set(RefinementScenarioCounter.Property.allCases))
+            #expect(scenario.checking.properties == Set(RefinementScenarioCounter.Machine.Property.allCases))
             #expect(scenario.checking.checkDeadlock)
             #expect(scenario.expectations[.bounded] == .satisfied)
             #expect(scenario.deadlockExpectation == .violated)

@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct GeneratedSwiftRecord {
+enum GeneratedSwiftRecord {
     struct Packet: Hashable, FormalCollectionElement {
         let count: Int
         let ready: Bool
@@ -19,21 +19,31 @@ struct GeneratedSwiftRecord {
     typealias Swift = UnusedHelper
     typealias Array = UnusedHelper
 
-    enum Step: String, CaseIterable { case advance }
+    struct State {
+        var packet: Packet = Packet(count: 0, ready: false)
+        var previousCount = -1
+        var history: [Packet] = [Packet(count: 0, ready: false)]
+        var archive: FormalSet<Packet> = [Packet(count: 0, ready: false), Packet(count: 1, ready: false)]
+        var lookup: FormalDictionary<Packet, Int>
+    }
+
+    enum Action: Hashable, Sendable {
+        case advance(process: Int)
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedSwiftRecord") { scope in
-            let packet = scope.sharedVar(_name: "packet", initial: Packet(count: 0, ready: false))
-            let previousCount = scope.sharedVar(_name: "previousCount", initial: -1)
-            let history = scope.sharedVar(initial: [Packet(count: 0, ready: false)])
-            let archive = scope.sharedVar(initial: SetExpr<Packet>(
-                Packet(count: 0, ready: false), Packet(count: 1, ready: false)
-            ))
-            let lookup = scope.sharedVar(initial: Dictionary<Packet, Int>.mapping(over: archive) { value in value.count })
+        #spec(State.self, actions: Action.self, named: "GeneratedSwiftRecord") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope, lookup: .value(FormalDictionary<Packet, Int>.mapping(over: State.initial(\.archive)) { value in value.count }))
+            let packet = state.packet
+            let history = state.history
+            let previousCount = state.previousCount
+            let archive = state.archive
+            let lookup = state.lookup
             let generatedSwiftRecord = Algorithm(label: "GeneratedSwiftRecord") {
                 Each(Set<Int>([0]), scoped: { _, process in
                     let localPacket = process.localVar(initial: Packet(count: 0, ready: false))
-                    Do(Step.advance) {
+                    Do(Action.Label.advance) {
                         let saved = packet
                         Guard(saved.count == 0)
                         With(IntRange(1, through: 2)) { input in

@@ -6,6 +6,12 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum OneStepByzantineConsensusModel {
+    package struct Configuration {
+        @TLAName("N") @TLADomain(IntRange(1, through: 4)) package let processCount: Int
+        @TLAName("T") @TLADomain(IntRange(0, through: 1)) package let faultTolerance: Int
+        @TLAName("F") @TLADomain(IntRange(0, through: 1)) package let faultCount: Int
+    }
+
     package struct State {
         package var pc: [Int: FormalString]
         package var nSnt0: Int = 0
@@ -22,13 +28,13 @@ package enum OneStepByzantineConsensusModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "cf1s_folklore") { (scope: SpecificationScope) in
-            let N = scope.parameter(as: Int.self, in: 1...4)
-            let T = scope.parameter(as: Int.self, in: 0...1)
-            let F = scope.parameter(as: Int.self, in: 0...1)
-            Assume(N > 3 * T && T >= F && F >= 0)
-            let processes = IntRange(1, through: N)
-            let quorum = N - T
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "cf1s_folklore") { (scope: SpecificationScope, config: Configuration.Fields) in
+            let processCount = config.processCount
+            let faultTolerance = config.faultTolerance
+            let faultCount = config.faultCount
+            Assume(processCount > 3 * faultTolerance && faultTolerance >= faultCount && faultCount >= 0)
+            let processes = IntRange(1, through: processCount)
+            let quorum = processCount - faultTolerance
             let state = State.initially(in: scope,
                 pc: .oneOf(Functions(from: processes, to: Set<FormalString>(["V0", "V1"]))),
                 nRcvd0: .value(Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }),
@@ -58,7 +64,7 @@ package enum OneStepByzantineConsensusModel {
                                 }
                             }
                             // With at most one fault, the published V1 branch requires nSnt0F' to be both 0 and 1.
-                            When(state.nFaulty < F && phase != "BYZ" && phase != "V1") {
+                            When(state.nFaulty < faultCount && phase != "BYZ" && phase != "V1") {
                                 state.pc[process].set("BYZ")
                                 state.nFaulty += 1
                                 state.nSnt0F.set(If(phase == "V0", then: state.nSnt0F + 1, else: state.nSnt0F))
@@ -70,11 +76,11 @@ package enum OneStepByzantineConsensusModel {
             }
             // Faulty is the only branch that increments the fault count.
             WeakFairnessNext(preserving: state.nFaulty)
-            let counts = IntRange(0, through: N)
+            let counts = IntRange(0, through: processCount)
             let phases = Set<FormalString>(["V0", "V1", "S0", "S1", "D0", "D1", "U0", "U1", "BYZ"])
             Invariant("TypeOK") {
                 counts.contains(state.nSnt0) && counts.contains(state.nSnt1) && counts.contains(state.nSnt0F) && counts.contains(state.nSnt1F)
-                state.nFaulty >= 0 && state.nFaulty <= F
+                state.nFaulty >= 0 && state.nFaulty <= faultCount
                 state.pc.keys == processes && state.nRcvd0.keys == processes && state.nRcvd1.keys == processes
                 processes.allSatisfy { process in
                     phases.contains(state.pc[process]) && counts.contains(state.nRcvd0[process]) && counts.contains(state.nRcvd1[process])
@@ -100,7 +106,7 @@ package enum OneStepByzantineConsensusChecks {
     package static var upstream: Run {
         get throws {
             try .run("Upstream",
-                     configuration: .init(N: 4, T: 1, F: 1),
+                     configuration: .init(processCount: 4, faultTolerance: 1, faultCount: 1),
                      checking: [.TypeOK, .OneStep0_Ltl, .OneStep1_Ltl])
         }
     }

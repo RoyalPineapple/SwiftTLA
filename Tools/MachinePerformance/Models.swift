@@ -2,45 +2,61 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct Pulse {
-    package enum Step: String, CaseIterable { case increment, blocked, fail }
+package enum Pulse {
+    package struct State {
+        package var count = 0
+        package var zero = 0
+    }
+
+    package enum Action: String, CaseIterable, Sendable { case increment, blocked, fail }
+
     package static var spec: TLASpec {
-        #spec("Pulse") { scope in
-            let count = scope.sharedVar(initial: 0)
-            let zero = scope.sharedVar(initial: 0)
-            Do(Step.increment) { count.set(count + 1) }
-            Do(Step.blocked, when: count < 0) { count.set(0) }
-            Do(Step.fail) { count.set(1 / zero) }
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.increment) { state.count.set(state.count + 1) }
+            Do(Action.blocked, when: state.count < 0) { state.count.set(0) }
+            Do(Action.fail) { state.count.set(1 / state.zero) }
         }
     }
 }
 
 @TLAModel
-package struct Inventory {
-    package enum Step: String, CaseIterable { case touch, increment, append }
+package enum Inventory {
+    package struct State {
+        package var counts: [Int: Int]
+        package var tick = 0
+        package var queue: [Int] = []
+    }
+
+    package struct Configuration {
+        @TLADomain(IntRange(1, through: 65536)) package let size: Int
+    }
+
+    package enum Action: String, CaseIterable, Sendable { case touch, increment, append }
+
     package static var spec: TLASpec {
-        #spec("Inventory") { scope in
-            let size = scope.parameter(as: Int.self, in: 1...65536)
-            let counts = scope.sharedVar(initial: Dictionary<Int, Int>.mapping(over: IntRange(1, through: size)) { _ in 0 })
-            let tick = scope.sharedVar(initial: 0)
-            let queue = scope.sharedVar(initial: [Int]())
-            Do(Step.touch) { counts[1].set(counts[1] + 1) }
-            Do(Step.increment) { tick.set(tick + 1) }
-            Do(Step.append) { queue.set(queue.appending(tick)) }
-            Invariant("nonnegative") { counts[1] >= 0 }
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (initialScope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: initialScope, counts: .value(Dictionary<Int, Int>.mapping(over: IntRange(1, through: config.size)) { _ in 0 }))
+            Do(Action.touch) { state.counts[1].set(state.counts[1] + 1) }
+            Do(Action.increment) { state.tick.set(state.tick + 1) }
+            Do(Action.append) { state.queue.set(state.queue.appending(state.tick)) }
+            Invariant("nonnegative") { state.counts[1] >= 0 }
         }
     }
 }
 
 @TLAModel
-package struct Choices {
-    package enum Step: String, CaseIterable { case pick }
+package enum Choices {
+    package struct State { package var value: Int }
+    package struct Configuration {
+        @TLADomain(IntRange(1, through: 65536)) package let size: Int
+    }
+    package enum Action: String, CaseIterable, Sendable { case pick }
+
     package static var spec: TLASpec {
-        #spec("Choices") { scope in
-            let size = scope.parameter(as: Int.self, in: 1...65536)
-            let value = scope.sharedVar(initiallyIn: IntRange(1, through: size))
-            Do(Step.pick) {
-                With(IntRange(1, through: size)) { k in value.set(k.expr) }
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (initialScope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: initialScope, value: .oneOf(IntRange(1, through: config.size)))
+            Do(Action.pick) {
+                With(IntRange(1, through: config.size)) { k in state.value.set(k.expr) }
             }
         }
     }

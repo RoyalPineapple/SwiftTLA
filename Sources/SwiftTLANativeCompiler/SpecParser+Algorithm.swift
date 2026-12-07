@@ -9,22 +9,10 @@ struct AlgorithmMacroDefinition: Sendable {
     let assignmentParameters: Set<String>
 }
 
-private enum AlgorithmStateDeclarationKind: Equatable {
-    case shared
-    case local
-
-    var sourceName: String {
-        switch self {
-        case .shared: "SharedVar"
-        case .local: "LocalVar"
-        }
-    }
-}
-
 private enum AlgorithmSourceConstruct: Equatable {
     case formalDefinition
     case macro
-    case scopedState(AlgorithmStateDeclarationKind, scope: String)
+    case scopedLocal(scope: String)
     case procedure
     case each
     case fixedProcess
@@ -86,8 +74,7 @@ private enum AlgorithmSourceConstruct: Equatable {
         }
         guard let scope = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName else { return nil }
         switch member.declName.baseName.sourceIdentifierName {
-        case "sharedVar": self = .scopedState(.shared, scope: scope)
-        case "localVar": self = .scopedState(.local, scope: scope)
+        case "localVar": self = .scopedLocal(scope: scope)
         default: return nil
         }
     }
@@ -96,9 +83,9 @@ private enum AlgorithmSourceConstruct: Equatable {
         reference(in: expression)?.baseName.sourceIdentifierName
     }
 
-    func isState(_ kind: AlgorithmStateDeclarationKind, in scope: String?) -> Bool {
+    func isLocal(in scope: String?) -> Bool {
         switch self {
-        case .scopedState(let actual, let owner): actual == kind && owner == scope
+        case .scopedLocal(let owner): owner == scope
         default: false
         }
     }
@@ -343,7 +330,9 @@ extension ParserSession {
         }
 
         var algorithmComponents: [AlgorithmComponentModel] = []
-        var copyEvents: [DirectCopyParserSyntax.Event]? = closure.signature?.capture == nil ? [] : nil
+        var copyEvents: [DirectCopyParserSyntax.Event]? = closure.signature?.capture == nil
+            ? authoredStateFields.filter { $0.type == .int }.map { .shared(binding: $0.field.identifier, explicit: nil) }
+            : nil
         func recordCopyEvent(_ event: DirectCopyParserSyntax.Event?) {
             guard let event else { copyEvents = nil; return }
             copyEvents?.append(event)
@@ -361,7 +350,6 @@ extension ParserSession {
         let outerSourceScope = sourceScope
         let outerAllowsUnboundNames = allowsUnboundValueNames
         allowsUnboundValueNames = false
-        let declarationScope = closureParameterNames(in: closure).first
         defer {
             sourceScope = outerSourceScope
             allowsUnboundValueNames = outerAllowsUnboundNames
@@ -408,22 +396,6 @@ extension ParserSession {
             }
             if case .decl(let declaration) = statement.item,
                let variable = declaration.as(VariableDeclSyntax.self),
-               let parsedVariable = parseAlgorithmVariableDeclaration(
-                    variable,
-                    kind: .shared,
-                    scope: sourceScope,
-                    declarationScope: declarationScope
-               ) {
-                let component = parsedVariable.component
-                algorithmComponents.append(component)
-                recordCopyEvent(parsedVariable.copySyntax)
-                if case .shared(let state) = component {
-                    sourceScope = sourceScope.declaringField(parsedVariable.sourceName, root: state.root, shape: parsedVariable.shape)
-                }
-                continue
-            }
-            if case .decl(let declaration) = statement.item,
-               let variable = declaration.as(VariableDeclSyntax.self),
                let value = parseAlgorithmLexicalValue(variable, scope: sourceScope) {
                 recordCopyEvent(value.copySyntax)
                 sourceScope = sourceScope.extending(binding: value.name,
@@ -439,7 +411,7 @@ extension ParserSession {
                 let detail = algorithmParseFailure.map { " \($0)" } ?? ""
                 components.diagnostics.append(.init(
                     message: "Unsupported Algorithm declaration '\(statement.description.trimmingCharacters(in: .whitespacesAndNewlines))'. "
-                        + "Supported declarations are SharedVar, Macro, Procedure, Each, Do, While, Loop, and properties.\(detail)",
+                        + "Declare shared fields in State. Algorithm supports Macro, Procedure, Each, Do, While, Loop, and properties.\(detail)",
                     source: statement
                 ))
                 return nil
@@ -452,34 +424,10 @@ extension ParserSession {
                 let detail = algorithmParseFailure.map { " \($0)" } ?? ""
                 components.diagnostics.append(.init(
                     message: "Unsupported Algorithm declaration '\(expression.description.trimmingCharacters(in: .whitespacesAndNewlines))'. "
-                        + "Supported declarations are SharedVar, Macro, Procedure, Each, Do, While, Loop, and properties.\(detail)",
+                        + "Declare shared fields in State. Algorithm supports Macro, Procedure, Each, Do, While, Loop, and properties.\(detail)",
                     source: expression
                 ))
                 return nil
-            }
-            if AlgorithmSourceConstruct(call.calledExpression)?.isState(.shared, in: declarationScope) == true,
-               let first = call.arguments.first, first.label == nil {
-                guard call.arguments.count == 2, call.arguments.last?.label?.text == "initial",
-                      call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-                      let path = first.expression.as(KeyPathExprSyntax.self),
-                      path.root?.as(IdentifierTypeSyntax.self)?.name.text == "State",
-                      path.components.count == 1,
-                      let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
-                      property.genericArgumentClause == nil, property.declName.argumentNames == nil else {
-                    components.diagnostics.append(.init(message: "Use a direct generated State field and an initial value.", source: call))
-                    return nil
-                }
-                let name = property.declName.baseName.sourceIdentifierName
-                guard let field = parseAlgorithmState(call, named: name, kind: .shared, scope: sourceScope) else {
-                    components.diagnostics.append(algorithmSourceDiagnostic ?? .init(
-                        message: algorithmParseFailure ?? "Unsupported initial value for state field '\(name)'.", source: call))
-                    return nil
-                }
-                stateDeclarationOffsets[name, default: []].append(property.positionAfterSkippingLeadingTrivia.utf8Offset)
-                algorithmComponents.append(field.component)
-                recordCopyEvent(nil)
-                sourceScope = sourceScope.declaringField(nil, root: name, shape: field.shape)
-                continue
             }
             if parseValidation(call, into: &components) {
                 recordCopyEvent(nil)
@@ -509,7 +457,7 @@ extension ParserSession {
                 let detail = algorithmParseFailure.map { " \($0)" } ?? ""
                 components.diagnostics.append(.init(
                     message: "Unsupported Algorithm declaration '\(expression.description.trimmingCharacters(in: .whitespacesAndNewlines))'. "
-                        + "Supported declarations are SharedVar, Macro, Procedure, Each, Do, While, Loop, and properties.\(detail)",
+                        + "Declare shared fields in State. Algorithm supports Macro, Procedure, Each, Do, While, Loop, and properties.\(detail)",
                     source: expression
                 ))
                 return nil
@@ -521,7 +469,7 @@ extension ParserSession {
                     let detail = algorithmParseFailure.map { " \($0)" } ?? ""
                     components.diagnostics.append(.init(
                         message: "Unsupported Algorithm declaration '\(expression.description.trimmingCharacters(in: .whitespacesAndNewlines))'. "
-                            + "Supported declarations are SharedVar, Macro, Procedure, Each, Do, While, Loop, and properties.\(detail)",
+                            + "Declare shared fields in State. Algorithm supports Macro, Procedure, Each, Do, While, Loop, and properties.\(detail)",
                         source: expression
                     ))
                     return nil
@@ -547,7 +495,7 @@ extension ParserSession {
                 let detail = algorithmParseFailure.map { " \($0)" } ?? ""
                 components.diagnostics.append(.init(
                     message: "Unsupported Algorithm declaration '\(expression.description.trimmingCharacters(in: .whitespacesAndNewlines))'. "
-                        + "Supported declarations are SharedVar, Macro, Procedure, Each, Do, While, Loop, and properties.\(detail)",
+                        + "Declare shared fields in State. Algorithm supports Macro, Procedure, Each, Do, While, Loop, and properties.\(detail)",
                     source: expression
                 ))
                 return nil
@@ -594,7 +542,7 @@ extension ParserSession {
             return nil
         }
         switch construct {
-        case .scopedState:
+        case .scopedLocal:
             algorithmParseFailure = "A state handle must be an immutable named let binding. Use Assign to update its value."
             return nil
         case .procedure:
@@ -677,9 +625,8 @@ extension ParserSession {
         for item in closure.statements {
             if case .decl(let declaration) = item.item,
                let variable = declaration.as(VariableDeclSyntax.self),
-               let parsedVariable = parseAlgorithmVariableDeclaration(
+               let parsedVariable = parseLocalVariable(
                     variable,
-                    kind: .local,
                     scope: procedureScope,
                     declarationScope: declarationScope
                ),
@@ -1009,9 +956,8 @@ extension ParserSession {
             }
             if case .decl(let declaration) = statement.item,
                let variable = declaration.as(VariableDeclSyntax.self),
-               let parsedVariable = parseAlgorithmVariableDeclaration(
+               let parsedVariable = parseLocalVariable(
                     variable,
-                    kind: .local,
                     scope: processScope,
                     declarationScope: declarationScope
                ) {
@@ -1131,19 +1077,17 @@ extension ParserSession {
     }
 
     /// Parses one PlusCal-shaped state declaration into the source model.
-    private func parseAlgorithmVariableDeclaration(
+    private func parseLocalVariable(
         _ declaration: VariableDeclSyntax,
-        kind: AlgorithmStateDeclarationKind,
         scope: TypedFacadeScope = .empty,
         declarationScope: String? = nil
-    ) -> (sourceName: String, component: AlgorithmComponentModel, shape: CompiledValueType?,
-          copySyntax: DirectCopyParserSyntax.Event?)? {
+    ) -> (sourceName: String, component: AlgorithmComponentModel, shape: CompiledValueType?)? {
         guard declaration.bindings.count == 1,
               let binding = declaration.bindings.first,
               let bindingToken = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
               let initializer = binding.initializer?.value.as(FunctionCallExprSyntax.self),
               let construct = AlgorithmSourceConstruct(initializer.calledExpression),
-              construct.isState(kind, in: declarationScope)
+              construct.isLocal(in: declarationScope)
         else { return nil }
 
         guard declaration.bindingSpecifier.text == "let" else {
@@ -1157,22 +1101,19 @@ extension ParserSession {
             literal.representedLiteralValue.map { (syntax: literal, value: $0) }
         }
         let declaredName = explicit?.value ?? sourceName
-        guard let parsed = parseAlgorithmState(initializer, named: declaredName, kind: kind, scope: scope,
+        guard let parsed = parseAlgorithmState(initializer, named: declaredName, scope: scope,
                 annotation: binding.typeAnnotation?.type) else { return nil }
         recordStateDeclaration(named: declaredName, at: binding)
-        let copySyntax: DirectCopyParserSyntax.Event? = kind == .shared && (nameArgument == nil || explicit != nil)
-            ? .shared(binding: bindingToken, explicit: explicit) : nil
-        return (sourceName, parsed.component, parsed.shape, copySyntax)
+        return (sourceName, parsed.component, parsed.shape)
     }
 
     private func parseAlgorithmState(
         _ initializer: FunctionCallExprSyntax, named declaredName: String,
-        kind: AlgorithmStateDeclarationKind, scope: TypedFacadeScope, annotation: TypeSyntax? = nil
+        scope: TypedFacadeScope, annotation: TypeSyntax? = nil
     ) -> (component: AlgorithmComponentModel, shape: CompiledValueType?)? {
         let exposed: Bool
         if let argument = initializer.arguments.first(where: { $0.label?.text == "exposed" }) {
-            guard kind == .local,
-                  let value = argument.expression.as(BooleanLiteralExprSyntax.self) else {
+            guard let value = argument.expression.as(BooleanLiteralExprSyntax.self) else {
                 algorithmParseFailure = "Only a process localVar may use exposed: with a Boolean literal."
                 return nil
             }
@@ -1184,7 +1125,7 @@ extension ParserSession {
         let tlaName: String?
         do throws(SourceParseDiagnostic) {
             tlaName = try requestedTLAName(initializer, declaration: declaredName)
-            if kind == .local, let tlaName {
+            if let tlaName {
                 throw SourceParseDiagnostic(message: "Local '\(declaredName)' cannot request '\(tlaName)' because local storage is scope-qualified.", source: initializer)
             }
             displayLabel = try declarationDisplayLabel(initializer, kind: "state")
@@ -1194,8 +1135,7 @@ extension ParserSession {
         }
 
         let declaredType = annotation?.as(IdentifierTypeSyntax.self)
-        let expectedDeclarationType = kind == .shared ? "SharedVariable" : "LocalVariable"
-        let declaredValueTypeSyntax = declaredType?.name.text == expectedDeclarationType
+        let declaredValueTypeSyntax = declaredType?.name.text == "LocalVariable"
             ? declaredType?.genericArgumentClause?.arguments.first?.argument.as(TypeSyntax.self)
             : nil
         let declaredValueType = declaredValueTypeSyntax.flatMap(Self.sourceTypeSpelling)
@@ -1226,7 +1166,7 @@ extension ParserSession {
             )
             inferredType = state.swiftTypeName == nil ? typedFacadeValueType(initialSyntax, scope: scope) : nil
         } else if let domainSyntax = initializer.arguments.first(where: {
-            $0.label?.text == (kind == .shared ? "initiallyIn" : "in")
+            $0.label?.text == "in"
         })?.expression {
             guard let domain = finiteStateVariableDomain(domainSyntax, declaredElementType: declaredValueType, scope: scope)
             else {
@@ -1244,7 +1184,7 @@ extension ParserSession {
             )
             inferredType = state.swiftTypeName == nil ? typedFacadeValueType(domainSyntax, scope: scope)?.selectedElement : nil
         } else {
-            algorithmParseFailure = "\(kind.sourceName) declaration must use an explicit initial value or finite domain."
+            algorithmParseFailure = "Local declaration must use an explicit initial value or finite domain."
             return nil
         }
         let valueType: CompiledValueType?
@@ -1258,8 +1198,7 @@ extension ParserSession {
         let resolvedState = AlgorithmStateModel(root: state.root, initialization: state.initialization,
             tlaName: tlaName, displayLabel: state.displayLabel, swiftTypeName: stateType.spelling,
             resolvedValueType: stateType.resolved, exposed: state.exposed)
-        let component: AlgorithmComponentModel = kind == .shared ? .shared(resolvedState) : .local(resolvedState)
-        return (component, valueType)
+        return (.local(resolvedState), valueType)
     }
 
     func parseAlgorithmMacroDeclaration(
@@ -1324,7 +1263,7 @@ extension ParserSession {
         else { return nil }
 
         guard declaration.bindingSpecifier.text == "let" else {
-            algorithmParseFailure = "Algorithm values must be immutable let bindings. Use scope.sharedVar and Assign for mutable state."
+            algorithmParseFailure = "Algorithm values must be immutable let bindings. Declare shared fields in State and use Assign to update them."
             return nil
         }
         let name = bindingToken.sourceIdentifierName
@@ -1336,8 +1275,8 @@ extension ParserSession {
             return nil
         }
         let copySyntax: DirectCopyParserSyntax.Event?
-        if case .variable = expression, let source = initializer.as(DeclReferenceExprSyntax.self) {
-            copySyntax = .alias(binding: bindingToken, source: source.baseName)
+        if case .variable = expression, let source = copyReference(initializer, in: scope) {
+            copySyntax = .alias(binding: bindingToken, source: source)
         } else {
             copySyntax = nil
         }
@@ -1358,7 +1297,7 @@ extension ParserSession {
             return nil
         }
         switch construct {
-        case .scopedState:
+        case .scopedLocal:
             algorithmParseFailure = "A state handle must be an immutable named let binding. Use Assign to update its value."
             return nil
         case .doStep, .whileStep, .loopStep:
@@ -1390,6 +1329,7 @@ extension ParserSession {
                         switch write.source {
                         case .field(let field):
                             let source = field.sourceIdentifierName
+                            if !write.adds { observeCopy?((target: write.target, read: field)) }
                             guard scope.hasField(source) else {
                                 algorithmSourceDiagnostic = .init(message: "Declare the state field '\(source)' before this assignment.", source: field)
                                 return nil
@@ -1442,7 +1382,7 @@ extension ParserSession {
                 loopCondition = nil
             }
             recordActionDeclaration(label: label, procedure: actionOwner, at: call)
-            if construct == .doStep, call.arguments.count == 1, call.arguments.first?.label == nil,
+            if construct == .doStep, call.arguments.count == (copyBlock ? 2 : 1), call.arguments.first?.label == nil,
                closure.signature?.capture == nil, call.additionalTrailingClosures.isEmpty,
                let caseAccess = labelSyntax?.as(MemberAccessExprSyntax.self),
                let enumName = caseAccess.base?.as(DeclReferenceExprSyntax.self)?.baseName,
@@ -1635,6 +1575,14 @@ extension ParserSession {
         return (name, value, typedFacadeValueType(initializer, scope: scope))
     }
 
+    private func copyReference(_ expression: ExprSyntax, in scope: TypedFacadeScope) -> TokenSyntax? {
+        if let reference = expression.as(DeclReferenceExprSyntax.self) { return reference.baseName }
+        if authoredField(expression, scope: scope) != nil {
+            return expression.as(MemberAccessExprSyntax.self)?.declName.baseName
+        }
+        return nil
+    }
+
     private func parseAlgorithmStatement(
         _ call: FunctionCallExprSyntax,
         construct: AlgorithmSourceConstruct,
@@ -1660,11 +1608,11 @@ extension ParserSession {
                let targetArgument = call.arguments.first, targetArgument.label == nil,
                let readArgument = call.arguments.last, readArgument.label?.text == "to",
                call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-               let targetReference = targetArgument.expression.as(DeclReferenceExprSyntax.self),
-               let readReference = readArgument.expression.as(DeclReferenceExprSyntax.self),
-               case .variable(let target)? = scope.value(for: targetReference),
-               case .variable(let read)? = scope.value(for: readReference) {
-                observeCopy?((target: targetReference.baseName, read: readReference.baseName))
+               let targetReference = copyReference(targetArgument.expression, in: scope),
+               let readReference = copyReference(readArgument.expression, in: scope),
+               case .variable(let target)? = decodeTypedFacadeValue(targetArgument.expression, scope: scope),
+               case .variable(let read)? = decodeTypedFacadeValue(readArgument.expression, scope: scope) {
+                observeCopy?((target: targetReference, read: readReference))
                 return .set(target: .root(target), value: .variable(read))
             }
             let targetSyntax: ExprSyntax?
@@ -2006,7 +1954,7 @@ extension ParserSession {
             guard !macro.assignmentParameters.contains(parameter) || isVariable else {
                 algorithmParseFailure = "What failed: statement macro '\(name)' assigns through parameter '\(parameter)'. "
                     + "Where: its invocation argument. Expected a formal variable assignment target; found \(argument). "
-                    + "Next safe action: pass a SharedVar or LocalVar, "
+                    + "Next safe action: pass an authored State field or a process localVar, "
                     + "or make the parameter read-only in the macro body."
                 return nil
             }

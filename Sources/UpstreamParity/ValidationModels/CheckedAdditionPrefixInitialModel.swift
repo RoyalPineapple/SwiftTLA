@@ -2,21 +2,30 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct CheckedAdditionPrefixInitialModel {
-    package enum Step: String, CaseIterable { case stay }
+package enum CheckedAdditionPrefixInitialModel {
+    package struct State {
+        package var first: Int = 1
+        package var second: Int
+        package var last: Int
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case stay
+        case Terminating
+    }
 
     package static var spec: TLASpec {
-        #spec {
-            let algorithm = Algorithm(label: "CheckedAdditionPrefixInitial", scoped: { scope in
-                let first = scope.sharedVar(initial: 1)
-                let second = scope.sharedVar(initial: first + 2)
-                let last = scope.sharedVar(initial: second + 9223372036854775807)
-                Do(Step.stay) {
-                    Assign(first, to: last)
-                    Assign(second, to: last)
-                    Assign(last, to: first)
+        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                second: .value(State.initial(\.first) + 2),
+                last: .value(State.initial(\.second) + 9223372036854775807))
+            let algorithm = Algorithm(label: "CheckedAdditionPrefixInitial") {
+                Do(Action.stay) {
+                    Assign(state.first, to: state.last)
+                    Assign(state.second, to: state.last)
+                    Assign(state.last, to: state.first)
                 }
-            })
+            }
             algorithm
             let validation = Validation(label: "Initial overflow") {}
             validation

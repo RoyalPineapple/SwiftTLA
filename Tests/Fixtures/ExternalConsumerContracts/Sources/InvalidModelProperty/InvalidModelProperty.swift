@@ -2,28 +2,28 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct First {
+enum First {
+    struct State { var count = 0 }
     static var spec: TLASpec {
-        #spec("First") { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
-            Invariant("Safe") { count == 0 }
+        #spec(State.self) { state in
+            Invariant("Safe") { state.count == 0 }
         }
     }
 }
 
 @TLAModel
-struct Second {
+enum Second {
+    struct State { var count = 0 }
     static var spec: TLASpec {
-        #spec("Second") { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
-            Invariant("Safe") { count == 0 }
+        #spec(State.self) { state in
+            Invariant("Safe") { state.count == 0 }
         }
     }
 }
 
-let foreignProperty: First.Property = Second.Property.Safe
-let stringProperty: First.Property = "Safe"
-let missingProperty: First.Property = .Missing
+let foreignProperty: First.Machine.Property = Second.Machine.Property.Safe
+let stringProperty: First.Machine.Property = "Safe"
+let missingProperty: First.Machine.Property = .Missing
 
 let excessArguments = Eventually("TooMany", true, false)
 let missingArgument = LeadsTo("TooFew", true)

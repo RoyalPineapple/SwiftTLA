@@ -29,7 +29,7 @@ struct CandidateTraversalTests {
 
     @Test("Generated choices finish each candidate before advancing the outer choice")
     func visitsCandidatesInOrder() throws {
-        let machine = try OrderedCandidateChoices.makeMachine()
+        let machine = try OrderedCandidateChoices.Machine.makeMachine()
         let successors = try machine.successors()
         #expect(successors.map { $0.machine.state.first * 10 + $0.machine.state.second } == [11, 12, 22])
         #expect(successors.allSatisfy { $0.machine.state.previous == 0 })

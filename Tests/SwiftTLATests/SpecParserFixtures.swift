@@ -1,6 +1,7 @@
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 import SwiftSyntax
 import SwiftParser
 @testable import SwiftTLA
@@ -45,8 +46,7 @@ let cameraModeDefinition = parserTestEnum(
 )
 
 @TLAModel
-struct DefinePhaseGeneratedModel {
-    enum Step: String, CaseIterable { case stay }
+enum DefinePhaseGeneratedModel {
 
     enum Mode: String, FiniteTLAValueDomain {
         case define
@@ -55,12 +55,22 @@ struct DefinePhaseGeneratedModel {
         static let finiteValues = [Self.define]
     }
 
+    struct State {
+        var mode: Mode
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("DefinePhaseGeneratedModel") {
-            let phase = Algorithm(label: "Phase", scoped: { scope in
-                let mode: SharedVariable<Mode> = scope.sharedVar(_name: "mode", initial: .define)
-                Do(Step.stay) { Assign(mode, to: mode) }
-            })
+        #spec(State.self, actions: Action.self, named: "DefinePhaseGeneratedModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                mode: .value(Mode.define))
+            let phase = Algorithm(label: "Phase") {
+                Do(Action.stay) { Assign(state.mode, to: state.mode) }
+            }
             phase
             FormalDefinition("Visible", parameters: [], body: true, plusCalPhase: .define)
         }
@@ -68,7 +78,7 @@ struct DefinePhaseGeneratedModel {
 }
 
 @TLAModel
-struct FormalDefinitionFidelityMacro {
+enum FormalDefinitionFidelityMacro {
     static var spec: TLASpec {
         #spec("FormalDefinitionFidelityMacro") {
             let value = Var<Int>("value")
@@ -80,7 +90,7 @@ struct FormalDefinitionFidelityMacro {
 }
 
 @TLAModel
-struct TypedFacadeEnumDomainMacro {
+enum TypedFacadeEnumDomainMacro {
     enum PersonID: String, FiniteTLAValueDomain {
         case alice, bob
         static var defaultValue: Self { .alice }
@@ -112,4 +122,17 @@ struct TypedFacadeEnumDomainMacro {
             }
         }
     }
+}
+
+func parsedAuthoredStateSpec(_ declaration: some DeclGroupSyntax & NamedDeclSyntax) throws -> TLASpec {
+    let members = declaration.memberBlock.members
+    let source = try #require(try ModelSpecificationSyntax.find(in: members, defaultName: declaration.name.text))
+    let header = try #require(source.header)
+    let metadata = try SourceDeclarationTypes.metadata(in: members, actionNamespace: header.actions)
+    let stateName = try #require(header.state)
+    let state = try #require(metadata.structs[stateName])
+    let parser = ParserSession(sourceTypes: metadata)
+    parser.sourceModelTypeName = declaration.name.text
+    try parser.bindAuthoredState(header, state: state, closure: source.closure)
+    return parser.parseSpecClosure(named: source.name, source.closure)
 }

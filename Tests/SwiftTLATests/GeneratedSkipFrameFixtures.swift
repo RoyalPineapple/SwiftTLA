@@ -2,14 +2,19 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct GeneratedSkipFrameModel {
-    enum Step: String, CaseIterable { case stay }
+enum GeneratedSkipFrameModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+    }
 
     static var spec: TLASpec {
-        #spec("GeneratedSkipFrameModel") { scope in
-            let value = scope.sharedVar(initial: 0)
-            Do(Step.stay) { Skip() }
-            Invariant("Preserved") { value == 0 }
+        #spec(State.self, actions: Action.self, named: "GeneratedSkipFrameModel") { state in
+            Do(Action.stay) { Skip() }
+            Invariant("Preserved") { state.value == 0 }
         }
     }
 }

@@ -10,7 +10,7 @@ import SwiftSyntax
 struct CheckedViewKindMismatchTests {
     @Test("A tuple viewed as a sequence preserves field order and checks every element")
     func tupleSequenceView() throws {
-        var machine = try CheckedTupleSequence.makeMachine()
+        var machine = try CheckedTupleSequence.Machine.makeMachine()
         try machine.send(.copy)
         #expect(machine.state.items == [.first(3), .second(true)])
         let before = machine.snapshot
@@ -82,7 +82,7 @@ struct CheckedViewKindMismatchTests {
 
     @Test("A scalar-to-record checked view reports a matched failure without a successor")
     func scalarToRecordFailure() throws {
-        var machine = try IncompatibleCheckedRecordView.makeMachine()
+        var machine = try IncompatibleCheckedRecordView.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
             try machine.send(.inspect)
@@ -105,7 +105,7 @@ struct CheckedViewKindMismatchTests {
 
     @Test("A finite scalar-to-record view reports a total formal failure")
     func finiteScalarToRecordFailure() throws {
-        var machine = try FiniteCheckedRecordView.makeMachine()
+        var machine = try FiniteCheckedRecordView.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
             try machine.send(.inspect)
@@ -126,7 +126,7 @@ struct CheckedViewKindMismatchTests {
 
     @Test("A nested scalar-to-sequence view fails before inspecting the scalar")
     func nestedScalarToSequenceFailure() throws {
-        var machine = try NestedCheckedRecordView.makeMachine()
+        var machine = try NestedCheckedRecordView.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
             try machine.send(.inspect)
@@ -148,7 +148,7 @@ struct CheckedViewKindMismatchTests {
 
     @Test("A sequence element's scalar-to-sequence view fails without a partial formal predicate")
     func sequenceElementKindMismatch() throws {
-        var machine = try NestedCheckedSequenceView.makeMachine()
+        var machine = try NestedCheckedSequenceView.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
             try machine.send(.inspect)
@@ -169,7 +169,7 @@ struct CheckedViewKindMismatchTests {
             .appendingPathComponent("CheckedViewKindMismatchFixtures.swift")
         let parsed = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(parsed.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "NestedCheckedSequenceView" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let visitor = try #require(try emitter.machineMembers().first {
@@ -192,7 +192,7 @@ struct CheckedViewKindMismatchTests {
 
     @Test("A set element's scalar-to-sequence view fails without a partial formal predicate")
     func setElementKindMismatch() throws {
-        var machine = try NestedCheckedSetView.makeMachine()
+        var machine = try NestedCheckedSetView.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
             try machine.send(.inspect)
@@ -215,7 +215,7 @@ struct CheckedViewKindMismatchTests {
             .appendingPathComponent("CheckedViewKindMismatchFixtures.swift")
         let parsed = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(parsed.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "NestedCheckedSetView" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let visitor = try #require(try emitter.machineMembers().first {

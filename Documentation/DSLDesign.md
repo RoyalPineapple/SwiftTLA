@@ -933,10 +933,9 @@ retains. An action constraint selects successors using a typed before/after
 value beside the algorithm it bounds:
 
 ```swift
-Algorithm("counter") { scope in
-    let count = scope.sharedVar(initial: 0)
-    Loop(Step.advance) { count += 1 }
-    ActionConstraint(on: count) { before, after in after <= 2 }
+Algorithm("counter") {
+    Loop(Action.advance) { state.count += 1 }
+    ActionConstraint(on: state.count) { before, after in after <= 2 }
 }
 ```
 
@@ -1149,12 +1148,13 @@ Swift arrays serve directly as model state and configuration values.
 The compiler preserves element order, repeated elements, and nominal element types.
 
 ```swift
-let input = scope.parameter(as: [Int].self,
-    in: Set<[Int]>([[Int](), [Int]([2, 1, 2])]))
-let row = scope.sharedVar(initial: [Int]())
+struct Configuration {
+    @TLADomain(Set<[Int]>([[], [2, 1, 2]])) let input: [Int]
+}
+struct State { var row: [Int] = [] }
 ```
 
-Use `row.isEmpty` to check whether a sequence has zero elements and `row.count` for its length.
+Use `state.row.isEmpty` to check whether a sequence has zero elements and `state.row.count` for its length.
 Array expressions support append, concatenation, indexed reads, indexed removal,
 selection, head, and folds through the shared sequence operations.
 These operations retain the array type. They do not require a `TupleExpr` value.
@@ -1181,9 +1181,10 @@ The bounded sequence builders accept typed set expressions for their elements an
 Both domains can depend on parameters:
 
 ```swift
-let row = scope.sharedVar(initiallyIn: Sequences(of: members, lengths: IntRange(0, through: limit)))
-let sorted = scope.sharedVar(initiallyIn: SortedSequences(of: members, lengths: lengths))
-let zeroBased = scope.sharedVar(initiallyIn: ZeroBasedSequences(of: members, lengths: lengths))
+let state = State.initially(in: scope,
+    row: .oneOf(Sequences(of: members, lengths: IntRange(0, through: limit))),
+    sorted: .oneOf(SortedSequences(of: members, lengths: lengths)),
+    zeroBased: .oneOf(ZeroBasedSequences(of: members, lengths: lengths)))
 ```
 
 `SortedSequences` requires integer elements and retains only nondecreasing sequences.
@@ -1212,8 +1213,8 @@ Generated Swift stores these values as typed dictionaries.
 Function-space membership rejects missing keys, extra keys, and values outside the supplied range.
 
 ```swift
-let values = algorithm.sharedVar(initiallyIn: Functions(
-    from: IntRange(0, through: size - 1), to: Set<Int>([0, 1])))
+let state = State.initially(in: scope, values: .oneOf(Functions(
+    from: IntRange(0, through: config.size - 1), to: Set<Int>([0, 1]))))
 ```
 
 An empty domain has one function: the empty function, even when the range is empty.
@@ -1249,8 +1250,8 @@ The closure binds each key and can read parameters or earlier variables.
 An empty domain produces an empty dictionary without evaluation of the closure body.
 
 ```swift
-let f = algorithm.sharedVar(initial: Dictionary<Int, Int>.mapping(
-    over: IntRange(0, through: n * 2)) { _ in -1 })
+let state = State.initially(in: scope, f: .value(Dictionary<Int, Int>.mapping(
+    over: IntRange(0, through: config.n * 2)) { _ in -1 }))
 ```
 
 The compiler retains the domain, key binding, and body as one typed function expression.

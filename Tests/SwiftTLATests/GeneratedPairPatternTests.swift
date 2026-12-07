@@ -9,7 +9,7 @@ import SwiftSyntax
 struct GeneratedPairPatternTests {
     @Test("a generated machine rejects an action with multiple valid successors")
     func generatedMachineRejectsAmbiguousPairSelection() throws {
-        var machine = try GeneratedPairPattern.makeMachine()
+        var machine = try GeneratedPairPattern.Machine.makeMachine()
         do {
             try machine.send(.choose)
             Issue.record("Expected ambiguous action")

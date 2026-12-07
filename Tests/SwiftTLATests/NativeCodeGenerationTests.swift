@@ -39,11 +39,11 @@ struct NativeCodeGenerationTests {
         import SwiftTLA
         import SwiftTLAMacros
         @TLAModel struct Counter {
-            enum Step: String, CaseIterable { case tick }
+            struct State { var count = 0 }
+            enum Step: String, CaseIterable, Sendable { case tick }
             static var spec: TLASpec {
-                #spec { scope in
-                    let count = scope.sharedVar(initial: 0)
-                    Do(Step.tick) { count.set(count + 1) }
+                #spec(State.self, actions: Step.self) { state in
+                    Do(Step.tick) { state.count.set(state.count + 1) }
                 }
             }
         }
@@ -63,13 +63,13 @@ struct NativeCodeGenerationTests {
     @Test("Paired compiler output retains the host's parameterless refinement entry")
     func pairedParameterlessRefinementEntry() throws {
         let state = ConfiguredWideIntegerSuccessModel.State(small: 3, maximum: 7, committed: false)
-        let machine = try ConfiguredWideIntegerSuccessModel._machineForRefinement(state, configuration: .init())
+        let machine = try ConfiguredWideIntegerSuccessModel.Machine._machineForRefinement(state, configuration: .init())
         #expect(machine.state == state)
 
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("ConfiguredWideIntegerOutcomeFixtures.swift")
         let file = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        let declaration = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "ConfiguredWideIntegerSuccessModel" })
         let model = try TLASpecVerifier.parseAndVerify(declaration)
         let artifacts = try SwiftNativeCompiler.artifacts(for: model)
@@ -1072,16 +1072,16 @@ struct NativeCodeGenerationTests {
     func emittedMachineExecutesSwift() throws {
         let source = Parser.parse(source: """
         struct NativeCounter {
-            enum Step: String, CaseIterable { case advance }
+            struct State { var count = 0 }
+            enum Step: String, CaseIterable, Sendable { case advance, Terminating }
             static var spec: TLASpec {
-                #spec("NativeCounter") {
-                    let nativeCounter = Algorithm(label: "NativeCounter", scoped: { scope in
-                        let count = scope.sharedVar(_name: "count", initial: 0)
+                #spec(State.self, actions: Step.self) { state in
+                    let nativeCounter = Algorithm(label: "NativeCounter") {
                         While(Step.advance, true) {
-                            Guard(count < 3)
-                            Assign(count, to: count + 1)
+                            Guard(state.count < 3)
+                            Assign(state.count, to: state.count + 1)
                         }
-                    })
+                    }
                     nativeCounter
                 }
             }
@@ -1148,17 +1148,17 @@ struct NativeCodeGenerationTests {
                 let count: Int
             }
 
-            enum Step: String, CaseIterable { case advance }
+            struct State { var count = 0 }
+            enum Step: Hashable, Sendable { case advance(process: Int); case Terminating }
 
             static var spec: TLASpec {
-                #spec("SnapshotOperands") { scope in
-                    let count = scope.sharedVar(initial: 0)
+                #spec(State.self, actions: Step.self) { state in
                     let algorithm = Algorithm(label: "SnapshotOperands") {
                         Each(Set<Int>([0]), scoped: { _, process in
                             let packet = process.localVar(initial: Packet(count: 0))
-                            Do(Step.advance) {
+                            Do(Step.Label.advance) {
                                 Assign(packet, to: Packet.expression(count: 1))
-                                Assign(count, to: packet.count)
+                                Assign(state.count, to: packet.count)
                                 Stop()
                             }
                         })
@@ -1224,7 +1224,7 @@ struct NativeCodeGenerationTests {
             .appendingPathComponent("GeneratedStateMachineFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "GeneratedAlgorithmCounter" })
         let model = try TLASpecVerifier.parseAndVerify(declaration)
         var emitter = NativeSwiftEmitter(model: model)
@@ -1244,7 +1244,7 @@ struct NativeCodeGenerationTests {
         let recordSource = Parser.parse(source: try String(contentsOf: fixture.deletingLastPathComponent()
             .appendingPathComponent("GeneratedSwiftRecordFixtures.swift"), encoding: .utf8))
         let recordDeclaration = try #require(recordSource.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "GeneratedSwiftRecord" })
         let record = try TLASpecVerifier.parseAndVerify(recordDeclaration)
         var recordEmitter = NativeSwiftEmitter(model: record)
@@ -1278,13 +1278,13 @@ struct NativeCodeGenerationTests {
                 var tlaValue: TLAValue { .constant(rawValue) }
             }
             typealias Value = OneOf<Left, Right>
-            enum Step: String, CaseIterable { case advance }
+            struct State { var value: Value = Value.first(Left.left) }
+            enum Step: String, CaseIterable, Sendable { case advance, Terminating }
             static var spec: TLASpec {
-                #spec("NativeUnion") {
-                    let nativeUnion = Algorithm(label: "NativeUnion", scoped: { scope in
-                        let value = scope.sharedVar(_name: "value", initial: Value.first(Left.left))
-                        Do(Step.advance) { Assign(value, to: Value.second(Pair<Right, Int>.literal(Expr<Right>(Right.right), Expr<Int>(1) / 0).first())) }
-                    })
+                #spec(State.self, actions: Step.self) { state in
+                    let nativeUnion = Algorithm(label: "NativeUnion") {
+                        Do(Step.advance) { Assign(state.value, to: Value.second(Pair<Right, Int>.literal(Expr<Right>(Right.right), Expr<Int>(1) / 0).first())) }
+                    }
                     nativeUnion
                 }
             }
@@ -1335,16 +1335,16 @@ extension NativeCodeGenerationTests {
 
     @Test("Nested source updates preserve scoped variables through parentheses")
     func nestedSourceUpdates() throws {
-        let update = (0..<12).reduce("count.expr") { expression, _ in "(\(expression) + 1)" }
+        let update = (0..<12).reduce("state.count.expr") { expression, _ in "(\(expression) + 1)" }
         let source = Parser.parse(source: """
         struct NestedSource {
-            enum Step: String, CaseIterable { case advance }
+            struct State { var count = 0 }
+            enum Step: String, CaseIterable, Sendable { case advance, Terminating }
             static var spec: TLASpec {
-                #spec("NestedSource") {
-                    let nestedSource = Algorithm(label: "NestedSource", scoped: { scope in
-                        let count = scope.sharedVar(_name: "count", initial: 0)
-                        Do(Step.advance) { Assign(count, to: \(update)) }
-                    })
+                #spec(State.self, actions: Step.self) { state in
+                    let nestedSource = Algorithm(label: "NestedSource") {
+                        Do(Step.advance) { Assign(state.count, to: \(update)) }
+                    }
                     nestedSource
                 }
             }
@@ -1353,10 +1353,7 @@ extension NativeCodeGenerationTests {
         #expect(!source.hasError)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         let model = try TLASpecVerifier.parseAndVerify(declaration)
-        let sourceSpec = try #require(try TLASpecVerifier.findSpec(in: declaration.memberBlock.members))
-        let enums = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
-        let compilation = try SpecParser.parseSpecClosure(
-            named: sourceSpec.name, sourceSpec.closure, sourceTypes: .init(enums: enums)).compile()
+        let compilation = try parsedAuthoredStateSpec(declaration).compile()
         #expect(model.program.identity == compilation.identity)
         let runtime = CompiledRuntime(compilation: compilation)
         let initial = try #require(try runtime.initialStates().first)

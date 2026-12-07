@@ -15,7 +15,7 @@ struct FunctionUpdateCheckingTests {
         let secondDone: Phases = [.first: .initial, .second: .done]
         let bothDone: Phases = [.first: .done, .second: .done]
 
-        let machine = try FunctionUpdateMachine.makeMachine()
+        let machine = try FunctionUpdateMachine.Machine.makeMachine()
         #expect(machine.state.phases == .init(uniqueKeysWithValues: initial.map { ($0.key, $0.value) }))
         #expect(try machine.successors(for: .advance(process: .first)).map(\.state.phases) == [.init(uniqueKeysWithValues: firstDone.map { ($0.key, $0.value) })])
         #expect(try machine.successors(for: .advance(process: .second)).map(\.state.phases) == [.init(uniqueKeysWithValues: secondDone.map { ($0.key, $0.value) })])
@@ -45,26 +45,31 @@ struct FunctionUpdateCheckingTests {
 }
 
 @TLAModel
-private struct FunctionUpdateMachine {
-    enum Process: String, CaseIterable, FiniteTLAValueDomain {
+private enum FunctionUpdateMachine {
+    enum Process: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case first, second
         static let finiteValues = allCases
         static var defaultValue: Self { .first }
     }
-    enum Phase: String, CaseIterable, FiniteTLAValueDomain {
+    enum Phase: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case initial, done
         static let finiteValues = allCases
         static var defaultValue: Self { .initial }
     }
-    enum Step: String, CaseIterable { case advance }
+
+    struct State {
+        var phases: FormalDictionary<Process, Phase> = [.first: .initial, .second: .initial]
+    }
+
+    enum Action: Hashable, Sendable {
+        case advance(process: Process)
+    }
 
     static var spec: TLASpec {
-        #spec("FunctionUpdateMachine") { scope in
-            let phases: SharedVariable<[Process: Phase]> = scope.sharedVar(
-                initial: [.first: .initial, .second: .initial])
-            Do(Step.advance, over: Process.all) { process in
-                Guard(phases[process] == Phase.initial)
-                Assign(phases[process], to: Phase.done)
+        #spec(State.self, actions: Action.self, named: "FunctionUpdateMachine") { state in
+            Do(Action.Label.advance, over: Process.all) { process in
+                Guard(state.phases[process] == Phase.initial)
+                Assign(state.phases[process], to: Phase.done)
             }
         }
     }

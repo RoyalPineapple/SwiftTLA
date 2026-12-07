@@ -2,48 +2,73 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct ConfiguredFunctionDomainModel {
-    enum Step: String, CaseIterable { case keep }
+enum ConfiguredFunctionDomainModel {
+    struct Configuration {
+        @TLADomain(IntRange(0, through: 2)) package let size: Int
+    }
+
+    struct State {
+        var values: [Int: Int]
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case keep
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("ConfiguredFunctionDomainModel") { scope in
-            let size = scope.parameter(as: Int.self, in: 0...2)
-            let worker = Algorithm(label: "Worker", scoped: { algorithm in
-                let values = algorithm.sharedVar(initiallyIn: Functions(
-                    from: IntRange(0, through: size - 1), to: Set<Int>([0, 1])))
-                Do(Step.keep) { Assign(values, to: values) }
-                Invariant("total") { Functions(from: IntRange(0, through: size - 1), to: Set<Int>([0, 1])).contains(values) }
-            })
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConfiguredFunctionDomainModel") { (initialScope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: initialScope,
+                values: .oneOf(Functions(
+                    from: IntRange(0, through: config.size - 1), to: Set<Int>([0, 1]))))
+
+            let worker = Algorithm(label: "Worker") {
+                Do(Action.keep) { Assign(state.values, to: state.values) }
+                Invariant("total") { Functions(from: IntRange(0, through: config.size - 1), to: Set<Int>([0, 1])).contains(state.values) }
+            }
             worker
-            let empty = Validation(label: "Empty") { Bind(size, to: 0) }
+            let empty = SwiftTLA.Validation(label: "Empty") { Bind(config.size, to: 0) }
             empty
-            let twoKeys = Validation(label: "Two keys") { Bind(size, to: 2) }
+            let twoKeys = SwiftTLA.Validation(label: "Two keys") { Bind(config.size, to: 2) }
             twoKeys
         }
     }
 }
 
 @TLAModel
-struct ConfiguredFunctionMappingModel {
-    enum Step: String, CaseIterable { case keep }
+enum ConfiguredFunctionMappingModel {
+    struct Configuration {
+        @TLADomain(IntRange(0, through: 2)) package let size: Int
+    }
+
+    struct State {
+        var values: [Int: Int]
+        var constants: [Int: Int]
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case keep
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("ConfiguredFunctionMappingModel") { scope in
-            let size = scope.parameter(as: Int.self, in: 0...2)
-            let worker = Algorithm(label: "Worker", scoped: { algorithm in
-                let values = algorithm.sharedVar(initial: Dictionary<Int, Int>.mapping(
-                    over: IntRange(0, through: size - 1)) { key in key + size })
-                let constants = algorithm.sharedVar(initial: Dictionary<Int, Int>.mapping(
-                    over: IntRange(0, through: size - 1)) { _ in -1 })
-                Do(Step.keep) {
-                    Assign(values, to: values)
-                    Assign(constants, to: constants)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConfiguredFunctionMappingModel") { (initialScope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: initialScope,
+                values: .value(Dictionary<Int, Int>.mapping(
+                    over: IntRange(0, through: config.size - 1)) { key in key + config.size }),
+                constants: .value(Dictionary<Int, Int>.mapping(
+                    over: IntRange(0, through: config.size - 1)) { _ in -1 }))
+
+            let worker = Algorithm(label: "Worker") {
+                Do(Action.keep) {
+                    Assign(state.values, to: state.values)
+                    Assign(state.constants, to: state.constants)
                 }
-            })
+            }
             worker
-            let empty = Validation(label: "Empty") { Bind(size, to: 0) }
+            let empty = SwiftTLA.Validation(label: "Empty") { Bind(config.size, to: 0) }
             empty
-            let twoKeys = Validation(label: "Two keys") { Bind(size, to: 2) }
+            let twoKeys = SwiftTLA.Validation(label: "Two keys") { Bind(config.size, to: 2) }
             twoKeys
         }
     }
@@ -60,34 +85,42 @@ enum CollidingFunctionKey: Hashable, TLAValueType {
 }
 
 @TLAModel
-struct FunctionSpaceMembershipModel {
+enum FunctionSpaceMembershipModel {
     enum Key: String, CaseIterable, FiniteTLAValueDomain { case first, second, third }
-    enum Step: String, CaseIterable {
-        case accepted, candidateFailure, largeAccepted, integerRangeAccepted, integerRangeRejected
+
+    struct State {
+        var result: Bool = false
+        var zero: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case accepted
+        case candidateFailure
+        case largeAccepted
+        case integerRangeAccepted
+        case integerRangeRejected
     }
 
     static var spec: TLASpec {
-        #spec { scope in
-            let result = scope.sharedVar(initial: false)
-            let zero = scope.sharedVar(initial: 0)
-            Do(Step.accepted) {
-                Assign(result, to: Functions(from: Key.all, to: Set<Int>([0, 1]))
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.accepted) {
+                Assign(state.result, to: Functions(from: Key.all, to: Set<Int>([0, 1]))
                     .contains(Function<Key, Int>.mapping { _ in 0 }))
             }
-            Do(Step.candidateFailure) {
-                Assign(result, to: Functions(from: Key.all, to: Set<Int>([]))
-                    .contains(Function<Key, Int>.mapping { _ in 1 / zero }))
+            Do(Action.candidateFailure) {
+                Assign(state.result, to: Functions(from: Key.all, to: Set<Int>([]))
+                    .contains(Function<Key, Int>.mapping { _ in 1 / state.zero }))
             }
-            Do(Step.largeAccepted) {
-                Assign(result, to: Functions(from: IntRange(0, through: 99), to: Set<Int>([0, 1]))
+            Do(Action.largeAccepted) {
+                Assign(state.result, to: Functions(from: IntRange(0, through: 99), to: Set<Int>([0, 1]))
                     .contains(Dictionary<Int, Int>.mapping(over: IntRange(0, through: 99)) { _ in 0 }))
             }
-            Do(Step.integerRangeAccepted) {
-                Assign(result, to: Functions(from: IntRange(0, through: 2), to: Int.all)
+            Do(Action.integerRangeAccepted) {
+                Assign(state.result, to: Functions(from: IntRange(0, through: 2), to: Int.all)
                     .contains(Dictionary<Int, Int>.mapping(over: IntRange(0, through: 2)) { _ in 0 }))
             }
-            Do(Step.integerRangeRejected) {
-                Assign(result, to: Functions(from: IntRange(0, through: 2), to: Int.all)
+            Do(Action.integerRangeRejected) {
+                Assign(state.result, to: Functions(from: IntRange(0, through: 2), to: Int.all)
                     .contains(Dictionary<Int, Int>.mapping(over: IntRange(0, through: 1)) { _ in 0 }))
             }
         }

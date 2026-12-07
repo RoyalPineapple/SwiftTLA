@@ -2,24 +2,39 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct MathematicalIntegerDomainModel: Sendable {
-    enum Step: String, CaseIterable { case increment }
+enum MathematicalIntegerDomainModel: Sendable {
+    struct Configuration {
+        @TLADomain(Subsets(of: Int.all)) package let Values: Set<Int>
+    }
+
+    struct State {
+        var value: Int
+        var copy: Int
+        var sequence: [Int]
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case increment
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("MathematicalIntegerDomain") { model in
-            let Values = model.parameter(as: Set<Int>.self, in: Subsets(of: Int.all))
-            let mathematicalIntegerDomain = Algorithm(label: "MathematicalIntegerDomain", scoped: { scope in
-                let value = scope.sharedVar(initiallyIn: Int.all)
-                let copy: SharedVariable<Int> = scope.sharedVar(initial: value + 1)
-                let sequence = scope.sharedVar(initiallyIn: Sequences(of: Values))
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MathematicalIntegerDomain") { (initialScope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: initialScope,
+                value: .oneOf(Int.all),
+                copy: .value(State.initial(\.value) + 1),
+                sequence: .oneOf(Sequences(of: config.Values)))
+
+            let mathematicalIntegerDomain = Algorithm(label: "MathematicalIntegerDomain") {
+
                 Invariant("TypeOK") {
-                    Values.isSubset(of: Int.all)
-                        && Int.all.contains(value)
-                        && Int.all.contains(copy)
-                        && Sequences(of: Int.all).contains(sequence)
+                    config.Values.isSubset(of: Int.all)
+                        && Int.all.contains(state.value)
+                        && Int.all.contains(state.copy)
+                        && Sequences(of: Int.all).contains(state.sequence)
                 }
-                Do(Step.increment) { Assign(value, to: value + 1) }
-            })
+                Do(Action.increment) { Assign(state.value, to: state.value + 1) }
+            }
             mathematicalIntegerDomain
         }
     }

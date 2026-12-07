@@ -5,13 +5,13 @@ import Testing
 struct ActionConstraintCheckingTests {
     @Test("The generated machine keeps executable successors while both native checkers exclude transitions")
     func filtersExplorationWithoutChangingExecution() throws {
-        var application = try ActionConstrainedCounter.makeMachine()
+        var application = try ActionConstrainedCounter.Machine.makeMachine()
         #expect(application.state.count == 0)
         try application.send(.advance)
         try application.send(.advance)
         #expect(application.state.count == 2)
 
-        let initial = try ActionConstrainedCounter.makeMachine()
+        let initial = try ActionConstrainedCounter.Machine.makeMachine()
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 4,
             checking: .init(properties: [], checkDeadlock: true))
         #expect(Set(graph.transitions.keys.map { $0.state.count }) == [0, 1])
@@ -37,7 +37,7 @@ struct ActionConstraintCheckingTests {
 
     @Test("An excluded successor does not become a sampled deadlock")
     func samplingStopsInconclusivelyAtConstraintBoundary() throws {
-        let initial = try ActionConstrainedCounter.makeMachine()
+        let initial = try ActionConstrainedCounter.Machine.makeMachine()
         var generator = SystemRandomNumberGenerator()
         let result = try MachineSimulator.run(initialMachines: [initial], maximumDepth: 3,
             checking: .init(properties: [], checkDeadlock: true), using: &generator)
@@ -50,7 +50,7 @@ struct ActionConstraintCheckingTests {
 
     @Test("Action constraints share the checker run context without affecting application execution")
     func preservesRunOwnedCheckingEffects() throws {
-        let initial = try ActionConstrainedRegisterCounter.makeMachine()
+        let initial = try ActionConstrainedRegisterCounter.Machine.makeMachine()
         var context = CheckingContext(registers: try initial.initialCheckingRegisters())
         try context.advanceLevel()
         let first = try #require(initial.successors(checking: &context).first?.machine)
@@ -70,8 +70,8 @@ struct ActionConstraintCheckingTests {
 
     @Test("An excluded transition still reports the invariant failure at its complete boundary state")
     func checksExcludedBoundaryState() throws {
-        let initial = try ActionConstrainedCounter.makeMachine()
-        let selected = ModelChecks<ActionConstrainedCounter.Property>(properties: [.BelowTwo], checkDeadlock: true)
+        let initial = try ActionConstrainedCounter.Machine.makeMachine()
+        let selected = ModelChecks<ActionConstrainedCounter.Machine.Property>(properties: [.BelowTwo], checkDeadlock: true)
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 4, checking: selected)
         let boundary = try #require(graph.safetyViolations.keys.first)
         #expect(boundary.state.count == 2)
@@ -88,8 +88,8 @@ struct ActionConstraintCheckingTests {
 
     @Test("A later evaluation failure does not hide an earlier permitted transition")
     func retainsSuccessBeforeFailure() throws {
-        let initial = try ActionConstrainedMixedOutcomeModel.makeMachine()
-        var events: [MachineValidationEvent<ActionConstrainedMixedOutcomeModel>] = []
+        let initial = try ActionConstrainedMixedOutcomeModel.Machine.makeMachine()
+        var events: [MachineValidationEvent<ActionConstrainedMixedOutcomeModel.Machine>] = []
         let result = try MachineValidator.run(initialMachines: [initial], maximumStates: 2,
             checking: .init(properties: [], checkDeadlock: false), stopOnViolation: true) {
             events.append($0)
@@ -108,7 +108,7 @@ struct ActionConstraintCheckingTests {
 
     @Test("A later branch evaluation failure precedes the state limit on an earlier successor")
     func finishesEnumerationBeforeDiscoveringSuccessors() throws {
-        let initial = try ActionConstrainedMixedOutcomeModel.makeMachine()
+        let initial = try ActionConstrainedMixedOutcomeModel.Machine.makeMachine()
         let failure = MachineActionEvaluationFailure<ActionConstrainedMixedOutcomeModel.Action>(
             action: .pick, reason: .divisionByZero)
         #expect(throws: failure) {

@@ -2,24 +2,31 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct ConvergingFrontiers {
-    enum Step: String, CaseIterable { case advance }
+enum ConvergingFrontiers {
+    struct State {
+        var node: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("ConvergingFrontiers") {
-            let convergingFrontiers = Algorithm(label: "ConvergingFrontiers", scoped: { scope in
-                let node = scope.sharedVar(_name: "node", initiallyIn: SetExpr<Int>.literal(1, 3))
-                While(Step.advance, true) {
-                    Guard(node <= 128)
-                    If(node == 3 || node == 128) {
-                        Assign(node, to: 256)
+        #spec(State.self, actions: Action.self, named: "ConvergingFrontiers") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                node: .oneOf(SetExpr<Int>.literal(1, 3)))
+            let convergingFrontiers = Algorithm(label: "ConvergingFrontiers") {
+                While(Action.advance, true) {
+                    Guard(state.node <= 128)
+                    If(state.node == 3 || state.node == 128) {
+                        Assign(state.node, to: 256)
                     } else: {
                         Choose(0...1) { branch in
-                            Assign(node, to: node * 2 + branch)
+                            Assign(state.node, to: state.node * 2 + branch)
                         }
                     }
                 }
-            })
+            }
             convergingFrontiers
         }
     }

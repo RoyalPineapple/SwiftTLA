@@ -5,7 +5,7 @@ import Testing
 struct DependentRecordSetTests {
     @Test("Dependent record sets preserve parameters, nested bindings, and nominal fields")
     func generatedDomains() throws {
-        let scenarios = try DependentRecordSetModel.validationScenarios()
+        let scenarios = try DependentRecordSetModel.Machine.validationScenarios()
         #expect(scenarios.count == 2)
         for (scenario, maximum) in zip(scenarios, [0, 4]) {
             let expected = Set((0...maximum).flatMap { first in

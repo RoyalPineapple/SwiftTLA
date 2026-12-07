@@ -214,9 +214,9 @@ struct TypedFacadeContractTests {
 
     let unknownField = try buildExternalConsumer("InvalidTypedDSLUnknownField")
     #expect(unknownField.status != 0)
-    #expect(unknownField.output.contains("InvalidTypedDSLUnknownField.swift:26:"))
+    #expect(unknownField.output.contains("InvalidTypedDSLUnknownField.swift:25:"))
     #expect(unknownField.output.contains("Statement 1 could not be decoded"))
-    #expect(unknownField.output.contains("Assign(cars[.one].person, to: 2)"))
+    #expect(unknownField.output.contains("Assign(state.cars[.one].person, to: 2)"))
   }
 
   @Test("formal AST construction is explicit")

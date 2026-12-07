@@ -7,7 +7,7 @@ import Testing
 struct CheckingEffectsTests {
     @Test("Writes survive rejected candidates and later candidates see them")
     func preservesImmediateWrites() throws {
-        let machine = try OrderedCheckingEffects.makeMachine()
+        let machine = try OrderedCheckingEffects.Machine.makeMachine()
         var context = CheckingContext(registers: try machine.initialCheckingRegisters())
         try context.advanceLevel()
         let successors = try machine.successors(checking: &context)
@@ -24,7 +24,7 @@ struct CheckingEffectsTests {
 
     @Test("A shared register guard reads both bindings of each branch, including a rejected branch")
     func readsTheSelectedBranchBindings() throws {
-        let machine = try BranchCheckingEffects.makeMachine()
+        let machine = try BranchCheckingEffects.Machine.makeMachine()
         var context = CheckingContext(registers: try machine.initialCheckingRegisters())
         let successors = try machine.successors(checking: &context)
         #expect(successors.map { $0.machine.state.left } == [3])
@@ -52,7 +52,7 @@ struct CheckingEffectsTests {
 
     @Test("Context-free execution cannot silently reset checking registers")
     func requiresRunContext() throws {
-        let machine = try OrderedCheckingEffects.makeMachine()
+        let machine = try OrderedCheckingEffects.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.checkingContextRequired) { try machine.successors() }
         var direct = machine
         #expect(throws: NativeMachineEvaluationError.checkingContextRequired) {

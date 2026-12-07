@@ -31,7 +31,7 @@ struct FiniteGraphCompilationTests {
     defer { try? FileManager.default.removeItem(at: root) }
     try FileManager.default.copyItem(at: projectURL(relative), to: file)
     var batch = CorpusRenderBatch(root: root)
-    let scenarios = try ConfiguredCounter.validationScenarios()
+    let scenarios = try ConfiguredCounter.Machine.validationScenarios()
     let first = try #require(scenarios.first)
     let second = try #require(scenarios.last)
     let initial = try batch.render(first)

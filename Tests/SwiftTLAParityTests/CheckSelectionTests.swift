@@ -8,7 +8,7 @@ import Testing
 struct CheckSelectionTests {
     @Test("selected checks preserve the complete graph and report omitted claims")
     func preservesGraph() throws {
-        let scenarios = try SelectedChecksModel.validationScenarios()
+        let scenarios = try SelectedChecksModel.Machine.validationScenarios()
         let runs = try scenarios.map { try NativeScenarioRun($0, maximumStates: 2) }
         for run in runs { try run.validateExpectations() }
         let graphs = try scenarios.map {
@@ -38,7 +38,7 @@ struct CheckSelectionTests {
 
     @Test("native and direct or PlusCal exports share the selected check configuration")
     func exportsSelection() throws {
-        let scenario = try #require(SelectedChecksModel.validationScenarios().dropFirst().first)
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().dropFirst().first)
         let rendered = try renderCorpusValidation(scenario)
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         #expect(cfg.contains("CHECK_DEADLOCK FALSE"))
@@ -54,7 +54,7 @@ struct CheckSelectionTests {
         let results = try scenario.checkPublicActions()
         #expect(results.map(\.verdict) == [.passed, .passed])
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try SelectedChecksModel.makeMachine(.init(value: 2))
+            try SelectedChecksModel.Machine.makeMachine(.init(value: 2))
         }
 
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -71,14 +71,14 @@ struct CheckSelectionTests {
 
     @Test("unselected predicates are not evaluated")
     func skipsUndefinedPredicates() throws {
-        let scenario = try #require(UnselectedPredicateModel.validationScenarios().first)
+        let scenario = try #require(UnselectedPredicateModel.Machine.validationScenarios().first)
         let graph = try scenario.explore(maximumStates: 1)
         #expect(graph.transitions.count == 1)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.reachabilityResults.isEmpty)
         #expect(graph.temporalResults.isEmpty)
         let machines = try scenario.initialMachines()
-        for property in UnselectedPredicateModel.Property.allCases {
+        for property in UnselectedPredicateModel.Machine.Property.allCases {
             #expect(throws: (any Error).self) {
                 try ReachabilityGraph(initialMachines: machines, maximumStates: 1,
                     checking: ModelChecks(properties: [property], checkDeadlock: false))

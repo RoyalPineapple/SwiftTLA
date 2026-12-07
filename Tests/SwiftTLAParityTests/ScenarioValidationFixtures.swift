@@ -3,14 +3,20 @@ import SwiftTLAMacros
 import UpstreamParity
 
 @TLAModel
-struct DeadlockScenarios {
-    enum Step: String, CaseIterable { case wait }
+enum DeadlockScenarios {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case wait
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("DeadlockScenarios") { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        #spec(State.self, actions: Action.self, named: "DeadlockScenarios") { state in
             let blocked = Algorithm(label: "Blocked") {
-                Do(Step.wait, when: value < 0) { Goto(Step.wait) }
+                Do(Action.wait, when: state.value < 0) { Goto(Action.wait) }
             }
             blocked
             let unexpectedDeadlock = Validation(label: "Unexpected deadlock") {}
@@ -22,9 +28,9 @@ struct DeadlockScenarios {
 }
 
 struct IncompleteCounterScenario: ModelValidationScenario {
-    typealias Machine = ConfiguredCounter
-    typealias Property = ConfiguredCounter.Property
-    let original: ConfiguredCounter.ValidationScenario
+    typealias Machine = ConfiguredCounter.Machine
+    typealias Property = ConfiguredCounter.Machine.Property
+    let original: ConfiguredCounter.Machine.ValidationScenario
     var compilationIdentity: String { original.compilationIdentity }
     var name: String { original.name }
     var displayName: String { original.displayName }
@@ -37,15 +43,21 @@ struct IncompleteCounterScenario: ModelValidationScenario {
 }
 
 @TLAModel
-struct RecordedOverflowModel {
-    enum Step: String, CaseIterable { case advance }
+enum RecordedOverflowModel {
+    struct State {
+        var count: Int = 9_223_372_036_854_775_807
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("RecordedOverflowModel") {
-            let algorithm = Algorithm(label: "RecordedOverflowModel", scoped: { scope in
-                let count = scope.sharedVar(initial: 9_223_372_036_854_775_807)
-                Do(Step.advance) { Assign(count, to: count + 1) }
-            })
+        #spec(State.self, actions: Action.self, named: "RecordedOverflowModel") { state in
+            let algorithm = Algorithm(label: "RecordedOverflowModel") {
+                Do(Action.advance) { Assign(state.count, to: state.count + 1) }
+            }
             algorithm
             let validation = Validation(label: "Overflow") {}
             validation
@@ -54,16 +66,25 @@ struct RecordedOverflowModel {
 }
 
 @TLAModel
-struct InitialFailureWithSiblingModel {
-    enum Step: String, CaseIterable { case stay }
+enum InitialFailureWithSiblingModel {
+    struct State {
+        var divisor: Int
+        var quotient: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("InitialFailureWithSiblingModel") {
-            let algorithm = Algorithm(label: "InitialFailureWithSiblingModel", scoped: { scope in
-                let divisor = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(0, 1))
-                let quotient = scope.sharedVar(initial: 1 / divisor)
-                Do(Step.stay) { Assign(quotient, to: quotient) }
-            })
+        #spec(State.self, actions: Action.self, named: "InitialFailureWithSiblingModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                divisor: .oneOf(SetExpr<Int>.literal(0, 1)),
+                quotient: .value(1 / State.initial(\.divisor)))
+            let algorithm = Algorithm(label: "InitialFailureWithSiblingModel") {
+                Do(Action.stay) { Assign(state.quotient, to: state.quotient) }
+            }
             algorithm
             let validation = Validation(label: "Initial outcomes") {}
             validation

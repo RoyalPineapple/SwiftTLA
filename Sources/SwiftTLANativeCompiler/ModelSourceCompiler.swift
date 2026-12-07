@@ -126,14 +126,15 @@ package enum TLASpecVerifier {
             if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
                 throw ModelMacroError.emptyState
             }
-            let directCopySource = parsed.sourceAlgorithms.count == 1
-                ? parsed.sourceAlgorithms.first?.model.directScalarCopyInput : nil
+            let directCopySource = parsed.sourceAlgorithms.count == 1 && parsed.enclosingIntRoots.count == parsed.variables.count
+                ? parsed.sourceAlgorithms.first?.model.directScalarCopyInput(enclosingIntRoots: parsed.enclosingIntRoots) : nil
             let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
             if let header = source.header, header.state == nil,
                !program.layout.variables.isEmpty || !program.behavior.actions.isEmpty {
                 throw SourceParseDiagnostic(message: "Register State for a specification with machine behavior.", source: source.closure)
             }
-            let stackSeedSource = OrderedIntStackSeedSource.check(source.closure, program: program)
+            let stackSeedSource = OrderedIntStackSeedSource.check(source,
+                state: source.header?.state.flatMap { sourceMetadata.structs[$0] }, program: program)
             var actionNames = parser.authoredActionNames
             if let action = source.header?.actions,
                let labels = enumInfos.first(where: { $0.typeName == action || $0.typeName == action + ".Label" }) {
@@ -158,12 +159,22 @@ package enum TLASpecVerifier {
                     }
                 }
             }
+            let authoredRecordStorage = NativeTypeDeclarations.recordsUsingFormalStorage(
+                in: sourceMetadata, resolver: parser.sourceTypeResolver, authoredStateTypes: parser.authoredStateFields.map(\.type))
+            let projectedConfigurationFields = Set(parser.configurationFields.compactMap { field -> String? in
+                guard let syntax = field.annotatedType, let type = parser.configurationParameters[field.name]?.type,
+                      NativeTypeDeclarations.configurationNeedsProjection(type, written: syntax, aliases: sourceMetadata.aliases)
+                else { return nil }
+                return field.name
+            })
             let model = try MacroCompilation(
                 typeName: typeName, namespace: declaration.is(EnumDeclSyntax.self), program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
                 authoredActionNames: actionNames, payloadLabels: payloadLabels,
                 constrainedConfigurationFields: Set(parser.configurationFields.filter(\.hasExplicitDomain).map(\.name)),
+                projectedConfigurationFields: projectedConfigurationFields,
                 sourceSetIdentities: Set(enumInfos.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities),
-                authoredStorageRecords: NativeTypeDeclarations.recordsUsingFormalCollections(in: sourceMetadata, resolver: parser.sourceTypeResolver),
+                authoredStorageRecords: authoredRecordStorage.records,
+                authoredSwiftStringFields: authoredRecordStorage.swiftStringFields,
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
                 branchLocations: branchLocations,
                 effectsType: source.effects, authoredHeader: source.header, preferredStart: parser.preferredStart, directCopySource: directCopySource,

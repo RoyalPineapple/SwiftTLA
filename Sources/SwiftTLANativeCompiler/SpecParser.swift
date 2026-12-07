@@ -332,7 +332,7 @@ package final class ParserSession {
     var configurationFields: [AuthoredStateField] = []
     var configurationParameters: [String: (reference: ParameterReference, type: CompiledValueType)] = [:]
 
-    private func configurationParameter(_ expression: ExprSyntax, in scope: TypedFacadeScope) -> (reference: ParameterReference, type: CompiledValueType)? {
+    func configurationParameter(_ expression: ExprSyntax, in scope: TypedFacadeScope) -> (reference: ParameterReference, type: CompiledValueType)? {
         guard let member = expression.as(MemberAccessExprSyntax.self),
               let receiver = member.base?.as(DeclReferenceExprSyntax.self),
               receiver.baseName.text == configurationReceiver, scope.isCheckingScope(receiver) else { return nil }
@@ -364,7 +364,7 @@ package final class ParserSession {
         guard let member = expression.as(MemberAccessExprSyntax.self),
               let receiver = member.base?.as(DeclReferenceExprSyntax.self),
               receiver.baseName.text == authoredStateReceiver, scope.isCheckingScope(receiver),
-              let field = authoredStateFields.first(where: { $0.field.name == member.declName.baseName.text })
+              let field = authoredStateFields.first(where: { $0.field.name == member.declName.baseName.sourceIdentifierName })
         else { return nil }
         return (field.field.name, field.type)
     }
@@ -3172,8 +3172,8 @@ extension ParserSession {
         if let call = expression.as(FunctionCallExprSyntax.self),
            let access = call.calledExpression.as(MemberAccessExprSyntax.self),
            access.declName.baseName.sourceIdentifierName == "becomes",
-           let baseRef = access.base?.as(DeclReferenceExprSyntax.self),
-           case .variable(let varName)? = decodeTypedFacadeValue(ExprSyntax(baseRef), scope: scope) {
+           let base = access.base,
+           case .variable(let varName)? = decodeTypedFacadeValue(base, scope: scope) {
             if let arg = call.arguments.first?.expression,
                let state = decodeTypedFacadeValue(arg, scope: scope) {
                 return .assign(.named(varName), state)
@@ -3182,8 +3182,8 @@ extension ParserSession {
         }
         if let call = expression.as(FunctionCallExprSyntax.self),
            let access = call.calledExpression.as(MemberAccessExprSyntax.self),
-           let baseRef = access.base?.as(DeclReferenceExprSyntax.self),
-           case .variable(let varName)? = decodeTypedFacadeValue(ExprSyntax(baseRef), scope: scope),
+           let base = access.base,
+           case .variable(let varName)? = decodeTypedFacadeValue(base, scope: scope),
            let elementSyntax = call.arguments.first?.expression,
            let element = decodeTypedFacadeValue(elementSyntax, scope: scope) {
             switch access.declName.baseName.sourceIdentifierName {
@@ -3203,8 +3203,8 @@ extension ParserSession {
         }
         if let access = expression.as(MemberAccessExprSyntax.self),
            access.declName.baseName.sourceIdentifierName == "stays",
-           let baseRef = access.base?.as(DeclReferenceExprSyntax.self),
-           case .variable(let varName)? = decodeTypedFacadeValue(ExprSyntax(baseRef), scope: scope) {
+           let base = access.base,
+           case .variable(let varName)? = decodeTypedFacadeValue(base, scope: scope) {
             return .unchanged(.named(varName))
         }
         if let call = expression.as(FunctionCallExprSyntax.self),

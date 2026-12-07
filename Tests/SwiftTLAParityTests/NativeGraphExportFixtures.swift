@@ -2,56 +2,79 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct ReachabilityExportModel {
-    enum Step: String, CaseIterable { case advance }
+enum ReachabilityExportModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("ReachabilityExport") { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        #spec(State.self, actions: Action.self, named: "ReachabilityExport") { state, checkingScope in
             let counter = Algorithm(label: "Counter") {
-                Do(Step.advance, when: value < 2) {
-                    Assign(value, to: value + 1)
-                    Goto(Step.advance)
+                Do(Action.advance, when: state.value < 2) {
+                    Assign(state.value, to: state.value + 1)
+                    Goto(Action.advance)
                 }
             }
             counter
-            Reachable("Positive") { value > 0 }
-            Reachable("BeyondLimit") { value > 2 }
-            let levelView = Validation { }.viewing(Pair.literal(value, scope.checkingLevel))
+            Reachable("Positive") { state.value > 0 }
+            Reachable("BeyondLimit") { state.value > 2 }
+            let levelView = Validation { }.viewing(Pair.literal(state.value, checkingScope.checkingLevel))
                 .checking(only: [])
                 .checkingDeadlock(false)
-                .postcondition(scope.checkingDiameter == 3, name: "TraceAccepted")
+                .postcondition(checkingScope.checkingDiameter == 3, name: "TraceAccepted")
             levelView
-            let rejectedView = Validation { }.viewing(Pair.literal(value, scope.checkingLevel))
+            let rejectedView = Validation { }.viewing(Pair.literal(state.value, checkingScope.checkingLevel))
                 .checking(only: [])
                 .checkingDeadlock(false)
-                .postcondition(scope.checkingDiameter == 4, name: "TooDeep", expecting: .violated)
+                .postcondition(checkingScope.checkingDiameter == 4, name: "TooDeep", expecting: .violated)
             rejectedView
         }
     }
 }
 
 @TLAModel
-struct FailingExportModel {
+enum FailingExportModel {
+    struct State {
+        var value: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
+
     static var spec: TLASpec {
-        #spec("FailingExport") { scope in
-            let value = scope.sharedVar(_name: "value", initiallyIn: 0...1)
-            SwiftTLA.Action("advance") { value == 1 && value.becomes(2) }
-            Invariant("BelowTwo") { value < 2 }
-            Invariant("BelowThree") { value < 3 }
-            Eventually("ReachesThree", value == 3)
+        #spec(State.self, actions: Action.self, named: "FailingExport") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                value: .oneOf(IntRange(0, through: 1)))
+
+            SwiftTLA.Action("advance") { state.value == 1 && state.value.becomes(2) }
+            Invariant("BelowTwo") { state.value < 2 }
+            Invariant("BelowThree") { state.value < 3 }
+            Eventually("ReachesThree", state.value == 3)
         }
     }
 }
 
 @TLAModel
-struct CyclicExportModel {
+enum CyclicExportModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
+
     static var spec: TLASpec {
-        #spec("CyclicExport") { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
-            SwiftTLA.Action("advance") { value.becomes(1 - value) }
+        #spec(State.self, actions: Action.self, named: "CyclicExport") { state in
+            SwiftTLA.Action("advance") { state.value.becomes(1 - state.value) }
             WeakFairnessNext()
-            Eventually("ReachesTwo", value == 2)
+            Eventually("ReachesTwo", state.value == 2)
         }
     }
 }

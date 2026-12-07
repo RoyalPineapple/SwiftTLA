@@ -15,7 +15,7 @@ struct GeneratedGuardedChoiceProofTests {
             .appendingPathComponent("GeneratedGuardedChoiceProofFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "GeneratedGuardedChoiceProofModel" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
         let action = try #require(compiled.program.behavior.actions.first)
@@ -64,7 +64,7 @@ struct GeneratedGuardedChoiceProofTests {
         let expectedProofModule = try String(contentsOf: proofInput, encoding: .utf8)
         #expect(rendered == expectedProofModule)
 
-        let machine = try GeneratedGuardedChoiceProofModel.makeMachine()
+        let machine = try GeneratedGuardedChoiceProofModel.Machine.makeMachine()
         #expect(try machine.formalCall(for: .choose).name == "choose")
         #expect(machine.state.selected == 0)
         let successors = try machine.successors(for: .choose)

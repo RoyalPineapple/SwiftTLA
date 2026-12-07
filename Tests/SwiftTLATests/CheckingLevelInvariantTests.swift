@@ -4,7 +4,7 @@ import Testing
 struct CheckingLevelInvariantTests {
     @Test("A snapshot that passed as an initial state can violate the same invariant at a later level")
     func rechecksAnInitialSnapshotReachedAtALaterLevel() throws {
-        let initial = try CheckingLevelInvariantModel.makeMachine()
+        let initial = try CheckingLevelInvariantModel.Machine.makeMachine()
         var otherInitial = initial
         try otherInitial.send(.advance)
         try otherInitial.send(.advance)
@@ -21,7 +21,7 @@ struct CheckingLevelInvariantTests {
 
     @Test("Native invariant evaluation uses the discovered state's BFS level")
     func evaluatesDiscoveredLevel() throws {
-        let initial = try CheckingLevelInvariantModel.makeMachine()
+        let initial = try CheckingLevelInvariantModel.Machine.makeMachine()
         #expect(try initial.violatedInvariants(atLevel: 1).isEmpty)
         var failures: [Int] = []
         let result = try MachineValidator.run(
@@ -40,7 +40,7 @@ struct CheckingLevelInvariantTests {
 
     @Test("Retained native graphs report the same level-dependent violation")
     func graphUsesDiscoveredLevel() throws {
-        let initial = try CheckingLevelInvariantModel.makeMachine()
+        let initial = try CheckingLevelInvariantModel.Machine.makeMachine()
         let graph = try ReachabilityGraph(
             initialMachines: [initial], maximumStates: 3,
             checking: .init(properties: [.BeforeThirdState], checkDeadlock: false)

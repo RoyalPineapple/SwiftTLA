@@ -2,175 +2,232 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct OrderedAlgorithmCopyProofModel {
-    enum Step: String, CaseIterable { case copy }
+enum OrderedAlgorithmCopyProofModel {
+    struct State {
+        var first: Int = 1
+        var second: Int = 2
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case copy
+    }
 
     static var spec: TLASpec {
-        #spec("OrderedAlgorithmCopyProofModel") {
-            let algorithm = Algorithm(label: "OrderedAlgorithmCopyProofModel", scoped: { scope in
-                let first = scope.sharedVar(_name: "first", initial: 1)
-                let second = scope.sharedVar(_name: "second", initial: 2)
-                While(Step.copy, true) {
-                    Assign(first, to: second)
-                    Assign(second, to: first)
+        #spec(State.self, actions: Action.self, named: "OrderedAlgorithmCopyProofModel") { state in
+            let algorithm = Algorithm(label: "OrderedAlgorithmCopyProofModel") {
+                While(Action.copy, true) {
+                    Assign(state.first, to: state.second)
+                    Assign(state.second, to: state.first)
                 }
-            })
+            }
             algorithm
         }
     }
 }
 
 @TLAModel
-struct SequentialCopyProofModel {
-    enum Step: String, CaseIterable { case copy, finish }
+enum SequentialCopyProofModel {
+    struct State {
+        var first: Int = 1
+        var second: Int = 2
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case copy
+        case finish
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("SequentialCopyProofModel") {
-            let algorithm = Algorithm(label: "SequentialCopyProofModel", scoped: { scope in
-                let first = scope.sharedVar(_name: "first", initial: 1)
-                let second = scope.sharedVar(_name: "second", initial: 2)
-                Do(Step.copy) {
-                    Assign(first, to: second)
-                    Assign(second, to: first)
+        #spec(State.self, actions: Action.self, named: "SequentialCopyProofModel") { state in
+            let algorithm = Algorithm(label: "SequentialCopyProofModel") {
+                Do(Action.copy) {
+                    Assign(state.first, to: state.second)
+                    Assign(state.second, to: state.first)
                 }
-                Do(Step.finish) {
-                    Assign(first, to: 1)
-                    Assign(second, to: 2)
+                Do(Action.finish) {
+                    Assign(state.first, to: 1)
+                    Assign(state.second, to: 2)
                 }
-            })
+            }
             algorithm
         }
     }
 }
 
 @TLAModel
-struct SequentialDependentIntInitialProofModel {
-    enum Step: String, CaseIterable { case advance }
+enum SequentialDependentIntInitialProofModel {
+    struct State {
+        var first: Int = 1
+        var second: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("SequentialDependentIntInitialProofModel") {
-            let algorithm = Algorithm(scoped: { scope in
-                let first = scope.sharedVar(initial: 1)
-                let second = scope.sharedVar(initial: (first + 2) + 1)
-                Do(Step.advance) {
-                    Assign(first, to: second + 1)
+        #spec(State.self, actions: Action.self, named: "SequentialDependentIntInitialProofModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                second: .value((State.initial(\.first) + 2) + 1))
+            let algorithm = Algorithm {
+                Do(Action.advance) {
+                    Assign(state.first, to: state.second + 1)
                 }
-            })
+            }
             algorithm
         }
     }
 }
 
 @TLAModel
-struct OrderedCopyModel {
-    enum Step: String, CaseIterable { case copy, repeatWrites }
+enum OrderedCopyModel {
+    struct State {
+        var x: Int = 1
+        var y: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case copy
+        case repeatWrites
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("OrderedCopy") {
-            let orderedCopy = Algorithm(label: "OrderedCopy", scoped: { scope in
-                let x = scope.sharedVar(initial: 1)
-                let y = scope.sharedVar(initial: 0)
-                Do(Step.copy) {
-                    Assign(x, to: x + 1)
-                    Assign(y, to: x)
+        #spec(State.self, actions: Action.self, named: "OrderedCopy") { state in
+            let orderedCopy = Algorithm(label: "OrderedCopy") {
+                Do(Action.copy) {
+                    Assign(state.x, to: state.x + 1)
+                    Assign(state.y, to: state.x)
                 }
-                Do(Step.repeatWrites, in: State.self) { state in
+                Do(Action.repeatWrites, in: State.self) { state in
                     state.x += 1
                     state.x += 1
                 }
-            })
+            }
             orderedCopy
         }
     }
 }
 
 @TLAModel
-struct NestedAdditionOverflowModel {
-    enum Step: String, CaseIterable { case advance }
+enum NestedAdditionOverflowModel {
+    struct State {
+        var count: Int = 9_223_372_036_854_775_806
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("NestedAdditionOverflow") {
-            let algorithm = Algorithm(label: "NestedAdditionOverflow", scoped: { scope in
-                let count = scope.sharedVar(initial: 9_223_372_036_854_775_806)
-                Do(Step.advance) {
-                    Assign(count, to: (count + 1) + 1)
+        #spec(State.self, actions: Action.self, named: "NestedAdditionOverflow") { state in
+            let algorithm = Algorithm(label: "NestedAdditionOverflow") {
+                Do(Action.advance) {
+                    Assign(state.count, to: (state.count + 1) + 1)
                 }
-            })
+            }
             algorithm
         }
     }
 }
 
 @TLAModel
-struct OrderedGuardModel {
-    enum Step: String, CaseIterable { case choose }
+enum OrderedGuardModel {
+    struct State {
+        var value: Int = 0
+        var copied: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case choose
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("OrderedGuard") {
-            let orderedGuard = Algorithm(label: "OrderedGuard", scoped: { scope in
-                let value = scope.sharedVar(_name: "value", initial: 0)
-                let copied = scope.sharedVar(_name: "copied", initial: 0)
-                Do(Step.choose) {
-                    Assign(value, to: 1)
+        #spec(State.self, actions: Action.self, named: "OrderedGuard") { state in
+            let orderedGuard = Algorithm(label: "OrderedGuard") {
+                Do(Action.choose) {
+                    Assign(state.value, to: 1)
                     Choose(1...2) { candidate in
-                        Guard(candidate > value)
-                        Assign(value, to: candidate)
+                        Guard(candidate > state.value)
+                        Assign(state.value, to: candidate)
                     }
-                    Assign(copied, to: value)
+                    Assign(state.copied, to: state.value)
                 }
-            })
+            }
             orderedGuard
         }
     }
 }
 
 @TLAModel
-struct OrderedBlockedModel {
-    enum Step: String, CaseIterable { case advance }
+enum OrderedBlockedModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("OrderedBlocked") {
-            let orderedBlocked = Algorithm(label: "OrderedBlocked", scoped: { scope in
-                let value = scope.sharedVar(_name: "value", initial: 0)
-                Do(Step.advance) {
-                    Assign(value, to: 1)
-                    Guard(value == 0)
-                    Assign(value, to: 2)
+        #spec(State.self, actions: Action.self, named: "OrderedBlocked") { state in
+            let orderedBlocked = Algorithm(label: "OrderedBlocked") {
+                Do(Action.advance) {
+                    Assign(state.value, to: 1)
+                    Guard(state.value == 0)
+                    Assign(state.value, to: 2)
                 }
-            })
+            }
             orderedBlocked
         }
     }
 }
 
 @TLAModel
-struct OrderedAssertionModel {
-    enum Step: String, CaseIterable { case advance }
+enum OrderedAssertionModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("OrderedAssertion") {
-            let orderedAssertion = Algorithm(label: "OrderedAssertion", scoped: { scope in
-                let value = scope.sharedVar(_name: "value", initial: 0)
-                Do(Step.advance) {
-                    Assign(value, to: 1)
-                    Assert(value == 1)
+        #spec(State.self, actions: Action.self, named: "OrderedAssertion") { state in
+            let orderedAssertion = Algorithm(label: "OrderedAssertion") {
+                Do(Action.advance) {
+                    Assign(state.value, to: 1)
+                    Assert(state.value == 1)
                 }
-            })
+            }
             orderedAssertion
         }
     }
 }
 
 @TLAModel
-struct FailingAssertionModel {
-    enum Step: String, CaseIterable { case check }
+enum FailingAssertionModel {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case check
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("FailingAssertion") { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        #spec(State.self, actions: Action.self, named: "FailingAssertion") { state in
             let algorithm = Algorithm(label: "Check") {
-                Do(Step.check) {
-                    Assert(value == 1)
+                Do(Action.check) {
+                    Assert(state.value == 1)
                     Stop()
                 }
             }
@@ -180,28 +237,34 @@ struct FailingAssertionModel {
 }
 
 @TLAModel
-struct SavedStepValueModel {
-    enum Step: String, CaseIterable { case advance }
+enum SavedStepValueModel {
+    struct State {
+        var count: Int = 1
+        var copied: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("SavedStepValue") {
-            let savedStepValue = Algorithm(label: "SavedStepValue", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 1)
-                let copied = scope.sharedVar(_name: "copied", initial: 0)
-                Do(Step.advance) {
-                    Assign(count, to: 2)
-                    let saved: Expr<Int> = count.expr
-                    Assign(count, to: 3)
-                    If(count == 3) {
+        #spec(State.self, actions: Action.self, named: "SavedStepValue") { state in
+            let savedStepValue = Algorithm(label: "SavedStepValue") {
+                Do(Action.advance) {
+                    Assign(state.count, to: 2)
+                    let saved: Expr<Int> = state.count.expr
+                    Assign(state.count, to: 3)
+                    If(state.count == 3) {
                         let saved = saved + 1
-                        Assign(count, to: 4)
-                        Assign(copied, to: saved)
+                        Assign(state.count, to: 4)
+                        Assign(state.copied, to: saved)
                     } else: {
-                        Assign(copied, to: -1)
+                        Assign(state.copied, to: -1)
                     }
                     Assert(saved == 2)
                 }
-            })
+            }
             savedStepValue
         }
     }

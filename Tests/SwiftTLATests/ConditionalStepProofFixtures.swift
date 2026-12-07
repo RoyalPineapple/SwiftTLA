@@ -2,23 +2,31 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct ConditionalStepProofModel {
-    enum Step: String, CaseIterable { case choose }
+enum ConditionalStepProofModel {
+    struct State {
+        var chooseFirst: Bool
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case choose
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("ConditionalStepProofModel") {
-            let algorithm = Algorithm(label: "ConditionalStepProofModel", fairness: .weak, scoped: { scope in
-                let chooseFirst = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, true))
-                let value = scope.sharedVar(initial: 0)
-                Do(Step.choose) {
-                    Assign(chooseFirst, to: !chooseFirst)
-                    If(chooseFirst) {
-                        Assign(value, to: 1)
+        #spec(State.self, actions: Action.self, named: "ConditionalStepProofModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                chooseFirst: .oneOf(SetExpr<Bool>.literal(false, true)))
+            let algorithm = Algorithm(label: "ConditionalStepProofModel", fairness: .weak) {
+                Do(Action.choose) {
+                    Assign(state.chooseFirst, to: !state.chooseFirst)
+                    If(state.chooseFirst) {
+                        Assign(state.value, to: 1)
                     } else: {
-                        Assign(value, to: 2)
+                        Assign(state.value, to: 2)
                     }
                 }
-            })
+            }
             algorithm
         }
     }

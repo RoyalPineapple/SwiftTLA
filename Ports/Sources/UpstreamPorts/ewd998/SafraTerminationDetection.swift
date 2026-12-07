@@ -9,88 +9,101 @@ package enum SafraTerminationDetectionModel {
     package struct Token: Hashable, Sendable {
         package let pos: Int
         package let q: Int
-        package let color: String
+        package let color: FormalString
     }
 
-    private enum Step: String, CaseIterable {
-        case initiateProbe = "InitiateProbe"
-        case passToken = "PassToken"
-        case sendMessage = "SendMsg"
-        case receiveMessage = "RecvMsg"
-        case deactivate = "Deactivate"
+    package struct Configuration {
+        @TLAName("N") package let n: Int
+    }
+
+    package struct State {
+        package var active: [Int: Bool]
+        package var color: [Int: FormalString]
+        package var counter: [Int: Int]
+        package var pending: [Int: Int]
+        package var token: Token
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("InitiateProbe") case initiateProbe
+        @TLAName("PassToken") case passToken(node: Int)
+        @TLAName("SendMsg") case sendMessage(sender: Int)
+        @TLAName("RecvMsg") case receiveMessage(recipient: Int)
+        @TLAName("Deactivate") case deactivate(node: Int)
     }
 
     package static var spec: TLASpec {
-        #spec("EWD998") { scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "EWD998") { (scope: SpecificationScope, config: Configuration.Fields) in
             Import(FunctionsModule.module)
-            let N = scope.parameter(as: Int.self, in: Int.all)
-            Assume(N > 0)
-            let nodes = 0..<N
-            let colors = Set<String>(["white", "black"])
+            let nodeCount = config.n
+            Assume(nodeCount > 0)
+            let nodes = 0..<nodeCount
+            let colors = Set<FormalString>(["white", "black"])
             let zeroCounts = Dictionary<Int, Int>.mapping(over: nodes) { _ in 0 }
-            let active: SharedVariable<[Int: Bool]> = scope.sharedVar(initiallyIn: Functions(from: nodes, to: Bool.all))
-            let color: SharedVariable<[Int: String]> = scope.sharedVar(initiallyIn: Functions(from: nodes, to: colors))
-            let counter = scope.sharedVar(initial: zeroCounts)
-            let pending = scope.sharedVar(initial: zeroCounts)
-            let initialTokens = nodes.mapping { position in Token.expression(pos: position, q: 0, color: "black") }
-            let token: SharedVariable<Token> = scope.sharedVar(initiallyIn: initialTokens)
+            let initialTokens = nodes.mapping { position in Token.expression(pos: position, q: 0, color: Expr<FormalString>("black")) }
+            let state = State.initially(in: scope,
+                active: .oneOf(Functions(from: nodes, to: Bool.all)),
+                color: .oneOf(Functions(from: nodes, to: colors)),
+                counter: .value(zeroCounts),
+                pending: .value(zeroCounts),
+                token: .oneOf(initialTokens))
 
-            let initiate = Do(Step.initiateProbe, when: token.pos == 0
-                && (token.color == "black" || color[0] == "black" || counter[0] + token.q > 0)) {
-                token.set(Token.expression(pos: N - 1, q: 0, color: "white"))
-                color[0].set("white")
+            let initiate = Do(Action.Label.initiateProbe, when: state.token.pos == 0
+                && (state.token.color == "black" || state.color[0] == "black" || state.counter[0] + state.token.q > 0)) {
+                state.token.set(Token.expression(pos: nodeCount - 1, q: 0, color: Expr<FormalString>("white")))
+                state.color[0].set("white")
             }
-            let pass = Do(Step.passToken, over: IntRange(1, through: N - 1)) { node in
-                Guard(!active[node] && token.pos == node)
-                token.set(Token.expression(pos: node - 1, q: token.q + counter[node],
-                    color: If(color[node] == "black", then: "black", else: token.color)))
-                color[node].set("white")
+            let pass = Do(Action.Label.passToken, over: IntRange(1, through: nodeCount - 1)) { node in
+                Guard(!state.active[node] && state.token.pos == node)
+                state.token.set(Token.expression(pos: node - 1, q: state.token.q + state.counter[node],
+                    color: If(state.color[node] == "black", then: "black", else: state.token.color)))
+                state.color[node].set("white")
             }
             WeakFairness(anyOf: [initiate, pass])
 
-            Do(Step.sendMessage, over: nodes) { sender in
-                Guard(active[sender])
+            Do(Action.Label.sendMessage, over: nodes) { sender in
+                Guard(state.active[sender])
                 With(nodes) { recipient in
                     Guard(recipient != sender)
-                    counter[sender] += 1
-                    pending[recipient] += 1
+                    state.counter[sender] += 1
+                    state.pending[recipient] += 1
                 }
             }
-            Do(Step.receiveMessage, over: nodes) { recipient in
-                Guard(pending[recipient] > 0)
-                pending[recipient].set(pending[recipient] - 1)
-                counter[recipient].set(counter[recipient] - 1)
-                color[recipient].set("black")
-                active[recipient].set(true)
+            Do(Action.Label.receiveMessage, over: nodes) { recipient in
+                Guard(state.pending[recipient] > 0)
+                state.pending[recipient].set(state.pending[recipient] - 1)
+                state.counter[recipient].set(state.counter[recipient] - 1)
+                state.color[recipient].set("black")
+                state.active[recipient].set(true)
             }
-            Do(Step.deactivate, over: nodes) { node in
-                Guard(active[node])
-                active[node].set(false)
+            Do(Action.Label.deactivate, over: nodes) { node in
+                Guard(state.active[node])
+                state.active[node].set(false)
             }
 
-            Constraint(token.q <= 9 && nodes.allSatisfy { node in counter[node] <= 3 && pending[node] <= 3 })
+            Constraint(state.token.q <= 9 && nodes.allSatisfy { node in state.counter[node] <= 3 && state.pending[node] <= 3 })
             Invariant("TypeOK") {
-                Functions(from: nodes, to: Bool.all).contains(active)
-                    && Functions(from: nodes, to: colors).contains(color)
-                    && Functions(from: nodes, to: Int.all).contains(counter)
-                    && pending.keys == nodes && nodes.allSatisfy { node in pending[node] >= 0 }
-                    && nodes.contains(token.pos) && Int.all.contains(token.q) && colors.contains(token.color)
+                Functions(from: nodes, to: Bool.all).contains(state.active)
+                    && Functions(from: nodes, to: colors).contains(state.color)
+                    && Functions(from: nodes, to: Int.all).contains(state.counter)
+                    && state.pending.keys == nodes && nodes.allSatisfy { node in state.pending[node] >= 0 }
+                    && nodes.contains(state.token.pos) && Int.all.contains(state.token.q) && colors.contains(state.token.color)
             }
-            let inFlight = Sum(pending, over: nodes)
-            let detected = token.pos == 0 && token.color == "white" && token.q + counter[0] == 0
-                && color[0] == "white" && !active[0]
+            let inFlight = Sum(state.pending, over: nodes)
+            let detected = state.token.pos == 0 && state.token.color == "white" && state.token.q + state.counter[0] == 0
+                && state.color[0] == "white" && !state.active[0]
             Invariant("TerminationDetection") {
-                !detected || (inFlight == 0 && nodes.allSatisfy { node in !active[node] })
+                !detected || (inFlight == 0 && nodes.allSatisfy { node in !state.active[node] })
             }
-            let passedNodes = IntRange(token.pos + 1, through: N - 1)
-            let remainingNodes = IntRange(0, through: token.pos)
+            let passedNodes = IntRange(state.token.pos + 1, through: nodeCount - 1)
+            let remainingNodes = IntRange(0, through: state.token.pos)
             Invariant("Inv") {
-                inFlight == Sum(counter, over: nodes)
-                (passedNodes.allSatisfy { node in !active[node] }
-                    && token.q == If(token.pos == N - 1, then: 0, else: Sum(counter, over: passedNodes)))
-                    || Sum(counter, over: remainingNodes) + token.q > 0
-                    || remainingNodes.contains { node in color[node] == "black" }
-                    || token.color == "black"
+                inFlight == Sum(state.counter, over: nodes)
+                (passedNodes.allSatisfy { node in !state.active[node] }
+                    && state.token.q == If(state.token.pos == nodeCount - 1, then: 0, else: Sum(state.counter, over: passedNodes)))
+                    || Sum(state.counter, over: remainingNodes) + state.token.q > 0
+                    || remainingNodes.contains { node in state.color[node] == "black" }
+                    || state.token.color == "black"
             }
         }
     }
@@ -101,8 +114,8 @@ package enum SafraTerminationDetectionChecks {
 
     package static var small: Run {
         get throws {
-            try .run("Small",
-                     configuration: .init(N: 3),
+            .run("Small",
+                     configuration: .init(n: 3),
                      checking: [.TypeOK, .TerminationDetection, .Inv],
                      deadlock: nil)
         }

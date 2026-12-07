@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct RecordActionParameterModel {
+enum RecordActionParameterModel {
     struct Packet: Hashable, Sendable {
         let count: Int
         let ready: Bool
@@ -10,31 +10,42 @@ struct RecordActionParameterModel {
         func hash(into hasher: inout Hasher) { hasher.combine(ready) }
     }
 
-    enum Step: String, CaseIterable { case construct, update }
+    struct State {
+        var packet: Packet
+    }
+
+    enum Action: Hashable, Sendable {
+        case conflicting
+        case matching
+        case construct(input: Packet)
+        case update(input: Packet)
+    }
 
     static var spec: TLASpec {
-        #spec("RecordActionParameterModel") { scope in
-            let packet = scope.sharedVar(initiallyIn: SetExpr<Packet>.literal(Packet(count: 0, ready: false), Packet(count: 0, ready: false)).filtering { value in value.count == 0 })
+        #spec(State.self, actions: Action.self, named: "RecordActionParameterModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                packet: .oneOf(SetExpr<Packet>.literal(Packet(count: 0, ready: false), Packet(count: 0, ready: false)).filtering { value in value.count == 0 }))
+
             SwiftTLA.Action("conflicting") {
-                packet.becomes(Packet(count: 1, ready: false))
-                packet.becomes(Packet(count: 2, ready: false))
+                state.packet.becomes(Packet(count: 1, ready: false))
+                state.packet.becomes(Packet(count: 2, ready: false))
             }
             SwiftTLA.Action("matching") {
-                packet.becomes(Packet(count: 1, ready: false))
-                packet.becomes(Packet(count: 1, ready: false))
+                state.packet.becomes(Packet(count: 1, ready: false))
+                state.packet.becomes(Packet(count: 1, ready: false))
             }
-            Do(Step.construct, over: SetExpr<Packet>.literal(Packet(count: 1, ready: false), Packet(count: 2, ready: false), Packet(count: 1, ready: false)).filtering { value in value.count > 0 }.mapping { value in value.expr }) { input in
-                Assign(packet, to: Packet.expression(count: input.count, ready: false))
+            Do(Action.Label.construct, over: SetExpr<Packet>.literal(Packet(count: 1, ready: false), Packet(count: 2, ready: false), Packet(count: 1, ready: false)).filtering { value in value.count > 0 }.mapping { value in value.expr }) { input in
+                Assign(state.packet, to: Packet.expression(count: input.count, ready: false))
             }
-            Do(Step.update, over: SetExpr<Packet>.literal(Packet(count: 1, ready: false)).union(SetExpr<Packet>.literal(Packet(count: 2, ready: false)))) { input in
-                Assign(packet.count, to: input.count)
+            Do(Action.Label.update, over: SetExpr<Packet>.literal(Packet(count: 1, ready: false)).union(SetExpr<Packet>.literal(Packet(count: 2, ready: false)))) { input in
+                Assign(state.packet.count, to: input.count)
             }
         }
     }
 }
 
 @TLAModel
-struct BoundedPacketActionModel {
+enum BoundedPacketActionModel {
     enum Symbol: String, CaseIterable, FiniteTLAValueDomain {
         case first, second
         static let finiteValues = allCases
@@ -44,18 +55,28 @@ struct BoundedPacketActionModel {
     struct Packet: Hashable, Sendable {
         let elements: [Symbol]
     }
-    enum Step: String, CaseIterable { case write, reset }
+
+    struct Configuration {
+        @TLADomain(IntRange(1, through: 2)) package let limit: Int
+    }
+
+    struct State {
+        var size: Int = 0
+    }
+
+    enum Action: Hashable, Sendable {
+        case write(packet: Packet)
+        case reset
+    }
 
     static var spec: TLASpec {
-        #spec("BoundedPacketActions") { scope in
-            let limit = scope.parameter(as: Int.self, in: 1...2)
-            let size = scope.sharedVar(initial: 0)
-            let lengths = IntRange(1, through: limit)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "BoundedPacketActions") { state, config in
+            let lengths = IntRange(1, through: config.limit)
             let packets = Sequences(of: Set<Symbol>([.first, .second]), lengths: lengths).mapping { elements in
                 Packet.expression(elements: elements)
             }
-            Do(Step.write, over: packets) { packet in size.set(packet.elements.count) }
-            Do(Step.reset) { size.set(0) }
+            Do(Action.Label.write, over: packets) { packet in state.size.set(packet.elements.count) }
+            Do(Action.Label.reset) { state.size.set(0) }
         }
     }
 }

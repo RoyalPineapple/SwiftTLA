@@ -29,13 +29,13 @@ struct SymbolicConfigurationTests {
         let input = Array(repeating: 2, count: 10_000)
         let configuration = try SymbolicConfigurationModel.Configuration(
             members: [1, 2], input: input, limit: 1_000_000_000)
-        var machine = try SymbolicConfigurationModel.makeMachine(configuration: configuration)
+        var machine = try SymbolicConfigurationModel.Machine.makeMachine(configuration: configuration)
         #expect(machine.state.sequence == input)
         try machine.send(.append)
         #expect(machine.state.sequence == input + [1])
 
         let empty = try SymbolicConfigurationModel.Configuration(members: [], input: [], limit: 0)
-        #expect(try SymbolicConfigurationModel.makeMachine(configuration: empty).state.sequence.isEmpty)
+        #expect(try SymbolicConfigurationModel.Machine.makeMachine(configuration: empty).state.sequence.isEmpty)
         for (members, input, limit): (Set<Int>, [Int], Int) in [
             ([1, 2], [3], 0), ([], [1], 0), ([3], [], 0),
             ([1, 2], [], -1), ([1, 2], [], 1_000_000_001)
@@ -44,7 +44,7 @@ struct SymbolicConfigurationTests {
                 try SymbolicConfigurationModel.Configuration(members: members, input: input, limit: limit)
             }
         }
-        let scenarios = try SymbolicConfigurationModel.validationScenarios()
+        let scenarios = try SymbolicConfigurationModel.Machine.validationScenarios()
         #expect(scenarios.count == 1)
         #expect(scenarios[0].configuration.input == [1, 2])
         let first = try compiledFixture(SymbolicConfigurationModel.self, in: "SymbolicConfigurationFixtures.swift").render(configuration: configuration).tlaBundle

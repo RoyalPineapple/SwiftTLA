@@ -13,9 +13,9 @@ package struct NativeTypeDeclarations: Sendable {
     let finiteValues: [[CompiledValue]]
     let modelValueCases: [String: String]
 
-    static func usesPublicTuple(_ type: CompiledValueType) -> Bool {
+    static func usesPublicTuple(_ type: CompiledValueType, authoredRecords: Set<CompiledValueType> = []) -> Bool {
         guard case .tuple(let elements) = type, [2, 3, 5].contains(elements.count) else { return false }
-        return elements.allSatisfy(supportsPublicValueType)
+        return elements.allSatisfy { supportsPublicValueType($0, authoredRecords: authoredRecords) }
     }
 
     private static func containsNominal(_ type: CompiledValueType) -> Bool {
@@ -29,7 +29,49 @@ package struct NativeTypeDeclarations: Sendable {
         return false
     }
 
-    static func supportsPublicValueType(_ type: CompiledValueType) -> Bool {
+    static func configurationNeedsProjection(_ type: CompiledValueType, written: TypeSyntax,
+                                             aliases: [String: TypeSyntax]) -> Bool {
+        let identifier = written.as(IdentifierTypeSyntax.self)
+        let member = written.as(MemberTypeSyntax.self)
+        if let name = identifier?.name.sourceIdentifierName, let alias = aliases[name] {
+            return configurationNeedsProjection(type, written: alias, aliases: aliases)
+        }
+        let name = identifier?.name.sourceIdentifierName ?? member?.name.sourceIdentifierName
+        let arguments = (identifier?.genericArgumentClause ?? member?.genericArgumentClause)?.arguments
+            .compactMap { $0.argument.as(TypeSyntax.self) } ?? []
+        func check(_ type: CompiledValueType, _ syntax: TypeSyntax) -> Bool {
+            configurationNeedsProjection(type, written: syntax, aliases: aliases)
+        }
+        switch type {
+        case .string:
+            return name == "String"
+        case .set(let element):
+            guard arguments.count == 1 else { return false }
+            let native = containsNominal(element) ? "FormalSet" : "Set"
+            return name != native || check(element, arguments[0])
+        case .array(let element):
+            if let array = written.as(ArrayTypeSyntax.self) { return check(element, array.element) }
+            guard arguments.count == 1 else { return false }
+            return name != "Array" || check(element, arguments[0])
+        case .dictionary(let key, let value):
+            let formal = containsNominal(key)
+            if let dictionary = written.as(DictionaryTypeSyntax.self) {
+                return formal || check(key, dictionary.key) || check(value, dictionary.value)
+            }
+            guard arguments.count == 2 else { return true }
+            return name != (formal ? "FormalDictionary" : "Dictionary")
+                || check(key, arguments[0]) || check(value, arguments[1])
+        case .tuple(let elements):
+            return arguments.count == elements.count && zip(elements, arguments).contains { check($0, $1) }
+        case .oneOf(let first, let second):
+            return arguments.count == 2 && (check(first, arguments[0]) || check(second, arguments[1]))
+        default:
+            return false
+        }
+    }
+
+    static func supportsPublicValueType(_ type: CompiledValueType, authoredRecords: Set<CompiledValueType> = []) -> Bool {
+        if authoredRecords.contains(type) { return true }
         switch type {
         case .int, .bool, .string, .named: return true
         case .nominalRecord(_, let fields):
@@ -38,65 +80,95 @@ package struct NativeTypeDeclarations: Sendable {
                 if field == .string { return false }
                 pending.append(contentsOf: field.components)
             }
-            return fields.allSatisfy { supportsPublicValueType($0.type) }
+            return fields.allSatisfy { supportsPublicValueType($0.type, authoredRecords: authoredRecords) }
         case .oneOf(let first, let second):
-            return supportsPublicValueType(first) && supportsPublicValueType(second)
+            return supportsPublicValueType(first, authoredRecords: authoredRecords) && supportsPublicValueType(second, authoredRecords: authoredRecords)
         case .dictionary(let key, let value):
-            return !containsNominal(key) && supportsPublicValueType(key) && supportsPublicValueType(value)
+            return !containsNominal(key) && supportsPublicValueType(key, authoredRecords: authoredRecords) && supportsPublicValueType(value, authoredRecords: authoredRecords)
         case .set(let element):
-            return !containsNominal(element) && supportsPublicValueType(element)
-        case .array(let element): return supportsPublicValueType(element)
-        case .tuple: return usesPublicTuple(type)
+            return !containsNominal(element) && supportsPublicValueType(element, authoredRecords: authoredRecords)
+        case .array(let element): return supportsPublicValueType(element, authoredRecords: authoredRecords)
+        case .tuple: return usesPublicTuple(type, authoredRecords: authoredRecords)
         default: return false
         }
     }
 
-    /// Native storage must agree with the declared collection identity even inside a record.
-    static func recordsUsingFormalCollections(in metadata: SourceTypeMetadata, resolver: SourceTypeResolver) -> Set<CompiledValueType> {
-        let domainNames = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName))
-        func matches(_ type: CompiledValueType, _ syntax: TypeSyntax) -> Bool {
-            switch type {
-            case .string:
-                return syntax.trimmedDescription == "FormalString"
-            case .set(.named(let name)):
-                return domainNames.contains(name) && syntax.as(IdentifierTypeSyntax.self)?.name.text == "FormalSet"
-            case .array(let element):
-                guard let array = syntax.as(ArrayTypeSyntax.self) else { return false }
-                return matches(element, array.element)
-            case .dictionary(let key, let value):
-                if case .named(let name) = key {
-                    guard domainNames.contains(name), let declared = syntax.as(IdentifierTypeSyntax.self),
-                          declared.name.text == "FormalDictionary", let arguments = declared.genericArgumentClause?.arguments,
-                          arguments.count == 2, let element = arguments.last?.argument.as(TypeSyntax.self) else { return false }
-                    return matches(value, element)
-                }
-                guard !containsNominal(key), let map = syntax.as(DictionaryTypeSyntax.self) else { return false }
-                return matches(key, map.key) && matches(value, map.value)
-            default:
-                guard supportsPublicValueType(type) else { return false }
-                var components = type.components
-                while let component = components.popLast() {
-                    if component == .string { return false }
-                    components.append(contentsOf: component.components)
-                }
-                return true
-            }
+    /// Retain the authored record only when its fields match the native storage.
+    static func recordsUsingFormalStorage(in metadata: SourceTypeMetadata, resolver: SourceTypeResolver,
+                                          authoredStateTypes: [CompiledValueType])
+        -> (records: Set<CompiledValueType>, swiftStringFields: [CompiledValueType: Set<String>]) {
+        var pending = authoredStateTypes
+        var stateTypes: Set<CompiledValueType> = []
+        while let type = pending.popLast() {
+            if stateTypes.insert(type).inserted { pending.append(contentsOf: type.components) }
         }
-        var result: Set<CompiledValueType> = []
-        for (name, declaration) in metadata.structs {
-            let properties = declaration.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
-            let bindings = properties.flatMap(\.bindings)
-            guard bindings.contains(where: { $0.typeAnnotation?.type.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == "FormalSet" || $0.text == "FormalDictionary" }) == true }),
-                  let type = try? resolver.resolve(name), case .nominalRecord(_, let fields) = type,
-                  !supportsPublicValueType(type) else { continue }
-            let fits = fields.allSatisfy { field in
-                guard let binding = bindings.first(where: { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == field.name }),
+        let domainNames = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName))
+        let records = Dictionary(grouping: metadata.structs.values, by: SourceTypeResolver.qualifiedName(of:))
+        var verified: [CompiledValueType: Bool] = [:]
+        var swiftStringFields: [CompiledValueType: Set<String>] = [:]
+        func usesSwiftString(_ syntax: TypeSyntax) -> Bool {
+            if let identifier = syntax.as(IdentifierTypeSyntax.self)?.name.sourceIdentifierName {
+                if let alias = metadata.aliases[identifier] { return usesSwiftString(alias) }
+                return identifier == "String" && metadata.structs[identifier] == nil && !domainNames.contains(identifier)
+            }
+            return syntax.trimmedDescription == "Swift.String"
+        }
+        func recordMatches(_ type: CompiledValueType) -> Bool {
+            if let result = verified[type] { return result }
+            guard case .nominalRecord(let name, let fields) = type,
+                  let record = records[name]?.first else { return false }
+            let bindings = record.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.flatMap(\.bindings)
+            verified[type] = false
+            var rawStrings: Set<String> = []
+            let result = fields.allSatisfy { field in
+                guard let binding = bindings.first(where: { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName == field.name }),
                       let syntax = binding.typeAnnotation?.type else { return false }
+                if stateTypes.contains(type), field.type == .string, usesSwiftString(syntax) {
+                    rawStrings.insert(field.name)
+                    return true
+                }
                 return matches(field.type, syntax)
             }
-            if fits { result.insert(type) }
+            if result && !rawStrings.isEmpty { swiftStringFields[type] = rawStrings }
+            verified[type] = result
+            return result
         }
-        return result
+        func matches(_ type: CompiledValueType, _ syntax: TypeSyntax) -> Bool {
+            let identifier = syntax.as(IdentifierTypeSyntax.self)
+            if let name = identifier?.name.text, let alias = metadata.aliases[name] {
+                // SourceTypeResolver has already checked this alias chain for cycles.
+                return matches(type, alias)
+            }
+            let arguments = identifier?.genericArgumentClause?.arguments.compactMap { $0.argument.as(TypeSyntax.self) } ?? []
+            switch type {
+            case .string: return identifier?.name.text == "FormalString"
+            case .nominalRecord: return supportsPublicValueType(type) || recordMatches(type)
+            case .oneOf(let first, let second):
+                return identifier?.name.text == "OneOf" && arguments.count == 2 &&
+                    matches(first, arguments[0]) && matches(second, arguments[1])
+            case .array(let element):
+                guard let item = syntax.as(ArrayTypeSyntax.self)?.element ?? arguments.first else { return false }
+                return matches(element, item)
+            case .set(let element):
+                guard arguments.count == 1 else { return false }
+                if case .named(let name) = element, !domainNames.contains(name) { return false }
+                let storage = containsNominal(element) ? "FormalSet" : "Set"
+                return identifier?.name.text == storage && matches(element, arguments[0])
+            case .dictionary(let key, let value):
+                if let map = syntax.as(DictionaryTypeSyntax.self) {
+                    return !containsNominal(key) && matches(key, map.key) && matches(value, map.value)
+                }
+                if case .named(let name) = key, !domainNames.contains(name) { return false }
+                let storage = containsNominal(key) ? "FormalDictionary" : "Dictionary"
+                return identifier?.name.text == storage && arguments.count == 2 &&
+                    matches(key, arguments[0]) && matches(value, arguments[1])
+            default: return supportsPublicValueType(type) && !type.componentsRecursivelyContainString
+            }
+        }
+        for name in metadata.structs.keys {
+            if let type = try? resolver.resolve(name), !supportsPublicValueType(type) { _ = recordMatches(type) }
+        }
+        return (Set(verified.compactMap { $0.value ? $0.key : nil }), swiftStringFields)
     }
 
     package init(model: MacroCompilation) {
@@ -195,11 +267,11 @@ package struct NativeTypeDeclarations: Sendable {
                     names[type] = "NativeRecord\(records.count)"
                     records.append(type)
                 }
-            case .tuple where Self.usesPublicTuple(type): break
+            case .tuple where Self.usesPublicTuple(type, authoredRecords: authoredRecords): break
             case .record, .tuple:
                 names[type] = "NativeRecord\(records.count)"
                 records.append(type)
-            case .oneOf where !Self.supportsPublicValueType(type), .union:
+            case .oneOf where !Self.supportsPublicValueType(type, authoredRecords: authoredRecords), .union:
                 names[type] = "NativeUnion\(unions.count)"
                 unions.append(type)
             case .finite(let members):

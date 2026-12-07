@@ -16,11 +16,12 @@ struct SpecificationSourceAuthorityTests {
         let model = try declaration("""
         \(keyDeclaration)
         typealias Links = [Key: Key]
+        struct State {
+            var values: [Key: Int] = [.first: 1, .second: 2]
+            var links: Links = [.first: .second, .second: .first]
+        }
         static var spec: TLASpec {
-            #spec("DictionaryKeyIdentity") { scope in
-                let values: SharedVariable<[Key: Int]> = scope.sharedVar(initial: [.first: 1, .second: 2])
-                let links: SharedVariable<Links> = scope.sharedVar(initial: [.first: .second, .second: .first])
-            }
+            #spec(State.self, named: "DictionaryKeyIdentity") { _ in }
         }
         """)
         let verified = try TLASpecVerifier.parseAndVerify(model)
@@ -58,10 +59,11 @@ struct SpecificationSourceAuthorityTests {
         let branches = reverse ? "then: value.expr, else: Value.first(1)" : "then: Value.first(1), else: value.expr"
         let model = try declaration("""
         typealias Value = OneOf<Int, Bool>
-        enum Step: String, CaseIterable { case update }
+        struct State { var value: Value = Value.second(false) }
+        enum Step: String, CaseIterable, Sendable { case update, Terminating }
         static var spec: TLASpec {
-            #spec("ConditionalUnion") { scope in
-                let value: SharedVariable<Value> = scope.sharedVar(initial: Value.second(false))
+            #spec(State.self, actions: Step.self, named: "ConditionalUnion") { state in
+                let value = state.value
                 let conditionalUnion = Algorithm(label: "ConditionalUnion") {
                     Do(Step.update) {
                         let selected = If(true, \(branches))
@@ -113,7 +115,7 @@ struct SpecificationSourceAuthorityTests {
                     continue
                 }
                 let specification = SpecParser.parseSpecClosure(named: "InitializerResultTypes",
-                    try parseSpecTestClosure("{ scope in let value = scope.sharedVar(initial: \(parenthesized)) }"),
+                    try parseSpecTestClosure("{ let value = Var(\"value\", \(parenthesized)) }"),
                     sourceTypes: metadata)
                 try #require(specification.diagnostics.isEmpty)
                 let compilation = try specification.compile()
@@ -184,17 +186,19 @@ struct SpecificationSourceAuthorityTests {
 
     @Test("Initial domains retain lexical bindings, declared types, and formal variable names", arguments: [false, true])
     func initialDomainsUseDeclarationContext(_ inAlgorithm: Bool) throws {
-        let declarations = #"""
-            let options = SetExpr<Int>.literal(1, 2)
-            let selected: SharedVariable<Int> = scope.sharedVar(_name: "stored", initiallyIn: options)
-        """#
+        let step = "Do(Label.stay) { state.selected.set(state.selected) }"
         let body = inAlgorithm
-            ? "let scopedDomain = Algorithm(label: \"ScopedDomain\", scoped: { scope in \(declarations)\n Do(Label.stay) { Skip() } }); scopedDomain"
-            : declarations + "\n SwiftTLA.Action(\"stay\") { selected.stays }"
+            ? "let scopedDomain = Algorithm(label: \"ScopedDomain\") { \(step) }; scopedDomain"
+            : step
         let model = try declaration("""
-        enum Label: String, CaseIterable { case stay }
+        struct State { @TLAName("stored") var selected: Int }
+        enum Label: String, CaseIterable, Sendable { case stay, Terminating }
         static var spec: TLASpec {
-            #spec("ScopedDomain") { scope in \(body) }
+            #spec(State.self, actions: Label.self, named: "ScopedDomain") { (scope: SpecificationScope) in
+                let options = SetExpr<Int>.literal(1, 2)
+                let state = State.initially(in: scope, selected: .oneOf(options))
+                \(body)
+            }
         }
         """)
         let program = try TLASpecVerifier.parseAndVerify(model).program
@@ -213,7 +217,8 @@ struct SpecificationSourceAuthorityTests {
         static var spec: TLASpec {
             #spec("ScopedTuple") { scope in
                 let initial = TupleExpr<Int>.literal(1, 2)
-                let items: SharedVariable<TupleExpr<Int>> = scope.sharedVar(_name: "stored", initial: initial)
+                let items = Var<TupleExpr<Int>>("stored")
+                Variable(items, initial)
                 Invariant("Length") {
                     let sequence = items.expr
                     sequence.count == 2
@@ -397,7 +402,8 @@ struct SpecificationSourceAuthorityTests {
             }
             static var spec: TLASpec {
                 #spec("AliasDomain") { scope in
-                    let phase = scope.sharedVar(initial: Phase.first)
+                    let phase = Var<Phase>("phase")
+                    Variable(phase, Phase.first)
                     Invariant("Allowed") { phase.assuming(Phase.self) == Phase.first }
                 }
             }

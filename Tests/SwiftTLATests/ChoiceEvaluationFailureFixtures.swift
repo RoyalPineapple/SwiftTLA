@@ -2,16 +2,21 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct SingleCandidateDivisionFailureModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+enum SingleCandidateDivisionFailureModel: Sendable {
+    struct State {
+        var divisor: Int = 0
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("SingleCandidateDivisionFailureModel") { scope in
-            let divisor = scope.sharedVar(initial: 0)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
+        #spec(State.self, actions: Action.self, named: "SingleCandidateDivisionFailureModel") { state in
+            Do(Action.pick) {
                 Choose(0...0) { candidate in
-                    Assign(result, to: 1 / divisor)
+                    Assign(state.result, to: 1 / state.divisor)
                 }
             }
         }
@@ -19,15 +24,20 @@ struct SingleCandidateDivisionFailureModel: Sendable {
 }
 
 @TLAModel
-struct MixedCandidateDivisionFailureModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+enum MixedCandidateDivisionFailureModel: Sendable {
+    struct State {
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("MixedCandidateDivisionFailureModel") { scope in
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
+        #spec(State.self, actions: Action.self, named: "MixedCandidateDivisionFailureModel") { state in
+            Do(Action.pick) {
                 Choose(0...1) { candidate in
-                    Assign(result, to: 1 / candidate)
+                    Assign(state.result, to: 1 / candidate)
                 }
             }
         }
@@ -35,18 +45,23 @@ struct MixedCandidateDivisionFailureModel: Sendable {
 }
 
 @TLAModel
-struct EitherBranchDivisionFailureModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+enum EitherBranchDivisionFailureModel: Sendable {
+    struct State {
+        var divisor: Int = 0
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("EitherBranchDivisionFailureModel") { scope in
-            let divisor = scope.sharedVar(initial: 0)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
+        #spec(State.self, actions: Action.self, named: "EitherBranchDivisionFailureModel") { state in
+            Do(Action.pick) {
                 Either {
-                    Assign(result, to: 1 / divisor)
+                    Assign(state.result, to: 1 / state.divisor)
                 } or: {
-                    Assign(result, to: 1)
+                    Assign(state.result, to: 1)
                 }
             }
         }
@@ -54,19 +69,24 @@ struct EitherBranchDivisionFailureModel: Sendable {
 }
 
 @TLAModel
-struct EitherDistinctFailuresModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+enum EitherDistinctFailuresModel: Sendable {
+    struct State {
+        var divisor: Int = 0
+        var modulus: Int = -1
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("EitherDistinctFailuresModel") { scope in
-            let divisor = scope.sharedVar(initial: 0)
-            let modulus = scope.sharedVar(initial: -1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
+        #spec(State.self, actions: Action.self, named: "EitherDistinctFailuresModel") { state in
+            Do(Action.pick) {
                 Either {
-                    Assign(result, to: 1 / divisor)
+                    Assign(state.result, to: 1 / state.divisor)
                 } or: {
-                    Assign(result, to: 1 % modulus)
+                    Assign(state.result, to: 1 % state.modulus)
                 }
             }
         }
@@ -74,18 +94,26 @@ struct EitherDistinctFailuresModel: Sendable {
 }
 
 @TLAModel
-struct EitherChoiceAfterDivisionFailureModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+enum EitherChoiceAfterDivisionFailureModel: Sendable {
+    struct State {
+        var divisor: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("EitherChoiceAfterDivisionFailureModel") { scope in
-            let divisor = scope.sharedVar(initiallyIn: 0...1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
+        #spec(State.self, actions: Action.self, named: "EitherChoiceAfterDivisionFailureModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                divisor: .oneOf(IntRange(0, through: 1)))
+
+            Do(Action.pick) {
                 Either {
-                    Assign(result, to: 1 / divisor)
+                    Assign(state.result, to: 1 / state.divisor)
                 } or: {
-                    Assign(result, to: Select(from: Set<Int>([1])) { _ in false })
+                    Assign(state.result, to: Select(from: Set<Int>([1])) { _ in false })
                 }
             }
         }
@@ -93,15 +121,20 @@ struct EitherChoiceAfterDivisionFailureModel: Sendable {
 }
 
 @TLAModel
-struct CandidateChoiceFailureModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+enum CandidateChoiceFailureModel: Sendable {
+    struct State {
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("CandidateChoiceFailureModel") { scope in
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
+        #spec(State.self, actions: Action.self, named: "CandidateChoiceFailureModel") { state in
+            Do(Action.pick) {
                 Choose(0...1) { candidate in
-                    Assign(result, to: Select(from: Set<Int>([1])) { selected in
+                    Assign(state.result, to: Select(from: Set<Int>([1])) { selected in
                         selected.expr == candidate
                     })
                 }
@@ -111,18 +144,23 @@ struct CandidateChoiceFailureModel: Sendable {
 }
 
 @TLAModel
-struct OrderedCandidateFailuresModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+enum OrderedCandidateFailuresModel: Sendable {
+    struct State {
+        var modulus: Int = -1
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("OrderedCandidateFailuresModel") { scope in
-            let modulus = scope.sharedVar(initial: -1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
+        #spec(State.self, actions: Action.self, named: "OrderedCandidateFailuresModel") { state in
+            Do(Action.pick) {
                 Choose(0...1) { candidate in
-                    Assign(result, to: If(candidate == 0,
+                    Assign(state.result, to: If(candidate == 0,
                         then: 1 / candidate,
-                        else: 1 % modulus))
+                        else: 1 % state.modulus))
                 }
             }
         }
@@ -130,24 +168,30 @@ struct OrderedCandidateFailuresModel: Sendable {
 }
 
 @TLAModel
-struct OrderedEnumCandidateFailuresModel: Sendable {
+enum OrderedEnumCandidateFailuresModel: Sendable {
     enum Candidate: String, CaseIterable, FiniteTLAValueDomain {
         case zed, alpha
         static var defaultValue: Self { .zed }
         static let finiteValues = allCases
     }
-    enum Step: String, CaseIterable { case pick }
+
+    struct State {
+        var divisor: Int = 0
+        var modulus: Int = -1
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("OrderedEnumCandidateFailuresModel") { scope in
-            let divisor = scope.sharedVar(initial: 0)
-            let modulus = scope.sharedVar(initial: -1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
+        #spec(State.self, actions: Action.self, named: "OrderedEnumCandidateFailuresModel") { state in
+            Do(Action.pick) {
                 Choose(Candidate.all) { candidate in
-                    Assign(result, to: If(candidate == Candidate.alpha,
-                        then: 1 % divisor,
-                        else: 1 % modulus))
+                    Assign(state.result, to: If(candidate == Candidate.alpha,
+                        then: 1 % state.divisor,
+                        else: 1 % state.modulus))
                 }
             }
         }
@@ -155,29 +199,36 @@ struct OrderedEnumCandidateFailuresModel: Sendable {
 }
 
 @TLAModel
-struct ParameterizedStringCandidateFailuresModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+enum ParameterizedStringCandidateFailuresModel: Sendable {
+    struct Configuration {
+        @TLADomain(Set<Set<String>>([Set<String>(["alpha", "zed"]), Set<String>(["zed"])])) package let members: Set<String>
+    }
+
+    struct State {
+        var divisor: Int = 0
+        var modulus: Int = -1
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("ParameterizedStringCandidateFailuresModel") { scope in
-            let members = scope.parameter(as: Set<String>.self,
-                in: Set<Set<String>>([Set<String>(["alpha", "zed"]), Set<String>(["zed"])]))
-            let divisor = scope.sharedVar(initial: 0)
-            let modulus = scope.sharedVar(initial: -1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
-                With(members) { candidate in
-                    Assign(result, to: If(candidate == "alpha",
-                        then: 1 / divisor,
-                        else: 1 % modulus))
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ParameterizedStringCandidateFailuresModel") { state, config in
+            Do(Action.pick) {
+                With(config.members) { candidate in
+                    Assign(state.result, to: If(candidate == "alpha",
+                        then: 1 / state.divisor,
+                        else: 1 % state.modulus))
                 }
             }
-            let bothFail = Validation(label: "Both fail") {
-                Bind(members, to: Set<String>(["alpha", "zed"]))
+            let bothFail = SwiftTLA.Validation(label: "Both fail") {
+                Bind(config.members, to: Set<String>(["alpha", "zed"]))
             }
             bothFail
-            let laterFailure = Validation(label: "Later failure") {
-                Bind(members, to: Set<String>(["zed"]))
+            let laterFailure = SwiftTLA.Validation(label: "Later failure") {
+                Bind(config.members, to: Set<String>(["zed"]))
             }
             laterFailure
         }
@@ -185,35 +236,38 @@ struct ParameterizedStringCandidateFailuresModel: Sendable {
 }
 
 @TLAModel
-struct ParameterizedModelValueCandidateFailuresModel: Sendable {
+enum ParameterizedModelValueCandidateFailuresModel: Sendable {
     enum Member: String, CaseIterable, FiniteTLAValueDomain {
         case zed = "z", alpha = "a"
         static var defaultValue: Self { .zed }
         static let finiteValues = allCases
         var tlaValue: TLAValue { .constant(rawValue) }
     }
-    enum Step: String, CaseIterable { case pick }
+    struct Configuration {
+        @TLADomain(Set<Set<Member>>([[.alpha, .zed], [.zed]])) let members: Set<Member>
+    }
+    struct State {
+        var divisor = 0
+        var modulus = -1
+        var result = 0
+    }
+    enum Action: String, CaseIterable, Sendable { case pick }
 
     static var spec: TLASpec {
-        #spec("ParameterizedModelValueCandidateFailuresModel") { scope in
-            let members = scope.parameter(as: Set<Member>.self,
-                in: Set<Set<Member>>([Set<Member>([.alpha, .zed]), Set<Member>([.zed])]))
-            let divisor = scope.sharedVar(initial: 0)
-            let modulus = scope.sharedVar(initial: -1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
-                With(members) { candidate in
-                    Assign(result, to: If(candidate == Member.alpha,
-                        then: 1 / divisor,
-                        else: 1 % modulus))
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ParameterizedModelValueCandidateFailuresModel") { state, config in
+            Do(Action.pick) {
+                With(config.members) { candidate in
+                    Assign(state.result, to: If(candidate == Member.alpha,
+                        then: 1 / state.divisor,
+                        else: 1 % state.modulus))
                 }
             }
-            let bothFail = Validation(label: "Both fail") {
-                Bind(members, to: Set<Member>([.alpha, .zed]))
+            let bothFail = SwiftTLA.Validation(label: "Both fail") {
+                Bind(config.members, to: Set<Member>([.alpha, .zed]))
             }
             bothFail
-            let laterFailure = Validation(label: "Later failure") {
-                Bind(members, to: Set<Member>([.zed]))
+            let laterFailure = SwiftTLA.Validation(label: "Later failure") {
+                Bind(config.members, to: Set<Member>([.zed]))
             }
             laterFailure
         }
@@ -221,25 +275,32 @@ struct ParameterizedModelValueCandidateFailuresModel: Sendable {
 }
 
 @TLAModel
-struct ParameterDerivedDictionaryKeyFailuresModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+enum ParameterDerivedDictionaryKeyFailuresModel: Sendable {
+    struct Configuration {
+        @TLADomain(Set<[[String: Int]]>([[["zed": 1, "alpha": 2]]])) package let tables: [[String: Int]]
+    }
+
+    struct State {
+        var divisor: Int = 0
+        var modulus: Int = -1
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("ParameterDerivedDictionaryKeyFailuresModel") { scope in
-            let tables = scope.parameter(as: [[String: Int]].self,
-                in: Set<[[String: Int]]>([[["zed": 1, "alpha": 2]]]))
-            let divisor = scope.sharedVar(initial: 0)
-            let modulus = scope.sharedVar(initial: -1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
-                With(tables[1].keys) { candidate in
-                    Assign(result, to: If(candidate == "alpha",
-                        then: 1 / divisor,
-                        else: 1 % modulus))
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ParameterDerivedDictionaryKeyFailuresModel") { state, config in
+            Do(Action.pick) {
+                With(config.tables[1].keys) { candidate in
+                    Assign(state.result, to: If(candidate == "alpha",
+                        then: 1 / state.divisor,
+                        else: 1 % state.modulus))
                 }
             }
-            let configured = Validation {
-                Bind(tables, to: [["zed": 1, "alpha": 2]])
+            let configured = SwiftTLA.Validation {
+                Bind(config.tables, to: [["zed": 1, "alpha": 2]])
             }
             configured
         }
@@ -247,21 +308,29 @@ struct ParameterDerivedDictionaryKeyFailuresModel: Sendable {
 }
 
 @TLAModel
-struct CoordinateCandidateFailuresModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+enum CoordinateCandidateFailuresModel: Sendable {
+    struct State {
+        var coordinates: Set<Pair<Int, Int>>
+        var divisor: Int = 0
+        var modulus: Int = -1
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("CoordinateCandidateFailuresModel") { scope in
-            let coordinates = scope.sharedVar(initial: Set<Pair<Int, Int>>([
+        #spec(State.self, actions: Action.self, named: "CoordinateCandidateFailuresModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                coordinates: .value(Set<Pair<Int, Int>>([
                 Pair(first: 0, second: -5), Pair(first: -1, second: 4), Pair(first: -1, second: 3)
-            ]))
-            let divisor = scope.sharedVar(initial: 0)
-            let modulus = scope.sharedVar(initial: -1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
-                With(coordinates) { point in
-                    result.set(If(point.first() == -1 && point.second() == 3,
-                        then: 1 / divisor, else: 1 % modulus))
+            ])))
+
+            Do(Action.pick) {
+                With(state.coordinates) { point in
+                    state.result.set(If(point.first() == -1 && point.second() == 3,
+                        then: 1 / state.divisor, else: 1 % state.modulus))
                 }
             }
         }
@@ -269,24 +338,34 @@ struct CoordinateCandidateFailuresModel: Sendable {
 }
 
 @TLAModel
-struct StateDependentStringCandidateFailuresModel: Sendable {
-    enum Step: String, CaseIterable { case pick, replace }
+enum StateDependentStringCandidateFailuresModel: Sendable {
+    struct State {
+        var members: Set<FormalString>
+        var replacement: Set<FormalString>
+        var divisor: Int = 0
+        var modulus: Int = -1
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case replace
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("StateDependentStringCandidateFailuresModel") { scope in
-            let members = scope.sharedVar(initial: Set<String>(["alpha", "zed"]))
-            let replacement = scope.sharedVar(initial: Set<String>(["zed", "é"]))
-            let divisor = scope.sharedVar(initial: 0)
-            let modulus = scope.sharedVar(initial: -1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.replace) {
-                Assign(members, to: replacement)
+        #spec(State.self, actions: Action.self, named: "StateDependentStringCandidateFailuresModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                members: .value(Set<FormalString>(["alpha", "zed"])),
+                replacement: .value(Set<FormalString>(["zed", "é"])))
+
+            Do(Action.replace) {
+                Assign(state.members, to: state.replacement)
             }
-            Do(Step.pick) {
-                With(members) { candidate in
-                    Assign(result, to: If(candidate == "alpha" || candidate == "é",
-                        then: 1 / divisor,
-                        else: 1 % modulus))
+            Do(Action.pick) {
+                With(state.members) { candidate in
+                    Assign(state.result, to: If(candidate == "alpha" || candidate == "é",
+                        then: 1 / state.divisor,
+                        else: 1 % state.modulus))
                 }
             }
         }
@@ -294,16 +373,24 @@ struct StateDependentStringCandidateFailuresModel: Sendable {
 }
 
 @TLAModel
-struct BoundBodyChoiceFailureModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+enum BoundBodyChoiceFailureModel: Sendable {
+    struct State {
+        var source: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("BoundBodyChoiceFailureModel") { scope in
-            let source = scope.sharedVar(initiallyIn: 0...1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
-                Let(source) { bound in
-                    Assign(result, to: Select(from: Set<Int>([1])) { selected in
+        #spec(State.self, actions: Action.self, named: "BoundBodyChoiceFailureModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                source: .oneOf(IntRange(0, through: 1)))
+
+            Do(Action.pick) {
+                Let(state.source) { bound in
+                    Assign(state.result, to: Select(from: Set<Int>([1])) { selected in
                         selected.expr == bound.expr
                     })
                 }
@@ -313,19 +400,28 @@ struct BoundBodyChoiceFailureModel: Sendable {
 }
 
 @TLAModel
-struct ConditionalChoiceThenModuloFailureModel: Sendable {
-    enum Step: String, CaseIterable { case compute }
+enum ConditionalChoiceThenModuloFailureModel: Sendable {
+    struct State {
+        var selector: Int
+        var divisor: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compute
+    }
 
     static var spec: TLASpec {
-        #spec("ConditionalChoiceThenModuloFailureModel") { scope in
-            let selector = scope.sharedVar(initiallyIn: 0...1)
-            let divisor = scope.sharedVar(initiallyIn: 0...1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.compute) {
-                If(Select(from: Set<Bool>([true])) { _ in selector == 1 }) {
-                    Assign(result, to: 1 % divisor)
+        #spec(State.self, actions: Action.self, named: "ConditionalChoiceThenModuloFailureModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                selector: .oneOf(IntRange(0, through: 1)),
+                divisor: .oneOf(IntRange(0, through: 1)))
+
+            Do(Action.compute) {
+                If(Select(from: Set<Bool>([true])) { _ in state.selector == 1 }) {
+                    Assign(state.result, to: 1 % state.divisor)
                 } else: {
-                    Assign(result, to: 2)
+                    Assign(state.result, to: 2)
                 }
             }
         }
@@ -333,131 +429,199 @@ struct ConditionalChoiceThenModuloFailureModel: Sendable {
 }
 
 @TLAModel
-struct ExpressionConditionalFailureModel: Sendable {
-    enum Step: String, CaseIterable { case compute }
+enum ExpressionConditionalFailureModel: Sendable {
+    struct State {
+        var mode: Int
+        var divisor: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compute
+    }
 
     static var spec: TLASpec {
-        #spec("ExpressionConditionalFailureModel") { scope in
-            let mode = scope.sharedVar(initiallyIn: 0...1)
-            let divisor = scope.sharedVar(initiallyIn: 0...1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.compute) {
-                Assign(result, to: If(mode == 1,
+        #spec(State.self, actions: Action.self, named: "ExpressionConditionalFailureModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                mode: .oneOf(IntRange(0, through: 1)),
+                divisor: .oneOf(IntRange(0, through: 1)))
+
+            Do(Action.compute) {
+                Assign(state.result, to: If(state.mode == 1,
                     then: Select(from: Set<Int>([1])) { _ in false },
-                    else: 1 % divisor))
+                    else: 1 % state.divisor))
             }
         }
     }
 }
 
 @TLAModel
-struct ShortCircuitFailureModel: Sendable {
-    enum Step: String, CaseIterable { case conjunction, disjunction }
+enum ShortCircuitFailureModel: Sendable {
+    struct State {
+        var enabled: Bool
+        var divisor: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case conjunction
+        case disjunction
+    }
 
     static var spec: TLASpec {
-        #spec("ShortCircuitFailureModel") { scope in
-            let enabled = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, true))
-            let divisor = scope.sharedVar(initiallyIn: 0...1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.conjunction) {
-                Guard(enabled && (1 % divisor == 0))
-                Assign(result, to: 1)
+        #spec(State.self, actions: Action.self, named: "ShortCircuitFailureModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                enabled: .oneOf(SetExpr<Bool>.literal(false, true)),
+                divisor: .oneOf(IntRange(0, through: 1)))
+
+            Do(Action.conjunction) {
+                Guard(state.enabled && (1 % state.divisor == 0))
+                Assign(state.result, to: 1)
             }
-            Do(Step.disjunction) {
-                Guard(enabled || (1 % divisor == 0))
-                Assign(result, to: 2)
+            Do(Action.disjunction) {
+                Guard(state.enabled || (1 % state.divisor == 0))
+                Assign(state.result, to: 2)
             }
         }
     }
 }
 
 @TLAModel
-struct NestedShortCircuitFailureModel: Sendable {
-    enum Step: String, CaseIterable { case advance }
+enum NestedShortCircuitFailureModel: Sendable {
+    struct State {
+        var enabled: Bool
+        var ready: Bool
+        var divisor: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("NestedShortCircuitFailureModel") { scope in
-            let enabled = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, true))
-            let ready = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, true))
-            let divisor = scope.sharedVar(initiallyIn: 0...1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.advance) {
-                Guard(enabled && (ready || (1 % divisor == 0)))
-                Assign(result, to: 1)
+        #spec(State.self, actions: Action.self, named: "NestedShortCircuitFailureModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                enabled: .oneOf(SetExpr<Bool>.literal(false, true)),
+                ready: .oneOf(SetExpr<Bool>.literal(false, true)),
+                divisor: .oneOf(IntRange(0, through: 1)))
+
+            Do(Action.advance) {
+                Guard(state.enabled && (state.ready || (1 % state.divisor == 0)))
+                Assign(state.result, to: 1)
             }
         }
     }
 }
 
 @TLAModel
-struct ConditionalShortCircuitFailureModel: Sendable {
-    enum Step: String, CaseIterable { case advance }
+enum ConditionalShortCircuitFailureModel: Sendable {
+    struct State {
+        var enabled: Bool
+        var ready: Bool
+        var divisor: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("ConditionalShortCircuitFailureModel") { scope in
-            let enabled = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, true))
-            let ready = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, true))
-            let divisor = scope.sharedVar(initiallyIn: 0...1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.advance) {
-                Guard(enabled && If(ready, then: true, else: 1 % divisor == 0))
-                Assign(result, to: 1)
+        #spec(State.self, actions: Action.self, named: "ConditionalShortCircuitFailureModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                enabled: .oneOf(SetExpr<Bool>.literal(false, true)),
+                ready: .oneOf(SetExpr<Bool>.literal(false, true)),
+                divisor: .oneOf(IntRange(0, through: 1)))
+
+            Do(Action.advance) {
+                Guard(state.enabled && If(state.ready, then: true, else: 1 % state.divisor == 0))
+                Assign(state.result, to: 1)
             }
         }
     }
 }
 
 @TLAModel
-struct BranchingBooleanFailureModel: Sendable {
-    enum Step: String, CaseIterable { case advance }
+enum BranchingBooleanFailureModel: Sendable {
+    struct State {
+        var enabled: Bool
+        var ready: Bool
+        var divisor: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("BranchingBooleanFailureModel") { scope in
-            let enabled = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, true))
-            let ready = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, true))
-            let divisor = scope.sharedVar(initiallyIn: 0...1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.advance) {
-                Guard(If(enabled, then: ready && (1 % divisor == 0),
-                    else: !(ready && true)))
-                Assign(result, to: 1)
+        #spec(State.self, actions: Action.self, named: "BranchingBooleanFailureModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                enabled: .oneOf(SetExpr<Bool>.literal(false, true)),
+                ready: .oneOf(SetExpr<Bool>.literal(false, true)),
+                divisor: .oneOf(IntRange(0, through: 1)))
+
+            Do(Action.advance) {
+                Guard(If(state.enabled, then: state.ready && (1 % state.divisor == 0),
+                    else: !(state.ready && true)))
+                Assign(state.result, to: 1)
             }
         }
     }
 }
 
 @TLAModel
-struct ConditionalBooleanAssignmentModel: Sendable {
-    enum Step: String, CaseIterable { case advance }
+enum ConditionalBooleanAssignmentModel: Sendable {
+    struct State {
+        var enabled: Bool
+        var ready: Bool
+        var divisor: Int
+        var result: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("ConditionalBooleanAssignmentModel") { scope in
-            let enabled = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, true))
-            let ready = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, true))
-            let divisor = scope.sharedVar(initiallyIn: 0...1)
-            let result = scope.sharedVar(initial: false)
-            Do(Step.advance) {
-                Assign(result,
-                    to: If(enabled, then: ready && (1 % divisor == 0), else: !ready))
+        #spec(State.self, actions: Action.self, named: "ConditionalBooleanAssignmentModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                enabled: .oneOf(SetExpr<Bool>.literal(false, true)),
+                ready: .oneOf(SetExpr<Bool>.literal(false, true)),
+                divisor: .oneOf(IntRange(0, through: 1)))
+
+            Do(Action.advance) {
+                Assign(state.result,
+                    to: If(state.enabled, then: state.ready && (1 % state.divisor == 0), else: !state.ready))
             }
         }
     }
 }
 
 @TLAModel
-struct BoundConditionalBodyFailureModel: Sendable {
-    enum Step: String, CaseIterable { case compute }
+enum BoundConditionalBodyFailureModel: Sendable {
+    struct State {
+        var mode: Int
+        var divisor: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compute
+    }
 
     static var spec: TLASpec {
-        #spec("BoundConditionalBodyFailureModel") { scope in
-            let mode = scope.sharedVar(initiallyIn: 0...1)
-            let divisor = scope.sharedVar(initiallyIn: 0...1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.compute) {
-                Let(If(mode == 1,
+        #spec(State.self, actions: Action.self, named: "BoundConditionalBodyFailureModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                mode: .oneOf(IntRange(0, through: 1)),
+                divisor: .oneOf(IntRange(0, through: 1)))
+
+            Do(Action.compute) {
+                Let(If(state.mode == 1,
                     then: Select(from: Set<Int>([1])) { _ in false },
                     else: 1)) { bound in
-                    Assign(result, to: bound.expr % divisor)
+                    Assign(state.result, to: bound.expr % state.divisor)
                 }
             }
         }
@@ -465,24 +629,29 @@ struct BoundConditionalBodyFailureModel: Sendable {
 }
 
 @TLAModel
-struct ConjunctiveAlternativeFailureModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+enum ConjunctiveAlternativeFailureModel: Sendable {
+    struct State {
+        var divisor: Int = 0
+        var selected: Int = -1
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("ConjunctiveAlternativeFailureModel") { scope in
-            let divisor = scope.sharedVar(initial: 0)
-            let selected = scope.sharedVar(initial: -1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
+        #spec(State.self, actions: Action.self, named: "ConjunctiveAlternativeFailureModel") { state in
+            Do(Action.pick) {
                 Either {
-                    Assign(selected, to: 0)
+                    Assign(state.selected, to: 0)
                 } or: {
-                    Assign(selected, to: 1)
+                    Assign(state.selected, to: 1)
                 }
                 Either {
-                    Assign(result, to: 1 / divisor)
+                    Assign(state.result, to: 1 / state.divisor)
                 } or: {
-                    Assign(result, to: 1)
+                    Assign(state.result, to: 1)
                 }
             }
         }
@@ -490,16 +659,24 @@ struct ConjunctiveAlternativeFailureModel: Sendable {
 }
 
 @TLAModel
-struct UndefinedChoiceDomainModel: Sendable {
-    enum Step: String, CaseIterable { case pick }
+enum UndefinedChoiceDomainModel: Sendable {
+    struct State {
+        var divisor: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("UndefinedChoiceDomainModel") { scope in
-            let divisor = scope.sharedVar(initiallyIn: 0...1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
-                With(SetExpr<Int>.literal(1 / divisor)) { candidate in
-                    Assign(result, to: candidate)
+        #spec(State.self, actions: Action.self, named: "UndefinedChoiceDomainModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                divisor: .oneOf(IntRange(0, through: 1)))
+
+            Do(Action.pick) {
+                With(SetExpr<Int>.literal(1 / state.divisor)) { candidate in
+                    Assign(state.result, to: candidate)
                 }
             }
         }
@@ -507,7 +684,7 @@ struct UndefinedChoiceDomainModel: Sendable {
 }
 
 @TLAModel
-struct RecordCandidateFailuresModel: Sendable {
+enum RecordCandidateFailuresModel: Sendable {
     struct Reply: Hashable, Sendable {
         let z: Int
         let a: Int
@@ -517,24 +694,32 @@ struct RecordCandidateFailuresModel: Sendable {
         let m: Int
     }
 
-    typealias Message = OneOf<StopMessage, Reply>
-    enum Step: String, CaseIterable { case pick }
+    struct State {
+        var messages: FormalSet<OneOf<StopMessage, Reply>>
+        var divisor: Int = 0
+        var modulus: Int = -1
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("RecordCandidateFailures") { scope in
-            let messages = scope.sharedVar(initial: SetExpr<Message>.literal(
-                Message.first(StopMessage.expression(m: -99)),
-                Message.second(Reply.expression(z: -2, a: 1)),
-                Message.second(Reply.expression(z: 2, a: 0)),
-                Message.second(Reply.expression(z: 1, a: 0))))
-            let divisor = scope.sharedVar(initial: 0)
-            let modulus = scope.sharedVar(initial: -1)
-            let value = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
-                With(messages) { message in
+        #spec(State.self, actions: Action.self, named: "RecordCandidateFailures") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                messages: .value(FormalSet<OneOf<StopMessage, Reply>>([
+                    OneOf<StopMessage, Reply>.first(StopMessage(m: -99)),
+                    OneOf<StopMessage, Reply>.second(Reply(z: -2, a: 1)),
+                    OneOf<StopMessage, Reply>.second(Reply(z: 2, a: 0)),
+                    OneOf<StopMessage, Reply>.second(Reply(z: 1, a: 0))
+                ])))
+
+            Do(Action.pick) {
+                With(state.messages) { message in
                     let first = message.recordFields.contains("a")
                         && message.assuming(Reply.self).a == 0 && message.assuming(Reply.self).z == 1
-                    value.set(If(first, then: 1 / divisor, else: 1 % modulus))
+                    state.value.set(If(first, then: 1 / state.divisor, else: 1 % state.modulus))
                 }
             }
         }
@@ -542,20 +727,26 @@ struct RecordCandidateFailuresModel: Sendable {
 }
 
 @TLAModel
-struct SendCandidateOrderModel: Sendable {
-    enum Step: String, CaseIterable { case lateFailure, duplicate }
+enum SendCandidateOrderModel: Sendable {
+    struct State {
+        var result: Int = -1
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case lateFailure
+        case duplicate
+    }
 
     static var spec: TLASpec {
-        #spec("SendCandidateOrderModel") { scope in
-            let result = scope.sharedVar(initial: -1)
-            Do(Step.lateFailure) {
+        #spec(State.self, actions: Action.self, named: "SendCandidateOrderModel") { state in
+            Do(Action.lateFailure) {
                 Choose(0...2) { candidate in
-                    Assign(result, to: 2 / (2 - candidate))
+                    Assign(state.result, to: 2 / (2 - candidate))
                 }
             }
-            Do(Step.duplicate) {
+            Do(Action.duplicate) {
                 Choose(0...2) { _ in
-                    Assign(result, to: 7)
+                    Assign(state.result, to: 7)
                 }
             }
         }

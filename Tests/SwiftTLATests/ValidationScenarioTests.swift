@@ -7,18 +7,18 @@ import UpstreamParity
 struct ValidationScenarioTests {
     @Test("model-owned scenarios derive configuration, complete exploration, and symbolic export")
     func derivesCounterRuns() throws {
-        let scenarios = try ConfiguredCounter.validationScenarios()
+        let scenarios = try ConfiguredCounter.Machine.validationScenarios()
         #expect(scenarios.map(\.name) == ["completesAtTwo", "deadlocksAtFour"])
         #expect(scenarios.map(\.displayName) == ["Completes at two", "Deadlocks at four"])
         #expect(scenarios.map { $0.configuration.limit } == [2, 4])
         #expect(try renderCorpusValidation(scenarios[0]).tlaBundle.tla == renderCorpusValidation(scenarios[1]).tlaBundle.tla)
         for scenario in scenarios {
-            let graph: ReachabilityGraph<ConfiguredCounter> = try scenario.explore(maximumStates: 10)
-            #expect(Set(scenario.expectations.keys) == Set(ConfiguredCounter.Property.allCases))
+            let graph: ReachabilityGraph<ConfiguredCounter.Machine> = try scenario.explore(maximumStates: 10)
+            #expect(Set(scenario.expectations.keys) == Set(ConfiguredCounter.Machine.Property.allCases))
             #expect(scenario.expectations.values.allSatisfy { $0 == .satisfied })
             #expect(graph.transitions.count == scenario.configuration.limit + 1)
             let rendered = try renderCorpusValidation(scenario)
-            #expect(rendered.checkNames == Set(scenario.expectations.keys.map { ConfiguredCounter.formalPropertyNames[$0]! }))
+            #expect(rendered.checkNames == Set(scenario.expectations.keys.map { ConfiguredCounter.Machine.formalPropertyNames[$0]! }))
             #expect(rendered.checksDeadlock)
             #expect(graph.deadlockedStates.isEmpty == scenario.configuration.stopAtLimit)
             #expect(scenario.deadlockExpectation == (scenario.configuration.stopAtLimit ? .satisfied : .violated))
@@ -32,7 +32,7 @@ struct ValidationScenarioTests {
 
     @Test("expectations change verdict metadata without changing model predicates")
     func retainsPositiveMeaning() throws {
-        let scenario = try #require(ScenarioExpectations.validationScenarios().first)
+        let scenario = try #require(ScenarioExpectations.Machine.validationScenarios().first)
         #expect(scenario.expectations == [.Bounded: .satisfied, .BeyondLimit: .violated])
         let graph = try scenario.explore(maximumStates: 3)
         #expect(graph.reachabilityResults[.BeyondLimit] == .unreachable)
@@ -47,7 +47,7 @@ struct ValidationScenarioTests {
 
     @Test("a typed expression can supply a model-owned scenario binding")
     func bindsTypedExpression() throws {
-        let scenario = try #require(ScenarioExpectations.validationScenarios().first {
+        let scenario = try #require(ScenarioExpectations.Machine.validationScenarios().first {
             $0.name == "derivedLimit"
         })
         #expect(scenario.configuration.limit == 2)

@@ -2,52 +2,81 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct ConfiguredModuleMachine {
-    enum Step: String, CaseIterable { case keep }
+enum ConfiguredModuleMachine {
+    struct Configuration {
+        @TLADomain(IntRange(0, through: 3)) package let maximum: Int
+    }
+
+    struct State {
+        var value: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case keep
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("ConfiguredModuleMachine") { scope in
-            let maximum = scope.parameter(as: Int.self, in: 0...3)
-            Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: maximum))
-            let worker = Algorithm(label: "Worker", scoped: { algorithm in
-                let value = algorithm.sharedVar(initial: maximum)
-                Do(Step.keep) { Assign(value, to: value) }
-            })
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConfiguredModuleMachine") { (initialScope: SpecificationScope, config: Configuration.Fields) in
+            Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: config.maximum))
+            let state = State.initially(in: initialScope,
+                value: .value(config.maximum))
+
+            let worker = Algorithm(label: "Worker") {
+                Do(Action.keep) { Assign(state.value, to: state.value) }
+            }
             worker
-            let zero = Validation(label: "Zero") { Bind(maximum, to: 0) }
-            zero
-            let three = Validation(label: "Three") { Bind(maximum, to: 3) }
-            three
+            SwiftTLA.Validation("zero", label: "Zero") {
+                Bind(config.maximum, to: 0)
+            }
+            SwiftTLA.Validation("three", label: "Three") {
+                Bind(config.maximum, to: 3)
+            }
         }
     }
 }
 
 @TLAModel
-struct ConfiguredSequenceMachine {
-    enum Step: String, CaseIterable { case rotate }
+enum ConfiguredSequenceMachine {
+    struct Configuration {
+        @TLADomain(IntRange(0, through: 2)) package let maximum: Int
+    }
+
+    struct State {
+        var sequence: ZeroBasedSequence<Int>
+        var length: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case rotate
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("ConfiguredSequenceMachine") { scope in
-            let maximum = scope.parameter(as: Int.self, in: 0...2)
-            Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: maximum))
-            let worker = Algorithm(label: "Worker", scoped: { algorithm in
-                let sequence = algorithm.sharedVar(initiallyIn: ZSequences.sequences(over: Set<Int>([0, 1])))
-                let length = algorithm.sharedVar(initial: ZSequences.length(of: sequence))
-                Do(Step.rotate) {
-                    Assign(sequence, to: ZSequences.rotation(of: sequence, leftBy: 1))
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConfiguredSequenceMachine") { (initialScope: SpecificationScope, config: Configuration.Fields) in
+            Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: config.maximum))
+            let state = State.initially(in: initialScope,
+                sequence: .oneOf(ZSequences.sequences(over: Set<Int>([0, 1]))),
+                length: .value(ZSequences.length(of: State.initial(\.sequence))))
+
+            let worker = Algorithm(label: "Worker") {
+                Do(Action.rotate) {
+                    Assign(state.sequence, to: ZSequences.rotation(of: state.sequence, leftBy: 1))
                 }
-                Invariant("lengthPreserved") { ZSequences.length(of: sequence) == length }
+                Invariant("lengthPreserved") { ZSequences.length(of: state.sequence) == state.length }
                 Invariant("rotationsPreserveLength") {
-                    ForAll(in: ZSequences.rotations(of: sequence)) { rotation in
-                        ZSequences.length(of: rotation.seq) == length && rotation.shift >= 0
+                    ForAll(in: ZSequences.rotations(of: state.sequence)) { rotation in
+                        ZSequences.length(of: rotation.seq) == state.length && rotation.shift >= 0
                     }
                 }
-            })
+            }
             worker
-            let empty = Validation(label: "Empty") { Bind(maximum, to: 0) }
-            empty
-            let pairs = Validation(label: "Pairs") { Bind(maximum, to: 2) }
-            pairs
+            SwiftTLA.Validation("empty", label: "Empty") {
+                Bind(config.maximum, to: 0)
+            }
+            SwiftTLA.Validation("pairs", label: "Pairs") {
+                Bind(config.maximum, to: 2)
+            }
         }
     }
 }

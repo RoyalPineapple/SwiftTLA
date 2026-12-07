@@ -6,7 +6,7 @@ import Testing
 struct CheckedViewInvariantTests {
     @Test("Selected predicates retain skipped reads and the first reached error")
     func firstFailure() throws {
-        var machine = try CheckedViewInvariantMachine.makeMachine()
+        var machine = try CheckedViewInvariantMachine.Machine.makeMachine()
         #expect(try machine.violatedInvariants(atLevel: 0).isEmpty)
         try machine.send(.zero)
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {

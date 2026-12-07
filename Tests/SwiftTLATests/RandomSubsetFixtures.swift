@@ -2,81 +2,115 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct FiniteRandomSubsetInitialModel {
-    enum Step: String, CaseIterable { case stay }
+enum FiniteRandomSubsetInitialModel {
+    struct State {
+        var chosen: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            Extends(.randomization)
-            let finiteRandomSubsetInitialModel = Algorithm(label: "FiniteRandomSubsetInitialModel", scoped: { scope in
-                let chosen = scope.sharedVar(initiallyIn: RandomSubset(
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                chosen: .oneOf(RandomSubset(
                     upTo: 2, from: SetExpr<Int>.literal(1, 2, 3)
-                ))
-                Do(Step.stay) { Assign(chosen, to: chosen) }
-            })
+                )))
+            Extends(.randomization)
+            let finiteRandomSubsetInitialModel = Algorithm(label: "FiniteRandomSubsetInitialModel") {
+                Do(Action.stay) { Assign(state.chosen, to: state.chosen) }
+            }
             finiteRandomSubsetInitialModel
         }
     }
 }
 
 @TLAModel
-struct RandomSubsetFunctionModel {
-    enum Step: String, CaseIterable { case stay }
+enum RandomSubsetFunctionModel {
+    struct State {
+        var samples: [Int: Bool]
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            Extends(.randomization)
-            let randomSubsetFunctionModel = Algorithm(label: "RandomSubsetFunctionModel", scoped: { scope in
-                let samples = scope.sharedVar(initiallyIn: RandomSubset(
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                samples: .oneOf(RandomSubset(
                     upTo: 100,
                     from: Functions(from: IntRange(1, through: 30), to: SetExpr<Bool>.literal(false, true))
-                ))
-                Do(Step.stay) { Assign(samples, to: samples) }
-            })
+                )))
+            Extends(.randomization)
+            let randomSubsetFunctionModel = Algorithm(label: "RandomSubsetFunctionModel") {
+                Do(Action.stay) { Assign(state.samples, to: state.samples) }
+            }
             randomSubsetFunctionModel
         }
     }
 }
 
 @TLAModel
-struct RandomSubsetCountModel {
-    enum Step: String, CaseIterable { case stay }
+enum RandomSubsetCountModel {
+    struct State {
+        var limit: Int
+        var chosen: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                limit: .oneOf(SetExpr<Int>.literal(-1, 0)),
+                chosen: .oneOf(RandomSubset(
+                    upTo: State.initial(\.limit), from: SetExpr<Int>.literal(1)
+                )))
             Extends(.randomization)
-            let randomSubsetCountModel = Algorithm(label: "RandomSubsetCountModel", scoped: { scope in
-                let limit = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(-1, 0))
-                let chosen = scope.sharedVar(initiallyIn: RandomSubset(
-                    upTo: limit, from: SetExpr<Int>.literal(1)
-                ))
-                Do(Step.stay) {
-                    Assign(limit, to: limit)
-                    Assign(chosen, to: chosen)
+            let randomSubsetCountModel = Algorithm(label: "RandomSubsetCountModel") {
+                Do(Action.stay) {
+                    Assign(state.limit, to: state.limit)
+                    Assign(state.chosen, to: state.chosen)
                 }
-            })
+            }
             randomSubsetCountModel
         }
     }
 }
 
 @TLAModel
-struct MixedInitialEvaluationModel {
-    enum Step: String, CaseIterable { case stay }
+enum MixedInitialEvaluationModel {
+    struct State {
+        var limit: Int
+        var chosen: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                limit: .oneOf(SetExpr<Int>.literal(-1, 1)),
+                chosen: .oneOf(RandomSubset(
+                    upTo: State.initial(\.limit), from: SetExpr<Int>.literal(7)
+                )))
             Extends(.randomization)
-            let mixedInitialEvaluationModel = Algorithm(label: "MixedInitialEvaluationModel", scoped: { scope in
-                let limit = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(-1, 1))
-                let chosen = scope.sharedVar(initiallyIn: RandomSubset(
-                    upTo: limit, from: SetExpr<Int>.literal(7)
-                ))
-                Do(Step.stay) {
-                    Assign(limit, to: limit)
-                    Assign(chosen, to: chosen)
+            let mixedInitialEvaluationModel = Algorithm(label: "MixedInitialEvaluationModel") {
+                Do(Action.stay) {
+                    Assign(state.limit, to: state.limit)
+                    Assign(state.chosen, to: state.chosen)
                 }
-            })
+            }
             mixedInitialEvaluationModel
             let mixedInitial = Validation(label: "Mixed initial") {}.checkingDeadlock(false)
             mixedInitial
@@ -85,24 +119,32 @@ struct MixedInitialEvaluationModel {
 }
 
 @TLAModel
-struct RandomSubsetFailureOrderModel {
-    enum Step: String, CaseIterable { case stay }
+enum RandomSubsetFailureOrderModel {
+    struct State {
+        var limit: Int = -1
+        var zero: Int = 0
+        var chosen: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                chosen: .oneOf(RandomSubset(
+                    upTo: State.initial(\.limit), from: SetExpr<Int>.literal(1 / State.initial(\.zero))
+                )))
             Extends(.randomization)
-            let randomSubsetFailureOrderModel = Algorithm(label: "RandomSubsetFailureOrderModel", scoped: { scope in
-                let limit = scope.sharedVar(initial: -1)
-                let zero = scope.sharedVar(initial: 0)
-                let chosen = scope.sharedVar(initiallyIn: RandomSubset(
-                    upTo: limit, from: SetExpr<Int>.literal(1 / zero)
-                ))
-                Do(Step.stay) {
-                    Assign(limit, to: limit)
-                    Assign(zero, to: zero)
-                    Assign(chosen, to: chosen)
+            let randomSubsetFailureOrderModel = Algorithm(label: "RandomSubsetFailureOrderModel") {
+                Do(Action.stay) {
+                    Assign(state.limit, to: state.limit)
+                    Assign(state.zero, to: state.zero)
+                    Assign(state.chosen, to: state.chosen)
                 }
-            })
+            }
             randomSubsetFailureOrderModel
         }
     }

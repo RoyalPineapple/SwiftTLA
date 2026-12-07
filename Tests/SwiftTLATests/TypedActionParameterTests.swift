@@ -87,7 +87,7 @@ struct TypedActionParameterTests {
             .appendingPathComponent("TypedActionParameterFixtures.swift")
         let syntax = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(syntax.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "BoundOrderedAssignment" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
         var emitter = NativeSwiftEmitter(model: compiled)
@@ -182,7 +182,7 @@ struct TypedActionParameterTests {
                 body: String(body), module: wrongModule, layout: program.layout, binders: program.binderNames,
                 failureDeclarations: output.evaluationFailureDeclarations)
         }
-        let machine = try BoundOrderedAssignment.makeMachine()
+        let machine = try BoundOrderedAssignment.Machine.makeMachine()
         #expect(try machine.actionCandidates() == [.select(member: 1), .select(member: 2)])
         for member in [1, 2] {
             var selected = machine
@@ -200,7 +200,7 @@ struct TypedActionParameterTests {
             .appendingPathComponent("TypedActionParameterFixtures.swift")
         let syntax = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(syntax.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "TypedParameterSelection" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
         var emitter = NativeSwiftEmitter(model: compiled)
@@ -274,7 +274,7 @@ struct TypedActionParameterTests {
 
     @Test("A typed step argument retains its domain, formal call, and assigned result")
     func declaredParametersPreserveNativeAndFormalBindings() throws {
-        let machine = try TypedParameterSelection.makeMachine()
+        let machine = try TypedParameterSelection.Machine.makeMachine()
         #expect(try machine.enabledActions() == [.choose(selection: 1), .choose(selection: 2)])
         let result = try #require(TLAStateProjection.Token(validating: "result"))
         for selection in [1, 2] {
@@ -326,7 +326,7 @@ struct TypedActionParameterTests {
 
     @Test("Symbolic parameter failures retain the action guard and domain")
     func symbolicEvaluationFailuresUseGuardedDomain() throws {
-        let scenario = try #require(BoundStepEnabledness.validationScenarios().first)
+        let scenario = try #require(BoundStepEnabledness.Machine.validationScenarios().first)
         let rendered = try compiledFixture(BoundStepEnabledness.self, in: "EnablednessFixtures.swift").render(validation: scenario)
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAOverflowFailure0(amount) == (((count < 2)) = TRUE /\\ ") })
@@ -341,7 +341,7 @@ struct TypedActionParameterTests {
 extension TypedActionParameterTests {
     @Test("collection updates accept typed keys and replacement parameters")
     func collectionUpdatesPreserveParameters() throws {
-        let machine = try CollectionParameterUpdates.makeMachine()
+        let machine = try CollectionParameterUpdates.Machine.makeMachine()
         #expect(try machine.enabledActions().count == 4)
         let table = try #require(TLAStateProjection.Token(validating: "table"))
         let partial = try #require(TLAStateProjection.Token(validating: "partial"))
@@ -352,7 +352,8 @@ extension TypedActionParameterTests {
                 try next.send(.replace(key: key, value: value))
                 #expect(next.state.table[key] == value)
                 #expect(next.state.partial == [key: value])
-                #expect(next.state.sequence == [0: value, 1: 0])
+                #expect(next.state.sequence.element(at: 0) == value)
+                #expect(next.state.sequence.element(at: 1) == 0)
                 #expect(try machine.formalCall(for: .replace(key: key, value: value)) ==
                     FormalActionCall(name: "replace", arguments: [.string(key.rawValue), .int(value)]))
                 let projected = try next.formalProjection(of: next.snapshot)

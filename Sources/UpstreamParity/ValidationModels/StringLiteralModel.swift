@@ -3,19 +3,27 @@ import SwiftTLAMacros
 
 /// Exercises string serialization through the same complete-graph comparison as corpus models.
 @TLAModel
-package struct StringLiteralModel {
+package enum StringLiteralModel {
+    package struct State {
+        package var text: FormalString = "plain"
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case Escape
+        case Reset
+    }
+
     package static var spec: TLASpec {
-        #spec("StringLiterals") { scope in
-            let text = scope.sharedVar(initial: "plain")
+        #spec(State.self, actions: Action.self, named: "StringLiterals") { state in
             SwiftTLA.Action("Escape") {
-                text.becomes("quote\" slash\\ newline\n return\r tab\t form\u{c} e\u{301}")
-                    .when(text == "plain")
+                state.text.becomes("quote\" slash\\ newline\n return\r tab\t form\u{c} e\u{301}")
+                    .when(state.text == "plain")
             }
             SwiftTLA.Action("Reset") {
-                text.becomes("plain").when(text != "plain")
+                state.text.becomes("plain").when(state.text != "plain")
             }
             Invariant("KnownText") {
-                text == "plain" || text == "quote\" slash\\ newline\n return\r tab\t form\u{c} e\u{301}"
+                state.text == "plain" || state.text == "quote\" slash\\ newline\n return\r tab\t form\u{c} e\u{301}"
             }
             let StringLiterals = Validation {}
             StringLiterals

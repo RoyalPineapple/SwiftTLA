@@ -11,7 +11,7 @@ struct SequenceIndexConversionTests {
     func generatedConversions() throws {
         var renderedModules: Set<String> = []
         var importedModules: Set<String> = []
-        let scenarios = try SequenceIndexConversionMachine.validationScenarios()
+        let scenarios = try SequenceIndexConversionMachine.Machine.validationScenarios()
         #expect(scenarios.count == 3)
         for scenario in scenarios {
             var machine = try #require(scenario.initialMachines().first)
@@ -19,12 +19,13 @@ struct SequenceIndexConversionTests {
             let graph = try scenario.explore(maximumStates: 10)
             #expect(graph.safetyViolations.isEmpty)
             for _ in 0...expected.count {
-                let zero: [Int: Int] = machine.state.zero
+                let zero: SequenceIndexConversionMachine.Offsets = machine.state.zero
                 let one: [Int] = machine.state.one
                 let empty: [Int] = machine.state.empty
                 let members: [SequenceIndexConversionMachine.Element] = machine.state.members
                 let rootMembers: [SequenceIndexConversionMachine.Element] = machine.state.rootMembers
-                #expect(zero == Dictionary(uniqueKeysWithValues: expected.enumerated().map { ($0.offset, $0.element) }))
+                #expect(expected.indices.map { zero.element(at: $0) } == expected.map(Optional.some))
+                #expect(zero.element(at: expected.count) == nil)
                 #expect(one == expected)
                 #expect(empty.isEmpty)
                 #expect(members == [.second, .first, .second])
@@ -72,9 +73,7 @@ struct SequenceIndexConversionTests {
         let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("SequenceIndexConversionFixtures.swift")
         let fixture = Parser.parse(source: try String(contentsOf: path, encoding: .utf8))
-        let declaration = try #require(fixture.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first {
-            $0.name.text == "AuthoredSequenceStorageModel"
-        })
+        let declaration = try #require(fixture.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first)
         let compilation = try TLASpecVerifier.parseAndVerify(declaration)
         let emitted = try SwiftNativeCompiler.members(for: compilation)
         let machine = try #require(emitted.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })

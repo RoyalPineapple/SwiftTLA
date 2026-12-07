@@ -2,19 +2,27 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct GeneratedScalarConditionalProofModel {
-    enum Step: String, CaseIterable { case choose }
+package enum GeneratedScalarConditionalProofModel {
+    package struct State {
+        package var left: Int
+        package var right: Int = 3
+        package var selected: Bool = false
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case choose
+    }
 
     package static var spec: TLASpec {
-        #spec("GeneratedScalarConditionalProofModel") { scope in
-            let left = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(2, 4))
-            let right = scope.sharedVar(initial: 3)
-            let selected = scope.sharedVar(initial: false)
-            Do(Step.choose) {
-                If(left < right) {
-                    Assign(selected, to: true)
+        #spec(State.self, actions: Action.self, named: "GeneratedScalarConditionalProofModel") { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                left: .oneOf(SetExpr<Int>.literal(2, 4)))
+
+            Do(Action.choose) {
+                If(state.left < state.right) {
+                    Assign(state.selected, to: true)
                 } else: {
-                    Assign(selected, to: false)
+                    Assign(state.selected, to: false)
                 }
             }
         }

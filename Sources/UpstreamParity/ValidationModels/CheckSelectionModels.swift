@@ -2,23 +2,32 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct SelectedChecksModel {
-    enum Step: String, CaseIterable { case advance }
+enum SelectedChecksModel {
+    struct State {
+        var value: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("SelectedChecks") { scope in
-            let value = scope.sharedVar(initiallyIn: SetExpr<Int>.literal(0, 1))
+        #spec(State.self, actions: Action.self, named: "SelectedChecks") { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                value: .oneOf(SetExpr<Int>.literal(0, 1)))
+
             let Advance = Algorithm {
-                Do(Step.advance, when: value == 0) {
-                    Assign(value, to: 1)
-                    Goto(Step.advance)
+                Do(Action.advance, when: state.value == 0) {
+                    Assign(state.value, to: 1)
+                    Goto(Action.advance)
                 }
             }
             Advance
-            let safe = Invariant("Safe") { value >= 0 }
-            let initiallyZero = Invariant("InitiallyZero") { value == 0 }
-            let reached = Reachable("Reached") { value == 1 }
-            let staysZero = Always("StaysZero", value == 0)
+            let safe = Invariant("Safe") { state.value >= 0 }
+            let initiallyZero = Invariant("InitiallyZero") { state.value == 0 }
+            let reached = Reachable("Reached") { state.value == 1 }
+            let staysZero = Always("StaysZero", state.value == 0)
             safe
             initiallyZero
             reached
@@ -37,19 +46,25 @@ struct SelectedChecksModel {
 }
 
 @TLAModel
-struct UnselectedPredicateModel {
-    enum Step: String, CaseIterable { case wait }
+enum UnselectedPredicateModel {
+    struct State {
+        var divisor: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case wait
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("UnselectedPredicate") { scope in
-            let divisor = scope.sharedVar(initial: 0)
+        #spec(State.self, actions: Action.self, named: "UnselectedPredicate") { state in
             let Blocked = Algorithm {
-                Do(Step.wait, when: divisor < 0) { Goto(Step.wait) }
+                Do(Action.wait, when: state.divisor < 0) { Goto(Action.wait) }
             }
             Blocked
-            let invariant = Invariant("UndefinedInvariant") { 1 / divisor == 0 }
-            let goal = Reachable("UndefinedGoal") { 1 / divisor == 0 }
-            let temporal = Always("UndefinedTemporal", 1 / divisor == 0)
+            let invariant = Invariant("UndefinedInvariant") { 1 / state.divisor == 0 }
+            let goal = Reachable("UndefinedGoal") { 1 / state.divisor == 0 }
+            let temporal = Always("UndefinedTemporal", 1 / state.divisor == 0)
             invariant
             goal
             temporal

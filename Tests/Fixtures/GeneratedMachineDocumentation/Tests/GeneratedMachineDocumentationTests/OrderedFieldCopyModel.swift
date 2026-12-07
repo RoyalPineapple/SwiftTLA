@@ -2,35 +2,38 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct OrderedFieldCopyModel {
-    enum Step: String, CaseIterable { case copy, copyThenReset, resetThenCopy, accumulate, overflow }
+enum OrderedFieldCopyModel {
+    struct State {
+        var x = 2
+        var y = 3
+        var z = 4
+    }
+
+    enum Action: String, CaseIterable, Sendable { case copy, copyThenReset, resetThenCopy, accumulate, overflow, Terminating }
 
     static var spec: TLASpec {
-        #spec {
-            let copies = Algorithm { scope in
-                scope.sharedVar(\State.x, initial: 2)
-                scope.sharedVar(\State.y, initial: 3)
-                scope.sharedVar(\State.z, initial: 4)
-                Do(Step.copy, in: State.self) { state in
+        #spec(State.self, actions: Action.self) { (_: State.Fields) in
+            let copies = Algorithm {
+                Do(Action.copy, in: State.self) { state in
                     state.y = state.x
                     state.x = state.z
                     state.z = state.y
                 }
-                Do(Step.copyThenReset, in: State.self) { state in
+                Do(Action.copyThenReset, in: State.self) { state in
                     state.x = 7
                     state.y = state.x
                     state.x = 0
                 }
-                Do(Step.resetThenCopy, in: State.self) { state in
+                Do(Action.resetThenCopy, in: State.self) { state in
                     state.x = 7
                     state.x = 0
                     state.y = state.x
                 }
-                Do(Step.accumulate, in: State.self) { state in
+                Do(Action.accumulate, in: State.self) { state in
                     state.y += 3
                     state.x += state.y
                 }
-                Do(Step.overflow, in: State.self) { state in
+                Do(Action.overflow, in: State.self) { state in
                     state.x = 9_223_372_036_854_775_807
                     state.x += state.y
                 }

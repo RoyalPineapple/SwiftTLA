@@ -12,7 +12,7 @@ struct RandomElementExpressionTests {
 
     @Test("level-dependent random guard uses generated Swift and renders TLC RandomElement")
     func generatedGuard() throws {
-        let machine = try CheckingLevelRandomElementModel.makeMachine()
+        let machine = try CheckingLevelRandomElementModel.Machine.makeMachine()
         var context = CheckingContext(registers: try machine.initialCheckingRegisters())
         try context.advanceLevel()
         let successors = try machine.successors(checking: &context)

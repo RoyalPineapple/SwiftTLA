@@ -22,8 +22,8 @@ package enum CompilerStackSeedEvidence {
             throw EvidenceFormatError.invalidField(record: "OrderedIntTraversalPass", field: "generated render")
         }
         let sequenceRuntime = try decodeTraversalSeedSequenceRuntime(operations)
-        let captured = try capturedExpansion(nativeSource, expected: compiler.nativeMembers())
-        let authored = try authoredExpansion(authoredSource)
+        let (authored, state) = try authoredExpansion(authoredSource)
+        let captured = try capturedExpansion(nativeSource, expected: compiler.nativeMembers(), state: state)
         guard captured.binding.authored == authored, captured.binding.formalAction == "expand",
               captured.binding.formalFields == ["pending", "leftChild", "rightChild"] else {
             throw invalid("authored and typed stack expansion identity")
@@ -58,23 +58,26 @@ package enum CompilerStackSeedEvidence {
             .write(to: output.appendingPathComponent("files.json"), options: .atomic)
     }
 
-    private static func capturedExpansion(_ nativeSource: String, expected: [DeclSyntax]) throws
+    private static func capturedExpansion(_ nativeSource: String, expected: [DeclSyntax], state: StructDeclSyntax) throws
         -> (binding: OrderedIntStackSeedSource, expansion: NativeTraversalSeedExpansion,
             initialization: NativeTraversalSeedInitialization) {
         let expansion = Parser.parse(source: nativeSource)
         guard !expansion.hasError else { throw invalid("invalid Swift expansion") }
         let declarations = expansion.statements.compactMap { $0.item.as(DeclSyntax.self) }
-        let action = try decodeGeneratedTraversalSeedOutput(declarations)
-        let initialization = try decodeGeneratedTraversalSeedInitialization(declarations)
+        let machines = declarations.compactMap { $0.as(StructDeclSyntax.self) }.filter { $0.name.text == "Machine" }
+        guard machines.count == 1, let machine = machines.first else { throw invalid("generated Machine") }
+        let members = machine.memberBlock.members.map(\.decl)
+        let action = try decodeGeneratedTraversalSeedOutput(members)
+        let initialization = try decodeGeneratedTraversalSeedInitialization(members, state: state)
         let marker = "// SwiftTLA.OrderedIntStackSeedSource.v1 "
-        let receipts = declarations.flatMap { Array($0.leadingTrivia) }.compactMap { piece -> Data? in
+        let receipts = members.flatMap { Array($0.leadingTrivia) }.compactMap { piece -> Data? in
             guard case .lineComment(let comment) = piece, comment.hasPrefix(marker) else { return nil }
             return Data(base64Encoded: String(comment.dropFirst(marker.count)))
         }
         guard receipts.count == 1, let receipt = receipts.first else { throw invalid("typed stack binding receipt") }
         let binding = try JSONDecoder().decode(OrderedIntStackSeedSource.self, from: receipt)
         // A compiler dump includes an origin footer. Bind every emitted declaration, including order.
-        guard declarations.count == expected.count,
+        guard declarations.count == expansion.statements.count, declarations.count == expected.count,
               zip(declarations, expected).allSatisfy({ actual, compiled in
                   actual.tokens(viewMode: .sourceAccurate).elementsEqual(compiled.tokens(viewMode: .sourceAccurate)) {
                       $0.text.utf8.elementsEqual($1.text.utf8)
@@ -83,15 +86,17 @@ package enum CompilerStackSeedEvidence {
         return (binding, action, initialization)
     }
 
-    private static func authoredExpansion(_ source: String) throws -> OrderedIntStackSeedSource.Expansion {
+    private static func authoredExpansion(_ source: String) throws -> (OrderedIntStackSeedSource.Expansion, StructDeclSyntax) {
         let file = Parser.parse(source: source)
-        let owners = file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        let owners = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .filter { $0.name.text == "OrderedIntTraversalPass" }
         guard !file.hasError, owners.count == 1, let owner = owners.first,
               let model = try ModelSpecificationSyntax.find(in: owner.memberBlock.members, defaultName: owner.name.text),
-              model.name == owner.name.text, let result = OrderedIntStackSeedSource.authoredExpansion(model.closure)
+              model.name == owner.name.text, let stateName = model.header?.state,
+              let state = owner.memberBlock.members.compactMap({ $0.decl.as(StructDeclSyntax.self) }).first(where: { $0.name.text == stateName }),
+              let result = OrderedIntStackSeedSource.authoredExpansion(model, state: state)
         else { throw invalid("authored stack expansion syntax") }
-        return result
+        return (result, state)
     }
 
     private static func invalid(_ field: String) -> EvidenceFormatError {

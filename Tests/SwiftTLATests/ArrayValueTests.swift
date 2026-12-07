@@ -10,7 +10,7 @@ struct ArrayValueTests {
     @Test("array search stops at the first matching element or reached predicate error")
     func searchesInOrder() throws {
         for (input, expected) in [([], false), ([2, 2], false), ([2, 1, 0], true)] {
-            var machine = try ArrayPredicateSearchMachine.makeMachine(configuration: .init(input: input))
+            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: input))
             try machine.send(.search)
             #expect(machine.state.found == expected)
             let predicate = input.expr.contains { divisor in 1 % divisor == 0 }
@@ -22,7 +22,7 @@ struct ArrayValueTests {
             ([2, -1, 0, 1], .negativeModuloDivisor(-1), .negativeModuloDivisor(-1))
         ]
         for (input, nativeError, formalError) in failures {
-            var machine = try ArrayPredicateSearchMachine.makeMachine(configuration: .init(input: input))
+            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: input))
             let before = machine.snapshot
             #expect(throws: nativeError) { try machine.send(.search) }
             #expect(machine.snapshot == before)
@@ -37,7 +37,7 @@ struct ArrayValueTests {
             ([Int](), [Int](), [Bool]()),
             ([3, 1, 2, 1], [1, 1], [false, true, true])
         ] {
-            var machine = try ArrayPredicateSearchMachine.makeMachine(configuration: .init(input: input))
+            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: input))
             try machine.send(.filter)
             try machine.send(.map)
             #expect(machine.state.kept == kept)
@@ -48,7 +48,7 @@ struct ArrayValueTests {
         for (input, error): ([Int], NativeMachineEvaluationError) in [
             ([1, 0, -1], .divisionByZero), ([1, -1, 0], .negativeModuloDivisor(-1))
         ] {
-            var machine = try ArrayPredicateSearchMachine.makeMachine(configuration: .init(input: input))
+            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: input))
             let before = machine.snapshot
             #expect(throws: error) { try machine.send(.filter) }
             #expect(throws: error) { try machine.send(.map) }
@@ -105,7 +105,7 @@ struct ArrayValueTests {
     @Test("array configuration and native operations preserve ordinary Swift state and nominal members")
     func generatedArrays() throws {
         let row = try #require(TLAStateProjection.Token(validating: "row"))
-        let scenarios = try ArrayValueMachine.validationScenarios()
+        let scenarios = try ArrayValueMachine.Machine.validationScenarios()
         #expect(scenarios.count == 2)
         #expect(Set(scenarios.map(\.configuration.input)) == Set([[Int](), [2, 1, 2]]))
         for scenario in scenarios {
@@ -130,7 +130,7 @@ struct ArrayValueTests {
 
     @Test("an appended sequence element can be read by a later generated step")
     func appendedElementRead() throws {
-        var machine = try ArrayAppendReadMachine.makeMachine()
+        var machine = try ArrayAppendReadMachine.Machine.makeMachine()
         #expect(machine.state.sequence.isEmpty)
         #expect(machine.state.result == 0)
         try machine.send(.push)
@@ -139,7 +139,7 @@ struct ArrayValueTests {
         #expect(machine.state.result == 42)
 
         let graph = try ReachabilityGraph(
-            initialMachines: ArrayAppendReadMachine.initialMachines(), maximumStates: 10)
+            initialMachines: ArrayAppendReadMachine.Machine.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.count == 3)
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 3)
         #expect(graph.safetyViolations.isEmpty)
@@ -165,7 +165,7 @@ struct ArrayValueTests {
             try runtime.successors(for: action.id, from: initial)
         }
 
-        var machine = try ArrayReadOutsideDomainMachine.makeMachine()
+        var machine = try ArrayReadOutsideDomainMachine.Machine.makeMachine()
         let before = machine.state
         #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 1, count: 0)) {
             try machine.send(.read)
@@ -186,7 +186,7 @@ struct ArrayValueTests {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("ArrayValueFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        let declaration = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "ArrayReadOutsideDomainMachine" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let visitor = try #require(try emitter.machineMembers().first {
@@ -209,7 +209,7 @@ struct ArrayValueTests {
 
     @Test("sequence edits preserve success and out-of-bounds failure on both outputs")
     func sequenceEditBounds() throws {
-        let machines = try SequenceEditBoundsMachine.initialMachines()
+        let machines = try SequenceEditBoundsMachine.Machine.initialMachines()
         #expect(machines.count == 2)
         let valid = try #require(machines.first { $0.state.position == 2 })
         let invalid = try #require(machines.first { $0.state.position == 3 })
@@ -237,7 +237,7 @@ struct ArrayValueTests {
 
         let source = Parser.parse(source: try String(contentsOf: URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().appendingPathComponent("ArrayValueFixtures.swift"), encoding: .utf8))
-        let declaration = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        let declaration = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "SequenceEditBoundsMachine" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let visitors = try emitter.machineMembers().compactMap { member -> FunctionDeclSyntax? in
@@ -299,7 +299,7 @@ struct ArrayValueTests {
                 try runtime.successors(for: action.id, from: initial)
             }
         }
-        var machine = try EmptySequenceReadMachine.makeMachine()
+        var machine = try EmptySequenceReadMachine.Machine.makeMachine()
         let before = machine.state
         #expect(throws: NativeMachineEvaluationError.emptySequence) {
             try machine.send(.readHead)
@@ -318,7 +318,7 @@ struct ArrayValueTests {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("ArrayValueFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        let declaration = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "EmptySequenceReadMachine" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let visitors = try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self) }

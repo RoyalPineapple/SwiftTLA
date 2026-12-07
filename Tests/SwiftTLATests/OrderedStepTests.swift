@@ -15,7 +15,7 @@ import SwiftSyntax
             .deletingLastPathComponent().appendingPathComponent("OrderedStepFixtures.swift")
         let syntax = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(syntax.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "OrderedCopyModel" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
         let actions = compiled.program.behavior.actions
@@ -309,7 +309,7 @@ import SwiftSyntax
 
     @Test("Later reads observe earlier writes in one atomic transition")
     func orderedReadsAndRepeatedWrites() throws {
-        var machine = try OrderedCopyModel.makeMachine()
+        var machine = try OrderedCopyModel.Machine.makeMachine()
         let initial = machine.snapshot
         let transitionBefore = machine.state
         try machine.send(.copy)
@@ -325,7 +325,7 @@ import SwiftSyntax
         #expect(machine.state.x == 4)
         #expect(machine.state.y == 2)
         let afterRepeat = machine.snapshot
-        let initialMachines = try OrderedCopyModel.initialMachines()
+        let initialMachines = try OrderedCopyModel.Machine.initialMachines()
         #expect(initialMachines.count == 1)
         #expect(initialMachines.first?.snapshot == initial)
         let graph = try ReachabilityGraph(
@@ -353,7 +353,7 @@ import SwiftSyntax
         let authored = try Data(contentsOf: fixture)
         let spec = OrderedCopyModel.spec
         let rendered = try compiledFixture(OrderedCopyModel.self, in: "OrderedStepFixtures.swift").render()
-        let proofs = try OrderedCopyModel.Step.allCases.map { step in
+        let proofs = try [OrderedCopyModel.Action.copy, .repeatWrites].map { step in
             try ArithmeticAssignmentEvidence.translation(authoredSource: authored,
                 modelName: String(describing: OrderedCopyModel.self), spec: spec, rendered: rendered,
                 sourceAction: step.rawValue)
@@ -367,7 +367,7 @@ import SwiftSyntax
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
             try ArithmeticAssignmentEvidence.translation(authoredSource: Data(wrong.utf8),
                 modelName: String(describing: OrderedCopyModel.self), spec: spec, rendered: rendered,
-                sourceAction: OrderedCopyModel.Step.repeatWrites.rawValue)
+                sourceAction: OrderedCopyModel.Action.repeatWrites.rawValue)
         }
 
         #expect(proofs.map(\.actionOrdinal) == [0, 1])
@@ -375,7 +375,7 @@ import SwiftSyntax
         #expect(Set(proofs.map { $0.source.name }).count == proofs.count)
         #expect(Set(proofs.map { $0.output.name }).count == proofs.count)
         let syntax = Parser.parse(source: String(decoding: authored, as: UTF8.self))
-        let model = try #require(syntax.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        let model = try #require(syntax.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == String(describing: OrderedCopyModel.self) })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(model))
         let native = try emitter.machineMembers().map(\.description).joined(separator: "\n")
@@ -426,7 +426,7 @@ import SwiftSyntax
 
     @Test("A later checked addition reports the failing operands")
     func laterAdditionFailure() throws {
-        var machine = try OrderedOverflowModel.makeMachine()
+        var machine = try OrderedOverflowModel.Machine.makeMachine()
         let before = machine.snapshot
         let reason = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
         #expect(throws: reason) {
@@ -558,7 +558,7 @@ import SwiftSyntax
 
     @Test("Nested checked additions retain the selected failure in both outputs")
     func nestedAdditionFailure() throws {
-        let machine = try NestedAdditionOverflowModel.makeMachine()
+        let machine = try NestedAdditionOverflowModel.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
             try machine.successors(for: .advance)
         }
@@ -628,7 +628,7 @@ import SwiftSyntax
 
     @Test("Choices and following statements read their current branch values")
     func orderedChoice() throws {
-        let machine = try OrderedGuardModel.makeMachine()
+        let machine = try OrderedGuardModel.Machine.makeMachine()
         let successors = try machine.successors(for: .choose)
         #expect(successors.count == 1)
         let next = try #require(successors.first)
@@ -638,7 +638,7 @@ import SwiftSyntax
 
     @Test("A later blocked guard discards every earlier write")
     func blockedBranchDoesNotCommit() throws {
-        var machine = try OrderedBlockedModel.makeMachine()
+        var machine = try OrderedBlockedModel.Machine.makeMachine()
         let before = machine.snapshot
         #expect(try machine.successors(for: .advance).isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
@@ -649,7 +649,7 @@ import SwiftSyntax
     @Test("Assertions read the value at their position in the step")
     func assertionReadsUpdatedValue() throws {
         let graph = try ReachabilityGraph(
-            initialMachines: OrderedAssertionModel.initialMachines(), maximumStates: 4)
+            initialMachines: OrderedAssertionModel.Machine.initialMachines(), maximumStates: 4)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.count == 2)
     }
@@ -657,7 +657,7 @@ import SwiftSyntax
     @Test("a failing algorithm assertion is a generated safety violation")
     func failingAssertionIsChecked() throws {
         guard case .counterexample(let result) = try ReachabilityGraph.check(
-            initialMachines: FailingAssertionModel.initialMachines(), maximumStates: 2) else {
+            initialMachines: FailingAssertionModel.Machine.initialMachines(), maximumStates: 2) else {
             Issue.record("Expected an assertion counterexample")
             return
         }
@@ -665,13 +665,13 @@ import SwiftSyntax
             Issue.record("Expected the assertion to be checked as an invariant")
             return
         }
-        #expect(FailingAssertionModel.formalPropertyNames[property] == "__pcal_assert_0")
+        #expect(FailingAssertionModel.Machine.formalPropertyNames[property] == "__pcal_assert_0")
         #expect(result.trace.count == 1)
     }
 
     @Test("Procedure arguments capture earlier writes in the caller")
     func callReadsUpdatedValue() throws {
-        let scenario = try #require(OrderedCallModel.validationScenarios().first)
+        let scenario = try #require(OrderedCallModel.Machine.validationScenarios().first)
         let graph = try scenario.explore(maximumStates: 8)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.keys.contains { $0.state.output == 7 })
@@ -691,12 +691,12 @@ import SwiftSyntax
 
     @Test("Ordinary let captures at its declaration and preserves shadowed values")
     func savedValuesAreStable() throws {
-        var machine = try SavedStepValueModel.makeMachine()
+        var machine = try SavedStepValueModel.Machine.makeMachine()
         try machine.send(.advance)
         #expect(machine.state.count == 4)
         #expect(machine.state.copied == 3)
         let graph = try ReachabilityGraph(
-            initialMachines: SavedStepValueModel.initialMachines(), maximumStates: 4)
+            initialMachines: SavedStepValueModel.Machine.initialMachines(), maximumStates: 4)
         #expect(graph.safetyViolations.isEmpty)
 
         let compilation = try SavedStepValueModel.spec.compile()

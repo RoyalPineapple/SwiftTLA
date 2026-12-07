@@ -41,12 +41,15 @@ struct AlgorithmBuilderTests {
         func combined(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Int> {
             (lhs + rhs) * 2 - 1
         }
-        let algorithm = Algorithm("GenericArithmetic", scoped: { scope in
-            let left = scope.sharedVar(_name: "left", initial: 3)
-            let right = scope.sharedVar(_name: "right", initial: 2)
-            Do(TestControlLabel.advance) { Assign(left, to: combined(left, right)) }
-        })
-        let specification = try loweredSourceSpecification(algorithm)
+        let specification = TLASpec("GenericArithmetic") {
+            let left = Var<Int>("left")
+            Variable(left, 3)
+            let right = Var<Int>("right")
+            Variable(right, 2)
+            Algorithm("GenericArithmetic") {
+                Do(TestControlLabel.advance) { Assign(left, to: combined(left, right)) }
+            }
+        }
         let (compilation, initial) = try initialState(of: specification)
         let next = try successor(named: "advance", in: compilation, from: initial)
         #expect(try value(named: "left", in: next, compilation: compilation) == .int(9))
@@ -57,15 +60,19 @@ struct AlgorithmBuilderTests {
         func greater(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Bool> {
             (lhs > rhs) && !(lhs <= rhs) && (lhs != rhs)
         }
-        let algorithm = Algorithm("TypedPredicates", scoped: { scope in
-            let left = scope.sharedVar(_name: "left", initial: 3)
-            let right = scope.sharedVar(_name: "right", initial: 2)
-            let ready = scope.sharedVar(_name: "ready", initial: greater(left, right))
-            Do(TestControlLabel.advance) {
-                Assign(ready, to: (left < right) || (left == right))
+        let specification = TLASpec("TypedPredicates") {
+            let left = Var<Int>("left")
+            Variable(left, 3)
+            let right = Var<Int>("right")
+            Variable(right, 2)
+            let ready = Var<Bool>("ready")
+            Variable(ready, greater(left, right))
+            Algorithm("TypedPredicates") {
+                Do(TestControlLabel.advance) {
+                    Assign(ready, to: (left < right) || (left == right))
+                }
             }
-        })
-        let specification = try loweredSourceSpecification(algorithm)
+        }
         let (compilation, initial) = try initialState(of: specification)
         #expect(try value(named: "ready", in: initial, compilation: compilation) == .bool(true))
         let next = try successor(named: "advance", in: compilation, from: initial)
@@ -74,25 +81,31 @@ struct AlgorithmBuilderTests {
 
     @Test("A step guard protects every branch and retains reached failures", arguments: [false, true], [false, true])
     func wholeStepGuard(enabled: Bool, disabledAlternative: Bool) throws {
-        let algorithm = Algorithm("GuardedBranches", scoped: { scope in
-            let ready = scope.sharedVar(_name: "ready", initial: enabled)
-            let value = scope.sharedVar(_name: "value", initial: 0)
-            let changed = scope.sharedVar(_name: "changed", initial: false)
-            let divisor = scope.sharedVar(_name: "divisor", initial: 0)
-            Do(TestControlLabel.advance, when: ready) {
-                Assign(changed, to: true)
-                Either {
-                    if disabledAlternative {
-                        Guard(1.expr / divisor > 0)
-                        Guard(false.expr)
+        let specification = TLASpec("GuardedBranches") {
+            let ready = Var<Bool>("ready")
+            Variable(ready, enabled)
+            let valueField = Var<Int>("value")
+            Variable(valueField, 0)
+            let changed = Var<Bool>("changed")
+            Variable(changed, false)
+            let divisor = Var<Int>("divisor")
+            Variable(divisor, 0)
+            Algorithm("GuardedBranches") {
+                Do(TestControlLabel.advance, when: ready) {
+                    Assign(changed, to: true)
+                    Either {
+                        if disabledAlternative {
+                            Guard(1.expr / divisor > 0)
+                            Guard(false.expr)
+                        }
+                        Assign(valueField, to: 1)
+                    } or: {
+                        Assign(valueField, to: 2)
                     }
-                    Assign(value, to: 1)
-                } or: {
-                    Assign(value, to: 2)
                 }
             }
-        })
-        let (compilation, initial) = try initialState(of: loweredSourceSpecification(algorithm))
+        }
+        let (compilation, initial) = try initialState(of: specification)
         let from: CompiledState
         if enabled && disabledAlternative {
             #expect(throws: EvalError.divisionByZero) {
@@ -140,13 +153,14 @@ struct AlgorithmBuilderTests {
 
     @Test("model-level temporal properties appear once in both formal exports")
     func modelTemporalPropertyExports() throws {
-        let source = TLASpec("ModelProgress", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let source = TLASpec("ModelProgress") {
+            let value = Var<Int>("value")
+            Variable(value, 0)
             Algorithm("Advance") {
                 Do(TestControlLabel.advance) { Assign(value, to: 1) }
             }
             Eventually("Progress", value == 1)
-        })
+        }
         let rendered = try source.compile().render()
         for text in [rendered.tlaBundle.tla, try rendered.plusCalBundle().root.tla] {
             #expect(text.components(separatedBy: "Progress == <>(value = 1)").count == 2)
@@ -155,14 +169,15 @@ struct AlgorithmBuilderTests {
 
     @Test("specializing a lowered Algorithm preserves its authored PlusCal plan")
     func specializationPreservesAuthoredPlusCalPlan() throws {
-        let source = TLASpec("SpecializedAlgorithm", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let source = TLASpec("SpecializedAlgorithm") {
+            let value = Var<Int>("value")
+            Variable(value, 0)
             Algorithm("SpecializedAlgorithm") {
                 Do(TestControlLabel.advance) {
                     Assign(value, to: value + 1)
                 }
             }
-        })
+        }
         let lowered = try source.loweredSourceModel()
         let specialized = lowered.specializing(parameters: [:])
 
@@ -229,24 +244,26 @@ struct AlgorithmBuilderTests {
 
     @Test("compiler lowers an authored algorithm")
     func compilerLowersAuthoredAlgorithm() throws {
-        let algorithm = Algorithm("CompileAtGate", scoped: { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
+        let count = Var<Int>("count")
+        let algorithm = Algorithm("CompileAtGate") {
             Do(TestControlLabel.advance) { Assign(count, to: count + 1) }
-        })
-        let source = TLASpec("CompileAtGate") { algorithm }
+        }
+        let source = TLASpec("CompileAtGate") {
+            Variable(count, 0)
+            algorithm
+        }
 
-        #expect(source.variables.isEmpty)
+        #expect(source.variables.map(\.name) == ["count"])
         let compilation = try source.compile()
-        #expect(compilation.description.variables.map(\.name) == ["pc", "count"])
+        #expect(compilation.description.variables.map(\.name) == ["count", "pc"])
         #expect(compilation.description.actions.map(\.name).contains("advance"))
     }
 
     @Test("top-level typed expression initialization retains its generated state type")
     func topLevelExpressionInitializationRetainsGeneratedStateType() throws {
-        let source = #spec("TypedTopLevelFunction") { scope in
-            let values = scope.sharedVar(_name: "values",
-                initial: Function<GeneratedSurfaceKey, Bool>.mapping { _ in false }
-            )
+        let source = TLASpec("TypedTopLevelFunction") {
+            let values = Var<Function<GeneratedSurfaceKey, Bool>>("values")
+            Variable(values, Function<GeneratedSurfaceKey, Bool>.mapping { _ in false })
             SwiftTLA.Action("Stay") { values.stays }
         }
 
@@ -368,14 +385,17 @@ struct AlgorithmBuilderTests {
 
     @Test("rendered action headers use compiled process bindings")
     func renderedActionHeadersUseCompiledProcessBindings() throws {
-        let algorithm = Algorithm("BoundProcessHeader", scoped: { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
+        let count = Var<Int>("count")
+        let algorithm = Algorithm("BoundProcessHeader") {
             Each(Node.all, fairness: .weak) { _ in
                 Do(TestControlLabel.advance) { Assign(count, to: count + 1) }
             }
-        })
+        }
 
-        let module = try TLASpec("BoundProcessHeader") { algorithm }
+        let module = try TLASpec("BoundProcessHeader") {
+            Variable(count, 0)
+            algorithm
+        }
             .compile()
             .render().tlaBundle
             .tla
@@ -468,8 +488,7 @@ struct AlgorithmBuilderTests {
 
     @Test("process-local family references preserve lexical bindings")
     func processLocalFamilyReplacementPreservesLexicalBindings() {
-        let scope = ProcessScope()
-        let local = scope.localVar(_name: "count", initial: 0)
+        let local = ProcessScope().localVar(_name: "count", initial: 0)
         #expect(local.family(for: Node.self).raw == .processLocalFamily("count"))
 
         let expression = StateExpr.forAll(
@@ -497,8 +516,8 @@ struct AlgorithmBuilderTests {
 
     @Test("statement macros expand into their surrounding atomic block")
     func expandsTypedStatementMacro() throws {
-        let algorithm = Algorithm("MacroLock", scoped: { scope in
-            let lock = scope.sharedVar(_name: "lock", initial: 1)
+        let lock = Var<Int>("lock")
+        let algorithm = Algorithm("MacroLock") {
             let acquire = Macro { (value: MacroParameter<Int>) in
                 Guard(value == 1)
                 Assign(value, to: 0)
@@ -511,10 +530,13 @@ struct AlgorithmBuilderTests {
                 Do(TestControlLabel.acquire) { acquire(lock) }
                 Do(TestControlLabel.release) { release(lock) }
             }
-        })
+        }
 
         #expect(algorithm.validate().isEmpty)
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec("MacroLock") {
+            Variable(lock, 1)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let next = try successor(named: "acquire", arguments: [.string("first")], in: compilation, from: initial)
         #expect(try value(named: "lock", in: next, compilation: compilation) == .int(0))
@@ -522,18 +544,22 @@ struct AlgorithmBuilderTests {
 
     @Test("two-parameter statement macros bind each argument in caller scope")
     func expandsTwoParameterStatementMacro() throws {
-        let algorithm = Algorithm("CopyValue", scoped: { scope in
-            let destination = scope.sharedVar(_name: "destination", initial: 0)
-            let source = scope.sharedVar(_name: "source", initial: 7)
+        let destination = Var<Int>("destination")
+        let source = Var<Int>("source")
+        let algorithm = Algorithm("CopyValue") {
             let copy = Macro { (target: MacroParameter<Int>, value: MacroParameter<Int>) in
                 Assign(target, to: value.expr)
             }
 
             Do(TestControlLabel.copy) { copy(destination, source) }
-        })
+        }
 
         #expect(algorithm.validate().isEmpty)
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec("CopyValue") {
+            Variable(destination, 0)
+            Variable(source, 7)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let next = try successor(named: "copy", in: compilation, from: initial)
         #expect(try value(named: "destination", in: next, compilation: compilation) == .int(7))
@@ -542,18 +568,22 @@ struct AlgorithmBuilderTests {
 
     @Test("statement macros retain formal expression arguments in read positions")
     func expandsExpressionMacroArguments() throws {
-        let algorithm = Algorithm("OffsetValue", scoped: { scope in
-            let destination = scope.sharedVar(_name: "destination", initial: 0)
-            let source = scope.sharedVar(_name: "source", initial: 7)
+        let destination = Var<Int>("destination")
+        let source = Var<Int>("source")
+        let algorithm = Algorithm("OffsetValue") {
             let copy = Macro { (target: MacroParameter<Int>, value: MacroParameter<Int>) in
                 Assign(target, to: value.expr)
             }
 
             Do(TestControlLabel.copy) { copy(destination, source.expr + 1) }
-        })
+        }
 
         #expect(algorithm.validate().isEmpty)
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec("OffsetValue") {
+            Variable(destination, 0)
+            Variable(source, 7)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let next = try successor(named: "copy", in: compilation, from: initial)
         #expect(try value(named: "destination", in: next, compilation: compilation) == .int(8))
@@ -561,17 +591,20 @@ struct AlgorithmBuilderTests {
 
     @Test("statement macros report expression assignment targets during validation")
     func rejectsExpressionMacroAssignmentTarget() {
-        let algorithm = Algorithm("RejectedMacroTarget", scoped: { scope in
-            let destination = scope.sharedVar(_name: "destination", initial: 0)
+        let destination = Var<Int>("destination")
+        let algorithm = Algorithm("RejectedMacroTarget") {
             let write = Macro { (target: MacroParameter<Int>) in
                 Assign(target, to: 0)
             }
 
             Do(TestControlLabel.write) { write(destination.expr + 1) }
-        })
+        }
 
         #expect(algorithm.validate().map(\.code).contains(.statementMacroAssignmentTarget))
-        let spec = TLASpec("RejectedMacroTarget") { algorithm }
+        let spec = TLASpec("RejectedMacroTarget") {
+            Variable(destination, 0)
+            algorithm
+        }
         #expect(throws: CompilationDiagnostic.self) {
             try spec.compile()
         }
@@ -630,8 +663,8 @@ struct AlgorithmBuilderTests {
 
     @Test("typed procedure builders use deterministic formal parameter slots")
     func buildsTypedProcedure() throws {
-        let algorithm = Algorithm("ProcedureBuilder", scoped: { scope in
-            let output = scope.sharedVar(_name: "output", initial: 0)
+        let output = Var<Int>("output")
+        let algorithm = Algorithm("ProcedureBuilder") {
             Procedure(ProcedureName.work, parameters: Int.self, scoped: { value, scope in
                 let offset = scope.localVar(_name: "offset", initial: 1)
                 Do(TestControlLabel.enter) {
@@ -641,10 +674,13 @@ struct AlgorithmBuilderTests {
             })
             Do(TestControlLabel.start) { Call(ProcedureName.work, with: 7) }
             Do(TestControlLabel.finished) { Stop() }
-        })
+        }
 
         #expect(algorithm.validate().isEmpty)
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(output, 0)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let afterCall = try successor(named: "start", in: compilation, from: initial)
         #expect(try value(named: "parameter0", in: afterCall, compilation: compilation) == .int(7))
@@ -652,6 +688,7 @@ struct AlgorithmBuilderTests {
 
         let rendered = try TLASpec("ProcedureBuilderExport") {
             FormalDefinition("Marker", parameters: [], body: .value(.string("procedure.work.enter")))
+            Variable(output, 0)
             algorithm
         }.compile().render().tlaBundle.tla
         #expect(rendered.contains("Marker == \"procedure.work.enter\""))
@@ -665,17 +702,20 @@ struct AlgorithmBuilderTests {
 
     @Test("parameterless statement macros expand into their surrounding atomic block")
     func expandsParameterlessStatementMacro() throws {
-        let algorithm = Algorithm("ParameterlessMacro", scoped: { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
+        let count = Var<Int>("count")
+        let algorithm = Algorithm("ParameterlessMacro") {
             let increment = Macro {
                 Assign(count, to: count + 1)
             }
 
             Do(TestControlLabel.increment) { increment() }
-        })
+        }
 
         #expect(algorithm.validate().isEmpty)
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(count, 0)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let next = try successor(named: "increment", in: compilation, from: initial)
         #expect(try value(named: "count", in: next, compilation: compilation) == .int(1))
@@ -691,12 +731,14 @@ struct AlgorithmBuilderTests {
                 successor[node].cardinality == 1
             }
         }
-        let algorithm = Algorithm("ReachableGraph", scoped: { scope in
-            let _ = scope.sharedVar(_name: "successors", initiallyIn: choices)
+        let algorithm = Algorithm("ReachableGraph") {
             Do(TestControlLabel.done) { Stop() }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(Var<Function<Node, SetExpr<Node>>>("successors"), in: choices)
+            algorithm
+        }.loweredSourceModel()
         let compilation = try spec.compile()
         #expect(try CompiledRuntime(compilation: compilation).initialStates().count == 4)
     }
@@ -747,10 +789,8 @@ struct AlgorithmBuilderTests {
 
     @Test("statement macros accept the current typed process identifier")
     func expandsMacroWithProcessIdentifier() throws {
-        let algorithm = Algorithm("MacroProcess", scoped: { scope in
-            let marked = scope.sharedVar(_name: "marked",
-                initial: Function<Node, Bool>.literal((.first, false), (.second, false))
-            )
+        let marked = Var<Function<Node, Bool>>("marked")
+        let algorithm = Algorithm("MacroProcess") {
             let mark = Macro { (node: MacroParameter<Node>) in
                 Assign(marked, to: marked.updating(node, to: true))
             }
@@ -759,10 +799,13 @@ struct AlgorithmBuilderTests {
                 Do(TestControlLabel.mark) { mark(node) }
                 Do(TestControlLabel.done) { Stop() }
             }
-        })
+        }
 
         #expect(algorithm.validate().isEmpty)
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(marked, Function<Node, Bool>.literal((.first, false), (.second, false)))
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let next = try successor(named: "mark", arguments: [.string("first")], in: compilation, from: initial)
         #expect(try value(named: "marked", in: next, compilation: compilation)
@@ -797,21 +840,24 @@ struct AlgorithmBuilderTests {
 
     @Test("a begin-style algorithm keeps a scalar program counter")
     func lowersSequentialAlgorithmWithoutInventingAProcess() throws {
-        let algorithm = Algorithm("SequentialCounter", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let valueField = Var<Int>("value")
+        let algorithm = Algorithm("SequentialCounter") {
             Do(TestControlLabel.increment) {
-                Let(value + 1) { nextValue in
-                    Assign(value, to: nextValue.expr)
+                Let(valueField + 1) { nextValue in
+                    Assign(valueField, to: nextValue.expr)
                 }
             }
             Do(TestControlLabel.finish) {
                 Stop()
             }
-        })
+        }
 
         #expect(algorithm.validate().isEmpty)
-        let spec = try loweredSourceSpecification(algorithm)
-        #expect(spec.variables.map(\.name) == ["pc", "value"])
+        let spec = try TLASpec("SequentialCounter") {
+            Variable(valueField, 0)
+            algorithm
+        }.loweredSourceModel()
+        #expect(spec.variables.map(\.name) == ["value", "pc"])
         #expect(spec.actions.map(\.name) == ["increment", "finish", "Terminating"])
         #expect(spec.actions.allSatisfy { $0.bindings.isEmpty })
 
@@ -835,18 +881,24 @@ struct AlgorithmBuilderTests {
 
     @Test("sequential Algorithm fairness preserves scalar control and WF Next")
     func lowersSequentialAlgorithmFairness() throws {
-        let algorithm = Algorithm("FairSequential", fairness: .weak, scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let value = Var<Int>("value")
+        let algorithm = Algorithm("FairSequential", fairness: .weak) {
             Do(TestControlLabel.increment) { Assign(value, to: value + 1) }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
-        #expect(spec.variables.map(\.name) == ["pc", "value"])
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(value, 0)
+            algorithm
+        }.loweredSourceModel()
+        #expect(spec.variables.map(\.name) == ["value", "pc"])
         #expect(spec.actions.map(\.name) == ["increment", "Terminating"])
         #expect(spec.actions.allSatisfy { $0.bindings.isEmpty })
         #expect(spec.fairness == [.weakFairnessNext])
-        #expect(try renderedSourceAlgorithmPlusCal(algorithm).contains("--fair algorithm FairSequential"))
-        #expect(try spec.compile().render().tlaBundle.tla.contains("WF_<<pc, value>>(Next)"))
+        #expect(try TLASpec(algorithm.model.name) {
+            Variable(value, 0)
+            algorithm
+        }.compile().render().plusCalBundle().root.tla.contains("--fair algorithm FairSequential"))
+        #expect(try spec.compile().render().tlaBundle.tla.contains("WF_<<value, pc>>(Next)"))
     }
 
     @Test("sequential Algorithm fairness rejects process and empty bodies")
@@ -872,8 +924,8 @@ struct AlgorithmBuilderTests {
 
     @Test("typed first-slice builders preserve ordered process steps")
     func buildsBoundedAlgorithm() throws {
-        let algorithm = Algorithm("OrderedProcessSteps", scoped: { scope in
-            let selected = scope.sharedVar(_name: "selected", initial: Node.first)
+        let selected = Var<Node>("selected")
+        let algorithm = Algorithm("OrderedProcessSteps") {
             Each(Node.all, scoped: { node, scope in
                 let inbox = scope.localVar(_name: "inbox", initial: 0)
                 Do(AlgorithmLabel.receive, when: inbox > 0) {
@@ -898,18 +950,18 @@ struct AlgorithmBuilderTests {
                     Stop()
                 }
             })
-        })
+        }
 
         #expect(algorithm.validate().isEmpty)
-        #expect(algorithm.model.components.count == 2)
+        #expect(algorithm.model.components.count == 1)
         #expect(algorithm.model.processes.count == 1)
         #expect(algorithm.model.processes[0].steps.map(\.label.name) == ["receive", "forward", "done"])
     }
 
     @Test("algorithm-level properties lower with the executable process")
     func lowersAlgorithmProperties() throws {
-        let algorithm = Algorithm("Properties", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let value = Var<Int>("value")
+        let algorithm = Algorithm("Properties") {
             Each(Node.all) { _ in
                 Do(AlgorithmLabel.receive) {
                     Assign(value, to: value + 1)
@@ -919,10 +971,13 @@ struct AlgorithmBuilderTests {
             Invariant("NonNegative") { value >= 0 }
             LeadsTo("EventuallyPositive", value == 0, value > 0)
             StateConstraint(value < 3)
-        })
+        }
 
         #expect(algorithm.validate().isEmpty)
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(value, 0)
+            algorithm
+        }.loweredSourceModel()
         #expect(spec.invariants.map(\.name) == ["NonNegative"])
         #expect(spec.temporalProperties.map(\.name) == ["EventuallyPositive"])
         #expect(spec.fairness.isEmpty)
@@ -932,14 +987,14 @@ struct AlgorithmBuilderTests {
     @Test("a process-local invariant lowers over its process family")
     func lowersProcessLocalInvariant() throws {
         let algorithm = Algorithm("LocalProperty") {
-            Each(Node.all, scoped: { selfID, scope in
+            Each(Node.all) { selfID, scope in
                 let count = scope.localVar(_name: "count", initial: 0)
                 Do(AlgorithmLabel.receive) { Skip() }
                 Invariant("LocalCount") { count == 0 }
                 Invariant("ControlLocation") {
                     At(AlgorithmLabel.receive, selfID) || Finished(selfID)
                 }
-            })
+            }
         }
 
         #expect(algorithm.validate().isEmpty)
@@ -985,15 +1040,18 @@ struct AlgorithmBuilderTests {
 
     @Test("duplicate authored invariants fail at compilation")
     func rejectsDuplicateAuthoredInvariants() {
-        let algorithm = Algorithm("DuplicateInvariant", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let value = Var<Int>("value")
+        let algorithm = Algorithm("DuplicateInvariant") {
             Invariant("TypeOK") { value >= 0 }
             Invariant("TypeOK") { value <= 1 }
             Do(AlgorithmLabel.receive) { Stop() }
-        })
+        }
 
         do {
-            _ = try TLASpec("DuplicateInvariant") { algorithm }.compile()
+            _ = try TLASpec("DuplicateInvariant") {
+                Variable(value, 0)
+                algorithm
+            }.compile()
             Issue.record("Expected duplicate invariant diagnostic")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .duplicateInvariant)
@@ -1004,8 +1062,8 @@ struct AlgorithmBuilderTests {
 
     @Test("validation fails closed for invalid bounded algorithms")
     func rejectsInvalidAlgorithms() {
-        let invalid = Algorithm("__pcal_invalid", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let value = Var<Int>("value")
+        let invalid = Algorithm("__pcal_invalid") {
             Each(EmptyNode.all) { _ in
                 Do(AlgorithmLabel.receive) {
                     Assign(value, to: 1)
@@ -1017,7 +1075,7 @@ struct AlgorithmBuilderTests {
                 }
             }
             Invariant("outside") { value >= 0 }
-        })
+        }
 
         let codes = Set(invalid.validate().map(\.code))
         #expect(codes.contains(.reservedName))
@@ -1051,16 +1109,19 @@ struct AlgorithmBuilderTests {
 
     @Test("A later guard reads the updated value before committing the step", arguments: [true, false])
     func laterGuardReadsUpdatedValue(_ mayComplete: Bool) throws {
-        let algorithm = Algorithm("ReadAfterWrite", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let value = Var<Int>("value")
+        let algorithm = Algorithm("ReadAfterWrite") {
             Do(TestControlLabel.advance) {
                 Assign(value, to: value + 1)
                 Guard(value > 0)
                 if !mayComplete { Guard(false.expr) }
             }
-        })
+        }
 
-        let compilation = try TLASpec("ReadAfterWrite") { algorithm }.compile()
+        let compilation = try TLASpec("ReadAfterWrite") {
+            Variable(value, 0)
+            algorithm
+        }.compile()
         let initial = try firstCompiledState(in: compilation)
         let successors = try compiledSuccessors(named: "advance", arguments: [], in: compilation, from: initial)
         guard mayComplete else {
@@ -1080,17 +1141,21 @@ struct AlgorithmBuilderTests {
 
     @Test("authored PlusCal emits one update group for separated assignments")
     func authoredPlusCalGroupsSeparatedAssignments() throws {
-        let algorithm = Algorithm("SeparatedUpdates", scoped: { scope in
-            let first = scope.sharedVar(_name: "first", initial: 1)
-            let second = scope.sharedVar(_name: "second", initial: 0)
+        let first = Var<Int>("first")
+        let second = Var<Int>("second")
+        let algorithm = Algorithm("SeparatedUpdates") {
             Do(TestControlLabel.advance) {
                 Assign(first, to: first + 1)
                 Skip()
                 Assign(second, to: first + 1)
             }
-        })
+        }
 
-        let compilation = try TLASpec("SeparatedUpdates") { algorithm }.compile()
+        let compilation = try TLASpec("SeparatedUpdates") {
+            Variable(first, 1)
+            Variable(second, 0)
+            algorithm
+        }.compile()
         let rendered = try compilation
             .render().plusCalBundle()
             .root.tla
@@ -1136,11 +1201,11 @@ struct AlgorithmBuilderTests {
 
     @Test("mutually exclusive nested update paths remain representable")
     func acceptsMutuallyExclusiveNestedUpdatePaths() throws {
-        let algorithm = Algorithm("NestedUpdates", scoped: { scope in
-            let chooseFirst = scope.sharedVar(_name: "chooseFirst", initial: true)
-            let common = scope.sharedVar(_name: "common", initial: 0)
-            let first = scope.sharedVar(_name: "first", initial: 0)
-            let second = scope.sharedVar(_name: "second", initial: 0)
+        let chooseFirst = Var<Bool>("chooseFirst")
+        let common = Var<Int>("common")
+        let first = Var<Int>("first")
+        let second = Var<Int>("second")
+        let algorithm = Algorithm("NestedUpdates") {
             Do(TestControlLabel.advance) {
                 Assign(common, to: common + 1)
                 If(chooseFirst) {
@@ -1153,10 +1218,16 @@ struct AlgorithmBuilderTests {
                     }
                 }
             }
-        })
+        }
 
         #expect(algorithm.validate().isEmpty)
-        let rendered = try TLASpec("NestedUpdates") { algorithm }
+        let rendered = try TLASpec("NestedUpdates") {
+            Variable(chooseFirst, true)
+            Variable(common, 0)
+            Variable(first, 0)
+            Variable(second, 0)
+            algorithm
+        }
             .compile()
             .render().plusCalBundle()
             .root.tla
@@ -1237,23 +1308,25 @@ struct AlgorithmBuilderTests {
 
     @Test("moving an independent update under a choice preserves the complete successor set")
     func scheduledChoicePreservesSuccessors() throws {
-        let original = Algorithm("ScheduledChoice", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let value = Var<Int>("value")
+        let original = Algorithm("ScheduledChoice") {
             Do(TestControlLabel.advance) {
                 With(SetExpr<Int>.literal(1, 2)) { _ in Skip() }
                 Assign(value, to: value + 1)
             }
-        })
-        let moved = Algorithm("ScheduledChoice", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        }
+        let moved = Algorithm("ScheduledChoice") {
             Do(TestControlLabel.advance) {
                 With(SetExpr<Int>.literal(1, 2)) { _ in
                     Assign(value, to: value + 1)
                 }
             }
-        })
+        }
 
-        let originalCompilation = try TLASpec("OriginalChoice") { original }.compile()
+        let originalCompilation = try TLASpec("OriginalChoice") {
+            Variable(value, 0)
+            original
+        }.compile()
         let originalInitial = try firstCompiledState(in: originalCompilation)
         let originalStates = try compiledSuccessors(
             named: "advance",
@@ -1261,7 +1334,10 @@ struct AlgorithmBuilderTests {
             in: originalCompilation,
             from: originalInitial
         )
-        let movedCompilation = try TLASpec("MovedChoice") { moved }.compile()
+        let movedCompilation = try TLASpec("MovedChoice") {
+            Variable(value, 0)
+            moved
+        }.compile()
         let movedInitial = try firstCompiledState(in: movedCompilation)
         let movedStates = try compiledSuccessors(
             named: "advance",
@@ -1279,22 +1355,25 @@ struct AlgorithmBuilderTests {
 
     @Test("lowering initializes pc and binds every atomic action to a process")
     func lowersControlStateAndActionBindings() throws {
-        let algorithm = Algorithm("BoundedCounter", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let valueField = Var<Int>("value")
+        let algorithm = Algorithm("BoundedCounter") {
             Each(Node.all) { _ in
                 Do(AlgorithmLabel.receive) {
-                    Assign(value, to: value + 1)
+                    Assign(valueField, to: valueField + 1)
                     Goto(AlgorithmLabel.done)
                 }
                 Do(AlgorithmLabel.done) {
                     Stop()
                 }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(valueField, 0)
+            algorithm
+        }.loweredSourceModel()
 
-        #expect(spec.variables.map(\.name) == ["pc", "value"])
+        #expect(spec.variables.map(\.name) == ["value", "pc"])
         #expect(spec.actions.map(\.name) == ["receive", "done", "Terminating"])
         for action in spec.actions where action.name != "Terminating" {
             #expect(action.bindings == [ActionParameter("process", values: Node.finiteValues).actionBinding])
@@ -1309,16 +1388,19 @@ struct AlgorithmBuilderTests {
 
     @Test("an unconditional single-loop process does not invent a program counter")
     func elidesRedundantProgramCounter() throws {
-        let algorithm = Algorithm("SingleLoop", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let valueField = Var<Int>("value")
+        let algorithm = Algorithm("SingleLoop") {
             Each(Node.all) { _ in
                 While(TestControlLabel.advance, true) {
-                    Assign(value, to: value + 1)
+                    Assign(valueField, to: valueField + 1)
                 }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(valueField, 0)
+            algorithm
+        }.loweredSourceModel()
         #expect(spec.variables.map(\.name) == ["value"])
         #expect(spec.actions.map(\.name) == ["pcalProcess1"])
         let rendered = try spec.compile().render().tlaBundle.tla
@@ -1331,16 +1413,19 @@ struct AlgorithmBuilderTests {
 
     @Test("a range-domain single-loop process does not invent a program counter")
     func elidesRedundantProgramCounterForRangeDomain() throws {
-        let algorithm = Algorithm("RangeLoop", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let valueField = Var<Int>("value")
+        let algorithm = Algorithm("RangeLoop") {
             Each(IntRange(0, through: 2)) { _ in
                 While(TestControlLabel.advance, true) {
-                    Assign(value, to: value + 1)
+                    Assign(valueField, to: valueField + 1)
                 }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(valueField, 0)
+            algorithm
+        }.loweredSourceModel()
         #expect(spec.variables.map(\.name) == ["value"])
         #expect(spec.actions.map(\.name) == ["pcalProcess1"])
 
@@ -1351,16 +1436,19 @@ struct AlgorithmBuilderTests {
 
     @Test("a named range process preserves its translated action identity")
     func preservesNamedProcessAction() throws {
-        let algorithm = Algorithm("NamedRangeLoop", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let valueField = Var<Int>("value")
+        let algorithm = Algorithm("NamedRangeLoop") {
             Each(IntRange(0, through: 2), named: ProcessActionName.node) { _ in
                 While(TestControlLabel.advance, true) {
-                    Assign(value, to: value + 1)
+                    Assign(valueField, to: valueField + 1)
                 }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(valueField, 0)
+            algorithm
+        }.loweredSourceModel()
         #expect(spec.variables.map(\.name) == ["value"])
         #expect(spec.actions.map(\.name) == ["node"])
         let (compilation, initial) = try initialState(of: spec)
@@ -1370,20 +1458,23 @@ struct AlgorithmBuilderTests {
 
     @Test("lowered atomic actions advance pc and stop before the explicit terminating self loop")
     func lowersAtomicSemantics() throws {
-        let algorithm = Algorithm("BoundedCounter", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let valueField = Var<Int>("value")
+        let algorithm = Algorithm("BoundedCounter") {
             Each(Node.all) { _ in
                 Do(AlgorithmLabel.receive) {
-                    Assign(value, to: value + 1)
+                    Assign(valueField, to: valueField + 1)
                     Goto(AlgorithmLabel.done)
                 }
                 Do(AlgorithmLabel.done) {
                     Stop()
                 }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(valueField, 0)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let advanced = try successor(named: "receive", arguments: [.string("first")], in: compilation, from: initial)
 
@@ -1453,8 +1544,8 @@ struct AlgorithmBuilderTests {
 
     @Test("closed labels compile into process control locations")
     func compilesClosedLabels() throws {
-        let algorithm = Algorithm("ClosedLabels", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let value = Var<Int>("value")
+        let algorithm = Algorithm("ClosedLabels") {
             Each(Node.all) { _ in
                 Do(AlgorithmLabel.forward) {
                     Assign(value, to: value + 1)
@@ -1462,24 +1553,30 @@ struct AlgorithmBuilderTests {
                 }
                 Do(AlgorithmLabel.done) { Stop() }
             }
-        })
+        }
 
         #expect(algorithm.validate().isEmpty)
-        #expect(try loweredSourceSpecification(algorithm).actions.map(\.name).contains("forward"))
+        #expect(try TLASpec(algorithm.model.name) {
+            Variable(value, 0)
+            algorithm
+        }.loweredSourceModel().actions.map(\.name).contains("forward"))
     }
 
     @Test("the end of an Each machine reaches its builder-owned Done state")
     func eachMachineEndsInDone() throws {
-        let algorithm = Algorithm("ImplicitStop", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let valueField = Var<Int>("value")
+        let algorithm = Algorithm("ImplicitStop") {
             Each(Node.all) { _ in
                 Do(TestControlLabel.finish) {
-                    Assign(value, to: value + 1)
+                    Assign(valueField, to: valueField + 1)
                 }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(valueField, 0)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let terminal = try successor(named: "finish", arguments: [.string("first")], in: compilation, from: initial)
         #expect(try value(named: "pc", in: terminal, compilation: compilation) == .function([
@@ -1490,19 +1587,22 @@ struct AlgorithmBuilderTests {
 
     @Test("an unlabeled transfer falls through to the next Do block")
     func intermediateDoFallsThrough() throws {
-        let algorithm = Algorithm("Fallthrough", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let valueField = Var<Int>("value")
+        let algorithm = Algorithm("Fallthrough") {
             Each(Node.all) { _ in
                 Do(TestControlLabel.prepare) {
-                    Assign(value, to: value + 1)
+                    Assign(valueField, to: valueField + 1)
                 }
                 Do(TestControlLabel.finish) {
-                    Assign(value, to: value + 1)
+                    Assign(valueField, to: valueField + 1)
                 }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(valueField, 0)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let advanced = try successor(named: "prepare", arguments: [.string("first")], in: compilation, from: initial)
         #expect(try value(named: "pc", in: advanced, compilation: compilation) == .function([
@@ -1513,34 +1613,37 @@ struct AlgorithmBuilderTests {
 
     @Test("TLASpec accepts an algorithm component and lowers it before checking")
     func algorithmComposesIntoTLASpec() throws {
-        let algorithm = Algorithm("Composed", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initial: 0)
+        let value = Var<Int>("value")
+        let algorithm = Algorithm("Composed") {
             Each(Node.all) { _ in
                 Do(TestControlLabel.finish) { Assign(value, to: value + 1) }
             }
             Invariant("nonNegative") { value >= 0 }
-        })
+        }
 
         let spec = TLASpec("Composed") {
+            Variable(value, 0)
             algorithm
         }
         let compiled = try spec.loweredSourceModel()
-        #expect(compiled.variables.map(\.name) == ["pc", "value"])
+        #expect(compiled.variables.map(\.name) == ["value", "pc"])
         #expect(compiled.actions.map(\.name) == ["finish", "Terminating"])
         #expect(compiled.invariants.map(\.name) == ["nonNegative"])
     }
 
     @Test("algorithm formal definitions lower and export exactly once")
     func algorithmFormalDefinitionsRemainTopLevelFormalOperators() throws {
-        let algorithm = Algorithm("FormalOperators", scoped: { scope in
+        let algorithm = Algorithm("FormalOperators") {
             FormalDefinition("same", taking: Int.self, Int.self) { left, right in
                 left == right
             }
-            let _ = scope.sharedVar(_name: "value", initial: 0)
             Do(TestControlLabel.stop) { Stop() }
-        })
+        }
 
-        let lowered = try loweredSourceSpecification(algorithm)
+        let lowered = try TLASpec(algorithm.model.name) {
+            Variable(Var<Int>("value"), 0)
+            algorithm
+        }.loweredSourceModel()
         #expect(lowered.formalOperatorDefinitions == [
             FormalOperatorDefinition(
                 name: "same",
@@ -1548,10 +1651,16 @@ struct AlgorithmBuilderTests {
                 body: .equal(.variable("value0"), .variable("value1"))
             )
         ])
-        let renderedPlusCal = try renderedSourceAlgorithmPlusCal(algorithm)
+        let renderedPlusCal = try TLASpec(algorithm.model.name) {
+            Variable(Var<Int>("value"), 0)
+            algorithm
+        }.compile().render().plusCalBundle().root.tla
         #expect(renderedPlusCal.contains("same(") && renderedPlusCal.contains(" == ("))
 
-        let spec = TLASpec("FormalOperators") { algorithm }
+        let spec = TLASpec("FormalOperators") {
+            Variable(Var<Int>("value"), 0)
+            algorithm
+        }
         #expect(try spec.loweredSourceModel().formalOperatorDefinitions == lowered.formalOperatorDefinitions)
         let rendered = try spec.compile().render().tlaBundle.tla
         #expect(rendered.components(separatedBy: "same(").count == 2)
@@ -1559,15 +1668,21 @@ struct AlgorithmBuilderTests {
 
     @Test("a fixed process keeps its identity in control state and executes a parameterless fair action")
     func fixedProcessControlsItsOwnStep() throws {
-        let algorithm = Algorithm("FixedWorker", scoped: { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
+        let count = Var<Int>("count")
+        let algorithm = Algorithm("FixedWorker") {
             Process(id: 10, fairness: .weak) {
                 Do(TestControlLabel.advance) { count += 1 }
             }
-        })
-        let spec = try loweredSourceSpecification(algorithm)
+        }
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(count, 0)
+            algorithm
+        }.loweredSourceModel()
         #expect(spec.fairness == [.weakFairnessActionGroup(["advance"])])
-        let plusCal = try renderedSourceAlgorithmPlusCal(algorithm)
+        let plusCal = try TLASpec(algorithm.model.name) {
+            Variable(count, 0)
+            algorithm
+        }.compile().render().plusCalBundle().root.tla
         #expect(plusCal.components(separatedBy: "\n").contains {
             $0.contains("fair process (") && $0.hasSuffix(" = 10)")
         })
@@ -1579,20 +1694,20 @@ struct AlgorithmBuilderTests {
 
     @Test("a process identity cannot follow mutable state")
     func rejectsMutableProcessID() {
-        let algorithm = Algorithm("MovingWorker", scoped: { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
+        let count = Var<Int>("count")
+        let algorithm = Algorithm("MovingWorker") {
             Process(id: count) {
                 Do(TestControlLabel.advance) { count += 1 }
             }
-        })
+        }
         #expect(algorithm.validate().contains { $0.code == .invalidFixedProcessID })
     }
 
     @Test("When, Assert, With, and process fairness lower as formal semantics")
     func lowersMechanicalPlusCalStatements() throws {
-        let algorithm = Algorithm("Mechanical", scoped: { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
-            let selected = scope.sharedVar(_name: "selected", initial: 0)
+        let count = Var<Int>("count")
+        let selected = Var<Int>("selected")
+        let algorithm = Algorithm("Mechanical") {
             Each(Node.all, fairness: .weak) { node in
                 Do(TestControlLabel.choose, when: count == 0) {
                     With(SetExpr<Int>.literal(1, 2)) { choice in
@@ -1602,14 +1717,18 @@ struct AlgorithmBuilderTests {
                     Assign(count, to: count + 1)
                 }
             }
-        })
+        }
 
         #expect(algorithm.validate().isEmpty)
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(count, 0)
+            Variable(selected, 0)
+            algorithm
+        }.loweredSourceModel()
         #expect(spec.invariants.map(\.name) == ["__pcal_assert_0", "__pcal_assert_1"])
         #expect(spec.fairness == [.weakFairnessEachActionGroup(["choose"])])
         let rendered = try spec.compile().render().tlaBundle.tla
-        #expect(rendered.contains("(\\A _process \\in {\"first\", \"second\"}: WF_<<pc, count, selected>>(choose(_process)))"))
+        #expect(rendered.contains("(\\A _process \\in {\"first\", \"second\"}: WF_<<count, selected, pc>>(choose(_process)))"))
 
         let (compilation, initial) = try initialState(of: spec)
         let states = try successors(named: "choose", arguments: [.string("first")], in: compilation, from: initial)
@@ -1619,17 +1738,20 @@ struct AlgorithmBuilderTests {
 
     @Test("a false While condition advances control and a true condition loops")
     func lowersWhileAsFormalControl() throws {
-        let algorithm = Algorithm("Loop", scoped: { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
+        let countField = Var<Int>("count")
+        let algorithm = Algorithm("Loop") {
             Each(Node.all) { _ in
-                While(TestControlLabel.`repeat`, count < 2) {
-                    Assign(count, to: count + 1)
+                While(TestControlLabel.`repeat`, countField < 2) {
+                    Assign(countField, to: countField + 1)
                 }
                 Do(TestControlLabel.finish) { Stop() }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(countField, 0)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let looped = try successor(named: "repeat", arguments: [.string("first")], in: compilation, from: initial)
         #expect(try value(named: "count", in: looped, compilation: compilation) == .int(1))
@@ -1670,20 +1792,23 @@ struct AlgorithmBuilderTests {
 
     @Test("Assert is required only on the branch that reaches it")
     func scopesAssertToItsConditionalBranch() throws {
-        let algorithm = Algorithm("ConditionalAssert", scoped: { scope in
-            let count = scope.sharedVar(_name: "count", initial: 0)
+        let countField = Var<Int>("count")
+        let algorithm = Algorithm("ConditionalAssert") {
             Each(Node.all) { _ in
                 Do(TestControlLabel.check) {
-                    If(count == 0) {
-                        Assert(count == 0)
+                    If(countField == 0) {
+                        Assert(countField == 0)
                     } else: {
-                        Assert(count == 1)
+                        Assert(countField == 1)
                     }
                 }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(countField, 0)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let count = try #require(compilation.layout.testVariableID(named: "count"))
         #expect(try compilation.semantics.behavior.invariants.allSatisfy {
@@ -1695,19 +1820,22 @@ struct AlgorithmBuilderTests {
         })
     }
 
-    @Test("SharedVar closed ranges supply every declared initial state")
+    @Test("Closed ranges supply every declared initial state")
     func lowersNondeterministicSharedInitialization() throws {
-        let algorithm = Algorithm("NondeterministicSharedInitialization", scoped: { scope in
-            let value = scope.sharedVar(_name: "value", initiallyIn: 1...3)
+        let valueField = Var<Int>("value")
+        let algorithm = Algorithm("NondeterministicSharedInitialization") {
             Each(Node.all) { _ in
-                Do(TestControlLabel.tick, when: value < 3) {
-                    Assign(value, to: value + 1)
+                Do(TestControlLabel.tick, when: valueField < 3) {
+                    Assign(valueField, to: valueField + 1)
                     Stop()
                 }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(valueField, in: IntRange(1, through: 3))
+            algorithm
+        }.loweredSourceModel()
         let compilation = try spec.compile()
         let value = try #require(compilation.layout.testVariableID(named: "value"))
         let states = try CompiledRuntime(compilation: compilation).initialStates()
@@ -1715,17 +1843,18 @@ struct AlgorithmBuilderTests {
         #expect(Set(try states.map { try $0.value(for: value).rendered(using: compilation.layout) }) == [.int(1), .int(2), .int(3)])
     }
 
-    @Test("SharedVar initial domains can depend on earlier formal state")
+    @Test("Initial domains can depend on earlier formal state")
     func lowersDependentNondeterministicSharedInitialization() throws {
-        let algorithm = Algorithm("DependentInitialDomain", scoped: { scope in
-            let maximum = scope.sharedVar(_name: "maximum", initial: 2)
-            let _ = scope.sharedVar(_name: "candidate",
-                initiallyIn: Expr<SetExpr<Int>>(.integerRange(.int(0), maximum.stateExpr))
-            )
+        let maximum = Var<Int>("maximum")
+        let algorithm = Algorithm("DependentInitialDomain") {
             Do(TestControlLabel.stop) { Stop() }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(maximum, 2)
+            Variable(Var<Int>("candidate"), in: Expr<SetExpr<Int>>(.integerRange(.int(0), maximum.stateExpr)))
+            algorithm
+        }.loweredSourceModel()
         let compilation = try spec.compile()
         let candidate = try #require(compilation.layout.testVariableID(named: "candidate"))
         let states = try CompiledRuntime(compilation: compilation).initialStates()
@@ -1736,8 +1865,8 @@ struct AlgorithmBuilderTests {
 
     @Test("nested With statements keep independent lexical bindings")
     func lowersNestedWithScopes() throws {
-        let algorithm = Algorithm("NestedWith", scoped: { scope in
-            let selected = scope.sharedVar(_name: "selected", initial: 0)
+        let selected = Var<Int>("selected")
+        let algorithm = Algorithm("NestedWith") {
             Each(Node.all) { _ in
                 Do(TestControlLabel.choose) {
                     With(Set<Int>([1, 2]), SetExpr<Int>.literal(10, 20)) { outer, inner in
@@ -1745,9 +1874,12 @@ struct AlgorithmBuilderTests {
                     }
                 }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(selected, 0)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let successors = try successors(named: "choose", in: compilation, from: initial)
 
@@ -1756,8 +1888,8 @@ struct AlgorithmBuilderTests {
 
     @Test("With preserves ordered three-source bindings")
     func lowersThreeIndependentWithScopes() throws {
-        let algorithm = Algorithm("ThreeWith", scoped: { scope in
-            let selected = scope.sharedVar(_name: "selected", initial: 0)
+        let selected = Var<Int>("selected")
+        let algorithm = Algorithm("ThreeWith") {
             Do(TestControlLabel.choose) {
                 With(
                     Set<Int>([1, 2]),
@@ -1767,9 +1899,12 @@ struct AlgorithmBuilderTests {
                     Assign(selected, to: first.expr + second.expr + third.expr)
                 }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(selected, 0)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let successors = try successors(named: "choose", in: compilation, from: initial)
 
@@ -1778,8 +1913,8 @@ struct AlgorithmBuilderTests {
 
     @Test("tuple patterns bind independently typed members")
     func lowersPairPatternBindings() throws {
-        let algorithm = Algorithm("PairPattern", scoped: { scope in
-            let selected = scope.sharedVar(_name: "selected", initial: 0)
+        let selected = Var<Int>("selected")
+        let algorithm = Algorithm("PairPattern") {
             Do(TestControlLabel.choose) {
                 With(Set<Pair<Int, Bool>>([
                     Pair(first: 1, second: true),
@@ -1789,9 +1924,12 @@ struct AlgorithmBuilderTests {
                     Assign(selected, to: number.expr)
                 }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(selected, 0)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let successors = try successors(named: "choose", in: compilation, from: initial)
 
@@ -1800,16 +1938,19 @@ struct AlgorithmBuilderTests {
 
     @Test("four Swift set choices preserve every combination and empty domains disable the step", arguments: [false, true])
     func lowersFourSetChoices(empty: Bool) throws {
-        let algorithm = Algorithm("FourChoices", scoped: { scope in
-            let selected = scope.sharedVar(_name: "selected", initial: 0)
+        let selected = Var<Int>("selected")
+        let algorithm = Algorithm("FourChoices") {
             Do(TestControlLabel.choose) {
                 With(Set<Int>([1, 2]), Set<Int>([10]), Set<Int>([100]),
                      empty ? Set<Int>([]) : Set<Int>([1000, 2000])) { a, b, c, d in
                     Assign(selected, to: a + b + c + d)
                 }
             }
-        })
-        let (compilation, initial) = try initialState(of: loweredSourceSpecification(algorithm))
+        }
+        let (compilation, initial) = try initialState(of: TLASpec(algorithm.model.name) {
+            Variable(selected, 0)
+            algorithm
+        }.loweredSourceModel())
         let next = try successors(named: "choose", in: compilation, from: initial)
         let actual = Set(try next.map { try value(named: "selected", in: $0, compilation: compilation) })
         #expect(actual == (empty ? [] : [.int(1111), .int(1112), .int(2111), .int(2112)]))
@@ -1817,8 +1958,8 @@ struct AlgorithmBuilderTests {
 
     @Test("Choose accepts a bounded Swift integer range")
     func lowersBoundedIntegerChoice() throws {
-        let algorithm = Algorithm("BoundedChoice", scoped: { scope in
-            let selected = scope.sharedVar(_name: "selected", initial: 0)
+        let selected = Var<Int>("selected")
+        let algorithm = Algorithm("BoundedChoice") {
             Each(Node.all) { _ in
                 Do(TestControlLabel.choose) {
                     Choose(1...3) { choice in
@@ -1826,9 +1967,12 @@ struct AlgorithmBuilderTests {
                     }
                 }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(selected, 0)
+            algorithm
+        }.loweredSourceModel()
         let (compilation, initial) = try initialState(of: spec)
         let successors = try successors(named: "choose", in: compilation, from: initial)
         #expect(Set(try successors.map { try value(named: "selected", in: $0, compilation: compilation) }) == [.int(1), .int(2), .int(3)])
@@ -1837,15 +1981,18 @@ struct AlgorithmBuilderTests {
 
     @Test("dependent typed function initialization is evaluated after earlier initial state choices")
     func lowersDependentFunctionInitialization() throws {
-        let algorithm = Algorithm("DependentInitial", scoped: { scope in
-            let seed = scope.sharedVar(_name: "seed", initiallyIn: SetExpr<Bool>.literal(false, true))
-            let _ = scope.sharedVar(_name: "mirrors", initial: Function<Node, Bool>.mapping { _ in seed.expr })
+        let seedField = Var<Bool>("seed")
+        let algorithm = Algorithm("DependentInitial") {
             Each(Node.all) { _ in
                 Do(TestControlLabel.stop) { Stop() }
             }
-        })
+        }
 
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = try TLASpec(algorithm.model.name) {
+            Variable(seedField, in: SetExpr<Bool>.literal(false, true))
+            Variable(Var<Function<Node, Bool>>("mirrors"), Function<Node, Bool>.mapping { _ in seedField.expr })
+            algorithm
+        }.loweredSourceModel()
         let compilation = try spec.compile()
         let seed = try #require(compilation.layout.testVariableID(named: "seed"))
         let mirrors = try #require(compilation.layout.testVariableID(named: "mirrors"))
@@ -1933,8 +2080,9 @@ private enum MissingAlgorithmLabel: String, CaseIterable {
 }
 
 @TLAModel
-private struct FunctionDomainGeneratedModel {
-    enum Step: String, CaseIterable { case done }
+private enum FunctionDomainGeneratedModel {
+    struct State { var successors: [Node: Set<Node>] }
+    enum Action: String, CaseIterable, Sendable { case done, Terminating }
 
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case first
@@ -1947,52 +2095,57 @@ private struct FunctionDomainGeneratedModel {
     }
 
     static var spec: TLASpec {
-        #spec("FunctionDomainGenerated") {
-            let FunctionDomainGenerated = Algorithm(scoped: { scope in
-                let successors = scope.sharedVar(_name: "successors", initiallyIn: Where(
-                    Functions(from: Node.all, to: Subsets(of: SetExpr<Node>.literal(.first, .second)))
-                ) { successor in
-                    ForAll(Node.all) { node in
-                        successor[node].cardinality == 1
-                    }
-                })
-
-                Do(Step.done) { Stop() }
+        #spec(State.self, actions: Action.self, named: "FunctionDomainGenerated") { (scope: SpecificationScope) in
+            let nodes = Set<Node>([.first, .second])
+            let state = State.initially(in: scope, successors: .oneOf(Where(
+                Functions(from: nodes, to: Subsets(of: nodes))
+            ) { successor in
+                ForAll(Node.all) { node in
+                    successor[node].cardinality == 1
+                }
+            }))
+            Algorithm("FunctionDomainGenerated") {
+                Do(Action.done) { Stop() }
                 Invariant("OneSuccessorPerNode") {
                     ForAll(Node.all) { node in
-                        successors[node].cardinality == 1
+                        state.successors[node].cardinality == 1
                     }
                 }
-            })
-            FunctionDomainGenerated
+            }
         }
     }
 }
 
 @TLAModel
-private struct StaticFormalSelectionModel {
-    enum Step: String, CaseIterable { case done }
+private enum StaticFormalSelectionModel {
+    struct State {
+        var current: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case done
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("StaticFormalSelection") {
-            let StaticFormalSelection = Algorithm(scoped: { scope in
-                let selected = Select(
-                    from: SetExpr<Int>.literal(1, 2, 3),
-                    matching: { value in value.expr % 2 == 0 }
-                )
-                let current: SharedVariable<Int> = scope.sharedVar(_name: "current", initial: selected)
-
-                Do(Step.done) { Stop() }
-                Invariant("SelectedEven") { current == 2 }
-            })
-            StaticFormalSelection
+        #spec(State.self, actions: Action.self, named: "StaticFormalSelection") { (scope: SpecificationScope) in
+            let selected = Select(
+                from: SetExpr<Int>.literal(1, 2, 3),
+                matching: { value in value.expr % 2 == 0 }
+            )
+            let state = State.initially(in: scope, current: .value(selected))
+            Algorithm("StaticFormalSelection") {
+                Do(Action.done) { Stop() }
+                Invariant("SelectedEven") { state.current == 2 }
+            }
         }
     }
 }
 
 @TLAModel
-private struct StaticFilteredFunctionSelectionModel {
-    enum Step: String, CaseIterable { case done }
+private enum StaticFilteredFunctionSelectionModel {
+    struct State { var current: [Node: Set<Node>] }
+    enum Action: String, CaseIterable, Sendable { case done, Terminating }
 
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case first
@@ -2007,25 +2160,21 @@ private struct StaticFilteredFunctionSelectionModel {
     }
 
     static var spec: TLASpec {
-        #spec("StaticFilteredFunctionSelection") {
-            let StaticFilteredFunctionSelection = Algorithm(scoped: { scope in
-                let successors = Select(
-                    from: Where(Functions(
-                        from: Node.all,
-                        to: Subsets(of: SetExpr<Node>.literal(.first, .second, .third, .fourth))
-                    )) { successor in
-                        ForAll(Node.all) { node in successor[node].cardinality == 2 }
-                    },
-                    matching: { successor in successor.expr == successor.expr }
-                )
-                let current: SharedVariable<Function<Node, SetExpr<Node>>> = scope.sharedVar(_name: "current",
-                    initial: successors
-                )
-
-                Do(Step.done) { Stop() }
-                Invariant("CurrentIsDefined") { current == current.expr }
-            })
-            StaticFilteredFunctionSelection
+        #spec(State.self, actions: Action.self, named: "StaticFilteredFunctionSelection") { (scope: SpecificationScope) in
+            let nodes = Set<Node>([.first, .second, .third, .fourth])
+            let successors = Select(
+                from: Where(Functions(from: nodes, to: Subsets(of: nodes))) { successor in
+                    ForAll(Node.all) { node in
+                        successor[node].cardinality == 2
+                    }
+                },
+                matching: { successor in successor.expr == successor.expr }
+            )
+            let state = State.initially(in: scope, current: .value(successors))
+            Algorithm("StaticFilteredFunctionSelection") {
+                Do(Action.done) { Stop() }
+                Invariant("CurrentIsDefined") { state.current == state.current.expr }
+            }
         }
     }
 }

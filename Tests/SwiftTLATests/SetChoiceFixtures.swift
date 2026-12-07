@@ -2,26 +2,36 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct SetChoiceMachine {
-    enum Step: String, CaseIterable { case pick }
+enum SetChoiceMachine {
+    struct Configuration {
+        @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1]), Set<Int>([1, 2])])) package let members: Set<Int>
+    }
+
+    struct State {
+        var selected: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec("SetChoiceMachine") { scope in
-            let members = scope.parameter(as: Set<Int>.self,
-                in: Set<Set<Int>>([Set<Int>([]), Set<Int>([1]), Set<Int>([1, 2])]))
-            let selected = scope.sharedVar(initial: 0)
-            Do(Step.pick) {
-                With(members) { member in
-                    Assign(selected, to: member)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SetChoiceMachine") { state, config in
+            Do(Action.pick) {
+                With(config.members) { member in
+                    Assign(state.selected, to: member)
                 }
             }
-            let empty = Validation(label: "Empty") { Bind(members, to: Set<Int>([])) }
+            SwiftTLA.Validation("empty", label: "Empty") {
+                Bind(config.members, to: [])
+            }
                 .expectDeadlock(.violated)
-            empty
-            let singleton = Validation(label: "Singleton") { Bind(members, to: Set<Int>([1])) }
-            singleton
-            let multiple = Validation(label: "Multiple") { Bind(members, to: Set<Int>([1, 2])) }
-            multiple
+            SwiftTLA.Validation("singleton", label: "Singleton") {
+                Bind(config.members, to: [1])
+            }
+            SwiftTLA.Validation("multiple", label: "Multiple") {
+                Bind(config.members, to: [1, 2])
+            }
         }
     }
 }

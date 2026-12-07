@@ -138,10 +138,8 @@ import Testing
         ]))
         let source = """
         {
-            let wrongInitialType = Algorithm(label: "WrongInitialType", scoped: { scope in
-                let key: SharedVariable<Key> = scope.sharedVar(_name: "key", initial: .second)
-            })
-            wrongInitialType
+            let key = Var<Key>("key")
+            Variable(key, .second)
         }
         """
         let closure = try #require(Parser.parse(source: source).statements.first?.item.as(ClosureExprSyntax.self))
@@ -470,17 +468,18 @@ import Testing
             typealias `Count` = Int
             typealias Counts = [Count]
             typealias `repeat` = Counts
-            enum Step: String, CaseIterable { case stay }
+            struct State { var outer: Count; var inner: Count }
+            enum Step: String, CaseIterable, Sendable { case stay, Terminating }
             static var spec: TLASpec {
-                #spec("AliasInitialStates") { scope in
-                    let outer: SharedVariable<Count> = scope.sharedVar(initiallyIn: Int.all)
-                    let aliasInitialStates = Algorithm(label: "AliasInitialStates", scoped: { algorithm in
-                        let inner: SharedVariable<Count> = algorithm.sharedVar(initial: outer + 1)
+                #spec(State.self, actions: Step.self, named: "AliasInitialStates") { (scope: SpecificationScope) in
+                    let state = State.initially(in: scope, outer: .oneOf(Int.all),
+                        inner: .value(State.initial(\\.outer) + 1))
+                    let aliasInitialStates = Algorithm(label: "AliasInitialStates") {
                         Do(Step.stay) {
-                            Assign(outer, to: outer)
-                            Assign(inner, to: inner)
+                            Assign(state.outer, to: state.outer)
+                            Assign(state.inner, to: state.inner)
                         }
-                    })
+                    }
                     aliasInitialStates
                 }
             }
@@ -502,15 +501,17 @@ import Testing
             expectedIntStateNames: ["outer", "inner"], expectedPredicateCount: 5)
         enum Step: String, CaseIterable { case stay }
         typealias Count = Int
-        let built = try TLASpec("AliasInitialStates") { scope in
-            let outer: SharedVariable<Count> = scope.sharedVar(_name: "outer", initiallyIn: Int.all)
-            let aliasInitialStates = Algorithm("aliasInitialStates", label: "AliasInitialStates", scoped: { algorithm in
-                let inner: SharedVariable<Count> = algorithm.sharedVar(_name: "inner", initial: outer + 1)
+        let outer = Var<Count>("outer")
+        let inner = Var<Count>("inner")
+        let built = try TLASpec("AliasInitialStates") {
+            Variable(outer, in: Int.all)
+            Variable(inner, outer + 1)
+            let aliasInitialStates = Algorithm("aliasInitialStates", label: "AliasInitialStates") {
                 Do(Step.stay) {
                     Assign(outer, to: outer)
                     Assign(inner, to: inner)
                 }
-            })
+            }
             aliasInitialStates
         }.compile()
         #expect(verified.program.identity == built.identity)

@@ -10,7 +10,7 @@ import SwiftTLAMacros
 
 // Explicit formal fixtures test call-by-name at the native compiler boundary.
 @TLAModel
-private struct RecursiveCallbackCapture {
+private enum RecursiveCallbackCapture {
     static var spec: TLASpec {
         #spec("RecursiveCallbackCapture") {
             let result = Var<Int>("result")
@@ -32,7 +32,7 @@ private struct RecursiveCallbackCapture {
 }
 
 @TLAModel
-private struct BoundedOperatorExecution {
+private enum BoundedOperatorExecution {
     static var spec: TLASpec {
         #spec("BoundedOperatorExecution") {
             let result = Var<Int>("result")
@@ -76,7 +76,7 @@ private struct BoundedOperatorExecution {
 }
 
 @TLAModel
-private struct UnusedOperatorArguments {
+private enum UnusedOperatorArguments {
     static var spec: TLASpec {
         #spec("UnusedOperatorArguments") {
             let result = Var<Int>("result")
@@ -122,7 +122,7 @@ private struct UnusedOperatorArguments {
 }
 
 @TLAModel
-private struct ExhaustedOperatorDepth {
+private enum ExhaustedOperatorDepth {
     static var spec: TLASpec {
         #spec("ExhaustedOperatorDepth") {
             let result = Var<Int>("result")
@@ -136,7 +136,7 @@ private struct ExhaustedOperatorDepth {
 }
 
 @TLAModel
-private struct NestedLambdaCallDepth {
+private enum NestedLambdaCallDepth {
     static var spec: TLASpec {
         #spec("NestedLambdaCallDepth") {
             let result = Var<Int>("result")
@@ -162,7 +162,7 @@ private struct NestedLambdaCallDepth {
 }
 
 @TLAModel
-private struct TailArgumentFailureOrder {
+private enum TailArgumentFailureOrder {
     static var spec: TLASpec {
         #spec("TailArgumentFailureOrder") {
             let result = Var<Int>("result")
@@ -208,7 +208,7 @@ private struct TailArgumentFailureOrder {
 }
 
 @TLAModel
-private struct EvaluatedArgumentReuse {
+private enum EvaluatedArgumentReuse {
     static var spec: TLASpec {
         #spec("EvaluatedArgumentReuse") {
             let result = Var<Int>("result")
@@ -269,7 +269,7 @@ private struct EvaluatedArgumentReuse {
 
 // Division reads the denominator first; argument forcing must preserve that order.
 @TLAModel
-private struct DivisionArgumentOrder {
+private enum DivisionArgumentOrder {
     static var spec: TLASpec {
         #spec("DivisionArgumentOrder") {
             let result = Var<Int>("result")
@@ -284,7 +284,7 @@ private struct DivisionArgumentOrder {
 }
 
 @TLAModel
-private struct FunctionArgumentOrder {
+private enum FunctionArgumentOrder {
     static var spec: TLASpec {
         #spec("FunctionArgumentOrder") {
             let result = Var<Int>("result")
@@ -303,15 +303,23 @@ private struct FunctionArgumentOrder {
 }
 
 @TLAModel
-private struct MissingFunctionKey {
-    enum Step: String, CaseIterable { case read }
+private enum MissingFunctionKey {
+    struct State {
+        var table: [Int: Int]
+        var key: Int = 1
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case read
+    }
 
     static var spec: TLASpec {
-        #spec("MissingFunctionKey") { scope in
-            let table: SharedVariable<[Int: Int]> = scope.sharedVar(initial: [0: 42])
-            let key = scope.sharedVar(initial: 1)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.read) { Assign(result, to: table[key]) }
+        #spec(State.self, actions: Action.self, named: "MissingFunctionKey") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                table: .value([0: 42]))
+
+            Do(Action.read) { Assign(state.result, to: state.table[state.key]) }
         }
     }
 }
@@ -328,7 +336,7 @@ private struct MissingFunctionKey {
             let successor = try #require(try runtime.successors(for: action, from: initial).first)
             #expect(try successor.state.value(for: result) == .integer(1))
         }
-        var machine = try RecursiveCallbackCapture.makeMachine()
+        var machine = try RecursiveCallbackCapture.Machine.makeMachine()
         try machine.send(.walk)
         #expect(machine.state.result == 1)
     }
@@ -342,7 +350,7 @@ private struct MissingFunctionKey {
         #expect(throws: EvalError.integerOverflow(.addition, operands: [Int.max, 1])) {
             try runtime.successors(for: action, from: initial)
         }
-        var machine = try FunctionArgumentOrder.makeMachine()
+        var machine = try FunctionArgumentOrder.Machine.makeMachine()
         let before = machine.state
         #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
             try machine.send(.read)
@@ -352,7 +360,7 @@ private struct MissingFunctionKey {
 
     @Test("a generated function read outside its domain fails without changing state")
     func missingFunctionKeyFails() throws {
-        var machine = try MissingFunctionKey.makeMachine()
+        var machine = try MissingFunctionKey.Machine.makeMachine()
         let before = machine.state
         #expect(throws: NativeMachineEvaluationError.functionArgumentOutsideDomain) {
             try machine.send(.read)
@@ -378,7 +386,7 @@ private struct MissingFunctionKey {
 
         let source = Parser.parse(source: try String(contentsOfFile: #filePath, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "MissingFunctionKey" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let visitor = try #require(try emitter.machineMembers().first {
@@ -410,7 +418,7 @@ private struct MissingFunctionKey {
         #expect(throws: EvalError.divisionByZero) {
             try runtime.successors(for: action, from: initial)
         }
-        var machine = try DivisionArgumentOrder.makeMachine()
+        var machine = try DivisionArgumentOrder.Machine.makeMachine()
         let before = machine.state
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.send(.divide)
@@ -426,7 +434,7 @@ private struct MissingFunctionKey {
         let action = try #require(compilation.layout.testActionID(named: "emptyMapping"))
         let result = try #require(compilation.layout.testVariableID(named: "result"))
         let successor = try #require(try runtime.successors(for: action, from: initial).first)
-        var machine = try UnusedOperatorArguments.makeMachine()
+        var machine = try UnusedOperatorArguments.Machine.makeMachine()
         #expect(try successor.state.value(for: result) == .integer(0))
         try machine.send(.emptyMapping)
         #expect(machine.state.result == 0)
@@ -440,7 +448,7 @@ private struct MissingFunctionKey {
         let action = try #require(compilation.layout.testActionID(named: "emptyDomain"))
         let result = try #require(compilation.layout.testVariableID(named: "result"))
         let successor = try #require(try runtime.successors(for: action, from: initial).first)
-        var machine = try UnusedOperatorArguments.makeMachine()
+        var machine = try UnusedOperatorArguments.Machine.makeMachine()
         #expect(try successor.state.value(for: result) == .integer(7))
         try machine.send(.emptyDomain)
         #expect(machine.state.result == 7)
@@ -452,8 +460,8 @@ private struct MissingFunctionKey {
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let result = try #require(compilation.layout.testVariableID(named: "result"))
-        var formalMachine = try UnusedOperatorArguments.makeMachine()
-        var localMachine = try UnusedOperatorArguments.makeMachine()
+        var formalMachine = try UnusedOperatorArguments.Machine.makeMachine()
+        var localMachine = try UnusedOperatorArguments.Machine.makeMachine()
         let formalAction = try #require(compilation.layout.testActionID(named: "formal"))
         let localAction = try #require(compilation.layout.testActionID(named: "local"))
         let formalSuccessor = try #require(try runtime.successors(for: formalAction, from: initial).first)
@@ -476,7 +484,7 @@ private struct MissingFunctionKey {
         #expect(throws: EvalError.recursionDepthExceeded(limit)) {
             try runtime.successors(for: action, from: initial)
         }
-        var machine = try ExhaustedOperatorDepth.makeMachine()
+        var machine = try ExhaustedOperatorDepth.Machine.makeMachine()
         let before = machine.state
         #expect(throws: NativeMachineEvaluationError.recursionDepthExceeded(limit)) {
             try machine.send(.loop)
@@ -509,7 +517,7 @@ private struct MissingFunctionKey {
                 Issue.record("A compiled call-depth limit became a completed model failure")
             }
         }
-        var machine = try NestedLambdaCallDepth.makeMachine()
+        var machine = try NestedLambdaCallDepth.Machine.makeMachine()
         let before = machine.state
         #expect(throws: NativeMachineEvaluationError.recursionDepthExceeded(limit)) {
             try _visitNativeInitialBranch {
@@ -529,7 +537,7 @@ private struct MissingFunctionKey {
         let action = try #require(compilation.layout.testActionID(named: "complete"))
         let result = try #require(compilation.layout.testVariableID(named: "result"))
         let successor = try #require(try runtime.successors(for: action, from: initial).first)
-        var machine = try NestedLambdaCallDepth.makeMachine()
+        var machine = try NestedLambdaCallDepth.Machine.makeMachine()
         try machine.send(.complete)
         #expect(machine.state.result == 0)
         #expect(try successor.state.value(for: result) == .integer(machine.state.result))
@@ -549,7 +557,7 @@ private struct MissingFunctionKey {
         #expect(throws: EvalError.divisionByZero) {
             try runtime.successors(for: belowLimit, from: initial)
         }
-        var machine = try TailArgumentFailureOrder.makeMachine()
+        var machine = try TailArgumentFailureOrder.Machine.makeMachine()
         let before = machine.state
         #expect(throws: NativeMachineEvaluationError.recursionDepthExceeded(limit)) {
             try machine.send(.atLimit)
@@ -568,7 +576,7 @@ private struct MissingFunctionKey {
         let action = try #require(compilation.layout.testActionID(named: "finish"))
         let result = try #require(compilation.layout.testVariableID(named: "result"))
         let successor = try #require(try runtime.successors(for: action, from: initial).first)
-        var machine = try EvaluatedArgumentReuse.makeMachine()
+        var machine = try EvaluatedArgumentReuse.Machine.makeMachine()
         try machine.send(.finish)
         #expect(machine.state.result == 0)
         #expect(try successor.state.value(for: result) == .integer(machine.state.result))
@@ -582,7 +590,7 @@ private struct MissingFunctionKey {
         let action = try #require(compilation.layout.testActionID(named: "reuseOrdinary"))
         let result = try #require(compilation.layout.testVariableID(named: "result"))
         let successor = try #require(try runtime.successors(for: action, from: initial).first)
-        var machine = try EvaluatedArgumentReuse.makeMachine()
+        var machine = try EvaluatedArgumentReuse.Machine.makeMachine()
         #expect(try successor.state.value(for: result) == .integer(0))
         try machine.send(.reuseOrdinary)
         #expect(machine.state.result == 0)
@@ -596,7 +604,7 @@ private struct MissingFunctionKey {
         let action = try #require(compilation.layout.testActionID(named: "reuseLet"))
         let result = try #require(compilation.layout.testVariableID(named: "result"))
         let successor = try #require(try runtime.successors(for: action, from: initial).first)
-        var machine = try EvaluatedArgumentReuse.makeMachine()
+        var machine = try EvaluatedArgumentReuse.Machine.makeMachine()
         #expect(try successor.state.value(for: result) == .integer(0))
         try machine.send(.reuseLet)
         #expect(machine.state.result == 0)
@@ -611,7 +619,7 @@ private struct MissingFunctionKey {
         #expect(throws: EvalError.divisionByZero) {
             try runtime.successors(for: action, from: initial)
         }
-        var machine = try TailArgumentFailureOrder.makeMachine()
+        var machine = try TailArgumentFailureOrder.Machine.makeMachine()
         let before = machine.state
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.send(.earlyFailure)
@@ -628,7 +636,7 @@ private struct MissingFunctionKey {
         #expect(throws: EvalError.divisionByZero) {
             try runtime.successors(for: action, from: initial)
         }
-        var machine = try TailArgumentFailureOrder.makeMachine()
+        var machine = try TailArgumentFailureOrder.Machine.makeMachine()
         let before = machine.state
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.send(.reverseFailure)
@@ -643,7 +651,7 @@ private struct MissingFunctionKey {
         let result = try #require(compilation.layout.testVariableID(named: "result"))
         let accepted = try #require(compilation.layout.testActionID(named: "accepted"))
         let successor = try #require(try runtime.successors(for: accepted, from: initial).first)
-        var machine = try BoundedOperatorExecution.makeMachine()
+        var machine = try BoundedOperatorExecution.Machine.makeMachine()
         try machine.send(.accepted)
         #expect(machine.state.result == 7)
         #expect(try successor.state.value(for: result) == .integer(machine.state.result))
@@ -659,7 +667,7 @@ private struct MissingFunctionKey {
             #expect(throws: formalError) {
                 try runtime.successors(for: action, from: initial)
             }
-            var machine = try BoundedOperatorExecution.makeMachine()
+            var machine = try BoundedOperatorExecution.Machine.makeMachine()
             let before = machine.state
             #expect(throws: nativeError) { try machine.send(nativeAction) }
             #expect(machine.state == before)

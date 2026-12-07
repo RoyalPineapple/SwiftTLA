@@ -5,10 +5,9 @@ import SwiftTLAMacros
 /// The smallest end-to-end witness: a finite map holds typed records, an
 /// atomic action updates one nested field, and generated state stays typed.
 @TLAModel
-private struct StructuredCarModel {
-    enum Step: String, CaseIterable { case open }
+private enum StructuredCarModel {
 
-    enum Car: String, CaseIterable, FiniteTLAValueDomain {
+    enum Car: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case north
         case south
 
@@ -18,7 +17,7 @@ private struct StructuredCarModel {
         var tlaValue: TLAValue { .string(rawValue) }
     }
 
-    enum Door: String, CaseIterable, FiniteTLAValueDomain {
+    enum Door: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case closed
         case open
 
@@ -28,25 +27,33 @@ private struct StructuredCarModel {
         var tlaValue: TLAValue { .string(rawValue) }
     }
 
-    struct CarState: Hashable, Sendable {
+    struct CarState: Hashable, Sendable, FormalCollectionElement {
         let floor: Int
         let door: Door
     }
 
+    struct State {
+        var cars: FormalDictionary<Car, CarState> = [
+            Car.north: CarState(floor: 1, door: .closed),
+            Car.south: CarState(floor: 2, door: .closed)
+        ]
+    }
+
+    enum Action: Hashable, Sendable {
+        case open(process: Car)
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("StructuredCar") {
-            let structuredCar = Algorithm(label: "StructuredCar", scoped: { scope in
-                let cars = scope.sharedVar(_name: "cars", initial: Function<Car, CarState>.literal(
-                    (.north, CarState(floor: 1, door: .closed)),
-                    (.south, CarState(floor: 2, door: .closed))
-                ))
+        #spec(State.self, actions: Action.self, named: "StructuredCar") { state in
+            let structuredCar = Algorithm(label: "StructuredCar") {
 
                 Each(Car.all) { car in
-                    Do(Step.open, when: cars[car].door == Door.closed) {
-                        Assign(cars[car].door, to: Door.open)
+                    Do(Action.Label.open, when: state.cars[car].door == Door.closed) {
+                        Assign(state.cars[car].door, to: Door.open)
                     }
                 }
-            })
+            }
             structuredCar
         }
     }
@@ -56,7 +63,7 @@ private struct StructuredCarModel {
 struct StructuredAlgorithmTests {
     @Test("record-valued map updates survive #spec, lowering, and generated state")
     func generatedStateRetainsNestedTypedRecordUpdate() throws {
-        var machine = try StructuredCarModel.makeMachine()
+        var machine = try StructuredCarModel.Machine.makeMachine()
         let transitionBefore = machine.state
         try machine.send(.open(process: .north))
 
@@ -70,16 +77,15 @@ struct StructuredAlgorithmTests {
 
     @Test("function comprehensions retain typed record values through lowering and evaluation")
     func loweredFunctionComprehensionRetainsRecords() throws {
-        let algorithm = Algorithm("StructuredComprehension", scoped: { scope in
-            let cars = scope.sharedVar(_name: "cars",
-                initial: Function<StructuredCarModel.Car, StructuredCarModel.CarState>.mapping { _ in
-                    StructuredCarModel.CarState(floor: 4, door: .closed)
-                }
-            )
-            Do(TestControlLabel.hold) { Assign(cars, to: cars.expr) }
-        })
-
-        let spec = try loweredSourceSpecification(algorithm)
+        let spec = TLASpec("StructuredComprehension") {
+            let cars = Var<Function<StructuredCarModel.Car, StructuredCarModel.CarState>>("cars")
+            Variable(cars, Function<StructuredCarModel.Car, StructuredCarModel.CarState>.mapping { _ in
+                StructuredCarModel.CarState(floor: 4, door: .closed)
+            })
+            Algorithm("StructuredComprehension") {
+                Do(TestControlLabel.hold) { Assign(cars, to: cars.expr) }
+            }
+        }
         let compilation = try spec.compile()
         let initial = try #require(try CompiledRuntime(compilation: compilation).initialStates().first)
         let cars = try #require(compilation.layout.testVariableID(named: "cars"))

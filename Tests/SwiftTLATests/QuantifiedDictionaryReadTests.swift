@@ -26,7 +26,7 @@ struct QuantifiedDictionaryReadTests {
         #expect(throws: EvalError.divisionByZero) { try holds("arithmeticFirst") }
         #expect(throws: EvalError.functionArgumentOutsideDomain(.integer(2))) { try holds("lookupFirst") }
 
-        let machine = try QuantifiedDictionaryReadModel.makeMachine()
+        let machine = try QuantifiedDictionaryReadModel.Machine.makeMachine()
         #expect(try machine.violatedInvariants(checking: [.guarded, .cells], atLevel: 0).isEmpty)
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {
             try machine.violatedInvariants(checking: [.arithmeticFirst], atLevel: 0)

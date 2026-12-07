@@ -2,18 +2,24 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct OrderedOverflowModel {
-    package enum Step: String, CaseIterable { case advance }
+package enum OrderedOverflowModel {
+    package struct State {
+        package var count: Int = 9_223_372_036_854_775_806
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     package static var spec: TLASpec {
-        #spec("OrderedOverflow") {
-            let algorithm = Algorithm(label: "OrderedOverflow", scoped: { scope in
-                let count = scope.sharedVar(initial: 9_223_372_036_854_775_806)
-                Do(Step.advance) {
-                    Assign(count, to: count + 1)
-                    Assign(count, to: count + 1)
+        #spec(State.self, actions: Action.self, named: "OrderedOverflow") { state in
+            let algorithm = Algorithm(label: "OrderedOverflow") {
+                Do(Action.advance) {
+                    Assign(state.count, to: state.count + 1)
+                    Assign(state.count, to: state.count + 1)
                 }
-            })
+            }
             algorithm
         }
     }

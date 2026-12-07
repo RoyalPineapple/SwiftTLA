@@ -812,7 +812,7 @@ package enum ArithmeticAssignmentEvidence {
 
     private static func observe(_ program: CompiledProgram) throws -> ArithmeticAssignmentFailureReceipt {
         let invalid = InitialFailureEvidenceError.unsupportedNativeOutcome
-        let machine = try OrderedOverflowModel.makeMachine()
+        let machine = try OrderedOverflowModel.Machine.makeMachine()
         let before = try machine.formalProjection(of: machine.snapshot)
         var context = CheckingContext(registers: try machine.initialCheckingRegisters())
         context.startRecordingOrderedIntAssignmentFailures()

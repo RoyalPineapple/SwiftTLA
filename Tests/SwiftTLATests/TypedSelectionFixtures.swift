@@ -2,287 +2,399 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct IncreasingSelection {
-    enum Step: String, CaseIterable { case advance }
+enum IncreasingSelection {
+    struct State {
+        var position: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let increasingSelection = Algorithm(label: "IncreasingSelection", scoped: { scope in
-                let position = scope.sharedVar(initial: 0)
-                While(Step.advance, true) {
-                    Assign(position, to: Select(from: Set<Int>([1, 2, 3])) { candidate in
-                        candidate.expr > position
+        #spec(State.self, actions: Action.self) { state in
+            let increasingSelection = Algorithm(label: "IncreasingSelection") {
+                While(Action.advance, true) {
+                    Assign(state.position, to: Select(from: Set<Int>([1, 2, 3])) { candidate in
+                        candidate.expr > state.position
                     })
                 }
-            })
+            }
             increasingSelection
         }
     }
 }
 
 @TLAModel
-struct ClosedMissingSelection {
-    enum Step: String, CaseIterable { case advance }
+enum ClosedMissingSelection {
+    struct State {
+        var position: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let closedMissingSelection = Algorithm(scoped: { scope in
-                let position = scope.sharedVar(initial: 0)
-                Do(Step.advance) {
-                    Assign(position, to: Select(from: Set<Int>([1])) { _ in false })
+        #spec(State.self, actions: Action.self) { state in
+            let closedMissingSelection = Algorithm {
+                Do(Action.advance) {
+                    Assign(state.position, to: Select(from: Set<Int>([1])) { _ in false })
                 }
-            })
+            }
             closedMissingSelection
         }
     }
 }
 
 @TLAModel
-struct MissingStringSelection {
-    enum Step: String, CaseIterable { case select }
+enum MissingStringSelection {
+    struct State {
+        var selected: FormalString = "none"
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case select
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let missingStringSelection = Algorithm(scoped: { scope in
-                let selected = scope.sharedVar(initial: "none")
-                Do(Step.select) {
-                    Assign(selected, to: Select(from: Set<String>(["alpha"])) { _ in false })
+        #spec(State.self, actions: Action.self) { state in
+            let missingStringSelection = Algorithm {
+                Do(Action.select) {
+                    Assign(state.selected, to: Select(from: Set<FormalString>(["alpha"])) { _ in false })
                 }
-            })
+            }
             missingStringSelection
         }
     }
 }
 
 @TLAModel
-struct NestedMissingSelection {
-    enum Step: String, CaseIterable { case advance }
+enum NestedMissingSelection {
+    struct State {
+        var position: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let nestedMissingSelection = Algorithm(scoped: { scope in
-                let position = scope.sharedVar(initial: 0)
-                Do(Step.advance) {
-                    Assign(position, to: Select(from: Set<Int>([1])) { _ in false } + 1)
+        #spec(State.self, actions: Action.self) { state in
+            let nestedMissingSelection = Algorithm {
+                Do(Action.advance) {
+                    Assign(state.position, to: Select(from: Set<Int>([1])) { _ in false } + 1)
                 }
-            })
+            }
             nestedMissingSelection
         }
     }
 }
 
 @TLAModel
-struct AggregateMissingSelection {
-    enum Step: String, CaseIterable { case select }
+enum AggregateMissingSelection {
+    struct State {
+        var selected: [Int]
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case select
+    }
 
     static var spec: TLASpec {
-        #spec("AggregateMissingSelection") { scope in
-            let selected = scope.sharedVar(initial: TupleExpr<Int>())
-            Do(Step.select) {
-                Assign(selected, to: TupleExpr<Int>.literal(
+        #spec(State.self, actions: Action.self, named: "AggregateMissingSelection") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                selected: .value(Array<Int>([])))
+
+            Do(Action.select) {
+                Assign(state.selected, to: TupleExpr<Int>.literal(
                     Select(from: Set<Int>([1])) { _ in false }, 0
-                ))
+                ).assuming(Array<Int>.self))
             }
         }
     }
 }
 
 @TLAModel
-struct NestedOverflowSelection {
-    enum Step: String, CaseIterable { case advance }
+enum NestedOverflowSelection {
+    struct State {
+        var position: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let nestedOverflowSelection = Algorithm(scoped: { scope in
-                let position = scope.sharedVar(initial: 0)
-                Do(Step.advance) {
-                    Assign(position, to: Select(from: Set<Int>([9_223_372_036_854_775_807])) { _ in true } + 1)
+        #spec(State.self, actions: Action.self) { state in
+            let nestedOverflowSelection = Algorithm {
+                Do(Action.advance) {
+                    Assign(state.position, to: Select(from: Set<Int>([9_223_372_036_854_775_807])) { _ in true } + 1)
                 }
-            })
+            }
             nestedOverflowSelection
         }
     }
 }
 
 @TLAModel
-struct BooleanSelection {
-    enum Step: String, CaseIterable { case select }
+enum BooleanSelection {
+    struct State {
+        var flag: Bool = true
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case select
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("BooleanSelection") { scope in
-            let booleanSelection = Algorithm(scoped: { scope in
-                let flag = scope.sharedVar(initial: true)
-                Do(Step.select) {
-                    Assign(flag, to: Select(from: Set<Bool>([true, false])) { _ in true })
+        #spec(State.self, actions: Action.self, named: "BooleanSelection") { state in
+            let booleanSelection = Algorithm {
+                Do(Action.select) {
+                    Assign(state.flag, to: Select(from: Set<Bool>([true, false])) { _ in true })
                 }
-            })
+            }
             booleanSelection
         }
     }
 }
 
 @TLAModel
-struct EnumSelection {
+enum EnumSelection {
     enum Mode: String, CaseIterable, FiniteTLAValueDomain {
         case zed, alpha
         static var defaultValue: Self { .zed }
         static let finiteValues = allCases
     }
-    enum Step: String, CaseIterable { case select }
+
+    struct State {
+        var selected: Mode
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case select
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let enumSelection = Algorithm(scoped: { scope in
-                let selected = scope.sharedVar(initial: Mode.zed)
-                Do(Step.select) {
-                    Assign(selected, to: Select(from: Mode.all) { _ in true })
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                selected: .value(Mode.zed))
+            let enumSelection = Algorithm {
+                Do(Action.select) {
+                    Assign(state.selected, to: Select(from: Mode.all) { _ in true })
                 }
-            })
+            }
             enumSelection
         }
     }
 }
 
 @TLAModel
-struct StringSelection {
-    enum Step: String, CaseIterable { case select }
+enum StringSelection {
+    struct State {
+        var selected: FormalString = "zed"
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case select
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let stringSelection = Algorithm(scoped: { scope in
-                let selected = scope.sharedVar(initial: "zed")
-                Do(Step.select) {
-                    Assign(selected, to: Select(from: Set<String>(["zed", "alpha"])) { _ in true })
+        #spec(State.self, actions: Action.self) { state in
+            let stringSelection = Algorithm {
+                Do(Action.select) {
+                    Assign(state.selected, to: Select(from: Set<FormalString>(["zed", "alpha"])) { _ in true })
                 }
-            })
+            }
             stringSelection
         }
     }
 }
 
 @TLAModel
-struct CanonicalUnicodeStringSelection {
-    enum Step: String, CaseIterable { case select }
+enum CanonicalUnicodeStringSelection {
+    struct State {
+        var selected: FormalString = "é"
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case select
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let canonicalUnicodeStringSelection = Algorithm(scoped: { scope in
-                let selected = scope.sharedVar(initial: "é")
-                Do(Step.select) {
-                    Assign(selected, to: Select(from: Set<String>(["é", "z"])) { _ in true })
+        #spec(State.self, actions: Action.self) { state in
+            let canonicalUnicodeStringSelection = Algorithm {
+                Do(Action.select) {
+                    Assign(state.selected, to: Select(from: Set<FormalString>(["é", "z"])) { _ in true })
                 }
-            })
+            }
             canonicalUnicodeStringSelection
         }
     }
 }
 
 @TLAModel
-struct StateDependentUnicodeStringSelection {
-    enum Step: String, CaseIterable { case select }
+enum StateDependentUnicodeStringSelection {
+    struct State {
+        var candidates: Set<FormalString>
+        var selected: FormalString = "é"
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case select
+    }
 
     static var spec: TLASpec {
-        #spec("StateDependentUnicodeStringSelection") { scope in
-            let candidates = scope.sharedVar(initial: Set<String>(["é", "z"]))
-            let selected = scope.sharedVar(initial: "é")
-            Do(Step.select) {
-                Assign(selected, to: Select(from: candidates) { _ in true })
+        #spec(State.self, actions: Action.self, named: "StateDependentUnicodeStringSelection") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                candidates: .value(Set<FormalString>(["é", "z"])))
+
+            Do(Action.select) {
+                Assign(state.selected, to: Select(from: state.candidates) { _ in true })
             }
         }
     }
 }
 
 @TLAModel
-struct SequenceSelection {
-    enum Step: String, CaseIterable { case select }
+enum SequenceSelection {
+    struct State {
+        var selected: [Int]
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case select
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let sequenceSelection = Algorithm(scoped: { scope in
-                let selected = scope.sharedVar(initial: [2])
-                Do(Step.select) {
-                    Assign(selected, to: Select(from: Set<[Int]>([[2], [1, 0], [1]])) { _ in true })
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                selected: .value([2]))
+            let sequenceSelection = Algorithm {
+                Do(Action.select) {
+                    Assign(state.selected, to: Select(from: Set<[Int]>([[2], [1, 0], [1]])) { _ in true })
                 }
-            })
+            }
             sequenceSelection
         }
     }
 }
 
 @TLAModel
-struct ConditionalSelectionFailure {
-    enum Step: String, CaseIterable { case select }
+enum ConditionalSelectionFailure {
+    struct State {
+        var attempt: Bool
+        var selected: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case select
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let conditionalSelectionFailure = Algorithm(scoped: { scope in
-                let attempt = scope.sharedVar(initiallyIn: SetExpr<Bool>.literal(false, true))
-                let selected = scope.sharedVar(initial: 0)
-                Do(Step.select) {
-                    If(attempt) {
-                        Assign(selected, to: Select(from: Set<Int>([1])) { _ in false })
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                attempt: .oneOf(SetExpr<Bool>.literal(false, true)))
+            let conditionalSelectionFailure = Algorithm {
+                Do(Action.select) {
+                    If(state.attempt) {
+                        Assign(state.selected, to: Select(from: Set<Int>([1])) { _ in false })
                     } else: {
-                        Assign(selected, to: 2)
+                        Assign(state.selected, to: 2)
                     }
                 }
-            })
+            }
             conditionalSelectionFailure
         }
     }
 }
 
 @TLAModel
-struct ConditionalChoiceConditionFailure {
-    enum Step: String, CaseIterable { case select }
+enum ConditionalChoiceConditionFailure {
+    struct State {
+        var selected: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case select
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let conditionalChoiceConditionFailure = Algorithm(scoped: { scope in
-                let selected = scope.sharedVar(initial: 0)
-                Do(Step.select) {
+        #spec(State.self, actions: Action.self) { state in
+            let conditionalChoiceConditionFailure = Algorithm {
+                Do(Action.select) {
                     If(Select(from: Set<Bool>([true])) { _ in false }) {
-                        Assign(selected, to: 1)
+                        Assign(state.selected, to: 1)
                     } else: {
-                        Assign(selected, to: 2)
+                        Assign(state.selected, to: 2)
                     }
                 }
-            })
+            }
             conditionalChoiceConditionFailure
         }
     }
 }
 
 @TLAModel
-struct DynamicSequenceSelection {
-    enum Step: String, CaseIterable { case select }
+enum DynamicSequenceSelection {
+    struct State {
+        var candidates: Set<[Int]>
+        var selected: [Int]
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case select
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let dynamicSequenceSelection = Algorithm(scoped: { scope in
-                let candidates = scope.sharedVar(initial: Set<[Int]>([[2], [1, 0], [1]]))
-                let selected = scope.sharedVar(initial: [2])
-                Do(Step.select) {
-                    Assign(selected, to: Select(from: candidates) { _ in true })
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                candidates: .value(Set<[Int]>([[2], [1, 0], [1]])),
+                selected: .value([2]))
+            let dynamicSequenceSelection = Algorithm {
+                Do(Action.select) {
+                    Assign(state.selected, to: Select(from: state.candidates) { _ in true })
                 }
-            })
+            }
             dynamicSequenceSelection
         }
     }
 }
 
 @TLAModel
-struct DynamicBooleanSequenceSelection {
-    enum Step: String, CaseIterable { case select }
+enum DynamicBooleanSequenceSelection {
+    struct State {
+        var candidates: Set<[Bool]>
+        var selected: [Bool]
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case select
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec {
-            let dynamicBooleanSequenceSelection = Algorithm(scoped: { scope in
-                let candidates = scope.sharedVar(initial: Set<[Bool]>([[true], [false, true], [false]]))
-                let selected = scope.sharedVar(initial: [true])
-                Do(Step.select) {
-                    Assign(selected, to: Select(from: candidates) { _ in true })
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                candidates: .value(Set<[Bool]>([[true], [false, true], [false]])),
+                selected: .value([true]))
+            let dynamicBooleanSequenceSelection = Algorithm {
+                Do(Action.select) {
+                    Assign(state.selected, to: Select(from: state.candidates) { _ in true })
                 }
-            })
+            }
             dynamicBooleanSequenceSelection
         }
     }

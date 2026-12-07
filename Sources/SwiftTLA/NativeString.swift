@@ -5,7 +5,7 @@ public typealias FormalString = _NativeString
 
 /// Native string storage that preserves an explicit formal encoding.
 @_documentation(visibility: internal)
-public struct _NativeString: Hashable, Sendable, Comparable, TLAValueType,
+public struct _NativeString: FormalCollectionElement, Hashable, Sendable, Comparable, TLAValueType,
     ExpressibleByStringLiteral, ExpressibleByStringInterpolation, CustomStringConvertible {
     private let value: String
 
@@ -30,6 +30,8 @@ public struct _NativeString: Hashable, Sendable, Comparable, TLAValueType,
     public static func == (lhs: Self, rhs: Self) -> Bool {
         FormalStringIdentity.equal(lhs.value, rhs.value)
     }
+    public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
+    public static func hash(_ value: Self, into hasher: inout Hasher) { value.hash(into: &hasher) }
     public static func < (lhs: Self, rhs: Self) -> Bool {
         FormalStringIdentity.less(lhs.value, rhs.value)
     }

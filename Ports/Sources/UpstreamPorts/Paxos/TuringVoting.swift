@@ -8,76 +8,90 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TuringVotingModel {
-    package enum Member: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case a1, a2, a3
         package static var defaultValue: Self { .a1 }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Choice: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Choice: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case v1, v2
         package static var defaultValue: Self { .v1 }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    private enum Step: String, CaseIterable {
-        case increase = "IncreaseMaxBal", vote = "VoteFor"
+    package struct Configuration {
+        @TLAName("MaxBallot") @TLADomain(IntRange(1, through: 2)) package let maxBallot: Int
+        @TLADomain(FormalSet<FormalSet<Member>>([FormalSet<Member>([.a1, .a2, .a3]), FormalSet<Member>([.a1])])) package let acceptors: FormalSet<Member>
+        @TLADomain(FormalSet<FormalSet<Choice>>([FormalSet<Choice>([.v1, .v2]), FormalSet<Choice>([.v1])])) package let values: FormalSet<Choice>
+        @TLADomain(FormalSet<FormalSet<FormalSet<Member>>>([
+                FormalSet<FormalSet<Member>>([[Member.a1, Member.a2], [Member.a1, Member.a3], [Member.a2, Member.a3]]), FormalSet<FormalSet<Member>>([[Member.a1]])
+            ])) package let quorums: FormalSet<FormalSet<Member>>
+    }
+
+    package struct State {
+        package var votes: FormalDictionary<Member, FormalSet<Pair<Int, Choice>>>
+        package var maxBal: FormalDictionary<Member, Int>
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("IncreaseMaxBal") case increase(a: Member, b: Int)
+        @TLAName("VoteFor") case vote(a: Member, b: Int, v: Choice)
     }
 
     package static var spec: TLASpec {
-        #spec("TuringVoting") { scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "TuringVoting") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers, .finiteSets)
-            let MaxBallot = scope.parameter(as: Int.self, in: 1...2)
-            let ballots = IntRange(0, through: MaxBallot)
-            let acceptors = scope.parameter(as: Set<Member>.self, in: Set<Set<Member>>([Set([.a1, .a2, .a3]), Set([.a1])]))
-            let values = scope.parameter(as: Set<Choice>.self, in: Set<Set<Choice>>([Set([.v1, .v2]), Set([.v1])]))
-            let quorums = scope.parameter(as: Set<Set<Member>>.self, in: Set<Set<Set<Member>>>([
-                Set<Set<Member>>([[Member.a1, Member.a2], [Member.a1, Member.a3], [Member.a2, Member.a3]]), Set<Set<Member>>([[Member.a1]])
-            ]))
-            let votes = scope.sharedVar(initial: Dictionary<Member, Set<Pair<Int, Choice>>>.mapping(over: acceptors) { _ in
-                Set<Pair<Int, Choice>>()
-            })
-            let maxBal = scope.sharedVar(initial: Dictionary<Member, Int>.mapping(over: acceptors) { _ in -1 })
+            let maxBallot = config.maxBallot
+            let ballots = IntRange(0, through: maxBallot)
+            let acceptors = config.acceptors
+            let values = config.values
+            let quorums = config.quorums
+            let state = State.initially(in: scope,
+                votes: .value(FormalDictionary<Member, FormalSet<Pair<Int, Choice>>>.mapping(over: acceptors) { _ in
+                FormalSet<Pair<Int, Choice>>()
+            }),
+                maxBal: .value(FormalDictionary<Member, Int>.mapping(over: acceptors) { _ in -1 }))
 
-            Do(Step.increase, over: acceptors, ballots) { a, b in
-                Guard(b > maxBal[a])
-                maxBal[a].set(b)
+            Do(Action.Label.increase, over: acceptors, ballots) { a, b in
+                Guard(b > state.maxBal[a])
+                state.maxBal[a].set(b)
             }
-            Do(Step.vote, over: acceptors, ballots, values) { a, b, v in
-                Guard(maxBal[a] <= b)
-                Guard(!votes[a].contains { vote in vote.first() == b })
+            Do(Action.Label.vote, over: acceptors, ballots, values) { a, b, v in
+                Guard(state.maxBal[a] <= b)
+                Guard(!state.votes[a].contains { vote in vote.first() == b })
                 Guard(acceptors.allSatisfy { other in
-                    other == a || votes[other].allSatisfy { vote in vote.first() != b || vote.second() == v }
+                    other == a || state.votes[other].allSatisfy { vote in vote.first() != b || vote.second() == v }
                 })
                 With(quorums) { quorum in
-                    Guard(quorum.allSatisfy { member in maxBal[member] >= b })
+                    Guard(quorum.allSatisfy { member in state.maxBal[member] >= b })
                     let priorBallots = IntRange(-1, through: b - 1).filter { c in
-                        c == -1 || quorum.contains { member in votes[member].contains(Pair<Int, Choice>.literal(c, v)) }
+                        c == -1 || quorum.contains { member in state.votes[member].contains(Pair<Int, Choice>.literal(c, v)) }
                     }
                     let observedBallots = quorum.flatMapping { (member: WithValue<Member>) in
-                        votes[member].mapping { (vote: WithValue<Pair<Int, Choice>>) in vote.first() }
+                        state.votes[member].mapping { (vote: WithValue<Pair<Int, Choice>>) in vote.first() }
                     }
                     Guard(priorBallots.contains { (c: WithValue<Int>) in
                         !observedBallots.contains { (prior: WithValue<Int>) in c < prior && prior < b }
                     })
-                    votes[a].set(votes[a].inserting(Pair<Int, Choice>.literal(b, v)))
-                    maxBal[a].set(b)
+                    state.votes[a].set(state.votes[a].inserting(Pair<Int, Choice>.literal(b, v)))
+                    state.maxBal[a].set(b)
                 }
             }
 
-            let typeOK = votes.keys == acceptors.expr && maxBal.keys == acceptors.expr && acceptors.allSatisfy { a in
-                IntRange(-1, through: MaxBallot).contains(maxBal[a])
-                    && votes[a].allSatisfy { vote in ballots.contains(vote.first()) && values.contains(vote.second()) }
+            let typeOK = state.votes.keys == acceptors.expr && state.maxBal.keys == acceptors.expr && acceptors.allSatisfy { a in
+                IntRange(-1, through: maxBallot).contains(state.maxBal[a])
+                    && state.votes[a].allSatisfy { vote in ballots.contains(vote.first()) && values.contains(vote.second()) }
             }
             let votesSafe = acceptors.allSatisfy { (a: WithValue<Member>) in
-                votes[a].allSatisfy { (vote: WithValue<Pair<Int, Choice>>) in
+                state.votes[a].allSatisfy { (vote: WithValue<Pair<Int, Choice>>) in
                     IntRange(0, through: vote.first() - 1).allSatisfy { (c: WithValue<Int>) in
-                        quorums.contains { (quorum: WithValue<Set<Member>>) in
+                        quorums.contains { (quorum: WithValue<FormalSet<Member>>) in
                             quorum.allSatisfy { (member: WithValue<Member>) in
-                                votes[member].contains(Pair<Int, Choice>.literal(c, vote.second()))
-                                    || (maxBal[member] > c && !votes[member].contains { (prior: WithValue<Pair<Int, Choice>>) in prior.first() == c })
+                                state.votes[member].contains(Pair<Int, Choice>.literal(c, vote.second()))
+                                    || (state.maxBal[member] > c && !state.votes[member].contains { (prior: WithValue<Pair<Int, Choice>>) in prior.first() == c })
                             }
                         }
                     }
@@ -85,14 +99,14 @@ package enum TuringVotingModel {
             }
             let oneValuePerBallot = ballots.allSatisfy { b in
                 values.filter { v in
-                    acceptors.contains { a in votes[a].contains(Pair<Int, Choice>.literal(b, v)) }
+                    acceptors.contains { a in state.votes[a].contains(Pair<Int, Choice>.literal(b, v)) }
                 }.count <= 1
             }
             Invariant("Inv") { typeOK && votesSafe && oneValuePerBallot }
             let chosen = values.filter { v in
                 ballots.contains { b in
                     quorums.contains { quorum in
-                        quorum.allSatisfy { a in votes[a].contains(Pair<Int, Choice>.literal(b, v)) }
+                        quorum.allSatisfy { a in state.votes[a].contains(Pair<Int, Choice>.literal(b, v)) }
                     }
                 }
             }
@@ -113,7 +127,7 @@ package enum TuringVotingChecks {
     package static var published: Run {
         get throws {
             try .run("published",
-                     configuration: .init(MaxBallot: 2, acceptors: [.a1, .a2, .a3], values: [.v1, .v2], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]),
+                     configuration: .init(maxBallot: 2, acceptors: [.a1, .a2, .a3], values: [.v1, .v2], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]),
                      checking: [.Inv, .prop_156180051387248000],
                      deadlock: nil)
         }
@@ -122,7 +136,7 @@ package enum TuringVotingChecks {
     package static var mcVoting: Run {
         get throws {
             try .run("MCVoting",
-                     configuration: .init(MaxBallot: 1, acceptors: [.a1, .a2, .a3], values: [.v1, .v2], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]),
+                     configuration: .init(maxBallot: 1, acceptors: [.a1, .a2, .a3], values: [.v1, .v2], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]),
                      checking: [.Inv, .ConsensusSpecBar],
                      deadlock: nil,
                      symmetry: .ballotSymmetry)

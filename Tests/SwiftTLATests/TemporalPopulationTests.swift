@@ -11,7 +11,8 @@ struct TemporalPopulationTests {
         let source = SpecParser.parseSpecClosure(named: "PairPopulation", try parseSpecTestClosure("""
         { scope in
             let values = scope.parameter(as: Set<Int>.self, in: Subsets(of: Set<Int>([0, 1])))
-            let value = scope.sharedVar(initial: 0)
+            let value = Var<Int>("value")
+            Variable(value, 0)
             Do(Step.toggle) { value.set(1 - value) }
             let pairs = values.mapping { n in Pair<Int, Int>.literal(n, n + 1) }
             Temporal("Responds", forEach: pairs) { pair in
@@ -27,7 +28,7 @@ struct TemporalPopulationTests {
 
     @Test("configured temporal members recur independently in generated native checking")
     func checksEachMember() throws {
-        for scenario in try RecurringPopulation.validationScenarios() {
+        for scenario in try RecurringPopulation.Machine.validationScenarios() {
             let graph = try scenario.explore(maximumStates: 20)
             #expect(graph.temporalResults[.EachRecurs]?.status ==
                 (scenario.configuration.members.contains(2) ? .violated : .satisfied))
@@ -44,7 +45,7 @@ struct TemporalPopulationTests {
 
     @Test("a failing member retains a native lasso for the quantified claim")
     func retainsCounterexample() throws {
-        let machine = try RecurringPopulation.makeMachine(configuration: .init(members: [2]))
+        let machine = try RecurringPopulation.Machine.makeMachine(configuration: .init(members: [2]))
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 20)
         let result = try #require(graph.temporalResults[.EachRecurs])
         #expect(result.status == .violated)
@@ -61,7 +62,7 @@ struct TemporalPopulationTests {
 
     @Test("authored PlusCal exports the same quantified temporal properties")
     func exportsAuthoredProperties() throws {
-        for scenario in try RecurringPopulation.validationScenarios() {
+        for scenario in try RecurringPopulation.Machine.validationScenarios() {
             let rendered = try renderCorpusValidation(scenario)
             let plusCal = try rendered.plusCalBundle()
             #expect(plusCal.root.cfg == rendered.tlaBundle.cfg)

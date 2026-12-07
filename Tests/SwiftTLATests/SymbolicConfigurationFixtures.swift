@@ -2,28 +2,30 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct SymbolicConfigurationModel: Sendable {
-    enum Step: String, CaseIterable { case append }
+enum SymbolicConfigurationModel {
+    struct State { var sequence: [Int] }
+    struct Configuration {
+        @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) let members: Set<Int>
+        @TLADomain(from: \Configuration.members, { members in Sequences(of: members) }) let input: [Int]
+        @TLADomain(IntRange(0, through: 1_000_000_000)) let limit: Int
+    }
+    enum Action: String, CaseIterable, Sendable { case append, Terminating }
 
     static var spec: TLASpec {
-        #spec("SymbolicConfiguration") { model in
-            let members = model.parameter(as: Set<Int>.self,
-                in: Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])]))
-            let input = model.parameter(as: [Int].self, in: Sequences(of: members))
-            let limit = model.parameter(as: Int.self, in: 0...1_000_000_000)
-            let symbolicConfiguration = Algorithm(label: "SymbolicConfiguration", scoped: { scope in
-                let sequence: SharedVariable<[Int]> = scope.sharedVar(initial: input)
-                Invariant("Elements") { Sequences(of: members).contains(sequence) }
-                Do(Step.append) {
-                    Guard(sequence.count < limit && members.contains(1))
-                    Assign(sequence, to: sequence.appending(1))
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SymbolicConfiguration") { (initialScope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: initialScope, sequence: .value(config.input))
+            let symbolicConfiguration = Algorithm(label: "SymbolicConfiguration") {
+                Invariant("Elements") { Sequences(of: config.members).contains(state.sequence) }
+                Do(Action.append) {
+                    Guard(state.sequence.count < config.limit && config.members.contains(1))
+                    state.sequence.set(state.sequence.appending(1))
                 }
-            })
+            }
             symbolicConfiguration
-            let example = Validation(label: "Example") {
-                Bind(members, to: Set<Int>([1, 2]))
-                Bind(input, to: Array<Int>([1, 2]))
-                Bind(limit, to: 1_000_000_000)
+            let example = SwiftTLA.Validation(label: "Example") {
+                Bind(config.members, to: Set<Int>([1, 2]))
+                Bind(config.input, to: Array<Int>([1, 2]))
+                Bind(config.limit, to: 1_000_000_000)
             }
             example
         }

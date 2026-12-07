@@ -2,49 +2,72 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct BranchingControl {
-    enum Step: String, CaseIterable { case enter, choose }
+enum BranchingControl {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case enter
+        case choose
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("BranchingControl") {
-            let branchingControl = Algorithm(label: "BranchingControl", scoped: { scope in
-                let value = scope.sharedVar(initial: 0)
-                Invariant("AtMostOne") { value <= 1 }
-                Do(Step.enter) { Goto(Step.choose) }
-                Do(Step.choose) {
-                    Choose(1...2) { choice in Assign(value, to: choice) }
+        #spec(State.self, actions: Action.self, named: "BranchingControl") { state in
+            let branchingControl = Algorithm(label: "BranchingControl") {
+
+                Invariant("AtMostOne") { state.value <= 1 }
+                Do(Action.enter) { Goto(Action.choose) }
+                Do(Action.choose) {
+                    Choose(1...2) { choice in Assign(state.value, to: choice) }
                 }
-            })
+            }
             branchingControl
         }
     }
 }
 
 @TLAModel
-struct BlockedControl {
-    enum Step: String, CaseIterable { case wait }
+enum BlockedControl {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case wait
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("BlockedControl") {
-            let blockedControl = Algorithm(label: "BlockedControl", scoped: { scope in
-                let value = scope.sharedVar(initial: 0)
-                Do(Step.wait, when: value == 1) {
-                    Assign(value, to: 2)
+        #spec(State.self, actions: Action.self, named: "BlockedControl") { state in
+            let blockedControl = Algorithm(label: "BlockedControl") {
+                Do(Action.wait, when: state.value == 1) {
+                    Assign(state.value, to: 2)
                 }
-            })
+            }
             blockedControl
         }
     }
 }
 
 @TLAModel
-struct InvalidAssumption {
-    enum Step: String, CaseIterable { case advance }
+enum InvalidAssumption {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("InvalidAssumption") {
+        #spec(State.self, actions: Action.self, named: "InvalidAssumption") { state in
             Assume(false)
-            let invalidAssumption = Algorithm(label: "InvalidAssumption", scoped: { scope in
-                let value = scope.sharedVar(initial: 0)
-                Do(Step.advance) { Assign(value, to: 1) }
-            })
+            let invalidAssumption = Algorithm(label: "InvalidAssumption") {
+                Do(Action.advance) { Assign(state.value, to: 1) }
+            }
             invalidAssumption
         }
     }

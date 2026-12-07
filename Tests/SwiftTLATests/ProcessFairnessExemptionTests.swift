@@ -10,7 +10,7 @@ import SwiftTLAMacros
 struct ProcessFairnessExemptionTests {
     @Test("an outstanding request can stutter forever unless its grant is weakly fair")
     func reportWaitingLock() throws {
-        let scenarios = try WaitingLockModel.validationScenarios()
+        let scenarios = try WaitingLockModel.Machine.validationScenarios()
         let fair = try #require(scenarios.first { $0.name == "weakGrant" }).checkReport(maximumStates: 10)
         let empty = try #require(scenarios.first { $0.name == "noFairness" }).checkReport(maximumStates: 10)
         guard case .exhausted(let fairGraph) = fair.outcome, case .exhausted(let emptyGraph) = empty.outcome else {
@@ -40,7 +40,7 @@ struct ProcessFairnessExemptionTests {
 
     @Test("a validation scenario can select a narrower fairness obligation without changing actions")
     func scenarioFairnessSelection() throws {
-        let scenarios = try ScenarioFairnessSelectionModel.validationScenarios()
+        let scenarios = try ScenarioFairnessSelectionModel.Machine.validationScenarios()
         #expect(scenarios.map(\.name) == ["strict", "relaxed"])
         let strictReport = try scenarios[0].checkReport(maximumStates: 10)
         let relaxedReport = try scenarios[1].checkReport(maximumStates: 10)
@@ -64,11 +64,11 @@ struct ProcessFairnessExemptionTests {
         #expect(strict.temporalResults[.Entered]?.status == .satisfied)
         #expect(relaxed.temporalResults[.Entered]?.status == .violated)
         struct Edge: Hashable {
-            let source: ScenarioFairnessSelectionModel.Snapshot
+            let source: ScenarioFairnessSelectionModel.Machine.Snapshot
             let action: ScenarioFairnessSelectionModel.Action
-            let target: ScenarioFairnessSelectionModel.Snapshot
+            let target: ScenarioFairnessSelectionModel.Machine.Snapshot
         }
-        func edges(_ graph: ReachabilityGraph<ScenarioFairnessSelectionModel>) -> Set<Edge> {
+        func edges(_ graph: ReachabilityGraph<ScenarioFairnessSelectionModel.Machine>) -> Set<Edge> {
             Set(graph.transitions.flatMap { source, outgoing in
                 outgoing.map { Edge(source: source, action: $0.action, target: $0.target) }
             })
@@ -114,7 +114,7 @@ struct ProcessFairnessExemptionTests {
 
     @Test("process fairness is one obligation over all eligible atomic steps")
     func groupedProcessFairness() throws {
-        let machine = try ProcessFairnessGroupModel.makeMachine()
+        let machine = try ProcessFairnessGroupModel.Machine.makeMachine()
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 1)
         let first = try #require(machine.successors().first)
@@ -131,7 +131,7 @@ struct ProcessFairnessExemptionTests {
 
     @Test("an exempt entry step permits a generated-machine stuttering counterexample")
     func exemptEntry() throws {
-        let machine = try ProcessFairnessExemptionModel.makeMachine()
+        let machine = try ProcessFairnessExemptionModel.Machine.makeMachine()
         let native = try MachineValidationGraph(initialMachines: [machine], maximumStates: 10)
         #expect(native.transitions.count == 4)
         let result = try #require(native.temporalResults(checking: [.Entered])[.Entered])
