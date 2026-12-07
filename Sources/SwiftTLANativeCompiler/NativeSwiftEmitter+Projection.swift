@@ -11,9 +11,11 @@ extension NativeSwiftEmitter {
             guard TLAStateProjection.Token(validating: name) != nil else {
                 throw unsupported("invalid formal state identifier: \(name)")
             }
-            let route = stateValue(variable.id, prefix: "snapshot.")
+            let read = try stateValue(variable.id, prefix: "snapshot.")
+            let route = stateMemberNames[variable.id].map { "snapshot.state.\($0)" }
+                ?? "snapshot.\(self.variable(variable.id))"
             let type = program.variableTypes[variable.id]!
-            return (formalName: name, route: route, type: type)
+            return (formalName: name, route: route, read: read, type: type)
         }
         let tokens = fields.map { field in
             "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: field.formalName)))!"
@@ -24,7 +26,7 @@ extension NativeSwiftEmitter {
         if fields.contains(where: { hasConstantFunctionDomain($0.type) }) {
             return try sharedProjectionDeclarations(table: table, fields: fields)
         }
-        let projected = try fields.map { (formalName: $0.formalName, route: $0.route, type: $0.type, value: try formalValue($0.route, type: $0.type, receiver: "Self")) }
+        let projected = try fields.map { (formalName: $0.formalName, route: $0.route, type: $0.type, value: try formalValue($0.read, type: $0.type, receiver: "Self")) }
         let entries = projected.enumerated().map { index, field in
             "SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: \(index), value: \(field.value))"
         }.joined(separator: ",\n")
@@ -219,7 +221,7 @@ extension NativeSwiftEmitter {
     }
 
     private func sharedProjectionDeclarations(table: DeclSyntax,
-        fields: [(formalName: String, route: String, type: CompiledValueType)]) throws -> [DeclSyntax] {
+        fields: [(formalName: String, route: String, read: String, type: CompiledValueType)]) throws -> [DeclSyntax] {
         var layouts: [DeclSyntax] = []
         var functions: [(name: String, input: String, body: String)] = []
         var types: [CompiledValueType] = []
@@ -266,7 +268,7 @@ extension NativeSwiftEmitter {
             "func \($0.name)(_ value: \($0.input), _ out: inout \(sinkType)) throws {\n\($0.body)\n}"
         }
         let visits = fields.enumerated().map { index, field in
-            "try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index)), \(field.route), \(readers[index]))"
+            "try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index)), \(field.read), \(readers[index]))"
         }
         let walk = DeclSyntax(stringLiteral: """
         public func _visitFormalProjection<\(sinkType): SwiftTLA._NativeProjectionSink>(of snapshot: Snapshot, into sink: inout \(sinkType)) throws -> Swift.Bool {
@@ -283,7 +285,7 @@ extension NativeSwiftEmitter {
         }
         """)
         try verifyGeneratedFormalProjectionTokenTable(table, names: fields.map(\.formalName))
-        try verifyGeneratedFormalProjectionVisits(walk, routes: fields.map(\.route), readers: readers, types: fields.map(\.type))
+        try verifyGeneratedFormalProjectionVisits(walk, routes: fields.map(\.read), readers: readers, types: fields.map(\.type))
         return [table, projection, walk] + layouts
     }
 }

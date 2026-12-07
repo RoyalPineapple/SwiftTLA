@@ -651,39 +651,43 @@ extension Quintuple: FormalTupleValue {}
 /// TLA+ represents this value as a function with domain `0..<(count)` for
 /// source algorithms that use `ZSequences`.
 public struct ZeroBasedSequence<Element: TLAValueType>: TLAValueType, Hashable, Sendable {
-  private let elements: [Element]
+  @_documentation(visibility: internal)
+  public let _indexedValues: [Int: Element]
 
-  public init() {
-    elements = []
+  public init() { _indexedValues = [:] }
+
+  @_documentation(visibility: internal)
+  public init(_validatingOffsets values: [Int: Element]) throws {
+    guard values.keys.allSatisfy({ (0..<values.count).contains($0) }) else {
+      throw TLAStateProjectionDiagnostic.invalidValue(path: "ZeroBasedSequence requires keys 0..<count")
+    }
+    _indexedValues = values
   }
 
   public init?(formalValue: TLAValue) {
     if CompiledValue(formal: formalValue).formallyEquals(.tuple([])) {
-      self.elements = []
+      self.init()
       return
     }
     guard case .function(let values) = formalValue else { return nil }
-    var elements: [Element] = []
-    for index in 0..<values.count {
-      guard let value = values[.int(index)],
-            let element = Element(formalValue: value), element.preservesFormalValue(value)
-      else { return nil }
-      elements.append(element)
+    var decoded: [Int: Element] = [:]
+    for (key, value) in values {
+      guard case .int(let index) = key, let element = Element(formalValue: value),
+            element.preservesFormalValue(value) else { return nil }
+      decoded[index] = element
     }
-    self.elements = elements
+    try? self.init(_validatingOffsets: decoded)
   }
 
   public var tlaValue: TLAValue {
-    .function(Dictionary(uniqueKeysWithValues: elements.enumerated().map {
-      (.int($0.offset), $0.element.tlaValue)
-    }))
+    .function(Dictionary(uniqueKeysWithValues: _indexedValues.map { (.int($0.key), $0.value.tlaValue) }))
   }
   public static var defaultValue: Self { Self() }
   public static func == (lhs: Self, rhs: Self) -> Bool { lhs.tlaValue == rhs.tlaValue }
   public func hash(into hasher: inout Hasher) { hasher.combine(tlaValue) }
 
   public func element(at index: Int) -> Element? {
-    elements.indices.contains(index) ? elements[index] : nil
+    _indexedValues[index]
   }
 
   /// Creates a zero-based formal sequence from values in formal order.

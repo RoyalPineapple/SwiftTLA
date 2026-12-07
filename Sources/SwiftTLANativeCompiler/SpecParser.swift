@@ -345,7 +345,9 @@ package final class ParserSession {
     var initializingStateField: Int?
     var authoredStateReceiver: String?
     var authoredScopeReceiver: String?
-    var authoredStateFields: [(field: AuthoredStateField, type: CompiledValueType, input: ExprSyntax, isDomain: Bool)] = []
+    var authoredStateFields: [(
+        field: AuthoredStateField, type: CompiledValueType, collection: AuthoredCollectionStorage?, input: ExprSyntax, isDomain: Bool
+    )] = []
 
     func authoredField(_ expression: ExprSyntax, scope: TypedFacadeScope) -> (String, CompiledValueType)? {
         if let position = initializingStateField,

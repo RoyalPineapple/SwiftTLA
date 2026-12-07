@@ -39,6 +39,44 @@ struct DictionaryKeyIdentityTests {
         #expect(machine.state.links == transitionBefore.links)
     }
 
+    @Test func authoredStateKeepsOrdinaryAndFormalDictionaryTypes() throws {
+        typealias Model = AuthoredDictionaryKeyIdentityModel
+        var machine = try Model.Machine.makeMachine()
+        let before: Model.Values = machine.state.values
+        #expect(before == [.first: 1, .second: 2])
+        try machine.send(.update)
+        let ordinary: Model.Values = machine.state.values
+        let formal: FormalDictionary<Model.Key, Int> = machine.state.formal
+        #expect(ordinary == [.first: 2, .second: 2])
+        #expect(formal == [.first: 2, .second: 2])
+    }
+
+    @Test func snapshotsAndGraphDistinguishFormallyDifferentSwiftEqualDictionaryKeys() throws {
+        typealias Model = DictionarySnapshotIdentityModel
+        let first = Model.Key(id: 1, group: false)
+        let second = Model.Key(id: 2, group: false)
+        let otherGroup = Model.Key(id: 3, group: true)
+        let left = try Model.Machine.makeMachine(.init(values: [first: 7]))
+        let right = try Model.Machine.makeMachine(.init(values: [second: 7]))
+        try #require(left.state.values == right.state.values)
+        #expect(left.state.values.tlaValue != right.state.values.tlaValue)
+        #expect(left.snapshot != right.snapshot)
+
+        let original = try Model.Machine.makeMachine(.init(values: [first: 7, otherGroup: 7]))
+        let reordered = try Model.Machine.makeMachine(.init(values: [otherGroup: 7, first: 7]))
+        #expect(original.snapshot == reordered.snapshot)
+        #expect(original.snapshot.hashValue == reordered.snapshot.hashValue)
+
+        let expected = Set([left.snapshot, right.snapshot, original.snapshot])
+        #expect(expected.count == 3)
+        let graph = try Model.Machine.ValidationScenario.run("dictionaryStarts", checking: []).explore(maximumStates: 4)
+        #expect(graph.initialStates == expected)
+        #expect(Set(graph.transitions.keys) == expected)
+        #expect(graph.transitions.allSatisfy { source, edges in
+            edges.count == 1 && edges[0].action == .stay && edges[0].target == source
+        })
+    }
+
     @Test func generatedEnumProjectionRejectsOtherRepresentations() {
         typealias Key = DictionaryKeyIdentityModel.Key
         typealias Label = DictionaryKeyIdentityModel.Label

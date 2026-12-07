@@ -101,12 +101,13 @@ package func verifyGeneratedValidationDelegationOutput(_ declaration: DeclSyntax
 
 package func verifyGeneratedSuccessorOutput(
     _ declaration: DeclSyntax?, body: CompiledActionExpr, actionID: Int, parameters: String, arguments: String,
-    configurationParameters: String, configurationArguments: String, usesCollectionCommit: Bool = false, recordsBranchOrigins: Bool = false
+    configurationParameters: String, configurationArguments: String, usesCollectionCommit: Bool = false, recordsBranchOrigins: Bool = false,
+    validatesStateStorage: Bool = false
 ) throws {
     guard matchesGeneratedSuccessorOutput(declaration, single: body.emitsAtMostOneCandidate, actionID: actionID,
         parameters: parameters, arguments: arguments, configurationParameters: configurationParameters,
         configurationArguments: configurationArguments, usesCollectionCommit: usesCollectionCommit,
-        recordsBranchOrigins: recordsBranchOrigins) else {
+        recordsBranchOrigins: recordsBranchOrigins, validatesStateStorage: validatesStateStorage) else {
         throw invalidGeneratedSuccessor(actionID)
     }
 }
@@ -185,12 +186,12 @@ private func capturedSuccessorDelivery(_ declaration: DeclSyntax, single: Bool) 
 private func matchesGeneratedSuccessorOutput(
     _ declaration: DeclSyntax?, single: Bool, actionID: Int, parameters: String, arguments: String,
     configurationParameters: String, configurationArguments: String, usesCollectionCommit: Bool,
-    recordsBranchOrigins: Bool
+    recordsBranchOrigins: Bool, validatesStateStorage: Bool = false
 ) -> Bool {
     let origin = recordsBranchOrigins ? "updates.arm" : "nil"
     let recordSingle = "yields?.append(.init(arm: \(origin), retained: true))"
     let callback = single ? recordSingle + "\ntry visit(updates.applying(to: state))" : """
-    let candidate = updates.applying(to: state)
+    let candidate = \(validatesStateStorage ? "try " : "")updates.applying(to: state)
     let retained = !emitted.contains(candidate)
     yields?.append(.init(arm: \(origin), retained: retained))
     if retained {

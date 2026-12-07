@@ -1,0 +1,49 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+enum AuthoredDictionaryKeyIdentityModel {
+    enum Key: Int, CaseIterable, FormalCollectionElement { case first = 1, second = 2 }
+    typealias Values = [Key: Int]
+
+    struct State {
+        var values: Values = [.first: 1, .second: 2]
+        var formal: FormalDictionary<Key, Int> = [.first: 1, .second: 2]
+    }
+
+    enum Action: String, CaseIterable, Sendable { case update }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.update) {
+                Assign(state.values[.first], to: state.values[.second])
+                Assign(state.formal[.first], to: state.formal[.second])
+            }
+        }
+    }
+}
+
+@TLAModel
+enum DictionarySnapshotIdentityModel {
+    struct Key: Hashable, FormalCollectionElement {
+        let id: Int
+        let group: Bool
+
+        static func == (lhs: Self, rhs: Self) -> Bool { lhs.group == rhs.group }
+        func hash(into hasher: inout Hasher) { hasher.combine(group) }
+    }
+
+    struct State { var values: [Key: Int] }
+
+    enum Action: String, CaseIterable, Sendable { case stay }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, initially: .init(values: .oneOf(SetExpr<[Key: Int]>.literal(
+            Dictionary<Key, Int>.mapping(over: SetExpr<Key>.literal(Key(id: 1, group: false))) { _ in 7 },
+            Dictionary<Key, Int>.mapping(over: SetExpr<Key>.literal(Key(id: 2, group: false))) { _ in 7 },
+            Dictionary<Key, Int>.mapping(over: SetExpr<Key>.literal(Key(id: 1, group: false), Key(id: 3, group: true))) { _ in 7 }
+        )))) { state in
+            Do(Action.stay) { Assign(state.values, to: state.values) }
+        }
+    }
+}

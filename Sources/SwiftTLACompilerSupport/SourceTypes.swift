@@ -55,7 +55,7 @@ package struct SourceTypeMetadata: Sendable {
 private struct ResolvedSourceType {
     let type: CompiledValueType
     let view: FormalValueShape
-
+    var authoredCollectionStorage: AuthoredCollectionStorage? = nil
 }
 
 /// Resolves each source spelling and its dependencies once within an expansion stage.
@@ -112,6 +112,10 @@ package final class SourceTypeResolver {
         }
         let needsWitness = spelling == nil || ["Int", "Bool", "String"].contains(spelling ?? "")
         return (spelling, needsWitness ? resolved : nil)
+    }
+
+    package func authoredCollectionStorage(for type: TypeSyntax) throws -> AuthoredCollectionStorage? {
+        try resolveType(type, resolving: []).authoredCollectionStorage
     }
 
     package func formalShape(for source: String) throws -> FormalValueShape {
@@ -184,7 +188,8 @@ package final class SourceTypeResolver {
         if let dictionary = type.as(DictionaryTypeSyntax.self) {
             let key = try resolveType(dictionary.key, resolving: resolving, sourceLocated: sourceLocated)
             let value = try resolveType(dictionary.value, resolving: resolving, sourceLocated: sourceLocated)
-            return .init(type: .dictionary(key.type, value.type), view: .function(key: key.view, value: value.view))
+            return .init(type: .dictionary(key.type, value.type), view: .function(key: key.view, value: value.view),
+                authoredCollectionStorage: .swiftDictionary)
         }
         let name: String
         let arguments: GenericArgumentClauseSyntax?
@@ -254,13 +259,21 @@ package final class SourceTypeResolver {
             return .init(type: .array(element.type), view: .sequence(element.view))
         case "ZeroBasedSequence":
             let element = try resolveArguments(expecting: 1)[0]
-            return .init(type: .dictionary(.int, element.type), view: .unsupported(source))
+            return .init(type: .dictionary(.int, element.type), view: .unsupported(source),
+                authoredCollectionStorage: .zeroBasedSequence)
         case "Function", "Dictionary", "FormalDictionary", "FunctionExpr", "PartialFunction":
             let parts = try resolveArguments(expecting: 2)
             let view: FormalValueShape = name == "Function"
                 ? .unsupported("total Function view")
                 : .function(key: parts[0].view, value: parts[1].view)
-            return .init(type: .dictionary(parts[0].type, parts[1].type), view: view)
+            let storage: AuthoredCollectionStorage?
+            switch name {
+            case "Dictionary": storage = .swiftDictionary
+            case "FormalDictionary": storage = .formalDictionary
+            default: storage = nil
+            }
+            return .init(type: .dictionary(parts[0].type, parts[1].type), view: view,
+                authoredCollectionStorage: storage)
         case "Pair":
             let parts = try resolveArguments(expecting: 2)
             return .init(type: .tuple(parts.map(\.type)), view: .tuple(parts.map(\.view)))

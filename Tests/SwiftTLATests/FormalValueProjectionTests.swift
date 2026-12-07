@@ -35,6 +35,9 @@ struct FormalValueProjectionTests {
         for value in invalid {
             #expect(ZeroBasedSequence<Int>(formalValue: value) == nil)
         }
+        let sparse = TLAValue.function([.int(0): .int(7), .int(2): .int(9)])
+        #expect([Int: Int](formalValue: sparse) == [0: 7, 2: 9])
+        #expect(ZeroBasedSequence<Int>(formalValue: sparse) == nil)
     }
 
     @Test("typed projections reject element decoders that change formal values")
@@ -53,6 +56,27 @@ struct FormalValueProjectionTests {
         let function = TLAValue.function([:])
         #expect(Set<ZeroBasedSequence<Int>>(formalValue: .set([tuple, function])) == nil)
         #expect([ZeroBasedSequence<Int>: Int](formalValue: .function([tuple: .int(1), function: .int(2)])) == nil)
+    }
+
+    @Test("native storage conversion rejects distinct formal keys that share Swift identity")
+    func rejectsNativeDictionaryKeyCollisions() throws {
+        typealias Key = GeneratedSwiftRecord.Packet
+        typealias Authored = [Key: Int]
+        let first = Key(count: 0, ready: false)
+        let different = Key(count: 1, ready: true)
+        let sameSwiftKey = Key(count: 1, ready: false)
+
+        let valid: FormalDictionary<Key, Int> = [first: 7, different: 9]
+        let projected: Authored = try _NativeMachineOperations.checkedProjection(valid)
+        #expect(projected == [first: 7, different: 9])
+        #expect(projected.tlaValue == valid.tlaValue)
+
+        let collision: FormalDictionary<Key, Int> = [first: 7, sameSwiftKey: 9]
+        try #require(first == sameSwiftKey)
+        try #require(collision.count == 2 && collision.sourceIssue == nil)
+        #expect(throws: TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Authored.self))) {
+            try _NativeMachineOperations.checkedProjection(collision) as Authored
+        }
     }
 
     @Test("generated set projection rejects colliding formal members")

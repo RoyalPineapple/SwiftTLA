@@ -80,3 +80,48 @@ guard let formalPacket = projection.value(for: packetToken),
       GeneratedTypedSurface.Packet(formalValue: formalPacket) == .init(count: 1, ready: true, labels: [.advance], text: "é") else {
   throw FixtureError.invalidTransition
 }
+
+@TLAModel
+enum SparseDictionarySurface {
+  typealias Slots = [Int: Int]
+
+  struct State {
+    var values: Slots
+    var value: Int
+
+    static var initial: Self { .init(values: [0: 7, 2: 9], value: 2) }
+  }
+
+  enum Action: String, CaseIterable, Sendable { case update }
+
+  static var spec: TLASpec {
+    #spec(State.self, actions: Action.self, initially: .init(value: 1...2)) { state in
+      Do(Action.update) {
+        Assign(state.values[2], to: state.value)
+      }
+    }
+  }
+}
+
+private func checkSparseDictionarySurface() throws {
+  typealias Machine = SparseDictionarySurface.Machine
+  let starts = try Machine.initialMachines()
+  guard starts.count == 2, Set(starts.map(\.state.value)) == [1, 2],
+        starts.allSatisfy({ $0.state.values == [0: 7, 2: 9] }) else {
+    throw FixtureError.invalidTransition
+  }
+
+  var preferred = try Machine.makeMachine()
+  var selected = try Machine.makeMachine(.init(values: [0: 7, 2: 9], value: 1))
+  guard preferred.state == SparseDictionarySurface.State.initial else {
+    throw FixtureError.invalidTransition
+  }
+  try preferred.send(.update)
+  try selected.send(.update)
+  let updated: SparseDictionarySurface.Slots = preferred.state.values
+  guard updated == [0: 7, 2: 2], selected.state.values == [0: 7, 2: 1] else {
+    throw FixtureError.invalidTransition
+  }
+}
+
+try checkSparseDictionarySurface()

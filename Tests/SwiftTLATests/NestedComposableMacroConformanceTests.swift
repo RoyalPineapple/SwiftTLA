@@ -130,7 +130,7 @@ struct NestedComposableMacroConformanceTests {
     func generatedTypedSurfaceCompilesExternally() throws {
         let execution = try runExternalConsumer("GeneratedTypedSurface")
 
-        #expect(execution.status == 0)
+        #expect(execution.status == 0, Comment(rawValue: execution.output))
     }
 
     @Test("generated storage is private to generated declarations")

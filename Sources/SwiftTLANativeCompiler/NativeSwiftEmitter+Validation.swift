@@ -160,7 +160,7 @@ extension NativeSwiftEmitter {
         let hasRandomSubset = hasRandomSubsetInitializer
         let publicFields = try (model.supportsPublicActions ? model.api.variables : []).map { field in
             let name = program.layout.variables[field.id.ordinal].formalName
-            let value = try formalValue("state." + field.swiftIdentifier, type: program.variableTypes[field.id]!)
+            let value = try formalValue(nativeStateValue(field.id, from: "state." + stateMemberNames[field.id]!), type: program.variableTypes[field.id]!)
             return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
         }.joined(separator: ",\n")
         let interactions = model.supportsPublicActions ? """

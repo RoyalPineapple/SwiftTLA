@@ -336,12 +336,25 @@ extension NativeSwiftEmitter {
         }
     }
 
+    private func authoredDictionaryIdentity(_ id: VariableID) -> Bool {
+        guard model.authoredHeader?.state != nil,
+              program.layout.variables[id.ordinal].authoredCollectionStorage == .swiftDictionary,
+              let type = program.variableTypes[id] else { return false }
+        return containsSourceNominal(type) || needsStateProjection(id)
+    }
+
+    private func snapshotPublicFields() -> [(name: String, formal: Bool)] {
+        guard model.api.variables.contains(where: { authoredDictionaryIdentity($0.id) }) else { return [] }
+        return model.api.variables.map { ($0.swiftIdentifier, authoredDictionaryIdentity($0.id)) }
+    }
+
     private func structuralIdentityMembers(
         fields: [(name: String, type: CompiledValueType)],
         cases: [(name: String, types: [CompiledValueType])], includingPublicState: Bool
     ) throws -> [DeclSyntax] {
         guard fields.contains(where: { needsIdentityHelper($0.type) })
-                || cases.contains(where: { $0.types.contains(where: needsIdentityHelper) }) else { return [] }
+                || cases.contains(where: { $0.types.contains(where: needsIdentityHelper) })
+                || (includingPublicState && !snapshotPublicFields().isEmpty) else { return [] }
         let bodies = try structuralIdentityBodies(fields: fields, cases: cases,
             includingPublicState: includingPublicState)
         return try nativeDeclarations("""
@@ -380,8 +393,10 @@ extension NativeSwiftEmitter {
                 records[try swiftType(type)] = try fields.map { try field($0.name, $0.type) }
             }
         }
+        let publicFields = snapshotPublicFields()
         return try .init(hidden: hidden.map { try field($0.name, $0.type) }, records: records,
-                         structuralIdentity: hidden.contains { needsIdentityHelper($0.type) })
+                         structuralIdentity: !publicFields.isEmpty || hidden.contains { needsIdentityHelper($0.type) },
+                         publicFields: publicFields)
     }
 
     private func structuralIdentityBodies(
@@ -415,12 +430,19 @@ extension NativeSwiftEmitter {
             equality = "return " + equal(value, "lhs", "rhs")
             hashing = hash(value, "value", into: "hasher")
         } else if cases.isEmpty {
-            let comparisons = (includingPublicState ? ["lhs.state == rhs.state"] : []) + fields.map {
+            let publicFields = includingPublicState ? snapshotPublicFields() : []
+            let stateFields = publicFields.map { "state." + member($0.name) + ($0.formal ? ".tlaValue" : "") }
+            let stateComparisons = stateFields.isEmpty
+                ? (includingPublicState ? ["lhs.state == rhs.state"] : [])
+                : stateFields.map { "lhs.\($0) == rhs.\($0)" }
+            let comparisons = stateComparisons + fields.map {
                 equal($0.type, "lhs." + member($0.name), "rhs." + member($0.name))
             }
             equality = (comparisons.map { "guard \($0) else { return false }" } + ["return true"]).joined(separator: "\n")
-            hashing = (includingPublicState ? "hasher.combine(state)\n" : "")
-                + fields.map { hash($0.type, "self." + member($0.name), into: "hasher") }.joined(separator: "\n")
+            let stateHashes = stateFields.isEmpty ? (includingPublicState ? ["hasher.combine(state)"] : [])
+                : stateFields.map { "hasher.combine(\($0))" }
+            hashing = (stateHashes + fields.map { hash($0.type, "self." + member($0.name), into: "hasher") })
+                .joined(separator: "\n")
         } else {
             func pattern(_ name: String, _ types: [CompiledValueType], _ prefix: String) -> String {
                 "." + name + (types.isEmpty ? "" : "(" + types.indices.map { "let \(prefix)\($0)" }.joined(separator: ", ") + ")")
@@ -724,18 +746,23 @@ extension NativeSwiftEmitter {
         return declarations
     }
 
-    func executionState(values: (VariableID) -> String) -> String {
-        let publicFields = model.api.variables.map {
-            "\($0.argumentLabel): \(values($0.id))"
+    func executionState(values: (VariableID) throws -> String) rethrows -> String {
+        let publicFields = try model.api.variables.map {
+            "\($0.argumentLabel): \(authoredStateValue($0.id, from: try values($0.id)))"
         }.joined(separator: ", ")
-        let privateFields = program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map {
-            ", \(variable($0.id)): \(values($0.id))"
+        let privateFields = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map {
+            ", \(variable($0.id)): \(try values($0.id))"
         }.joined()
         return "Snapshot(state: State(\(publicFields))\(privateFields))"
     }
 
     func updateDeclarations() throws -> [DeclSyntax] {
         let fields = try program.layout.variables.map { "var \(variable($0.id)): \(try swiftType(program.variableTypes[$0.id]!))? = nil" }.joined(separator: "\n")
+        let carrySlots = zeroBasedStateFields.sorted { $0.ordinal < $1.ordinal }.map(variable)
+        let carryFields = carrySlots.map { "var _carry_\($0) = false" }.joined(separator: "\n")
+        let carryMerges = carrySlots.map { slot in
+            "result._carry_\(slot) = (\(slot) == nil || _carry_\(slot)) && (other.\(slot) == nil || other._carry_\(slot))"
+        }.joined(separator: "\n")
         let merges = try program.layout.variables.map { slot in
             let name = variable(slot.id)
             let type = program.variableTypes[slot.id]!
@@ -758,18 +785,36 @@ extension NativeSwiftEmitter {
             }
         """
         let locations = branchLocations.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: ",\n")
-        let updated = executionState { "\(variable($0)) ?? \(stateValue($0))" }
+        let publicFields = model.api.variables.map { field in
+            let previous = "state.state.\(field.swiftIdentifier)"
+            let slot = variable(field.id)
+            let value: String
+            if zeroBasedStateFields.contains(field.id) || needsStateProjection(field.id) {
+                let replacement = "(try \(slot).map { \(authoredStateValue(field.id, from: "$0")) }) ?? \(previous)"
+                value = zeroBasedStateFields.contains(field.id)
+                    ? "_carry_\(slot) ? \(previous) : \(replacement)"
+                    : replacement
+            } else {
+                value = "\(slot) ?? \(previous)"
+            }
+            return "\(field.argumentLabel): \(value)"
+        }.joined(separator: ", ")
+        let hiddenSlots = program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { variable($0.id) }
+        let hiddenFields = hiddenSlots.map { ", \($0): \($0) ?? state.\($0)" }.joined()
+        let updated = "Snapshot(state: State(\(publicFields))\(hiddenFields))"
         let declarations = try nativeDeclarations("""
         \(locations.isEmpty ? "" : "public static var authoredBranchLocations: [\(nativeIntType): SwiftTLA.AuthoredBranchLocation] { [\(locations)] }")
         private struct _Updates: Sendable {
             \(armMembers)
             \(fields)
+            \(carryFields)
             func merging(_ other: Self) -> Self? {
                 var result = self
                 \(merges)
+                \(carryMerges)
                 return result
             }
-            func applying(to state: Snapshot) -> Snapshot {
+            func applying(to state: Snapshot)\(convertsAuthoredStorage ? " throws" : "") -> Snapshot {
                 \(updated)
             }
         }
@@ -777,6 +822,7 @@ extension NativeSwiftEmitter {
         let updates = declarations.first { $0.as(StructDeclSyntax.self)?.name.text == "_Updates" }
         try verifyGeneratedUpdateMergeOutput(
             updates, slots: program.layout.variables.map { variable($0.id) },
+            carriedSlots: carrySlots,
             recordTypes: Dictionary(uniqueKeysWithValues: try program.layout.variables.compactMap { slot -> (String, String)? in
                 let type = program.variableTypes[slot.id]!
                 return needsIdentityHelper(type) ? (variable(slot.id), try swiftType(type)) : nil
@@ -786,8 +832,11 @@ extension NativeSwiftEmitter {
             publicFields: model.api.variables.map {
                 (label: $0.argumentLabel, field: $0.swiftIdentifier, slot: variable($0.id))
             },
-            hiddenSlots: program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map {
-                variable($0.id)
+            hiddenSlots: hiddenSlots,
+            storage: model.authoredHeader?.state == nil ? [] : model.api.variables.map {
+                let variable = program.layout.variables[$0.id.ordinal]
+                return (field: $0.swiftIdentifier, form: variable.authoredCollectionStorage,
+                        type: program.variableTypes[$0.id]!)
             })
         return declarations
     }
@@ -811,6 +860,14 @@ extension NativeSwiftEmitter {
         case branch(prefix: String, variable: String, candidates: String)
     }
 
+    private func selectedInitialRead(_ id: VariableID, field: String) throws -> String {
+        if needsStateProjection(id) {
+            let value = try nativeStateValue(id, from: "$0.\(field)")
+            return "try _selectedInitial.map { \(value) }"
+        }
+        return "_selectedInitial.map(\\.\(field))"
+    }
+
     private mutating func initialStateSource(arguments: String, fragments: NativeExpressionFragments) throws -> (
         code: String, scopes: [InitialScope], loops: [String: String],
         candidates: [String: String], membership: [String: String]
@@ -830,15 +887,20 @@ extension NativeSwiftEmitter {
                 code += "let \(name): \(try swiftType(type)) = \(try self.expression(expression, state: ""))\n"
                 code += "evaluatingInitializerOrdinal = nil\n"
                 if let field = stateMemberNames[initialization.variable] {
+                    let id = initialization.variable
+                    let selectedValue = needsStateProjection(id) ? "_selectedValue\(id.ordinal)!" : "_selectedInitial!.\(field)"
+                    if needsStateProjection(id) {
+                        code += "let _selectedValue\(id.ordinal) = \(try selectedInitialRead(id, field: field))\n"
+                    }
                     let condition: String
                     if type == .int {
                         condition = "SwiftTLA._nativeIntInitialMatches(_selectedInitial?.\(field), \(name))"
                     } else if containsSourceNominal(type) {
                         let order = "_initialValueOrder\(initialization.variable.ordinal)"
                         code += "let \(order) = \(try crossOrdering(type, type))\n"
-                        condition = "_selectedInitial == nil || !(\(order)(_selectedInitial!.\(field), \(name)) || \(order)(\(name), _selectedInitial!.\(field)))"
+                        condition = "_selectedInitial == nil || !(\(order)(\(selectedValue), \(name)) || \(order)(\(name), \(selectedValue)))"
                     } else {
-                        condition = "_selectedInitial == nil || _selectedInitial!.\(field) == \(name)"
+                        condition = "_selectedInitial == nil || \(selectedValue) == \(name)"
                     }
                     scopes.append(.selection(prefix: code, condition: condition))
                     code = ""
@@ -880,6 +942,7 @@ extension NativeSwiftEmitter {
                 }
                 let candidates: String
                 if let field = stateMemberNames[initialization.variable] {
+                    let selecting = try selectedInitialRead(initialization.variable, field: field)
                     let membershipDomain = randomSubsetOperands?.domain ?? expression
                     let membership = CompiledExpression(operation: .in, resultType: .bool, children: [
                         CompiledExpression(operation: .stateVariable(initialization.variable), resultType: type, children: []),
@@ -894,7 +957,7 @@ extension NativeSwiftEmitter {
                     expectedMembershipSources[name] = NativeExpressionFragments.parse(membershipSource, fragments: fragments).description
                     code += """
                     let \(name)Candidates: [\(try swiftType(type))] = try SwiftTLA._NativeMachineOperations.initialCandidates(
-                        selecting: _selectedInitial.map(\\.\(field)),
+                        selecting: \(selecting),
                         enumerate: { \(candidateSource) },
                         contains: { \(name) in
                         let \(name)_isMember = \(membershipSource)
@@ -996,7 +1059,12 @@ extension NativeSwiftEmitter {
         }
         let makeDefault: String
         let preferredFields = try model.preferredStart?.map { name, value, type in
-            name + ": " + (try literal(value, as: type))
+            guard let field = model.api.variables.first(where: { $0.swiftIdentifier == name || $0.argumentLabel == name }) else {
+                throw unsupported("preferred initial state field " + name)
+            }
+            let value = try literal(value, as: type)
+            let native = needsStateProjection(field.id) ? "(\(value) as \(try swiftType(type)))" : value
+            return field.argumentLabel + ": " + authoredStateValue(field.id, from: native)
         }
         if let values = preferredFields {
             makeDefault = "return try Self.makeMachine(State(" + values.joined(separator: ", ") + ")" + appendedArguments + ")"
@@ -1115,7 +1183,10 @@ extension NativeSwiftEmitter {
         for initialization in program.behavior.initializations {
             guard let field = stateMemberNames[initialization.variable] else { continue }
             let name = variable(initialization.variable)
-            let required: [String]
+            let id = initialization.variable
+            let selectedValue = needsStateProjection(id) ? "_selectedValue\(id.ordinal)!" : "_selectedInitial!.\(field)"
+            let selecting = try selectedInitialRead(id, field: field)
+            var required: [String]
             switch initialization.initialization {
             case .value:
                 let type = program.variableTypes[initialization.variable]!
@@ -1123,7 +1194,7 @@ extension NativeSwiftEmitter {
                     required = ["if SwiftTLA._nativeIntInitialMatches(_selectedInitial?.\(field), \(name)) {"]
                 } else if containsSourceNominal(type) {
                     let order = "_initialValueOrder\(initialization.variable.ordinal)"
-                    let selection = "if _selectedInitial == nil || !(\(order)(_selectedInitial!.\(field), \(name)) || \(order)(\(name), _selectedInitial!.\(field))) {"
+                    let selection = "if _selectedInitial == nil || !(\(order)(\(selectedValue), \(name)) || \(order)(\(name), \(selectedValue))) {"
                     if let reference = sharedComparator(type, type) {
                         required = ["let \(order) = \(reference)\n\(selection)"]
                     } else {
@@ -1133,7 +1204,7 @@ extension NativeSwiftEmitter {
                         ]
                     }
                 } else {
-                    required = ["if _selectedInitial == nil || _selectedInitial!.\(field) == \(name) {"]
+                    required = ["if _selectedInitial == nil || \(selectedValue) == \(name) {"]
                 }
             case .memberOf(let expression):
                 let eligible: String
@@ -1145,10 +1216,13 @@ extension NativeSwiftEmitter {
                 let type = program.variableTypes[initialization.variable]!
                 required = [
                     "let \(name)Candidates: [\(try swiftType(type))] = try SwiftTLA._NativeMachineOperations.initialCandidates(",
-                    "selecting: _selectedInitial.map(\\.\(field))",
+                    "selecting: \(selecting)",
                     "contains: { \(name) in",
                     "return \(eligible)",
                 ]
+            }
+            if case .value = initialization.initialization, needsStateProjection(id) {
+                required.append("let _selectedValue\(id.ordinal) = \(selecting)")
             }
             if let missing = required.first(where: { !occursOnce($0) }) {
                 throw CompilationDiagnostic(
@@ -1182,7 +1256,7 @@ extension NativeSwiftEmitter {
     func verifyInitialStateAssembly(_ declaration: DeclSyntax?) throws {
         let fragments = NativeExpressionFragments()
         let publicFields = model.api.variables.map {
-            "\($0.argumentLabel): \(variable($0.id))"
+            "\($0.argumentLabel): \(authoredStateValue($0.id, from: variable($0.id)))"
         }.joined(separator: ", ")
         let hiddenFields = program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map {
             ", \(variable($0.id)): \(variable($0.id))"
@@ -1254,7 +1328,7 @@ extension NativeSwiftEmitter {
             let _decoded\(variable.id.ordinal): \(try swiftType(type)) = \(try formalJSONValue("_json\(index)", type: type))
             """
         }.joined(separator: "\n")
-        let fields = model.api.variables.map { "\($0.swiftIdentifier): _decoded\($0.id.ordinal)" }.joined(separator: ", ")
+        let fields = model.api.variables.map { "\($0.swiftIdentifier): \(authoredStateValue($0.id, from: "_decoded\($0.id.ordinal)"))" }.joined(separator: ", ")
         let appendedArguments = arguments.isEmpty ? "" : ", \(arguments)"
         return try nativeDeclarations("""
         @_documentation(visibility: internal)
@@ -1330,10 +1404,10 @@ extension NativeSwiftEmitter {
                 writes.append((id: id, slot: slot, value: evaluated.source))
             case .unchanged(let variableID):
                 let slot = variable(variableID)
-                let value = stateValue(variableID)
-                body = "if let merged = updates.merging(_Updates(\(slot): \(value))) { try emit(merged) }"
-                let expectedRead = stateMemberNames[variableID].map { "state.state.\($0)" } ?? "state.\(slot)"
-                writes.append((id: id, slot: slot, value: expectedRead))
+                let value = try stateValue(variableID)
+                let carry = zeroBasedStateFields.contains(variableID) ? ", _carry_\(slot): true" : ""
+                body = "if let merged = updates.merging(_Updates(\(slot): \(value)\(carry))) { try emit(merged) }"
+                writes.append((id: id, slot: slot, value: value))
             case .guard_(let predicate):
                 let passed = predicate.authoredArmOffset.map { "updates.entering(\($0))" } ?? "updates"
                 if let constant = predicate.booleanConstant {
@@ -1465,7 +1539,7 @@ extension NativeSwiftEmitter {
         // The ordered-output verifier also reads assignment sites and their preceding bindings.
         if !program.requiresOrderedIntOutput(action.id), let steps = compactSteps(for: action, body: action.body) {
             let api = model.api.actions.first { $0.compiledAction == action.id }
-            if api != nil, action.bindings.isEmpty, let site = CollectionWrite(steps) {
+            if api != nil, action.bindings.isEmpty, !convertsAuthoredStorage, let site = CollectionWrite(steps) {
                 let (helper, preparation) = try collectionCommit(site, steps: steps, action: action,
                     configurationParameters: configurationParameters)
                 return (helper, (site.target, site.value.operation, preparation))
@@ -1566,7 +1640,7 @@ extension NativeSwiftEmitter {
         let origin = branchLocations.isEmpty ? "nil" : "updates.arm"
         let recordSingle = "yields?.append(.init(arm: \(origin), retained: true))"
         let emit = single ? recordSingle + "\ntry visit(updates.applying(to: state))" : """
-        let candidate = updates.applying(to: state)
+        let candidate = \(convertsAuthoredStorage ? "try " : "")updates.applying(to: state)
         let retained = !emitted.contains(candidate)
         yields?.append(.init(arm: \(origin), retained: retained))
         if retained {
@@ -1603,7 +1677,8 @@ extension NativeSwiftEmitter {
         try verifyGeneratedSuccessorOutput(declaration, body: action.body, actionID: action.id.ordinal,
             parameters: parameters, arguments: arguments,
             configurationParameters: configurationParameters,
-            configurationArguments: configurationArguments, usesCollectionCommit: usesCollectionCommit, recordsBranchOrigins: !branchLocations.isEmpty)
+            configurationArguments: configurationArguments, usesCollectionCommit: usesCollectionCommit, recordsBranchOrigins: !branchLocations.isEmpty,
+            validatesStateStorage: convertsAuthoredStorage)
         return declaration
     }
 
@@ -2297,6 +2372,7 @@ struct SnapshotEqualityLayout {
     let hidden: [Field]
     let records: [String: [Field]]
     let structuralIdentity: Bool
+    var publicFields: [(name: String, formal: Bool)] = []
 }
 
 private func snapshotIdentityParameterTypes(_ helper: FunctionDeclSyntax) -> [String] {
@@ -2329,8 +2405,15 @@ private func snapshotEqualityChecksEveryField(
     }
 
     let checks = body.statements.dropFirst(helpers.count).map { $0.tokens(viewMode: .sourceAccurate).map(\.text) }
-    guard checks.first == ["guard", "lhs", ".", "state", "==", "rhs", ".", "state"] + reject,
-          checksFields(Array(checks.dropFirst()), fields: layout.hidden) else { return false }
+    let expectedPublic = layout.publicFields.isEmpty
+        ? [["guard", "lhs", ".", "state", "==", "rhs", ".", "state"] + reject]
+        : layout.publicFields.map { field in
+            let name = field.name.hasPrefix("`") ? field.name : "`\(field.name)`"
+            let path = [".", "state", ".", name] + (field.formal ? [".", "tlaValue"] : [])
+            return ["guard", "lhs"] + path + ["==", "rhs"] + path + reject
+        }
+    guard checks.prefix(expectedPublic.count).elementsEqual(expectedPublic),
+          checksFields(Array(checks.dropFirst(expectedPublic.count)), fields: layout.hidden) else { return false }
     for helper in helpers {
         let types = snapshotIdentityParameterTypes(helper)
         guard let type = types.first, let fields = layout.records[type] else { continue }
@@ -2339,6 +2422,20 @@ private func snapshotEqualityChecksEveryField(
                            fields: fields) else { return false }
     }
     return true
+}
+
+private func snapshotHashChecksAuthoredFields(_ method: FunctionDeclSyntax,
+    fields: [(name: String, formal: Bool)]) -> Bool {
+    guard !fields.isEmpty else { return true }
+    guard let body = method.body else { return false }
+    let statements = body.statements.drop(while: { $0.item.is(FunctionDeclSyntax.self) })
+    let actual = statements.prefix(fields.count).map { $0.tokens(viewMode: .sourceAccurate).map(\.text) }
+    let expected = fields.map { field in
+        let name = field.name.hasPrefix("`") ? field.name : "`\(field.name)`"
+        let path = ["state", ".", name] + (field.formal ? [".", "tlaValue"] : [])
+        return ["hasher", ".", "combine", "("] + path + [")"]
+    }
+    return actual == expected
 }
 
 func verifyGeneratedSnapshotOutput(_ declaration: DeclSyntax?, layout: SnapshotEqualityLayout) throws {
@@ -2356,7 +2453,8 @@ func verifyGeneratedSnapshotOutput(_ declaration: DeclSyntax?, layout: SnapshotE
         }
         if methods.count == 2, expectedMethods.count == 2, methods.allSatisfy({ !$0.hasError }),
            Array(headers.prefix(2)) == Array(headers.suffix(2)),
-           snapshotEqualityChecksEveryField(methods[0], layout: layout) {
+           snapshotEqualityChecksEveryField(methods[0], layout: layout),
+           snapshotHashChecksAuthoredFields(methods[1], fields: layout.publicFields) {
             snapshot.memberBlock.members = snapshot.memberBlock.members.filter {
                 !$0.decl.is(FunctionDeclSyntax.self)
             }
@@ -2436,7 +2534,7 @@ func verifyGeneratedStateConstructorOutput(
 }
 
 func verifyGeneratedUpdateMergeOutput(
-    _ declaration: DeclSyntax?, slots: [String], recordTypes: [String: String] = [:]
+    _ declaration: DeclSyntax?, slots: [String], carriedSlots: [String] = [], recordTypes: [String: String] = [:]
 ) throws {
     let merge = declaration?.as(StructDeclSyntax.self)?.memberBlock.members.compactMap {
         $0.decl.as(FunctionDeclSyntax.self)
@@ -2487,6 +2585,10 @@ func verifyGeneratedUpdateMergeOutput(
                          slot, ",", "other", ".", slot, ")", "else", "{", "return", "nil", "}"]
         }
     }
+    for slot in carriedSlots {
+        expected += ["result", ".", "_carry_\(slot)", "=", "(", slot, "==", "nil", "||", "_carry_\(slot)", ")",
+                     "&&", "(", "other", ".", slot, "==", "nil", "||", "other", ".", "_carry_\(slot)", ")"]
+    }
     expected += ["return", "result", "}"]
     let actualText = actual.map(\.text)
     guard let merge, !merge.hasError, ordersMatch, actualText == expected else {
@@ -2507,21 +2609,55 @@ func verifyGeneratedUpdateMergeOutput(
 }
 
 func verifyGeneratedUpdateApplyOutput(
-    _ declaration: DeclSyntax?,
-    publicFields: [(label: String, field: String, slot: String)],
-    hiddenSlots: [String]
+    _ declaration: DeclSyntax?, publicFields: [(label: String, field: String, slot: String)], hiddenSlots: [String],
+    storage: [(field: String, form: AuthoredCollectionStorage?, type: CompiledValueType)] = []
 ) throws {
+    var zeroBasedFields: Set<String> = [], projectedFields: Set<String> = [], carriedFields: Set<String> = []
+    // Derive the permitted output from the authored and resolved representations.
+    for field in storage {
+        if field.form == .zeroBasedSequence { carriedFields.insert(field.field) }
+        guard let form = field.form, case .dictionary(let key, let value) = field.type else { continue }
+        func dictionaryKeyUsesFormalStorage(_ type: CompiledValueType) -> Bool {
+            switch type {
+            case .named, .nominalRecord: return true
+            default: return type.components.contains(where: dictionaryKeyUsesFormalStorage)
+            }
+        }
+        func usesDirectMembers(_ type: CompiledValueType) -> Bool {
+            switch type {
+            case .int, .bool, .named, .nominalRecord: return true
+            case .array(let element): return usesDirectMembers(element)
+            default: return false
+            }
+        }
+        if form == .formalDictionary || dictionaryKeyUsesFormalStorage(key)
+            || !usesDirectMembers(key) || !usesDirectMembers(value) {
+            projectedFields.insert(field.field)
+        } else if form == .zeroBasedSequence {
+            zeroBasedFields.insert(field.field)
+        }
+    }
     let actual = declaration?.as(StructDeclSyntax.self)?.memberBlock.members.compactMap {
         $0.decl.as(FunctionDeclSyntax.self)
     }.first { $0.name.text == "applying" }
     let publicArguments = publicFields.map {
-        "\($0.label): \($0.slot) ?? state.state.\($0.field)"
+        let previous = "state.state.\($0.field)"
+        let update: String
+        if zeroBasedFields.contains($0.field) {
+            update = "(try \($0.slot).map { try .init(_validatingOffsets: $0) })"
+        } else if projectedFields.contains($0.field) {
+            update = "(try \($0.slot).map { try SwiftTLA._NativeMachineOperations.checkedProjection($0) })"
+        } else {
+            update = $0.slot
+        }
+        let carry = carriedFields.contains($0.field) ? "_carry_\($0.slot) ? \(previous) : " : ""
+        return "\($0.label): \(carry)\(update) ?? \(previous)"
     }.joined(separator: ", ")
     let hiddenArguments = hiddenSlots.map {
         ", \($0): \($0) ?? state.\($0)"
     }.joined()
     let expected = Parser.parse(source: """
-    func applying(to state: Snapshot) -> Snapshot {
+    func applying(to state: Snapshot)\(zeroBasedFields.isEmpty && projectedFields.isEmpty ? "" : " throws") -> Snapshot {
         Snapshot(state: State(\(publicArguments))\(hiddenArguments))
     }
     """).statements.first?.item.as(FunctionDeclSyntax.self)
@@ -4769,16 +4905,19 @@ func verifyGeneratedActionWriteOutput(
     for part in parts {
         if let variable = frames[part.id] {
             guard let slot = operands.slotName(variable), part.slot == slot,
-                  part.value == (stateFields[variable].map { "state.state.\($0)" } ?? "state.\(slot)") else {
+                  part.value == (try emitter.stateValue(variable)) else {
                 throw operands.invalid("native.action.write.\(part.id)",
                     "the compiled frame variable and its prior-state value",
                     "a different generated frame write")
             }
         }
         let name = "_actionPart\(part.id)"
+        let carry = emitter.model.authoredHeader?.state != nil
+            && frames[part.id].map { program.layout.variables[$0.ordinal].authoredCollectionStorage == .zeroBasedSequence } == true
+            ? ", _carry_\(part.slot): true" : ""
         let expected = Parser.parse(source: """
         func proof() {
-            if let merged = updates.merging(_Updates(\(part.slot): \(part.value))) { try emit(merged) }
+            if let merged = updates.merging(_Updates(\(part.slot): \(part.value)\(carry))) { try emit(merged) }
         }
         """).statements.first?.item.as(FunctionDeclSyntax.self)
         let actualBody = bodies[part.id] ?? []

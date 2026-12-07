@@ -21,6 +21,11 @@ struct NativeSwiftEmitter {
     let typeDeclarations: NativeTypeDeclarations
     var functionPlans: [ResolvedFunctionID: NativeFunctionPlan] { shared.plans }
     let stateMemberNames: [VariableID: String]
+    let zeroBasedStateFields: Set<VariableID>
+
+    var convertsAuthoredStorage: Bool {
+        !zeroBasedStateFields.isEmpty || stateMemberNames.keys.contains(where: needsStateProjection)
+    }
     let enabledActionIDs: Set<ActionID>
     let propertyCases: [PropertyID: String]
     private let variableNames: [VariableID: String]
@@ -167,8 +172,14 @@ struct NativeSwiftEmitter {
         self.enabledActionIDs = enabledActionIDs
         typeDeclarations = sharedTypes ?? NativeTypeDeclarations(model: model)
         variableNames = nativeVariableSlots(program.layout)
+        let zeroBasedFields = Set(model.api.variables.compactMap { field -> VariableID? in
+            guard model.authoredHeader?.state != nil,
+                  program.layout.variables[field.id.ordinal].authoredCollectionStorage == .zeroBasedSequence else { return nil }
+            return field.id
+        })
+        zeroBasedStateFields = zeroBasedFields
         stateMemberNames = Dictionary(uniqueKeysWithValues: model.api.variables.map {
-            ($0.id, $0.swiftIdentifier)
+            ($0.id, $0.swiftIdentifier + (zeroBasedFields.contains($0.id) ? "._indexedValues" : ""))
         })
     }
 
@@ -257,9 +268,43 @@ struct NativeSwiftEmitter {
     }
 
     func variable(_ id: VariableID) -> String { variableNames[id]! }
-    func stateValue(_ id: VariableID, prefix: String = "state.") -> String {
+    func needsStateProjection(_ id: VariableID) -> Bool {
+        guard model.authoredHeader?.state != nil,
+              case .dictionary(let key, let value) = program.variableTypes[id] else { return false }
+        let storage = program.layout.variables[id.ordinal].authoredCollectionStorage
+        if storage == .formalDictionary { return true }
+        guard storage != nil else { return false }
+        if nativeDictionaryIdentities(for: .dictionary(key, value)) != nil { return true }
+        // Scalar strings and structured collection members can use distinct native storage.
+        func requiresBridge(_ type: CompiledValueType) -> Bool {
+            switch type {
+            case .int, .bool, .named, .nominalRecord: return false
+            case .array(let element): return requiresBridge(element)
+            default: return true
+            }
+        }
+        return requiresBridge(key) || requiresBridge(value)
+    }
+
+    func authoredStateValue(_ id: VariableID, from value: String) -> String {
+        if needsStateProjection(id) {
+            return "try SwiftTLA._NativeMachineOperations.checkedProjection(\(value))"
+        }
+        if zeroBasedStateFields.contains(id) {
+            return "try .init(_validatingOffsets: \(value))"
+        }
+        return value
+    }
+
+    func nativeStateValue(_ id: VariableID, from value: String) throws -> String {
+        guard needsStateProjection(id) else { return value }
+        let type = try swiftType(program.variableTypes[id]!)
+        return "(try SwiftTLA._NativeMachineOperations.checkedProjection(\(value)) as \(type))"
+    }
+
+    func stateValue(_ id: VariableID, prefix: String = "state.") throws -> String {
         guard !prefix.isEmpty, let field = stateMemberNames[id] else { return prefix + variable(id) }
-        return prefix + "state." + field
+        return try nativeStateValue(id, from: prefix + "state." + field)
     }
 
     func binder(_ id: BinderID) -> String { "_\(program.binderNames[id]!)_\(id.ordinal)" }
@@ -664,7 +709,7 @@ struct NativeSwiftEmitter {
         if share {
             if shared.requestedOperators.insert(id).inserted { shared.pendingOperators.append(id) }
             var arguments = arguments + ["_nativeDepth"]
-            arguments += inputs.variables.sorted { $0.ordinal < $1.ordinal }.map { stateValue($0, prefix: callerState) }
+            arguments += try inputs.variables.sorted { $0.ordinal < $1.ordinal }.map { try stateValue($0, prefix: callerState) }
             if inputs.configuration { arguments.append("configuration") }
             return "(try \(model.machineTypeName)._nativeOperatorBody\(id.ordinal)(\(arguments.joined(separator: ", "))))"
         }
@@ -975,7 +1020,7 @@ struct NativeSwiftEmitter {
         case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate:
             return try arithmeticExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .value(let value): return try literal(value, as: id.resultType)
-        case .stateVariable(let variable): return stateValue(variable, prefix: state)
+        case .stateVariable(let variable): return try stateValue(variable, prefix: state)
         case .controlLocation(let location): return "_ControlLocation.location\(location.ordinal)"
         case .and, .or, .not:
             return try booleanExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)

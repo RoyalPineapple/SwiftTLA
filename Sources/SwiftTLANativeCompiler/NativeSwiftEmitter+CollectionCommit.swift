@@ -128,8 +128,8 @@ extension NativeSwiftEmitter {
                 }
             }
         }
-        let release = executionState { $0 == collection ? empty : stateValue($0) }
-        let result = executionState { $0 == collection ? "_buffer" : values[$0] ?? stateValue($0) }
+        let release = try executionState { $0 == collection ? empty : try stateValue($0) }
+        let result = try executionState { $0 == collection ? "_buffer" : try (values[$0] ?? stateValue($0)) }
         func tuple(_ parts: [String]) -> String {
             parts.count == 1 ? parts[0] : "(" + parts.joined(separator: ", ") + ")"
         }
@@ -143,7 +143,7 @@ extension NativeSwiftEmitter {
             }
             func install(_ prepared: \(types), into state: inout Snapshot) {
                 let \(names) = prepared
-                var _buffer = \(stateValue(collection))
+                var _buffer = \(try stateValue(collection))
                 state = \(release)
                 \(mutation)
                 state = \(result)
