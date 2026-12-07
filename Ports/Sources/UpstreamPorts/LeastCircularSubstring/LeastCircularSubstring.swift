@@ -113,21 +113,12 @@ package enum LeastCircularSubstringModel {
 package enum LeastCircularSubstringChecks {
     package typealias Run = LeastCircularSubstringModel.Machine.ValidationScenario
 
-    package static var small: Run {
-        get throws {
-            try .run("Small",
-                     configuration: .init(alphabetSize: 2, maximumLength: 6),
-                     checking: [.TypeInvariant, .Correctness])
-        }
-    }
+    package static let small = run("Small", alphabetSize: 2, maximumLength: 6)
+    package static let medium = run("Medium", alphabetSize: 3, maximumLength: 8)
+    package static let scenarios = [small, medium]
 
-    package static var medium: Run {
-        get throws {
-            try .run("Medium",
-                     configuration: .init(alphabetSize: 3, maximumLength: 8),
-                     checking: [.TypeInvariant, .Correctness])
-        }
+    private static func run(_ name: String, alphabetSize: Int, maximumLength: Int) -> Run {
+        .run(name, configuration: .init(alphabetSize: alphabetSize, maximumLength: maximumLength),
+             checking: [.TypeInvariant, .Correctness])
     }
-
-    package static var scenarios: [Run] { get throws { try [small, medium] } }
 }

@@ -138,7 +138,7 @@ private let models: [PortModel] = [
     .init(id: "hour-clock", file: "SpecifyingSystems/HourClock/HourClock.swift", scenarios: { HourClockChecks.scenarios }),
     .init(id: "published-hour-clock-2", file: "SpecifyingSystems/HourClock/PublishedHourClock2.swift", scenarios: { PublishedHourClock2Checks.scenarios }),
     .init(id: "hour-clock-2", file: "SpecifyingSystems/HourClock/HourClock2.swift", scenarios: { HourClock2Checks.scenarios }),
-    .init(id: "least-circular-substring", file: "LeastCircularSubstring/LeastCircularSubstring.swift", scenarios: { try LeastCircularSubstringChecks.scenarios }),
+    .init(id: "least-circular-substring", file: "LeastCircularSubstring/LeastCircularSubstring.swift", scenarios: { LeastCircularSubstringChecks.scenarios }),
     .init(id: "find-highest", file: "LearnProofs/FindHighest.swift", scenarios: { FindHighestChecks.scenarios }),
     .init(id: "binary-search", file: "LoopInvariance/BinarySearch.swift", scenarios: { try BinarySearchChecks.scenarios }),
     .init(id: "quicksort", file: "LoopInvariance/Quicksort.swift", scenarios: { try QuicksortChecks.scenarios }),
