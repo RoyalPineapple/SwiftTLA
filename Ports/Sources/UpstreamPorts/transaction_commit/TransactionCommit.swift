@@ -33,25 +33,24 @@ package enum TransactionCommitModel {
         @TLAName("Decide") case commitOrAbort(manager: Manager)
     }
 
+    package struct Configuration {
+        @TLAName("RM") package let resourceManagers: FormalSet<Manager>
+    }
+
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "TCommit") { (scope: SpecificationScope) in
-            let resourceManagers = scope.parameter(tlaName: "RM", as: Set<Manager>.self, in: Set<Set<Manager>>([
-                Set<Manager>([]), Set([.r1]), Set([.r2]), Set([.r3]),
-                Set([.r1, .r2]), Set([.r1, .r3]), Set([.r2, .r3]),
-                Set([.r1, .r2, .r3]), Set([.ap1, .ap2, .ap3])
-            ]))
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "TCommit") { (scope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: scope,
-                resourceManagerStates: .value(FormalDictionary<Manager, Phase>.mapping(over: resourceManagers) { _ in Phase.working }))
-            let canCommit = resourceManagers.allSatisfy { manager in
+                resourceManagerStates: .value(FormalDictionary<Manager, Phase>.mapping(over: config.resourceManagers) { _ in Phase.working }))
+            let canCommit = config.resourceManagers.allSatisfy { manager in
                 state.resourceManagerStates[manager] == Phase.prepared || state.resourceManagerStates[manager] == Phase.committed
             }
-            let noManagerHasCommitted = !resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.committed }
+            let noManagerHasCommitted = !config.resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.committed }
 
-            Do(Action.Label.prepare, over: resourceManagers) { manager in
+            Do(Action.Label.prepare, over: config.resourceManagers) { manager in
                 Guard(state.resourceManagerStates[manager] == Phase.working)
                 state.resourceManagerStates[manager].set(Phase.prepared)
             }
-            Do(Action.Label.commitOrAbort, over: resourceManagers) { manager in
+            Do(Action.Label.commitOrAbort, over: config.resourceManagers) { manager in
                 Either {
                     When(state.resourceManagerStates[manager] == Phase.prepared && canCommit) {
                         state.resourceManagerStates[manager].set(Phase.committed)
@@ -63,10 +62,10 @@ package enum TransactionCommitModel {
             }
 
             Invariant("TCTypeOK") {
-                Functions(from: resourceManagers, to: SetExpr<Phase>.literal(.working, .prepared, .committed, .aborted)).contains(state.resourceManagerStates)
+                Functions(from: config.resourceManagers, to: SetExpr<Phase>.literal(.working, .prepared, .committed, .aborted)).contains(state.resourceManagerStates)
             }
             Invariant("TCConsistent") {
-                noManagerHasCommitted || !resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.aborted }
+                noManagerHasCommitted || !config.resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.aborted }
             }
         }
     }
@@ -75,23 +74,13 @@ package enum TransactionCommitModel {
 package enum TransactionCommitChecks {
     package typealias Run = TransactionCommitModel.Machine.ValidationScenario
 
-    package static var threeManagers: Run {
-        get throws {
-            try .run("threeManagers",
-                     configuration: .init(resourceManagers: [.r1, .r2, .r3]),
-                     checking: [.TCTypeOK, .TCConsistent],
-                     deadlock: nil)
-        }
-    }
+    package static let threeManagers = run("threeManagers", .init(resourceManagers: [.r1, .r2, .r3]))
+    package static let aptCommit = run("APTCommit", .init(resourceManagers: [.ap1, .ap2, .ap3]))
+    package static let oneManager = run("OneManager", .init(resourceManagers: [.r1]))
+    package static let oneAPManager = run("OneAPManager", .init(resourceManagers: [.ap1]))
+    package static let scenarios = [threeManagers, aptCommit, oneManager, oneAPManager]
 
-    package static var aptCommit: Run {
-        get throws {
-            try .run("APTCommit",
-                     configuration: .init(resourceManagers: [.ap1, .ap2, .ap3]),
-                     checking: [.TCTypeOK, .TCConsistent],
-                     deadlock: nil)
-        }
+    private static func run(_ name: String, _ configuration: TransactionCommitModel.Configuration) -> Run {
+        .run(name, configuration: configuration, checking: [.TCTypeOK, .TCConsistent], deadlock: nil)
     }
-
-    package static var scenarios: [Run] { get throws { try [threeManagers, aptCommit] } }
 }
