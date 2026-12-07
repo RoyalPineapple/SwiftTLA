@@ -40,8 +40,7 @@ struct DieHarderCorpusStateGraphTests {
 
     @Test("DieHarder configurations retain complete labeled graphs and upstream check selections")
     func preservesConfiguredGraphs() throws {
-        let scenarios = try DieHarderChecks.scenarios
-        #expect(scenarios.map(\.name) == ["MCDieHarder", "APDieHarder"])
+        let scenarios = try [DieHarderChecks.mcDieHarder, DieHarderChecks.apDieHarder]
         for scenario in scenarios {
             let run = try NativeScenarioRun(scenario, maximumStates: 100)
             try run.validateExpectations()

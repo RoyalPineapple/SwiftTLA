@@ -85,17 +85,19 @@ package enum APParallelReachabilityModel {
 package enum APParallelReachabilityChecks {
     package typealias Run = APParallelReachabilityModel.Machine.ValidationScenario
 
-    private static func check(_ name: String, workers: Set<FormalString>) throws -> Run {
-        let nodes: Set<FormalString> = ["n1_OF_NODE", "n2_OF_NODE", "n3_OF_NODE"]
-        let successors = Dictionary(uniqueKeysWithValues: nodes.map { ($0, nodes.subtracting([$0])) })
-        return try .run(name, configuration: .init(nodes: nodes, workers: workers, root: "n1_OF_NODE", successors: successors),
-                        checking: [.Inv], behavior: .initialAndNext)
+    private static func check(_ name: String, _ configuration: APParallelReachabilityModel.Configuration) -> Run {
+        .run(name, configuration: configuration, checking: [.Inv], behavior: .initialAndNext)
     }
 
     package static var scenarios: [Run] {
         get throws {
-            try [check("APParReach", workers: ["p1_OF_PROC", "p2_OF_PROC"]),
-                 check("SingleWorker", workers: ["p2_OF_PROC"])]
+            let nodes: Set<FormalString> = ["n1_OF_NODE", "n2_OF_NODE", "n3_OF_NODE"]
+            let neighbors = Dictionary(uniqueKeysWithValues: nodes.map { ($0, nodes.subtracting([$0])) })
+            return try [
+                check("APParReach", .init(nodes: nodes, workers: ["p1_OF_PROC", "p2_OF_PROC"], root: "n1_OF_NODE", successors: neighbors)),
+                check("DirectedPath", .init(nodes: ["start", "end"], workers: ["worker"], root: "start",
+                                            successors: ["start": ["end"], "end": []]))
+            ]
         }
     }
 }

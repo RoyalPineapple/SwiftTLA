@@ -70,5 +70,11 @@ package enum DieHarderChecks {
         }
     }
 
-    package static var scenarios: [Run] { get throws { try [mcDieHarder, apDieHarder] } }
+    package static var threeJugs: Run {
+        get throws {
+            try .run("ThreeJugs", configuration: .init(jugs: ["cup", "flask", "pot"],
+                     capacities: ["cup": 1, "flask": 2, "pot": 3], goal: 1), checking: [.TypeOK])
+        }
+    }
+    package static var scenarios: [Run] { get throws { try [mcDieHarder, apDieHarder, threeJugs] } }
 }
