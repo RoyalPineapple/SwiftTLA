@@ -22,7 +22,7 @@ enum DeviceContract {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Devices") { (scope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: scope,
                 phase: .value(FormalDictionary<DeviceID, Int>.mapping(over: config.devices) { _ in 0 }))
-            Algorithm {
+            Algorithm("advance") {
                 Each(config.devices) { device in
                     Do(Action.Label.advance) {
                         state.phase[device] += 1
