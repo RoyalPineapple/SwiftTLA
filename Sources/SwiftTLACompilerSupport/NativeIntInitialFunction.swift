@@ -432,14 +432,18 @@ package func verifyGeneratedInitialConstruction(_ declarations: [DeclSyntax], co
     let appendedArguments = configured ? ", configuration: configuration" : ""
     let samplingParameter = sampled ? ", _sampleRandomSubset: \(nativeBoolType) = false" : ""
     let unselectedArguments = "_selectedInitial: nil as State?\(sampled ? ", _sampleRandomSubset: false" : "")\(appendedArguments)"
-    let factory = preferredFields.map {
-        "return try Self.makeMachine(State(" + $0.joined(separator: ", ") + ")" + appendedArguments + ")"
-    } ?? """
-        let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(\(unselectedArguments)) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
-        return Self(execution: execution\(appendedArguments))
-        """
-    let expected = Parser.parse(source: """
+    let factory: String
+    if let preferredFields {
+        let arguments = preferredFields.joined(separator: ", ")
+        factory = "return try Self.makeMachine(State(\(arguments))\(appendedArguments))"
+    } else {
+        factory = """
+            let execution = try SwiftTLA._singleNativeOutcome(
+                Self._completedInitialStates(\(unselectedArguments)) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            return Self(execution: execution\(appendedArguments))
+            """
+    }
+    let expected: [DeclSyntax] = Parser.parse(source: """
     private static func _completedInitialStates(_selectedInitial: State? = nil\(samplingParameter)\(appendedParameters)) throws -> [Snapshot] {
         let outcome: SwiftTLA.InitialEvaluationOutcomes<Snapshot> = try Self._initialStates(_selectedInitial: _selectedInitial\(sampled ? ", _sampleRandomSubset: _sampleRandomSubset" : "")\(appendedArguments))
         return try SwiftTLA._completeNativeInitialOutcomes(outcome)
