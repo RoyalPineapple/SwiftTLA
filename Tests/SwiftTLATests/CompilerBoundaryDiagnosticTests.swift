@@ -11,6 +11,35 @@ import SwiftSyntax
 
 @Suite("Compiler boundary diagnostics")
 struct CompilerBoundaryDiagnosticTests {
+    @Test("a repeated default-start argument highlights the second argument")
+    func duplicateDefaultFieldLocation() throws {
+        let source = """
+        enum Counter {
+            struct State {
+                var count: Int
+                static var initial: Self { .init(count: 1, count: 2) }
+            }
+            enum Action: String, CaseIterable, Sendable { case stay }
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self) { state in
+                    Do(Action.stay) { state.count.set(state.count) }
+                }
+            }
+        }
+        """
+        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
+        let duplicate = try #require(source.range(of: "count: 2"))
+        let offset = source[..<duplicate.lowerBound].utf8.count
+        do {
+            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            Issue.record("A repeated State.initial argument compiled")
+        } catch let diagnostic as SourceParseDiagnostic {
+            #expect(diagnostic.message == "Name each initial State field once.")
+            #expect(diagnostic.sourceSpan.location == .utf8Offset(offset))
+            #expect(parserDiagnostic(diagnostic, in: declaration).node.positionAfterSkippingLeadingTrivia.utf8Offset == offset)
+        }
+    }
+
     @Test("Raw formal values cannot become generated Swift state")
     func rawFormalStateTypePointsToDeclaration() throws {
         for body in [

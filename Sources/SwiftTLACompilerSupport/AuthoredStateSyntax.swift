@@ -105,12 +105,12 @@ package struct AuthoredStateField {
                   let call = ModelSpecificationSyntax.singleGetterExpression(binding)?.as(FunctionCallExprSyntax.self),
                   call.calledExpression.trimmedDescription == "Self" || call.calledExpression.trimmedDescription == ".init",
                   call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
-                throw SourceParseDiagnostic(message: "Declare static var initial: Self with a single memberwise initializer.", source: member.trimmedDescription)
+                throw SourceParseDiagnostic(message: "Declare static var initial: Self with a single memberwise initializer.", source: member)
             }
             var arguments: [String: ExprSyntax] = [:]
             for argument in call.arguments {
                 guard let name = argument.label?.identifier?.name, arguments.updateValue(argument.expression, forKey: name) == nil else {
-                    throw SourceParseDiagnostic(message: "Name each initial State field once.", source: argument.trimmedDescription)
+                    throw SourceParseDiagnostic(message: "Name each initial State field once.", source: argument)
                 }
             }
             preferred = arguments
@@ -121,7 +121,7 @@ package struct AuthoredStateField {
                   variable.bindingSpecifier.text == (configuration ? "let" : "var"), variable.bindings.count == 1,
                   let binding = variable.bindings.first, binding.accessorBlock == nil,
                   let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else {
-                throw SourceParseDiagnostic(message: configuration ? "Declare each Configuration input as a stored let." : "Declare each persistent State field as a stored var.", source: member.trimmedDescription)
+                throw SourceParseDiagnostic(message: configuration ? "Declare each Configuration input as a stored let." : "Declare each persistent State field as a stored var.", source: member)
             }
             var tlaName: String?
             var domain: ExprSyntax?
@@ -129,12 +129,12 @@ package struct AuthoredStateField {
             for entry in variable.attributes {
                 guard let attribute = entry.as(AttributeSyntax.self),
                       let arguments = attribute.arguments?.as(LabeledExprListSyntax.self), let argument = arguments.first else {
-                    throw SourceParseDiagnostic(message: "Expected a model field attribute with arguments.", source: entry.trimmedDescription)
+                    throw SourceParseDiagnostic(message: "Expected a model field attribute with arguments.", source: entry)
                 }
                 switch attribute.attributeName.trimmedDescription {
                 case "TLAName" where tlaName == nil && arguments.count == 1 && argument.label == nil:
                     guard let name = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
-                        throw SourceParseDiagnostic(message: "Use a literal formal name with @TLAName.", source: attribute.trimmedDescription)
+                        throw SourceParseDiagnostic(message: "Use a literal formal name with @TLAName.", source: attribute)
                     }
                     tlaName = name
                 case "TLADomain" where configuration && domain == nil:
@@ -148,10 +148,10 @@ package struct AuthoredStateField {
                         domainKeysIndex = index
                         domain = arguments.last?.expression
                     } else {
-                        throw SourceParseDiagnostic(message: "Use a value domain or a key path to an earlier Configuration field and a value domain.", source: attribute.trimmedDescription)
+                        throw SourceParseDiagnostic(message: "Use a value domain or a key path to an earlier Configuration field and a value domain.", source: attribute)
                     }
                 default:
-                    throw SourceParseDiagnostic(message: "Unsupported or repeated model field attribute.", source: attribute.trimmedDescription)
+                    throw SourceParseDiagnostic(message: "Unsupported or repeated model field attribute.", source: attribute)
                 }
             }
             let initial = binding.initializer?.value
@@ -163,17 +163,17 @@ package struct AuthoredStateField {
             } else if initial?.is(BooleanLiteralExprSyntax.self) == true {
                 type = .inferred(.bool)
             } else {
-                throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type.", source: binding.trimmedDescription)
+                throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type.", source: binding)
             }
             var implicitDomain: ImplicitConfigurationDomain?
             if configuration {
                 guard initial == nil, let annotation = binding.typeAnnotation else {
-                    throw SourceParseDiagnostic(message: "Declare a Configuration input with an explicit type and no initial value.", source: binding.trimmedDescription)
+                    throw SourceParseDiagnostic(message: "Declare a Configuration input with an explicit type and no initial value.", source: binding)
                 }
                 if domain == nil {
                     implicitDomain = configurationDomain(annotation.type)
                     guard implicitDomain != nil else {
-                        throw SourceParseDiagnostic(message: "Supply @TLADomain when the field type has no implicit configuration domain.", source: binding.trimmedDescription)
+                        throw SourceParseDiagnostic(message: "Supply @TLADomain when the field type has no implicit configuration domain.", source: binding)
                     }
                 }
             }
@@ -183,7 +183,7 @@ package struct AuthoredStateField {
                         configurationDomain: domain, domainKeysIndex: domainKeysIndex, implicitDomain: implicitDomain, identifier: identifier)
         }
         if let preferred, !Set(preferred.keys).isSubset(of: Set(fields.map(\.name))) || fields.contains(where: { $0.preferredInitial == nil }) {
-            throw SourceParseDiagnostic(message: "Initialize every required State field and use only its stored field names.", source: state.trimmedDescription)
+            throw SourceParseDiagnostic(message: "Initialize every required State field and use only its stored field names.", source: state)
         }
         return fields
     }
@@ -210,7 +210,7 @@ package struct SpecTypeHeader {
                   variable.bindings.count == 1, let receiver = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
                   let first = call.arguments.first, first.label?.text == "in",
                   first.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == ModelSpecificationSyntax.parameterNames(in: closure).first
-            else { throw SourceParseDiagnostic(message: "Bind the initial state once in the enclosing specification scope.", source: variable.trimmedDescription) }
+            else { throw SourceParseDiagnostic(message: "Bind the initial state once in the enclosing specification scope.", source: variable) }
             result = (receiver, LabeledExprListSyntax(call.arguments.dropFirst()))
         }
         return result
@@ -236,7 +236,7 @@ package struct SpecTypeHeader {
             guard metatype(first.expression) == "Configuration",
                   arguments.count == 1 || (arguments.count == 2 && arguments.last?.label?.text == "named" &&
                       arguments.last?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue != nil) else {
-                throw SourceParseDiagnostic(message: "Register Configuration.self and an optional literal name for an assumption.", source: first.trimmedDescription)
+                throw SourceParseDiagnostic(message: "Register Configuration.self and an optional literal name for an assumption.", source: first)
             }
             return Self(state: nil, actions: nil, configuration: "Configuration", effects: nil,
                         name: arguments.last?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, domains: nil)
@@ -246,7 +246,7 @@ package struct SpecTypeHeader {
         for arg in arguments.dropFirst() {
             guard let label = arg.label?.text, ["actions", "configuration", "effects", "named", "initially"].contains(label),
                   values.updateValue(arg.expression, forKey: label) == nil else {
-                throw SourceParseDiagnostic(message: "Supply each #spec header argument once.", source: arg.trimmedDescription)
+                throw SourceParseDiagnostic(message: "Supply each #spec header argument once.", source: arg)
             }
         }
         let name = values["named"]?.as(StringLiteralExprSyntax.self)?.representedLiteralValue
@@ -255,7 +255,7 @@ package struct SpecTypeHeader {
         let effects = metatype(values["effects"])
         guard (values["named"] == nil || name != nil), (values["actions"] == nil || actions != nil),
               (values["configuration"] == nil || configuration == "Configuration"), (values["effects"] == nil || effects != nil) else {
-            throw SourceParseDiagnostic(message: "Use a literal module name and explicit declaration metatypes.", source: first.trimmedDescription)
+            throw SourceParseDiagnostic(message: "Use a literal module name and explicit declaration metatypes.", source: first)
         }
         return Self(state: state, actions: actions, configuration: configuration, effects: effects, name: name, domains: values["initially"])
     }
