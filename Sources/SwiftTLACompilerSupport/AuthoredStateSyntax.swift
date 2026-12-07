@@ -5,7 +5,23 @@ import SwiftTLA
 package struct AuthoredStateField {
     package let name: String
     package let tlaName: String?
-    package let type: String
+    private enum FieldType {
+        case annotated(TypeSyntax), inferred(CompiledValueType)
+    }
+    private let fieldType: FieldType
+    package var type: String {
+        switch fieldType {
+        case .annotated(let type): type.trimmedDescription
+        case .inferred(let type): type.swiftType
+        }
+    }
+
+    package func resolvedType(using resolver: SourceTypeResolver) throws -> CompiledValueType {
+        switch fieldType {
+        case .annotated(let type): try resolver.resolve(type)
+        case .inferred(let type): type
+        }
+    }
     package let initial: ExprSyntax?
     package let configurationDomain: ExprSyntax?
     package let domainKeysIndex: Int?
@@ -113,12 +129,14 @@ package struct AuthoredStateField {
                 }
             }
             let initial = binding.initializer?.value
-            let type = binding.typeAnnotation?.type.trimmedDescription
-                ?? initial.flatMap { value in
-                    SourceIntegerLiteral.value(value) != nil ? "Int" :
-                        (value.is(BooleanLiteralExprSyntax.self) ? "Bool" : nil)
-                }
-            guard let type else {
+            let type: FieldType
+            if let annotation = binding.typeAnnotation {
+                type = .annotated(annotation.type)
+            } else if let initial, SourceIntegerLiteral.value(initial) != nil {
+                type = .inferred(.int)
+            } else if initial?.is(BooleanLiteralExprSyntax.self) == true {
+                type = .inferred(.bool)
+            } else {
                 throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type.", source: binding.trimmedDescription)
             }
             var implicitDomain: ImplicitConfigurationDomain?
@@ -134,7 +152,7 @@ package struct AuthoredStateField {
                 }
             }
             earlierFields[identifier.text] = earlierFields.count
-            return Self(name: identifier.text, tlaName: tlaName, type: type, initial: initial,
+            return Self(name: identifier.text, tlaName: tlaName, fieldType: type, initial: initial,
                         configurationDomain: domain, domainKeysIndex: domainKeysIndex, implicitDomain: implicitDomain, identifier: identifier)
         }
     }

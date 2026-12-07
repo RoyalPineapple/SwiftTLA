@@ -65,7 +65,7 @@ extension ParserSession {
             } else {
                 throw SourceParseDiagnostic(message: "Initialize this field with .value(expression) or .oneOf(domain).", source: field.identifier)
             }
-            return (field, try sourceTypeResolver.resolve(field.type), input, isDomain)
+            return (field, try field.resolvedType(using: sourceTypeResolver), input, isDomain)
         }
     }
 
@@ -108,7 +108,7 @@ extension ParserSession {
                 }
             }
             guard var domain = domainExpression,
-                  let shape = try? sourceTypeResolver.resolve(field.type) else {
+                  let shape = try? field.resolvedType(using: sourceTypeResolver) else {
                 components.diagnostics.append(.init(message: "Invalid Configuration input domain.", source: field.identifier))
                 continue
             }
