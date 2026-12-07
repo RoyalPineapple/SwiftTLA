@@ -1791,7 +1791,7 @@ package final class ParserSession {
         if let call = expression.as(FunctionCallExprSyntax.self), nominalStructType(call.calledExpression) != nil {
             return decodeNominalRecord(call, scope: scope)
         }
-        if let call = expression.as(FunctionCallExprSyntax.self), isSwiftCollectionConstructor(call, named: "Array") {
+        if let call = expression.as(FunctionCallExprSyntax.self), isCollectionConstructor(call, named: "Array") {
             guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
             if call.arguments.isEmpty { return .tupleLiteral([]) }
             guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
@@ -1800,7 +1800,7 @@ package final class ParserSession {
             return decodeTypedFacadeValue(argument.expression, scope: scope,
                 expectedType: element.map(CompiledValueType.array))
         }
-        if let call = expression.as(FunctionCallExprSyntax.self), isSwiftCollectionConstructor(call, named: "Set") {
+        if let call = expression.as(FunctionCallExprSyntax.self), isCollectionConstructor(call, named: "Set") {
             guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
             if call.arguments.isEmpty { return .setLiteral([]) }
             guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
@@ -2406,11 +2406,11 @@ package final class ParserSession {
         }
         if compilerGrammarName(in: call.calledExpression) == "Sum" { return .int }
         if let record = nominalStructType(call.calledExpression) { return record }
-        if isSwiftCollectionConstructor(call, named: "Array"),
+        if isCollectionConstructor(call, named: "Array"),
            call.calledExpression.is(ArrayExprSyntax.self) {
             return try? sourceTypeResolver.resolve(call.calledExpression.trimmedDescription)
         }
-        if (isSwiftCollectionConstructor(call, named: "Set") || isSwiftCollectionConstructor(call, named: "Array")),
+        if (isCollectionConstructor(call, named: "Set") || isCollectionConstructor(call, named: "Array")),
            call.calledExpression.is(GenericSpecializationExprSyntax.self) {
             return try? sourceTypeResolver.resolve(call.calledExpression.trimmedDescription)
         }
@@ -2506,13 +2506,14 @@ package final class ParserSession {
         return try? sourceTypeResolver.resolve(source)
     }
 
-    func isSwiftCollectionConstructor(_ call: FunctionCallExprSyntax, named name: String) -> Bool {
+    func isCollectionConstructor(_ call: FunctionCallExprSyntax, named name: String) -> Bool {
         if name == "Array",
            let array = call.calledExpression.as(ArrayExprSyntax.self),
            array.elements.count == 1,
            case .array = (try? sourceTypeResolver.resolve(array.trimmedDescription)) { return true }
         let base = call.calledExpression.as(GenericSpecializationExprSyntax.self)?.expression ?? call.calledExpression
         let path = Self.sourceTypePath(base)
+        if name == "Set", path == ["FormalSet"] || path == ["SwiftTLA", "FormalSet"] { return true }
         return path == [name] || path == ["Swift", name]
     }
 

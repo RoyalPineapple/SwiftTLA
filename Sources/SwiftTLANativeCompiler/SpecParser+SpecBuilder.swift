@@ -879,7 +879,7 @@ extension ParserSession {
         // An eager Swift Set<Int> denotes one closed value in the typed builder.
         if resolvedElement == .int,
            let constructor = expression.as(FunctionCallExprSyntax.self),
-           isSwiftCollectionConstructor(constructor, named: "Set"),
+           isCollectionConstructor(constructor, named: "Set"),
            constructor.arguments.count == 1, let argument = constructor.arguments.first,
            argument.expression.is(ArrayExprSyntax.self),
            let members = finiteDomain(argument.expression), !members.isEmpty,
@@ -912,7 +912,7 @@ extension ParserSession {
            name == "Subsets" || name == "NonEmptySubsets",
            let values = call.arguments.first(where: { $0.label?.text == "of" })?.expression {
             if let constructor = values.as(FunctionCallExprSyntax.self),
-               isSwiftCollectionConstructor(constructor, named: "Set"),
+               isCollectionConstructor(constructor, named: "Set"),
                constructor.calledExpression.is(GenericSpecializationExprSyntax.self) {
                 return constructor.calledExpression.trimmedDescription
             }
@@ -997,7 +997,7 @@ extension ParserSession {
             return record.swiftType
         }
         if let call = expression.as(FunctionCallExprSyntax.self),
-           (isSwiftCollectionConstructor(call, named: "Set") || isSwiftCollectionConstructor(call, named: "Array")),
+           (isCollectionConstructor(call, named: "Set") || isCollectionConstructor(call, named: "Array")),
            call.calledExpression.is(GenericSpecializationExprSyntax.self) {
             return call.calledExpression.trimmedDescription
         }
