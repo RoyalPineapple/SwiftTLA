@@ -29,6 +29,9 @@ package struct AuthoredStateField {
             return "Subsets(of: \(element.trimmedDescription).all.assuming(\(type.trimmedDescription).self))"
         }
         guard let resolved = try? SourceTypeResolver().resolve(type) else { return nil }
+        if case .named(let name) = resolved, type.as(IdentifierTypeSyntax.self)?.genericArgumentClause == nil {
+            return name + ".all"
+        }
         return domainSource(for: resolved)
     }
 
@@ -66,7 +69,7 @@ package struct AuthoredStateField {
             if configuration {
                 guard initial == nil, let annotation = binding.typeAnnotation,
                       let spelling = configurationDomainSource(annotation.type) else {
-                    throw SourceParseDiagnostic(message: "Declare a Configuration input with a supported value domain: Int, Bool, sets of either, arrays, or a FormalSet of finite model values.", source: binding.trimmedDescription)
+                    throw SourceParseDiagnostic(message: "Declare a Configuration input with a supported value domain: Int, Bool, sets of either, arrays, finite model values, or a FormalSet of finite model values.", source: binding.trimmedDescription)
                 }
                 var parser = Parser(spelling)
                 domain = ExprSyntax.parse(from: &parser)

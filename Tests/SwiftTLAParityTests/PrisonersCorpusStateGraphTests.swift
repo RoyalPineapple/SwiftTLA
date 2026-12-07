@@ -6,9 +6,15 @@ import SwiftTLA
 
 @Suite(PublishedPortsScope())
 struct PrisonersCorpusStateGraphTests {
+    @Test("the selected counter must belong to the participating prisoners")
+    func counterMembership() throws {
+        let machine = try PrisonersModel.Machine.makeMachine(configuration: .init(prisoners: [.p3, .p4], designatedCounter: .p1))
+        #expect(try !machine.assumptionsHold())
+    }
+
     @Test("the configured puzzle preserves four initial states, its complete graph, and every selected check")
     func configuredPuzzle() throws {
-        let scenario = try PrisonersChecks.prisoners
+        let scenario = PrisonersChecks.prisoners
         #expect(scenario.name == "Prisoners")
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
         try run.validateExpectations()
