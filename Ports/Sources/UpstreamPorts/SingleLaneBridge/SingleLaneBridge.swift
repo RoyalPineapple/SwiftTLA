@@ -155,6 +155,11 @@ package enum SingleLaneBridgeChecks {
     package static let adjacentLanes = run("AdjacentLanes", .init(rightLane: [.rightOne], leftLane: [.leftOne],
                                                                   bridge: [2], positions: [1, 2, 3]))
 
+    package static let swappedLanes = run("SwappedLanes", .init(rightLane: [.leftOne], leftLane: [.rightOne],
+                                                                bridge: [2], positions: [1, 2, 3]))
+    package static let rightApproach = run("RightApproach", .init(rightLane: [.rightOne], leftLane: [.leftOne],
+                                                                 bridge: [3], positions: [1, 2, 3, 4]))
+
     private static func run(_ name: String, _ configuration: SingleLaneBridgeModel.Configuration) -> Run {
         .run(name, configuration: configuration, checking: [.Invariants, .CarsInBridgeExitBridge, .CarsEnterBridge])
     }

@@ -130,7 +130,7 @@ private let models: [PortModel] = [
         [ReadersWritersChecks.publishedSafety, ReadersWritersChecks.safety(actorCount: 2, name: "APReadersWritersTwoActors"),
          ReadersWritersChecks.publishedFair, ReadersWritersChecks.fair(actorCount: 2, name: "MCTwoActors")]
     }),
-    .init(id: "single-lane-bridge", file: "SingleLaneBridge/SingleLaneBridge.swift", scenarios: { [SingleLaneBridgeChecks.mc, SingleLaneBridgeChecks.adjacentLanes] }),
+    .init(id: "single-lane-bridge", file: "SingleLaneBridge/SingleLaneBridge.swift", scenarios: { [SingleLaneBridgeChecks.mc, SingleLaneBridgeChecks.adjacentLanes, SingleLaneBridgeChecks.swappedLanes, SingleLaneBridgeChecks.rightApproach] }),
     .init(id: "game-of-life", file: "GameOfLife/GameOfLife.swift", scenarios: { [GameOfLifeChecks.gameOfLife] }),
     .init(id: "two-phase", file: "TwoPhase/TwoPhase.swift", scenarios: { TwoPhaseChecks.scenarios }),
     .init(id: "teaching-simple", file: "TeachingConcurrency/TeachingConcurrency_Simple.swift", scenarios: { [TeachingSimpleChecks.published, TeachingSimpleChecks.threeProcesses] }),
