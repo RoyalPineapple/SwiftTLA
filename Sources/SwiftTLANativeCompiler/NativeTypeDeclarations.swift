@@ -57,9 +57,8 @@ package struct NativeTypeDeclarations: Sendable {
         }
     }
 
-    /// The IR shares a set type between Swift Set and FormalSet. Inspect the declared field
-    /// before using a record that contains a set with model-owned element identity.
-    static func recordsUsingFormalSets(in metadata: SourceTypeMetadata, resolver: SourceTypeResolver) -> Set<CompiledValueType> {
+    /// Native storage must agree with the declared collection identity even inside a record.
+    static func recordsUsingFormalCollections(in metadata: SourceTypeMetadata, resolver: SourceTypeResolver) -> Set<CompiledValueType> {
         let domainNames = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName))
         func matches(_ type: CompiledValueType, _ syntax: TypeSyntax) -> Bool {
             switch type {
@@ -71,6 +70,12 @@ package struct NativeTypeDeclarations: Sendable {
                 guard let array = syntax.as(ArrayTypeSyntax.self) else { return false }
                 return matches(element, array.element)
             case .dictionary(let key, let value):
+                if case .named(let name) = key {
+                    guard domainNames.contains(name), let declared = syntax.as(IdentifierTypeSyntax.self),
+                          declared.name.text == "FormalDictionary", let arguments = declared.genericArgumentClause?.arguments,
+                          arguments.count == 2, let element = arguments.last?.argument.as(TypeSyntax.self) else { return false }
+                    return matches(value, element)
+                }
                 guard !containsNominal(key), let map = syntax.as(DictionaryTypeSyntax.self) else { return false }
                 return matches(key, map.key) && matches(value, map.value)
             default:
@@ -87,7 +92,7 @@ package struct NativeTypeDeclarations: Sendable {
         for (name, declaration) in metadata.structs {
             let properties = declaration.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
             let bindings = properties.flatMap(\.bindings)
-            guard bindings.contains(where: { $0.typeAnnotation?.type.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == "FormalSet" }) == true }),
+            guard bindings.contains(where: { $0.typeAnnotation?.type.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == "FormalSet" || $0.text == "FormalDictionary" }) == true }),
                   let type = try? resolver.resolve(name), case .nominalRecord(_, let fields) = type,
                   !supportsPublicValueType(type) else { continue }
             let fits = fields.allSatisfy { field in

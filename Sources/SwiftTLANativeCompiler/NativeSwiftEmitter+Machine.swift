@@ -590,7 +590,7 @@ extension NativeSwiftEmitter {
                 case .bool, .int: continue
                 case .named(let name) where model.sourceSetIdentities.contains(name): continue
                 case .nominalRecord(let name, _) where model.sourceSetIdentities.contains(name) &&
-                    NativeTypeDeclarations.supportsPublicValueType(member): continue
+                    (NativeTypeDeclarations.supportsPublicValueType(member) || model.authoredStorageRecords.contains(member)): continue
                 case .oneOf where NativeTypeDeclarations.supportsPublicValueType(member) && hasDistinctRecordShapes(member):
                     continue
                 case .array(let element):

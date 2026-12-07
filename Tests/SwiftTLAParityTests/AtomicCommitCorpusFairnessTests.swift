@@ -14,11 +14,11 @@ struct AtomicCommitCorpusFairnessTests {
         #expect(matching.count == 1)
         let progress = try #require(matching.first)
         #expect(!progress.isStrong)
-        #expect(progress.matches(.forward(sender: .p0, receiver: .p0)))
-        #expect(progress.matches(.forward(sender: .p0, receiver: .p1)))
-        #expect(progress.matches(.preDecideOnForward(receiver: .p0, sender: .p1)))
-        #expect(!progress.matches(.forward(sender: .p1, receiver: .p0)))
-        #expect(!progress.matches(.preDecideOnForward(receiver: .p1, sender: .p0)))
-        #expect(!progress.matches(.parDie(member: .p0)))
+        #expect(progress.matches(.forwardDecision(sender: .p0, receiver: .p0)))
+        #expect(progress.matches(.forwardDecision(sender: .p0, receiver: .p1)))
+        #expect(progress.matches(.stageForwardedDecision(receiver: .p0, sender: .p1)))
+        #expect(!progress.matches(.forwardDecision(sender: .p1, receiver: .p0)))
+        #expect(!progress.matches(.stageForwardedDecision(receiver: .p1, sender: .p0)))
+        #expect(!progress.matches(.failParticipant(member: .p0)))
     }
 }

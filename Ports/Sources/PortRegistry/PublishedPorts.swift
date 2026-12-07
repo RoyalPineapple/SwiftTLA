@@ -65,7 +65,7 @@ private let models: [PortModel] = [
     .init(id: "missionaries-and-cannibals", file: "MissionariesAndCannibals/MissionariesAndCannibals.swift", scenarios: { MissionariesAndCannibalsChecks.scenarios }),
     .init(id: "n-queens", file: "N-Queens/NQueens.swift", scenarios: { [NQueensChecks.fourQueens, NQueensChecks.oneQueen] }),
     .init(id: "queens", file: "N-Queens/Queens.swift", scenarios: { [QueensChecks.fourQueens, QueensChecks.oneQueen] }),
-    .init(id: "acp-nb", file: "acp/NonBlockingAtomicCommit.swift", scenarios: { try NonBlockingAtomicCommitChecks.scenarios }),
+    .init(id: "acp-nb", file: "acp/NonBlockingAtomicCommit.swift", scenarios: { NonBlockingAtomicCommitChecks.scenarios }),
     .init(id: "acp-sb", file: "acp/AtomicCommitProtocol.swift", scenarios: { try AtomicCommitProtocolChecks.scenarios }),
     .init(id: "two-phase-btm", file: "transaction_commit/BackupTransactionManager.swift", scenarios: { BackupTransactionManagerChecks.scenarios }),
     .init(id: "transaction-two-phase", file: "transaction_commit/TwoPhaseCommit.swift", scenarios: { [TwoPhaseCommitChecks.threeManagers, TwoPhaseCommitChecks.singleManager] }),
