@@ -11,12 +11,15 @@ package enum ReachabilityAssumptions {
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
+    package struct Configuration {
+        @TLAName("Nodes") package let nodes: Set<Node>
+        @TLAName("RandomSuccCount") package let samples: Int
+    }
+
     package static var spec: TLASpec {
-        #spec("MCReachabilityTest") { scope in
+        #spec(configuration: Configuration.self, named: "MCReachabilityTest") { config in
             Extends(.tlc)
-            let domain = Set<Node>([.n1, .n2, .n3, .n4])
-            let nodes = scope.parameter(tlaName: "Nodes", as: Set<Node>.self, in: Subsets(of: domain))
-            let samples = scope.parameter(tlaName: "RandomSuccCount", as: Int.self, in: Int.all)
+            let nodes = config.nodes
             let subsets = Subsets(of: nodes)
             let allGraphs = Functions(from: nodes, to: subsets)
             FormalDefinition("FollowsEdges", taking: [Node].self, Dictionary<Node, Set<Node>>.self) { path, graph -> Expr<Bool> in
@@ -46,10 +49,10 @@ package enum ReachabilityAssumptions {
                         && s.allSatisfy { n in reachable.contains(n) && reachable == FormalCall(as: Set<Node>.self, "ReachableFrom", s.union(graph[n]), graph) }
                 } && FormalCall(as: Set<Node>.self, "ReachableFrom", Set<Node>(), graph).isEmpty
             }
-            let sampledGraphs = IntRange(1, through: samples).mapping { _ in
+            let sampledGraphs = IntRange(1, through: config.samples).mapping { _ in
                 Dictionary<Node, Set<Node>>.mapping(over: nodes) { _ in RandomElement(from: subsets) }
             }
-            Assume(If(samples == 0, then: allGraphs.allSatisfy { graph in
+            Assume(If(config.samples == 0, then: allGraphs.allSatisfy { graph in
                 FormalCall(as: Bool.self, "CheckGraph", graph)
             }, else: sampledGraphs.allSatisfy { graph in
                 FormalCall(as: Bool.self, "CheckGraph", graph)
@@ -61,7 +64,7 @@ package enum ReachabilityAssumptions {
 package enum ReachabilityAssumptionsChecks {
     package typealias Run = ReachabilityAssumptions.ValidationScenario
 
-    package static var allGraphs: Run { get throws { try .init(name: "AllGraphs", configuration: .init(nodes: [.n1, .n2, .n3], samples: 0)) } }
-
-    package static var randomGraphs: Run { get throws { try .init(name: "RandomGraphs", configuration: .init(nodes: [.n1, .n2, .n3, .n4], samples: 5)) } }
+    package static let allGraphs = Run(name: "AllGraphs", configuration: .init(nodes: [.n1, .n2, .n3], samples: 0))
+    package static let twoNodes = Run(name: "TwoNodes", configuration: .init(nodes: [.n2, .n4], samples: 0))
+    package static let randomGraphs = Run(name: "RandomGraphs", configuration: .init(nodes: [.n1, .n2, .n3, .n4], samples: 5))
 }

@@ -15,17 +15,18 @@ package enum SimpleMathModel {
 
     package typealias Member = OneOf<SetExpr<Atom>, Atom>
 
+    package struct Configuration {
+        package let a: Atom
+        package let b: Atom
+        package let c: Atom
+        package let d: Atom
+        package let e: Atom
+        package let f: Atom
+        package let g: Atom
+    }
+
     package static var spec: TLASpec {
-        #spec("SimpleMath") { scope in
-            let a = scope.parameter(as: Atom.self, in: Set<Atom>([.a]))
-            let b = scope.parameter(as: Atom.self, in: Set<Atom>([.b]))
-            let c = scope.parameter(as: Atom.self, in: Set<Atom>([.c]))
-            let d = scope.parameter(as: Atom.self, in: Set<Atom>([.d]))
-            let e = scope.parameter(as: Atom.self, in: Set<Atom>([.e]))
-            let f = scope.parameter(as: Atom.self, in: Set<Atom>([.f]))
-            let _ = f
-            let g = scope.parameter(as: Atom.self, in: Set<Atom>([.g]))
-            let _ = g
+        #spec(configuration: Configuration.self, named: "SimpleMath") { config in
             let truth = SetExpr<Bool>.literal(true, false)
             Assume(truth.allSatisfy { p in truth.allSatisfy { q in
                 If(p, then: q, else: true) == (!p || q)
@@ -37,13 +38,13 @@ package enum SimpleMathModel {
             Assume(SetExpr<Int>.literal(1, 2).union(SetExpr<Int>.literal(2, 3, 4))
                 == SetExpr<Int>.literal(5, 4, 3, 2, 1).intersection(SetExpr<Int>.literal(1, 2, 3, 4)))
             Assume(SetExpr<Int>.literal(1, 3).isSubset(of: SetExpr<Int>.literal(3, 2, 1)))
-            let ab = SetExpr<Atom>.literal(a, b)
-            Assume(SetExpr<Atom>.literal(a, b, c).subtracting(SetExpr<Atom>.literal(c)) == ab)
-            let de = SetExpr<Atom>.literal(d, e)
+            let ab = SetExpr<Atom>.literal(config.a, config.b)
+            Assume(SetExpr<Atom>.literal(config.a, config.b, config.c).subtracting(SetExpr<Atom>.literal(config.c)) == ab)
+            let de = SetExpr<Atom>.literal(config.d, config.e)
             let sets = SetExpr<SetExpr<Atom>>.literal(ab, de).mapping { member in Member.first(member) }
-            let atoms = SetExpr<Atom>.literal(c).mapping { member in Member.second(member) }
+            let atoms = SetExpr<Atom>.literal(config.c).mapping { member in Member.second(member) }
             Assume(sets.union(atoms).contains(Member.first(ab)))
-            let someSets = Subsets(of: SetExpr<Atom>.literal(a, b, c, d, e))
+            let someSets = Subsets(of: SetExpr<Atom>.literal(config.a, config.b, config.c, config.d, config.e))
             Assume(someSets.allSatisfy { s in someSets.allSatisfy { t in
                 s.isSubset(of: t) == (s == s.intersection(t))
             } })
@@ -54,5 +55,8 @@ package enum SimpleMathModel {
 package enum SimpleMathChecks {
     package typealias Run = SimpleMathModel.ValidationScenario
 
-    package static var published: Run { get throws { try .init(name: "Upstream", configuration: .init(a: .a, b: .b, c: .c, d: .d, e: .e, f: .f, g: .g)) } }
+    package static let published = Run(name: "Upstream",
+        configuration: .init(a: .a, b: .b, c: .c, d: .d, e: .e, f: .f, g: .g))
+    package static let repeatedAtom = Run(name: "RepeatedAtom",
+        configuration: .init(a: .a, b: .a, c: .c, d: .d, e: .e, f: .f, g: .g))
 }
