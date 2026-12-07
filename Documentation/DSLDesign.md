@@ -246,15 +246,18 @@ At specification scope, each step declares an independent action over the fields
 No program counter, source-order scheduling, or termination action is added.
 
 ```swift
-#spec("IndependentCounter") { scope in
-    let count = scope.sharedVar(initial: 0)
-    Do(Step.increment, when: count < 2) {
-        count += 1
+struct State { var count: Int = 0 }
+enum Action: String, CaseIterable, Sendable { case increment, reset }
+
+static var spec: TLASpec {
+    #spec(State.self, actions: Action.self, named: "IndependentCounter") { state in
+        Do(Action.increment, when: state.count < 2) {
+            state.count += 1
+        }
+        Do(Action.reset, when: state.count == 2) {
+            state.count.set(0)
+        }
     }
-    Do(Step.reset, when: count == 2) {
-        count.set(0)
-    }
-    Validation("complete") {}
 }
 ```
 
@@ -393,25 +396,20 @@ with `rider.set(nil)`. The generated Swift state exposes the optional. The forma
 state retains the upstream strings. The model declaration rejects a wrapped
 case that would also encode as `"none"`.
 
-Within a scoped `Algorithm`, declare a shared field by key path when you only
-need its state member. In a `Do` with `in: State.self`, copy another field of
-the same type or assign an integer literal to an `Int` field.
+Declare `count` and `previous` on the model’s `State`. A later write in a step
+sees earlier writes in the same step.
 
 ```swift
-scope.sharedVar(\State.count, initial: 7)
-scope.sharedVar(\State.previous, initial: 0)
-Do(Step.reset, in: State.self) { state in
-    state.previous = state.count
-    state.count = 0
+Do(Action.reset) {
+    state.previous.set(state.count)
+    state.count.set(0)
 }
 ```
 
-After the reset, `previous` is 7 and `count` is 0. Reverse the two assignments
-and both fields become 0. You can also write `state.count += 1` or
-`state.count += state.batch` when both fields are integers. The addition reads
-their values at that line. If it overflows, the step reports the operands and
-commits none of its writes. Use the ordinary `Do` body for compound right-hand
-expressions, choices, and control statements.
+Starting from `count == 7`, the result is `previous == 7` and `count == 0`.
+Reverse the writes and both fields become zero. An addition such as
+`state.count += state.batch` also reads the values at its position in the
+step. On overflow the machine reports the operands and rolls back the writes.
 
 Repeated assignments are allowed and execute in order. Conditions, nested
 `Guard` statements, and choice domains read the values available at their position in
