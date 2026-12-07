@@ -45,10 +45,10 @@ struct UpstreamParityTests {
             let action: ChannelModel.Machine.Action
             let target: ChannelModel.Machine.Snapshot
         }
-        for scenario in try ChannelChecks.scenarios {
+        for scenario in ChannelChecks.scenarios {
             let configuration = scenario.configuration
             let exploration = try scenario.explore(maximumStates: 100)
-            let count = configuration.Data.count
+            let count = configuration.dataValues.count
             #expect(exploration.initialStates.count == 2 * count)
             #expect(exploration.initialStates.allSatisfy { $0.state.chan.ack == $0.state.chan.rdy })
             let checkedEdges = Set(exploration.transitions.flatMap { source, transitions in
@@ -59,12 +59,12 @@ struct UpstreamParityTests {
             #expect(throws: GeneratedMachineError.ambiguousInitialState) {
                 try ChannelModel.Machine.makeMachine(configuration: configuration)
             }
-            let datum = try #require(configuration.Data.first)
+            let datum = try #require(configuration.dataValues.first)
             #expect(throws: GeneratedMachineError.invalidInitialState) {
                 try ChannelModel.Machine.makeMachine(.init(chan: .init(ack: 1, rdy: 0, val: datum)),
                     configuration: configuration)
             }
-            let actions = configuration.Data.map { ChannelModel.Machine.Action.send(d: $0) } + [.receive]
+            let actions = configuration.dataValues.map { ChannelModel.Machine.Action.send(d: $0) } + [.receive]
             var states: Set<ChannelModel.Machine.Snapshot> = []
             var edges: Set<Edge> = []
             while let machine = pending.popLast() {
@@ -105,10 +105,10 @@ struct UpstreamParityTests {
             let action: AsynchInterfaceModel.Machine.Action
             let target: AsynchInterfaceModel.Machine.Snapshot
         }
-        for scenario in try AsynchInterfaceChecks.scenarios {
+        for scenario in AsynchInterfaceChecks.scenarios {
             let configuration = scenario.configuration
             let exploration = try scenario.explore(maximumStates: 100)
-            let count = configuration.Data.count
+            let count = configuration.dataValues.count
             #expect(exploration.initialStates.count == 2 * count)
             #expect(exploration.initialStates.allSatisfy { $0.state.acknowledged == $0.state.ready })
             let checkedEdges = Set(exploration.transitions.flatMap { source, transitions in
@@ -119,7 +119,7 @@ struct UpstreamParityTests {
             #expect(throws: GeneratedMachineError.ambiguousInitialState) {
                 try AsynchInterfaceModel.Machine.makeMachine(configuration: configuration)
             }
-            let datum = try #require(configuration.Data.first)
+            let datum = try #require(configuration.dataValues.first)
             #expect(throws: GeneratedMachineError.invalidInitialState) {
                 try AsynchInterfaceModel.Machine.makeMachine(.init(value: datum, ready: 0, acknowledged: 1),
                     configuration: configuration)

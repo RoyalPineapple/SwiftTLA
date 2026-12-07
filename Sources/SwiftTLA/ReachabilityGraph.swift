@@ -105,6 +105,23 @@ public protocol GeneratedModelConfiguration: Hashable, GeneratedModelFields {
     func formalParameters() throws -> TLAStateProjection
 }
 
+/// The public types chosen by an executable model declaration.
+public protocol ModelDefinition: Sendable {
+    associatedtype State: Hashable & GeneratedModelFields
+    associatedtype Action: Hashable & Sendable
+    associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
+    associatedtype Effects: Sendable = Never
+    associatedtype Machine: GeneratedModelMachine where Machine.State == State, Machine.Action == Action,
+        Machine.Configuration == Configuration, Machine.Effects == Effects
+}
+
+public protocol GeneratedModelMachine: StateMachine {
+    associatedtype State: Hashable & GeneratedModelFields
+    associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
+    associatedtype Effects: Sendable = Never
+    var state: State { get }
+}
+
 public protocol ConfiguredGeneratedModel: StateMachine {
     associatedtype Configuration: GeneratedModelConfiguration
     associatedtype State: Hashable & GeneratedModelFields

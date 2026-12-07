@@ -42,6 +42,7 @@ private struct DeclarationFacts {
     let records: Set<String>
     let enums: Set<String>
     let hasState: Bool
+    let hasMachine: Bool
     let configured: Bool
 
     init(_ model: MacroCompilation, types: NativeTypeDeclarations) {
@@ -51,6 +52,7 @@ private struct DeclarationFacts {
         })
         enums = types.enumNames
         hasState = !model.program.layout.variables.isEmpty
+        hasMachine = hasState || !model.program.behavior.actions.isEmpty
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
     }
 }
@@ -351,10 +353,11 @@ extension ModelExpansion {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        // Swift supplies only conformances the declaration does not already have.
-        // Restrict to the same struct hosts accepted by the member expansion.
-        guard declaration.is(StructDeclSyntax.self), !protocols.isEmpty,
-              let facts = declarationFacts(declaration), facts.hasState else { return [] }
+        guard !protocols.isEmpty, let facts = declarationFacts(declaration) else { return [] }
+        if declaration.is(EnumDeclSyntax.self), facts.hasMachine {
+            return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition {}")]
+        }
+        guard declaration.is(StructDeclSyntax.self), facts.hasState else { return [] }
         if !facts.configured {
             return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine {}")]
         }
