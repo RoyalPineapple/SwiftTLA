@@ -7,7 +7,7 @@ import SwiftTLAMacros
 /// The asynchronous handshake from *Specifying Systems*.
 @TLAModel
 package enum AsynchInterfaceModel {
-    package enum Datum: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Datum: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case d1, d2, d3
         case ap1 = "d1_OF_DATUM", ap2 = "d2_OF_DATUM"
 
@@ -19,6 +19,10 @@ package enum AsynchInterfaceModel {
             case .ap1, .ap2: .string(rawValue)
             }
         }
+    }
+
+    package struct Configuration {
+        @TLAName("Data") package let dataValues: FormalSet<Datum>
     }
 
     package struct State {
@@ -33,18 +37,15 @@ package enum AsynchInterfaceModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "AsynchInterface") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "AsynchInterface") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let Data = scope.parameter(as: Set<Datum>.self, in: Set<Set<Datum>>([
-                Set<Datum>([Datum.d1, Datum.d2, Datum.d3]), Set<Datum>([Datum.ap1, Datum.ap2])
-            ]))
             let state = State.initially(in: scope,
-                value: .oneOf(Data),
+                value: .oneOf(config.dataValues),
                 ready: .oneOf(IntRange(0, through: 1)),
                 acknowledged: .value(State.initial(\.ready)))
 
             Do(Action.send, when: state.ready == state.acknowledged) {
-                With(Data) { datum in
+                With(config.dataValues) { datum in
                     state.value.set(datum)
                 }
                 state.ready.set(1 - state.ready)
@@ -53,7 +54,7 @@ package enum AsynchInterfaceModel {
                 state.acknowledged.set(1 - state.acknowledged)
             }
             Invariant("TypeInvariant") {
-                Data.contains(state.value) && (0...1).contains(state.ready) && (0...1).contains(state.acknowledged)
+                config.dataValues.contains(state.value) && (0...1).contains(state.ready) && (0...1).contains(state.acknowledged)
             }
         }
     }
@@ -62,13 +63,12 @@ package enum AsynchInterfaceModel {
 package enum AsynchInterfaceChecks {
     package typealias Run = AsynchInterfaceModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws { try .run("Upstream", configuration: .init(Data: [.d1, .d2, .d3]), checking: [.TypeInvariant]) }
+    private static func run(_ name: String, _ configuration: AsynchInterfaceModel.Configuration) -> Run {
+        .run(name, configuration: configuration, checking: [.TypeInvariant])
     }
 
-    package static var apAsynchInterface: Run {
-        get throws { try .run("APAsynchInterface", configuration: .init(Data: [.ap1, .ap2]), checking: [.TypeInvariant]) }
-    }
-
-    package static var scenarios: [Run] { get throws { try [upstream, apAsynchInterface] } }
+    package static let upstream = run("Upstream", .init(dataValues: [.d1, .d2, .d3]))
+    package static let apAsynchInterface = run("APAsynchInterface", .init(dataValues: [.ap1, .ap2]))
+    package static let mixedData = run("MixedData", .init(dataValues: [.d1, .ap1]))
+    package static let scenarios = [upstream, apAsynchInterface, mixedData]
 }

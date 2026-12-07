@@ -29,10 +29,10 @@ struct ChannelCorpusStateGraphTests {
 
     @Test("Channel configurations retain complete graphs, invariants, deadlock checks, and formal value tags")
     func preservesConfiguredGraphs() throws {
-        let scenarios = try ChannelChecks.scenarios
-        #expect(scenarios.map(\.name) == ["Upstream", "APChannel"])
+        let scenarios = ChannelChecks.scenarios
+        #expect(scenarios.map(\.name) == ["Upstream", "APChannel", "MixedData"])
         for scenario in scenarios {
-            let count = scenario.configuration.Data.count
+            let count = scenario.configuration.dataValues.count
             let run = try NativeScenarioRun(scenario, maximumStates: 100)
             try run.validateExpectations()
             #expect(run.coverage.coversCompleteScenario)
@@ -45,16 +45,16 @@ struct ChannelCorpusStateGraphTests {
             let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.checksDeadlock)
             #expect(rendered.checkNames == ["TypeInvariant"])
-            if scenario.name == "Upstream" {
-                #expect(count == 3)
-                #expect(rendered.tlaBundle.cfg.contains("CONSTANT Data = {d1, d2, d3}"))
-            } else {
-                #expect(count == 2)
-                #expect(rendered.tlaBundle.cfg.contains("CONSTANT Data = {\"d1_OF_DATUM\", \"d2_OF_DATUM\"}"))
+            let expected: Set<Substring> = switch scenario.name {
+            case "Upstream": ["d1", "d2", "d3"]
+            case "APChannel": ["\"d1_OF_DATUM\"", "\"d2_OF_DATUM\""]
+            default: ["d1", "\"d1_OF_DATUM\""]
             }
-        }
-        #expect(throws: GeneratedMachineStateDiagnostic.self) {
-            try ChannelModel.Machine.Configuration(Data: [.d1, .ap1])
+            let binding = try #require(rendered.tlaBundle.cfg.split(separator: "\n").first { $0.hasPrefix("CONSTANT Data = {") })
+            try #require(binding.last == "}")
+            let members = binding.dropFirst("CONSTANT Data = {".count).dropLast().split(separator: ", ")
+            #expect(Set(members) == expected)
+            #expect(count == expected.count)
         }
     }
 }
