@@ -106,8 +106,9 @@ struct FormalUnionTests {
         typealias Message = OneOf<Token, OneOf<RecordUnionFieldModel.Payload, Token>>
         let token = Token(type: "tk", q: 2)
         let messages: FormalSet<Message> = [.first(token), .second(.second(token)), .first(Token(type: "tk", q: 3))]
-        #expect(messages.elements.count == 2)
-        #expect(Set(messages.elements.map(\.tlaValue)) == [token.tlaValue, Token(type: "tk", q: 3).tlaValue])
+        let values = messages.map(\.tlaValue)
+        #expect(values.count == 2)
+        #expect(Set(values) == [token.tlaValue, Token(type: "tk", q: 3).tlaValue])
     }
 
     @Test("a formal union keeps untagged values and decodes either declared shape")
