@@ -81,7 +81,7 @@ private let models: [PortModel] = [
     .init(id: "ap-par-reach", file: "MisraReachability/APParallelReachability.swift", scenarios: { try APParallelReachabilityChecks.scenarios }),
     .init(id: "multipaxos-smr", file: "MultiPaxos-SMR/MultiPaxosSMR.swift", scenarios: { try [MultiPaxosSMRChecks.small] }),
     .init(id: "buffered-random-access-file", file: "braf/BufferedRandomAccessFile.swift", scenarios: { try [BufferedRandomAccessFileChecks.bufferedFile] }),
-    .init(id: "tcp", file: "tcp/TCP.swift", scenarios: { try [TCPChecks.upstream, TCPChecks.clientServer] }),
+    .init(id: "tcp", file: "tcp/TCP.swift", scenarios: { [TCPChecks.upstream, TCPChecks.clientServer] }),
     .init(id: "nano-blockchain", file: "NanoBlockchain/NanoBlockchain.swift", scenarios: { try [NanoBlockchainChecks.small, NanoBlockchainChecks.medium, NanoBlockchainChecks.large] }),
     .init(id: "slush", file: "SlushProtocol/Slush.swift", scenarios: { try SlushChecks.scenarios }),
     .init(id: "tower-of-hanoi", file: "tower_of_hanoi/TowerOfHanoi.swift", scenarios: { TowerOfHanoiChecks.scenarios }),
