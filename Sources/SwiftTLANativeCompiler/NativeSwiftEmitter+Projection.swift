@@ -68,7 +68,6 @@ extension NativeSwiftEmitter {
         case .array(let element):
             return "SwiftTLA.TLAValue.tuple(try \(value).map { (element) throws -> SwiftTLA.TLAValue in \(try formalValue("element", type: element)) })"
         case .tuple(let elements):
-            if elements.isEmpty, elements.declaration != nil { return value + ".tlaValue" }
             let values = try elements.enumerated().map {
                 try formalValue(fieldRead(value, type: type, index: $0.offset), type: $0.element)
             }

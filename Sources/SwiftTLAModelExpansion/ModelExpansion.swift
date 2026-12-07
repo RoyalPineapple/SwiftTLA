@@ -130,8 +130,7 @@ extension ModelExpansion {
                 if let effects = header.effects { return [AttributeSyntax(stringLiteral: "@_TLAState(\(effects)Requests.self)")] }
                 return ["@_TLAState"]
             }
-            guard !record.hasTLATupleAttribute,
-                  !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType"),
+            guard !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType"),
                   let source = declaration.memberBlock.members.compactMap({ $0.decl.as(StructDeclSyntax.self) })
                     .first(where: { $0.name.sourceIdentifierName == record.name.sourceIdentifierName }),
                   let facts = declarationFacts(declaration) else { return [] }

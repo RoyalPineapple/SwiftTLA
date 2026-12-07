@@ -58,7 +58,7 @@ extension NativeSwiftEmitter {
             }
             let project: String
             if view.operation == .tupleLiteral, case .tuple(let types) = view.resultType,
-               types.declaration == nil, types.elements == view.children.map(\.resultType), slots.count == types.count {
+               types == view.children.map(\.resultType), slots.count == types.count {
                 project = "{ _ in .tupleFields(\(slots)) }"
             } else {
                 let value = try formalValue("identity", type: view.resultType)

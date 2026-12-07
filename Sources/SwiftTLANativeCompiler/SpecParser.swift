@@ -280,7 +280,6 @@ package final class ParserSession {
     var constants: [ConstantDecl] = []
     let sourceTypes: SourceTypeMetadata
     let sourceTypeResolver: SourceTypeResolver
-    private lazy var hasNamedTuples = sourceTypes.structs.values.contains { $0.hasTLATupleAttribute }
 
     func nominalStructType(_ expression: ExprSyntax) -> CompiledValueType? {
         var expression = expression
@@ -293,7 +292,7 @@ package final class ParserSession {
               sourceTypes.structs[path.joined(separator: ".")] != nil ||
               (path.first == sourceModelTypeName && sourceTypes.structs[path.dropFirst().joined(separator: ".")] != nil),
               let type = try? sourceTypeResolver.resolve(expression.trimmedDescription),
-              type.recordFields != nil || type.tupleDeclaration != nil else { return nil }
+              type.recordFields != nil else { return nil }
         return type
     }
 
@@ -301,14 +300,6 @@ package final class ParserSession {
         guard let type = nominalStructType(call.calledExpression),
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
         if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self), scope.value(for: reference) != nil { return nil }
-        if case .tuple(let layout) = type, let declaration = layout.declaration {
-            guard call.arguments.map({ $0.label?.sourceIdentifierName }) == declaration.labels else { return nil }
-            let values = zip(call.arguments, layout).compactMap { argument, expected in
-                decodeTypedFacadeValue(argument.expression, scope: scope, expectedType: expected)
-            }
-            guard values.count == layout.count else { return nil }
-            return .tupleLiteral(values)
-        }
         guard let declared = type.recordFields else { return nil }
         var fields: [StateRecordExpression.Field] = []
         for argument in call.arguments {
@@ -588,9 +579,6 @@ package final class ParserSession {
            let base = memberAccess.base,
            let selfExpr = decodeStateExpr(base) {
             let propName = memberAccess.declName.baseName.sourceIdentifierName
-            if hasNamedTuples, let index = typedFacadeValueType(base, scope: sourceScope)?.tupleDeclaration?.labels.firstIndex(of: propName) {
-                return .tupleAccess(selfExpr, index + 1)
-            }
             switch propName {
             case "stateExpr": return selfExpr
             case "expr": return selfExpr
@@ -1064,10 +1052,6 @@ package final class ParserSession {
         if let baseSyntax = member.base,
            let base = decodeTypedFacadeValue(baseSyntax, scope: scope) {
             let baseType = typedFacadeValueType(baseSyntax, scope: scope)
-            if let declaration = baseType?.tupleDeclaration,
-               let index = declaration.labels.firstIndex(of: member.declName.baseName.sourceIdentifierName) {
-                return .tupleAccess(base, index + 1)
-            }
             if let fields = baseType?.recordFields,
                let field = fields.first(where: { $0.name == member.declName.baseName.sourceIdentifierName }) {
                 return .recordAccess(base, field.name)
@@ -2280,9 +2264,6 @@ package final class ParserSession {
         if let base = member.base,
            let baseType = typedFacadeValueType(base, scope: scope) {
             let name = member.declName.baseName.sourceIdentifierName
-            if case .tuple(let layout) = baseType, let slot = layout.declaration?.labels.firstIndex(of: name) {
-                return layout[slot]
-            }
             if let field = baseType.recordFields?.first(where: { $0.name == name }) { return field.type }
         }
         if let base = member.base,

@@ -202,12 +202,6 @@ struct NativeSwiftEmitter {
     }
 
     func swiftType(_ type: CompiledValueType) throws -> String {
-        if let declaration = type.tupleDeclaration {
-            guard NativeTypeDeclarations.supportsPublicValueType(type) else {
-                throw unsupported("@TLATuple \(declaration.name) contains a field requiring different native storage")
-            }
-            return declaration.name
-        }
         switch type {
         case .int: return nativeIntType
         case .bool: return nativeBoolType
@@ -287,7 +281,6 @@ struct NativeSwiftEmitter {
         switch type {
         case .record(let fields), .nominalRecord(_, let fields): return escaped ? "`\(fields[index].name)`" : fields[index].name
         case .tuple(let elements):
-            if let label = elements.declaration?.labels[index] { return escaped ? "`\(label)`" : label }
             if NativeTypeDeclarations.usesPublicTuple(type) {
                 return ["first", "second", "third", "fourth", "fifth"][index]
             }
@@ -296,22 +289,12 @@ struct NativeSwiftEmitter {
         }
     }
 
-    // A Swift String retains its original code units, but its native equality is canonical.
-    // Re-enter the formal string representation before comparing or projecting a tuple slot.
-    private func storesSwiftString(_ type: CompiledValueType, index: Int) -> Bool {
-        guard case .tuple(let layout) = type, layout.declaration != nil,
-              typeDeclarations.names[type] == nil else { return false }
-        return layout[index] == .string
-    }
-
     func fieldRead(_ base: String, type: CompiledValueType, index: Int) -> String {
-        let read = base + "." + fieldName(type, index: index)
-        return storesSwiftString(type, index: index) ? "\(nativeStringValueType)(formalString: \(read))" : read
+        base + "." + fieldName(type, index: index)
     }
 
     func fieldArgument(_ value: String, type: CompiledValueType, index: Int) -> String {
-        let argument = storesSwiftString(type, index: index) ? "(\(value)).formalString" : value
-        return fieldName(type, index: index, escaped: false) + ": " + argument
+        fieldName(type, index: index, escaped: false) + ": " + value
     }
 
     func finiteCaseName(_ members: [CompiledValue], index: Int) -> String {
@@ -459,7 +442,6 @@ struct NativeSwiftEmitter {
     func containsSourceNominal(_ type: CompiledValueType) -> Bool {
         var pending = [type]
         while let value = pending.popLast() {
-            if value.tupleDeclaration != nil { return true }
             if case .nominalRecord = value { return true }
             if case .named(let name) = value, program.enums.cases[name] != nil { return true }
             pending.append(contentsOf: value.components)

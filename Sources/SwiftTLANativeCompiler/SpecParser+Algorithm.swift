@@ -2067,9 +2067,6 @@ extension ParserSession {
            let type = typedFacadeValueType(base, scope: scope),
            let target = algorithmTarget(base, scope: scope) {
             let name = access.declName.baseName.sourceIdentifierName
-            if let slot = type.tupleDeclaration?.labels.firstIndex(of: name) {
-                return .function(base: target, key: .int(slot + 1))
-            }
             if let field = type.recordFields?.first(where: { $0.name == name }) { return .field(target, field.name) }
         }
         if let access = expression.as(MemberAccessExprSyntax.self),

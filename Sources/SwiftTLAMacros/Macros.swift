@@ -130,10 +130,6 @@ public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, C: _AuthoredCo
 public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, C: _AuthoredConfiguration, E>(_ state: S.Type, actions: A.Type, configuration: C.Type, effects: E.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, C.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
     #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.InitialDomains == Void, S.Effects.Declaration == E, S.Effects: TransitionEffects
 
-/// Represents the stored properties of a Swift struct as a TLA+ tuple, in declaration order.
-@attached(member, names: named(expression))
-@attached(extension, conformances: _GeneratedTupleValue, names: named(defaultValue), named(formalValueShape), named(tlaValue), named(init), named(_formalTupleIndex), named(sourceIssue))
-public macro TLATuple() = #externalMacro(module: "SwiftTLAPlugin", type: "TupleValueMacro")
 
 /// Declares one family of transition effects using protocol methods or enum cases.
 @attached(peer, names: suffixed(Requests))

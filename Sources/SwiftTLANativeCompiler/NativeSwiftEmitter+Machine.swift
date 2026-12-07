@@ -658,7 +658,7 @@ extension NativeSwiftEmitter {
         for (index, type) in typeDeclarations.records.enumerated() {
             let elements: [CompiledValueType]
             switch type {
-            case .tuple(let items): elements = items.elements
+            case .tuple(let items): elements = items
             case .record(let fields), .nominalRecord(_, let fields): elements = fields.map(\.type)
             default: throw unsupported("record declaration")
             }
