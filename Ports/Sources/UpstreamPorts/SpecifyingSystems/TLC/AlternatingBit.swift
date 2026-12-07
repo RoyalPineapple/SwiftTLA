@@ -7,11 +7,17 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum AlternatingBitModel {
-    package enum Datum: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Datum: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case d1, d2
         package static var defaultValue: Self { .d1 }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
+    }
+
+    package struct Configuration {
+        @TLAName("Data") package let dataValues: FormalSet<Datum>
+        @TLAName("msgQLen") package let messageQueueLimit: Int
+        @TLAName("ackQLen") package let acknowledgementQueueLimit: Int
     }
 
     package struct State {
@@ -35,20 +41,17 @@ package enum AlternatingBitModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "MCAlternatingBit") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCAlternatingBit") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals, .sequences)
-            let dataValues = scope.parameter(tlaName: "Data", as: Set<Datum>.self, in: Set<Set<Datum>>([Set<Datum>([Datum.d1, Datum.d2])]))
-            let messageQueueLimit = scope.parameter(tlaName: "msgQLen", as: Int.self, in: 2...2)
-            let acknowledgementQueueLimit = scope.parameter(tlaName: "ackQLen", as: Int.self, in: 2...2)
             let state = State.initially(in: scope,
                 messageQueue: .value([Pair<Int, Datum>]()),
                 senderBit: .oneOf(IntRange(0, through: 1)),
                 acknowledgedBit: .value(State.initial(\.senderBit)),
                 receiverBit: .value(State.initial(\.senderBit)),
-                sent: .oneOf(dataValues),
-                receivedValue: .oneOf(dataValues))
+                sent: .oneOf(config.dataValues),
+                receivedValue: .oneOf(config.dataValues))
 
-            Do(Action.Label.send, over: dataValues) { value in
+            Do(Action.Label.send, over: config.dataValues) { value in
                 Guard(state.acknowledgedBit == state.senderBit)
                 state.messageQueue.append(Pair<Int, Datum>.literal(1 - state.senderBit, value))
                 state.sent.set(value)
@@ -77,16 +80,16 @@ package enum AlternatingBitModel {
             WeakFairness(sendAck)
             StrongFairness(receive)
             StrongFairness(receiveAck)
-            Constraint(state.messageQueue.count <= messageQueueLimit && state.acknowledgementQueue.count <= acknowledgementQueueLimit)
+            Constraint(state.messageQueue.count <= config.messageQueueLimit && state.acknowledgementQueue.count <= config.acknowledgementQueueLimit)
             let messages = Set<Int>([0, 1]).flatMapping { bit in
-                dataValues.mapping { value in Pair<Int, Datum>.literal(bit, value) }
+                config.dataValues.mapping { value in Pair<Int, Datum>.literal(bit, value) }
             }
             Invariant("ABTypeInv") {
                 Sequences(of: messages).contains(state.messageQueue) && Sequences(of: Set<Int>([0, 1])).contains(state.acknowledgementQueue)
                 (0...1).contains(state.senderBit) && (0...1).contains(state.acknowledgedBit) && (0...1).contains(state.receiverBit)
-                dataValues.contains(state.sent) && dataValues.contains(state.receivedValue)
+                config.dataValues.contains(state.sent) && config.dataValues.contains(state.receivedValue)
             }
-            let abstraction = Instance(of: ABCorrectnessModel.Machine.self) { Bind(\.dataValues, projecting: dataValues) }
+            let abstraction = Instance(of: ABCorrectnessModel.Machine.self) { Bind(\.dataValues, projecting: config.dataValues) }
             Refinement("ABCSpec", instance: abstraction) {
                 Map(\.senderBit, projecting: state.senderBit)
                 Map(\.acknowledgedBit, projecting: state.acknowledgedBit)
@@ -94,7 +97,7 @@ package enum AlternatingBitModel {
                 Map(\.sent, projecting: state.sent)
                 Map(\.receivedValue, projecting: state.receivedValue)
             }
-            Temporal("SentLeadsToRcvd", forEach: dataValues) { d in
+            Temporal("SentLeadsToRcvd", forEach: config.dataValues) { d in
                 .leadsTo(state.sent == d && state.senderBit != state.acknowledgedBit, state.receivedValue == d)
             }
         }
@@ -104,11 +107,10 @@ package enum AlternatingBitModel {
 package enum AlternatingBitChecks {
     package typealias Run = AlternatingBitModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(dataValues: [.d1, .d2], messageQueueLimit: 2, acknowledgementQueueLimit: 2),
-                     checking: [.ABTypeInv, .SentLeadsToRcvd, .ABCSpec])
-        }
+    package static let upstream = run("Upstream", .init(dataValues: [.d1, .d2], messageQueueLimit: 2, acknowledgementQueueLimit: 2))
+    package static let singleValue = run("SingleValue", .init(dataValues: [.d2], messageQueueLimit: 1, acknowledgementQueueLimit: 1))
+
+    private static func run(_ name: String, _ configuration: AlternatingBitModel.Configuration) -> Run {
+        .run(name, configuration: configuration, checking: [.ABTypeInv, .SentLeadsToRcvd, .ABCSpec])
     }
 }
