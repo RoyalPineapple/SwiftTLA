@@ -63,6 +63,14 @@ public func ==<Left: TypedExpression, Right: TypedExpression>(
     Expr(.equal(lhs.stateExpr, rhs.stateExpr))
 }
 
+/// The same formal set may use different Swift storage at the two operands.
+@_disfavoredOverload
+public func ==<Left: FormalSetValue, Right: FormalSetValue>(
+    _ lhs: some TypedExpression<Left>, _ rhs: some TypedExpression<Right>
+) -> Expr<Bool> where Left.Element == Right.Element {
+    Expr(.equal(lhs.stateExpr, rhs.stateExpr))
+}
+
 public func ==<Expression: TypedExpression>(_ lhs: Expression, _ rhs: Expression.ExpressionValue) -> Expr<Bool> {
     Expr(.equal(lhs.stateExpr, rhs.stateExpr))
 }
@@ -74,6 +82,13 @@ public func ==<Expression: TypedExpression>(_ lhs: Expression.ExpressionValue, _
 public func !=<Left: TypedExpression, Right: TypedExpression>(
     _ lhs: Left, _ rhs: Right
 ) -> Expr<Bool> where Left.ExpressionValue == Right.ExpressionValue {
+    Expr(.notEqual(lhs.stateExpr, rhs.stateExpr))
+}
+
+@_disfavoredOverload
+public func !=<Left: FormalSetValue, Right: FormalSetValue>(
+    _ lhs: some TypedExpression<Left>, _ rhs: some TypedExpression<Right>
+) -> Expr<Bool> where Left.Element == Right.Element {
     Expr(.notEqual(lhs.stateExpr, rhs.stateExpr))
 }
 
