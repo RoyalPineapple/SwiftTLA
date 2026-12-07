@@ -15,18 +15,20 @@ public struct AuthoredConfigurationMacro: MemberMacro, ExtensionMacro {
         let arguments = fields.map { "`\($0.name)`: \($0.type)" }.joined(separator: ", ")
         let assignments = fields.map { "self.`\($0.name)` = `\($0.name)`" }.joined(separator: "\n")
         let handles = fields.map { "public let `\($0.name)`: SwiftTLA.ModelParameter<\($0.type)>" }.joined(separator: "\n")
-        let register = try fields.map { field in
+        let register = try fields.enumerated().map { index, field in
             let formal = field.tlaName.map { "tlaName: " + String(reflecting: $0) + ", " } ?? ""
             guard let domain = field.configurationDomain else {
                 throw SourceParseDiagnostic(message: "Missing Configuration domain.", source: field.name)
             }
-            return "\(field.name): scope.parameter(\(formal)as: \(field.type).self, in: \(domain.trimmedDescription), _name: \(String(reflecting: field.name)))"
-        }.joined(separator: ", ")
+            let expression = field.domainKeysIndex.map { "Functions(from: _field" + String($0) + ", to: " + domain.trimmedDescription + ")" } ?? domain.trimmedDescription
+            return "let _field\(index) = scope.parameter(\(formal)as: \(field.type).self, in: \(expression), _name: \(String(reflecting: field.name)))"
+        }.joined(separator: "\n")
+        let registered = fields.enumerated().map { "`" + $0.element.name + "`: _field" + String($0.offset) }.joined(separator: ", ")
         let bindings = fields.map { "SwiftTLA.Bind(Self._parameters.fields.`\($0.name)`, to: self.`\($0.name)`)" }.joined(separator: "\n")
         return [
             "public init(\(raw: arguments)) \(raw: constrained ? "throws" : "") { \(raw: assignments)\n\(raw: check) }",
             "public struct Fields: Sendable { \(raw: handles) }",
-            "public static let _parameters = SwiftTLA._ConfigurationParameters { scope in Fields(\(raw: register)) }",
+            "public static let _parameters = SwiftTLA._ConfigurationParameters { scope in\n\(raw: register)\nreturn Fields(\(raw: registered)) }",
             "public static var modelCompilationIdentity: String? { \(owner)._configurationIdentity }",
             "public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] { \(owner)._configurationFields }",
             "public func formalParameters() throws -> SwiftTLA.TLAStateProjection { try \(owner)._projectConfiguration(self) }",

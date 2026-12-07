@@ -9,6 +9,7 @@ package struct AuthoredStateField {
     package let type: String
     package let initial: ExprSyntax?
     package let configurationDomain: ExprSyntax?
+    package let domainKeysIndex: Int?
     package let hasExplicitDomain: Bool
     package let identifier: TokenSyntax
 
@@ -46,7 +47,8 @@ package struct AuthoredStateField {
     }
 
     package static func read(_ state: StructDeclSyntax, configuration: Bool = false) throws -> [Self] {
-        try state.memberBlock.members.map { member in
+        var earlierFields: [String: Int] = [:]
+        return try state.memberBlock.members.map { member in
             guard let variable = member.decl.as(VariableDeclSyntax.self),
                   variable.modifiers.allSatisfy({ ["public", "package", "internal"].contains($0.name.text) }),
                   variable.bindingSpecifier.text == (configuration ? "let" : "var"), variable.bindings.count == 1,
@@ -56,20 +58,31 @@ package struct AuthoredStateField {
             }
             var tlaName: String?
             var domain: ExprSyntax?
+            var domainKeysIndex: Int?
             for entry in variable.attributes {
                 guard let attribute = entry.as(AttributeSyntax.self),
-                      let arguments = attribute.arguments?.as(LabeledExprListSyntax.self), arguments.count == 1,
-                      let argument = arguments.first, argument.label == nil else {
-                    throw SourceParseDiagnostic(message: "Expected a model field attribute with one argument.", source: entry.trimmedDescription)
+                      let arguments = attribute.arguments?.as(LabeledExprListSyntax.self), let argument = arguments.first else {
+                    throw SourceParseDiagnostic(message: "Expected a model field attribute with arguments.", source: entry.trimmedDescription)
                 }
                 switch attribute.attributeName.trimmedDescription {
-                case "TLAName" where tlaName == nil:
+                case "TLAName" where tlaName == nil && arguments.count == 1 && argument.label == nil:
                     guard let name = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
                         throw SourceParseDiagnostic(message: "Use a literal formal name with @TLAName.", source: attribute.trimmedDescription)
                     }
                     tlaName = name
                 case "TLADomain" where configuration && domain == nil:
-                    domain = argument.expression
+                    if arguments.count == 1, argument.label == nil {
+                        domain = argument.expression
+                    } else if arguments.count == 2, argument.label?.text == "keys", arguments.last?.label?.text == "values",
+                              let path = argument.expression.as(KeyPathExprSyntax.self),
+                              path.root?.trimmedDescription == state.name.text, path.components.count == 1,
+                              let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
+                              let index = earlierFields[property.declName.baseName.text] {
+                        domainKeysIndex = index
+                        domain = arguments.last?.expression
+                    } else {
+                        throw SourceParseDiagnostic(message: "Use a value domain or a key path to an earlier Configuration field and a value domain.", source: attribute.trimmedDescription)
+                    }
                 default:
                     throw SourceParseDiagnostic(message: "Unsupported or repeated model field attribute.", source: attribute.trimmedDescription)
                 }
@@ -96,8 +109,9 @@ package struct AuthoredStateField {
                     domain = ExprSyntax.parse(from: &parser)
                 }
             }
+            earlierFields[identifier.text] = earlierFields.count
             return Self(name: identifier.text, tlaName: tlaName, type: type, initial: initial,
-                        configurationDomain: domain, hasExplicitDomain: hasExplicitDomain, identifier: identifier)
+                        configurationDomain: domain, domainKeysIndex: domainKeysIndex, hasExplicitDomain: hasExplicitDomain, identifier: identifier)
         }
     }
 }

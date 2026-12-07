@@ -7,6 +7,13 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum DieHarderModel {
+    package struct Configuration {
+        @TLAName("Jug") package let jugs: Set<FormalString>
+        @TLAName("Capacity") @TLADomain(keys: \Configuration.jugs, values: Int.all)
+        package let capacities: [FormalString: Int]
+        @TLAName("Goal") package let goal: Int
+    }
+
     package struct State {
         package var contents: [FormalString: Int]
     }
@@ -18,33 +25,27 @@ package enum DieHarderModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "DieHarder") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DieHarder") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.naturals)
-            let Jug = scope.parameter(as: Set<FormalString>.self, in: Set<Set<FormalString>>([
-                Set<FormalString>(["j1", "j2"]), Set<FormalString>(["small_OF_JUG", "big_OF_JUG"])
-            ]))
-            let Capacity = scope.parameter(as: [FormalString: Int].self,
-                in: Functions(from: Jug, to: Set<Int>([3, 5])))
-            let Goal = scope.parameter(as: Int.self, in: Set<Int>([4]))
             let state = State.initially(in: scope,
-                contents: .value(Dictionary<FormalString, Int>.mapping(over: Jug) { _ in 0 }))
-            Assume(Capacity.keys == Jug && Goal >= 0 && Jug.allSatisfy { j in Capacity[j] > 0 })
-            Do(Action.Label.fillJug, over: Jug) { j in state.contents[j].set(Capacity[j]) }
-            Do(Action.Label.emptyJug, over: Jug) { j in state.contents[j].set(0) }
-            Do(Action.Label.jugToJug, over: Jug, Jug) { j, k in
+                contents: .value(Dictionary<FormalString, Int>.mapping(over: config.jugs) { _ in 0 }))
+            Assume(config.capacities.keys == config.jugs && config.goal >= 0 && config.jugs.allSatisfy { j in config.capacities[j] > 0 })
+            Do(Action.Label.fillJug, over: config.jugs) { j in state.contents[j].set(config.capacities[j]) }
+            Do(Action.Label.emptyJug, over: config.jugs) { j in state.contents[j].set(0) }
+            Do(Action.Label.jugToJug, over: config.jugs, config.jugs) { j, k in
                 Guard(j != k)
-                If(state.contents[j] < Capacity[k] - state.contents[k]) {
+                If(state.contents[j] < config.capacities[k] - state.contents[k]) {
                     let amountPoured = state.contents[j]
                     state.contents[j].set(0)
                     state.contents[k] += amountPoured
                 } else: {
-                    let amountPoured = Capacity[k] - state.contents[k]
+                    let amountPoured = config.capacities[k] - state.contents[k]
                     state.contents[j].set(state.contents[j] - amountPoured)
-                    state.contents[k].set(Capacity[k])
+                    state.contents[k].set(config.capacities[k])
                 }
             }
-            Invariant("TypeOK") { state.contents.keys == Jug && Jug.allSatisfy { j in state.contents[j] >= 0 } }
-            Invariant("NotSolved") { Jug.allSatisfy { j in state.contents[j] != Goal } }
+            Invariant("TypeOK") { state.contents.keys == config.jugs && config.jugs.allSatisfy { j in state.contents[j] >= 0 } }
+            Invariant("NotSolved") { config.jugs.allSatisfy { j in state.contents[j] != config.goal } }
         }
     }
 }
@@ -55,7 +56,7 @@ package enum DieHarderChecks {
     package static var mcDieHarder: Run {
         get throws {
             try .run("MCDieHarder",
-                     configuration: .init(Jug: ["j1", "j2"], Capacity: ["j1": 3, "j2": 5], Goal: 4),
+                     configuration: .init(jugs: ["j1", "j2"], capacities: ["j1": 3, "j2": 5], goal: 4),
                      checking: [.TypeOK],
                      expectingViolations: [.NotSolved])
         }
@@ -64,7 +65,7 @@ package enum DieHarderChecks {
     package static var apDieHarder: Run {
         get throws {
             try .run("APDieHarder",
-                     configuration: .init(Jug: ["small_OF_JUG", "big_OF_JUG"], Capacity: ["small_OF_JUG": 3, "big_OF_JUG": 5], Goal: 4),
+                     configuration: .init(jugs: ["small_OF_JUG", "big_OF_JUG"], capacities: ["small_OF_JUG": 3, "big_OF_JUG": 5], goal: 4),
                      checking: [.TypeOK])
         }
     }
