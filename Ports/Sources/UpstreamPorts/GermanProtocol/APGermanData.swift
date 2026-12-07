@@ -187,14 +187,14 @@ package enum APGermanDataModel {
             }
             Refinement("Refinement", instance: abstract, behavior: .initialAndNext) {
                 Map(\.cache, projecting: Dictionary<Node, String>.mapping(over: nodes) { i in cache[i].state })
-                Map(\.chan1, projecting: Dictionary<Node, String>.mapping(over: nodes) { i in chan1[i].cmd })
-                Map(\.chan2, projecting: Dictionary<Node, String>.mapping(over: nodes) { i in chan2[i].cmd })
-                Map(\.chan3, projecting: Dictionary<Node, String>.mapping(over: nodes) { i in chan3[i].cmd })
-                Map(\.invSet, projecting: invSet)
-                Map(\.shrSet, projecting: shrSet)
-                Map(\.exGntd, from: exGntd)
-                Map(\.curCmd, projecting: curCmd)
-                Map(\.curPtr, projecting: curPtr)
+                Map(\.requestChannel, projecting: Dictionary<Node, String>.mapping(over: nodes) { i in chan1[i].cmd })
+                Map(\.responseChannel, projecting: Dictionary<Node, String>.mapping(over: nodes) { i in chan2[i].cmd })
+                Map(\.acknowledgementChannel, projecting: Dictionary<Node, String>.mapping(over: nodes) { i in chan3[i].cmd })
+                Map(\.awaitingInvalidation, projecting: invSet)
+                Map(\.sharers, projecting: shrSet)
+                Map(\.exclusiveGranted, from: exGntd)
+                Map(\.currentCommand, projecting: curCmd)
+                Map(\.requester, projecting: curPtr)
             }
             let symmetry = Symmetry(independently: nodes, data)
             symmetry
