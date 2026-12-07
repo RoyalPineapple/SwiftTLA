@@ -73,9 +73,9 @@ package enum TLASpecVerifier {
 
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList, actionNamespace: source.header?.actions)
         let enumInfos = sourceMetadata.enums
-        let recordIdentities = sourceMetadata.structs.compactMap { name, record in
-            SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("FormalCollectionElement") ? name : nil
-        }
+        let recordIdentities = sourceMetadata.structs.values
+            .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
+            .map { SourceTypeResolver.qualifiedName(of: $0) }
         let parser = ParserSession(sourceTypes: sourceMetadata, importedModules: modules)
         parser.sourceModelTypeName = typeName
         if let header = source.header {
