@@ -68,7 +68,7 @@ private let models: [PortModel] = [
     .init(id: "acp-nb", file: "acp/NonBlockingAtomicCommit.swift", scenarios: { try NonBlockingAtomicCommitChecks.scenarios }),
     .init(id: "acp-sb", file: "acp/AtomicCommitProtocol.swift", scenarios: { try AtomicCommitProtocolChecks.scenarios }),
     .init(id: "two-phase-btm", file: "transaction_commit/BackupTransactionManager.swift", scenarios: { BackupTransactionManagerChecks.scenarios }),
-    .init(id: "transaction-two-phase", file: "transaction_commit/TwoPhaseCommit.swift", scenarios: { try [TwoPhaseCommitChecks.threeManagers] }),
+    .init(id: "transaction-two-phase", file: "transaction_commit/TwoPhaseCommit.swift", scenarios: { [TwoPhaseCommitChecks.threeManagers, TwoPhaseCommitChecks.singleManager] }),
     .init(id: "tcommit", file: "transaction_commit/TransactionCommit.swift", scenarios: { TransactionCommitChecks.scenarios }),
     .init(id: "byzpaxos-consensus", file: "byzpaxos/Consensus.swift", scenarios: { ConsensusChecks.scenarios }),
     .init(id: "byzpaxos-voteproof", file: "byzpaxos/PublishedVoteProof.swift", scenarios: { try [PublishedVoteProofChecks.published] }),
