@@ -8,10 +8,10 @@ struct BoulangerCorpusRenderingTests {
     @Test("Boulanger preserves its Algorithm source through parser and builder")
     func parserBuilderFidelity() throws {
 
-        let scenario = try BoulangerChecks.mcBoulanger
+        let scenario = BoulangerChecks.mcBoulanger
         #expect(scenario.name == "MCBoulanger")
-        #expect(scenario.configuration.N == 3)
-        #expect(scenario.configuration.MaxNat == 3)
+        #expect(scenario.configuration.processCount == 3)
+        #expect(scenario.configuration.maximumNatural == 3)
         let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == ["TypeOK", "Inv", "MutualExclusion"])
         #expect(rendered.checksDeadlock)

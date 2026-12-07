@@ -25,13 +25,17 @@ package enum BoulangerModel {
         case Terminating
     }
 
+    package struct Configuration {
+        @TLAName("N") package let processCount: Int
+        @TLAName("MaxNat") package let maximumNatural: Int
+    }
+
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Boulanger") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Boulanger") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let N = scope.parameter(as: Int.self, in: 1...3)
-            let MaxNat = scope.parameter(as: Int.self, in: 1...3)
-            let Procs: Expr<Set<Int>> = IntRange(1, through: N)
-            Assume(IntRange(0, through: MaxNat).contains(N))
+            Assume(config.maximumNatural >= 0)
+            Assume(IntRange(0, through: config.maximumNatural).contains(config.processCount))
+            let Procs: Expr<Set<Int>> = IntRange(1, through: config.processCount)
             let state = State.initially(in: scope,
                 num: .value(Dictionary<Int, Int>.mapping(over: Procs) { _ in 0 }),
                 flag: .value(Dictionary<Int, Bool>.mapping(over: Procs) { _ in false }))
@@ -48,12 +52,12 @@ package enum BoulangerModel {
                     let domainsOK: Expr<Bool> = state.num.keys == Procs && state.flag.keys == Procs
                         && uncheckeds.keys == Procs && maxima.keys == Procs
                         && nextMembers.keys == Procs && previousValues.keys == Procs
-                    let valuesOK: Expr<Bool> = IntRange(0, through: MaxNat).contains(state.num[selfID])
+                    let valuesOK: Expr<Bool> = IntRange(0, through: config.maximumNatural).contains(state.num[selfID])
                         && Set<Bool>([false, true]).contains(state.flag[selfID])
                         && unchecked.isSubset(of: Procs)
-                        && IntRange(0, through: MaxNat).contains(max)
+                        && IntRange(0, through: config.maximumNatural).contains(max)
                         && Procs.contains(nxt)
-                        && IntRange(-1, through: MaxNat).contains(previous)
+                        && IntRange(-1, through: config.maximumNatural).contains(previous)
                     let locationOK: Expr<Bool> = At(Action.Label.ncs, selfID) || At(Action.Label.e1, selfID)
                             || At(Action.Label.e2, selfID) || At(Action.Label.e3, selfID)
                             || At(Action.Label.e4, selfID) || At(Action.Label.w1, selfID)
@@ -93,7 +97,7 @@ package enum BoulangerModel {
 
                     Do(Action.Label.e3) {
                         Either {
-                            With(IntRange(0, through: MaxNat)) { ticket in
+                            With(IntRange(0, through: config.maximumNatural)) { ticket in
                                 state.num[selfID].set(ticket.expr)
                                 Goto(Action.Label.e3)
                             }
@@ -140,7 +144,7 @@ package enum BoulangerModel {
 
                     Do(Action.Label.exit) {
                         Either {
-                            With(IntRange(0, through: MaxNat)) { ticket in
+                            With(IntRange(0, through: config.maximumNatural)) { ticket in
                                 state.num[selfID].set(ticket.expr)
                                 Goto(Action.Label.exit)
                             }
@@ -181,7 +185,7 @@ package enum BoulangerModel {
                     }
                 }
 
-                StateConstraint(Procs.allSatisfy { process in state.num[process] < MaxNat })
+                StateConstraint(Procs.allSatisfy { process in state.num[process] < config.maximumNatural })
                 Invariant("MutualExclusion") {
                     Procs.allSatisfy { first in
                         Procs.allSatisfy { second in
@@ -197,11 +201,11 @@ package enum BoulangerModel {
 package enum BoulangerChecks {
     package typealias Run = BoulangerModel.Machine.ValidationScenario
 
-    package static var mcBoulanger: Run {
-        get throws {
-            try .run("MCBoulanger",
-                     configuration: .init(N: 3, MaxNat: 3),
-                     checking: [.MutualExclusion, .TypeOK, .Inv])
-        }
+    package static let mcBoulanger = run("MCBoulanger", .init(processCount: 3, maximumNatural: 3))
+    package static let oneProcess = run("OneProcess", .init(processCount: 1, maximumNatural: 1))
+
+    private static func run(_ name: String, _ configuration: BoulangerModel.Configuration) -> Run {
+        .run(name, configuration: configuration,
+             checking: [.MutualExclusion, .TypeOK, .Inv])
     }
 }
