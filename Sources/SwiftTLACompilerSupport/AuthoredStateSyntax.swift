@@ -28,11 +28,12 @@ package struct AuthoredStateField {
            let element = arguments.first?.argument.as(IdentifierTypeSyntax.self), element.genericArgumentClause == nil {
             return "Subsets(of: \(element.trimmedDescription).all.assuming(\(type.trimmedDescription).self))"
         }
-        guard let resolved = try? SourceTypeResolver().resolve(type) else { return nil }
-        if case .named(let name) = resolved, type.as(IdentifierTypeSyntax.self)?.genericArgumentClause == nil {
-            return name + ".all"
+        if let resolved = try? SourceTypeResolver().resolve(type) {
+            return domainSource(for: resolved)
         }
-        return domainSource(for: resolved)
+        // The attached macro sees only the field spelling. The source compiler checks its finite enum declaration.
+        guard let nominal = type.as(IdentifierTypeSyntax.self), nominal.genericArgumentClause == nil else { return nil }
+        return nominal.name.trimmedDescription + ".all"
     }
 
     package static func read(_ state: StructDeclSyntax, configuration: Bool = false) throws -> [Self] {
