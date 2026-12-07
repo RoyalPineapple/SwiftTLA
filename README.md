@@ -39,7 +39,9 @@ print(counter.state.value)  // 1
 ```
 
 At one, the guard `value < 5` is still true. A second `send(.advance)` throws
-because `Stop()` ended the algorithm. The counter stays at one.
+because `Stop()` ended the algorithm. The counter stays at one. The compiler
+adds the `Terminating` action so the finished machine can take a step that
+leaves its state unchanged. The app only needs to send `.advance`.
 
 ## Write the system rules
 
