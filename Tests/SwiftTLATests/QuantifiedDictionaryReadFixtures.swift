@@ -40,3 +40,18 @@ struct QuantifiedDictionaryReadModel {
         }
     }
 }
+
+@TLAModel
+enum QualifiedFieldRead {
+    struct State { var value: Int = 2 }
+    enum Action: String, CaseIterable, Sendable { case stay }
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.stay) { Skip() }
+            Invariant("separateBindings") {
+                Set<Int>([1]).contains { value in state.value > value }
+                Set<Int>([1]).mapping { value in value + state.value }.contains(3)
+            }
+        }
+    }
+}

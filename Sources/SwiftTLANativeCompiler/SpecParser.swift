@@ -222,6 +222,19 @@ package final class ParserSession {
             }
         }
 
+        func binderName(for source: String, in closure: ClosureExprSyntax, column: UInt = 0) -> String {
+            if source != "_", !source.hasPrefix("$"), !containsBinding(named: source), !hasField(source) {
+                return source
+            }
+            let proposed = generatedBinderName(line: UInt(closure.positionAfterSkippingLeadingTrivia.utf8Offset), column: column)
+            var occupied = Set(bindings.compactMap(\.sourceName))
+            occupied.formUnion(bindings.compactMap(\.declaredField))
+            for binding in bindings {
+                if case .value(.variable(let name)) = binding.meaning { occupied.insert(name) }
+            }
+            return StateExpr.freshBoundName(proposed, avoiding: occupied)
+        }
+
         func recursiveOperator(for reference: DeclReferenceExprSyntax) -> String? {
             guard let binding = bindings.last(where: { $0.sourceName?.utf8.elementsEqual(reference.baseName.sourceIdentifierName.utf8) == true }),
                   case .recursiveOperator(let name) = binding.meaning
@@ -930,9 +943,7 @@ package final class ParserSession {
                 return nil
             }
             let sourceName = parameters.isEmpty ? "$\(index)" : parameters[index]
-            let binder = sourceName.hasPrefix("$") || sourceName == "_" || scope.containsBinding(named: sourceName)
-                ? generatedBinderName(line: UInt(closure.positionAfterSkippingLeadingTrivia.utf8Offset), column: UInt(index))
-                : sourceName
+            let binder = bodyScope.binderName(for: sourceName, in: closure, column: UInt(index))
             bodyScope = bodyScope.extending(binding: sourceName, to: .variable(binder),
                 shape: typedFacadeValueType(domainSyntax, scope: scope)?.selectedElement)
             bindings.append((domain, binder))
@@ -1399,7 +1410,7 @@ package final class ParserSession {
            ["selecting", "count"].contains(member.declName.baseName.sourceIdentifierName),
            let sequenceSyntax = member.base,
            let sequence = decodeTypedFacadeValue(sequenceSyntax, scope: scope),
-           let closure = collectionClosure(in: call, argumentLabel: "where") {
+           let closure = collectionClosure(in: call, scope: scope, argumentLabel: "where") {
             let elementScope = scope.extending(binding: closure.sourceName, to: .variable(closure.binder),
                 shape: typedFacadeValueType(sequenceSyntax, scope: scope)?.selectedElement)
             guard let predicate = decodeTypedFacadeValue(closure.body, scope: elementScope) else { return nil }
@@ -1638,7 +1649,7 @@ package final class ParserSession {
             else { return nil }
             return .partialFunctionOverriding(base, key: selection.selector, value: value)
         case "filter", "filtering", "map", "mapping", "flatMapping":
-            guard let closure = collectionClosure(in: call) else {
+            guard let closure = collectionClosure(in: call, scope: scope) else {
                 algorithmParseFailure = algorithmParseFailure
                     ?? "\(access.declName.baseName.sourceIdentifierName) requires one typed closure."
                 return nil
@@ -2435,7 +2446,7 @@ package final class ParserSession {
         if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
            member.declName.baseName.sourceIdentifierName == "map",
            let base = member.base, case .array(let element) = typedFacadeValueType(base, scope: scope),
-           let closure = collectionClosure(in: call) {
+           let closure = collectionClosure(in: call, scope: scope) {
             let bodyScope = scope.extending(binding: closure.sourceName, to: .variable(closure.binder), shape: element)
             return .array(typedFacadeValueType(closure.body, scope: bodyScope) ?? .unknown)
         }
@@ -2467,7 +2478,7 @@ package final class ParserSession {
         if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
            ["mapping", "flatMapping"].contains(member.declName.baseName.sourceIdentifierName),
            let base = member.base,
-           let closure = collectionClosure(in: call) {
+           let closure = collectionClosure(in: call, scope: scope) {
             let bodyScope = scope.extending(binding: closure.sourceName, to: .variable(closure.binder),
                 shape: typedFacadeValueType(base, scope: scope)?.selectedElement)
             let bodyType = typedFacadeValueType(closure.body, scope: bodyScope)
@@ -2480,7 +2491,7 @@ package final class ParserSession {
         return nil
     }
 
-    private func collectionClosure(in call: FunctionCallExprSyntax, argumentLabel: String? = nil)
+    private func collectionClosure(in call: FunctionCallExprSyntax, scope: TypedFacadeScope, argumentLabel: String? = nil)
         -> (body: ExprSyntax, sourceName: String, binder: String)? {
         guard call.additionalTrailingClosures.isEmpty else { return nil }
         let arguments: [LabeledExprSyntax] = call.arguments.filter { !["file", "line", "column"].contains($0.label?.text ?? "") }
@@ -2496,9 +2507,7 @@ package final class ParserSession {
         let parameters = closureParameterNames(in: closure)
         guard parameters.count == 1 || closure.signature?.parameterClause == nil else { return nil }
         let sourceName = parameters.first ?? "$0"
-        let binder = sourceName == "$0" || sourceName == "_"
-            ? generatedBinderName(line: UInt(closure.positionAfterSkippingLeadingTrivia.utf8Offset))
-            : sourceName
+        let binder = scope.binderName(for: sourceName, in: closure)
         return (body, sourceName, binder)
     }
 

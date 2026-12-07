@@ -2,6 +2,17 @@ import Testing
 @testable import SwiftTLA
 
 struct QuantifiedDictionaryReadTests {
+    @Test func aClosureParameterCanShareAnAuthoredFieldName() throws {
+        let compiled = try QualifiedFieldRead.spec.compile()
+        let runtime = CompiledRuntime(compilation: compiled)
+        let state = try #require(try runtime.initialStates().first)
+        let predicate = try #require(compiled.semantics.behavior.invariants.first { $0.name == "separateBindings" })
+        #expect(try runtime.invariantHolds(predicate, in: state))
+
+        let machine = try #require(try QualifiedFieldRead.Machine.initialMachines().first)
+        #expect(try machine.violatedInvariants(checking: [.separateBindings]).isEmpty)
+    }
+
     @Test func repeatedReadsRespectTheKeyAndFirstReachedFailure() throws {
         let compiled = try QuantifiedDictionaryReadModel.spec.compile()
         let runtime = CompiledRuntime(compilation: compiled)
