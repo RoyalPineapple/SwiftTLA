@@ -117,7 +117,7 @@ package struct SpecTypeHeader {
             guard metatype(first.expression) == "Configuration",
                   arguments.count == 1 || (arguments.count == 2 && arguments.last?.label?.text == "named" &&
                       arguments.last?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue != nil) else {
-                throw SourceParseDiagnostic(message: "Register Configuration.self and an optional literal name for an assumption.", source: first)
+                throw SourceParseDiagnostic(message: "Register Configuration.self and an optional literal name for an assumption.", source: first.trimmedDescription)
             }
             return Self(state: nil, actions: nil, configuration: "Configuration", effects: nil,
                         name: arguments.last?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, domains: nil)
