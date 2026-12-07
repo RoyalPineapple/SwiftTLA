@@ -6,50 +6,63 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum GuerraouiAtomicCommitModel {
-    private enum Step: String, CaseIterable { case next = "Next" }
+    package struct Configuration {
+        @TLAName("N") package let processCount: Int
+    }
+
+    package struct State {
+        @TLAName("nSntYes") package var yesVotesSent: Int = 0
+        @TLAName("nSntNo") package var noVotesSent: Int = 0
+        @TLAName("nSntYesF") package var faultyYesVotes: Int = 0
+        @TLAName("nSntNoF") package var faultyNoVotes: Int = 0
+        @TLAName("nRcvdYes") package var yesVotesReceived: [Int: Int]
+        @TLAName("nRcvdNo") package var noVotesReceived: [Int: Int]
+        @TLAName("pc") package var phases: [Int: FormalString]
+        @TLAName("someFail") package var suspectsFailure: [Int: Bool]
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case advanceOneProcess = "Next"
+    }
 
     package static var spec: TLASpec {
-        #spec("nbacg_guer01") { scope in
-            let N = scope.parameter(as: Int.self, in: Int.all)
-            let processes = IntRange(1, through: N)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "nbacg_guer01") { (scope: SpecificationScope, config: Configuration.Fields) in
+            let processes = IntRange(1, through: config.processCount)
             let zero = Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }
-            let nSntYes = scope.sharedVar(initial: 0)
-            let nSntNo = scope.sharedVar(initial: 0)
-            let nSntYesF = scope.sharedVar(initial: 0)
-            let nSntNoF = scope.sharedVar(initial: 0)
-            let nRcvdYes = scope.sharedVar(initial: zero)
-            let nRcvdNo = scope.sharedVar(initial: zero)
-            let votes = Set<String>(["YES", "NO"])
-            let pc: SharedVariable<[Int: String]> = scope.sharedVar(initiallyIn: Functions(from: processes, to: votes))
-            let someFail: SharedVariable<[Int: Bool]> = scope.sharedVar(initiallyIn: Functions(from: processes, to: Bool.all))
+            let votes = Set<FormalString>(["YES", "NO"])
+            let state = State.initially(in: scope,
+                yesVotesReceived: .value(zero),
+                noVotesReceived: .value(zero),
+                phases: .oneOf(Functions(from: processes, to: votes)),
+                suspectsFailure: .oneOf(Functions(from: processes, to: Bool.all)))
 
-            Do(Step.next) {
+            Do(Action.advanceOneProcess) {
                 With(processes) { process in
-                    let phase = pc[process]
+                    let phase = state.phases[process]
                     Either {
                         When(phase != "BYZ") {
-                            nSntYesF.set(If(phase == "YES", then: nSntYesF + 1, else: nSntYesF))
-                            nSntNoF.set(If(phase == "NO", then: nSntNoF + 1, else: nSntNoF))
-                            pc[process].set("BYZ")
+                            state.faultyYesVotes.set(If(phase == "YES", then: state.faultyYesVotes + 1, else: state.faultyYesVotes))
+                            state.faultyNoVotes.set(If(phase == "NO", then: state.faultyNoVotes + 1, else: state.faultyNoVotes))
+                            state.phases[process].set("BYZ")
                         }
-                        When(phase == "SENT" && nRcvdYes[process] < nSntYes + nSntYesF) {
-                            nRcvdYes[process] += 1
+                        When(phase == "SENT" && state.yesVotesReceived[process] < state.yesVotesSent + state.faultyYesVotes) {
+                            state.yesVotesReceived[process] += 1
                         }
-                        When(phase == "SENT" && nRcvdNo[process] < nSntNo + nSntNoF) {
-                            nRcvdNo[process] += 1
+                        When(phase == "SENT" && state.noVotesReceived[process] < state.noVotesSent + state.faultyNoVotes) {
+                            state.noVotesReceived[process] += 1
                         }
-                        When(phase == "YES" && !someFail[process]) {
-                            nSntYes += 1
-                            pc[process].set("SENT")
+                        When(phase == "YES" && !state.suspectsFailure[process]) {
+                            state.yesVotesSent += 1
+                            state.phases[process].set("SENT")
                         }
-                        When(phase == "NO" && !someFail[process]) {
-                            nSntNo += 1
-                            pc[process].set("SENT")
+                        When(phase == "NO" && !state.suspectsFailure[process]) {
+                            state.noVotesSent += 1
+                            state.phases[process].set("SENT")
                         }
-                        When(votes.contains(phase) && someFail[process]) { pc[process].set("ABORT") }
-                        When(phase == "SENT" && nRcvdNo[process] > 0) { pc[process].set("ABORT") }
-                        When(phase == "SENT" && nRcvdNo[process] == 0 && nRcvdYes[process] >= N) {
-                            pc[process].set("COMMIT")
+                        When(votes.contains(phase) && state.suspectsFailure[process]) { state.phases[process].set("ABORT") }
+                        When(phase == "SENT" && state.noVotesReceived[process] > 0) { state.phases[process].set("ABORT") }
+                        When(phase == "SENT" && state.noVotesReceived[process] == 0 && state.yesVotesReceived[process] >= config.processCount) {
+                            state.phases[process].set("COMMIT")
                         }
                         When(true) { Skip() }
                     }
@@ -57,26 +70,26 @@ package enum GuerraouiAtomicCommitModel {
             }
 
             // Exactly the Crash branch adds a process to this set.
-            let crashed = processes.filter { process in pc[process] == "BYZ" }
+            let crashed = processes.filter { process in state.phases[process] == "BYZ" }
             WeakFairnessNext(preserving: crashed)
-            let counts = IntRange(0, through: N)
-            let phases = Set<String>(["YES", "NO", "SENT", "ABORT", "COMMIT", "BYZ"])
+            let counts = IntRange(0, through: config.processCount)
+            let phases = Set<FormalString>(["YES", "NO", "SENT", "ABORT", "COMMIT", "BYZ"])
             Invariant("TypeOK") {
-                counts.contains(nSntYes) && counts.contains(nSntNo) && counts.contains(nSntYesF) && counts.contains(nSntNoF)
-                Functions(from: processes, to: IntRange(0, through: nSntYes + nSntYesF)).contains(nRcvdYes)
-                Functions(from: processes, to: IntRange(0, through: nSntNo + nSntNoF)).contains(nRcvdNo)
-                Functions(from: processes, to: phases).contains(pc)
-                Functions(from: processes, to: Bool.all).contains(someFail)
+                counts.contains(state.yesVotesSent) && counts.contains(state.noVotesSent) && counts.contains(state.faultyYesVotes) && counts.contains(state.faultyNoVotes)
+                Functions(from: processes, to: IntRange(0, through: state.yesVotesSent + state.faultyYesVotes)).contains(state.yesVotesReceived)
+                Functions(from: processes, to: IntRange(0, through: state.noVotesSent + state.faultyNoVotes)).contains(state.noVotesReceived)
+                Functions(from: processes, to: phases).contains(state.phases)
+                Functions(from: processes, to: Bool.all).contains(state.suspectsFailure)
             }
-            let committed = processes.contains { p in pc[p] == "COMMIT" }
-            let aborted = processes.contains { p in pc[p] == "ABORT" }
+            let committed = processes.contains { p in state.phases[p] == "COMMIT" }
+            let aborted = processes.contains { p in state.phases[p] == "ABORT" }
             Always("AgrrLtl", !(committed && aborted))
-            Temporal("AbortValidityLtl", .conditional(processes.contains { p in pc[p] == "NO" }, then: .always(!committed), else: .always(true)))
-            Temporal("CommitValidityLtl", .conditional(processes.allSatisfy { p in pc[p] == "YES" && !someFail[p] },
+            Temporal("AbortValidityLtl", .conditional(processes.contains { p in state.phases[p] == "NO" }, then: .always(!committed), else: .always(true)))
+            Temporal("CommitValidityLtl", .conditional(processes.allSatisfy { p in state.phases[p] == "YES" && !state.suspectsFailure[p] },
                 then: .always(!aborted), else: .always(true)))
             // ([] healthy) => (<> decided) is equivalent to <> (!healthy || decided).
-            Temporal("TerminationLtl", .eventually(processes.contains { p in pc[p] == "BYZ" || someFail[p] }
-                || processes.allSatisfy { p in pc[p] == "COMMIT" || pc[p] == "ABORT" }))
+            Temporal("TerminationLtl", .eventually(processes.contains { p in state.phases[p] == "BYZ" || state.suspectsFailure[p] }
+                || processes.allSatisfy { p in state.phases[p] == "COMMIT" || state.phases[p] == "ABORT" }))
         }
     }
 }
@@ -84,17 +97,16 @@ package enum GuerraouiAtomicCommitModel {
 package enum GuerraouiAtomicCommitChecks {
     package typealias Run = GuerraouiAtomicCommitModel.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(N: 3),
-                     checking: [.TypeOK, .AgrrLtl, .AbortValidityLtl, .CommitValidityLtl, .TerminationLtl])
-        }
+    private static func check(_ name: String, processes: Int, properties: Set<GuerraouiAtomicCommitModel.Machine.Property>) -> Run {
+        .run(name, configuration: .init(processCount: processes), checking: properties)
     }
 
-    package static var ap: Run {
-        get throws { try .run("AP", configuration: .init(N: 3), checking: [.TypeOK]) }
-    }
+    private static let temporal: Set<GuerraouiAtomicCommitModel.Machine.Property> =
+        [.TypeOK, .AgrrLtl, .AbortValidityLtl, .CommitValidityLtl, .TerminationLtl]
 
-    package static var scenarios: [Run] { get throws { try [upstream, ap] } }
+    package static let upstream = check("Upstream", processes: 3, properties: temporal)
+    package static let ap = check("AP", processes: 3, properties: [.TypeOK])
+    package static let oneProcess = check("OneProcess", processes: 1, properties: temporal)
+    package static let apOneProcess = check("APOneProcess", processes: 1, properties: [.TypeOK])
+    package static let scenarios = [upstream, ap, oneProcess, apOneProcess]
 }

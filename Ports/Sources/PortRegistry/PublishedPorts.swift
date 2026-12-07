@@ -35,7 +35,7 @@ private let models: [PortModel] = [
     .init(id: "byzantine-broadcast", file: "bcastByz/ByzantineBroadcast.swift", scenarios: { try ByzantineBroadcastChecks.scenarios }),
     .init(id: "yoyo-no-pruning", file: "YoYo/YoYoNoPruning.swift", scenarios: { YoYoNoPruningChecks.scenarios }),
     .init(id: "yoyo-pruning", file: "YoYo/YoYoPruning.swift", scenarios: { YoYoPruningChecks.scenarios }),
-    .init(id: "guerraoui-atomic-commit", file: "nbacg_guer01/GuerraouiAtomicCommit.swift", scenarios: { try GuerraouiAtomicCommitChecks.scenarios }),
+    .init(id: "guerraoui-atomic-commit", file: "nbacg_guer01/GuerraouiAtomicCommit.swift", scenarios: { GuerraouiAtomicCommitChecks.scenarios }),
     .init(id: "lamport-distributed-mutex", file: "lamport_mutex/LamportDistributedMutex.swift", scenarios: { try [LamportDistributedMutexChecks.upstream] }),
     .init(id: "safra-termination", file: "ewd998/SafraTerminationDetection.swift", scenarios: { try [SafraTerminationDetectionChecks.small] }),
     .init(id: "ewd998-sequence-channel", file: "ewd998/EWD998SequenceChannel.swift", scenarios: { try [EWD998SequenceChannelChecks.upstream] }),
