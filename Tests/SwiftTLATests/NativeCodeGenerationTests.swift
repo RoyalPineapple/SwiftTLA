@@ -451,7 +451,7 @@ struct NativeCodeGenerationTests {
 
         let authoredModel = NativeScalarAuthoredModel(source: source, name: name)
         let nativeRows = try nativeScalarActionDefinitions(members, program: program,
-            comparisons: compilation.orderedActionComparisons, selectedActionOrdinal: action.id.ordinal, authored: authoredModel)
+            comparisons: model.orderedActionComparisons, selectedActionOrdinal: action.id.ordinal, authored: authoredModel)
         let nativeProjections = try #require(nativeRows.split(whereSeparator: \.isNewline).first {
             $0.hasPrefix("NativeSelectedProjectedReads == ")
         })
@@ -462,14 +462,19 @@ struct NativeCodeGenerationTests {
         #expect(nativeProjections.contains("destinationType |-> \"int\""))
         #expect(nativeProjections.contains("cases |-> <<<<\"one\", 1>>, <<\"seven\", 7>>>>"))
         let conversionPattern = #"case\s+\.`seven`:\s+return\s+7\b"#
-        let corrupt = try #require(members.range(of: conversionPattern, options: .regularExpression))
-        try #require(members[corrupt.upperBound...].range(of: conversionPattern, options: .regularExpression) == nil)
-        let changedMembers = members.replacingCharacters(in: corrupt, with: "case .`seven`: return 1")
-        try #require(!Parser.parse(source: changedMembers).hasError)
-        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try nativeScalarActionDefinitions(changedMembers, program: program,
-                comparisons: compilation.orderedActionComparisons, selectedActionOrdinal: action.id.ordinal, authored: authoredModel)
+        var search = members.startIndex..<members.endIndex
+        var testedConversions = 0
+        while let corrupt = members.range(of: conversionPattern, options: .regularExpression, range: search) {
+            let changed = members.replacingCharacters(in: corrupt, with: "case .`seven`: return 1")
+            try #require(!Parser.parse(source: changed).hasError)
+            #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
+                try nativeScalarActionDefinitions(changed, program: program,
+                    comparisons: model.orderedActionComparisons, selectedActionOrdinal: action.id.ordinal, authored: authoredModel)
+            }
+            testedConversions += 1
+            search = corrupt.upperBound..<members.endIndex
         }
+        try #require(testedConversions > 0)
 
         let algorithm = try #require(specification.sourceAlgorithms.first).model
         var multiStep = specification
@@ -528,7 +533,7 @@ struct NativeCodeGenerationTests {
         let action = try #require(program.behavior.actions.first)
         let targets = try #require(model.sequentialAssignmentTargets[action.id])
         try #require(targets == compiled.orderedSequentialAssignmentTargets[action.id])
-        let comparison = try #require(compiled.orderedActionComparisons[action.id])
+        let comparison = try #require(model.orderedActionComparisons[action.id])
         let authored: AuthoredCopySyntax.ArithmeticProofInput
         do {
             authored = try AuthoredCopySyntax.arithmeticProofInput(selection, spec: spec,
