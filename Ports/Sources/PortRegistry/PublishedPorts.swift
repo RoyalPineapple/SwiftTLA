@@ -97,7 +97,7 @@ private let models: [PortModel] = [
     .init(id: "mc-internal-memory", file: "SpecifyingSystems/CachingMemory/InternalMemory.swift", scenarios: { try InternalMemoryChecks.scenarios }),
     .init(id: "mc-write-through-cache", file: "SpecifyingSystems/CachingMemory/WriteThroughCache.swift", scenarios: { try [WriteThroughCacheChecks.upstream] }),
     .init(id: "ab-correctness", file: "SpecifyingSystems/TLC/ABCorrectness.swift", scenarios: { [ABCorrectnessChecks.upstream, ABCorrectnessChecks.singleValue] }),
-    .init(id: "mc-inner-fifo", file: "SpecifyingSystems/FIFO/BoundedFIFO.swift", scenarios: { try BoundedFIFOChecks.scenarios }),
+    .init(id: "mc-inner-fifo", file: "SpecifyingSystems/FIFO/BoundedFIFO.swift", scenarios: { BoundedFIFOChecks.scenarios }),
     .init(id: "voucher-issue", file: "byihive/VoucherIssue.swift", scenarios: { try [VoucherIssueChecks.published] }),
     .init(id: "voucher-cancel", file: "byihive/VoucherCancel.swift", scenarios: { try [VoucherCancelChecks.published] }),
     .init(id: "voucher-redeem", file: "byihive/VoucherRedeem.swift", scenarios: { try [VoucherRedeemChecks.published] }),
