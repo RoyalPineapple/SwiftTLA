@@ -25,20 +25,15 @@ package struct AuthoredStateField {
     }
 
     private static func configurationDomainSource(_ type: TypeSyntax) -> String? {
-        if let generic = type.as(IdentifierTypeSyntax.self), generic.name.text == "FormalSet",
-           let arguments = generic.genericArgumentClause?.arguments, arguments.count == 1,
-           let element = arguments.first?.argument.as(IdentifierTypeSyntax.self), element.genericArgumentClause == nil {
-            return "Subsets(of: \(element.trimmedDescription).all.assuming(\(type.trimmedDescription).self))"
-        }
         if let identifier = type.as(IdentifierTypeSyntax.self) {
             if identifier.name.text == "FormalString", identifier.genericArgumentClause == nil { return "FormalString.all" }
-            if identifier.name.text == "Set", let arguments = identifier.genericArgumentClause?.arguments,
+            if ["Set", "FormalSet"].contains(identifier.name.text), let arguments = identifier.genericArgumentClause?.arguments,
                arguments.count == 1, let element = arguments.first?.argument.as(TypeSyntax.self),
                let domain = configurationDomainSource(element) {
-                switch element.trimmedDescription {
-                case "Int", "Bool", "FormalString": return "Subsets(of: " + domain + ")"
-                default: return "Subsets(of: " + domain + ".assuming(" + type.trimmedDescription + ".self))"
+                if identifier.name.text == "Set", ["Int", "Bool", "FormalString"].contains(element.trimmedDescription) {
+                    return "Subsets(of: " + domain + ")"
                 }
+                return "Subsets(of: " + domain + ".assuming(" + type.trimmedDescription + ".self))"
             }
         }
         if let resolved = try? SourceTypeResolver().resolve(type) {

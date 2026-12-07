@@ -7,7 +7,7 @@ import SwiftTLAMacros
 // Upstream: specifications/CigaretteSmokers/CigaretteSmokers.tla.
 @TLAModel
 package enum CigaretteSmokersModel {
-    package enum Ingredient: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Ingredient: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case matches, paper, tobacco
         case apMatches = "matches_OF_INGREDIENT"
         case apPaper = "paper_OF_INGREDIENT"
@@ -23,71 +23,67 @@ package enum CigaretteSmokersModel {
         }
     }
 
-    package struct Smoker: Hashable, Sendable {
+    package struct Smoker: Hashable, Sendable, FormalCollectionElement {
         package let smoking: Bool
     }
 
-    package enum Step: String, CaseIterable { case startSmoking, stopSmoking }
+    package struct Configuration {
+        @TLAName("Ingredients") package let ingredients: FormalSet<Ingredient>
+        @TLAName("Offers") package let offers: FormalSet<FormalSet<Ingredient>>
+    }
+
+    package struct State {
+        package var smokers: FormalDictionary<Ingredient, Smoker>
+        @TLAName("dealer") package var offered: FormalSet<Ingredient>
+    }
+
+    package enum Action: String, CaseIterable, Sendable { case startSmoking, stopSmoking }
 
     package static var spec: TLASpec {
-        #spec("CigaretteSmokers") { scope in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "CigaretteSmokers") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers, .finiteSets)
-            let Ingredients = scope.parameter(as: Set<Ingredient>.self, in: Set<Set<Ingredient>>([
-                Set<Ingredient>([.matches, .paper, .tobacco]),
-                Set<Ingredient>([.apMatches, .apPaper, .apTobacco])
-            ]))
-            let Offers = scope.parameter(as: Set<Set<Ingredient>>.self,
-                in: Set<Set<Set<Ingredient>>>([
-                    Set<Set<Ingredient>>([
-                        Set<Ingredient>([.matches, .paper]),
-                        Set<Ingredient>([.matches, .tobacco]),
-                        Set<Ingredient>([.paper, .tobacco])
-                    ]),
-                    Set<Set<Ingredient>>([
-                        Set<Ingredient>([.apMatches, .apPaper]),
-                        Set<Ingredient>([.apMatches, .apTobacco]),
-                        Set<Ingredient>([.apPaper, .apTobacco])
-                    ])
-                ]))
-            Assume(Offers.isSubset(of: Subsets(of: Ingredients))
-                && Offers.allSatisfy { offer in
-                    offer.count == Ingredients.count - 1
+            let ingredients = config.ingredients
+            let offers = config.offers
+            Assume(offers.isSubset(of: Subsets(of: ingredients))
+                && offers.allSatisfy { offer in
+                    offer.count == ingredients.count - 1
                 })
 
-            let smokers = scope.sharedVar(initial: Dictionary<Ingredient, Smoker>.mapping(over: Ingredients) { _ in
-                Smoker.expression(smoking: false)
-            })
-            let dealer = scope.sharedVar(initiallyIn: Offers)
+            let state = State.initially(in: scope,
+                smokers: .value(FormalDictionary<Ingredient, Smoker>.mapping(over: ingredients) { _ in
+                    Smoker.expression(smoking: false)
+                }),
+                offered: .oneOf(offers))
 
-            Do(Step.startSmoking, when: !dealer.isEmpty) {
-                smokers.set(
-                    Dictionary<Ingredient, Smoker>.mapping(over: Ingredients) { ingredient in
+            Do(Action.startSmoking, when: !state.offered.isEmpty) {
+                state.smokers.set(
+                    FormalDictionary<Ingredient, Smoker>.mapping(over: ingredients) { ingredient in
                         Smoker.expression(smoking:
-                            Set<Ingredient>([]).inserting(ingredient.expr).union(dealer) == Ingredients)
+                            FormalSet<Ingredient>().inserting(ingredient.expr).union(state.offered) == ingredients)
                     }
                 )
-                dealer.set(Set<Ingredient>([]))
+                state.offered.set(FormalSet<Ingredient>())
             }
-            Do(Step.stopSmoking, when: dealer.isEmpty) {
-                Let(Select(from: Ingredients) { ingredient in
-                    smokers[ingredient].smoking && Ingredients.allSatisfy { other in
-                        !smokers[other].smoking || other == ingredient
+            Do(Action.stopSmoking, when: state.offered.isEmpty) {
+                Let(Select(from: ingredients) { ingredient in
+                    state.smokers[ingredient].smoking && ingredients.allSatisfy { other in
+                        !state.smokers[other].smoking || other == ingredient
                     }
                 }) { ingredient in
-                    smokers[ingredient].smoking.set(false)
+                    state.smokers[ingredient].smoking.set(false)
                 }
-                With(Offers) { offer in
-                    dealer.set(offer)
+                With(offers) { offer in
+                    state.offered.set(offer)
                 }
             }
 
             Invariant("TypeOK") {
-                Functions(from: Ingredients, to: SetExpr<Smoker>.literal(
-                    Smoker(smoking: false), Smoker(smoking: true))).contains(smokers)
-                    && (Offers.contains(dealer) || dealer.isEmpty)
+                Functions(from: ingredients, to: SetExpr<Smoker>.literal(
+                    Smoker(smoking: false), Smoker(smoking: true))).contains(state.smokers)
+                    && (offers.contains(state.offered) || state.offered.isEmpty)
             }
             Invariant("AtMostOne") {
-                Ingredients.filter { ingredient in smokers[ingredient].smoking }.count <= 1
+                ingredients.filter { ingredient in state.smokers[ingredient].smoking }.count <= 1
             }
         }
     }
@@ -99,7 +95,7 @@ package enum CigaretteSmokersChecks {
     package static var cigaretteSmokers: Run {
         get throws {
             try .run("CigaretteSmokers",
-                     configuration: .init(Ingredients: [.matches, .paper, .tobacco], Offers: [[.matches, .paper], [.matches, .tobacco], [.paper, .tobacco]]),
+                     configuration: .init(ingredients: [.matches, .paper, .tobacco], offers: [[.matches, .paper], [.matches, .tobacco], [.paper, .tobacco]]),
                      checking: [.TypeOK, .AtMostOne])
         }
     }
@@ -107,10 +103,14 @@ package enum CigaretteSmokersChecks {
     package static var apCigaretteSmokers: Run {
         get throws {
             try .run("APCigaretteSmokers",
-                     configuration: .init(Ingredients: [.apMatches, .apPaper, .apTobacco], Offers: [[.apMatches, .apPaper], [.apMatches, .apTobacco], [.apPaper, .apTobacco]]),
+                     configuration: .init(ingredients: [.apMatches, .apPaper, .apTobacco], offers: [[.apMatches, .apPaper], [.apMatches, .apTobacco], [.apPaper, .apTobacco]]),
                      checking: [.TypeOK, .AtMostOne])
         }
     }
 
-    package static var scenarios: [Run] { get throws { try [cigaretteSmokers, apCigaretteSmokers] } }
+    package static let twoIngredients = Run.run("TwoIngredients",
+        configuration: .init(ingredients: [.paper, .matches], offers: [[.paper], [.matches]]),
+        checking: [.TypeOK, .AtMostOne])
+
+    package static var scenarios: [Run] { get throws { try [cigaretteSmokers, apCigaretteSmokers, twoIngredients] } }
 }

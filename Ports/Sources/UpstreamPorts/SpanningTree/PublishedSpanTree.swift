@@ -13,6 +13,13 @@ package enum PublishedSpanTreeModel {
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
+    package struct Configuration {
+        @TLAName("Nodes") package let nodes: FormalSet<Node>
+        @TLAName("Root") package let root: Node
+        @TLAName("MaxCardinality") package let maxCardinality: Int
+        @TLAName("Edges") package let edges: FormalSet<FormalSet<Node>>
+    }
+
     package struct State {
         @TLAName("mom") package var parent: FormalDictionary<Node, Node>
         @TLAName("dist") package var distanceFromRoot: FormalDictionary<Node, Int>
@@ -23,14 +30,13 @@ package enum PublishedSpanTreeModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SpanTree") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SpanTree") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers, .finiteSets)
-            let nodes = scope.parameter(tlaName: "Nodes", as: Set<Node>.self, in: Subsets(of: Node.all.assuming(Set<Node>.self)))
-            let root = scope.parameter(tlaName: "Root", as: Node.self, in: nodes)
-            let maxCardinality = scope.parameter(tlaName: "MaxCardinality", as: Int.self, in: Int.all)
-            Assume(nodes.contains(root) && maxCardinality >= 0 && maxCardinality >= nodes.count)
-            let possibleEdges = Subsets(of: nodes).filter { edge in edge.count == 2 }
-            let edges = scope.parameter(tlaName: "Edges", as: Set<Set<Node>>.self, in: Subsets(of: possibleEdges.assuming(Set<Set<Node>>.self)))
+            let nodes = config.nodes
+            let root = config.root
+            let maxCardinality = config.maxCardinality
+            let edges = config.edges
+            Assume(nodes.contains(root) && maxCardinality >= nodes.count)
             Assume(edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 })
             let state = State.initially(in: scope,
                 parent: .value(FormalDictionary<Node, Node>.mapping(over: nodes) { n in n.expr }),
@@ -40,7 +46,7 @@ package enum PublishedSpanTreeModel {
 
             let relax = Do(Action.relax) {
                 With(nodes, nodes) { n, m in
-                    Guard(edges.contains(Set<Node>().inserting(n).inserting(m)) && state.distanceFromRoot[m] < 1 + state.distanceFromRoot[n])
+                    Guard(edges.contains(FormalSet<Node>().inserting(n).inserting(m)) && state.distanceFromRoot[m] < 1 + state.distanceFromRoot[n])
                     With(IntRange(state.distanceFromRoot[m] + 1, through: state.distanceFromRoot[n] - 1)) { distance in
                         state.distanceFromRoot[n].set(distance)
                         state.parent[n].set(m)
@@ -56,10 +62,10 @@ package enum PublishedSpanTreeModel {
             let postCondition = nodes.allSatisfy { n in
                 let rootIsCorrect = n == root && state.distanceFromRoot[n] == 0 && state.parent[n] == n
                 let unreachable = state.distanceFromRoot[n] == maxCardinality && state.parent[n] == n && nodes.allSatisfy { m in
-                    !edges.contains(Set<Node>().inserting(n).inserting(m)) || state.distanceFromRoot[m] == maxCardinality
+                    !edges.contains(FormalSet<Node>().inserting(n).inserting(m)) || state.distanceFromRoot[m] == maxCardinality
                 }
                 let linked = state.distanceFromRoot[n] >= 1 && state.distanceFromRoot[n] < maxCardinality
-                    && edges.contains(Set<Node>().inserting(n).inserting(state.parent[n])) && state.distanceFromRoot[n] == state.distanceFromRoot[state.parent[n]] + 1
+                    && edges.contains(FormalSet<Node>().inserting(n).inserting(state.parent[n])) && state.distanceFromRoot[n] == state.distanceFromRoot[state.parent[n]] + 1
                 return rootIsCorrect || unreachable || linked
             }
             Always("Safety", relax.enabled || postCondition)
