@@ -6,68 +6,83 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum FolkloreBroadcastModel {
-    package typealias Message = Pair<Int, String>
-    private enum Step: String, CaseIterable { case next = "Next" }
+    package typealias Message = Pair<Int, FormalString>
+
+    package struct Configuration {
+        @TLAName("N") package let processCount: Int
+        @TLAName("T") package let threshold: Int
+        @TLAName("F") package let faultLimit: Int
+    }
+
+    package struct State {
+        @TLAName("Corr") package var correct: Set<Int>
+        @TLAName("nCrashed") package var crashes: Int = 0
+        @TLAName("pc") package var phases: [Int: FormalString]
+        @TLAName("rcvd") package var inboxes: [Int: Set<Message>]
+        package var sent: Set<Message> = Set<Message>()
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case deliverOrCrash = "Next"
+    }
 
     package static var spec: TLASpec {
-        #spec("bcastFolklore") { scope in
-            let processCount = scope.parameter(tlaName: "N", as: Int.self, in: 4...4)
-            let threshold = scope.parameter(tlaName: "T", as: Int.self, in: 1...1)
-            let faultLimit = scope.parameter(tlaName: "F", as: Int.self, in: 1...1)
-            Assume(processCount > 2 * threshold && threshold >= faultLimit && faultLimit >= 0)
-            let processes = IntRange(1, through: processCount)
-            let correct = scope.sharedVar(tlaName: "Corr", initial: processes)
-            let crashes = scope.sharedVar(tlaName: "nCrashed", initial: 0)
-            let pc = scope.sharedVar(initiallyIn: Functions(from: processes, to: Set<String>(["V0", "V1"])))
-            let received = scope.sharedVar(tlaName: "rcvd", initial: Dictionary<Int, Set<Message>>.mapping(over: processes) { _ in Set<Message>() })
-            let sent = scope.sharedVar(initial: Set<Message>())
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "bcastFolklore") { (scope: SpecificationScope, config: Configuration.Fields) in
+            Assume(config.processCount > 0 && config.threshold >= config.faultLimit && config.faultLimit >= 0
+                && config.threshold <= (config.processCount - 1) / 2)
+            let processes = IntRange(1, through: config.processCount)
+            let echo: FormalString = "ECHO"
+            let state = State.initially(in: scope,
+                correct: .value(processes),
+                phases: .oneOf(Functions(from: processes, to: Set<FormalString>(["V0", "V1"]))),
+                inboxes: .value(Dictionary<Int, Set<Message>>.mapping(over: processes) { _ in Set<Message>() }))
 
-            Do(Step.next) {
-                With(correct) { process in
-                    Guard(pc[process] != "CR")
-                    With(Subsets(of: sent)) { delivery in
-                        Guard(received[process].isSubset(of: delivery))
-                        received[process].set(delivery)
+            Do(Action.deliverOrCrash) {
+                With(state.correct) { process in
+                    Guard(state.phases[process] != "CR")
+                    With(Subsets(of: state.sent)) { delivery in
+                        Guard(state.inboxes[process].isSubset(of: delivery))
+                        state.inboxes[process].set(delivery)
                         Either {
-                            When(pc[process] == "V1") {
-                                pc[process].set("AC")
-                                sent.insert(Pair<Int, String>.literal(process, "ECHO"))
+                            When(state.phases[process] == "V1") {
+                                state.phases[process].set("AC")
+                                state.sent.insert(Pair<Int, FormalString>.literal(process, echo))
                             }
-                            When((pc[process] == "V0" || pc[process] == "V1") && !delivery.isEmpty) {
-                                pc[process].set("AC")
-                                sent.insert(Pair<Int, String>.literal(process, "ECHO"))
+                            When((state.phases[process] == "V0" || state.phases[process] == "V1") && !delivery.isEmpty) {
+                                state.phases[process].set("AC")
+                                state.sent.insert(Pair<Int, FormalString>.literal(process, echo))
                             }
-                            When(crashes < faultLimit) {
-                                crashes += 1
-                                pc[process].set("CR")
-                                correct.remove(process)
+                            When(state.crashes < config.faultLimit) {
+                                state.crashes += 1
+                                state.phases[process].set("CR")
+                                state.correct.remove(process)
                             }
                             When(true) { Skip() }
                         }
                     }
                 }
             }
-            WeakFairnessNext(preserving: crashes)
-            let messages = processes.mapping { p in Pair<Int, String>.literal(p, "ECHO") }
+            WeakFairnessNext(preserving: state.crashes)
+            let messages = processes.mapping { p in Pair<Int, FormalString>.literal(p, echo) }
             Invariant("TypeOK") {
-                sent.isSubset(of: messages)
-                pc.keys == processes && processes.allSatisfy { p in Set<String>(["V0", "V1", "AC", "CR"]).contains(pc[p]) }
-                received.keys == processes && processes.allSatisfy { p in received[p].isSubset(of: messages) }
-                IntRange(0, through: processCount).contains(crashes)
-                correct.isSubset(of: processes)
+                state.sent.isSubset(of: messages)
+                state.phases.keys == processes && processes.allSatisfy { p in Set<FormalString>(["V0", "V1", "AC", "CR"]).contains(state.phases[p]) }
+                state.inboxes.keys == processes && processes.allSatisfy { p in state.inboxes[p].isSubset(of: messages) }
+                IntRange(0, through: config.processCount).contains(state.crashes)
+                state.correct.isSubset(of: processes)
             }
-            let accepted = correct.contains { p in pc[p] == "AC" }
-            let allAccepted = correct.allSatisfy { p in pc[p] == "AC" }
-            Temporal("UnforgLtl", .conditional(correct.allSatisfy { p in pc[p] == "V0" },
+            let accepted = state.correct.contains { p in state.phases[p] == "AC" }
+            let allAccepted = state.correct.allSatisfy { p in state.phases[p] == "AC" }
+            Temporal("UnforgLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == "V0" },
                                    then: .always(!accepted), else: .always(true)))
-            Temporal("CorrLtl", .conditional(correct.allSatisfy { p in pc[p] == "V1" },
+            Temporal("CorrLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == "V1" },
                                  then: .eventually(accepted), else: .always(true)))
             LeadsTo("RelayLtl", accepted, allAccepted)
             // An unsent ECHO witnesses the published existential immediately. Once all are sent,
             // delivery to every correct process is permanent: received sets grow and correct only shrinks.
-            let allSent = messages.isSubset(of: sent)
+            let allSent = messages.isSubset(of: state.sent)
             let oneDeliveredToAll = messages.contains { message in
-                correct.allSatisfy { p in received[p].contains(message) }
+                state.correct.allSatisfy { p in state.inboxes[p].contains(message) }
             }
             LeadsTo("ReliableChan", allSent, oneDeliveredToAll)
         }
@@ -77,21 +92,14 @@ package enum FolkloreBroadcastModel {
 package enum FolkloreBroadcastChecks {
     package typealias Run = FolkloreBroadcastModel.Machine.ValidationScenario
 
-    package static var apalache: Run {
-        get throws {
-            try .run("Apalache",
-                     configuration: .init(processCount: 4, threshold: 1, faultLimit: 1),
-                     checking: [.TypeOK])
-        }
-    }
+    package static let apalache: Run = .run("Apalache", configuration: .init(processCount: 4, threshold: 1, faultLimit: 1),
+                                            checking: [.TypeOK])
+    package static let upstream = run("Upstream", processCount: 4)
+    package static let threeProcesses = run("ThreeProcesses", processCount: 3)
+    package static let scenarios = [apalache, upstream, threeProcesses]
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(processCount: 4, threshold: 1, faultLimit: 1),
-                     checking: [.TypeOK, .UnforgLtl, .CorrLtl, .RelayLtl, .ReliableChan])
-        }
+    private static func run(_ name: String, processCount: Int) -> Run {
+        .run(name, configuration: .init(processCount: processCount, threshold: 1, faultLimit: 1),
+             checking: [.TypeOK, .UnforgLtl, .CorrLtl, .RelayLtl, .ReliableChan])
     }
-
-    package static var scenarios: [Run] { get throws { try [apalache, upstream] } }
 }

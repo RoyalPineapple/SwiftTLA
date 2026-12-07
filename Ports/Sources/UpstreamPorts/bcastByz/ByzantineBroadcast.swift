@@ -6,48 +6,62 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum ByzantineBroadcastModel {
-    package typealias Message = Pair<Int, String>
-    private enum Step: String, CaseIterable {
-        case next = "Next"
+    package typealias Message = Pair<Int, FormalString>
+
+    package struct Configuration {
+        @TLAName("N") package let processCount: Int
+        @TLAName("T") package let threshold: Int
+        @TLAName("F") package let faultLimit: Int
+        package let noBroadcast: Bool
+    }
+
+    package struct State {
+        @TLAName("Corr") package var correct: Set<Int>
+        @TLAName("Faulty") package var faulty: Set<Int>
+        @TLAName("pc") package var phases: [Int: FormalString]
+        @TLAName("rcvd") package var inboxes: [Int: Set<Message>]
+        package var sent: Set<Message> = Set<Message>()
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case deliverOrRelay = "Next"
     }
 
     package static var spec: TLASpec {
-        #spec("bcastByz") { scope in
-            let N = scope.parameter(as: Int.self, in: 1...10)
-            let T = scope.parameter(as: Int.self, in: 0...3)
-            let F = scope.parameter(as: Int.self, in: 0...3)
-            let noBroadcast = scope.parameter(as: Bool.self, in: Set<Bool>([false, true]))
-            Assume(N > 3 * T && T >= F && F >= 0)
-            let processes = IntRange(1, through: N)
-            let Corr = scope.sharedVar(initiallyIn: Subsets(of: processes).filter { members in members.count == N - F })
-            let Faulty = scope.sharedVar(initial: processes.subtracting(Corr))
-            let initialLabels = If(noBroadcast, then: Set<String>(["V0"]), else: Set<String>(["V0", "V1"]))
-            let pc = scope.sharedVar(initiallyIn: Functions(from: processes, to: initialLabels))
-            let rcvd = scope.sharedVar(initial: Dictionary<Int, Set<Message>>.mapping(over: processes) { _ in Set<Message>() })
-            let sent = scope.sharedVar(initial: Set<Message>())
-            let byzantineMessages = Faulty.mapping { p in Pair<Int, String>.literal(p, "ECHO") }
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "bcastByz") { (scope: SpecificationScope, config: Configuration.Fields) in
+            Assume(config.processCount > 0 && config.threshold >= config.faultLimit && config.faultLimit >= 0
+                && config.threshold <= (config.processCount - 1) / 3)
+            let processes = IntRange(1, through: config.processCount)
+            let echo: FormalString = "ECHO"
+            let initialPhases = If(config.noBroadcast, then: Set<FormalString>(["V0"]), else: Set<FormalString>(["V0", "V1"]))
+            let state = State.initially(in: scope,
+                correct: .oneOf(Subsets(of: processes).filter { members in members.count == config.processCount - config.faultLimit }),
+                faulty: .value(processes.subtracting(State.initial(\.correct))),
+                phases: .oneOf(Functions(from: processes, to: initialPhases)),
+                inboxes: .value(Dictionary<Int, Set<Message>>.mapping(over: processes) { _ in Set<Message>() }))
+            let byzantineMessages = state.faulty.mapping { p in Pair<Int, FormalString>.literal(p, echo) }
 
-            Do(Step.next) {
+            Do(Action.deliverOrRelay) {
                 Either {
                     When(true) { Skip() }
                     When(true) {
-                        let relay = N - 2 * T
-                        let accept = N - T
-                        With(Corr) { p in
-                            let current = pc[p]
-                            let previouslyReceived = rcvd[p]
-                            With(Subsets(of: sent.union(byzantineMessages))) { incoming in
+                        let relay = config.processCount - 2 * config.threshold
+                        let accept = config.processCount - config.threshold
+                        With(state.correct) { p in
+                            let current = state.phases[p]
+                            let previouslyReceived = state.inboxes[p]
+                            With(Subsets(of: state.sent.union(byzantineMessages))) { incoming in
                                 let received = previouslyReceived.union(incoming)
                                 Either {
                                     When(current == "V1" || (current == "V0" && received.count >= relay && received.count < accept)) {
-                                        rcvd[p].set(received)
-                                        pc[p].set("SE")
-                                        sent.insert(Pair<Int, String>.literal(p, "ECHO"))
+                                        state.inboxes[p].set(received)
+                                        state.phases[p].set("SE")
+                                        state.sent.insert(Pair<Int, FormalString>.literal(p, echo))
                                     }
                                     When(current != "AC" && received.count >= accept) {
-                                        rcvd[p].set(received)
-                                        pc[p].set("AC")
-                                        sent.set(If(current == "SE", then: sent, else: sent.inserting(Pair<Int, String>.literal(p, "ECHO"))))
+                                        state.inboxes[p].set(received)
+                                        state.phases[p].set("AC")
+                                        state.sent.set(If(current == "SE", then: state.sent, else: state.sent.inserting(Pair<Int, FormalString>.literal(p, echo))))
                                     }
                                 }
                             }
@@ -56,27 +70,27 @@ package enum ByzantineBroadcastModel {
                 }
             }
             // A delivery can come solely from correct senders exactly when it adds no faulty message.
-            let receivedFromFaulty = Dictionary<Int, Set<Message>>.mapping(over: Corr) { receiver in
-                rcvd[receiver].intersection(byzantineMessages)
+            let receivedFromFaulty = Dictionary<Int, Set<Message>>.mapping(over: state.correct) { receiver in
+                state.inboxes[receiver].intersection(byzantineMessages)
             }
             WeakFairnessNext(preserving: receivedFromFaulty)
-            let messages = processes.mapping { p in Pair<Int, String>.literal(p, "ECHO") }
+            let messages = processes.mapping { p in Pair<Int, FormalString>.literal(p, echo) }
             Invariant("TypeOK") {
-                pc.keys == processes && processes.allSatisfy { p in Set<String>(["V0", "V1", "SE", "AC"]).contains(pc[p]) }
-                Corr.isSubset(of: processes) && Faulty.isSubset(of: processes) && sent.isSubset(of: messages)
-                rcvd.keys == processes && processes.allSatisfy { p in rcvd[p].isSubset(of: sent.union(byzantineMessages)) }
+                state.phases.keys == processes && processes.allSatisfy { p in Set<FormalString>(["V0", "V1", "SE", "AC"]).contains(state.phases[p]) }
+                state.correct.isSubset(of: processes) && state.faulty.isSubset(of: processes) && state.sent.isSubset(of: messages)
+                state.inboxes.keys == processes && processes.allSatisfy { p in state.inboxes[p].isSubset(of: state.sent.union(byzantineMessages)) }
             }
             Invariant("FCConstraints") {
-                Corr.isSubset(of: processes) && Faulty.isSubset(of: processes)
-                Corr.union(Faulty) == processes && Faulty == processes.subtracting(Corr)
-                Corr.count >= N - T && Faulty.count <= T
-                byzantineMessages.isSubset(of: messages) && byzantineMessages.count == Faulty.count
+                state.correct.isSubset(of: processes) && state.faulty.isSubset(of: processes)
+                state.correct.union(state.faulty) == processes && state.faulty == processes.subtracting(state.correct)
+                state.correct.count >= config.processCount - config.threshold && state.faulty.count <= config.threshold
+                byzantineMessages.isSubset(of: messages) && byzantineMessages.count == state.faulty.count
             }
-            let allAccept = Corr.allSatisfy { p in pc[p] == "AC" }
-            let someAccept = Corr.contains { p in pc[p] == "AC" }
-            Temporal("CorrLtl", .conditional(Corr.allSatisfy { p in pc[p] == "V1" }, then: .eventually(allAccept), else: .always(true)))
+            let allAccept = state.correct.allSatisfy { p in state.phases[p] == "AC" }
+            let someAccept = state.correct.contains { p in state.phases[p] == "AC" }
+            Temporal("CorrLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == "V1" }, then: .eventually(allAccept), else: .always(true)))
             Temporal("RelayLtl", .leadsTo(someAccept, allAccept))
-            Temporal("UnforgLtl", .conditional(Corr.allSatisfy { p in pc[p] == "V0" }, then: .always(!someAccept), else: .always(true)))
+            Temporal("UnforgLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == "V0" }, then: .always(!someAccept), else: .always(true)))
             Invariant("Unforg") { !someAccept }
         }
     }
@@ -85,22 +99,20 @@ package enum ByzantineBroadcastModel {
 package enum ByzantineBroadcastChecks {
     package typealias Run = ByzantineBroadcastModel.Machine.ValidationScenario
 
-    package static var broadcast: Run {
-        get throws {
-            try .run("Broadcast",
-                     configuration: .init(N: 4, T: 1, F: 1, noBroadcast: false),
-                     checking: [.TypeOK, .FCConstraints, .CorrLtl, .RelayLtl, .UnforgLtl])
-        }
+    package static let broadcast = broadcast("Broadcast", processCount: 4, threshold: 1, faultLimit: 1)
+    package static let noBroadcast = noBroadcast("NoBroadcast", processCount: 10, threshold: 3, faultLimit: 2)
+    package static let smallBroadcast = broadcast("SmallBroadcast", processCount: 3, threshold: 0, faultLimit: 0)
+    package static let smallNoBroadcast = noBroadcast("SmallNoBroadcast", processCount: 4, threshold: 1, faultLimit: 1)
+
+    private static func broadcast(_ name: String, processCount: Int, threshold: Int, faultLimit: Int) -> Run {
+        .run(name, configuration: .init(processCount: processCount, threshold: threshold, faultLimit: faultLimit, noBroadcast: false),
+             checking: [.TypeOK, .FCConstraints, .CorrLtl, .RelayLtl, .UnforgLtl])
     }
 
-    package static var noBroadcast: Run {
-        get throws {
-            try .run("NoBroadcast",
-                     configuration: .init(N: 10, T: 3, F: 2, noBroadcast: true),
-                     checking: [.TypeOK, .FCConstraints, .Unforg, .CorrLtl, .RelayLtl],
-                     behavior: .initialAndNext)
-        }
+    private static func noBroadcast(_ name: String, processCount: Int, threshold: Int, faultLimit: Int) -> Run {
+        .run(name, configuration: .init(processCount: processCount, threshold: threshold, faultLimit: faultLimit, noBroadcast: true),
+             checking: [.TypeOK, .FCConstraints, .Unforg, .CorrLtl, .RelayLtl], behavior: .initialAndNext)
     }
 
-    package static var scenarios: [Run] { get throws { try [broadcast, noBroadcast] } }
+    package static let scenarios = [broadcast, noBroadcast, smallBroadcast, smallNoBroadcast]
 }
