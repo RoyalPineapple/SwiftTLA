@@ -409,7 +409,8 @@ struct NativeSwiftEmitter {
         let destinationFields: [CompiledValueType]?
         switch (source, destination) {
         case (.tuple(let input), .tuple(let output)):
-            sourceFields = input.elements; destinationFields = output.elements
+            sourceFields = input
+            destinationFields = output
         case (.record(let input), .record(let output)):
             sourceFields = input.map(\.type); destinationFields = output.map(\.type)
         default: sourceFields = nil; destinationFields = nil

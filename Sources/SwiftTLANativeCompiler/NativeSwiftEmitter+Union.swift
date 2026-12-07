@@ -91,7 +91,7 @@ extension NativeSwiftEmitter {
             }.joined(separator: ", ")
             return "(try { (value: \(try swiftType(source))) throws -> \(try swiftType(target)) in [\(elements)] }(\(value)))"
         case (.tuple(let inputs), .tuple(let outputs)) where inputs.count == outputs.count:
-            return try checkedFields(value, from: source, to: target, inputs: inputs.elements, outputs: outputs.elements)
+            return try checkedFields(value, from: source, to: target, inputs: inputs, outputs: outputs)
         default:
             return "(try { (_: \(try swiftType(source))) throws -> \(try swiftType(target)) in throw NativeMachineEvaluationError.noMatchingCase }(\(value)))"
         }

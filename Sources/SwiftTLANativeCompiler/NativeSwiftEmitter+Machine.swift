@@ -269,7 +269,7 @@ extension NativeSwiftEmitter {
             }
             guard case .tuple(let fields) = row, fields.count == 2, fields[0] == .string,
                   case .array(let operand) = fields[1], case .tuple(let lanes) = operand,
-                  lanes.elements == [.int, .int, .string, .bool] else {
+                  lanes == [.int, .int, .string, .bool] else {
                 throw unsupported("invalid transition effect observation layout")
             }
             let signature = fieldRead("item", type: row, index: 0)
