@@ -23,7 +23,7 @@ public struct AuthoredConfigurationMacro: MemberMacro, ExtensionMacro {
             let expression = field.domainKeysIndex.map { "Functions(from: _field" + String($0) + ", to: " + domain.trimmedDescription + ")" } ?? domain.trimmedDescription
             return "let _field\(index) = scope.parameter(\(formal)as: \(field.type).self, in: \(expression), _name: \(String(reflecting: field.name)))"
         }.joined(separator: "\n")
-        let registered = fields.enumerated().map { "`" + $0.element.name + "`: _field" + String($0.offset) }.joined(separator: ", ")
+        let registered = fields.enumerated().map { $0.element.name + ": _field" + String($0.offset) }.joined(separator: ", ")
         let bindings = fields.map { "SwiftTLA.Bind(Self._parameters.fields.`\($0.name)`, to: self.`\($0.name)`)" }.joined(separator: "\n")
         return [
             "public init(\(raw: arguments)) \(raw: constrained ? "throws" : "") { \(raw: assignments)\n\(raw: check) }",
