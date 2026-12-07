@@ -5,14 +5,14 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum ReachabilityAssumptions {
-    package enum Node: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, n3, n4
         package static var defaultValue: Self { .n1 }
         package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package struct Configuration {
-        @TLAName("Nodes") package let nodes: Set<Node>
+        @TLAName("Nodes") package let nodes: FormalSet<Node>
         @TLAName("RandomSuccCount") package let samples: Int
     }
 
