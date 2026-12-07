@@ -108,6 +108,10 @@ extension ParserSession {
                 components.diagnostics.append(.init(message: "Invalid Configuration input domain.", source: field.identifier))
                 continue
             }
+            if case .named(let name) = shape, enumDefinition(named: name)?.isFiniteDomain != true {
+                components.diagnostics.append(.init(message: "A named Configuration input requires a finite enum domain.", source: field.identifier))
+                continue
+            }
             components.parameters.append(.init(reference: reference, swiftType: field.type, domain: domain))
             configurationParameters[field.name] = (reference, shape)
         }

@@ -122,8 +122,8 @@ private let models: [PortModel] = [
     .init(id: "auxiliary-lock", file: "locks_auxiliary_vars/Lock.swift", scenarios: { LockChecks.scenarios }),
     .init(id: "coffee-can", file: "CoffeeCan/CoffeeCan.swift", scenarios: { CoffeeCanChecks.scenarios }),
     .init(id: "cigarette-smokers", file: "CigaretteSmokers/CigaretteSmokers.swift", scenarios: { try CigaretteSmokersChecks.scenarios }),
-    .init(id: "chameneos", file: "Chameneos/Chameneos.swift", scenarios: { try [ChameneosChecks.chameneos] }),
-    .init(id: "prisoners", file: "Prisoners/Prisoners.swift", scenarios: { try [PrisonersChecks.prisoners] }),
+    .init(id: "chameneos", file: "Chameneos/Chameneos.swift", scenarios: { [ChameneosChecks.chameneos, ChameneosChecks.oneMeeting] }),
+    .init(id: "prisoners", file: "Prisoners/Prisoners.swift", scenarios: { [PrisonersChecks.prisoners, PrisonersChecks.twoPrisoners] }),
     .init(id: "prisoners-single-switch", file: "Prisoners_Single_Switch/PrisonerSingleSwitch.swift", scenarios: { try PrisonerSingleSwitchChecks.scenarios }),
     .init(id: "barrier", file: "barriers/Barrier.swift", scenarios: { [BarrierChecks.safety, BarrierChecks.twoProcessSafety, BarrierChecks.twoProcessRelease, BarrierChecks.release] }),
     .init(id: "readers-writers", file: "ReadersWriters/ReadersWriters.swift", scenarios: {

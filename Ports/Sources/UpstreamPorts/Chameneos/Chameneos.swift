@@ -30,6 +30,13 @@ package enum ChameneosModel {
     package typealias Color = OneOf<Hue, FadedToken>
     package typealias CreatureState = Pair<Color, Int>
     package typealias WaitingPlace = OneOf<Int, EmptyMeetingPlace>
+    package struct Configuration {
+        @TLAName("N") package let meetingLimit: Int
+        @TLAName("M") package let creatureCount: Int
+        @TLAName("Faded") package let faded: FadedToken
+        @TLAName("MeetingPlaceEmpty") package let empty: EmptyMeetingPlace
+    }
+
     package struct State {
         package var chameneoses: [Int: CreatureState]
         package var meetingPlace: WaitingPlace
@@ -41,23 +48,18 @@ package enum ChameneosModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Chameneos") { (scope: SpecificationScope) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Chameneos") { (scope: SpecificationScope, config: Configuration.Fields) in
             Import(FunctionsModule.module)
-            let N = scope.parameter(as: Int.self, in: Int.all)
-            let M = scope.parameter(as: Int.self, in: Int.all)
-            let Faded = scope.parameter(as: FadedToken.self, in: Set<FadedToken>([.faded]))
-            let MeetingPlaceEmpty = scope.parameter(as: EmptyMeetingPlace.self,
-                in: Set<EmptyMeetingPlace>([.empty]))
-            Assume(N > 0 && M > 0)
-            let creatureIDs = IntRange(1, through: M)
+            Assume(config.meetingLimit > 0 && config.creatureCount > 0)
+            let creatureIDs = IntRange(1, through: config.creatureCount)
             let initialColors = SetExpr<Hue>.literal(.blue, .red, .yellow)
             let initialStates = SetExpr<CreatureState>.literal(
                 Pair.literal(Color.first(Hue.blue), 0),
                 Pair.literal(Color.first(Hue.red), 0),
                 Pair.literal(Color.first(Hue.yellow), 0)
             )
-            let fadedColor = Color.second(Faded)
-            let empty = WaitingPlace.second(MeetingPlaceEmpty)
+            let fadedColor = Color.second(config.faded)
+            let empty = WaitingPlace.second(config.empty)
             let state = State.initially(in: scope,
                 chameneoses: .oneOf(Functions(from: creatureIDs, to: initialStates)),
                 meetingPlace: .value(empty))
@@ -67,7 +69,7 @@ package enum ChameneosModel {
                     Guard(state.chameneoses[cid].first() != fadedColor)
                     // The first creature leaves its ID here. A later Next must choose a different creature to complete the meeting.
                     If(state.meetingPlace == empty) {
-                        If(state.numMeetings < N) {
+                        If(state.numMeetings < config.meetingLimit) {
                             state.meetingPlace.set(WaitingPlace.first(cid))
                         } else: {
                             state.chameneoses[cid].set(Pair.literal(
@@ -101,7 +103,7 @@ package enum ChameneosModel {
                             || color == Color.first(Hue.red)
                             || color == Color.first(Hue.yellow)
                             || color == fadedColor)
-                            && IntRange(0, through: N).contains(state.chameneoses[id.expr].second())
+                            && IntRange(0, through: config.meetingLimit).contains(state.chameneoses[id.expr].second())
                     }
                     && (state.meetingPlace == empty || creatureIDs.contains { id in
                         state.meetingPlace == WaitingPlace.first(id.expr)
@@ -110,13 +112,13 @@ package enum ChameneosModel {
 
             // Each meeting increments two personal counts and one shared count. At the limit their totals must be 2N and N.
             Invariant("SumMet") {
-                let meetings = SequenceMapping(length: M) { index in
+                let meetings = SequenceMapping(length: config.creatureCount) { index in
                     state.chameneoses[index.expr].second()
                 }
                 let total = Fold(meetings, startingWith: 0) { count, accumulated in
                     count + accumulated
                 }
-                state.numMeetings != N || total == 2 * N
+                state.numMeetings != config.meetingLimit || total == 2 * config.meetingLimit
             }
         }
     }
@@ -125,12 +127,12 @@ package enum ChameneosModel {
 package enum ChameneosChecks {
     package typealias Run = ChameneosModel.Machine.ValidationScenario
 
-    package static var chameneos: Run {
-        get throws {
-            try .run("Chameneos",
-                     configuration: .init(N: 4, M: 4, Faded: .faded, MeetingPlaceEmpty: .empty),
-                     checking: [.TypeOK, .SumMet],
-                     deadlock: nil)
-        }
+    package static let chameneos = run("Chameneos", meetingLimit: 4, creatureCount: 4)
+    package static let oneMeeting = run("OneMeeting", meetingLimit: 1, creatureCount: 2)
+
+    private static func run(_ name: String, meetingLimit: Int, creatureCount: Int) -> Run {
+        .run(name, configuration: .init(meetingLimit: meetingLimit, creatureCount: creatureCount,
+                                        faded: .faded, empty: .empty),
+             checking: [.TypeOK, .SumMet], deadlock: nil)
     }
 }
