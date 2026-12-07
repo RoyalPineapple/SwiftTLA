@@ -15,78 +15,84 @@ package enum LockHSModel {
         package let val: Int
     }
     package typealias Stutter = OneOf<Idle, Pending>
-    private enum Step: String, CaseIterable {
-        case advanceOutsideAcquisition = "NoStutter"
-        case acquireLockOrAdvanceHistory = "l1HS"
+    package struct State {
+        @TLAName("pc") package var locations: [Int: FormalString]
+        package var lock = 1
+        @TLAName("h_turn") package var turnHistory = 1
+        @TLAName("s") package var acquisition: Stutter
+    }
+
+    package enum Action: Hashable, Sendable {
+        @TLAName("NoStutter") case advanceOutsideAcquisition
+        @TLAName("l1HS") case acquireLockOrAdvanceHistory(process: Int)
     }
 
     package static var spec: TLASpec {
-        #spec("LockHS") { scope in
+        #spec(State.self, actions: Action.self, named: "LockHS") { (scope: SpecificationScope) in
             let processes = IntRange(1, through: 2)
-            let pc = scope.sharedVar(initial: Dictionary<Int, String>.mapping(over: processes) { _ in "l0" })
-            let lock = scope.sharedVar(initial: 1)
-            let h_turn = scope.sharedVar(initial: 1)
-            let s = scope.sharedVar(initiallyIn: Set<Stutter>([Stutter.first(Idle(top: "top"))]))
-            let idle = s == Stutter.first(Idle(top: "top"))
-            let pending = s.assuming(Pending.self)
+            let state = State.initially(in: scope,
+                locations: .value(Dictionary<Int, FormalString>.mapping(over: processes) { _ in "l0" }),
+                acquisition: .oneOf(Set<Stutter>([Stutter.first(Idle(top: "top"))])))
+            let idle = state.acquisition == Stutter.first(Idle(top: "top"))
+            let pending = state.acquisition.assuming(Pending.self)
 
-            Do(Step.advanceOutsideAcquisition, when: idle) {
+            Do(Action.Label.advanceOutsideAcquisition, when: idle) {
                 With(processes) { process in
-                    Guard(pc[process] == "l0" || pc[process] == "cs" || pc[process] == "l2")
-                    If(pc[process] == "l0") {
-                        pc[process].set("l1")
-                    }.ElseIf(pc[process] == "cs") {
-                        pc[process].set("l2")
+                    Guard(state.locations[process] == "l0" || state.locations[process] == "cs" || state.locations[process] == "l2")
+                    If(state.locations[process] == "l0") {
+                        state.locations[process].set("l1")
+                    }.ElseIf(state.locations[process] == "cs") {
+                        state.locations[process].set("l2")
                     } else: {
-                        lock.set(1)
-                        pc[process].set("l0")
+                        state.lock.set(1)
+                        state.locations[process].set("l0")
                     }
                 }
             }
-            Do(Step.acquireLockOrAdvanceHistory, over: processes) { process in
+            Do(Action.Label.acquireLockOrAdvanceHistory, over: processes) { process in
                 If(idle) {
-                    Guard(pc[process] == "l1" && lock == 1)
-                    lock.set(0)
-                    pc[process].set("cs")
-                    Assign(s, to: Stutter.second(Pending.expression(id: "l1", ctxt: process, val: 2)))
+                    Guard(state.locations[process] == "l1" && state.lock == 1)
+                    state.lock.set(0)
+                    state.locations[process].set("cs")
+                    Assign(state.acquisition, to: Stutter.second(Pending.expression(id: "l1", ctxt: process, val: 2)))
                 } else: {
                     Guard(pending.id == "l1" && pending.ctxt == process)
                     If(pending.val == 1) {
-                        Assign(s, to: Stutter.first(Idle(top: "top")))
+                        Assign(state.acquisition, to: Stutter.first(Idle(top: "top")))
                     } else: {
-                        If(pending.val == 2) { h_turn.set(3 - process) }
-                        Assign(s, to: Stutter.second(Pending.expression(id: "l1", ctxt: process, val: pending.val - 1)))
+                        If(pending.val == 2) { state.turnHistory.set(3 - process) }
+                        Assign(state.acquisition, to: Stutter.second(Pending.expression(id: "l1", ctxt: process, val: pending.val - 1)))
                     }
                 }
             }
 
-            let holders = processes.filter { process in pc[process] == "cs" || pc[process] == "l2" }
+            let holders = processes.filter { process in state.locations[process] == "cs" || state.locations[process] == "l2" }
             Invariant("LockInv") {
                 holders.count <= 1
-                holders.isEmpty || lock == 0
+                holders.isEmpty || state.lock == 0
             }
             Invariant("TypeOKHS") {
-                (0...1).contains(lock)
-                processes.contains(h_turn)
-                pc.keys == processes
-                processes.allSatisfy { process in Set<String>(["l0", "l1", "cs", "l2"]).contains(pc[process]) }
+                (0...1).contains(state.lock)
+                processes.contains(state.turnHistory)
+                state.locations.keys == processes
+                processes.allSatisfy { process in Set<String>(["l0", "l1", "cs", "l2"]).contains(state.locations[process]) }
                 idle || (pending.id == "l1" && processes.contains(pending.ctxt) && (1...2).contains(pending.val))
             }
             Invariant("InvHS") {
                 processes.allSatisfy { process in
                     let waiting = !idle && pending.ctxt == process
-                    let mustYield = pc[process] == "l2" || (pc[process] == "cs" && idle) || (waiting && pending.val == 1)
-                    return (!waiting || pc[process] == "cs") && (!mustYield || h_turn == 3 - process)
+                    let mustYield = state.locations[process] == "l2" || (state.locations[process] == "cs" && idle) || (waiting && pending.val == 1)
+                    return (!waiting || state.locations[process] == "cs") && (!mustYield || state.turnHistory == 3 - process)
                 }
             }
             let L = Instance(of: LockModel.Machine.self) {}
             Refinement("Spec", instance: L) {
-                Map(\.lock, from: lock)
-                Map(\.pc, projecting: pc)
+                Map(\.lock, from: state.lock)
+                Map(\.pc, projecting: state.locations)
             }
 
             let translatedPC = Dictionary<Int, String>.mapping(over: processes) { process in
-                let label = pc[process]
+                let label = state.locations[process]
                 let inside = If(idle, then: "cs", else: If(pending.ctxt != process, then: "cs", else:
                     If(pending.val == 2, then: "a2", else: If(pending.val == 1, then: "a3", else: "error"))))
                 return If(label == "l0", then: "a0", else: If(label == "l1", then: "a1", else:
@@ -98,7 +104,7 @@ package enum LockHSModel {
             let P = Instance(of: PetersonModel.Machine.self) {}
             Refinement("PSpec", instance: P) {
                 Map(\.interested, projecting: flags)
-                Map(\.turn, projecting: h_turn)
+                Map(\.turn, projecting: state.turnHistory)
                 Map(\.pc, projecting: translatedPC)
             }
         }
