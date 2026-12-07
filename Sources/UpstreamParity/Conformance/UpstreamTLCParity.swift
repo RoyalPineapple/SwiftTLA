@@ -280,7 +280,8 @@ package enum UpstreamTLCParity {
         maximumStates: Int, timeout: TimeInterval, decisive: Bool,
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, to directory: URL,
         process: TLCProcessAdapter = TLCProcessAdapter(), spoolExecutable: URL? = nil,
-        generatedOracle: URL? = nil, referenceSupplement: PinnedTLCModuleJar? = nil
+        generatedOracle: URL? = nil, requireOracleMatch: Bool = true,
+        prepared: ValidationEvidenceComparison.GeneratedSpool? = nil, referenceSupplement: PinnedTLCModuleJar? = nil
     ) throws -> UpstreamTLCParityReport {
         guard SHA256.hex(Data(reference.tla.utf8)) == expectedModuleSHA256,
               SHA256.hex(Data(reference.cfg.utf8)) == expectedCFGSHA256 else {
@@ -400,9 +401,11 @@ package enum UpstreamTLCParity {
         var generatedGraphOutput = directory.appendingPathComponent("generated-graph")
         var referenceGraphOutput = directory.appendingPathComponent("reference-graph")
         let generatedCheckingOutcome: TLCExecutionOutcome
+        var reusedInput: URL?
         if let generatedOracle, try reuseGeneratedGraph(
                 from: generatedOracle, to: generatedGraphOutput, id: id,
-                bundle: generatedGraphBundle, pin: pin) {
+                bundle: generatedGraphBundle, maximumStates: maximumStates, pin: pin, requireMatch: requireOracleMatch) {
+            reusedInput = generatedOracle.appendingPathComponent("tlc-graph/graph-events.bin.gz")
             generatedCheckingOutcome = .completed
         } else {
             generatedCheckingOutcome = try GeneratedTLCOracle.run(
@@ -532,9 +535,9 @@ package enum UpstreamTLCParity {
         if difference == nil && graphCompared {
             difference = try ValidationEvidenceComparison.compareTLCGraphs(
                 caseID: id,
-                generated: generatedGraphOutput.appendingPathComponent("graph-events.bin.gz"),
+                generated: reusedInput ?? generatedGraphOutput.appendingPathComponent("graph-events.bin.gz"),
                 reference: referenceGraphOutput.appendingPathComponent("graph-events.bin.gz"),
-                actions: rendered.actions, in: directory, spoolExecutable: spoolExecutable)
+                actions: rendered.actions, in: directory, spoolExecutable: spoolExecutable, prepared: prepared)
         }
         let report = UpstreamTLCParityReport(
             schema: "swifttla.upstream-tlc-parity", caseID: id,
@@ -637,7 +640,7 @@ package enum UpstreamTLCParity {
 
     package static func reuseGeneratedGraph(
         from oracle: URL, to output: URL, id: String,
-        bundle: TLAModuleBundle, pin: TLCReferencePin
+        bundle: TLAModuleBundle, maximumStates: Int, pin: TLCReferencePin, requireMatch: Bool = true
     ) throws -> Bool {
         let report = try JSONDecoder().decode(GeneratedTLCOracleReport.self,
             from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
@@ -647,7 +650,10 @@ package enum UpstreamTLCParity {
               report.caseID == id, report.graphComplete else {
             throw UpstreamTLCParityError.invalidOutcome("cached generated oracle identity: \(id)")
         }
-        guard report.graphInputSHA256 == identity else { return false }
+        guard report.graphInputSHA256 == identity, report.maximumStates == maximumStates else {
+            if requireMatch { throw UpstreamTLCParityError.inputMismatch(id) }
+            return false
+        }
         let retained = oracle.appendingPathComponent("tlc-graph")
         let receipt = try JSONSerialization.jsonObject(with:
             Data(contentsOf: retained.appendingPathComponent("tlc-process.json"))) as? [String: Any]
@@ -689,18 +695,32 @@ package enum UpstreamTLCParity {
                   == JSONSerialization.data(withJSONObject: expectedPin, options: [.sortedKeys]) else {
             throw UpstreamTLCParityError.invalidOutcome("cached generated oracle receipt: \(id)")
         }
-        let origin = try JSONSerialization.jsonObject(with:
-            Data(contentsOf: oracle.appendingPathComponent("evidence-origin.json"))) as? [String: Any]
-        guard let sourceSHA = origin?["sourceSHA"] as? String,
-              sourceSHA.range(of: "^[0-9a-f]{40}$", options: .regularExpression) != nil,
-              let runID = origin?["originRunID"] as? String, !runID.isEmpty,
-              let cacheKey = origin?["cacheKey"] as? String, !cacheKey.isEmpty else {
-            throw UpstreamTLCParityError.invalidOutcome("cached generated oracle origin: \(id)")
+        let originURL = oracle.appendingPathComponent("evidence-origin.json")
+        let hasHostedOrigin = FileManager.default.fileExists(atPath: originURL.path)
+        if let capture = report.capture {
+            guard try capture == .init(in: retained) else {
+                throw UpstreamTLCParityError.invalidOutcome("generated oracle capture digest: \(id)")
+            }
+        }
+        if hasHostedOrigin {
+            let origin = try JSONSerialization.jsonObject(with:
+                Data(contentsOf: originURL)) as? [String: Any]
+            guard let sourceSHA = origin?["sourceSHA"] as? String,
+                  sourceSHA.range(of: "^[0-9a-f]{40}$", options: .regularExpression) != nil,
+                  let runID = origin?["originRunID"] as? String, !runID.isEmpty,
+                  let cacheKey = origin?["cacheKey"] as? String, !cacheKey.isEmpty else {
+                throw UpstreamTLCParityError.invalidOutcome("cached generated oracle origin: \(id)")
+            }
+        } else if report.capture == nil {
+            throw UpstreamTLCParityError.invalidOutcome("missing generated oracle capture receipt: \(id)")
+        }
+        let files = try FileManager.default.contentsOfDirectory(at: retained,
+            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard files.contains(where: { $0.lastPathComponent == "graph-events.bin.gz" }) else {
+            throw UpstreamTLCParityError.invalidOutcome("missing generated oracle graph: \(id)")
         }
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
-        for source in try FileManager.default.contentsOfDirectory(
-            at: retained, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]
-        ) {
+        for source in files {
             let destination = output.appendingPathComponent(source.lastPathComponent)
             if source.lastPathComponent == "graph-events.bin.gz" {
                 let values = try source.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
@@ -715,8 +735,9 @@ package enum UpstreamTLCParity {
         }
         try FileManager.default.copyItem(at: oracle.appendingPathComponent("oracle.json"),
             to: output.appendingPathComponent("oracle.json"))
-        try FileManager.default.copyItem(at: oracle.appendingPathComponent("evidence-origin.json"),
-            to: output.appendingPathComponent("evidence-origin.json"))
+        if hasHostedOrigin {
+            try FileManager.default.copyItem(at: originURL, to: output.appendingPathComponent("evidence-origin.json"))
+        }
         return true
     }
 

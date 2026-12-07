@@ -56,9 +56,41 @@ package enum ValidationEvidenceComparison {
         return try compareGraph(swiftGraph: swift, tlcGraph: tlc, swiftRoot: swiftRoot, tlcRoot: tlcRoot)
     }
 
+    /// One decoded, immutable generated trace shared by the two comparisons of a local batch.
+    package struct GeneratedSpool: Sendable {
+        let input: URL
+        let caseID: String
+        let actions: [RenderedAction]
+        let directory: URL
+
+        package init(oracle: URL, caseID: String, actions: [RenderedAction], directory: URL, executable: URL? = nil) throws {
+            self.input = oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz")
+            self.caseID = caseID
+            self.actions = actions
+            self.directory = directory
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            try measured("shared generated TLC spool") {
+                _ = try spoolTLC(input, caseID: caseID, actions: actions, in: directory, executable: executable, kind: "native")
+            }
+        }
+
+        fileprivate func materialize(in destination: URL, consuming: Bool) throws {
+            let fm = FileManager.default
+            for file in try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+                let target = destination.appendingPathComponent(file.lastPathComponent)
+                if consuming {
+                    try fm.moveItem(at: file, to: target)
+                } else {
+                    try fm.linkItem(at: file, to: target)
+                }
+            }
+        }
+    }
+
     package static func compareTLCGraphs(
         caseID: String, generated: URL, reference: URL,
-        actions: [RenderedAction], in directory: URL, spoolExecutable: URL? = nil
+        actions: [RenderedAction], in directory: URL, spoolExecutable: URL? = nil,
+        prepared: GeneratedSpool? = nil
     ) throws -> String? {
         let generatedRoot = directory.appendingPathComponent("generated-graph-spool")
         let referenceRoot = directory.appendingPathComponent("reference-graph-spool")
@@ -70,7 +102,7 @@ package enum ValidationEvidenceComparison {
         }
         let generatedGraph = try measured("generated TLC spool") {
             try spoolTLC(generated, caseID: caseID, actions: actions,
-                in: generatedRoot, executable: spoolExecutable, kind: "upstream")
+                in: generatedRoot, executable: spoolExecutable, kind: "upstream", prepared: prepared)
         }
         let referenceGraph = try measured("reference TLC spool") {
             try spoolTLC(reference, caseID: caseID, actions: actions,
@@ -110,7 +142,8 @@ package enum ValidationEvidenceComparison {
 
     package static func compare<Scenario: ModelValidationScenario>(
         scenario: Scenario, caseID: String, native: URL, oracle: URL,
-        actions: [RenderedAction], rendered supplied: RenderedSpecification? = nil, to directory: URL, spoolExecutable: URL? = nil
+        actions: [RenderedAction], rendered supplied: RenderedSpecification? = nil, to directory: URL, spoolExecutable: URL? = nil,
+        prepared: GeneratedSpool? = nil
     ) throws -> ValidationEvidenceComparisonReport {
         let decoder = JSONDecoder()
         let swift = try decoder.decode(NativeValidationReport.self,
@@ -173,7 +206,7 @@ package enum ValidationEvidenceComparison {
                     try spoolTLC(
                         oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz"),
                         caseID: caseID, actions: actions, in: tlcRoot,
-                        executable: spoolExecutable, kind: "native")
+                        executable: spoolExecutable, kind: "native", prepared: prepared)
                 }
                 difference = try measured("complete graph") {
                     try Self.compareGraph(swiftGraph: swiftGraph, tlcGraph: tlcGraph,
@@ -683,12 +716,18 @@ package enum ValidationEvidenceComparison {
     }
 
     private static func spoolTLC(_ input: URL, caseID: String, actions: [RenderedAction],
-        in directory: URL, executable: URL?, kind: String) throws -> Spool {
-        guard let executable else {
-            return try readTLC(input, caseID: caseID, actions: actions, includeSourceNames: kind == "reference", in: directory)
+        in directory: URL, executable: URL?, kind: String, prepared: GeneratedSpool? = nil) throws -> Spool {
+        if let prepared, kind != "reference", prepared.input == input,
+           prepared.caseID == caseID, prepared.actions == actions {
+            try prepared.materialize(in: directory, consuming: kind == "upstream")
+            return try readManifest(in: directory)
         }
-        try runSpool(executable, arguments: ["compare", "spool-tlc", "--kind", kind,
-            "--case", caseID, "--input", input.path, "--output", directory.path])
+        if let executable {
+            try runSpool(executable, arguments: ["compare", "spool-tlc", "--kind", kind,
+                "--case", caseID, "--input", input.path, "--output", directory.path])
+        } else {
+            try writeTLCSpool(input, caseID: caseID, actions: actions, includeSourceNames: kind == "reference", in: directory)
+        }
         return try readManifest(in: directory)
     }
 

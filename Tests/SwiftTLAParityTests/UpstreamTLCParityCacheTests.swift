@@ -108,16 +108,35 @@ struct UpstreamTLCParityCacheTests {
 
         let output = root.appendingPathComponent("generated-graph")
         #expect(try UpstreamTLCParity.reuseGeneratedGraph(
-            from: oracle, to: output, id: "fixture", bundle: bundle, pin: pin))
+            from: oracle, to: output, id: "fixture", bundle: bundle, maximumStates: 100, pin: pin))
         #expect(try Data(contentsOf: output.appendingPathComponent("tlc-process.json"))
             == Data(contentsOf: receiptURL))
         let changed = TLAModuleBundle.external(root: .init(
-            name: "Fixture", tla: "---- MODULE Fixture ----\nInit == FALSE\n====",
-            cfg: bundle.cfg))
+            name: "Fixture", tla: bundle.tla, cfg: "SPECIFICATION Spec\nCHECK_DEADLOCK TRUE\n"))
         let stale = root.appendingPathComponent("stale")
+        #expect(throws: UpstreamTLCParityError.inputMismatch("fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture", bundle: changed, maximumStates: 100, pin: pin)
+        }
         #expect(try !UpstreamTLCParity.reuseGeneratedGraph(
-            from: oracle, to: stale, id: "fixture", bundle: changed, pin: pin))
+            from: oracle, to: stale, id: "fixture", bundle: changed, maximumStates: 100, pin: pin, requireMatch: false))
+        #expect(throws: UpstreamTLCParityError.inputMismatch("fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture",
+                bundle: bundle, maximumStates: 99, pin: pin)
+        }
         #expect(!FileManager.default.fileExists(atPath: stale.path))
+        try FileManager.default.removeItem(at: oracle.appendingPathComponent("evidence-origin.json"))
+        var freshReport = try JSONDecoder().decode(GeneratedTLCOracleReport.self,
+            from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
+        freshReport.capture = try .init(in: graph)
+        try JSONEncoder().encode(freshReport).write(to: oracle.appendingPathComponent("oracle.json"))
+        let local = root.appendingPathComponent("local")
+        #expect(try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: local, id: "fixture", bundle: bundle, maximumStates: 100, pin: pin))
+        #expect(!FileManager.default.fileExists(atPath: local.appendingPathComponent("evidence-origin.json").path))
+        let events = graph.appendingPathComponent("graph-events.bin.gz")
+        try Data([0, 0]).write(to: events, options: .atomic)
+        #expect(throws: UpstreamTLCParityError.invalidOutcome("generated oracle capture digest: fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture", bundle: bundle, maximumStates: 100, pin: pin)
+        }
         var wrongPin = expectedPin
         wrongPin["jarSHA256"] = String(repeating: "0", count: 64)
         var wrongTool = receipt
@@ -126,7 +145,7 @@ struct UpstreamTLCParityCacheTests {
         #expect(throws: UpstreamTLCParityError.invalidOutcome("cached generated oracle receipt: fixture")) {
             _ = try UpstreamTLCParity.reuseGeneratedGraph(
                 from: oracle, to: root.appendingPathComponent("wrong-pin"),
-                id: "fixture", bundle: bundle, pin: pin)
+                id: "fixture", bundle: bundle, maximumStates: 100, pin: pin)
         }
         var incomplete = receipt
         incomplete["invocation"] = ["exitStatus": 12,
@@ -135,7 +154,7 @@ struct UpstreamTLCParityCacheTests {
         #expect(throws: UpstreamTLCParityError.invalidOutcome("cached generated oracle receipt: fixture")) {
             _ = try UpstreamTLCParity.reuseGeneratedGraph(
                 from: oracle, to: root.appendingPathComponent("incomplete"),
-                id: "fixture", bundle: bundle, pin: pin)
+                id: "fixture", bundle: bundle, maximumStates: 100, pin: pin)
         }
         try FileManager.default.removeItem(at: oracle)
         #expect(try Data(contentsOf: output.appendingPathComponent("graph-events.bin.gz"))

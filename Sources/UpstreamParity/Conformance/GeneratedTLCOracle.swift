@@ -2,6 +2,21 @@ import Foundation
 import SwiftTLA
 
 package struct GeneratedTLCOracleReport: Codable, Sendable {
+    struct Capture: Codable, Equatable, Sendable {
+        let graphSHA256: String
+        let processSHA256: String
+
+        init(in directory: URL) throws {
+            func digest(_ name: String) throws -> String {
+                let url = try RetainedFiles.resolve(directory.appendingPathComponent(name), beneath: directory)
+                return SHA256.hex(try Data(contentsOf: url, options: .mappedIfSafe))
+            }
+            graphSHA256 = try digest("graph-events.bin.gz")
+            processSHA256 = try digest("tlc-process.json")
+        }
+    }
+
+    var capture: Capture?
     package var publicActions: [String: ValidationVerdict]?
     package let schema: String
     package let caseID: String
@@ -355,7 +370,8 @@ package enum GeneratedTLCOracle {
         }
 
         let report = GeneratedTLCOracleReport(
-                publicActions: interactions.isEmpty ? nil : interactions,
+            capture: decisive ? nil : try .init(in: graphRetained),
+            publicActions: interactions.isEmpty ? nil : interactions,
             schema: "swifttla.generated-tlc-oracle", caseID: id, scenario: scenario.name,
             maximumStates: maximumStates,
             graphComplete: !decisive, graphInputSHA256: graphIdentity,

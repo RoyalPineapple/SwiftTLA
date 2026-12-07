@@ -210,10 +210,22 @@ struct ValidationEvidenceComparisonTests {
 
     @Test("a changed endpoint or action label fails despite matching counts")
     func differentLabeledEdgeFails() throws {
-        for (target, action) in [(UInt64(0), "advance"), (UInt64(1), "Other")] {
+        for (target, action) in [(UInt64(1), "advance"), (0, "advance"), (1, "Other")] {
             let root = try fixture(nativeEdgeTarget: target, nativeAction: action)
             defer { try? FileManager.default.removeItem(at: root) }
-            #expect(try compare(root, actions: actions).difference == "complete labeled edge set")
+            let oracle = root.appendingPathComponent("oracle")
+            let prepared = try ValidationEvidenceComparison.GeneratedSpool(oracle: oracle, caseID: "fixture",
+                actions: actions, directory: root.appendingPathComponent("shared"))
+            let difference = try compare(root, actions: actions, prepared: prepared).difference
+            #expect(difference == (target == 1 && action == "advance" ? nil : "complete labeled edge set"))
+            let reference = try fixture(tlcAction: action)
+            defer { try? FileManager.default.removeItem(at: reference) }
+            let upstream = try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+                generated: oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz"),
+                reference: reference.appendingPathComponent("oracle/tlc-graph/graph-events.bin.gz"),
+                actions: actions, in: root, prepared: prepared)
+            #expect(upstream == (action == "advance" ? nil : "complete labeled edge set"))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("shared").path).isEmpty)
         }
     }
 
@@ -602,7 +614,8 @@ struct ValidationEvidenceComparisonTests {
         #expect(retained.result == "different")
     }
 
-    private func compare(_ root: URL, actions selectedActions: [RenderedAction]? = nil) throws -> ValidationEvidenceComparisonReport {
+    private func compare(_ root: URL, actions selectedActions: [RenderedAction]? = nil,
+        prepared: ValidationEvidenceComparison.GeneratedSpool? = nil) throws -> ValidationEvidenceComparisonReport {
         let report = try JSONDecoder().decode(NativeValidationReport.self,
             from: Data(contentsOf: root.appendingPathComponent("native/report.json")))
         let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == report.scenario })
@@ -610,7 +623,7 @@ struct ValidationEvidenceComparisonTests {
         if let selectedActions {
             return try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
                 native: root.appendingPathComponent("native"), oracle: root.appendingPathComponent("oracle"),
-                actions: selectedActions, rendered: rendered, to: root.appendingPathComponent("comparison"))
+                actions: selectedActions, rendered: rendered, to: root.appendingPathComponent("comparison"), prepared: prepared)
         }
         return try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
             native: root.appendingPathComponent("native"),

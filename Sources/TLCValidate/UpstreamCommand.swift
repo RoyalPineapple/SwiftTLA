@@ -11,7 +11,7 @@ private enum UpstreamCommandError: Error, CustomStringConvertible {
     var description: String {
         switch self {
         case .usage:
-            "Usage: tlc-validate upstream list | upstream run --case <id-or-all> --output <directory> [--oracle <completed-generated-oracle>] | upstream cache-key --case <id> | upstream recompare --case <id> --evidence <directory> | upstream compare-retained-graphs --case <id> --evidence <directory> --output <directory> | upstream annotate --case <id> --evidence <directory>"
+            "Usage: tlc-validate upstream list | upstream run --case <id-or-all> --output <directory> [--oracle <candidate-capture> | --exact-oracle <exact-capture>] [--native <native-case>] | upstream cache-key --case <id> | upstream recompare --case <id> --evidence <directory> | upstream compare-retained-graphs --case <id> --evidence <directory> --output <directory> | upstream annotate --case <id> --evidence <directory>"
         case .unknownCase(let id): "unknown upstream case: \(id)"
         case .invalidToolchain: "invalid pinned TLC toolchain"
         case .outputExists(let path): "output already exists: \(path)"
@@ -179,16 +179,17 @@ func runUpstream(arguments: [String]) -> Never {
             }
             exit(0)
         }
-        guard (arguments.count == 5 || arguments.count == 7),
+        guard [5, 7, 9].contains(arguments.count),
               arguments[0] == "run", arguments[1] == "--case",
               arguments[3] == "--output",
-              arguments.count == 5 || arguments[5] == "--oracle" else {
+              arguments.count == 5 || ["--oracle", "--exact-oracle"].contains(arguments[5]),
+              arguments.count != 9 || arguments[7] == "--native" else {
             throw UpstreamCommandError.usage
         }
         let selected = manifest.cases.filter { arguments[2] == "all" || $0.id == arguments[2] }
         guard !selected.isEmpty else { throw UpstreamCommandError.unknownCase(arguments[2]) }
         guard arguments.count == 5 || selected.count == 1 else { throw UpstreamCommandError.usage }
-        let generatedOracle = arguments.count == 7
+        let generatedOracle = arguments.count >= 7
             ? URL(fileURLWithPath: arguments[6]).standardizedFileURL : nil
         let output = URL(fileURLWithPath: arguments[4]).standardizedFileURL
         guard !FileManager.default.fileExists(atPath: output.path) else {
@@ -252,8 +253,28 @@ func runUpstream(arguments: [String]) -> Never {
                     print("upstream \(declaration.id): \(report.result)")
                     if report.result != "exact" { failures += 1 }
                 } else {
+                    let rendered = try declaration.renderModel(in: &batch)
+                    let workspace = output.appendingPathComponent(".generated-spool-" + UUID().uuidString)
+                    var prepared: ValidationEvidenceComparison.GeneratedSpool?
+                    defer { if arguments.count == 9 { try? FileManager.default.removeItem(at: workspace) } }
+                    if arguments.count == 9 {
+                        guard let generatedOracle, declaration.comparisonMode != .decisiveCounterexample,
+                              let scenario = try declaration.resolveScenario() else { throw UpstreamCommandError.usage }
+                        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+                        let nativeModel = try renderCorpusValidation(scenario, rendered: batch.render(scenario))
+                        prepared = try .init(oracle: generatedOracle, caseID: declaration.id, actions: nativeModel.actions,
+                            directory: workspace, executable: validationExecutableURL())
+                        let comparisons = output.appendingPathComponent("native-comparison")
+                        try FileManager.default.createDirectory(at: comparisons, withIntermediateDirectories: false)
+                        let native = try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: declaration.id,
+                            native: URL(fileURLWithPath: arguments[8]).standardizedFileURL, oracle: generatedOracle,
+                            rendered: nativeModel, to: comparisons.appendingPathComponent(declaration.id),
+                            spoolExecutable: validationExecutableURL(), prepared: prepared)
+                        print("compare \(declaration.id): \(native.result)")
+                        if native.result != "exact" { failures += 1 }
+                    }
                     let report = try UpstreamTLCParity.run(
-                        id: declaration.id, rendered: declaration.renderModel(in: &batch), reference: reference,
+                        id: declaration.id, rendered: rendered, reference: reference,
                         expectedModuleSHA256: declaration.moduleSHA256,
                         expectedCFGSHA256: declaration.cfgSHA256,
                         maximumStates: declaration.exploration.maximumStateLimit,
@@ -261,7 +282,8 @@ func runUpstream(arguments: [String]) -> Never {
                         decisive: declaration.comparisonMode == .decisiveCounterexample,
                         tools: tools, pin: pin, to: output.appendingPathComponent(declaration.id),
                         spoolExecutable: validationExecutableURL(),
-                        generatedOracle: generatedOracle, referenceSupplement: supplementalJar)
+                        generatedOracle: generatedOracle, requireOracleMatch: generatedOracle != nil && arguments[5] == "--exact-oracle",
+                        prepared: prepared, referenceSupplement: supplementalJar)
                     print("upstream \(declaration.id): \(report.result)")
                     if report.result != "exact" { failures += 1 }
                 }

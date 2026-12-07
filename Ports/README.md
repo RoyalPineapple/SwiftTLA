@@ -15,3 +15,12 @@ Each model under `Sources/UpstreamPorts` keeps the published action labels. The 
 This directory is a Swift package. It depends on SwiftTLA’s library, macros, and checker products. In this repository the dependency resolves to the parent directory. To use the ports in a separate checkout, set `SWIFTTLA_PACKAGE_PATH` to a checkout of the matching SwiftTLA revision.
 
 From the ports directory, `swift run tlc-validate upstream list` lists the registered comparison cases. `swift run tlc-validate oracle export --case kvsnap --output /tmp/kvsnap-export` writes the generated TLA and selected CFG. Native, generated-TLC, and published-TLC comparisons use the same executable. Use the repository’s guarded validation route for local builds and TLC runs.
+
+For an exhaustive case with retained native and generated TLC captures, the guarded driver can run both comparisons together:
+
+```sh
+tlc-validate upstream run --case "$caseID" --output "$results" \
+  --exact-oracle "$oracle/$caseID" --native "$native/$caseID"
+```
+
+The native comparison writes `native-comparison/<caseID>/comparison.json` under the results directory. The published TLC comparison writes `<caseID>/comparison.json`. Both can read the same decoded generated graph. Use `--exact-oracle` to require matching inputs and exploration limit, or `--oracle` to allow a fresh capture when the configuration differs.

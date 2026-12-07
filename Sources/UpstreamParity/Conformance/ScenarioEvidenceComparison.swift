@@ -4,7 +4,8 @@ import SwiftTLA
 package enum ScenarioEvidenceComparison {
     package static func compare<Scenario: ModelValidationScenario>(
         scenario: Scenario, caseID: String, native: URL, oracle: URL,
-        rendered supplied: RenderedSpecification, to directory: URL, spoolExecutable: URL? = nil
+        rendered supplied: RenderedSpecification, to directory: URL, spoolExecutable: URL? = nil,
+        prepared: ValidationEvidenceComparison.GeneratedSpool? = nil
     ) throws -> ValidationEvidenceComparisonReport {
         let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         if case .simulation = scenario.checkingMode {
@@ -81,7 +82,7 @@ package enum ScenarioEvidenceComparison {
         }
         let result = try ValidationEvidenceComparison.compare(
             scenario: scenario, caseID: caseID, native: native, oracle: oracle,
-            actions: rendered.actions, rendered: rendered, to: directory, spoolExecutable: spoolExecutable)
+            actions: rendered.actions, rendered: rendered, to: directory, spoolExecutable: spoolExecutable, prepared: prepared)
         try coverage.attach(to: directory.appendingPathComponent("comparison.json"))
         guard result.result == "exact" else { return result }
         for (property, expected) in scenario.expectations {
