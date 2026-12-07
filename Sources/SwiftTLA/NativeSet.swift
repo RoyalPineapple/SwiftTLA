@@ -1,13 +1,13 @@
 /// Field identity supplied by the compiler for generated native collections.
 @_documentation(visibility: internal)
 public protocol _NativeSetIdentity: Sendable {
-    associatedtype Element: Sendable
-    static func equal(_ lhs: Element, _ rhs: Element) -> Bool
-    static func hash(_ value: Element, into hasher: inout Hasher)
+    associatedtype IdentifiedValue: Sendable
+    static func equal(_ lhs: IdentifiedValue, _ rhs: IdentifiedValue) -> Bool
+    static func hash(_ value: IdentifiedValue, into hasher: inout Hasher)
 }
 
 /// A model type whose formal equality and hash operations are supplied by the compiler.
-public protocol FormalCollectionElement: TLAValueType, _NativeSetIdentity where Element == Self {}
+public protocol FormalCollectionElement: TLAValueType, _NativeSetIdentity where IdentifiedValue == Self {}
 
 extension Int: FormalCollectionElement {
     public static func equal(_ lhs: Int, _ rhs: Int) -> Bool { lhs == rhs }
@@ -18,7 +18,7 @@ extension Int: FormalCollectionElement {
 public typealias FormalSet<Member: FormalCollectionElement> = _NativeSet<Member>
 
 struct _NativeIdentityKey<Identity: _NativeSetIdentity>: Hashable, Sendable {
-    let value: Identity.Element
+    let value: Identity.IdentifiedValue
 
     static func == (lhs: Self, rhs: Self) -> Bool { Identity.equal(lhs.value, rhs.value) }
     func hash(into hasher: inout Hasher) { Identity.hash(value, into: &hasher) }
@@ -28,7 +28,7 @@ struct _NativeIdentityKey<Identity: _NativeSetIdentity>: Hashable, Sendable {
 @_documentation(visibility: internal)
 public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     RandomAccessCollection, SetAlgebra, ExpressibleByArrayLiteral {
-    public typealias Element = Identity.Element
+    public typealias Element = Identity.IdentifiedValue
     private var elements: [Element]
 
     public init() { elements = [] }
@@ -97,9 +97,14 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     // shortcut: membership scans resolved values; use compiler-keyed buckets if profiling warrants them.
 }
 
-extension _NativeSet: FormalSetValue where Identity.Element: TLAValueType {}
+extension _NativeSet: _NativeSetIdentity, FormalCollectionElement where Identity: FormalCollectionElement {
+    public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
+    public static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value) }
+}
 
-extension _NativeSet: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible where Identity.Element: TLAValueType {
+extension _NativeSet: FormalSetValue where Identity.IdentifiedValue: TLAValueType {}
+
+extension _NativeSet: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible where Identity.IdentifiedValue: TLAValueType {
     public static var defaultValue: Self { [] }
     public static var formalValueShape: FormalValueShape { .set(Element.formalValueShape) }
 
