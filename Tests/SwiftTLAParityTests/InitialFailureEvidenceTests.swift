@@ -26,10 +26,12 @@ struct InitialFailureEvidenceTests {
             let members = try model.nativeMembers()
             let text = members.map { $0.formatted().description }.joined(separator: "\n")
             let parsed = Parser.parse(source: text)
-            try #require(!parsed.hasError)
+            guard !parsed.hasError else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
             let input = members.flatMap { $0.tokens(viewMode: .sourceAccurate).map(\.text) }
             let output = parsed.tokens(viewMode: .sourceAccurate).map(\.text).filter { !$0.isEmpty }
-            try #require(input.elementsEqual(output, by: { $0.utf8.elementsEqual($1.utf8) }))
+            guard input.elementsEqual(output, by: { $0.utf8.elementsEqual($1.utf8) }) else {
+                throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+            }
             return text
         }
         let nativeSource = try emitNative(authoredSource)
