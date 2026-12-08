@@ -11,6 +11,7 @@
     ],
     "jar": {
       "repository": "RoyalPineapple/SwiftTLA",
+      "url": "https://github.com/RoyalPineapple/SwiftTLA/releases/download/tlc-reference-build-34982844008/tlc-reference-build.zip",
       "artifactID": 10402680455,
       "archiveSHA256": "008db0c23893cd152f3e75acdff7caace1c94b6e3051bf4dd1652d5a928d2959",
       "buildRunID": 34982844008,

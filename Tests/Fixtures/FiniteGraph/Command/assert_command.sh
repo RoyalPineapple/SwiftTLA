@@ -118,7 +118,7 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 case "$url" in
-    https://api.github.com/*)
+    https://github.com/RoyalPineapple/SwiftTLA/releases/download/*)
         [ "$authorization" = "Authorization: Bearer fixture-token" ] || exit 3
         [ "$accept" = "Accept: application/vnd.github+json" ] || exit 6
         cp "$FIXTURE_TLC_ARCHIVE" "$destination"
