@@ -72,7 +72,7 @@ struct IntegerRangeDomainEqualityTests {
 
     @Test("domain equality checks large range bounds without enumeration")
     func largeRangeDoesNotEnumerate() throws {
-        let specification = IntegerRangeDomainEqualityModel.spec
+        let specification = try syntaxSource(IntegerRangeDomainEqualityModel.self, in: "IntegerRangeDomainEqualityFixtures.swift")
         let compilation = try specification.compile()
         let sourceAction = try #require(try specification.loweredSourceModel().actions.first { $0.name == "check" })
         let untyped = try #require(compilation.semantics.behavior.actions.first {

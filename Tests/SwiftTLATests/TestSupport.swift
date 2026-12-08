@@ -228,3 +228,12 @@ func syntaxSpecification<Model>(_ model: Model.Type, in path: String, relativeTo
     }
     return specification
 }
+
+/// The specification the syntax parser read from a fixture model: the value the generated
+/// machine was compiled from, not the runtime value of `Model.spec`.
+func syntaxSource<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> TLASpec {
+    guard let specification = try compiledFixture(model, in: path, relativeTo: testFile).parsedSpecification else {
+        throw MissingSyntaxSpecification()
+    }
+    return specification
+}

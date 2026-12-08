@@ -119,7 +119,7 @@ struct TLAModuleBundleTests {
       #expect(generated.tlaBundle.root.name == "_WF_ImportedFormalModuleGeneratedModel")
       #expect(generated.tlaBundle.root.tla.hasPrefix("---- MODULE _WF_ImportedFormalModuleGeneratedModel ----\n"))
     }
-    var source = ImportedFormalModuleGeneratedModel.spec
+    var source = try syntaxSource(ImportedFormalModuleGeneratedModel.self, in: "TLAModuleBundleTests.swift")
     source.name = name
     if name == "WF_Import" { source.imports.append(TLASpec("_WF_Import") {}) }
     let compilation = try source.compile()
@@ -198,7 +198,7 @@ struct TLAModuleBundleTests {
         try parseClosure("{ Instance(\"\(name)\", of: Folds.module) }"))
       #expect(parsed.diagnostics.isEmpty)
       #expect(parsed.moduleInstances.map(\.name) == [name])
-      var source = InstancedFormalModuleGeneratedModel.spec
+      var source = try syntaxSource(InstancedFormalModuleGeneratedModel.self, in: "TLAModuleBundleTests.swift")
       source.moduleInstances = parsed.moduleInstances
       let compilation = try source.compile()
       #expect(compilation.layout.moduleInstances.map(\.namespace) == [name])

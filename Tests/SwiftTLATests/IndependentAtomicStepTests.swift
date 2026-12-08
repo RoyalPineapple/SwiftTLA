@@ -289,7 +289,7 @@ struct IndependentAtomicStepTests {
 
     @Test("top-level steps preserve ordered writes without generated control state")
     func independentExecution() throws {
-        let source = IndependentAtomicSteps.spec
+        let source = try syntaxSource(IndependentAtomicSteps.self, in: "../../Sources/UpstreamParity/ValidationModels/IndependentAtomicSteps.swift")
         #expect(source.sourceAlgorithms.isEmpty)
         #expect(source.sourceAtomicSteps.count == 5)
         let compilation = try source.compile()
@@ -323,7 +323,7 @@ struct IndependentAtomicStepTests {
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.tla.contains("__step_assert_advance_0"))
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
-        let compilation = try IndependentAtomicSteps.spec.compile()
+        let compilation = try syntaxSpecification(IndependentAtomicSteps.self, in: "../../Sources/UpstreamParity/ValidationModels/IndependentAtomicSteps.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let expectedModule = try program.renderModule().renderedModuleSource
         #expect(expectedModule == rendered.tlaBundle.tla)

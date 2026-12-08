@@ -36,7 +36,7 @@ struct TypedActionParameterTests {
             #expect(diagnostic.path == "tla.Next.finiteInvocations")
         }
 
-        let specification = BoundOrderedAssignment.spec
+        let specification = try syntaxSource(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
         let step = try #require(specification.sourceAtomicSteps.first)
         let sourceBinding = try #require(step.bindings.first)
         for members in [[2, 10], [-2, -1], [Int.min, 0], [Int.max, 0],
@@ -66,7 +66,7 @@ struct TypedActionParameterTests {
 
     @Test("A bound ordered assignment keeps its source value through both emitted action routes")
     func boundOrderedAssignmentOutputRejectsRerouting() throws {
-        let specification = BoundOrderedAssignment.spec
+        let specification = try syntaxSource(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
         let step = try #require(specification.sourceAtomicSteps.first)
         let lowered = ActionNormalization.complete(
             try AlgorithmLowerer.lowerAtomicStep(step, avoiding: Set(specification.variables.map(\.name))).action, variables: specification.variables)

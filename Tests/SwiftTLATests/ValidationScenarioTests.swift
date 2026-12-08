@@ -59,7 +59,7 @@ struct ValidationScenarioTests {
 
     @Test("scenario bindings reject missing, duplicate, foreign, incompatible, and state-dependent values", arguments: [0, 1, 2, 3, 4])
     func rejectsInvalidBindings(variant: Int) throws {
-        var spec = ConfiguredCounter.spec
+        var spec = try syntaxSource(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
         let original = try #require(spec.validationScenarios.first)
         var bindings = original.bindings
         switch variant {
@@ -79,7 +79,7 @@ struct ValidationScenarioTests {
     @Test("scenario expectations require registered property identity and reject duplicate overrides")
     func rejectsInvalidExpectations() throws {
         for foreign in [false, true] {
-            var spec = ScenarioExpectations.spec
+            var spec = try syntaxSource(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
             var scenario = try #require(spec.validationScenarios.first)
             let expectation = try #require(scenario.expectations.first)
             if foreign {
@@ -92,7 +92,7 @@ struct ValidationScenarioTests {
 
     @Test("scenario identity includes bindings and expected outcomes")
     func preservesScenarioIdentity() throws {
-        let original = ScenarioExpectations.spec
+        let original = try syntaxSource(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
         var changed = original
         changed.validationScenarios[0].deadlockExpectations = [.satisfied]
         #expect(try original.compile().identity != changed.compile().identity)
@@ -100,7 +100,7 @@ struct ValidationScenarioTests {
 
     @Test("expectations follow declaration handles after names change")
     func resolvesHandlesWithoutNames() throws {
-        var spec = ScenarioExpectations.spec
+        var spec = try syntaxSource(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
         let invariant = try #require(spec.invariants.first)
         let reachable = try #require(spec.reachabilityProperties.first)
         let temporal = Always("OriginalTemporal", true)
@@ -122,7 +122,7 @@ struct ValidationScenarioTests {
 
     @Test("replacing a registered declaration with a namesake rejects its old handle")
     func rejectsDetachedHandle() throws {
-        var spec = ScenarioExpectations.spec
+        var spec = try syntaxSource(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
         let property = try #require(spec.reachabilityProperties.first)
         spec.reachabilityProperties[0] = .init(name: property.name, body: property.body,
             reference: .init(name: property.name))
@@ -131,8 +131,8 @@ struct ValidationScenarioTests {
 
     @Test("compilation identity encodes resolved expectation targets, not handle labels or UUIDs")
     func fingerprintsResolvedTargets() throws {
-        let original = ScenarioExpectations.spec
-        #expect(try original.compile().identity == ScenarioExpectations.spec.compile().identity)
+        let original = try syntaxSource(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
+        #expect(try original.compile().identity == syntaxSpecification(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift").identity)
         var changed = original
         let invariant = try #require(original.invariants.first)
         let reachable = try #require(original.reachabilityProperties.first)

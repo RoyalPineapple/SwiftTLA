@@ -37,7 +37,7 @@ struct SequentialLoopControlTests {
         let graph = try ReachabilityGraph(initialMachines: FinishingLoop.Machine.initialMachines(), maximumStates: 4)
         #expect(graph.transitions.count == 3)
         #expect(graph.deadlockedStates.isEmpty)
-        let (_, evidence) = try FinishingLoop.spec.compileRetainingSequentialControl()
+        let (_, evidence) = try syntaxSource(FinishingLoop.self, in: "SequentialLoopControlFixtures.swift").compileRetainingSequentialControl()
         let control = try #require(evidence)
         let scheduled = try #require(control.scheduled.canonicalTraces(sourceWrites: false))
         let lowered = try #require(control.lowered.canonicalTraces(sourceWrites: false))
@@ -68,7 +68,7 @@ struct SequentialLoopControlTests {
         let operations = try Data(contentsOf: library.appendingPathComponent("NativeMachineOperations.swift"))
         let checking = try Data(contentsOf: library.appendingPathComponent("CheckingContext.swift"))
         let proof = try #require(try SequentialControlOutputEvidence.proof(authoredSource: authored,
-            modelName: modelName, spec: FinishingLoop.spec, rendered: rendered,
+            modelName: modelName, spec: try syntaxSource(FinishingLoop.self, in: "SequentialLoopControlFixtures.swift"), rendered: rendered,
             native: (Data(members.utf8), operations, checking)))
         let equivalence = "Spec <=>"
         #expect(String(decoding: proof.configured, as: UTF8.self).contains(equivalence))
@@ -80,7 +80,7 @@ struct SequentialLoopControlTests {
             with: "\(header)\n            let loop = Algorithm(label: \"Loop\", fairness: .weak) {")
         try #require(fair != authoredText)
         let fairProof = try #require(try SequentialControlOutputEvidence.proof(authoredSource: Data(fair.utf8),
-            modelName: modelName, spec: FinishingLoop.spec, rendered: rendered,
+            modelName: modelName, spec: try syntaxSource(FinishingLoop.self, in: "SequentialLoopControlFixtures.swift"), rendered: rendered,
             native: (Data(members.utf8), operations, checking)))
         #expect(!String(decoding: fairProof.configured, as: UTF8.self).contains(equivalence))
 
@@ -91,13 +91,13 @@ struct SequentialLoopControlTests {
         let wrongTarget = members.replacingCharacters(in: target, with: "target: \(targetOrdinal + 1)")
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
             try SequentialControlOutputEvidence.proof(authoredSource: authored, modelName: modelName,
-                spec: FinishingLoop.spec, rendered: rendered, native: (Data(wrongTarget.utf8), operations, checking))
+                spec: try syntaxSource(FinishingLoop.self, in: "SequentialLoopControlFixtures.swift"), rendered: rendered, native: (Data(wrongTarget.utf8), operations, checking))
         }
         let rejected = members.replacingOccurrences(of: "try SwiftTLA._nativeIntAdd(", with: "try SwiftTLA._nativeIntSubtract(")
         #expect(rejected != members)
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
             try SequentialControlOutputEvidence.proof(authoredSource: authored, modelName: modelName,
-                spec: FinishingLoop.spec, rendered: rendered, native: (Data(rejected.utf8), operations, checking))
+                spec: try syntaxSource(FinishingLoop.self, in: "SequentialLoopControlFixtures.swift"), rendered: rendered, native: (Data(rejected.utf8), operations, checking))
         }
         let module = rendered.tlaBundle.root
         let cfg = try #require(module.cfg)

@@ -1911,7 +1911,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A generated scalar conditional selects its compiled predicate")
     func scalarConditionalKeepsCompiledPredicate() throws {
-        let compiled = try GeneratedScalarConditionalProofModel.spec.compile()
+        let compiled = try syntaxSpecification(GeneratedScalarConditionalProofModel.self, in: "../../Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(

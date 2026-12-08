@@ -112,7 +112,7 @@ struct PositiveReachabilityTests {
 
     @Test("reachability declarations affect identity and reject conflicting property names")
     func declarationIdentityAndNames() throws {
-        let original = ReachabilityCounter.spec
+        let original = try syntaxSource(ReachabilityCounter.self, in: "ReachabilityFixtures.swift")
         var changed = original
         changed.reachabilityProperties = [.init(name: "Target", body: .value(.bool(false)))]
         #expect(try original.compile().identity != changed.compile().identity)

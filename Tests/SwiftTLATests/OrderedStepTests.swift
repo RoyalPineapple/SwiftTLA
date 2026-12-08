@@ -512,7 +512,7 @@ import SwiftSyntax
         let fixture = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().appendingPathComponent("OrderedStepFixtures.swift")
         let authored = try Data(contentsOf: fixture)
-        let spec = OrderedCopyModel.spec
+        let spec = try syntaxSource(OrderedCopyModel.self, in: "OrderedStepFixtures.swift")
         let compiled = try compiledFixture(OrderedCopyModel.self, in: "OrderedStepFixtures.swift")
         let proofs = try [OrderedCopyModel.Action.copy, .repeatWrites].map { step in
             try ArithmeticAssignmentEvidence.translation(authoredSource: authored,
@@ -626,7 +626,7 @@ import SwiftSyntax
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
 
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
-            in: OrderedOverflowModel.spec.compile()))
+            in: syntaxSpecification(OrderedOverflowModel.self, in: "../../Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift")))
         let action = try #require(program.behavior.actions.first)
         let output = try program.renderModule()
         let checked = try ConfiguredInt64.checkingModuleComponents(output.renderedModuleSource)
@@ -673,7 +673,7 @@ import SwiftSyntax
 
     @Test("Resolving a controlled assignment retains its earlier write as a read")
     func resolvedControlledAssignmentReadIdentity() throws {
-        var specification = OrderedOverflowModel.spec
+        var specification = try syntaxSource(OrderedOverflowModel.self, in: "../../Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift")
         specification.variables.append(.init(name: "untouched", initialization: .value(.set([.int(7)])),
             generatedSwiftType: "Set<Int>", origin: .source))
         let inputs = try SourceTypeResolver().resolve(in: specification.compile())

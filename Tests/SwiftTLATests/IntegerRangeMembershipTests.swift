@@ -10,7 +10,7 @@ import SwiftSyntax
 struct IntegerRangeMembershipTests {
     @Test("generated range membership matches independent ascending and empty bounds")
     func matchesIndependentBounds() throws {
-        let specification = IntegerRangeMembershipModel.spec
+        let specification = try syntaxSource(IntegerRangeMembershipModel.self, in: "IntegerRangeMembershipFixtures.swift")
         let compilation = try specification.compile()
         let sourceAction = try #require(try specification.loweredSourceModel().actions.first)
         let action = try #require(compilation.semantics.behavior.actions.first)

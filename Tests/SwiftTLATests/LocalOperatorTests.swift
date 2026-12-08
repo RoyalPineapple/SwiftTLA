@@ -314,7 +314,7 @@ struct LocalOperatorTests {
 
   @Test("#spec parsing preserves typed local recursion")
   func sourceSpecificationRetainsTypedLocalRecursion() throws {
-    let body = try #require(GeneratedTypedLocalRecursionModel.spec.formalOperatorDefinitions.first?.body)
+    let body = try #require(try syntaxSource(GeneratedTypedLocalRecursionModel.self, in: "LocalOperatorTests.swift").formalOperatorDefinitions.first?.body)
     guard case .letIn(let operators, let call) = body else {
       Issue.record("Expected a compiled local operator")
       return
@@ -344,7 +344,7 @@ struct LocalOperatorTests {
   @Test("typed formal closures retain local recursion through #spec and Algorithm")
   func generatedAlgorithmRetainsTypedFormalDefinition() throws {
     let definition = try #require(
-      GeneratedTypedFormalDefinitionAlgorithm.spec.formalOperatorDefinitions.first
+      try syntaxSource(GeneratedTypedFormalDefinitionAlgorithm.self, in: "LocalOperatorTests.swift").formalOperatorDefinitions.first
     )
     #expect(definition.parameters == [.value("value0", typeName: "Int"), .value("value1", typeName: "Int")])
     let compilation = try syntaxSpecification(GeneratedTypedFormalDefinitionAlgorithm.self, in: "LocalOperatorTests.swift")
@@ -366,7 +366,7 @@ struct LocalOperatorTests {
   @Test("captured formal definitions survive compilation, rendering, and generated execution")
   func generatedTopLevelTypedFormalDefinitionRetainsCapture() throws {
     let definition = try #require(
-      GeneratedTopLevelTypedFormalDefinitionModel.spec.formalOperatorDefinitions.first
+      try syntaxSource(GeneratedTopLevelTypedFormalDefinitionModel.self, in: "LocalOperatorTests.swift").formalOperatorDefinitions.first
     )
     #expect(definition.parameters == [.value("value0", typeName: "Int")])
     let rendered = try syntaxSpecification(GeneratedTopLevelTypedFormalDefinitionModel.self, in: "LocalOperatorTests.swift").render().tlaBundle.tla

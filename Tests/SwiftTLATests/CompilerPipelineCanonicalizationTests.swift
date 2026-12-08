@@ -1500,7 +1500,7 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("#spec lowering preserves each typed variable initialization form")
     func specMacroRetainsInitializationForms() throws {
-        let source = try CompilerPipelineInitializationModel.spec.loweredSourceModel()
+        let source = try syntaxSource(CompilerPipelineInitializationModel.self, in: "CompilerPipelineCanonicalizationTests.swift").loweredSourceModel()
         let compilation = try source.compile()
         let seed = try #require(source.variables.first { $0.name == "seed" })
         let computed = try #require(source.variables.first { $0.name == "computed" })

@@ -1192,7 +1192,7 @@ struct ChoiceEvaluationFailureTests {
         let rendered = try compiledFixture(BranchwiseConjunctionFailureOrderModel.self, in: "../../Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift").render()
         let proofInput = semanticFixture("BranchwiseConjunctionFailureOrderModel.tla")
         #expect(rendered.tlaBundle.root.tla == (try String(contentsOf: proofInput, encoding: .utf8)))
-        let spec = BranchwiseConjunctionFailureOrderModel.spec
+        let spec = try syntaxSource(BranchwiseConjunctionFailureOrderModel.self, in: "../../Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift")
         let (authored, schedules) = try spec.compileRetainingAtomicBranchContinuations()
         let step = try #require(spec.sourceAtomicSteps.first)
         _ = try #require(schedules[step.model.label.name])

@@ -75,7 +75,7 @@ struct ProjectedFairnessTests {
         for source: ExprSyntax in ["WeakFairnessNext(progress)", "WeakFairnessNext(on: progress, on: progress)"] {
             #expect(parser.decodeFairness(try #require(source.as(FunctionCallExprSyntax.self)), scope: scope) == nil)
         }
-        var local = ProjectedStuttering.spec
+        var local = try syntaxSource(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift")
         local.fairness = [.projected(.weakFairnessNext, .letIn([
             LocalOperator("Selected", body: .variable("progress"))
         ], .operatorApplication(.reference("Selected", arity: 0), [])))]
@@ -92,7 +92,7 @@ struct ProjectedFairnessTests {
             in: changed.components(separatedBy: "\n"), frameFields: compiled.layout.variables.map(\.formalName)) == nil)
 
         for projection: StateExpr in [.variable("missing"), .nextState(.variable("progress"))] {
-            var spec = ProjectedStuttering.spec
+            var spec = try syntaxSource(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift")
             spec.fairness = [.projected(.weakFairnessNext, projection)]
             #expect(throws: CompilationDiagnostic.self) { _ = try spec.compile() }
         }

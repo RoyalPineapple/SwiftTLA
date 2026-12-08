@@ -189,7 +189,7 @@ struct InitialBranchFailureTests {
 
     @Test("A later initial overflow remains visible after an earlier checked addition")
     func preservesFailureAfterFallibleInitialPrefix() throws {
-        let sourceCompilation = try CheckedAdditionPrefixInitialModel.spec.compile()
+        let sourceCompilation = try syntaxSpecification(CheckedAdditionPrefixInitialModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift")
         let sourceFile = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift")
             .standardizedFileURL
@@ -451,7 +451,7 @@ struct InitialBranchFailureTests {
 
     @Test("Initial failure has a separate checkable TLA+ output")
     func selectsInitialFailureWithoutChangingTheProofModule() throws {
-        let compiled = try CheckedAdditionPrefixInitialModel.spec.compile().render()
+        let compiled = try syntaxSpecification(CheckedAdditionPrefixInitialModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift").render()
         let generated = try compiledFixture(CheckedAdditionPrefixInitialModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift").render()
         let check = try #require(try generated.initialEvaluationFailureBundle())
         let compiledCheck = try #require(try compiled.initialEvaluationFailureBundle())

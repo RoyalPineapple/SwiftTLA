@@ -59,14 +59,19 @@ struct StateDeclarationNamesTests {
             #expect(binding.projected == projecting)
             #expect(try program.renderGeneratedModelValue(binding.value) == formalName)
         }
+        // The key paths below need the State conformance that @TLAModel attaches. Swift expands
+        // that macro on the first lookup of a generated State member, so name one first.
+        _ = (EscapedStateNamesModel.State.fieldIdentities, BoundStateNamesModel.State.fieldIdentities)
+        let escapedSource = try syntaxSource(EscapedStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift")
+        let renamedSource = try syntaxSource(BoundStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift")
         let escaped = projecting
             ? Map(\FairRefinementTarget.State.value, from: \EscapedStateNamesModel.State.`default`, projecting: Int.self)
             : Map(\FairRefinementTarget.State.value, from: \EscapedStateNamesModel.State.`default`)
-        try check(EscapedStateNamesModel.spec, name: "default", formalName: "default", mapping: escaped)
+        try check(escapedSource, name: "default", formalName: "default", mapping: escaped)
         let renamed = projecting
             ? Map(\FairRefinementTarget.State.value, from: \BoundStateNamesModel.State.Init, projecting: Int.self)
             : Map(\FairRefinementTarget.State.value, from: \BoundStateNamesModel.State.Init)
-        try check(BoundStateNamesModel.spec, name: "Init", formalName: "Init__2", mapping: renamed)
+        try check(renamedSource, name: "Init", formalName: "Init__2", mapping: renamed)
     }
 
     @Test("state fields keep Swift identity when formal behavior names are occupied")

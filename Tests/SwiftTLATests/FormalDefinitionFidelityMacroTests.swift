@@ -7,7 +7,7 @@ import SwiftTLAMacros
 
 @Suite(.serialized) struct FormalDefinitionFidelityMacroTests {
     @Test func macroExpansionRetainsFormalDefinition() throws {
-        #expect(FormalDefinitionFidelityMacro.spec.formalOperatorDefinitions.map(\.name) == ["Refines"])
+        #expect(try syntaxSource(FormalDefinitionFidelityMacro.self, in: "SpecParserFixtures.swift").formalOperatorDefinitions.map(\.name) == ["Refines"])
         _ = try syntaxSpecification(FormalDefinitionFidelityMacro.self, in: "SpecParserFixtures.swift")
     }
 }

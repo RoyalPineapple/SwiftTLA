@@ -818,7 +818,7 @@ struct AlgorithmBuilderTests {
 
     @Test("#spec compilation retains static formal selections")
     func compiledSpecRetainsStaticFormalSelection() throws {
-        let (compilation, state) = try initialState(of: StaticFormalSelectionModel.spec)
+        let (compilation, state) = try initialState(of: try syntaxSource(StaticFormalSelectionModel.self, in: "AlgorithmBuilderTests.swift"))
         #expect(try value(named: "current", in: state, compilation: compilation) == .int(2))
     }
 

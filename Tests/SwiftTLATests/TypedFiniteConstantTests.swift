@@ -104,7 +104,7 @@ struct TypedFiniteConstantTests {
     }
 
     @Test func macroExpansionRetainsTheTypedFiniteSet() throws {
-        #expect(TypedFiniteConstantGeneratedModel.spec.constants == [
+        #expect(try syntaxSource(TypedFiniteConstantGeneratedModel.self, in: "TypedFiniteConstantTests.swift").constants == [
             ConstantDecl("Value", .set([.int(1), .int(2)])),
             ConstantDecl("WF_Probe", .set([.int(3), .int(4)]))
         ])
@@ -117,7 +117,7 @@ struct TypedFiniteConstantTests {
     }
 
     @Test func macroExpansionRetainsNestedFiniteEnumConstants() throws {
-        #expect(NestedFiniteConstantGeneratedModel.spec.constants == [
+        #expect(try syntaxSource(NestedFiniteConstantGeneratedModel.self, in: "TypedFiniteConstantTests.swift").constants == [
             ConstantDecl("Value", .set([.string("v1"), .string("v2")])),
             ConstantDecl("Acceptor", .set([.string("a1"), .string("a2"), .string("a3")])),
             ConstantDecl("Quorum", .set([

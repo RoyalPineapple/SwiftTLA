@@ -14,8 +14,8 @@ struct ShortCircuitFailureProofTests {
         var covered: Set<CompiledOperation> = []
         var checkedStateRead = false
         var checkedCapture = false
-        for specification in [ShortCircuitFailureModel.spec, BranchingBooleanFailureModel.spec,
-                              ConditionalBooleanAssignmentModel.spec] {
+        for specification in [try syntaxSource(ShortCircuitFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift"), try syntaxSource(BranchingBooleanFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift"),
+                              try syntaxSource(ConditionalBooleanAssignmentModel.self, in: "ChoiceEvaluationFailureFixtures.swift")] {
             let normalized = try specification.loweredSourceModel()
             let compiled = try specification.compile()
             let actions = compiled.semantics.behavior.actions
@@ -105,8 +105,8 @@ struct ShortCircuitFailureProofTests {
 
     @Test("Actual Boolean TLA output rejects changed selection, definedness, and failure payloads")
     func renderedBooleanOutcomes() throws {
-        for specification in [ShortCircuitFailureModel.spec, BranchingBooleanFailureModel.spec,
-                              ConditionalBooleanAssignmentModel.spec] {
+        for specification in [try syntaxSource(ShortCircuitFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift"), try syntaxSource(BranchingBooleanFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift"),
+                              try syntaxSource(ConditionalBooleanAssignmentModel.self, in: "ChoiceEvaluationFailureFixtures.swift")] {
             let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
             let output = try program.renderModule()
             let renderer = CompiledTLARenderer(moduleName: program.moduleName,

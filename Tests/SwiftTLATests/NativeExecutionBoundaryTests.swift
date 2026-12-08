@@ -503,7 +503,7 @@ private enum ReachableInvariantFailure {
 
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let generatedAction = try #require(program.behavior.actions.first)
-        let sourceAction = try #require(CheckedExecutionOverflow.spec.loweredSourceModel().actions.first)
+        let sourceAction = try #require(try syntaxSource(CheckedExecutionOverflow.self, in: "NativeExecutionBoundaryTests.swift").loweredSourceModel().actions.first)
         try StraightLineAssignmentCheck.verifyCompiled(sourceAction,
             bindings: generatedAction.bindings, body: generatedAction.body, layout: program.layout)
         guard case .and(.guard_(let compiledControlGuard), let compiledTail) = generatedAction.body,
