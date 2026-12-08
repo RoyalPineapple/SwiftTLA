@@ -149,4 +149,20 @@ package enum DijkstraScholtenChecks {
                      deadlock: nil)
         }
     }
+
+    // Must-fail check for DT2 (Terminated ~> neutral(Leader)) and the hand-written Neutral helper,
+    // which TreeWithRoot and DT1Inv also use. INIT/NEXT drops fairness. Leader sends to P3, P3 receives
+    // and goes idle, then Leader goes idle: no process is active and msgs is all zero, so upstream
+    // Terminated holds, but sentUnacked[<<Leader, P3>>] = 1, so neutral(Leader) is false. Stuttering there
+    // forever violates DT2.
+    package static var unfairTwoProcesses: Run {
+        get throws {
+            try .run("UnfairTwoProcesses",
+                     configuration: .init(processes: [.leader, .p3], leader: .leader, edges: [[.leader, .p3]], counterLimit: 4),
+                     checking: [.TypeOK, .CountersConsistent, .TreeWithRoot, .DT1Inv],
+                     expectingViolations: [.DT2],
+                     deadlock: nil,
+                     behavior: .initialAndNext)
+        }
+    }
 }

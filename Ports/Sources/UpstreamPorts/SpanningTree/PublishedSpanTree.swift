@@ -87,5 +87,15 @@ package enum PublishedSpanTreeChecks {
         checking: [.TypeOK, .Safety, .Liveness],
         deadlock: nil)
 
-    package static let scenarios = [upstream, threeNodes]
+    // Must-fail check for Liveness (<>(~ENABLED Next)), where ENABLED Next is written as relax.enabled.
+    // INIT/NEXT drops WF_vars(Next), so a behavior may stutter at Init. There Next is enabled:
+    // for n = n2 and m = n1, dist[n1] = 0 < 1 + dist[n2] = 4, and (0 + 1)..(3 - 1) is not empty.
+    package static let unfairThreeNodes = Run.run("UnfairThreeNodes",
+        configuration: .init(nodes: [.n1, .n2, .n3], root: .n1, maxCardinality: 3, edges: [[.n1, .n2], [.n2, .n3]]),
+        checking: [.TypeOK, .Safety],
+        expectingViolations: [.Liveness],
+        deadlock: nil,
+        behavior: .initialAndNext)
+
+    package static let scenarios = [upstream, threeNodes, unfairThreeNodes]
 }
