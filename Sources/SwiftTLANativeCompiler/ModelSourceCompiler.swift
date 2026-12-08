@@ -182,7 +182,8 @@ package enum TLASpecVerifier {
                 directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
                 stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources,
                 sequentialAssignmentTargets: compilation.orderedSequentialAssignmentTargets,
-                orderedActionComparisons: compilation.orderedActionComparisons
+                orderedActionComparisons: compilation.orderedActionComparisons,
+                parsedSpecification: parsed, specification: compilation
             )
             return (model, evidence)
         } catch let diagnostic as CompilationDiagnostic {
@@ -219,6 +220,10 @@ public struct CompiledModel: Sendable {
     private let compilation: MacroCompilation
 
     package var program: CompiledProgram { compilation.program }
+    /// The specification the syntax parser read from this model's source.
+    package var parsedSpecification: TLASpec? { compilation.parsedSpecification }
+    /// The compilation of `parsedSpecification` that `program` was resolved from.
+    package var specification: CompiledSpecification? { compilation.specification }
     package var sequentialAssignmentTargets: [ActionID: [BinderID: VariableID]] { compilation.sequentialAssignmentTargets }
 
     package var orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] {
