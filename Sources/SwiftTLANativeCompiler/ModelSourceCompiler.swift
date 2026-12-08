@@ -48,14 +48,6 @@ package enum TLASpecVerifier {
         }.model
     }
 
-    package static func parseAndVerifyConditionalAssignments(_ declaration: some DeclGroupSyntax) throws
-        -> (model: MacroCompilation, evidence: (parsed: TLASpec, returned: TLASpec.AtomicBranchCompilation)) {
-        try verifiedModel(declaration, armLocation: nil) { parsed in
-            let returned = try parsed.compileRetainingAtomicBranchContinuations(checkingBodyBinderOrdinals: true)
-            return (returned.specification, (parsed: parsed, returned: returned))
-        }
-    }
-
     private static func verifiedModel<Evidence>(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
         armLocation: ((FunctionCallExprSyntax) -> String?)?,
         compile: (TLASpec) throws -> (CompiledSpecification, Evidence)) throws -> (model: MacroCompilation, evidence: Evidence) {
@@ -116,9 +108,6 @@ package enum TLASpecVerifier {
         parser.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
         var parsed = parser.parseSpecClosure(named: source.name, source.closure)
         parsed.observesTransitionEffects = source.effects != nil
-        let procedureLoopSources = SequentialControlEvidence.captureProcedureLoops(source: parsed) {
-            parser.actionDeclarationOffset(for: "actions.\($0)")
-        }
         do {
             let (compilation, evidence) = try compile(parsed)
             try OrderedIntSourceSyntaxCheck.verify(source.closure, parsed: parsed, enums: enumInfos,
@@ -126,15 +115,11 @@ package enum TLASpecVerifier {
             if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
                 throw ModelMacroError.emptyState
             }
-            let directCopySource = parsed.sourceAlgorithms.count == 1 && parsed.enclosingIntRoots.count == parsed.variables.count
-                ? parsed.sourceAlgorithms.first?.model.directScalarCopyInput(enclosingIntRoots: parsed.enclosingIntRoots) : nil
             let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
             if let header = source.header, header.state == nil,
                !program.layout.variables.isEmpty || !program.behavior.actions.isEmpty {
                 throw SourceParseDiagnostic(message: "Register State for a specification with machine behavior.", source: source.closure)
             }
-            let stackSeedSource = OrderedIntStackSeedSource.check(source,
-                state: source.header?.state.flatMap { sourceMetadata.structs[$0] }, program: program)
             var actionNames = parser.authoredActionNames
             if let action = source.header?.actions,
                let labels = enumInfos.first(where: { $0.typeName == action || $0.typeName == action + ".Label" }) {
@@ -178,9 +163,7 @@ package enum TLASpecVerifier {
                 authoredSwiftSetFields: authoredRecordStorage.swiftSetFields,
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
                 branchLocations: branchLocations,
-                effectsType: source.effects, authoredHeader: source.header, preferredStart: parser.preferredStart, directCopySource: directCopySource,
-                directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
-                stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources,
+                effectsType: source.effects, authoredHeader: source.header, preferredStart: parser.preferredStart,
                 sequentialAssignmentTargets: compilation.orderedSequentialAssignmentTargets,
                 orderedActionComparisons: compilation.orderedActionComparisons,
                 parsedSpecification: parsed, specification: compilation
