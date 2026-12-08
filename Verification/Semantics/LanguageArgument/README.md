@@ -37,7 +37,7 @@ For sequence folds, the [typed renderer](../../../Sources/SwiftTLA/CompiledTLARe
 
 ## Checked handoffs
 
-The following local receipts identify the proof bodies checked during integration. Each directory is under `swifttla-proof-evidence/focused-initialization` in the common Git directory. Its `result.json` identifies the candidate, retained imports and source packet. The proof packet used for these selections records compiler revision `611e0866`. The fresh Swift regression runs exercise the working compiler separately.
+The following local receipts identify the proof bodies checked during integration. Each directory is under `swifttla-proof-evidence/focused-initialization` in the common Git directory of the checkout that ran the checks. These receipts are not tracked by Git: a clone does not contain them, and a reviewer cannot inspect them. Checking a handoff again means re-running its proof on a stated revision. Its `result.json` identifies the candidate, retained imports and source packet. The proof packet used for these selections records compiler revision `611e0866`. The fresh Swift regression runs exercise the working compiler separately.
 
 | Derivation | Consuming check | Production obligation still open |
 | --- | --- | --- |
