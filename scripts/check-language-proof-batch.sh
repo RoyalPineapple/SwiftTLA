@@ -42,6 +42,12 @@ while IFS= read -r module || [[ -n "$module" ]]; do
         printf '%s\tproved\n' "$module" | tee -a "$evidence/results.tsv"
     else
         printf '%s\tfailed\n' "$module" | tee -a "$evidence/results.tsv"
+        # Show why in the job log; the full log is in the retained evidence.
+        echo "::group::$module log excerpt (from the first [ERROR])"
+        { grep -n -m1 '^\[ERROR\]' "$evidence/$module.log" >/dev/null \
+            && sed -n "$(grep -n -m1 '^\[ERROR\]' "$evidence/$module.log" | cut -d: -f1),+80p" "$evidence/$module.log" \
+            || tail -n 40 "$evidence/$module.log"; } || true
+        echo '::endgroup::'
         failed=1
     fi
 done < "$batch"
