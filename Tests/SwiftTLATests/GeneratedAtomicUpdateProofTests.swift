@@ -3,6 +3,7 @@ import Foundation
 import Testing
 @testable import UpstreamParity
 import SwiftParser
+import SwiftBasicFormat
 import SwiftSyntax
 import SwiftTLAMacros
 @testable import SwiftTLA
@@ -195,7 +196,7 @@ struct GeneratedAtomicUpdateProofTests {
         """#, packageInternal: true)
         try #require(client.status == 0, Comment(rawValue: client.output))
 
-        let native = artifacts.swiftMembers.map(\.description).joined(separator: "\n")
+        let native = artifacts.swiftMembers.map { $0.formatted().description }.joined(separator: "\n")
         let library = packageRoot().appendingPathComponent("Sources/SwiftTLA")
         let operations = try String(contentsOf: library.appendingPathComponent("NativeMachineOperations.swift"), encoding: .utf8)
         let checking = try String(contentsOf: library.appendingPathComponent("CheckingContext.swift"), encoding: .utf8)
@@ -407,7 +408,7 @@ struct GeneratedAtomicUpdateProofTests {
         var authored = original.replacingOccurrences(of: originalName, with: modelName)
         let stepCase = "case choose"
         try #require(original.components(separatedBy: stepCase).count == 2)
-        let renamedLabelControl = original.replacingOccurrences(of: stepCase, with: #"@TLAName("rawValue") case choose"#)
+        let renamedLabelControl = original.replacingOccurrences(of: stepCase, with: #"case choose = "rawValue""#)
         let selectedField = "var selected: Bool = false"
         try #require(authored.components(separatedBy: selectedField).count == 2)
         authored = authored.replacingOccurrences(of: selectedField, with: """
@@ -513,7 +514,7 @@ struct GeneratedAtomicUpdateProofTests {
             "branch 1 target 0 before 1=\(Int.max),0=18,1=\(Int.max) ordered true reason true",
             "renamed label true",
         ])
-        let native = artifacts.swiftMembers.map(\.description).joined(separator: "\n")
+        let native = artifacts.swiftMembers.map { $0.formatted().description }.joined(separator: "\n")
         let library = packageRoot().appendingPathComponent("Sources/SwiftTLA")
         let operations = try String(contentsOf: library.appendingPathComponent("NativeMachineOperations.swift"), encoding: .utf8)
         let checking = try String(contentsOf: library.appendingPathComponent("CheckingContext.swift"), encoding: .utf8)
@@ -878,21 +879,23 @@ struct GeneratedAtomicUpdateProofTests {
     func emittedSwiftTransitionMatchesProofInput() throws {
         let model = try compiledProofModel()
         var emitter = NativeSwiftEmitter(model: model)
-        let members = try emitter.machineMembers()
+        let machine = try #require(try SwiftNativeCompiler.members(for: model).compactMap {
+            $0.as(StructDeclSyntax.self)
+        }.first { $0.name.text == "Machine" })
+        let members = machine.memberBlock.members.map(\.decl)
         let names = ["State", "Snapshot", "__swifttlaFormalProjectionTokens",
-            "formalProjection", "formalCall"]
+            "formalProjection", "formalCall", "_formalCall"]
         let actual = try names.map { name in
-            let selected = try #require(member(named: name, in: members))
-            return "@@ \(name)\n" + selected.description
-                .replacingOccurrences(of: #"(?m)^[ \t]+$"#, with: "", options: .regularExpression)
-                .trimmingCharacters(in: .newlines)
-        }.joined(separator: "\n")
+            try #require(member(named: name, in: members)).tokens(viewMode: .sourceAccurate).map(\.text)
+        }
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedAtomicCopySwiftWitness.txt")
             .standardizedFileURL
-        let checked = nativeWitnessSource(try String(contentsOf: proofInput, encoding: .utf8))
-        #expect(actual == checked.trimmingCharacters(in: .newlines))
+        let checked = Parser.parse(source: nativeWitnessSource(try String(contentsOf: proofInput, encoding: .utf8)))
+        let expected = checked.statements.map { $0.item.tokens(viewMode: .sourceAccurate).map(\.text) }
+        #expect(!checked.hasError)
+        #expect(actual == expected)
 
         let initials = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
@@ -1937,7 +1940,11 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(rendered == (try String(contentsOf: proofInput, encoding: .utf8)),
             "Actual generated TLA+: \(rendered)")
 
-        let native = members.map(\.description).joined(separator: "\n")
+        let owner = packageRoot().appendingPathComponent(
+            "Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift")
+        let authored = try Data(contentsOf: owner)
+        let model = try CompiledModel(contentsOf: owner, declarationNamed: "GeneratedScalarConditionalProofModel")
+        let native = try model.nativeMembers().map { $0.formatted().description }.joined(separator: "\n")
         let trueWrite = try #require(parts.writes.first {
             $0.slot.hasPrefix("_value_selected_") &&
                 ($0.value == "true" || visitor.description.contains("let \($0.value) = true"))
@@ -1945,9 +1952,6 @@ struct GeneratedAtomicUpdateProofTests {
         let correctWrite = "updates.\(trueWrite.slot) = \(trueWrite.value)"
         try #require(native.components(separatedBy: correctWrite).count == 2)
         let changedWrite = native.replacingOccurrences(of: correctWrite, with: "updates.\(trueWrite.slot) = false")
-        let owner = packageRoot().appendingPathComponent(
-            "Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift")
-        let authored = try Data(contentsOf: owner)
         try checkScopedConditionalOperands(in: String(decoding: authored, as: UTF8.self))
         let proof = try Data(contentsOf: proofInput.deletingLastPathComponent()
             .appendingPathComponent("GeneratedScalarConditionalProof.tla"))
@@ -2026,11 +2030,11 @@ struct GeneratedAtomicUpdateProofTests {
         try #require(wrong != tla)
         #expect(OrderedRHSPhysicalAction.decodeConditional(in: wrong, action: action, program: program) == nil)
 
-        var emitter = NativeSwiftEmitter(model: compilation)
-        let native = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        let native = try SwiftNativeCompiler.members(for: compilation).map { $0.formatted().description }.joined(separator: "\n")
+        let authored = NativeScalarAuthoredModel(source: changed, name: declaration.name.text)
         let predicate = Parser.parse(source: "(state.state.left < state.state.right)")
             .tokens(viewMode: .sourceAccurate).filter { $0.tokenKind != .endOfFile }.map(\.text)
-        let emitted = try nativeConditionalActionPlans(native, program: program, predicate: predicate)
+        let emitted = try nativeConditionalActionPlans(native, program: program, predicate: predicate, authored: authored)
         for (observed, rendered) in [(emitted.ifTrue, decoded.ifTrue), (emitted.ifFalse, decoded.ifFalse)] {
             let sites = rendered.action.captures.enumerated().compactMap { $0.element.additionNodes.isEmpty ? nil : $0.offset + 1 }
             let expected = try conditionalArmOperands(rendered.action.captures.map(\.plan), writeOrder: rendered.writeOrder,
@@ -2047,7 +2051,7 @@ struct GeneratedAtomicUpdateProofTests {
         try #require(native.components(separatedBy: originalRead).count == 2)
         let wrongNative = native.replacingOccurrences(of: originalRead, with: crossedRead)
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try nativeConditionalActionPlans(wrongNative, program: program, predicate: predicate)
+            try nativeConditionalActionPlans(wrongNative, program: program, predicate: predicate, authored: authored)
         }
 
         let region = try #require(action.body.orderedAlternativeFailureRegions.first { $0.armOrdinal == 1 })
@@ -2062,7 +2066,7 @@ struct GeneratedAtomicUpdateProofTests {
                             with: "binding: \(prior.binder.ordinal), target: \(site.target.ordinal)")] {
             let wrongObserver = native.replacingOccurrences(of: route, with: tampered)
             #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-                try nativeConditionalActionPlans(wrongObserver, program: program, predicate: predicate)
+                try nativeConditionalActionPlans(wrongObserver, program: program, predicate: predicate, authored: authored)
             }
         }
     }
@@ -2253,6 +2257,7 @@ struct GeneratedAtomicUpdateProofTests {
                     || function.signature.parameterClause.parameters.count == parameterCount)
             }
             return parameterCount == nil && (item.as(StructDeclSyntax.self)?.name.text == name
+                || item.as(TypeAliasDeclSyntax.self)?.name.text == name
                 || item.as(VariableDeclSyntax.self)?.bindings.first?
                     .pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name)
         }

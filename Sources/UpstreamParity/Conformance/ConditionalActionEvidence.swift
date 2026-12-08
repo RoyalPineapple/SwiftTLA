@@ -73,7 +73,8 @@ package enum ConditionalActionEvidence {
         let conditionWords = Parser.parse(source: "(state.state.\(left) < state.state.\(right))")
             .tokens(viewMode: .sourceAccurate).filter { $0.tokenKind != .endOfFile }.map(\.text)
 
-        let actual = try nativeConditionalActionPlans(native, program: program, predicate: conditionWords)
+        let authoredModel = NativeScalarAuthoredModel(source: authored, name: String(describing: GeneratedScalarConditionalProofModel.self))
+        let actual = try nativeConditionalActionPlans(native, program: program, predicate: conditionWords, authored: authoredModel)
         let nativeOperands = TLAValue.tuple(try [actual.ifTrue.operands(), actual.ifFalse.operands()])
         let renderedOperands = TLAValue.tuple(try [actualTLA.ifTrue, actualTLA.ifFalse].map { arm in
             let captures = arm.action.captures
@@ -196,7 +197,8 @@ package enum ConditionalActionEvidence {
             guard shared.configuration.utf8.elementsEqual(cfg.utf8),
                   shared.configured.name == shared.name + "ConfiguredProof" else { throw invalid }
             let sendBinding = try nativePublicSendBinding(native, operations: operations, checking: checking,
-                module: sendBindingModule, binding: "CatalogSendBinding")
+                module: sendBindingModule, binding: "CatalogSendBinding",
+                checkedActionHandles: program.layout.actions.map { $0.declaration.name }, insideMachine: true)
             let sharedFiles = [
                 ("\(compiledRender.moduleName).cfg", Data(cfg.utf8)),
                 ("\(sendBindingModule).tla", sendBinding),
@@ -329,7 +331,8 @@ package enum ConditionalActionEvidence {
         let conditionWords = ["("] + left.tokens + ["<"] + right.tokens + [")"]
         try verifyConditionalHistoryHelpers(operations: operations, checking: checking,
                                             requiresSharedPrefix: !shared.isEmpty)
-        let native = try nativeConditionalActionPlans(nativeSource, program: program, predicate: conditionWords)
+        let native = try nativeConditionalActionPlans(nativeSource, program: program, predicate: conditionWords,
+            authored: .init(source: authoredSource, name: modelName))
         guard native.selectorCaptures.elementsEqual(sharedNames, by: { $0.utf8.elementsEqual($1.utf8) }) else { throw invalid }
         let nativeComparison = try conditionalNativeComparison(native.predicate, integers: integers, captures: native.selectorCaptures)
         guard nativeComparison == .tuple([predicate[0], left.route, right.route]) else { throw invalid }

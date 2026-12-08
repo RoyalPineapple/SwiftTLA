@@ -63,7 +63,7 @@ package enum SequentialControlOutputEvidence {
                   let operations = String(data: input.operations, encoding: .utf8),
                   let checking = String(data: input.checking, encoding: .utf8) else { throw invalid }
             try verifyConditionalHistoryHelpers(operations: operations, checking: checking)
-            return try sequentialNativeProof(members, program: program)
+            return try sequentialNativeProof(members, program: program, authored: .init(source: text, name: modelName))
         }
         guard let control = try evidence?.proofSource(for: rendered, layout: compilation.layout,
             physicalAuthored: authored.machine, proofModule: controlModule, includeNative: false,

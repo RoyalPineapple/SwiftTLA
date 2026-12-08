@@ -434,7 +434,8 @@ private func scalarDispatchRoutes(_ dispatch: FunctionDeclSyntax, handles: [Stri
 }
 
 package func nativePublicSendBinding(_ source: String, operations: String, checking: String,
-                                    module: String, binding: String, checkedActionHandles: [String]? = nil) throws -> Data {
+                                    module: String, binding: String, checkedActionHandles: [String]? = nil,
+                                    insideMachine: Bool = false) throws -> Data {
     guard module.range(of: "^[A-Za-z_][A-Za-z_0-9]*$", options: .regularExpression) != nil,
           binding.range(of: "^[A-Za-z_][A-Za-z_0-9]*$", options: .regularExpression) != nil else {
         throw InitialFailureEvidenceError.unsupportedGeneratedOutput
@@ -457,7 +458,8 @@ package func nativePublicSendBinding(_ source: String, operations: String, check
         return function
     }
 
-    let declarations = try parse(source)
+    guard !source.utf8.contains(0) else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+    let declarations = try nativeEvidenceDeclarations(Parser.parse(source: source), insideMachine: insideMachine)
     try verifyGeneratedPublicSendOutput(declarations)
     let state = try checked(declarations.compactMap { $0.as(VariableDeclSyntax.self) }.filter {
         $0.bindings.contains { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "state" }
@@ -997,9 +999,10 @@ struct SequentialNativeProof {
     let hasFullFailures: Bool
 }
 
-func sequentialNativeProof(_ source: String, program: CompiledProgram) throws -> SequentialNativeProof {
+func sequentialNativeProof(_ source: String, program: CompiledProgram,
+                           authored: NativeScalarAuthoredModel? = nil) throws -> SequentialNativeProof {
     let invalid = InitialFailureEvidenceError.unsupportedGeneratedOutput
-    let rows = try decodeScalarActions(source, program: program, predicate: nil, controlledFork: true)
+    let rows = try decodeScalarActions(source, program: program, predicate: nil, controlledFork: true, authored: authored)
     guard !rows.isEmpty, Set(rows.map(\.visitor)) == Set(1...rows.count),
           Set(rows.map(\.label)).count == rows.count,
           let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
@@ -1722,9 +1725,9 @@ func verifyConditionalHistoryHelpers(operations: String, checking: String, requi
         """, in: collector)
 }
 
-func nativeConditionalActionPlans(_ source: String, program: CompiledProgram, predicate: [String]) throws
-    -> NativeConditionalActionOutput {
-    let row = try checked(decodeScalarActions(source, program: program, predicate: predicate))
+func nativeConditionalActionPlans(_ source: String, program: CompiledProgram, predicate: [String],
+                                  authored: NativeScalarAuthoredModel? = nil) throws -> NativeConditionalActionOutput {
+    let row = try checked(decodeScalarActions(source, program: program, predicate: predicate, authored: authored))
     guard let visit = row.visit, let shared = row.shared else {
         throw InitialFailureEvidenceError.unsupportedGeneratedOutput
     }

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftParser
+import SwiftBasicFormat
 import SwiftSyntax
 import SwiftTLACompilerSupport
 import Testing
@@ -60,8 +61,8 @@ struct SequentialLoopControlTests {
         let modelName = String(describing: FinishingLoop.self)
         let model = try #require(syntax.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == modelName })
-        var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(model))
-        let members = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        let declarations = try SwiftNativeCompiler.members(for: TLASpecVerifier.parseAndVerify(model))
+        let members = declarations.map { $0.formatted().description }.joined(separator: "\n")
         let library = fixture.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/SwiftTLA")
         let operations = try Data(contentsOf: library.appendingPathComponent("NativeMachineOperations.swift"))
@@ -202,8 +203,8 @@ struct SequentialLoopControlTests {
                 #expect(try runtime.successors(for: advance, from: one).isEmpty)
             }
 
-            var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
-            let program = emitter.program
+            let compilation = try TLASpecVerifier.parseAndVerify(declaration)
+            let program = compilation.program
             let module = try program.renderModule()
             let configuration = module.configuration
             let rendered = try RenderedSpecification(_generatedModule: module.moduleName, source: module.renderedModuleSource,
@@ -223,7 +224,7 @@ struct SequentialLoopControlTests {
             } else {
                 #expect(regions.isEmpty)
             }
-            let members = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+            let members = try SwiftNativeCompiler.members(for: compilation).map { $0.formatted().description }.joined(separator: "\n")
             let library = fixture.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("Sources/SwiftTLA")
             let operations = try Data(contentsOf: library.appendingPathComponent("NativeMachineOperations.swift"))
