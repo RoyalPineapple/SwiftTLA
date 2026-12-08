@@ -3928,7 +3928,15 @@ struct ActionOperandCheck {
             guard values.count >= 2 else { return nil }
             let operands = Array(values.suffix(2))
             values.removeLast(2)
-            values.append(["("] + operands[0] + [symbol] + operands[1] + [")"])
+            // The emitter writes an ordering against the literal `Int.max` through an opaque function.
+            func operand(_ index: Int) -> [String] {
+                if symbol != "==", symbol != "!=",
+                   case .value(.integer(let value)) = node.children[index].operation, value == Int.max {
+                    return ["SwiftTLA", ".", "_nativeIntMaximum", "(", ")"]
+                }
+                return operands[index]
+            }
+            values.append(["("] + operand(0) + [symbol] + operand(1) + [")"])
         }
         return values.count == 1 ? values[0] : nil
     }
