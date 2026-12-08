@@ -104,7 +104,11 @@ a new capture. Cached captures retain their original process records and logs.
 
 ## Hosted admission
 
-The `Independent Validation Pipeline` workflow builds the validator with the
+Run the complete corpus on demand for a chosen commit. In GitHub Actions, select
+`Independent Validation Pipeline`, choose **Run workflow**, enter the full SwiftTLA
+commit SHA, and leave both case selectors empty.
+
+The workflow builds the validator with the
 Swift installed on `ubuntu-24.04`. All case workers use the executable from
 that build. For a macOS comparison pass `-f validation_runner=macos-15` to
 the same workflow. Each platform uses its own executable and tool caches.
@@ -114,7 +118,7 @@ For a focused diagnostic on an immutable candidate SHA:
 
 ```sh
 gh workflow run validation-pipeline.yml \
-  --ref codex/native-compiler \
+  --ref main \
   -f swift_tla_sha="$swift_tla_sha" \
   -f case_id="<case-id>"
 ```

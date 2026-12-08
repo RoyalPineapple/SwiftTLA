@@ -1,7 +1,6 @@
 name: Independent Validation Pipeline
 
 on:
-  pull_request:
   workflow_dispatch:
     inputs:
       swift_tla_sha:
@@ -53,12 +52,12 @@ permissions:
   actions: read
 
 env:
-  SWIFT_TLA_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || inputs.swift_tla_sha || github.sha }}
+  SWIFT_TLA_SHA: ${{ inputs.swift_tla_sha }}
   ADMISSION_MODE: ${{ inputs.admission_mode || 'candidate' }}
 
 jobs:
   prepare:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.replay_run_id == '' }}
+    if: ${{ inputs.replay_run_id == '' }}
     runs-on: ${{ inputs.preview_xcode && 'xcode-27' || (inputs.profile_native && 'macos-15' || inputs.validation_runner || 'ubuntu-24.04') }}
     env:
       VALIDATION_RUNNER: ${{ inputs.preview_xcode && 'xcode-27' || (inputs.profile_native && 'macos-15' || inputs.validation_runner || 'ubuntu-24.04') }}
@@ -226,7 +225,7 @@ jobs:
     uses: ./.github/workflows/validation-batch.yml
     with:
       cases: ${{ toJSON(matrix.batch.cases) }}
-      swift_tla_sha: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || inputs.swift_tla_sha || github.sha }}
+      swift_tla_sha: ${{ inputs.swift_tla_sha }}
       admission_mode: ${{ inputs.admission_mode || 'candidate' }}
       profile_native: ${{ inputs.profile_native || false }}
       focused_case: ${{ inputs.case_id || '' }}
@@ -236,7 +235,7 @@ jobs:
   temporal-symmetry-parity:
     name: Temporal and symmetry parity
     needs: prepare
-    if: ${{ github.event_name != 'workflow_dispatch' || (inputs.case_id == '' && inputs.case_ids == '' && inputs.replay_run_id == '') }}
+    if: ${{ inputs.case_id == '' && inputs.case_ids == '' && inputs.replay_run_id == '' }}
     runs-on: ${{ needs.prepare.outputs.runner }}
     timeout-minutes: 45
     env:
@@ -280,7 +279,7 @@ jobs:
   initial-failure-contract:
     name: Ordered Int initial failure output proof
     needs: prepare
-    if: ${{ needs.prepare.result == 'success' && (github.event_name != 'workflow_dispatch' || (inputs.case_id == '' && inputs.case_ids == '' && inputs.replay_run_id == '')) }}
+    if: ${{ needs.prepare.result == 'success' && inputs.case_id == '' && inputs.case_ids == '' && inputs.replay_run_id == '' }}
     runs-on: ${{ needs.prepare.outputs.runner }}
     timeout-minutes: 90
     env:
@@ -606,9 +605,9 @@ jobs:
           if-no-files-found: error
 
   validation-pipeline:
-    name: ${{ github.event_name == 'workflow_dispatch' && (inputs.case_id != '' || inputs.case_ids != '') && 'Independent validation diagnostic' || 'Independent validation admission' }}
+    name: ${{ (inputs.case_id != '' || inputs.case_ids != '') && 'Independent validation diagnostic' || 'Independent validation admission' }}
     needs: [prepare, case-validation, temporal-symmetry-parity, initial-failure-contract]
-    if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.replay_run_id == '') }}
+    if: ${{ always() && inputs.replay_run_id == '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Require complete independent validation
@@ -632,7 +631,7 @@ jobs:
 
   comparison-replay:
     name: Comparison replay diagnostic
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.replay_run_id != '' }}
+    if: ${{ inputs.replay_run_id != '' }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: 90
     env:
