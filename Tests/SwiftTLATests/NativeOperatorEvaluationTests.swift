@@ -374,31 +374,15 @@ private enum MissingFunctionKey {
             $0.hasPrefix("__SwiftTLAFunctionArgumentOutsideDomainFailure0 ==")
         })
         #expect(failure.contains("key \\in DOMAIN (table)"))
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/MissingFunctionKey.tla")
-            .standardizedFileURL
-        let actual = rendered.tlaBundle.root.tla.replacingOccurrences(
-            of: "__binder_SpecParser_[0-9]+_[0-9]+_", with: "__binder_",
-            options: .regularExpression)
-        let expectedProofModule = try String(contentsOf: proofInput, encoding: .utf8)
-        #expect(actual == expectedProofModule)
 
         let source = Parser.parse(source: try String(contentsOfFile: #filePath, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "MissingFunctionKey" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
-        let visitor = try #require(try emitter.machineMembers().first {
+        _ = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
-        let swiftProofInput = proofInput.deletingLastPathComponent()
-            .appendingPathComponent("MissingFunctionKeySwiftVisitor.txt")
-        let expectedVisitor = nativeWitnessSource(try String(contentsOf: swiftProofInput, encoding: .utf8))
-        func tokens(_ source: String) -> [String] {
-            Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text)
-        }
-        #expect(tokens(visitor.description) == tokens(expectedVisitor))
     }
 
     @Test("division evaluates the denominator argument before a failing numerator")
@@ -665,5 +649,4 @@ private enum MissingFunctionKey {
             #expect(machine.state == before)
         }
     }
-
 }

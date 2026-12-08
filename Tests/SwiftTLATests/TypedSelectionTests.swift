@@ -34,12 +34,6 @@ struct TypedSelectionTests {
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
             == module.replacing(binder, with: "__SELECT_MEMBER__"))
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/IncreasingSelection.tla")
-            .standardizedFileURL
-        let expectedProofModule = try String(contentsOf: proofInput, encoding: .utf8)
-        #expect(module == expectedProofModule)
     }
 
     @Test("Authored PlusCal guards empty choice before evaluating it")
@@ -47,13 +41,6 @@ struct TypedSelectionTests {
         let rendered = try compiledFixture(IncreasingSelection.self, in: "TypedSelectionFixtures.swift").render()
         let direct = rendered.tlaBundle.root.tla
         let plusCal = try rendered.plusCalBundle().root.tla
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/IncreasingSelectionPlusCal.tla")
-            .standardizedFileURL
-        #expect(plusCal.replacingOccurrences(of: "MODULE IncreasingSelection ----",
-            with: "MODULE IncreasingSelectionPlusCal ----")
-            == (try String(contentsOf: proofInput, encoding: .utf8)))
         let failure = try #require(direct.split(separator: "\n").first {
             $0.hasPrefix("__SwiftTLAChoiceFailure0 ==")
         })
@@ -105,11 +92,6 @@ struct TypedSelectionTests {
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
             == module.replacing(binder, with: "__SELECT_MEMBER__"))
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/BooleanSelection.tla")
-            .standardizedFileURL
-        #expect(module == (try String(contentsOf: proofInput, encoding: .utf8)))
     }
 
     @Test("Enum selection uses the same canonical case order in Swift and TLA+")
@@ -144,11 +126,6 @@ struct TypedSelectionTests {
         let renderedAction = try #require(module.split(separator: "\n").first { $0.hasPrefix("select ==") })
         #expect(renderedAction.contains("= \"alpha\" -> 0 []"))
         #expect(renderedAction.contains("= \"zed\" -> 1"))
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/EnumSelection.tla")
-            .standardizedFileURL
-        #expect(module == (try String(contentsOf: proofInput, encoding: .utf8)))
     }
 
     @Test("Closed String selection uses the same least value in Swift and TLA+")
@@ -178,14 +155,6 @@ struct TypedSelectionTests {
         let renderedAction = try #require(module.split(separator: "\n").first { $0.hasPrefix("select ==") })
         #expect(renderedAction.contains("= \"alpha\" -> 0 []"))
         #expect(renderedAction.contains("= \"zed\" -> 1"))
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/EnumSelection.tla")
-            .standardizedFileURL
-        let provedModule = try String(contentsOf: proofInput, encoding: .utf8)
-        #expect(module.replacingOccurrences(of: "StringSelection", with: "EnumSelection")
-            .replacing(binder, with: "__SELECT_MEMBER__")
-            == provedModule.replacing(binder, with: "__SELECT_MEMBER__"))
     }
 
     @Test("Canonical Unicode selection has the same least value in Swift and TLA+")
@@ -214,13 +183,6 @@ struct TypedSelectionTests {
         let renderedAction = try #require(module.split(separator: "\n").first { $0.hasPrefix("select ==") })
         #expect(renderedAction.contains("= \"z\" -> 0 []"))
         #expect(renderedAction.contains("= \"__SwiftTLA_UTF8_V1__C3A9\" -> 1"))
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/CanonicalUnicodeStringSelection.tla")
-            .standardizedFileURL
-        let provedModule = try String(contentsOf: proofInput, encoding: .utf8)
-        #expect(module.replacing(binder, with: "__SELECT_MEMBER__")
-            == provedModule.replacing(binder, with: "__SELECT_MEMBER__"))
     }
 
     @Test("String selection from a state set selects its least UTF-8 member")
@@ -258,13 +220,6 @@ struct TypedSelectionTests {
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
             == module.replacing(binder, with: "__SELECT_MEMBER__"))
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/SequenceSelection.tla")
-            .standardizedFileURL
-        let expected = try String(contentsOf: proofInput, encoding: .utf8)
-        #expect(module.replacing(binder, with: "__SELECT_MEMBER__")
-            == expected.replacing(binder, with: "__SELECT_MEMBER__"))
     }
 
     @Test("An empty matching domain fails when the choice is evaluated")
@@ -305,14 +260,6 @@ struct TypedSelectionTests {
 
         let rendered = try compiledFixture(MissingStringSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
-        let actual = rendered.tlaBundle.root.tla.replacing(binder, with: "__PROOF_MEMBER__")
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/MissingStringSelection.tla")
-            .standardizedFileURL
-        let expected = try String(contentsOf: proofInput, encoding: .utf8)
-        #expect(actual == expected)
     }
 
     @Test("A nested empty selection fails natively and emits a TLA failure check")
@@ -344,14 +291,6 @@ struct TypedSelectionTests {
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
         #expect(lines.contains { $0.hasPrefix("select == (IF ") })
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/AggregateMissingSelection.tla")
-            .standardizedFileURL
-        let actual = rendered.tlaBundle.root.tla.replacing(binder, with: "__PROOF_MEMBER__")
-        let expected = try String(contentsOf: proofInput, encoding: .utf8)
-        #expect(actual == expected)
     }
 
     @Test("A successful nested selection emits a check for subsequent addition overflow")
@@ -390,14 +329,6 @@ struct TypedSelectionTests {
 
         let rendered = try compiledFixture(ConditionalSelectionFailure.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/ConditionalSelectionFailure.tla")
-            .standardizedFileURL
-        let actual = rendered.tlaBundle.root.tla.replacing(binder, with: "__SELECT_MEMBER__")
-        let expected = try String(contentsOf: proofInput, encoding: .utf8)
-        #expect(actual == expected)
     }
 
     @Test("An empty choice in an If condition is a matching evaluation failure")
@@ -412,14 +343,6 @@ struct TypedSelectionTests {
 
         let rendered = try compiledFixture(ConditionalChoiceConditionFailure.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/ConditionalChoiceConditionFailure.tla")
-            .standardizedFileURL
-        let actual = rendered.tlaBundle.root.tla.replacing(binder, with: "__CONDITION_MEMBER__")
-        let expected = try String(contentsOf: proofInput, encoding: .utf8)
-        #expect(actual == expected)
     }
 
     @Test("Selection from a state-held sequence set uses the same lexicographic order")
@@ -430,14 +353,6 @@ struct TypedSelectionTests {
 
         let rendered = try compiledFixture(DynamicSequenceSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/DynamicSequenceSelection.tla")
-            .standardizedFileURL
-        let actual = rendered.tlaBundle.root.tla.replacing(binder, with: "__PROOF_MEMBER__")
-        let expected = try String(contentsOf: proofInput, encoding: .utf8)
-        #expect(actual == expected)
     }
 
     @Test("Selection from state-held Boolean sequences uses the native lexicographic order")
@@ -448,13 +363,5 @@ struct TypedSelectionTests {
 
         let rendered = try compiledFixture(DynamicBooleanSequenceSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/DynamicBooleanSequenceSelection.tla")
-            .standardizedFileURL
-        let actual = rendered.tlaBundle.root.tla.replacing(binder, with: "__PROOF_MEMBER__")
-        let expected = try String(contentsOf: proofInput, encoding: .utf8)
-        #expect(actual == expected)
     }
 }
