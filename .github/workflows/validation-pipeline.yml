@@ -1,6 +1,15 @@
 name: Independent Validation Pipeline
 
+# Three tiers share this workflow and its case_ids mechanism:
+# - pull_request: a smoke check of a few fast cases (SMOKE_CASE_IDS). Never admission.
+# - schedule: the nightly unfiltered matrix on the head of main, in admission mode.
+# - workflow_dispatch: release admission for an exact SHA, or focused diagnostics.
+# Only an unfiltered run can pass admission; the final job enforces this per tier.
 on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
       swift_tla_sha:
@@ -51,13 +60,24 @@ permissions:
   contents: read
   actions: read
 
+# A newer push to a pull request cancels its smoke run. Nightly runs queue one at a
+# time (a newer nightly replaces a pending one). Dispatched runs are never cancelled.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('{0}-smoke-{1}', github.workflow, github.event.pull_request.number) || (github.event_name == 'schedule' && format('{0}-nightly', github.workflow) || format('{0}-dispatch-{1}', github.workflow, github.run_id)) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
-  SWIFT_TLA_SHA: ${{ inputs.swift_tla_sha }}
-  ADMISSION_MODE: ${{ inputs.admission_mode || 'candidate' }}
+  # Pull requests validate their head commit; the nightly schedule validates the head of
+  # the default branch (main); dispatch requires an explicit SHA.
+  SWIFT_TLA_SHA: ${{ inputs.swift_tla_sha || github.event.pull_request.head.sha || github.sha }}
+  ADMISSION_MODE: ${{ inputs.admission_mode || (github.event_name == 'schedule' && 'admission' || 'candidate') }}
+  # Smoke cases: state limit <= 1000 and upstream TLC timeout <= 120 s in cases.json,
+  # chosen to cover different spec shapes. See Documentation/ProductionReadiness.md.
+  SMOKE_CASE_IDS: channel,cigarette-smokers,missionaries-and-cannibals,chang-roberts-mc,string-literals
 
 jobs:
   prepare:
-    if: ${{ inputs.replay_run_id == '' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.replay_run_id == '' }}
     runs-on: ${{ inputs.preview_xcode && 'xcode-27' || (inputs.profile_native && 'macos-15' || inputs.validation_runner || 'ubuntu-24.04') }}
     env:
       VALIDATION_RUNNER: ${{ inputs.preview_xcode && 'xcode-27' || (inputs.profile_native && 'macos-15' || inputs.validation_runner || 'ubuntu-24.04') }}
@@ -67,9 +87,30 @@ jobs:
       batches: ${{ steps.cases.outputs.batches }}
       runner: ${{ steps.compiler.outputs.runner }}
       toolchain_key: ${{ steps.compiler.outputs.key }}
+      tier: ${{ steps.tier.outputs.tier }}
+      sha: ${{ env.SWIFT_TLA_SHA }}
+      admission_mode: ${{ env.ADMISSION_MODE }}
     steps:
       - name: Validate immutable candidate
         run: '[[ "$SWIFT_TLA_SHA" =~ ^[0-9a-f]{40}$ ]]'
+      - name: Resolve validation tier
+        id: tier
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          FOCUSED_CASE: ${{ inputs.case_id }}
+          BATCH_CASES: ${{ inputs.case_ids }}
+        run: |
+          set -euo pipefail
+          case "$EVENT_NAME" in
+            pull_request) tier=smoke ;;
+            schedule) tier=full ;;
+            workflow_dispatch)
+              if [ -n "$FOCUSED_CASE$BATCH_CASES" ]; then tier=diagnostic; else tier=full; fi
+              ;;
+            *) echo "Unsupported event: $EVENT_NAME" >&2; exit 1 ;;
+          esac
+          if [ "$tier" != full ]; then test "$ADMISSION_MODE" = candidate; fi
+          echo "tier=$tier" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
@@ -155,7 +196,7 @@ jobs:
         id: cases
         env:
           FOCUSED_CASE: ${{ inputs.case_id }}
-          BATCH_CASES: ${{ inputs.case_ids }}
+          BATCH_CASES: ${{ github.event_name == 'pull_request' && env.SMOKE_CASE_IDS || inputs.case_ids }}
           PROFILE_NATIVE: ${{ inputs.profile_native && 'true' || 'false' }}
         run: |
           native=$(.build/release/tlc-validate native list)
@@ -225,8 +266,8 @@ jobs:
     uses: ./.github/workflows/validation-batch.yml
     with:
       cases: ${{ toJSON(matrix.batch.cases) }}
-      swift_tla_sha: ${{ inputs.swift_tla_sha }}
-      admission_mode: ${{ inputs.admission_mode || 'candidate' }}
+      swift_tla_sha: ${{ needs.prepare.outputs.sha }}
+      admission_mode: ${{ needs.prepare.outputs.admission_mode }}
       profile_native: ${{ inputs.profile_native || false }}
       focused_case: ${{ inputs.case_id || '' }}
       validation_runner: ${{ needs.prepare.outputs.runner }}
@@ -235,7 +276,7 @@ jobs:
   temporal-symmetry-parity:
     name: Temporal and symmetry parity
     needs: prepare
-    if: ${{ inputs.case_id == '' && inputs.case_ids == '' && inputs.replay_run_id == '' }}
+    if: ${{ needs.prepare.result == 'success' && needs.prepare.outputs.tier == 'full' }}
     runs-on: ${{ needs.prepare.outputs.runner }}
     timeout-minutes: 45
     env:
@@ -279,7 +320,7 @@ jobs:
   initial-failure-contract:
     name: Ordered Int initial failure output proof
     needs: prepare
-    if: ${{ needs.prepare.result == 'success' && inputs.case_id == '' && inputs.case_ids == '' && inputs.replay_run_id == '' }}
+    if: ${{ needs.prepare.result == 'success' && needs.prepare.outputs.tier == 'full' }}
     runs-on: ${{ needs.prepare.outputs.runner }}
     timeout-minutes: 90
     env:
@@ -605,9 +646,9 @@ jobs:
           if-no-files-found: error
 
   validation-pipeline:
-    name: ${{ (inputs.case_id != '' || inputs.case_ids != '') && 'Independent validation diagnostic' || 'Independent validation admission' }}
+    name: ${{ github.event_name == 'pull_request' && 'Validation smoke (not admission)' || (github.event_name == 'workflow_dispatch' && (inputs.case_id != '' || inputs.case_ids != '') && 'Independent validation diagnostic' || 'Independent validation admission') }}
     needs: [prepare, case-validation, temporal-symmetry-parity, initial-failure-contract]
-    if: ${{ always() && inputs.replay_run_id == '' }}
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.replay_run_id == '') }}
     runs-on: ubuntu-latest
     steps:
       - name: Require complete independent validation
@@ -616,22 +657,38 @@ jobs:
           CASE_RESULT: ${{ needs.case-validation.result }}
           TEMPORAL_RESULT: ${{ needs.temporal-symmetry-parity.result }}
           INITIAL_FAILURE_RESULT: ${{ needs.initial-failure-contract.result }}
+          EVENT_NAME: ${{ github.event_name }}
+          TIER: ${{ needs.prepare.outputs.tier }}
           FOCUSED_CASE: ${{ inputs.case_id }}
           BATCH_CASES: ${{ inputs.case_ids }}
         run: |
+          set -euo pipefail
           test "$PREPARE_RESULT" = success
           test "$CASE_RESULT" = success
-          if [ -n "$BATCH_CASES" ] || [ -n "$FOCUSED_CASE" ]; then
-            test "$TEMPORAL_RESULT" = skipped
-            test "$INITIAL_FAILURE_RESULT" = skipped
+          # The job name and the tier come from the same event and inputs; refuse any mismatch.
+          if [ "$EVENT_NAME" = pull_request ]; then
+            expected=smoke
+          elif [ -n "$BATCH_CASES$FOCUSED_CASE" ]; then
+            expected=diagnostic
           else
-            test "$TEMPORAL_RESULT" = success
-            test "$INITIAL_FAILURE_RESULT" = success
+            expected=full
           fi
+          test "$TIER" = "$expected"
+          case "$TIER" in
+            full)
+              test "$TEMPORAL_RESULT" = success
+              test "$INITIAL_FAILURE_RESULT" = success
+              ;;
+            smoke|diagnostic)
+              test "$TEMPORAL_RESULT" = skipped
+              test "$INITIAL_FAILURE_RESULT" = skipped
+              ;;
+            *) echo "Unknown validation tier: $TIER" >&2; exit 1 ;;
+          esac
 
   comparison-replay:
     name: Comparison replay diagnostic
-    if: ${{ inputs.replay_run_id != '' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.replay_run_id != '' }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: 90
     env:
