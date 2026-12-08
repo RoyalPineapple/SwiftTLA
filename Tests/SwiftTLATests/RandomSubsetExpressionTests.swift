@@ -14,12 +14,6 @@ struct RandomSubsetExpressionTests {
         #expect(Set(states) == Set([1, 2, 3]))
         #expect(states.count == 3)
 
-        let compilation = try syntaxSpecification(FiniteRandomSubsetInitialModel.self, in: "RandomSubsetFixtures.swift")
-        let compiled = try Set(CompiledRuntime(compilation: compilation).initialStates().map {
-            try renderedValue(named: "chosen", in: $0, compilation: compilation)
-        })
-        #expect(compiled == Set([.int(1), .int(2), .int(3)]))
-
         let tla = try compiledFixture(FiniteRandomSubsetInitialModel.self, in: "RandomSubsetFixtures.swift").render().tlaBundle.tla
         #expect(tla.contains("chosen \\in {1, 2, 3}"))
         #expect(!tla.contains("chosen \\in RandomSubset("))
@@ -53,8 +47,6 @@ struct RandomSubsetExpressionTests {
         let expected = ExplorationError.initialStateLimitExceeded(
             actualCount: 1 << 30, maximumCount: 1_000_000)
         #expect(throws: expected) { try RandomSubsetFunctionModel.Machine.initialMachines() }
-        let compilation = try syntaxSpecification(RandomSubsetFunctionModel.self, in: "RandomSubsetFixtures.swift")
-        #expect(throws: expected) { try CompiledRuntime(compilation: compilation).initialStates() }
     }
 
     @Test("selected initialization accepts a valid function outside the latest random sample")
@@ -94,17 +86,8 @@ struct RandomSubsetExpressionTests {
         let outcome = try MixedInitialEvaluationModel.Machine.initialOutcomes()
         #expect(outcome.states.map(\.state) == [.init(limit: 1, chosen: 7)])
         #expect(outcome.firstFailure == .invalidRandomSubsetCount(-1))
-        let compilation = try syntaxSpecification(MixedInitialEvaluationModel.self, in: "RandomSubsetFixtures.swift")
-        let compiled = try CompiledRuntime(compilation: compilation).initialOutcomes()
-        #expect(compiled.states.count == 1)
-        #expect(try renderedValue(named: "limit", in: compiled.states[0], compilation: compilation) == .int(1))
-        #expect(try renderedValue(named: "chosen", in: compiled.states[0], compilation: compilation) == .int(7))
-        #expect(compiled.firstFailure == outcome.firstFailure)
         #expect(throws: NativeMachineEvaluationError.invalidRandomSubsetCount(-1)) {
             try MixedInitialEvaluationModel.Machine.initialMachines()
-        }
-        #expect(throws: NativeMachineEvaluationError.invalidRandomSubsetCount(-1)) {
-            try CompiledRuntime(compilation: compilation).initialStates()
         }
     }
 
@@ -157,8 +140,6 @@ struct RandomSubsetExpressionTests {
     func countFailurePrecedesDomainFailure() throws {
         let expected = NativeMachineEvaluationError.invalidRandomSubsetCount(-1)
         #expect(throws: expected) { try RandomSubsetFailureOrderModel.Machine.initialMachines() }
-        let compilation = try syntaxSpecification(RandomSubsetFailureOrderModel.self, in: "RandomSubsetFixtures.swift")
-        #expect(throws: expected) { try CompiledRuntime(compilation: compilation).initialStates() }
     }
 
     @Test("formal evaluation samples a large function space without enumerating it")

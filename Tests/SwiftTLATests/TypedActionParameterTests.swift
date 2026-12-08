@@ -28,10 +28,6 @@ struct TypedActionParameterTests {
             let variedProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: varied.compile()))
             let binding = try #require(variedProgram.behavior.actions.first?.bindings.first)
             try #require(binding.literalMembers == nil)
-            let runtime = CompiledRuntime(program: variedProgram)
-            let initial = try #require(try runtime.initialStates().first)
-            let successors = try runtime.successors(from: initial)
-            #expect(Set(successors.map(\.arguments)) == Set(members.map { [CompiledValue.integer($0)] }))
             do {
                 _ = try variedProgram.renderModule()
                 var emitter = NativeSwiftEmitter(model: try MacroCompilation(

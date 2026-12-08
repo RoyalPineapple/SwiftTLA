@@ -38,9 +38,16 @@ func compiledValue(
     formalOperatorDefinitions: formalOperators
   )
   let compilation = try specification.compile()
-  let initial = try #require(try CompiledRuntime(compilation: compilation).initialStates().first)
+  var values: [VariableID: CompiledValue] = [:]
+  for (variable, initialization) in compilation.semantics.behavior.initializations {
+    guard case .value(let initializer) = initialization else {
+      throw CompiledEvaluationError.uninitializedVariable(variable)
+    }
+    values[variable] = try CompiledEvaluator(variableValues: values, operators: compilation.semantics.operators)
+      .evaluate(initializer)
+  }
   let resultVariableID = try #require(compilation.layout.testVariableID(named: resultName))
-  return try initial.value(for: resultVariableID).rendered(using: compilation.layout)
+  return try #require(values[resultVariableID]).rendered(using: compilation.layout)
 }
 
 func projection(_ values: [(String, TLAValue)]) throws -> TLAStateProjection {

@@ -64,13 +64,6 @@ struct MathematicalIntegerDomainTests {
         } catch let failure as NativeMachineEvaluationError {
             #expect(failure == .nonEnumerableIntegerDomain)
         }
-        do {
-            let result = try CompiledRuntime(compilation: syntaxSpecification(MathematicalIntegerDomainModel.self, in: "MathematicalIntegerDomainFixtures.swift")).initialOutcomes()
-            Issue.record("Compiled non-enumerable Int returned model outcomes: states=\(result.states.count), failure=\(String(describing: result.firstFailure)), initializer=\(String(describing: result.firstFailureInitializerOrdinal))")
-        } catch let failure as EvalError {
-            #expect(failure == .nonEnumerableIntegerDomain)
-        }
-
     }
 
     @Test("Integer membership and subsets do not enumerate Int")

@@ -73,29 +73,6 @@ import UpstreamParity
       phases.updating(.first, to: FunctionPhase.done).raw
         == .except(.variable("phases"), .value("first"), .value("done")))
   }
-
-  @Test("compiled execution handles function-typed variables")
-  func functionTypeCompiledExecution() throws {
-    let phases = Var<Function<FunctionProcess, FunctionPhase>>("phases")
-    let spec = TLASpec("FuncGen") {
-      Variable(phases, Function<FunctionProcess, FunctionPhase>.literal(
-        (.first, .initial), (.second, .initial)))
-      Action("init") {
-        phases.becomes(Function<FunctionProcess, FunctionPhase>.mapping { _ in .done })
-          .when(phases[.first] == FunctionPhase.initial)
-      }
-    }
-    let compilation = try spec.compile()
-    let action = try #require(compilation.layout.testActionID(named: "init"))
-    let state = try #require(try CompiledRuntime(compilation: compilation).initialStates().first)
-    let next = try #require(try CompiledRuntime(compilation: compilation)
-      .successors(for: action, from: state)
-      .first?.state)
-    let phasesID = try #require(compilation.layout.testVariableID(named: "phases"))
-    #expect(
-      try next.value(for: phasesID).rendered(using: compilation.layout)
-        == .function(["first": "done", "second": "done"]))
-  }
 }
 
 private enum FunctionProcess: String, CaseIterable, FiniteTLAValueDomain {

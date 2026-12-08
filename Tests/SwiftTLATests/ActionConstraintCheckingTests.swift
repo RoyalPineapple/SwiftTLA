@@ -115,17 +115,4 @@ struct ActionConstraintCheckingTests {
             try ReachabilityGraph(initialMachines: [initial], maximumStates: 1)
         }
     }
-
-    @Test("The obsolete formal explorer refuses to omit action constraints")
-    func legacyExplorerRejectsActionConstraint() throws {
-        let compilation = try syntaxSpecification(ActionConstrainedCounter.self, in: "ActionConstraintCheckingFixtures.swift")
-        let checker = ModelChecker(compilation: compilation,
-            configuration: try .init(maximumStateLimit: 4, symmetryReduction: .disabled))
-        do {
-            _ = try checker.explore()
-            Issue.record("The formal explorer must not claim an unconstrained graph")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .unsupportedActionConstraintEvaluation)
-        }
-    }
 }

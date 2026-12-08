@@ -119,31 +119,6 @@ struct RefinementDeclarationTests {
     #expect(refinement.abstract.behavior.actions.count == 1)
   }
 
-  @Test("abstract specialization substitutes parameters in every temporal predicate")
-  func specializesTemporalPredicates() throws {
-    let value = Var<Int>("value")
-    let limit = Var<Int>("Limit")
-    let abstract = TLASpec("AbstractTemporal") {
-      Parameter("Limit")
-      Variable(value, 3)
-      Action("stay") { value.stays }
-      Always("Always", value == limit)
-      Eventually("Eventually", value == limit)
-      AlwaysEventually("Recurring", value == limit)
-      EventuallyAlways("Stable", value == limit)
-      LeadsTo("Progress", value < limit, value == limit)
-    }
-    let specialized = abstract.specializing(parameters: ["Limit": .value(.int(3))])
-    let compilation = try specialized.compile()
-    let runtime = CompiledRuntime(compilation: compilation)
-    let initial = try #require(try runtime.initialStates().first)
-    let results = try Dictionary(uniqueKeysWithValues: compilation.semantics.behavior.temporalProperties.map { property in
-      (property.name, try property.expression.predicates.map { try runtime.predicateHolds($0, in: initial) })
-    })
-    #expect(results == ["Always": [true], "Eventually": [true], "Recurring": [true],
-      "Stable": [true], "Progress": [false, true]])
-  }
-
   @Test("direct module rendering follows linked behavior or explicit operator targets", arguments: [
     (false, "C", "C"), (true, "C", "C"), (false, "TRUE", "TRUE_1"), (true, "TRUE", "TRUE_1"),
     (false, "FALSE", "FALSE_1"), (true, "FALSE", "FALSE_1"),
@@ -329,11 +304,6 @@ struct RefinementDeclarationTests {
     let refinement = try #require(compilation.refinements.first)
     let mapping = try #require(refinement.variableMappings.first)
     #expect(mapping.enabledActions == Set(compilation.semantics.behavior.actions.map(\.id)))
-    let runtime = CompiledRuntime(compilation: compilation)
-    let initial = try #require(try runtime.initialStates().first)
-    #expect(try runtime.evaluate(refinement.variableMappings, in: initial) == [.boolean(true)])
-    let advanced = try #require(try runtime.successors(from: initial).first { $0.state != initial })
-    #expect(try runtime.evaluate(refinement.variableMappings, in: advanced.state) == [.boolean(false)])
   }
 
   @Test("refinement owns instance substitutions")

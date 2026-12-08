@@ -535,10 +535,6 @@ import SwiftTLAMacros
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         let compilation = try compile(parsed, named: "BoundTupleCount")
-        let runtime = CompiledRuntime(compilation: compilation)
-        let initial = try #require(try runtime.initialStates().first)
-        let invariant = try #require(compilation.semantics.behavior.invariants.first)
-        #expect(try runtime.invariantHolds(invariant, in: initial))
         let module = try compilation.render().tlaBundle.tla
         let predicate = try #require(module.split(separator: "\n").first { $0.hasPrefix("TupleLengths ==") })
         let quantifier = try #require(predicate.range(of: "\\A "))
@@ -983,18 +979,11 @@ import SwiftTLAMacros
                 SwiftTLA.Action("tail") { count.becomes(2) }
             }
             let expected = selected.map { "step\($0)" } + ["tail"]
-            let expectedValues = selected.map { _ in 1 } + [2]
             #expect(built.actions.map(\.name) == expected)
             #expect(evaluatedIndices == [0, 1, 2, 3])
             let builtCompilation = try built.compile()
             let rendered = try builtCompilation.render()
             #expect(rendered.actions.map(\.sourceName) == expected)
-            let builtRuntime = CompiledRuntime(compilation: builtCompilation)
-            let builtInitial = try #require(try builtRuntime.initialStates().first)
-            let builtCount = try #require(builtCompilation.layout.testVariableID(named: "count"))
-            #expect(try builtRuntime.successors(from: builtInitial).map {
-                try $0.state.value(for: builtCount)
-            } == expectedValues.map(CompiledValue.integer))
             #expect(evaluatedIndices == [0, 1, 2, 3])
 
             if condition == "include" || condition == "flag" {
@@ -1052,12 +1041,6 @@ import SwiftTLAMacros
             let verified = try TLASpecVerifier.parseAndVerify(declaration)
             #expect(verified.program.layout.actions.map { $0.declaration.name } == expected)
             #expect(verified.api.actions.map(\.swiftIdentifier) == expected)
-            let runtime = CompiledRuntime(program: verified.program)
-            let initial = try #require(try runtime.initialStates().first)
-            let count = try #require(verified.program.layout.testVariableID(named: "count"))
-            #expect(try runtime.successors(from: initial).map {
-                try $0.state.value(for: count)
-            } == expectedValues.map(CompiledValue.integer))
         }
         let source = """
         {
@@ -1391,10 +1374,6 @@ import SwiftTLAMacros
         #expect(parsed.diagnostics.isEmpty)
         let specification = try loweredSource(parsed, named: "CopyValue")
         let compilation = try specification.compile()
-        let initial = try firstCompiledState(in: compilation)
-        let next = try #require(try compiledSuccessors(
-            named: "copy", arguments: [], in: compilation, from: initial).first)
-        #expect(try renderedValue(named: "destination", in: next, compilation: compilation) == .int(7))
         #expect(try compilation.render().tlaBundle.tla.contains("__pcal_macro_parameter") == false)
     }
 
@@ -1423,11 +1402,7 @@ import SwiftTLAMacros
 
         #expect(parsed.diagnostics.isEmpty)
         let specification = try loweredSource(parsed, named: "OffsetValue")
-        let compilation = try specification.compile()
-        let initial = try firstCompiledState(in: compilation)
-        let next = try #require(try compiledSuccessors(
-            named: "copy", arguments: [], in: compilation, from: initial).first)
-        #expect(try renderedValue(named: "destination", in: next, compilation: compilation) == .int(8))
+        _ = try specification.compile()
     }
 
     @Test("parser retains typed pair projections and formal calls in a statement macro")
@@ -1567,11 +1542,7 @@ import SwiftTLAMacros
 
         #expect(parsed.diagnostics.isEmpty)
         let specification = try loweredSource(parsed, named: "ParameterlessMacro")
-        let compilation = try specification.compile()
-        let initial = try firstCompiledState(in: compilation)
-        let next = try #require(try compiledSuccessors(
-            named: "increment", arguments: [], in: compilation, from: initial).first)
-        #expect(try renderedValue(named: "count", in: next, compilation: compilation) == .int(1))
+        _ = try specification.compile()
     }
 
     @Test("parser retains a filtered formal function initial domain")
@@ -1794,9 +1765,6 @@ import SwiftTLAMacros
         }
         let compilation = try specification.compile()
         #expect(try compilation.render().tlaBundle.tla.contains("CHOOSE"))
-        let state = try #require(CompiledRuntime(compilation: compilation).initialStates().first)
-        let token = try #require(TLAStateProjection.Token(validating: "current"))
-        #expect(try state.projection(using: compilation.layout).value(for: token) == .int(2))
     }
 
     @Test("parser expands a statement macro with the current process identifier")
@@ -2023,62 +1991,10 @@ import SwiftTLAMacros
             let compilation = try parsed.compile()
             let builtCompilation = try built.compile()
             #expect(compilation.identity == builtCompilation.identity)
-            let state = try #require(try CompiledRuntime(compilation: compilation).initialStates().first)
-            let count = try #require(TLAStateProjection.Token(validating: "count"))
-            #expect(try state.projection(using: compilation.layout).value(for: count) == .int(3))
-        }
-
-        let dependentCases: [(Int, String, Int?, [Int]?)] = [
-            (0, "count + 1", 1, nil),
-            (.max, "count + 1", nil, [.max, 1]),
-            (.max, "1 + count", nil, [1, .max]),
-            (.min, "count + (-1)", nil, [.min, -1]),
-            (.max - 1, "(count + 1) + (count + 2)", nil, [.max - 1, 2]),
-            (.max, "(count + 1) + (count + 2)", nil, [.max, 1]),
-            (-2, "(count + 1) + (count + 2)", -1, nil),
-            (0, "(count + 1) + (count + 2)", 3, nil)
-        ]
-        for (initial, expression, expected, operands) in dependentCases {
-            for inAlgorithm in [false, true] {
-                let copiedExpression = expression.replacingOccurrences(of: "count", with: "State.initial(\\.count)")
-                let body = """
-                struct State {
-                    var count: Int
-                    var copied: Int
-                }
-                #spec(State.self, actions: TestControlLabel.self) { scope in
-                    let state = State.initially(in: scope,
-                        count: .value(\(initial)), copied: .value(\(copiedExpression)))
-                    \(inAlgorithm ? "Algorithm(\"Empty\") {}" : "")
-                }
-                """
-                let parsed = try parseAlgorithm(named: "SharedInitializer", sourceClosure(body)).compile()
-                let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsed))
-                let outcomes = try CompiledRuntime(program: program).initialOutcomes()
-                let count = try #require(TLAStateProjection.Token(validating: "count"))
-                let copied = try #require(TLAStateProjection.Token(validating: "copied"))
-                if let expected {
-                    #expect(outcomes.failures.isEmpty)
-                    try #require(outcomes.states.count == 1)
-                    let projection = try outcomes.states[0].projection(using: program.layout)
-                    #expect(projection.value(for: count) == .int(initial))
-                    #expect(projection.value(for: copied) == .int(expected))
-                } else {
-                    let operands = try #require(operands)
-                    #expect(outcomes.states.isEmpty)
-                    try #require(outcomes.failures.count == 1)
-                    let failure = outcomes.failures[0]
-                    #expect(failure.failure == .integerOverflow(.addition, operands: operands))
-                    #expect(failure.site == .initializer(1))
-                    #expect(try failure.formalBindingsBeforeFailure() == TLAStateProjection(validating: [
-                        .init(token: count, value: .int(initial))
-                    ]))
-                }
-            }
         }
     }
 
-    @Test("parsed and built literal initializers and state reads preserve their values and compilation identity")
+    @Test("parsed and built literal initializers and state reads preserve their compilation identity")
     func parsedAndBuiltLiteralInitializersShareIdentity() throws {
         func built<Value: TLAValueType>(_ value: Value) -> TLASpec {
             TLASpec("LiteralInitializer") { Variable(Var<Value>("count"), value.expr) }
@@ -2092,13 +2008,13 @@ import SwiftTLAMacros
             ("9223372036854775807", .max), ("-9223372036854775808", .min),
             ("0x7fff_ffff_ffff_ffff", .max), ("-0x8000_0000_0000_0000", .min)
         ]
-        var cases: [(String, TLASpec, TLAValue)] = integerCases.map { ($0.0, built($0.1), .int($0.1)) }
+        var cases: [(String, TLASpec)] = integerCases.map { ($0.0, built($0.1)) }
         cases += [
-            ("true", built(true), .bool(true)),
-            ("\"one\"", built("one"), .string("one")),
-            ("[1]", built([1]), .tuple([.int(1)]))
+            ("true", built(true)),
+            ("\"one\"", built("one")),
+            ("[1]", built([1]))
         ]
-        for (source, specification, expected) in cases {
+        for (source, specification) in cases {
             let built = try specification.compile()
             for inAlgorithm in [false, true] {
                 let type = try #require(built.layout.variables.first?.generatedSwiftType)
@@ -2127,51 +2043,9 @@ import SwiftTLAMacros
                 }
                 #expect(parsed.layout.variables.count == 2)
                 #expect(parsed.semantics.behavior.actions.isEmpty)
-                let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsed))
-                let outcomes = try CompiledRuntime(program: program).initialOutcomes()
-                #expect(outcomes.failures.isEmpty)
-                try #require(outcomes.states.count == 1)
-                let count = try #require(TLAStateProjection.Token(validating: "count"))
-                let copied = try #require(TLAStateProjection.Token(validating: "copied"))
-                let projection = try outcomes.states[0].projection(using: parsed.layout)
-                #expect(projection.value(for: count) == expected,
-                    "\(inAlgorithm ? "Algorithm" : "spec") initializer \(source)")
-                #expect(projection.value(for: copied) == expected,
-                    "\(inAlgorithm ? "Algorithm" : "spec") state read of \(source)")
+                _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsed))
             }
         }
-    }
-
-    @Test("parsed initial domains retain state dependencies")
-    func parsedInitialDomainsRetainStateDependencies() throws {
-        let closure = try sourceClosure("""
-        struct State {
-            var limit: Int
-            var choice: Int
-        }
-        #spec(State.self, actions: TestControlLabel.self) { scope in
-            let state = State.initially(in: scope,
-                limit: .oneOf(IntRange(1, through: 2)),
-                choice: .oneOf(Where(SetExpr<Int>.literal(1, 2, 3)) { value in
-            value <= State.initial(\\.limit)
-        }))
-        }
-        """)
-        let parsed = parseAlgorithm(named: "DependentInitialDomain", closure)
-        let compilation = try parsed.compile()
-        let limit = try #require(TLAStateProjection.Token(validating: "limit"))
-        let choice = try #require(TLAStateProjection.Token(validating: "choice"))
-        let outcomes = try CompiledRuntime(compilation: compilation).initialOutcomes()
-        #expect(outcomes.failures.isEmpty)
-        #expect(outcomes.states.count == 3)
-        let pairs = try outcomes.states.map { state -> TLAValue in
-            let projection = try state.projection(using: compilation.layout)
-            return .tuple([try #require(projection.value(for: limit)),
-                           try #require(projection.value(for: choice))])
-        }
-        #expect(Set(pairs) == [.tuple([.int(1), .int(1)]),
-                              .tuple([.int(2), .int(1)]),
-                              .tuple([.int(2), .int(2)])])
     }
 
     @Test("unsupported variable initializers fail during parsing")

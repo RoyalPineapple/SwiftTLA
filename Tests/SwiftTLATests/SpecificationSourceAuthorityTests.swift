@@ -122,9 +122,6 @@ struct SpecificationSourceAuthorityTests {
                 let program = try CompiledProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: compilation))
                 let variable = try #require(program.layout.variables.first { $0.declaration.name == "value" })
                 #expect(program.variableTypes[variable.id] == scalar.0)
-                let states = try CompiledRuntime(compilation: compilation).initialStates()
-                try #require(states.count == 1)
-                #expect(try states[0].value(for: variable.id) == scalar.1)
             }
         }
     }

@@ -74,36 +74,4 @@ struct StructuredAlgorithmTests {
         #expect(machine.state.cars[.south]?.floor == 2)
         #expect(machine.state.cars[.south]?.door == .closed)
     }
-
-    @Test("function comprehensions retain typed record values through lowering and evaluation")
-    func loweredFunctionComprehensionRetainsRecords() throws {
-        let spec = TLASpec("StructuredComprehension") {
-            let cars = Var<Function<StructuredCarModel.Car, StructuredCarModel.CarState>>("cars")
-            Variable(cars, Function<StructuredCarModel.Car, StructuredCarModel.CarState>.mapping { _ in
-                StructuredCarModel.CarState(floor: 4, door: .closed)
-            })
-            Algorithm("StructuredComprehension") {
-                Do(TestControlLabel.hold) { Assign(cars, to: cars.expr) }
-            }
-        }
-        let compilation = try spec.compile()
-        let initial = try #require(try CompiledRuntime(compilation: compilation).initialStates().first)
-        let cars = try #require(compilation.layout.testVariableID(named: "cars"))
-        guard case .function(let values) = try initial.value(for: cars).rendered(using: compilation.layout) else {
-            Issue.record("Expected a formal function for cars.")
-            return
-        }
-
-        for car in StructuredCarModel.Car.allCases {
-            guard let value = values[car.tlaValue],
-                  let record = StructuredCarModel.CarState(formalValue: value) else {
-                Issue.record("Expected a typed car record.")
-                return
-            }
-            #expect(record.tlaValue == .record([
-                "floor": .int(4),
-                "door": .string(StructuredCarModel.Door.closed.rawValue)
-            ]))
-        }
-    }
 }

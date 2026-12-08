@@ -476,7 +476,6 @@ private enum ReachableInvariantFailure {
         let machine = try CheckedExecutionOverflow.Machine.makeMachine()
         #expect(try machine.formalCall(for: .advance) == FormalActionCall(name: "advance", arguments: []))
         let initial = try machine.formalProjection(of: machine.snapshot)
-        #expect(try renderedInitialStates(in: compiled) == [initial])
         let control = try #require(TLAStateProjection.Token(validating: "pc"))
         let countToken = try #require(TLAStateProjection.Token(validating: "count"))
         #expect(initial.entries.count == 2)

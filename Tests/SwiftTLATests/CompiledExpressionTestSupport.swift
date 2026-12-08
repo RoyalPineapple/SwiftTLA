@@ -45,9 +45,25 @@ func compiledValue(
     recursiveFuncs: recursiveFunctions,
     formalOperatorDefinitions: formalOperators
   )
-  let compilation = try specification.compile()
-  let initial = try firstCompiledState(in: compilation)
-  return try renderedValue(named: resultName, in: initial, compilation: compilation)
+  return try renderedInitialValue(named: resultName, in: specification.compile())
+}
+
+/// Evaluates deterministic initializers in the compiler's dependency order.
+func initialValues(in compilation: CompiledSpecification) throws -> [VariableID: CompiledValue] {
+  var values: [VariableID: CompiledValue] = [:]
+  for (variable, initialization) in compilation.semantics.behavior.initializations {
+    guard case .value(let initializer) = initialization else {
+      throw CompiledEvaluationError.uninitializedVariable(variable)
+    }
+    values[variable] = try CompiledEvaluator(variableValues: values, operators: compilation.semantics.operators)
+      .evaluate(initializer)
+  }
+  return values
+}
+
+func renderedInitialValue(named name: String, in compilation: CompiledSpecification) throws -> TLAValue {
+  let variable = try #require(compilation.layout.testVariableID(named: name))
+  return try #require(try initialValues(in: compilation)[variable]).rendered(using: compilation.layout)
 }
 
 func projection(_ values: [(String, TLAValue)]) throws -> TLAStateProjection {
