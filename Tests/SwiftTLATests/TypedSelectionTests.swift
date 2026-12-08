@@ -73,7 +73,7 @@ struct TypedSelectionTests {
     @Test("Boolean selection prefers false in both generated outputs")
     func booleanSelectionUsesLeastMember() throws {
         let model = try compiledFixture(BooleanSelection.self, in: "TypedSelectionFixtures.swift")
-        let compilation = try #require(model.specification)
+        let compilation = model.specification
         let action = try #require(model.program.behavior.actions.first)
         guard case .and(.guard_(let control), let body) = action.body,
               case .equal = control.operation,
@@ -116,7 +116,7 @@ struct TypedSelectionTests {
     @Test("Enum selection uses the same canonical case order in Swift and TLA+")
     func enumSelectionUsesLeastMember() throws {
         let model = try compiledFixture(EnumSelection.self, in: "TypedSelectionFixtures.swift")
-        let compilation = try #require(model.specification)
+        let compilation = model.specification
         let action = try #require(model.program.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,
@@ -156,7 +156,7 @@ struct TypedSelectionTests {
     @Test("Closed String selection uses the same least value in Swift and TLA+")
     func stringSelectionUsesLeastMember() throws {
         let model = try compiledFixture(StringSelection.self, in: "TypedSelectionFixtures.swift")
-        let compilation = try #require(model.specification)
+        let compilation = model.specification
         let action = try #require(model.program.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,
@@ -194,7 +194,7 @@ struct TypedSelectionTests {
     @Test("Canonical Unicode selection has the same least value in Swift and TLA+")
     func canonicalUnicodeSelectionUsesLeastMember() throws {
         let model = try compiledFixture(CanonicalUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift")
-        let compilation = try #require(model.specification)
+        let compilation = model.specification
         let action = try #require(model.program.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,

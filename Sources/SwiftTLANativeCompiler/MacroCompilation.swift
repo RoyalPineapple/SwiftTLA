@@ -23,10 +23,6 @@ package final class MacroCompilation: Sendable {
     var machineTypeName: String { namespace && !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) ? typeName + ".Machine" : typeName }
     let api: GeneratedMachineAPI
     package let program: CompiledProgram
-    /// The specification the syntax parser read from the model's source, and its compilation.
-    /// Both are nil for a program that was not compiled from model source.
-    package let parsedSpecification: TLASpec?
-    package let specification: CompiledSpecification?
     package func containsSourceNominal(_ type: CompiledValueType) -> Bool {
         var pending = [type]
         while let value = pending.popLast() {
@@ -79,10 +75,7 @@ package final class MacroCompilation: Sendable {
          stackSeedSource: OrderedIntStackSeedSource? = nil,
          procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = [],
          sequentialAssignmentTargets: [ActionID: [BinderID: VariableID]] = [:],
-         orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] = [:],
-         parsedSpecification: TLASpec? = nil, specification: CompiledSpecification? = nil) throws {
-        self.parsedSpecification = parsedSpecification
-        self.specification = specification
+         orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] = [:]) throws {
         self.authoredStorageRecords = authoredStorageRecords
         self.authoredSwiftStringFields = authoredSwiftStringFields
         self.authoredSwiftSetFields = authoredSwiftSetFields

@@ -34,7 +34,7 @@ struct PetersonCorpusExecutionTests {
         #expect(native.refinementFailures.isEmpty)
         #expect(native.safetyViolations.isEmpty)
         #expect(native.deadlockedStates.isEmpty)
-        let compilation = try PetersonModel.spec.compile()
+        let compilation = try syntaxSpecification(PetersonModel.self, in: "../../Ports/Sources/UpstreamPorts/locks_auxiliary_vars/Peterson.swift")
         let formal = try ModelChecker(compilation: compilation,
             configuration: .init(maximumStateLimit: 1_000, symmetryReduction: .disabled)).explore()
         #expect(formal.isComplete)
