@@ -8,6 +8,8 @@ package final class MacroCompilation: Sendable {
         hasPublicActionDeclarations || (namespace && authoredHeader?.actions != nil && !api.actions.isEmpty)
     }
     let hasPublicActionDeclarations: Bool
+    /// The authored arguments of each `Expect`, by name.
+    let publicActionArguments: [String: String]
     package let isParameterlessRefinementTarget: Bool
     let authoredStorageRecords: Set<CompiledValueType>
     let authoredSwiftStringFields: [CompiledValueType: Set<String>]
@@ -75,7 +77,9 @@ package final class MacroCompilation: Sendable {
          stackSeedSource: OrderedIntStackSeedSource? = nil,
          procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = [],
          sequentialAssignmentTargets: [ActionID: [BinderID: VariableID]] = [:],
-         orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] = [:]) throws {
+         orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] = [:],
+         publicActionArguments: [String: String] = [:]) throws {
+        self.publicActionArguments = publicActionArguments
         self.authoredStorageRecords = authoredStorageRecords
         self.authoredSwiftStringFields = authoredSwiftStringFields
         self.authoredSwiftSetFields = authoredSwiftSetFields

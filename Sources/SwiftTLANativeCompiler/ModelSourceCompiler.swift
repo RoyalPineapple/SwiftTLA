@@ -193,7 +193,10 @@ package enum TLASpecVerifier {
                 directCopyLexicalSource: directCopySource == nil ? nil : parser.registeredDirectCopyLexicalSource,
                 stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources,
                 sequentialAssignmentTargets: compilation.orderedSequentialAssignmentTargets,
-                orderedActionComparisons: compilation.orderedActionComparisons
+                orderedActionComparisons: compilation.orderedActionComparisons,
+                publicActionArguments: Dictionary(parsed.publicActionDeclarations.compactMap { declaration in
+                    (declaration.declaration as? ParsedPublicAction).map { ($0.reference.name, $0.arguments) }
+                }, uniquingKeysWith: { first, _ in first })
             )
             return (model, evidence)
         } catch let diagnostic as CompilationDiagnostic {
