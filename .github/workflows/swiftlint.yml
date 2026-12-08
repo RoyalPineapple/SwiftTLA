@@ -29,6 +29,7 @@ env:
   # Official SwiftLint image, pinned to an exact release. The job log records the
   # resolved digest so the pin can be tightened to a digest.
   SWIFTLINT_IMAGE: ghcr.io/realm/swiftlint:0.63.3
+  # The image's entrypoint is `swiftlint`, so the commands below pass only its arguments.
   # Lint scope: every module under Sources/ (the package's product and macro modules).
   # Tests/, Ports/ and Examples/ are not linted yet.
   SWIFTLINT_PATHS: Sources
@@ -56,9 +57,9 @@ jobs:
           set -euo pipefail
           docker pull --quiet "$SWIFTLINT_IMAGE"
           docker image inspect --format 'SwiftLint image digest: {{index .RepoDigests 0}}' "$SWIFTLINT_IMAGE"
-          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$SWIFTLINT_IMAGE" swiftlint version
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$SWIFTLINT_IMAGE" version
           docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$SWIFTLINT_IMAGE" \
-            swiftlint lint --config .swiftlint.yml --strict --baseline "$BASELINE" \
+            lint --config .swiftlint.yml --strict --baseline "$BASELINE" \
               --reporter github-actions-logging $SWIFTLINT_PATHS
 
   write-baseline:
@@ -79,7 +80,7 @@ jobs:
           # them all, so the exit status is reported but the written baseline is what counts.
           status=0
           docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$SWIFTLINT_IMAGE" \
-            swiftlint lint --config .swiftlint.yml --write-baseline ".build/swiftlint/$BASELINE" \
+            lint --config .swiftlint.yml --write-baseline ".build/swiftlint/$BASELINE" \
               --reporter summary $SWIFTLINT_PATHS || status=$?
           echo "swiftlint exit status: $status"
           test -s ".build/swiftlint/$BASELINE"
