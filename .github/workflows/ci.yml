@@ -274,7 +274,9 @@ jobs:
         run: jq -e 'length == 3 and all(. == "success")' <<< "$RESULTS"
 
   semantic-proof-workers:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
+    # Proof jobs are diagnostics. They do not run on pull requests, so they never
+    # compete with the required checks for runners; they run on pushes to main and manual runs.
+    if: ${{ github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
     strategy:
       fail-fast: false
       matrix:
@@ -411,7 +413,9 @@ jobs:
     # Diagnostic: subdirectory modules (LanguageArgument/, AtomicScheduler/, CompilerOutput/)
     # and top-level modules that import from them, each staged with its import closure.
     # Reports proved / failed / not attempted per module; fails if any attempted module fails.
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
+    # Proof jobs are diagnostics. They do not run on pull requests, so they never
+    # compete with the required checks for runners; they run on pushes to main and manual runs.
+    if: ${{ github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
     strategy:
       fail-fast: false
       matrix:
@@ -458,7 +462,7 @@ jobs:
 
   semantic-proof-diagnostic:
     needs: semantic-proof-workers
-    if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
+    if: ${{ always() && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
