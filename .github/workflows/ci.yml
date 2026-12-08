@@ -26,6 +26,12 @@ concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && inputs.proof_family != '' && inputs.proof_family != 'none' && format('{0}-family-{1}-{2}-{3}', github.workflow, inputs.proof_family, github.sha, github.run_id) || format('{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
 
+# Read-only token. `actions: read` lets the camera-parity step download the pinned TLC
+# build artifact with FINITE_GRAPH_GITHUB_TOKEN.
+permissions:
+  contents: read
+  actions: read
+
 env:
   SWIFT_TLA_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
 
@@ -135,21 +141,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON('["ordinary","upstream"]') }}
+        # `scenarios` runs every registered validation scenario through the native checker
+        # (ScenarioValidationTests). It is slow, so it has its own leg and its own time limit.
+        suite: ${{ fromJSON('["ordinary","upstream","scenarios"]') }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
-    timeout-minutes: 120
+    timeout-minutes: ${{ matrix.suite == 'scenarios' && 350 || 120 }}
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
 
       - name: Run complete Swift test suite
-        timeout-minutes: 115
+        timeout-minutes: ${{ matrix.suite == 'scenarios' && 340 || 115 }}
         run: |
+          set -o pipefail
           configuration=release
           case '${{ matrix.suite }}' in
             ordinary) configuration=debug; selection=(--skip 'UpstreamParityTests|ScenarioValidationTests') ;;
             upstream) selection=(--filter UpstreamParityTests) ;;
+            scenarios) selection=(--filter ScenarioValidationTests) ;;
             *) exit 64 ;;
           esac
           mkdir -p .build/test-diagnostics
@@ -182,7 +192,10 @@ jobs:
               launch=(bash scripts/run-with-swift-resource-monitor.sh "${launch[@]}" -Xswiftc -gline-tables-only)
             fi
           fi
-          "${launch[@]}" --configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 3 || 1 }}" --no-parallel "${selection[@]}"
+          "${launch[@]}" --configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 3 || 1 }}" --no-parallel "${selection[@]}" \
+            2>&1 | tee .build/test-diagnostics/swift-test.log
+          # A filter or skip list that matches nothing must not pass.
+          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test.log
 
       - name: Compare camera requests with pinned TLC for both effects declarations
         if: matrix.suite == 'ordinary'
@@ -398,6 +411,7 @@ jobs:
   apple-client:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
     runs-on: macos-15
+    timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
