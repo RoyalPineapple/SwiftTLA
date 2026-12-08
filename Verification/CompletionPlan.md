@@ -6,7 +6,9 @@ TLC-marked upstream families at `tlaplus/Examples` revision
 module/configuration pairs are a baseline, not a cap on source-defined variants.
 The [coverage ledger](UpstreamExamples/coverage.json) owns per-criterion, module,
 configuration, and evidence status; this checklist owns only the sequence and
-admission gates. The [archived ledger](https://github.com/RoyalPineapple/SwiftTLA/blob/cf35552653ef481a0ca4a7ba35ec117d86b27845/Verification/UpstreamExamples/coverage.json) retains the historical run diary and local diagnostics. Do not credit a partial graph, timeout, or unrun configuration.
+admission gates. All evidence the ledger records is historical: it was
+recorded at earlier revisions and toolchains and does not apply to the current
+head until re-verified there (see the ledger's `evidenceStatus`). The [archived ledger](https://github.com/RoyalPineapple/SwiftTLA/blob/cf35552653ef481a0ca4a7ba35ec117d86b27845/Verification/UpstreamExamples/coverage.json) retains the historical run diary and local diagnostics. Do not credit a partial graph, timeout, or unrun configuration.
 
 ## Admit a family
 
