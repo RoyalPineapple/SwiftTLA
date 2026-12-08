@@ -1,0 +1,63 @@
+name: Gate guard
+
+# A pull request must not weaken the checks that gate it without a deliberate, visible step.
+# This job runs from the base branch (pull_request_target), so the pull request cannot edit
+# it. It never checks out or runs the pull request's code: it only reads the list of changed
+# files through the API. When a gate path changes, the pull request needs the
+# `gate-approved` label, which the owner applies.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate-guard:
+    name: Gate paths need the gate-approved label
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Compare the changed files with the gate paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          # Gate paths: workflows and actions, the case registry and tool pins, the comparator,
+          # the seeds and ledger, scripts that workflows run, and the package manifests.
+          gate='^(\.github/|\.swiftlint|Package\.swift$|Package\.resolved$|Ports/Package\.swift$|scripts/|Verification/Seeds/|Verification/Ledger/|Verification/Semantics/proof-toolchain\.json$|Verification/TemporalSymmetryConformance/|Ports/Verification/FiniteGraph/[^/]+\.json$|Ports/Tools/TLCGraphBridge/|Sources/UpstreamParity/Conformance/|Sources/TLCValidate/)'
+          : > files.txt
+          page=1
+          while :; do
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST/files?per_page=100&page=$page" \
+              --jq '.[] | .filename, (.previous_filename // empty)' > page.txt
+            [ -s page.txt ] || break
+            cat page.txt >> files.txt
+            page=$((page + 1))
+          done
+          # The files API lists at most 3000 files; a larger pull request counts as touching the gate.
+          if [ "$CHANGED_FILES" -ge 3000 ] || [ ! -s files.txt ]; then
+            touched='(more files than the API lists)'
+          else
+            touched=$(grep -E "$gate" files.txt | sort -u || true)
+          fi
+          if [ -z "$touched" ]; then
+            echo "No gate path changes."
+            exit 0
+          fi
+          echo "Gate paths changed:"
+          echo "$touched"
+          if jq -e 'index("gate-approved") != null' <<< "$LABELS" >/dev/null; then
+            echo "The gate-approved label is present."
+            exit 0
+          fi
+          echo "::error title=Gate change needs approval::This pull request changes gate paths. The owner applies the gate-approved label to allow it."
+          exit 1

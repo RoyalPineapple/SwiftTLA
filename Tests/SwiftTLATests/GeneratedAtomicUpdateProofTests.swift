@@ -227,7 +227,7 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(event.before.map(\.value) == [.int(7), .bool(true)])
 
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
-            in: GeneratedMixedPrefixOverflowModel.spec.compile()))
+            in: syntaxSpecification(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")))
         let action = try #require(program.behavior.actions.first)
         let rendered = try program.renderModule()
         let tla = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render().tlaBundle.root.tla
@@ -1241,7 +1241,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A captured Boolean reads its compiled state field")
     func capturedBooleanReadsCompiledField() throws {
-        let compiled = try GeneratedBooleanCaptureProofModel.spec.compile()
+        let compiled = try syntaxSpecification(GeneratedBooleanCaptureProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
@@ -1265,7 +1265,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A captured Boolean equality uses its compiled operands and operator")
     func capturedBooleanEqualityKeepsCompiledComparison() throws {
-        let compiled = try GeneratedBooleanEqualityProofModel.spec.compile()
+        let compiled = try syntaxSpecification(GeneratedBooleanEqualityProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         guard case .define(_, let comparison, _) = action.body,
@@ -1311,7 +1311,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A fallible captured equality keeps its checked operand and operator")
     func capturedEqualityKeepsCheckedAddition() throws {
-        let compiled = try GeneratedCheckedEqualityProofModel.spec.compile()
+        let compiled = try syntaxSpecification(GeneratedCheckedEqualityProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
@@ -1354,7 +1354,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A captured scalar predicate keeps its compiled comparison and negation")
     func capturedPredicateKeepsCompiledOperators() throws {
-        let compiled = try GeneratedPredicateCaptureProofModel.spec.compile()
+        let compiled = try syntaxSpecification(GeneratedPredicateCaptureProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         guard case .define(_, let predicate, _) = action.body,
@@ -1406,7 +1406,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A generated scalar guard evaluates its compiled predicate")
     func scalarGuardKeepsCompiledPredicate() throws {
-        let compiled = try GeneratedScalarGuardProofModel.spec.compile()
+        let compiled = try syntaxSpecification(GeneratedScalarGuardProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
@@ -1466,7 +1466,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A String guard preserves its equality and complete labeled step")
     func stringGuardPreservesEqualityAndLabeledStep() throws {
-        let compiled = try GeneratedStringGuardProofModel.spec.compile()
+        let compiled = try syntaxSpecification(GeneratedStringGuardProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
@@ -1541,7 +1541,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A generated collection guard retains its predicate")
     func collectionGuardRetainsPredicate() throws {
-        let compiled = try SetStepMachine.spec.compile()
+        let compiled = try syntaxSpecification(SetStepMachine.self, in: "CollectionCheckingFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         #expect(program.behavior.actions.count == 2)
         let action = try #require(program.behavior.actions.last)
@@ -1696,7 +1696,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("Nested sequence operands retain their evaluation and concatenation order")
     func nestedSequenceConcatenationRetainsOrder() throws {
-        let compiled = try FallibleSequenceConcatenationMachine.spec.compile()
+        let compiled = try syntaxSpecification(FallibleSequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
@@ -1732,7 +1732,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("Nested append retains its prefix length and element")
     func nestedSequenceAppendRetainsOperands() throws {
-        let compiled = try FallibleSequenceAppendMachine.spec.compile()
+        let compiled = try syntaxSpecification(FallibleSequenceAppendMachine.self, in: "CollectionCheckingFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
@@ -1756,7 +1756,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("Sequence length retains its fallible prefix operand")
     func nestedSequenceLengthRetainsPrefix() throws {
-        let compiled = try FallibleSequenceLengthMachine.spec.compile()
+        let compiled = try syntaxSpecification(FallibleSequenceLengthMachine.self, in: "CollectionCheckingFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
@@ -1780,7 +1780,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("Sequence head retains its fallible prefix operand")
     func nestedSequenceHeadRetainsPrefix() throws {
-        let compiled = try FallibleSequenceHeadMachine.spec.compile()
+        let compiled = try syntaxSpecification(FallibleSequenceHeadMachine.self, in: "CollectionCheckingFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
@@ -1804,7 +1804,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("Sequence head retains its compiled array operand")
     func sequenceHeadRetainsOperand() throws {
-        let compiled = try EmptySequenceReadMachine.spec.compile()
+        let compiled = try syntaxSpecification(EmptySequenceReadMachine.self, in: "ArrayValueFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         #expect(program.behavior.actions.count == 2)
         let action = try #require(program.behavior.actions.first)
@@ -1828,7 +1828,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("Sequence tail retains its compiled array operand")
     func sequenceTailRetainsOperand() throws {
-        let compiled = try EmptySequenceReadMachine.spec.compile()
+        let compiled = try syntaxSpecification(EmptySequenceReadMachine.self, in: "ArrayValueFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         #expect(program.behavior.actions.count == 2)
         let action = try #require(program.behavior.actions.last)
@@ -1852,7 +1852,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("Sequence edits retain their compiled sequence and index operands")
     func sequenceEditsRetainOperands() throws {
-        let compiled = try SequenceEditBoundsMachine.spec.compile()
+        let compiled = try syntaxSpecification(SequenceEditBoundsMachine.self, in: "ArrayValueFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         #expect(program.behavior.actions.count == 2)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
@@ -1884,7 +1884,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("Indexed sequence reads retain their compiled operands")
     func indexedSequenceReadRetainsOperands() throws {
-        let compiled = try ArrayReadOutsideDomainMachine.spec.compile()
+        let compiled = try syntaxSpecification(ArrayReadOutsideDomainMachine.self, in: "ArrayValueFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
@@ -1911,7 +1911,7 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("A generated scalar conditional selects its compiled predicate")
     func scalarConditionalKeepsCompiledPredicate() throws {
-        let compiled = try GeneratedScalarConditionalProofModel.spec.compile()
+        let compiled = try syntaxSpecification(GeneratedScalarConditionalProofModel.self, in: "../../Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(

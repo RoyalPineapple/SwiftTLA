@@ -9,7 +9,7 @@ import UpstreamParity
 struct ParameterResolutionTests {
     @Test("macro declarations retain names, source locations, and range structure")
     func retainsSourceDeclarations() throws {
-        let spec = ConfiguredCounter.spec
+        let spec = try syntaxSource(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
         #expect(spec.parameters.map { $0.reference.name } == ["limit", "stopAtLimit"])
         let compilation = try spec.compile()
         for (source, lowered) in zip(spec.parameters, compilation.layout.parameters) {
@@ -83,7 +83,7 @@ struct ParameterResolutionTests {
 
     @Test("legacy export rejects unbound model parameters instead of emitting invalid TLA")
     func rejectsUnboundExport() throws {
-        let compilation = try ConfiguredCounter.spec.compile()
+        let compilation = try syntaxSpecification(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
         #expect(throws: CompilationDiagnostic.self) { try compilation.render() }
     }
 

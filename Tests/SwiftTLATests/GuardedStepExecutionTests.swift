@@ -219,7 +219,7 @@ struct GuardedStepExecutionTests {
             .appendingPathComponent("../../Verification/Semantics/CheckedGuardOverflow.tla")
             .standardizedFileURL
         #expect(output == (try String(contentsOf: proofInput, encoding: .utf8)))
-        let compilation = try CheckedGuardOverflow.spec.compile()
+        let compilation = try syntaxSpecification(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
             typeName: "CheckedGuardOverflow", program: program))

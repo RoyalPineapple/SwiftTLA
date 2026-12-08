@@ -181,6 +181,6 @@ struct PropertyDeclarationNamesTests {
         #expect(cfg.contains("INVARIANT safe"))
         #expect(cfg.contains("PROPERTY response"))
         #expect(try rendered.plusCalBundle().root.cfg == cfg)
-        #expect(try QualifiedPropertyClaims.spec.compile().identity == QualifiedPropertyClaims.spec.compile().identity)
+        #expect(try syntaxSpecification(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").identity == syntaxSpecification(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").identity)
     }
 }

@@ -97,7 +97,7 @@ struct MathematicalIntegerDomainTests {
             #expect(lines.contains { $0.hasPrefix("__SwiftTLAInitialOverflowFailure") },
                 "A mathematical domain prefix dropped the dependent initializer failure")
             if values.isEmpty {
-                let compilation = try MathematicalIntegerDomainModel.spec.compile()
+                let compilation = try syntaxSpecification(MathematicalIntegerDomainModel.self, in: "MathematicalIntegerDomainFixtures.swift")
                 let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
                 let copy = try #require(program.layout.variables.first { $0.declaration.name == "copy" })
                 let value = try #require(program.layout.variables.first { $0.declaration.name == "value" })
@@ -182,7 +182,7 @@ struct MathematicalIntegerDomainTests {
             #expect(failure == .nonEnumerableIntegerDomain)
         }
         do {
-            let result = try CompiledRuntime(compilation: MathematicalIntegerDomainModel.spec.compile()).initialOutcomes()
+            let result = try CompiledRuntime(compilation: syntaxSpecification(MathematicalIntegerDomainModel.self, in: "MathematicalIntegerDomainFixtures.swift")).initialOutcomes()
             Issue.record("Compiled non-enumerable Int returned model outcomes: states=\(result.states.count), failure=\(String(describing: result.firstFailure)), initializer=\(String(describing: result.firstFailureInitializerOrdinal))")
         } catch let failure as EvalError {
             #expect(failure == .nonEnumerableIntegerDomain)

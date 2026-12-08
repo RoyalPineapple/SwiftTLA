@@ -58,7 +58,7 @@ struct ConditionalStepProofTests {
 
     @Test("Compiled conditional selects the branch from the prior atomic write")
     func compiledConditionalBranches() throws {
-        let compilation = try ConditionalStepProofModel.spec.compile()
+        let compilation = try syntaxSpecification(ConditionalStepProofModel.self, in: "ConditionalStepProofFixtures.swift")
         let runtime = CompiledRuntime(compilation: compilation)
         let pc = try #require(compilation.layout.testVariableID(named: "pc"))
         let chooseFirst = try #require(compilation.layout.testVariableID(named: "chooseFirst"))

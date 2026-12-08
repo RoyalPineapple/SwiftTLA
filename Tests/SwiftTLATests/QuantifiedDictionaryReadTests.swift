@@ -3,7 +3,7 @@ import Testing
 
 struct QuantifiedDictionaryReadTests {
     @Test func aClosureParameterCanShareAnAuthoredFieldName() throws {
-        let compiled = try QualifiedFieldRead.spec.compile()
+        let compiled = try syntaxSpecification(QualifiedFieldRead.self, in: "QuantifiedDictionaryReadFixtures.swift")
         let runtime = CompiledRuntime(compilation: compiled)
         let state = try #require(try runtime.initialStates().first)
         let predicate = try #require(compiled.semantics.behavior.invariants.first { $0.name == "separateBindings" })
@@ -14,7 +14,7 @@ struct QuantifiedDictionaryReadTests {
     }
 
     @Test func repeatedReadsRespectTheKeyAndFirstReachedFailure() throws {
-        let compiled = try QuantifiedDictionaryReadModel.spec.compile()
+        let compiled = try syntaxSpecification(QuantifiedDictionaryReadModel.self, in: "QuantifiedDictionaryReadFixtures.swift")
         let runtime = CompiledRuntime(compilation: compiled)
         let state = try #require(try runtime.initialStates().first)
         func holds(_ name: String) throws -> Bool {

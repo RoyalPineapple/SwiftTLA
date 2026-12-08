@@ -35,15 +35,15 @@ struct SymmetryParserFidelityTests {
     }
 
     @Test("Symmetry participates in generated parser-builder fidelity")
-    func macroExpansionPreservesSymmetry() {
-        #expect(GeneratedSymmetryModel.spec.symmetrySets == [
+    func macroExpansionPreservesSymmetry() throws {
+        #expect(try syntaxSource(GeneratedSymmetryModel.self, in: "SymmetryParserFidelityTests.swift").symmetrySets == [
             SymmetrySet(variableName: "TxId", values: [.string("t1"), .string("t2")])
         ])
     }
 
     @Test("Configured symmetry retains the parameter through native compilation and TLA export")
     func parameterBoundSymmetry() throws {
-        let specification = GeneratedParameterSymmetryModel.spec
+        let specification = try syntaxSource(GeneratedParameterSymmetryModel.self, in: "SymmetryParserFidelityTests.swift")
         let parameter = try #require(specification.parameters.first)
         #expect(specification.symmetrySets.map(\.domain) == [.parameter(parameter.reference)])
 

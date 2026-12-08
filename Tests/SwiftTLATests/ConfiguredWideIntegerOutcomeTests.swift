@@ -12,7 +12,7 @@ struct ConfiguredWideIntegerOutcomeTests {
         #expect(machine.state.committed)
         let rendered = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render()
         try retainConfiguredOutput(rendered)
-        let direct = try ConfiguredWideIntegerSuccessModel.spec.compile().render()
+        let direct = try syntaxSpecification(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render()
         try #require(direct.tlaBundle.usesConfiguredInt64)
         #expect(direct.tlaBundle.files == rendered.tlaBundle.files)
         #expect(rendered.invariantNames.contains("CommittedValues"))
@@ -22,7 +22,7 @@ struct ConfiguredWideIntegerOutcomeTests {
     func wideOverflowSelectsEvaluationChecking() throws {
         let rendered = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render()
         try retainConfiguredOutput(rendered)
-        let direct = try GeneratedMixedPrefixOverflowModel.spec.compile().render()
+        let direct = try syntaxSpecification(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render()
         try #require(direct.tlaBundle.usesConfiguredInt64)
         #expect(direct.tlaBundle.files == rendered.tlaBundle.files)
         #expect(rendered.intrinsicInvariantNames.count == 1)
@@ -68,7 +68,7 @@ struct ConfiguredWideIntegerOutcomeTests {
         }
         #expect(machine.state == before)
         let compiled = try compiledFixture(ConditionalArithmeticModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: ConditionalArithmeticModel.spec.compile()))
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: syntaxSpecification(ConditionalArithmeticModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")))
         let bindings = program.expressionOutlining.definitions.flatMap(\.bindings)
         #expect(bindings.contains { $0.value.operation == .add && $0.uses.count == 2 })
         try retainConfiguredOutput(compiled.render())

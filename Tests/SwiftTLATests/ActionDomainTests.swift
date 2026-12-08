@@ -10,7 +10,7 @@ struct ActionDomainTests {
         let allowed = SelectedRecordAction.Packet(count: 1, ready: false)
         let outside = machine.state.query
         #expect(outside == allowed)
-        let compilation = try SelectedRecordAction.spec.compile()
+        let compilation = try syntaxSpecification(SelectedRecordAction.self, in: "ActionDomainFixtures.swift")
         let runtime = CompiledRuntime(compilation: compilation)
         let initial = try #require(try runtime.initialStates().first)
         let predicate = try #require(compilation.semantics.behavior.invariants.first)

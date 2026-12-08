@@ -314,14 +314,14 @@ struct LocalOperatorTests {
 
   @Test("#spec parsing preserves typed local recursion")
   func sourceSpecificationRetainsTypedLocalRecursion() throws {
-    let body = try #require(GeneratedTypedLocalRecursionModel.spec.formalOperatorDefinitions.first?.body)
+    let body = try #require(try syntaxSource(GeneratedTypedLocalRecursionModel.self, in: "LocalOperatorTests.swift").formalOperatorDefinitions.first?.body)
     guard case .letIn(let operators, let call) = body else {
       Issue.record("Expected a compiled local operator")
       return
     }
     #expect(operators.first?.domain == .integerRange(.int(0), .int(4)))
     #expect(call == .recursiveCall("Count", [.int(4)]))
-    let compilation = try GeneratedTypedLocalRecursionModel.spec.compile()
+    let compilation = try syntaxSpecification(GeneratedTypedLocalRecursionModel.self, in: "LocalOperatorTests.swift")
     let compiledDefinitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
     let compiledDefinition = try #require(compilation.semantics.operators[compiledDefinitionID])
     guard case .letIn(let compiledOperators) = compiledDefinition.body.operation,
@@ -344,10 +344,10 @@ struct LocalOperatorTests {
   @Test("typed formal closures retain local recursion through #spec and Algorithm")
   func generatedAlgorithmRetainsTypedFormalDefinition() throws {
     let definition = try #require(
-      GeneratedTypedFormalDefinitionAlgorithm.spec.formalOperatorDefinitions.first
+      try syntaxSource(GeneratedTypedFormalDefinitionAlgorithm.self, in: "LocalOperatorTests.swift").formalOperatorDefinitions.first
     )
     #expect(definition.parameters == [.value("value0", typeName: "Int"), .value("value1", typeName: "Int")])
-    let compilation = try GeneratedTypedFormalDefinitionAlgorithm.spec.compile()
+    let compilation = try syntaxSpecification(GeneratedTypedFormalDefinitionAlgorithm.self, in: "LocalOperatorTests.swift")
     let compiledDefinitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
     let compiledDefinition = try #require(compilation.semantics.operators[compiledDefinitionID])
     guard case .letIn(let operators) = compiledDefinition.body.operation else {
@@ -366,10 +366,10 @@ struct LocalOperatorTests {
   @Test("captured formal definitions survive compilation, rendering, and generated execution")
   func generatedTopLevelTypedFormalDefinitionRetainsCapture() throws {
     let definition = try #require(
-      GeneratedTopLevelTypedFormalDefinitionModel.spec.formalOperatorDefinitions.first
+      try syntaxSource(GeneratedTopLevelTypedFormalDefinitionModel.self, in: "LocalOperatorTests.swift").formalOperatorDefinitions.first
     )
     #expect(definition.parameters == [.value("value0", typeName: "Int")])
-    let rendered = try GeneratedTopLevelTypedFormalDefinitionModel.spec.compile().render().tlaBundle.tla
+    let rendered = try syntaxSpecification(GeneratedTopLevelTypedFormalDefinitionModel.self, in: "LocalOperatorTests.swift").render().tlaBundle.tla
     #expect(rendered.contains("0..bound"))
     #expect(rendered.contains("SA[value0]"))
 

@@ -146,7 +146,7 @@ struct InitialFailureEvidenceTests {
         #expect(proofText.contains("SourceSyntaxIndices == <<<<1>>, <<3, 1, 2>>, <<3, 1, 2>>>>\n"))
         #expect(report.sourceInitializersSHA256 == SHA256.hex(Data(plans.utf8)))
         #expect(report.loweredInitializersSHA256 == SHA256.hex(Data(plans.utf8)))
-        #expect(report.sourceCompilationIdentity == (try CheckedAdditionPrefixInitialModel.spec.compile()).identity.description)
+        #expect(report.sourceCompilationIdentity == (try syntaxSpecification(CheckedAdditionPrefixInitialModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift")).identity.description)
         #expect(proofText.contains("THEOREM SourceInitializersMatchLoweredIR =="))
         #expect(proofText.contains("THEOREM InitializerPlansInvokeCheckedExpressionParent =="))
         #expect(proofText.contains("ProofInitialization!Expressions!LiteralReadAddCertificateSuppliesExpressionParent"))
@@ -307,7 +307,7 @@ struct InitialFailureEvidenceTests {
         let modelName = "CheckedAdditionPrefixInitialModel"
         let authored = String(decoding: authoredSource, as: UTF8.self)
         let selected = try AuthoredCopySyntax.select(source: authored, modelName: modelName)
-        let builder = CheckedAdditionPrefixInitialModel.spec
+        let builder = try syntaxSource(CheckedAdditionPrefixInitialModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift")
         let (compiled, _) = try builder.compileRetainingSequentialControl(
             retainingScalarCopyRoutes: true, retainingSequentialAssignmentTargets: true)
         let rendered = try compiled.render()

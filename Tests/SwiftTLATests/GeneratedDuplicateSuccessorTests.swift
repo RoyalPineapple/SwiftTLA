@@ -33,7 +33,7 @@ struct GeneratedDuplicateSuccessorTests {
 
     @Test("compiled exploration retains one labeled edge for identical derivations")
     func compiledGraphSendsOneSemanticTransition() throws {
-        let compilation = try GeneratedDuplicateSuccessor.spec.compile()
+        let compilation = try syntaxSpecification(GeneratedDuplicateSuccessor.self, in: "GeneratedStateMachineFixtures.swift")
         let configuration = try FiniteExplorationConfiguration(
             maximumStateLimit: 4,
             symmetryReduction: .disabled
