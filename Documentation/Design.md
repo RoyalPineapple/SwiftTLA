@@ -39,20 +39,36 @@ projections alone do not establish equal execution states.
 
 ## Independent validation
 
-TLC runs only in separate validation infrastructure. Applications, Swift model
-checking, and ordinary Swift tests must not invoke it. Tests of the validation
-protocol may use recorded data and process fixtures without executing TLC.
+TLC runs only in separate validation infrastructure. Applications and Swift
+model checking must not invoke it. Tests of the validation protocol may use
+recorded data and process fixtures without executing TLC. Exception today:
+three tests in `Tests/SwiftTLATests` (two in `PublicActionExpectationTests`,
+one in `TransitionEffectDeliveryTests`) run pinned TLC when
+`FINITE_GRAPH_TOOL_ROOT` is set. The `swift-test-suites` CI job sets it; without
+it, those tests are skipped.
 
 The product owns the DSL, compiler, generated Swift machine, TLA+ output, and
-native checker in `Sources/SwiftTLA` and `Sources/SwiftTLAPlugin`. A consumer
+native checker. `Sources/SwiftTLA` holds the runtime, the compiler middle end,
+the TLA+ renderer, and the native checker. `Sources/SwiftTLANativeCompiler`
+holds the syntax parser (`SpecParser*`) and the Swift emitter
+(`NativeSwiftEmitter*`), with shared source and output helpers in
+`Sources/SwiftTLACompilerSupport` and model expansion in
+`Sources/SwiftTLAModelExpansion`. `Sources/SwiftTLAPlugin` holds only the macro
+entry points. A consumer
 can build and check a generated machine using only the `SwiftTLA` and
 `SwiftTLAMacros` products. `Sources/UpstreamParity/Conformance`, the TLC bridge,
 and CI consume product outputs to establish independent agreement; they own
 upstream inputs, evidence comparison, caches, and retained results. They must
 not define a model's transitions or property outcomes, or add case-specific
-behavior to obtain parity. The dependency is one-way. An evidence format may
-be shared, but transition and property evaluation may not be shared between
-the native checker and TLC. Removing parity jobs removes external proof, not
+behavior to obtain parity. One bounded exception exists today: seven upstream
+cases are compared only after a port-declared rename or tuple-to-record
+rewrite of the upstream TLC states. The rewrites are declared in
+`Ports/Sources/PortRegistry/PublishedPorts.swift`, keep every value, and are
+listed in [the validation pipeline](FiniteGraphComparison.md#what-a-match-does-not-mean).
+Other per-case data (comparison mode, state limits, timeouts, community-module
+imports) selects how a case is run, not what its states mean. The dependency
+is one-way. An evidence format may be shared, but transition and property
+evaluation may not be shared between the native checker and TLC. Removing parity jobs removes external proof, not
 the ability to generate and check machines.
 
 For each DSL model and finite configuration, derive native exploration, TLA+
@@ -102,3 +118,51 @@ are not an application API, a native-checking fallback, or an independent
 implementation selected by a generated model. Formal calls remain serialization
 data for TLC action labels, not instructions for generated execution.
 The replacement and deletion requirements in `DSLDesign.md` remain part of completion.
+
+## Backstop (intended design)
+
+This section records the intended assurance design. It is a target, not a
+description of what CI enforces today. Each layer says what exists now.
+
+The syntax parser (`SpecParser` in `SwiftTLANativeCompiler`) is meant to hold
+the meaning of `#spec`. Today `#spec` expands to runtime result-builder calls,
+and `@TLAModel` parses the same closure with the syntax parser, so two code
+paths produce a source model; see the [vocabulary](Vocabulary.md#compiler-path). The in-repository validation
+pipeline is the release gate, by owner decision; it replaces the external
+`SwiftTLA-ValidationEvidence` admission repository. The
+intended cadence is tests and a few fast cases per push, the full matrix
+nightly on `main` and for each release, with release results saved. Today
+`ci.yml` runs per push and the full matrix runs only on demand.
+
+Five layers, each catching what the others miss:
+
+1. **Construct ledger tied to CI tests.** Partly exists.
+   [`LanguageProofPlan.md`](../Verification/Semantics/LanguageProofPlan.md)
+   is the construct ledger. It is maintained by hand; no CI check ties its
+   entries to tests.
+2. **Executable reference semantics with random differential tests**
+   (reference interpreter against generated Swift machine against TLC on the
+   export). Does not exist. The package-only `ModelChecker` and compiled-state
+   evaluator are older interpreters, not this reference semantics.
+3. **Corpus comparison.** Exists: the
+   [independent validation pipeline](FiniteGraphComparison.md) over the
+   registered cases. It runs on demand only; there is no nightly run and no
+   per-push smoke subset yet.
+4. **In-compiler validation, behind a build flag and reporting coverage.**
+   Partly exists. The compiler and emitter run self-checks today (for example
+   `StraightLineAssignmentCheck`, called from `ProgramResolver`, and the
+   emitter's checks of its own generated Swift). They are always on, with no
+   build flag and no coverage report.
+5. **Machine-checked lemmas.** Exists for part of the proof corpus. CI runs the proof
+   tool over the top-level `Verification/Semantics/*.tla` modules, not over
+   `LanguageArgument/`, `AtomicScheduler/`, or `CompilerOutput/`.
+
+Four rules apply to every layer:
+
+- No silent skips. A check that does not run reports that it did not run.
+- Names match mechanisms. Use "proof" or "certificate" only where a prover ran.
+- Status is generated from CI results, not written by hand. The coverage
+  ledger (`Verification/UpstreamExamples/coverage.json`) is still hand-written.
+- A pull request cannot weaken the checks that gate it (workflows, the case
+  registry, tool pins) without separate review. No mechanism in the
+  repository enforces this yet.
