@@ -3,6 +3,13 @@
   "inventory": "Verification/UpstreamExamples/inventory.json",
   "upstreamRevision": "ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10",
   "auditedSwiftSHA": "1b8c58c83be97b8b0279a1da268406f6992afda3",
+  "evidenceStatus": {
+    "summary": "Historical. Every evidence entry in this ledger was recorded at an earlier source revision and toolchain. None applies to the current head until it is re-verified on that head. Each hosted match rests on evidence for its own verifiedSourceSHA; no status here is a pass record for the current head.",
+    "auditedSwiftSHA": "auditedSwiftSHA is the original audit baseline (2026-09-18, per the 2026-12-08 audit). It is not the current head; the audit measured it as 1,976 commits behind the PR head of that day.",
+    "toolchain": "Recorded evidence names developerToolsVersion 16.4 (ci.hostedXcode). Current CI runs macOS jobs with Xcode 26.3 and builds the validation pipeline on ubuntu-24.04 by default, so the recorded evidence is for a different toolchain and platform from the one now gating.",
+    "artifacts": "Cited GitHub Actions artifacts use default 90-day retention and begin expiring on 2026-12-17. After expiry only the recorded digests and prose remain.",
+    "environmentVariants": "A configuration's status may not rank above any of its environment variants. TestGraphs.cfg and TestMCReachability.cfg stay missing although each has one registered case (GRAPH=7, recorded as an implemented variant), because their other variants are missing."
+  },
   "rules": {
     "unit": "One upstream module/configuration pair with resolved parameter and environment bindings. Every pinned configuration and required variant remains required until an explicit reviewed exclusion.",
     "sourceBinding": "Each hosted configuration or environment variant names its verifiedSourceSHA and retains matching evidence for that exact revision and toolchain. Historical matches may come from different revisions; they are progress evidence, not final-revision admission. The top-level auditedSwiftSHA remains the original audit baseline and DSL-criterion evidence anchor. Completion still requires all required checks to pass on the final pushed revision.",
@@ -9586,7 +9593,7 @@
         "artifactURL": "https://github.com/RoyalPineapple/SwiftTLA/actions/runs/36939871120/artifacts/11201318436",
         "artifactSHA256": "33692a686d120bb77a6643063269dd1df047229fdba5114dd561e30b20606703",
         "acceptanceComplete": true,
-        "scope": "Hosted ordinary job passed all 1677 tests, including GeneratedMachineSendabilityTests, PublicConversionSendabilityTests, GeneratedRecordProjectionTests, StateProjectionCapabilityTests, and ModelCollectionGeneratedMachineTests. Source audit confirms generated public value conformances and recursive projection validation; no @unchecked Sendable appears in repository-owned Sources, Tests, or Examples. This historical criterion evidence is not final-head admission or upstream configuration parity."
+        "scope": "Hosted ordinary job passed all 1677 tests, including GeneratedMachineSendabilityTests, PublicConversionSendabilityTests, GeneratedRecordProjectionTests, StateProjectionCapabilityTests, and ModelCollectionGeneratedMachineTests. ModelCollectionGeneratedMachineTests no longer exists in the tree, so this run cannot be repeated against current source. Source audit confirms generated public value conformances and recursive projection validation; no @unchecked Sendable appears in repository-owned Sources, Tests, or Examples. This historical criterion evidence is not final-head admission or upstream configuration parity."
       }]
     },
     {
