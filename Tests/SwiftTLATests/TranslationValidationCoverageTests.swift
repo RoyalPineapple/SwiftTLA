@@ -4,8 +4,8 @@ import Testing
 
 @Suite("Translation validation coverage")
 struct TranslationValidationCoverageTests {
-    @Test("The resolved assignment check accounts for every action it validates or leaves unchecked")
-    func resolvedAssignmentCheckReportsUncheckedActions() throws {
+    @Test("In-compiler translation checks account for every action they validate or leave unchecked")
+    func translationChecksReportUncheckedActions() throws {
         let model = try CompiledModel(source: """
             @TLAModel
             enum EmptyThenWriteCoverage {
@@ -43,5 +43,9 @@ struct TranslationValidationCoverageTests {
         for action in program.behavior.actions where program.requiresOrderedIntOutput(action.id) {
             #expect(resolved.outcomes[action.id] == .validated)
         }
+
+        let rendered = try program.renderModule().renderedActionValidation
+        #expect(rendered.outcomes.count == program.layout.actions.count)
+        #expect(rendered.outcomes[advance.id] == .validated)
     }
 }

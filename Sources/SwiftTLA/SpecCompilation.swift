@@ -174,6 +174,8 @@ package struct RenderedModule: Sendable, Equatable {
     package var actionFailureOperators: [String: String] = [:]
     package var orderedActionFailures: [String: [RenderedActionFailureSite]] = [:]
     package var actionCaptureGuards: [ActionID: [BinderID: StraightLineRenderedActionCheck.CaptureGuard]] = [:]
+    /// Which actions the rendered TLA+ action check compared, and why it left the others unchecked.
+    package var renderedActionValidation = TranslationValidationCoverage()
 }
 
 public struct RenderedAction: Sendable, Equatable {
@@ -2945,6 +2947,7 @@ private extension CompiledModuleMetadata {
         )
         let callsByAction = Dictionary(grouping: emittedActionCalls, by: { $0.call.action })
         var actionCaptureGuards: [ActionID: [BinderID: StraightLineRenderedActionCheck.CaptureGuard]] = [:]
+        var renderedActionValidation = TranslationValidationCoverage()
         let directModuleActions: [DirectModuleAction] = try layout.actions.enumerated().map { index, declaration in
             let compiled = behavior.actions[index]
             guard let renderedName = emittedActionNamesByID[compiled.id] else {
@@ -2970,11 +2973,14 @@ private extension CompiledModuleMetadata {
                 try StraightLineRenderedActionCheck.verifyStructure(compiled.body,
                     rendered: renderedBody, renderer: renderer)
             }
-            try StraightLineRenderedActionCheck.verify(compiled.body, rendered: renderer.checkingView(renderedBody),
+            let validated = try StraightLineRenderedActionCheck.validateAction(compiled.body,
+                rendered: renderer.checkingView(renderedBody),
                 layout: layout, binders: renderer.bindings.binders,
                 moduleName: renderer.moduleName,
                 reservedNames: renderer.reservedNames.union(renderer.bindings.operatorNames.values),
                 required: requiresIndependentCheck, enums: renderer.enums)
+            renderedActionValidation.record(compiled.id, validated ? .validated
+                : .unchecked(reason: "the action is outside the rendered scalar assignment rule"))
             return DirectModuleAction(
                 guardDefinitions: guardDefinitions,
                 sourceName: declaration.declaration.name,
@@ -3068,7 +3074,8 @@ private extension CompiledModuleMetadata {
             }),
             temporalBindingNames: renderer.bindings.binders,
             actionFailureOperators: directOutput.actionFailures, orderedActionFailures: directOutput.orderedActionFailures,
-            actionCaptureGuards: actionCaptureGuards
+            actionCaptureGuards: actionCaptureGuards,
+            renderedActionValidation: renderedActionValidation
         )
     }
 

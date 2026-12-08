@@ -804,6 +804,16 @@ package enum StraightLineRenderedActionCheck {
                        layout: CompiledLayout, binders: [BinderID: String],
                        moduleName: String? = nil, reservedNames: Set<String> = [],
                        required: Bool = false, enums: CompiledEnums = .init()) throws {
+        _ = try validateAction(action, rendered: rendered, layout: layout, binders: binders,
+            moduleName: moduleName, reservedNames: reservedNames, required: required, enums: enums)
+    }
+
+    /// Returns false, instead of passing silently, when the action's shape lies outside these output
+    /// rules and `required` is false. A required action outside the rules, or any mismatch, throws.
+    static func validateAction(_ action: CompiledActionExpr, rendered: String,
+                               layout: CompiledLayout, binders: [BinderID: String],
+                               moduleName: String? = nil, reservedNames: Set<String> = [],
+                               required: Bool = false, enums: CompiledEnums = .init()) throws -> Bool {
         let variables = Dictionary(uniqueKeysWithValues: layout.variables.map {
             ($0.id, $0.formalName)
         })
@@ -861,7 +871,7 @@ package enum StraightLineRenderedActionCheck {
             case .token(let token): expected.append(token)
             case .value(let expression):
                 if let value = sequenceValue(expression, variables: variables, binders: binders) {
-                    guard let rendered = tokens(value) else { try unsupported(); return }
+                    guard let rendered = tokens(value) else { try unsupported(); return false }
                     expected.append(contentsOf: rendered)
                     continue
                 }
@@ -877,7 +887,7 @@ package enum StraightLineRenderedActionCheck {
                 }
                 if case .add = expression.operation {
                     guard let value = addition(expression, variables: variables, binders: binders, enums: enums),
-                          let rendered = tokens(value.value) else { try unsupported(); return }
+                          let rendered = tokens(value.value) else { try unsupported(); return false }
                     expected.append(contentsOf: rendered)
                     continue
                 }
@@ -885,7 +895,7 @@ package enum StraightLineRenderedActionCheck {
                     pending.append(.value(read))
                     continue
                 }
-                guard expression.children.isEmpty else { try unsupported(); return }
+                guard expression.children.isEmpty else { try unsupported(); return false }
                 switch expression.operation {
                 case .stateVariable(let id):
                     guard let name = variables[id] else { throw mismatch() }
@@ -899,14 +909,14 @@ package enum StraightLineRenderedActionCheck {
                 case .value(.boolean(let value)): expected.append(value ? "TRUE" : "FALSE")
                 case .value(let value):
                     guard let literal = tokens(try value.rendered(using: layout).description) else {
-                        try unsupported(); return
+                        try unsupported(); return false
                     }
                     expected.append(contentsOf: literal)
                 case .controlLocation(let id):
                     guard let name = layout.controlLocation(id)?.formalName,
-                          isFormalIdentifier(name) else { try unsupported(); return }
+                          isFormalIdentifier(name) else { try unsupported(); return false }
                     expected.append(TLAValue.string(name).description)
-                default: try unsupported(); return
+                default: try unsupported(); return false
                 }
             case .action(let node):
                 switch node {
@@ -924,7 +934,7 @@ package enum StraightLineRenderedActionCheck {
                     guard let name = variables[id] else { throw mismatch() }
                     schedule([.token("UNCHANGED"), .token(name)])
                 case .guard_(let value):
-                    guard directBoolean(value) else { try unsupported(); return }
+                    guard directBoolean(value) else { try unsupported(); return false }
                     if case .value(.boolean) = value.operation {
                         schedule([.value(value)])
                     } else {
@@ -934,7 +944,7 @@ package enum StraightLineRenderedActionCheck {
                 case .define(let id, let value, let body):
                     guard let name = binders[id], isFormalIdentifier(name),
                           !variables.values.contains(name),
-                          usedBinderNames.insert(name).inserted else { try unsupported(); return }
+                          usedBinderNames.insert(name).inserted else { try unsupported(); return false }
                     let definition: [Task] = [.token("("), .token("LET"), .token(name),
                         .token("=="), .value(value), .token("IN"), .action(body), .token(")")]
                     if case .add = value.operation,
@@ -949,15 +959,16 @@ package enum StraightLineRenderedActionCheck {
                 case .or(let left, let right):
                     schedule([.token("("), .action(left), .token("\\/"), .action(right), .token(")")])
                 case .ifElse(let condition, let yes, let no):
-                    guard directBoolean(condition) else { try unsupported(); return }
+                    guard directBoolean(condition) else { try unsupported(); return false }
                     schedule(try guarded([.token("("), .token("IF"), .value(condition), .token("THEN"),
                         .token("("), .action(yes), .token(")"), .token("ELSE"),
                         .token("("), .action(no), .token(")"), .token(")")], by: condition))
-                default: try unsupported(); return
+                default: try unsupported(); return false
                 }
             }
         }
         guard let actual = tokens(rendered), actual == expected else { throw mismatch() }
+        return true
     }
 
     static func verifyDeclaration(_ action: CompiledAction, named name: String,
