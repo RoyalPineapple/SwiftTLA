@@ -129,6 +129,15 @@ func runDirectAction() throws {
 Use `isEnabled(_:)` to control user actions. Handle each error from
 `send(_:)` because application events can arrive after the view changes.
 
+### Text in state
+
+A `String` field in authored state is stored in precomposed form (Unicode NFC).
+Two strings that Swift treats as equal, such as "é" written as one character or
+as "e" plus a combining accent, are therefore one machine state and one value in
+the TLA+ export. Text read back from the machine is equal in Swift to the text
+that went in, but its bytes can differ. To keep a string byte for byte, build it
+with `FormalString(formalString:)`.
+
 ## SwiftUI
 
 The generated machine is SwiftUI state. Keep it directly in `@State`,
