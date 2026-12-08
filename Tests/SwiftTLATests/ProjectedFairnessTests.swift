@@ -15,7 +15,7 @@ struct ProjectedFairnessTests {
         #expect(tla.contains("WF_((position).progress)(Next)"))
         #expect(tla.contains("SF_((position).progress)(Next)"))
         let preserved = "Next /\\ UNCHANGED ((position).noise)"
-        let compilation = try ProjectedProgress.spec.compile()
+        let compilation = try syntaxSpecification(ProjectedProgress.self, in: "ProjectedFairnessFixtures.swift")
         func checkSpec(_ module: String) throws {
             try StraightLineRenderedActionCheck.verifyFiniteInvocations(compilation.semantics.behavior,
                 layout: compilation.layout, binders: compilation.bindings.binders, module: module)
@@ -59,7 +59,7 @@ struct ProjectedFairnessTests {
         #expect(witness.cycle == [machine.snapshot, machine.snapshot])
         #expect(witness.cycleActions == [nil])
         let tla = try compiledFixture(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift").render().tlaBundle.tla
-        let layout = try ProjectedStuttering.spec.compile().layout
+        let layout = try syntaxSpecification(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift").layout
         let fairness = try #require(StraightLineRenderedActionCheck.emittedSpecFairness(
             in: tla.components(separatedBy: "\n"), frameFields: layout.variables.map(\.formalName)))
         #expect(fairness == ["WF_(progress)(toggle)", "SF_(progress)(toggle)"])
@@ -75,7 +75,7 @@ struct ProjectedFairnessTests {
         for source: ExprSyntax in ["WeakFairnessNext(progress)", "WeakFairnessNext(on: progress, on: progress)"] {
             #expect(parser.decodeFairness(try #require(source.as(FunctionCallExprSyntax.self)), scope: scope) == nil)
         }
-        var local = ProjectedStuttering.spec
+        var local = try syntaxSource(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift")
         local.fairness = [.projected(.weakFairnessNext, .letIn([
             LocalOperator("Selected", body: .variable("progress"))
         ], .operatorApplication(.reference("Selected", arity: 0), [])))]
@@ -92,7 +92,7 @@ struct ProjectedFairnessTests {
             in: changed.components(separatedBy: "\n"), frameFields: compiled.layout.variables.map(\.formalName)) == nil)
 
         for projection: StateExpr in [.variable("missing"), .nextState(.variable("progress"))] {
-            var spec = ProjectedStuttering.spec
+            var spec = try syntaxSource(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift")
             spec.fairness = [.projected(.weakFairnessNext, projection)]
             #expect(throws: CompilationDiagnostic.self) { _ = try spec.compile() }
         }

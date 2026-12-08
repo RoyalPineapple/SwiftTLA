@@ -24,7 +24,7 @@ struct ConfiguredPlusCalExportTests {
 
     @Test("authored process-local expressions retain complete types through resolution")
     func retainsResolvedTypes() throws {
-        let compilation = try RecurringPopulation.spec.compile()
+        let compilation = try syntaxSpecification(RecurringPopulation.self, in: "../../Sources/UpstreamParity/ValidationModels/RecurringPopulation.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let authored = try #require(program.authoredAlgorithm)
         var pending: [CompiledExpression] = []

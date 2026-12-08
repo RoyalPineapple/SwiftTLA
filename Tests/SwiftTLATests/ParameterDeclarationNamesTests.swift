@@ -27,10 +27,10 @@ import Testing
         #expect(generated.tla.contains("CONSTANTS Writers"))
         #expect(generated.tla.contains("next_sequence'"))
         #expect(generated.cfg.contains("CONSTANT Writers = {1, 2}"))
-        let runtime = try UpstreamDeclarationNames.spec.compile()
-        #expect(runtime.layout.variables.map(\.formalName) == ["published", "next_sequence"])
-        let parameter = try #require(runtime.layout.parameters.first)
-        #expect(runtime.bindings.binders[parameter.binder] == "Writers")
+        let specification = try syntaxSpecification(UpstreamDeclarationNames.self, in: "ParameterDeclarationNamesFixtures.swift")
+        #expect(specification.layout.variables.map(\.formalName) == ["published", "next_sequence"])
+        let parameter = try #require(specification.layout.parameters.first)
+        #expect(specification.bindings.binders[parameter.binder] == "Writers")
     }
 
     @Test("an exact request identifies its Swift declaration when allocation cannot honor it",
@@ -88,7 +88,7 @@ import Testing
 
     @Test("parameter labels appear in typed configuration and compilation reports")
     func exposesParameterDisplayNames() throws {
-        let compiled = try LabeledParametersModel.spec.compile()
+        let compiled = try syntaxSpecification(LabeledParametersModel.self, in: "ParameterDeclarationNamesFixtures.swift")
         #expect(compiled.description.parameters.map(\.name) == ["limit", "enabled"])
         #expect(compiled.description.parameters.map(\.displayName) == ["Visit limit", "enabled"])
         #expect(LabeledParametersModel.Configuration.displayNames[\LabeledParametersModel.Configuration.limit] == "Visit limit")

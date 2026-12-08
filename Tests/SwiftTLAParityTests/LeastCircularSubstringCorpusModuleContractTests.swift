@@ -39,7 +39,7 @@ struct LeastCircularSubstringCorpusModuleContractTests {
         #expect(machine.state.matched == -1 && machine.state.cursor == 1 && machine.state.bestStart == 0)
       }
     }
-    #expect(try LeastCircularSubstringModel.spec.compile().description.actions.map(\.name) == [
+    #expect(try syntaxSpecification(LeastCircularSubstringModel.self, in: "../../Ports/Sources/UpstreamPorts/LeastCircularSubstring/LeastCircularSubstring.swift").description.actions.map(\.name) == [
       "L3", "L5", "L6", "L7", "L8", "L9", "L10", "L11", "L12", "L13", "L14", "LVR", "Terminating"
     ])
   }

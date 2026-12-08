@@ -368,8 +368,8 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("macro compilation uses the explicit formal module name")
     func macroUsesExplicitFormalModuleName() throws {
-        let compilation = try CompilerPipelineExplicitFormalNameModel.spec.compile()
-        let repeated = try CompilerPipelineExplicitFormalNameModel.spec.compile()
+        let compilation = try syntaxSpecification(CompilerPipelineExplicitFormalNameModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
+        let repeated = try syntaxSpecification(CompilerPipelineExplicitFormalNameModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
 
         #expect(compilation.description.name == "CompilerPipelineExplicitFormalName")
         #expect(compilation.identity == repeated.identity)
@@ -1193,8 +1193,8 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("scoped Algorithm declarations reach generated execution through one identity")
     func scopedAlgorithmMatchesGeneratedExecution() throws {
-        let compilation = try CompilerPipelineAlgorithmModel.spec.compile()
-        let repeated = try CompilerPipelineAlgorithmModel.spec.compile()
+        let compilation = try syntaxSpecification(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
+        let repeated = try syntaxSpecification(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
         let rendered = try compilation.render().tlaBundle.tla
         let repeatedRendered = try repeated.render().tlaBundle.tla
         var machine = try CompilerPipelineAlgorithmModel.Machine.makeMachine()
@@ -1489,8 +1489,8 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("macro-generated consumers and rendering retain the compiled identity")
     func macroGeneratedConsumersUseCompiledPayload() throws {
-        let compilation = try CompilerPipelineGeneratedModel.spec.compile()
-        let repeated = try CompilerPipelineGeneratedModel.spec.compile()
+        let compilation = try syntaxSpecification(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
+        let repeated = try syntaxSpecification(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
         let rendered = try compilation.render().tlaBundle.tla
         let repeatedRendered = try repeated.render().tlaBundle.tla
 
@@ -1500,12 +1500,12 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("#spec lowering preserves each typed variable initialization form")
     func specMacroRetainsInitializationForms() throws {
-        let source = try CompilerPipelineInitializationModel.spec.loweredSourceModel()
+        let source = try syntaxSource(CompilerPipelineInitializationModel.self, in: "CompilerPipelineCanonicalizationTests.swift").loweredSourceModel()
         let compilation = try source.compile()
         let seed = try #require(source.variables.first { $0.name == "seed" })
         let computed = try #require(source.variables.first { $0.name == "computed" })
         let choice = try #require(source.variables.first { $0.name == "choice" })
-        let repeated = try CompilerPipelineInitializationModel.spec.compile()
+        let repeated = try syntaxSpecification(CompilerPipelineInitializationModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
 
         #expect(seed.initialization == .value(.int(0)))
         #expect(computed.initialization == .expression(.add(.variable("seed"), .int(1))))

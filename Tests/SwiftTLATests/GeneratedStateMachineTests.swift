@@ -27,7 +27,7 @@ struct GeneratedStateMachineTests {
         var enabled = try ThreeParameterActionMachine.Machine.makeMachine()
         try enabled.send(.transfer(source: 2, destination: 20, amount: 200))
         #expect(enabled.state.value == 1)
-        #expect(ThreeParameterActionMachine.spec.actions[0].bindings.map(\.name) == [
+        #expect(try syntaxSource(ThreeParameterActionMachine.self, in: "GeneratedStateMachineFixtures.swift").actions[0].bindings.map(\.name) == [
             "source", "destination", "amount"
         ])
 
@@ -78,7 +78,7 @@ struct GeneratedStateMachineTests {
         #expect(parsedAction.name == sourceSpecification.actions[0].name)
         #expect(parsedAction.body == sourceSpecification.actions[0].body)
         #expect(parsedAction.bindings == sourceSpecification.actions[0].bindings)
-        #expect(EndToEndThreeParameterActionMachine.spec.actions == sourceSpecification.actions)
+        #expect(try syntaxSource(EndToEndThreeParameterActionMachine.self, in: "GeneratedStateMachineFixtures.swift").actions == sourceSpecification.actions)
 
         let expectedArguments: [[TLAValue]] = [
             [.int(1), .int(10), .int(100)], [.int(1), .int(10), .int(200)],

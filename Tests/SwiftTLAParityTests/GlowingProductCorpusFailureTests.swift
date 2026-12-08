@@ -7,7 +7,7 @@ import UpstreamPorts
 struct GlowingProductCorpusFailureTests {
     @Test("The TLA output checker rejects a different choice guard or a different candidate")
     func rejectChangedCandidateGuard() throws {
-        let compilation = try GlowingProductModel.spec.compile()
+        let compilation = try syntaxSpecification(GlowingProductModel.self, in: "../../Ports/Sources/UpstreamPorts/glowingRaccoon/GlowingProduct.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let output = try program.renderModule()
         let renderer = CompiledTLARenderer(moduleName: program.moduleName, reservedNames: [],

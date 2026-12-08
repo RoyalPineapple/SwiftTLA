@@ -19,7 +19,7 @@ struct UnboundedSequenceTests {
         #expect(throws: NativeMachineEvaluationError.nonEnumerableSequenceDomain) {
             try UnboundedSequenceModel.Machine.initialOutcomes()
         }
-        let compilation = try UnboundedSequenceModel.spec.compile()
+        let compilation = try syntaxSpecification(UnboundedSequenceModel.self, in: "UnboundedSequenceFixtures.swift")
         #expect(throws: EvalError.nonEnumerableSequenceDomain) {
             try CompiledRuntime(compilation: compilation).initialOutcomes()
         }
