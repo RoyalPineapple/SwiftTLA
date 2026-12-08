@@ -33,7 +33,7 @@ jobs:
           set -euo pipefail
           # Gate paths: workflows and actions, the case registry and tool pins, the comparator,
           # the seeds and ledger, scripts that workflows run, and the package manifests.
-          gate='^(\.github/|\.swiftlint|Package\.swift$|Package\.resolved$|Ports/Package\.swift$|scripts/|Verification/Seeds/|Verification/Ledger/|Verification/Semantics/proof-toolchain\.json$|Verification/TemporalSymmetryConformance/|Ports/Verification/FiniteGraph/[^/]+\.json$|Ports/Tools/TLCGraphBridge/|Sources/UpstreamParity/Conformance/|Sources/TLCValidate/)'
+          gate='^(\.github/|\.swiftlint|Package\.swift$|Package\.resolved$|Ports/Package\.swift$|scripts/|Verification/Seeds/|Verification/Ledger/|Verification/TemporalSymmetryConformance/|Ports/Verification/FiniteGraph/[^/]+\.json$|Ports/Tools/TLCGraphBridge/|Sources/UpstreamParity/Conformance/|Sources/TLCValidate/)'
           : > files.txt
           page=1
           while :; do

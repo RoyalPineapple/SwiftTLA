@@ -18,8 +18,6 @@ Ports/Verification/FiniteGraph/fixtures/ewd840/SequencesExt.tla whitespace=-blan
 Ports/Verification/FiniteGraph/fixtures/ewd998/* whitespace=-blank-at-eol,-blank-at-eof
 Ports/Verification/FiniteGraph/fixtures/missionaries-and-cannibals/* whitespace=-blank-at-eol,-blank-at-eof
 Ports/Verification/FiniteGraph/fixtures/echo/* whitespace=-blank-at-eol,-blank-at-eof
-# Diff context is pinned data, not source whitespace to normalize.
-Tools/TLAPS/packaging.patch whitespace=-blank-at-eol,-space-before-tab
 Ports/Verification/FiniteGraph/fixtures/barrier/* whitespace=-blank-at-eol,-blank-at-eof
 Ports/Verification/FiniteGraph/fixtures/token-ring/* whitespace=-blank-at-eol,-blank-at-eof
 Ports/Verification/FiniteGraph/fixtures/spanning/* whitespace=-blank-at-eol,-blank-at-eof

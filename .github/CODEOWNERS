@@ -11,7 +11,6 @@
 /scripts/                                              @RoyalPineapple
 /Verification/Seeds/                                   @RoyalPineapple
 /Verification/Ledger/                                  @RoyalPineapple
-/Verification/Semantics/proof-toolchain.json           @RoyalPineapple
 /Verification/TemporalSymmetryConformance/             @RoyalPineapple
 /Ports/Verification/FiniteGraph/*.json                 @RoyalPineapple
 /Ports/Tools/TLCGraphBridge/                           @RoyalPineapple
