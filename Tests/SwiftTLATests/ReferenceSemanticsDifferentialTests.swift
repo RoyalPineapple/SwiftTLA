@@ -42,6 +42,21 @@ struct ReferenceSemanticsDifferentialTests {
         }
     }
 
+    /// A known product defect, kept visible. The emitter writes `x0 <= Int.max` as
+    /// `guard (state.state.x0 <= 9223372036854775807) else { return }`, and Swift reports the
+    /// `else` as "will never be executed", which is an error when warnings are errors. The
+    /// generator avoids such comparisons until the emitter is fixed. This expectation starts
+    /// failing when the model compiles, which is the signal to remove the known-issue mark.
+    @Test("A model that compares a field with Int.max compiles without warnings")
+    func boundaryComparisonCompilesWithoutWarnings() throws {
+        let source = referenceSemanticsObserverPrelude + boundaryComparisonModel
+            + "\n\n@main\nstruct ReferenceSemanticsObserver {\n    static func main() {}\n}\n"
+        let result = try runExternalGeneratedConsumer(source)
+        withKnownIssue("the emitted guard is decided by Swift at compile time") {
+            #expect(result.status == 0, "\(result.output)")
+        }
+    }
+
     private func compare(_ models: [ReferenceSemanticsCorpusFile.Model], with output: String) {
         let prefix = "REFSEM "
         var reports: [String: ReferenceSemanticsReport] = [:]
@@ -323,3 +338,47 @@ private func runReferenceSemanticsTool(_ command: String) throws -> (status: Int
     process.waitUntilExit()
     return (process.terminationStatus, String(data: outputData, encoding: .utf8) ?? "")
 }
+
+/// The generated model that first showed the defect (seed 2026, model 2, before the generator
+/// stopped producing comparisons against `Int.max`).
+private let boundaryComparisonModel = #"""
+@TLAModel
+enum BoundaryComparisonModel {
+    struct State {
+        var x0: Int = 3
+        var x1: Int = 1
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case tick
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            Algorithm("program") {
+                Loop(Action.tick) {
+                    Either {
+                        When(state.x1 == 3, state.x0 <= 9223372036854775807) {
+                            state.x0 += state.x1
+                        }
+                        When(state.x0 != 4, state.x1 != 3) {
+                            state.x1.set(state.x0)
+                            state.x0 += state.x1 + 2
+                        }
+                        When(0 == state.x1) {
+                            state.x1 += 1
+                            state.x0 += 1
+                        }
+                    }
+                    state.x1 += state.x0
+                    state.x1.set((state.x1 + state.x0) * state.x0)
+                }
+            }
+
+            Invariant("inv0") {
+                state.x1 <= 3
+            }
+        }
+    }
+}
+"""#
