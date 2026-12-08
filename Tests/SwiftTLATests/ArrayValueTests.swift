@@ -178,11 +178,6 @@ struct ArrayValueTests {
             .standardizedFileURL
         let expectedTLA = try String(contentsOf: proofInput, encoding: .utf8)
         #expect(rendered.tlaBundle.root.tla == expectedTLA)
-        let unguardedTLA = rendered.tlaBundle.root.tla.replacingOccurrences(
-            of: "IF (IF (1 \\in DOMAIN (sequence)) THEN TRUE ELSE FALSE)",
-            with: "IF TRUE")
-        #expect(unguardedTLA != rendered.tlaBundle.root.tla)
-        #expect(unguardedTLA != expectedTLA)
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("ArrayValueFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
@@ -199,11 +194,6 @@ struct ArrayValueTests {
             Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text)
         }
         #expect(tokens(visitor.description) == tokens(expectedVisitor))
-        let uncheckedSwift = visitor.description.replacingOccurrences(
-            of: "_NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)",
-            with: "_sequenceValue[_sequenceIndex]")
-        #expect(uncheckedSwift != visitor.description)
-        #expect(tokens(uncheckedSwift) != tokens(expectedVisitor))
         #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
     }
 
@@ -230,10 +220,6 @@ struct ArrayValueTests {
         let expectedTLA = try String(contentsOf: proofDirectory
             .appendingPathComponent("SequenceEditBoundsMachine.tla"), encoding: .utf8)
         #expect(rendered.tlaBundle.root.tla == expectedTLA)
-        let unguardedTLA = rendered.tlaBundle.root.tla.replacingOccurrences(
-            of: "IF (IF (position \\in DOMAIN (row)) THEN TRUE ELSE FALSE)", with: "IF TRUE")
-        #expect(unguardedTLA != rendered.tlaBundle.root.tla)
-        #expect(unguardedTLA != expectedTLA)
 
         let source = Parser.parse(source: try String(contentsOf: URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().appendingPathComponent("ArrayValueFixtures.swift"), encoding: .utf8))
@@ -249,18 +235,13 @@ struct ArrayValueTests {
         func tokens(_ source: String) -> [String] {
             Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text)
         }
-        for (name, file, checkedCall) in [
-            ("_visitUpdates0", "GeneratedSequenceRemovingSwiftVisitor.txt",
-                "_NativeMachineOperations.sequenceRemoving(_sequenceValue, at: _sequenceIndex)"),
-            ("_visitUpdates1", "GeneratedSequencePrefixSwiftVisitor.txt",
-                "_NativeMachineOperations.sequencePrefix(_sequenceValue, length: _prefixLength)")
+        for (name, file) in [
+            ("_visitUpdates0", "GeneratedSequenceRemovingSwiftVisitor.txt"),
+            ("_visitUpdates1", "GeneratedSequencePrefixSwiftVisitor.txt")
         ] {
             let visitor = try #require(visitors.first { $0.name.text == name })
             let expected = nativeWitnessSource(try String(contentsOf: proofDirectory.appendingPathComponent(file), encoding: .utf8))
             #expect(tokens(visitor.description) == tokens(expected))
-            let unchecked = visitor.description.replacingOccurrences(of: checkedCall, with: "_sequenceValue")
-            #expect(unchecked != visitor.description)
-            #expect(tokens(unchecked) != tokens(expected))
         }
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
     }

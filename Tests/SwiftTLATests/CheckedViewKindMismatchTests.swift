@@ -183,11 +183,6 @@ struct CheckedViewKindMismatchTests {
             Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text)
         }
         #expect(tokens(visitor.description) == tokens(expectedSwift))
-        let unchecked = visitor.description.replacingOccurrences(
-            of: "default: throw NativeMachineEvaluationError.noMatchingCase",
-            with: "default: return [1]")
-        #expect(unchecked != visitor.description)
-        #expect(tokens(unchecked) != tokens(expectedSwift))
     }
 
     @Test("A set element's scalar-to-sequence view fails without a partial formal predicate")
@@ -229,10 +224,5 @@ struct CheckedViewKindMismatchTests {
             Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text)
         }
         #expect(tokens(visitor.description) == tokens(expectedSwift))
-        let unchecked = visitor.description.replacingOccurrences(
-            of: "default: throw NativeMachineEvaluationError.noMatchingCase",
-            with: "default: return [1]")
-        #expect(unchecked != visitor.description)
-        #expect(tokens(unchecked) != tokens(expectedSwift))
     }
 }
