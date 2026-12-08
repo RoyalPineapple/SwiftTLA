@@ -1,5 +1,24 @@
 # The compiler preservation argument
 
+> **Status.** These modules are a conditional roadmap, not a proof of the
+> compiler. `CompleteCompilerArgument` ([WholeLanguagePreservation.tla:699](WholeLanguagePreservation.tla))
+> assumes `WholeLanguageLocalBindings` (`:650`); its first four conjuncts
+> (`:614-617`: `FrontendRoutesCoverAccepted`, `AcceptanceRoutesFeedTheMilestones`,
+> `CompilationIsTotal`, `EveryReturnBindsItsProducts`) are four of the five
+> conjuncts of the conclusion `EveryAcceptedSpecPreservesMeaning` (`:542-547`).
+> `ActualIR`, `ActualSwift`, `ActualTLAAndCFG` and `CompilerOutcome` are
+> declared `CONSTANTS` (`:6-7`) that no module defines or instantiates. A whole-compiler proof
+> remains the owner's long-term goal and is open.
+>
+> CI: the diagnostic job `semantic-proof-staged` (group `LanguageArgument`)
+> stages each module here with its import closure and runs the pinned TLAPS on
+> it. 17 of the 19 modules can be staged from committed files;
+> `RenderedFoldTemplateEvidence` and `SeedAssignmentFrameHistory` need generated
+> byte-page modules and are reported "not attempted". The job fails if an
+> attempted module fails. Before that job existed no workflow checked this
+> directory. The local receipts cited below are not in the repository, so CI
+> cannot re-check them.
+
 Start with [the English argument for M3 and M4](m3-m4-english-proofs.md). Its [two TLA+ parents](SeedCompilerPreservation.tla) compare each actual output with the same independently defined source semantics. The [whole-language parent](WholeLanguagePreservation.tla) consumes the seed results at the earlier compiler revision and joins the later milestones on the current revision. These are proof drafts. A theorem with open production premises specifies exactly what its callers can use **if those premises are established**.
 
 [EachAcceptedInputConsumesItsOwnInitializationDomain](ArbitraryProgramPreservation.tla) specializes the composition to a free authored input. The keys come from that input’s declarations. The input can have any supported form or declaration count. The capstone chooses the domain once, before invoking its children. The per-input theorem directly consumes that capstone.
