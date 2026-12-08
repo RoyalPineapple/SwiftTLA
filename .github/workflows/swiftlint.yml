@@ -1,0 +1,95 @@
+name: SwiftLint
+
+# Enforces the repository's .swiftlint.yml on Sources/ against a committed baseline:
+# violations recorded in .swiftlint-baseline.json are tolerated, and any new violation
+# fails (--strict turns the configured warnings into errors).
+#
+# To create or refresh the baseline, dispatch this workflow with write_baseline=true,
+# download the `swiftlint-baseline` artifact, and commit it as .swiftlint-baseline.json.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      write_baseline:
+        description: Write a new baseline from the current tree and upload it as an artifact (no enforcement)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Official SwiftLint image, pinned to an exact release. The job log records the
+  # resolved digest so the pin can be tightened to a digest.
+  SWIFTLINT_IMAGE: ghcr.io/realm/swiftlint:0.63.3
+  # Lint scope: every module under Sources/ (the package's product and macro modules).
+  # Tests/, Ports/ and Examples/ are not linted yet.
+  SWIFTLINT_PATHS: Sources
+  BASELINE: .swiftlint-baseline.json
+
+jobs:
+  swiftlint:
+    name: SwiftLint (new violations in Sources)
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.write_baseline }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+
+      - name: Report that the baseline is missing
+        if: ${{ hashFiles('.swiftlint-baseline.json') == '' }}
+        run: |
+          echo "::warning title=SwiftLint not enforced::$BASELINE is not committed. Dispatch this workflow with write_baseline=true and commit the artifact."
+
+      - name: Lint Sources against the committed baseline
+        if: ${{ hashFiles('.swiftlint-baseline.json') != '' }}
+        run: |
+          set -euo pipefail
+          docker pull --quiet "$SWIFTLINT_IMAGE"
+          docker image inspect --format 'SwiftLint image digest: {{index .RepoDigests 0}}' "$SWIFTLINT_IMAGE"
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$SWIFTLINT_IMAGE" swiftlint version
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$SWIFTLINT_IMAGE" \
+            swiftlint lint --config .swiftlint.yml --strict --baseline "$BASELINE" \
+              --reporter github-actions-logging $SWIFTLINT_PATHS
+
+  write-baseline:
+    name: Write SwiftLint baseline (artifact only)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.write_baseline }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Record existing violations in Sources
+        run: |
+          set -euo pipefail
+          docker pull --quiet "$SWIFTLINT_IMAGE"
+          docker image inspect --format 'SwiftLint image digest: {{index .RepoDigests 0}}' "$SWIFTLINT_IMAGE"
+          mkdir -p .build/swiftlint
+          # Lint exits non-zero when violations at error severity exist; the baseline records
+          # them all, so the exit status is reported but the written baseline is what counts.
+          status=0
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$SWIFTLINT_IMAGE" \
+            swiftlint lint --config .swiftlint.yml --write-baseline ".build/swiftlint/$BASELINE" \
+              --reporter summary $SWIFTLINT_PATHS || status=$?
+          echo "swiftlint exit status: $status"
+          test -s ".build/swiftlint/$BASELINE"
+          python3 -c 'import json, sys; json.load(open(sys.argv[1]))' ".build/swiftlint/$BASELINE"
+          git rev-parse HEAD > .build/swiftlint/source-sha.txt
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: swiftlint-baseline
+          path: .build/swiftlint
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
