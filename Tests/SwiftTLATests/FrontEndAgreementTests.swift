@@ -7,7 +7,7 @@ import Testing
 /// suite compares the two paths for models with Bool, enum, set, and record fields.
 ///
 /// The two paths disagree on every fixture today. The canonical encodings differ in three ways
-/// (measured in CI, see Documentation/FrontEndUnification.md, "Measured disagreement"):
+/// (measured in CI by printing both canonical encodings):
 /// a literal set is one constant on one path and a set of element expressions on the other;
 /// a non-`Int` initial value is a constant on the runtime path and an expression on the syntax
 /// path; and only the syntax path tags a record with its nominal Swift type.

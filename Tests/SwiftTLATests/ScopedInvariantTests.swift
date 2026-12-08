@@ -26,7 +26,7 @@ struct ScopedInvariantTests {
         #expect(cfg.contains("INVARIANT top"))
         #expect(!cfg.contains("INVARIANT unvisited"))
         #expect(try rendered.plusCalBundle().root.cfg == cfg)
-        #expect(try ScopedInvariantMachine.spec.compile().identity == ScopedInvariantMachine.spec.compile().identity)
+        #expect(try syntaxSpecification(ScopedInvariantMachine.self, in: "ScopedInvariantFixtures.swift").identity == syntaxSpecification(ScopedInvariantMachine.self, in: "ScopedInvariantFixtures.swift").identity)
     }
 
     @Test("missing, duplicate, and bare forward definitions are rejected", arguments: 0..<3)

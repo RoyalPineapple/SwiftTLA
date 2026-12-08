@@ -20,7 +20,7 @@ struct SwiftStringFormalEncodingTests {
         }
         #expect(projected.utf8.elementsEqual(expected.utf8))
 
-        let rendered = try StringLiteralModel.spec.compile().render().tlaBundle.tla
+        let rendered = try syntaxSpecification(StringLiteralModel.self, in: "../../Sources/UpstreamParity/ValidationModels/StringLiteralModel.swift").render().tlaBundle.tla
         #expect(rendered.contains("text' = \(TLAValue.string(expected).description)"))
         #expect(rendered.contains(FormalStringEncoding.declaration))
         #expect(!rendered.contains("é"))

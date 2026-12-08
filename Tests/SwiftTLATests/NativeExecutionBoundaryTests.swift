@@ -363,7 +363,7 @@ private enum ReachableInvariantFailure {
     }
 
     private func checkDuplicateDeliveryBinding() throws {
-        let compilation = try DuplicateExecutionPaths.spec.compile()
+        let compilation = try syntaxSpecification(DuplicateExecutionPaths.self, in: "NativeExecutionBoundaryTests.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "DuplicateExecutionPaths", program: program))
         let members = try emitter.machineMembers()
@@ -452,7 +452,7 @@ private enum ReachableInvariantFailure {
 
     @Test("Generated addition uses checked Swift execution and a matching TLA failure rule")
     func renderedOverflowMatchesGeneratedFailure() throws {
-        let compiled = try CheckedExecutionOverflow.spec.compile()
+        let compiled = try syntaxSpecification(CheckedExecutionOverflow.self, in: "NativeExecutionBoundaryTests.swift")
         let count = try #require(compiled.layout.variables.first { $0.declaration.name == "count" })
         let pc = try #require(compiled.layout.variables.first { $0.declaration.name == "pc" })
         let advance = try #require(compiled.layout.controlLocations.first { $0.renderedName == "advance" })
@@ -503,7 +503,7 @@ private enum ReachableInvariantFailure {
 
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let generatedAction = try #require(program.behavior.actions.first)
-        let sourceAction = try #require(CheckedExecutionOverflow.spec.loweredSourceModel().actions.first)
+        let sourceAction = try #require(try syntaxSource(CheckedExecutionOverflow.self, in: "NativeExecutionBoundaryTests.swift").loweredSourceModel().actions.first)
         try StraightLineAssignmentCheck.verifyCompiled(sourceAction,
             bindings: generatedAction.bindings, body: generatedAction.body, layout: program.layout)
         guard case .and(.guard_(let compiledControlGuard), let compiledTail) = generatedAction.body,
@@ -752,7 +752,7 @@ private enum ReachableInvariantFailure {
 
     @Test("Nested arithmetic output retains its compiled operations and operand order")
     func nestedArithmeticOutputRetainsCompiledOperations() throws {
-        let compiled = try GeneratedArithmeticFailureOrderModel.spec.compile()
+        let compiled = try syntaxSpecification(GeneratedArithmeticFailureOrderModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
@@ -781,7 +781,7 @@ private enum ReachableInvariantFailure {
 
     @Test("generated subtraction preserves complete transitions and overflow failures")
     func subtractionPreservesGeneratedOutcomes() throws {
-        let compiled = try CheckedSubtractionOverflow.spec.compile()
+        let compiled = try syntaxSpecification(CheckedSubtractionOverflow.self, in: "NativeExecutionBoundaryTests.swift")
         let step = try #require(compiled.semantics.behavior.actions.first)
         guard case .and(.guard_(let control), let body) = step.body,
               case .equal = control.operation,
@@ -850,7 +850,7 @@ private enum ReachableInvariantFailure {
 
     @Test("generated multiplication preserves complete transitions and overflow failures")
     func multiplicationPreservesGeneratedOutcomes() throws {
-        let compiled = try CheckedMultiplicationOverflow.spec.compile()
+        let compiled = try syntaxSpecification(CheckedMultiplicationOverflow.self, in: "CheckedMultiplicationFixtures.swift")
         let step = try #require(compiled.semantics.behavior.actions.first)
         guard case .and(.guard_(let control), let body) = step.body,
               case .equal = control.operation,

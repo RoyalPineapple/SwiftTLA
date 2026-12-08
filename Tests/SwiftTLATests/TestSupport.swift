@@ -217,3 +217,15 @@ func compiledFixture<Model>(_ model: Model.Type, in path: String, relativeTo tes
     let source = URL(fileURLWithPath: testFile).deletingLastPathComponent().appendingPathComponent(path)
     return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model))
 }
+
+/// The compilation a fixture model's generated machine was built from: the syntax parser's
+/// reading of the model, not the runtime value of `Model.spec`.
+func syntaxSpecification<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> CompiledSpecification {
+    try compiledFixture(model, in: path, relativeTo: testFile).specification
+}
+
+/// The specification the syntax parser read from a fixture model: the value the generated
+/// machine was compiled from, not the runtime value of `Model.spec`.
+func syntaxSource<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> TLASpec {
+    try compiledFixture(model, in: path, relativeTo: testFile).parsedSpecification
+}
