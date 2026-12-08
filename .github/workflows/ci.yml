@@ -98,6 +98,28 @@ jobs:
           ref: ${{ env.SWIFT_TLA_SHA }}
       - run: python3 scripts/check-documentation.py
 
+  swiftlint:
+    name: SwiftLint (new violations in Sources)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Official SwiftLint image, pinned to an exact release. Its entrypoint is `swiftlint`.
+      SWIFTLINT_IMAGE: ghcr.io/realm/swiftlint:0.63.3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      - name: Lint Sources against the committed baseline
+        run: |
+          set -euo pipefail
+          test -s .swiftlint-baseline.json
+          docker pull --quiet "$SWIFTLINT_IMAGE"
+          docker image inspect --format 'SwiftLint image digest: {{index .RepoDigests 0}}' "$SWIFTLINT_IMAGE"
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$SWIFTLINT_IMAGE" version
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$SWIFTLINT_IMAGE" \
+            lint --config .swiftlint.yml --strict --baseline .swiftlint-baseline.json \
+              --reporter github-actions-logging Sources
+
   build:
     # Compiles the package products only, so a compile error shows before the test legs
     # finish building. Diagnostic: the required checks do not depend on it.
@@ -345,7 +367,7 @@ jobs:
 
   swift-tests:
     name: ${{ github.event_name == 'workflow_dispatch' && inputs.contracts_only && 'Selected Swift contracts (diagnostic)' || 'swift-tests' }}
-    needs: [changes, documentation, swift-test-suites, portable-spec, apple-client]
+    needs: [changes, documentation, swiftlint, swift-test-suites, portable-spec, apple-client]
     if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -354,6 +376,7 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           DOCUMENTATION: ${{ needs.documentation.result }}
+          LINT: ${{ needs.swiftlint.result }}
           PROSE_ONLY: ${{ needs.changes.outputs.prose_only }}
           RESULTS: ${{ toJSON(needs.*.result) }}
           SUITES: ${{ needs.swift-test-suites.result }}
@@ -364,6 +387,7 @@ jobs:
           echo "$RESULTS"
           test "$CHANGES" = success
           test "$DOCUMENTATION" = success
+          test "$LINT" = success
           # A prose-only pull request skips all three suites; any other run must pass all three.
           if [ "$PROSE_ONLY" = true ]; then expected=skipped; else expected=success; fi
           test "$SUITES" = "$expected"

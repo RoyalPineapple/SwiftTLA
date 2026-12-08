@@ -8,6 +8,10 @@
 - Any mode outside the wrapper requires explicit user authorization for the exact command.
 - These rules protect the owner's Mac. In a disposable Linux cloud container (not the owner's machine), where the macOS-only wrapper cannot run, direct `swift build` and `swift test` are allowed with CI's flags: `--configuration debug -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors`. They stay diagnostic-only; hosted CI remains the admission authority. TLC, `make ci*` and proof tools still need explicit authorization there.
 
+## Lint
+
+- Turn on the commit hook in each clone: `git config core.hooksPath .githooks`. It runs SwiftLint on `Sources/` with CI's configuration and baseline, and rejects a commit that adds a violation.
+
 ## Typed Boundaries
 
 Treat string-keyed and otherwise untyped data as a guarded boundary.
@@ -25,6 +29,17 @@ Treat string-keyed and otherwise untyped data as a guarded boundary.
 - All public SwiftTLA values and generated APIs must have compiler-checked `Sendable` conformance.
 - Do not use `@unchecked Sendable` in repository-owned source or tests.
 - SwiftTLA model state is value data only. Do not add arbitrary instance storage to a model declaration.
+
+## Compiler Passes and Validation
+
+- A compiler pass (parser, lowerer, type checker, renderer, emitter) is a pure function: `func pass(Input) throws -> Output`. This applies to new passes and to any pass a change touches.
+- A pass has no shared mutable session and no fields set from outside. It returns or throws its errors; it does not store them for a caller to read.
+- Nothing in a pass's output comes from source offsets, clocks, UUIDs or object identity. Compiling the same model twice gives byte-identical output.
+- A pass has no side-channel output for tooling: no receipts, captures or encoded comments.
+- Validation depends on the compiler; the compiler never depends on validation. Product code has no flag, hook or type that exists only for a check.
+- A check compares meaning against an independent witness (a hand-written expectation, the reference interpreter, TLC, plain Swift arithmetic). Do not add a check that compares the compiler's output with a second copy of the same generator, or with its own text.
+- No check may reject a valid model in a user's build.
+- Runtime and checker components that are state machines are candidates for a SwiftTLA model checked by TLC, with the implementation tested against the model step for step. Do not force a compiler pass into state-machine form.
 
 ## Model Authoring
 

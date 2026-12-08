@@ -249,7 +249,7 @@ struct ImportedModuleConfigurationTests {
 
     @Test("imported module bounds retain resolved model parameter identities")
     func retainsParameterIdentity() throws {
-        let compilation = try ConfiguredModuleMachine.spec.compile()
+        let compilation = try syntaxSpecification(ConfiguredModuleMachine.self, in: "ImportedModuleConfigurationFixtures.swift")
         let parameter = try #require(compilation.layout.parameters.first)
         let replacement = try #require(compilation.semantics.formalModuleReplacements.first)
         #expect(replacement.expression.children[1].operation == .boundValue(parameter.binder))

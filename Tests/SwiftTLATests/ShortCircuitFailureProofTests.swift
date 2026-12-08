@@ -14,8 +14,8 @@ struct ShortCircuitFailureProofTests {
         var covered: Set<CompiledOperation> = []
         var checkedStateRead = false
         var checkedCapture = false
-        for specification in [ShortCircuitFailureModel.spec, BranchingBooleanFailureModel.spec,
-                              ConditionalBooleanAssignmentModel.spec] {
+        for specification in [try syntaxSource(ShortCircuitFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift"), try syntaxSource(BranchingBooleanFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift"),
+                              try syntaxSource(ConditionalBooleanAssignmentModel.self, in: "ChoiceEvaluationFailureFixtures.swift")] {
             let normalized = try specification.loweredSourceModel()
             let compiled = try specification.compile()
             let actions = compiled.semantics.behavior.actions
@@ -105,8 +105,8 @@ struct ShortCircuitFailureProofTests {
 
     @Test("Actual Boolean TLA output rejects changed selection, definedness, and failure payloads")
     func renderedBooleanOutcomes() throws {
-        for specification in [ShortCircuitFailureModel.spec, BranchingBooleanFailureModel.spec,
-                              ConditionalBooleanAssignmentModel.spec] {
+        for specification in [try syntaxSource(ShortCircuitFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift"), try syntaxSource(BranchingBooleanFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift"),
+                              try syntaxSource(ConditionalBooleanAssignmentModel.self, in: "ChoiceEvaluationFailureFixtures.swift")] {
             let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
             let output = try program.renderModule()
             let renderer = CompiledTLARenderer(moduleName: program.moduleName,
@@ -182,7 +182,7 @@ struct ShortCircuitFailureProofTests {
             }
         }
 
-        let compiled = try ConditionalBooleanAssignmentModel.spec.compile()
+        let compiled = try syntaxSpecification(ConditionalBooleanAssignmentModel.self, in: "ChoiceEvaluationFailureFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var pending = [action.body]
@@ -250,7 +250,7 @@ struct ShortCircuitFailureProofTests {
             }
         }
 
-        let compiled = try BranchingBooleanFailureModel.spec.compile()
+        let compiled = try syntaxSpecification(BranchingBooleanFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         guard case .and(let guarded, _) = action.body,
@@ -341,7 +341,7 @@ struct ShortCircuitFailureProofTests {
             }
         }
 
-        let compiled = try ConditionalShortCircuitFailureModel.spec.compile()
+        let compiled = try syntaxSpecification(ConditionalShortCircuitFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         guard case .and(let guarded, _) = action.body,
@@ -389,7 +389,7 @@ struct ShortCircuitFailureProofTests {
 
     @Test("A generated membership condition rejects a changed finite set")
     func membershipConditionalOutput() throws {
-        let compiled = try GeneratedMembershipConditionalFailureModel.spec.compile()
+        let compiled = try syntaxSpecification(GeneratedMembershipConditionalFailureModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
@@ -417,7 +417,7 @@ struct ShortCircuitFailureProofTests {
 
     @Test("A configured membership leaf and its Boolean branch retain their compiled operands")
     func symbolicMembershipBranchOutput() throws {
-        let compiled = try SymbolicConfigurationModel.spec.compile()
+        let compiled = try syntaxSpecification(SymbolicConfigurationModel.self, in: "SymbolicConfigurationFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
@@ -478,7 +478,7 @@ struct ShortCircuitFailureProofTests {
             }
         }
 
-        let compiled = try NestedShortCircuitFailureModel.spec.compile()
+        let compiled = try syntaxSpecification(NestedShortCircuitFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(

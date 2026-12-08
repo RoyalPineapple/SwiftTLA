@@ -21,7 +21,7 @@ struct TypedSelectionTests {
 
     @Test("Integer selection retains its compiled choice and exact formal output")
     func renderedSelectionUsesLeastMember() throws {
-        let compilation = try IncreasingSelection.spec.compile()
+        let compilation = try syntaxSpecification(IncreasingSelection.self, in: "TypedSelectionFixtures.swift")
         let action = try #require(compilation.semantics.behavior.actions.first)
         guard case .define(_, let choice, _) = action.body,
               case .choose = choice.operation else {
@@ -72,8 +72,9 @@ struct TypedSelectionTests {
 
     @Test("Boolean selection prefers false in both generated outputs")
     func booleanSelectionUsesLeastMember() throws {
-        let compilation = try BooleanSelection.spec.compile()
-        let action = try #require(compilation.semantics.behavior.actions.first)
+        let model = try compiledFixture(BooleanSelection.self, in: "TypedSelectionFixtures.swift")
+        let compilation = model.specification
+        let action = try #require(model.program.behavior.actions.first)
         guard case .and(.guard_(let control), let body) = action.body,
               case .equal = control.operation,
               case .define(_, let choice, _) = body,
@@ -83,7 +84,7 @@ struct TypedSelectionTests {
         }
         #expect(choice.children.count == 2)
         guard choice.children.count == 2 else { return }
-        guard case .value(.set(let members)) = choice.children[0].computation.operation,
+        guard let members = closedLiteralMembers(choice.children[0].computation),
               case .value(.boolean(true)) = choice.children[1].computation.operation else {
             Issue.record("The authored Boolean domain and predicate did not survive lowering")
             return
@@ -114,8 +115,9 @@ struct TypedSelectionTests {
 
     @Test("Enum selection uses the same canonical case order in Swift and TLA+")
     func enumSelectionUsesLeastMember() throws {
-        let compilation = try EnumSelection.spec.compile()
-        let action = try #require(compilation.semantics.behavior.actions.first)
+        let model = try compiledFixture(EnumSelection.self, in: "TypedSelectionFixtures.swift")
+        let compilation = model.specification
+        let action = try #require(model.program.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,
               case .choose = choice.operation else {
@@ -153,13 +155,14 @@ struct TypedSelectionTests {
 
     @Test("Closed String selection uses the same least value in Swift and TLA+")
     func stringSelectionUsesLeastMember() throws {
-        let compilation = try StringSelection.spec.compile()
-        let action = try #require(compilation.semantics.behavior.actions.first)
+        let model = try compiledFixture(StringSelection.self, in: "TypedSelectionFixtures.swift")
+        let compilation = model.specification
+        let action = try #require(model.program.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,
               case .choose = choice.operation,
               let domain = choice.children.first,
-              case .value(.set(let members)) = domain.computation.operation else {
+              let members = closedLiteralMembers(domain.computation) else {
             Issue.record("The authored String selection no longer lowers to a closed choice")
             return
         }
@@ -190,13 +193,14 @@ struct TypedSelectionTests {
 
     @Test("Canonical Unicode selection has the same least value in Swift and TLA+")
     func canonicalUnicodeSelectionUsesLeastMember() throws {
-        let compilation = try CanonicalUnicodeStringSelection.spec.compile()
-        let action = try #require(compilation.semantics.behavior.actions.first)
+        let model = try compiledFixture(CanonicalUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift")
+        let compilation = model.specification
+        let action = try #require(model.program.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,
               case .choose = choice.operation,
               let domain = choice.children.first,
-              case .value(.set(let members)) = domain.computation.operation else {
+              let members = closedLiteralMembers(domain.computation) else {
             Issue.record("The authored Unicode String selection no longer lowers to a closed choice")
             return
         }
@@ -239,7 +243,7 @@ struct TypedSelectionTests {
 
     @Test("Closed sequence selection retains the lexicographically first complete value")
     func sequenceSelectionUsesLeastMember() throws {
-        let compilation = try SequenceSelection.spec.compile()
+        let compilation = try syntaxSpecification(SequenceSelection.self, in: "TypedSelectionFixtures.swift")
         let action = try #require(compilation.semantics.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,
@@ -456,5 +460,23 @@ struct TypedSelectionTests {
         let actual = rendered.tlaBundle.root.tla.replacing(binder, with: "__PROOF_MEMBER__")
         let expected = try String(contentsOf: proofInput, encoding: .utf8)
         #expect(actual == expected)
+    }
+}
+
+/// The members of a closed literal domain in the checked program: either one set constant or a
+/// set literal whose elements are all constants. The parser produces both forms.
+private func closedLiteralMembers(_ domain: CompiledExpression) -> Set<CompiledValue>? {
+    switch domain.operation {
+    case .value(.set(let members)):
+        return members
+    case .setLiteral:
+        var members: Set<CompiledValue> = []
+        for element in domain.children {
+            guard case .value(let value) = element.operation else { return nil }
+            members.insert(value)
+        }
+        return members
+    default:
+        return nil
     }
 }

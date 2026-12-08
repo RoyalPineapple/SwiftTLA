@@ -48,7 +48,7 @@ struct IntegerRangeDomainEqualityTests {
     @Test("domain equality agrees with complete, sparse, and empty integer ranges")
     func agreesWithEnumeration() throws {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
-            in: IntegerRangeDomainEqualityModel.spec.compile()))
+            in: syntaxSpecification(IntegerRangeDomainEqualityModel.self, in: "IntegerRangeDomainEqualityFixtures.swift")))
         let queries = try ["check", "reversed"].map { try query(named: $0, program: program) }
         let populations: [Set<Int>] = [[], [1, 2], [1, 3]]
         for members in populations {
@@ -72,7 +72,7 @@ struct IntegerRangeDomainEqualityTests {
 
     @Test("domain equality checks large range bounds without enumeration")
     func largeRangeDoesNotEnumerate() throws {
-        let specification = IntegerRangeDomainEqualityModel.spec
+        let specification = try syntaxSource(IntegerRangeDomainEqualityModel.self, in: "IntegerRangeDomainEqualityFixtures.swift")
         let compilation = try specification.compile()
         let sourceAction = try #require(try specification.loweredSourceModel().actions.first { $0.name == "check" })
         let untyped = try #require(compilation.semantics.behavior.actions.first {
@@ -210,7 +210,7 @@ struct IntegerRangeDomainEqualityTests {
         }
         #expect(machine.snapshot == before)
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
-            in: IntegerRangeDomainEqualityModel.spec.compile()))
+            in: syntaxSpecification(IntegerRangeDomainEqualityModel.self, in: "IntegerRangeDomainEqualityFixtures.swift")))
         let compiled = try evaluator(program: program, members: [], lower: 1, upper: 2)
         for name in ["domainFirstFailure", "rangeFirstFailure"] {
             let value = try query(named: name, program: program)

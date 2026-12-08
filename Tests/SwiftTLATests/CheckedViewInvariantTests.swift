@@ -21,7 +21,7 @@ struct CheckedViewInvariantTests {
 
     @Test("A view in a skipped branch cannot justify a later read")
     func skippedViewCannotBeReused() throws {
-        let compiled = try CheckedViewInvariantMachine.spec.compile()
+        let compiled = try syntaxSpecification(CheckedViewInvariantMachine.self, in: "CheckedViewInvariantFixtures.swift")
         let property = try #require(compiled.semantics.behavior.invariants.first { $0.name == "WithinLimit" })
         let predicate = property.predicate.expression
         let renderer = CompiledTLARenderer(moduleName: "CheckedViewInvariantMachine", reservedNames: [],
