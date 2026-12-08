@@ -15,10 +15,17 @@ Status: **unproved**. This document defines the claim to prove. Finite graph
 comparisons do not discharge it.
 
 Evidence-status statements in the slice histories below describe the state
-when each slice was written. They do not qualify the current PR head. For PR
-#395, use retained CI and validation artifacts for one exact source SHA. A
-green proof job qualifies only the modules that it checks, not this universal
-claim.
+when each slice was written. They do not qualify the current PR head. For any
+pull request, use retained CI and validation artifacts for one exact source
+SHA. A green proof job qualifies only the modules that it checks, not this
+universal claim.
+
+Results described as passing "locally", and receipt paths cited in this
+directory's documents (directories under `.git/swifttla-proof-evidence/`, such
+as `focused-initialization/lines-…`), are records kept inside one developer's
+checkout. They are not tracked by Git, so a clone does not contain them and
+a reviewer cannot inspect them. Treat them as a historical note of what was
+run; checking a result again means re-running the check on a stated revision.
 
 ## Scope
 
