@@ -4,7 +4,8 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-public struct AuthoredStateMacro: MemberMacro, ExtensionMacro {
+public protocol AuthoredStateExpansion: MemberMacro, ExtensionMacro {}
+extension AuthoredStateExpansion {
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax,
                                  conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         guard let state = declaration.as(StructDeclSyntax.self) else { return [] }
@@ -96,7 +97,8 @@ public struct AuthoredStateMacro: MemberMacro, ExtensionMacro {
 }
 
 /// The enclosing authored state macro reads this field's spelling.
-public struct FormalNameMacro: PeerMacro {
+public protocol FormalNameExpansion: PeerMacro {}
+extension FormalNameExpansion {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         if declaration.is(EnumCaseDeclSyntax.self),

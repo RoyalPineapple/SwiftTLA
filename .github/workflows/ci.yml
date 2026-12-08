@@ -429,7 +429,7 @@ jobs:
             Sources/SwiftTLANativeCompiler/OrderedIntSourceSyntaxCheck.swift \
             Sources/SwiftTLA/StateExpr+Scope.swift \
             Sources/SwiftTLANativeCompiler/SpecParser{,+SpecBuilder,+Algorithm}.swift \
-            Sources/SwiftTLAPlugin/{SpecExpressionMacro,ModelMacro}.swift Sources/SwiftTLAModelExpansion/ModelExpansion.swift \
+            Sources/SwiftTLAModelExpansion/{SpecExpressionMacro,ModelMacro,ModelExpansion}.swift \
             Sources/SwiftTLA/{TypedValues,TypedOps,NativeMachineOperations,AlgorithmBuilder,Var}.swift \
             Tests/SwiftTLATests/Signed{DivisionOutputFixtures,ModuloOutputFixtures,IntegerSemanticsTests}.swift \
             Tests/SwiftTLATests/TypedFacadeSyntaxTests.swift \

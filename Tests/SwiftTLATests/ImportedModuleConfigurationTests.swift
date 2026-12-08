@@ -3,7 +3,7 @@ import Testing
 import SwiftSyntax
 import SwiftTLAMacros
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 struct ImportedModuleConfigurationTests {

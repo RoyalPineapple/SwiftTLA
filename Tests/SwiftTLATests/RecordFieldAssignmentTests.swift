@@ -1,6 +1,6 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 
 struct RecordFieldAssignmentTests {
     @Test("record field writes reject mismatched value types", arguments: [

@@ -1,6 +1,6 @@
 @testable import SwiftTLA
 import Testing
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 @Suite struct ParameterDeclarationNamesTests {

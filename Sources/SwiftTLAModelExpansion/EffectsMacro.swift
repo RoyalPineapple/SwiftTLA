@@ -2,12 +2,13 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-public struct EffectsMacro: PeerMacro {
-    private struct InvalidRequirement: Error, CustomStringConvertible {
-        let description: String
-        init(_ text: String) { description = "@TLAEffects: " + text }
-    }
+private struct InvalidRequirement: Error, CustomStringConvertible {
+    let description: String
+    init(_ text: String) { description = "@TLAEffects: " + text }
+}
 
+public protocol EffectsExpansion: PeerMacro {}
+extension EffectsExpansion {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         let name: String

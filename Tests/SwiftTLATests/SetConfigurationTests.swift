@@ -3,7 +3,7 @@ import Testing
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 struct SetConfigurationTests {

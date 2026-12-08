@@ -5,7 +5,8 @@ import SwiftSyntaxMacros
 import SwiftTLA
 import SwiftTLANativeCompiler
 
-public struct RecordValueMacro: ExtensionMacro, MemberMacro {
+public protocol RecordValueExpansion: ExtensionMacro, MemberMacro {}
+extension RecordValueExpansion {
     public static func expansion(
         of node: AttributeSyntax,
         providingMembersOf declaration: some DeclGroupSyntax,

@@ -8,13 +8,9 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftTLANativeCompiler
 
-import SwiftTLAModelExpansion
 
-public struct ModelMacro: ModelExpansion {
-    public static let formalModules: [String: TLASpec] = [:]
-}
-
-public struct FiniteEnumMacro: MemberMacro, ExtensionMacro {
+public protocol FiniteEnumExpansion: MemberMacro, ExtensionMacro {}
+extension FiniteEnumExpansion {
     public static func expansion(
         of node: AttributeSyntax,
         providingMembersOf declaration: some DeclGroupSyntax,
@@ -68,7 +64,8 @@ public struct FiniteEnumMacro: MemberMacro, ExtensionMacro {
     }
 }
 
-public struct ValueEnumMacro: MemberMacro {
+public protocol ValueEnumExpansion: MemberMacro {}
+extension ValueEnumExpansion {
     public static func expansion(
         of node: AttributeSyntax,
         providingMembersOf declaration: some DeclGroupSyntax,

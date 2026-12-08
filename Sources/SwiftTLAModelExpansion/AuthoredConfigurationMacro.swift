@@ -4,7 +4,8 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-public struct AuthoredConfigurationMacro: MemberMacro, ExtensionMacro {
+public protocol AuthoredConfigurationExpansion: MemberMacro, ExtensionMacro {}
+extension AuthoredConfigurationExpansion {
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax,
                                 conformingTo _: [TypeSyntax], in _: some MacroExpansionContext) throws -> [DeclSyntax] {
         guard let config = declaration.as(StructDeclSyntax.self),
@@ -54,7 +55,8 @@ public struct AuthoredConfigurationMacro: MemberMacro, ExtensionMacro {
     }
 }
 
-public struct ConfigurationDomainMacro: PeerMacro {
+public protocol ConfigurationDomainExpansion: PeerMacro {}
+extension ConfigurationDomainExpansion {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                 in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         guard declaration.is(VariableDeclSyntax.self),

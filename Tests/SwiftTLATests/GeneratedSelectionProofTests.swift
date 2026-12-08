@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import SwiftParser
 import SwiftSyntax
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 @Suite("Generated selection proof input")

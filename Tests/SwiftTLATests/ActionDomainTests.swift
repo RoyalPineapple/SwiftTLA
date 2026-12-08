@@ -1,7 +1,7 @@
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 
 struct ActionDomainTests {
     @Test("Selected record enabledness agrees with dispatch even when Swift equality ignores a field")

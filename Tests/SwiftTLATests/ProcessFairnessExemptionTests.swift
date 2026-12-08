@@ -4,7 +4,7 @@ import Testing
 import Foundation
 import SwiftTLAMacros
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 struct ProcessFairnessExemptionTests {

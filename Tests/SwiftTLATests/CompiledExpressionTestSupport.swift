@@ -2,7 +2,7 @@
 import Testing
 import SwiftParser
 import SwiftSyntax
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 // Retained visitors use unshadowed standard scalars; expand only that notation.
