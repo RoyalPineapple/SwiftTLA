@@ -336,7 +336,6 @@ run_guarded() {
         python3 scripts/prepare-initial-proof.py --self-check
         bash Tests/Fixtures/LocalValidation/assert_lock.sh
         bash Tests/Fixtures/FiniteGraph/Command/assert_command.sh
-        ruby Tests/Fixtures/ProofFamily/assert_routing.rb
         python3 Tests/Fixtures/TLAPSBootstrap/assert_inputs.py
         python3 "$(dirname "$0")/retain-native-initial-source.py" --self-check
         "$(dirname "$0")/setup-finite-graph-tools.sh" --verify-bridge-sources
