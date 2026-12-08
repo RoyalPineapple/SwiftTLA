@@ -1,7 +1,7 @@
 name: Construct ledger
 
-# Static checks of Verification/Ledger/constructs.json: schema, plan-row
-# agreement, existence of every named test, and that STATUS.md is current.
+# Static checks of Verification/Ledger/constructs.json: schema,
+# existence of every named test, and that STATUS.md is current.
 # No Swift toolchain is needed. Pass/fail of the named tests is checked
 # against the `swift test` log in CI's swift-test-suites job (check c).
 

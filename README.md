@@ -244,7 +244,7 @@ For finite corpus cases, the validation pipeline compares initial states and
 labeled transitions from the native machine and TLC. Each result applies to
 the configuration and properties checked. The proof that every accepted
 `#spec` preserves its meaning across both backends remains open.
-[Graph comparisons](Documentation/FiniteGraphComparison.md) · [Compiler proof and open obligations](Verification/Semantics/LanguageArgument/README.md)
+[Graph comparisons](Documentation/FiniteGraphComparison.md)
 
 ## Use it where state order matters
 

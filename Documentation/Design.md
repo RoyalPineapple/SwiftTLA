@@ -158,11 +158,8 @@ Five layers, each catching what the others miss:
    build flag. `TranslationValidationCoverage` records which actions the
    resolved-assignment check and the rendered-action check validated; the other
    checks report no coverage.
-5. **Machine-checked lemmas.** Exists for part of the proof corpus. The proof
-   jobs run nightly and on manual runs, over the top-level
-   `Verification/Semantics/*.tla` modules and, staged with their imports, the
-   modules under `LanguageArgument/`, `AtomicScheduler/` and `CompilerOutput/`.
-   They are diagnostics and do not gate a merge.
+5. **Machine-checked lemmas.** Not in the repository. The TLAPS proof corpus
+   and its jobs were removed.
 
 Four rules apply to every layer:
 

@@ -70,11 +70,9 @@ diagnostics.
   legacy route for anything that is not all scalar `Int`/`Bool`, so its text
   differs from the typed export. Documented in
   `Sources/SwiftTLAMacros/SwiftTLAMacros.docc/SwiftTLAMacros.md:56`.
-- `Sources/UpstreamParity`: five files read `Model.spec`
-  (`ConditionalActionEvidence.swift:19`, `ArithmeticAssignmentEvidence.swift:779`,
-  `CompilerStackSeedEvidence+Native.swift:143`, `CheckingSelectionEvidence.swift:34`,
-  `InitialFailureEvidence.swift:109`). `InitialFailureEvidence.swift:144` reads
-  `orderedIntSourceComponents`, which only `_checkingOrderedIntSource` sets.
+- `Sources/UpstreamParity`: no reads since the proof-input producers were
+  removed. `orderedIntSourceComponents`, which only `_checkingOrderedIntSource`
+  sets, now has no reader.
 - Generated machine runtime, Ports, Examples: no reads.
 - Tests: 238 references in 81 files; 170 are `Model.spec.compile()`.
 
@@ -193,8 +191,8 @@ generated models.
    `compile()` reads them. They become type-check only. No blocker.
 4. Checking registers carry a `UUID` identity created at run time
    (`CheckingRegister.swift:5`). Only `compile()` reads it. No blocker.
-5. Evidence code in `UpstreamParity` reads runtime-only fields. It must move to
-   the syntax path. This overlaps audit finding 8.
+5. Evidence code in `UpstreamParity` read runtime-only fields. That code was
+   removed with the proof infrastructure, so this blocker is gone.
 
 ## 3. Target state
 

@@ -18,7 +18,7 @@ Static mode: test existence only. No test results were supplied, so the
 
 ## Closed rows with no guarding test
 
-These rows are checked in the plan, but the ledger names no test that
+These rows are closed, but the ledger names no test that
 guards them. Until a test is named, nothing in CI keeps them closed.
 
 - `I1` Repair independent signed integer output checks and remove the direct-literal producer self-comparison.
@@ -41,8 +41,8 @@ guards them. Until a test is named, nothing in CI keeps them closed.
 - `M0.3` State the exact existing pilot domain.
 - `M0.5` Define the complete-program theorem statement before its component proofs.
 - `M1.2a` Derive the available typed root-state read child for the unshadowed, parameter-free scoped initializer route.
-- `M1.2b` Check the concrete ready-read evaluator instance and its complete initialization parent. (CI-checked lemma only: `OrderedIntInitializationComposition.ReadyReadInitializersComposeCompleteStatesAndFailures`)
-- `M1.3a` Derive the call-free Int addition node case from its established child contracts. (CI-checked lemma only: `OrderedIntExpressionRule.CombinedAdditionRule`)
+- `M1.2b` Check the concrete ready-read evaluator instance and its complete initialization parent.
+- `M1.3a` Derive the call-free Int addition node case from its established child contracts.
 - `L1a` Connect the registered Algorithm's unannotated shared literal declaration to its compiled child and root.
 - `L2` State the independent literal outcome and its empty read/failure effects in the existing expression rules.
 - `L3a` Derive scalar literal extraction and recognized value-initializer acceptance from the actual code.
@@ -54,8 +54,8 @@ guards them. Until a test is named, nothing in CI keeps them closed.
 - `L4a` Retain token text and operator classification in the complete Int initial-output check.
 - `L4b` Check parsed statements for recognized scalar Int action captures and writes.
 - `L4c` Bind emitted primitive annotations independently of model declarations named Int, Bool, String or Swift.
-- `L4d` Derive the actual emitted literal binding, state assembly and TLA leaf constraint under named interpretation conditions. (CI-checked lemma only: `InitializationComposition.TypedInitialRelationsRetainAllStatesAndFailureEvents`)
-- `L5a` Check the concrete literal evaluator instance and its complete initialization parent. (CI-checked lemma only: `OrderedIntInitializationComposition.LiteralIntInitializersComposeCompleteStatesAndFailures`)
+- `L4d` Derive the actual emitted literal binding, state assembly and TLA leaf constraint under named interpretation conditions.
+- `L5a` Check the concrete literal evaluator instance and its complete initialization parent.
 
 ## All rows
 
@@ -121,9 +121,9 @@ guards them. Until a test is named, nothing in CI keeps them closed.
 | `M1.1` | Complete all six links for E LIT. | open | 0/0 |  |  | Whole row is open: Complete all six links for E LIT. |
 | `M1.2` | Complete all six links for E READ. | open | 0/0 |  |  | Whole row is open: Complete all six links for E READ. |
 | `M1.2a` | Derive the available typed root-state read child for the unshadowed, parameter-free scoped initializer route. | closed | 0/0 |  |  | Read rule for the one scoped route only; full E READ (M1.2) remains open. |
-| `M1.2b` | Check the concrete ready-read evaluator instance and its complete initialization parent. | closed | 0/0 |  | lemma | Other constructors and selected checks keep their own agreement premises; full M1.2 remains open. |
+| `M1.2b` | Check the concrete ready-read evaluator instance and its complete initialization parent. | closed | 0/0 |  |  | Other constructors and selected checks keep their own agreement premises; full M1.2 remains open. |
 | `M1.3` | Complete all six links for E ADD. | open | 0/0 |  |  | Whole row is open: Complete all six links for E ADD. |
-| `M1.3a` | Derive the call-free Int addition node case from its established child contracts. | closed | 0/0 |  | lemma | This is a scoped manual code-case result with separate regression evidence; all six E ADD links, the full visitor mapping and complete TLA initial-event correspondence remain open. |
+| `M1.3a` | Derive the call-free Int addition node case from its established child contracts. | closed | 0/0 |  |  | This is a scoped manual code-case result with separate regression evidence; all six E ADD links, the full visitor mapping and complete TLA initial-event correspondence remain open. |
 | `M1.4` | Derive `ExpressionPlan` from actual accepted input and actual compilation. | open | 0/0 |  |  | Whole row is open: Derive `ExpressionPlan` from actual accepted input and actual compilation. |
 | `M1.5` | Prove the existing output checks are sound for these routes. | open | 0/0 |  |  | Whole row is open: Prove the existing output checks are sound for these routes. |
 | `M1.6` | Instantiate both assignment and initializer composition with these results. | open | 0/0 |  |  | Whole row is open: Instantiate both assignment and initializer composition with these results. |
@@ -178,7 +178,7 @@ guards them. Until a test is named, nothing in CI keeps them closed.
 | `L4a` | Retain token text and operator classification in the complete Int initial-output check. | closed | 0/0 |  |  | Does not complete L4 or establish general parser-recovery soundness. |
 | `L4b` | Check parsed statements for recognized scalar Int action captures and writes. | closed | 0/0 |  |  | This is implementation closure only; unsupported value routes and general parser soundness remain open. |
 | `L4c` | Bind emitted primitive annotations independently of model declarations named Int, Bool, String or Swift. | closed | 0/0 |  |  | Library/helper binding, TLA interpretation and full L4 remain open. |
-| `L4d` | Derive the actual emitted literal binding, state assembly and TLA leaf constraint under named interpretation conditions. | closed | 0/0 |  | lemma | Syntax/name/library/TLA interpretation, full-width checking and full L4 remain open. |
+| `L4d` | Derive the actual emitted literal binding, state assembly and TLA leaf constraint under named interpretation conditions. | closed | 0/0 |  |  | Syntax/name/library/TLA interpretation, full-width checking and full L4 remain open. |
 | `L5` | Instantiate the literal child cases in the expression and initializer composition modules. | open | 0/0 |  |  | Whole row is open: Instantiate the literal child cases in the expression and initializer composition modules. |
-| `L5a` | Check the concrete literal evaluator instance and its complete initialization parent. | closed | 0/0 |  | lemma | The retained source, runner and tool receipts bind that result to the published revision; full L5 and actual source/backend correspondence remain open. |
+| `L5a` | Check the concrete literal evaluator instance and its complete initialization parent. | closed | 0/0 |  |  | The retained source, runner and tool receipts bind that result to the published revision; full L5 and actual source/backend correspondence remain open. |
 | `L6` | Retain the proof inputs and existing owner regressions for the exact implementation revision. | open | 0/0 |  |  | Whole row is open: Retain the proof inputs and existing owner regressions for the exact implementation revision. |
