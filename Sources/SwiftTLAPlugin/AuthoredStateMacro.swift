@@ -16,7 +16,22 @@ public struct AuthoredStateMacro: MemberMacro, ExtensionMacro {
         let shadowedInt = arguments?.first(where: { $0.label?.text == "shadowedInt" })?.expression
             .as(BooleanLiteralExprSyntax.self)?.literal.text == "true"
         func usesIntRange(_ field: AuthoredStateField) -> Bool { !shadowedInt && field.type == "Int" }
-        let parameters = fields.map { "\($0.identifier.text): \($0.type)" + ($0.initial.map { " = " + $0.trimmedDescription } ?? "") }.joined(separator: ", ")
+        let publicState = state.modifiers.contains { $0.name.tokenKind == .keyword(.public) }
+        var defaultMembers: [DeclSyntax] = []
+        var defaultCalls: [ExprSyntax: String] = [:]
+        func defaultValue(_ value: ExprSyntax, for field: AuthoredStateField) -> String {
+            guard publicState else { return value.trimmedDescription }
+            if let call = defaultCalls[value] { return call }
+            // Public default arguments run in the client. Keep the authored expression in the defining module.
+            let name = context.makeUniqueName("stateDefault")
+            defaultMembers.append("@usableFromInline internal static func \(name)() -> \(raw: field.type) { \(value) }")
+            let call = "\(state.name.text).\(name.text)()"
+            defaultCalls[value] = call
+            return call
+        }
+        let parameters = fields.map { field in
+            "\(field.identifier.text): \(field.type)" + (field.initial.map { " = " + defaultValue($0, for: field) } ?? "")
+        }.joined(separator: ", ")
         let assignments = fields.map { "self.\($0.identifier.text) = \($0.identifier.text)" }.joined(separator: "\n")
         let handles = fields.map { "public let \($0.identifier.text): SwiftTLA.SharedVariable<\($0.type)>" }.joined(separator: "\n")
         func bindings(scoped: Bool, fixed: Bool = false) -> String { fields.map { field in
@@ -63,11 +78,14 @@ public struct AuthoredStateMacro: MemberMacro, ExtensionMacro {
             let properties = ranged.map { "public let \($0.identifier.text): \(domainType($0))" + ($0.preferredInitial == nil ? "" : "?") }.joined(separator: "\n")
             let parameters = ranged.map { "\($0.identifier.text): \(domainType($0))" + ($0.preferredInitial == nil ? "" : "? = nil") }.joined(separator: ", ")
             let assignments = ranged.map { "self.\($0.identifier.text) = \($0.identifier.text)" }.joined(separator: "\n")
-            let initialFields = ranged.map { "\($0.identifier.text): SwiftTLA.FieldInitialValue<\($0.type)>" + ($0.preferredInitial.map { " = .value(" + $0.trimmedDescription + ")" } ?? "") }.joined(separator: ", ")
+            let initialFields = ranged.map { field in
+                "\(field.identifier.text): SwiftTLA.FieldInitialValue<\(field.type)>" +
+                    (field.preferredInitial.map { " = .value(" + defaultValue($0, for: field) + ")" } ?? "")
+            }.joined(separator: ", ")
             members.append("public static func initially(in scope: SwiftTLA.SpecificationScope, \(raw: initialFields)) -> Fields { Fields(\(raw: bindings(scoped: true))) }")
             members.append("public struct InitialDomains: Sendable { \(raw: properties)\n public init(\(raw: parameters)) { \(raw: assignments) } }")
         }
-        return members
+        return members + defaultMembers
     }
 
     public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax,

@@ -96,7 +96,8 @@ package struct NativeTypeDeclarations: Sendable {
     /// Retain the authored record only when its fields match the native storage.
     static func recordsUsingFormalStorage(in metadata: SourceTypeMetadata, resolver: SourceTypeResolver,
                                           authoredStateTypes: [CompiledValueType])
-        -> (records: Set<CompiledValueType>, swiftStringFields: [CompiledValueType: Set<String>]) {
+        -> (records: Set<CompiledValueType>, swiftStringFields: [CompiledValueType: Set<String>],
+            swiftSetFields: [CompiledValueType: Set<String>]) {
         var pending = authoredStateTypes
         var stateTypes: Set<CompiledValueType> = []
         while let type = pending.popLast() {
@@ -106,12 +107,26 @@ package struct NativeTypeDeclarations: Sendable {
         let records = Dictionary(grouping: metadata.structs.values, by: SourceTypeResolver.qualifiedName(of:))
         var verified: [CompiledValueType: Bool] = [:]
         var swiftStringFields: [CompiledValueType: Set<String>] = [:]
+        var swiftSetFields: [CompiledValueType: Set<String>] = [:]
         func usesSwiftString(_ syntax: TypeSyntax) -> Bool {
             if let identifier = syntax.as(IdentifierTypeSyntax.self)?.name.sourceIdentifierName {
                 if let alias = metadata.aliases[identifier] { return usesSwiftString(alias) }
                 return identifier == "String" && metadata.structs[identifier] == nil && !domainNames.contains(identifier)
             }
             return syntax.trimmedDescription == "Swift.String"
+        }
+        func usesSwiftSet(_ syntax: TypeSyntax) -> Bool {
+            if let identifier = syntax.as(IdentifierTypeSyntax.self) {
+                let name = identifier.name.sourceIdentifierName
+                if identifier.genericArgumentClause == nil, let alias = metadata.aliases[name] {
+                    // The resolver has already validated this alias chain.
+                    return usesSwiftSet(alias)
+                }
+                return name == "Set" && identifier.genericArgumentClause?.arguments.count == 1
+            }
+            guard let member = syntax.as(MemberTypeSyntax.self) else { return false }
+            return member.baseType.trimmedDescription == "Swift" && member.name.sourceIdentifierName == "Set"
+                && member.genericArgumentClause?.arguments.count == 1
         }
         func recordMatches(_ type: CompiledValueType) -> Bool {
             if let result = verified[type] { return result }
@@ -120,6 +135,7 @@ package struct NativeTypeDeclarations: Sendable {
             let bindings = record.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.flatMap(\.bindings)
             verified[type] = false
             var rawStrings: Set<String> = []
+            var rawSets: Set<String> = []
             let result = fields.allSatisfy { field in
                 guard let binding = bindings.first(where: { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName == field.name }),
                       let syntax = binding.typeAnnotation?.type else { return false }
@@ -127,9 +143,15 @@ package struct NativeTypeDeclarations: Sendable {
                     rawStrings.insert(field.name)
                     return true
                 }
+                if stateTypes.contains(type), case .set(.named(let name)) = field.type,
+                   domainNames.contains(name), usesSwiftSet(syntax) {
+                    rawSets.insert(field.name)
+                    return true
+                }
                 return matches(field.type, syntax)
             }
             if result && !rawStrings.isEmpty { swiftStringFields[type] = rawStrings }
+            if result && !rawSets.isEmpty { swiftSetFields[type] = rawSets }
             verified[type] = result
             return result
         }
@@ -168,7 +190,7 @@ package struct NativeTypeDeclarations: Sendable {
         for name in metadata.structs.keys {
             if let type = try? resolver.resolve(name), !supportsPublicValueType(type) { _ = recordMatches(type) }
         }
-        return (Set(verified.compactMap { $0.value ? $0.key : nil }), swiftStringFields)
+        return (Set(verified.compactMap { $0.value ? $0.key : nil }), swiftStringFields, swiftSetFields)
     }
 
     package init(model: MacroCompilation) {

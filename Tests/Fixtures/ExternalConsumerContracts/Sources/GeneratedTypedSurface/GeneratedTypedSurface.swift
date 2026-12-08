@@ -71,8 +71,8 @@ guard transitionBefore.value == 0,
       machine.state.packet.count == 1 && machine.state.packet.ready,
       transitionBefore.packet.labels == [.advance],
       machine.state.packet.labels == [.advance],
-      transitionBefore.packet.text == "é",
-      machine.state.packet.text == "é",
+      transitionBefore.packet.text.utf8.elementsEqual(sourceText.utf8),
+      machine.state.packet.text.utf8.elementsEqual(sourceText.utf8),
       transitionBefore.archive.map(\.count).sorted() == [0, 1],
       machine.state.archive.map(\.count).sorted() == [0, 1] else {
   throw FixtureError.invalidTransition
@@ -87,7 +87,9 @@ guard let packetToken = TLAStateProjection.Token(validating: "packet") else {
 }
 let projection = try machine.formalProjection(of: machine.snapshot)
 guard let formalPacket = projection.value(for: packetToken),
-      GeneratedTypedSurface.Packet(formalValue: formalPacket) == .init(count: 1, ready: true, labels: [.advance], text: "é") else {
+      let projectedPacket = GeneratedTypedSurface.Packet(formalValue: formalPacket),
+      projectedPacket == .init(count: 1, ready: true, labels: [.advance], text: sourceText),
+      projectedPacket.text.utf8.elementsEqual(sourceText.utf8) else {
   throw FixtureError.invalidTransition
 }
 

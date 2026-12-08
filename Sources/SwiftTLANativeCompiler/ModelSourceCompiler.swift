@@ -175,6 +175,7 @@ package enum TLASpecVerifier {
                 sourceSetIdentities: Set(enumInfos.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities),
                 authoredStorageRecords: authoredRecordStorage.records,
                 authoredSwiftStringFields: authoredRecordStorage.swiftStringFields,
+                authoredSwiftSetFields: authoredRecordStorage.swiftSetFields,
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
                 branchLocations: branchLocations,
                 effectsType: source.effects, authoredHeader: source.header, preferredStart: parser.preferredStart, directCopySource: directCopySource,

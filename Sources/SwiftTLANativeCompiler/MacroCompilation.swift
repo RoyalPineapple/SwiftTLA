@@ -11,6 +11,7 @@ package final class MacroCompilation: Sendable {
     package let isParameterlessRefinementTarget: Bool
     let authoredStorageRecords: Set<CompiledValueType>
     let authoredSwiftStringFields: [CompiledValueType: Set<String>]
+    let authoredSwiftSetFields: [CompiledValueType: Set<String>]
     let sourceSetIdentities: Set<String>
     let constrainedConfigurationFields: Set<String>
     let projectedConfigurationFields: Set<String>
@@ -68,7 +69,8 @@ package final class MacroCompilation: Sendable {
     package init(typeName: String, namespace: Bool = false, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:], payloadLabels: [String: [String]] = [:], constrainedConfigurationFields: Set<String> = [],
          projectedConfigurationFields: Set<String> = [],
          sourceSetIdentities: Set<String> = [], authoredStorageRecords: Set<CompiledValueType> = [],
-         authoredSwiftStringFields: [CompiledValueType: Set<String>] = [:], isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil, authoredHeader: SpecTypeHeader? = nil, preferredStart: [(String, CompiledValue, CompiledValueType)]? = nil, directCopySource: DirectCopySource? = nil,
+         authoredSwiftStringFields: [CompiledValueType: Set<String>] = [:], authoredSwiftSetFields: [CompiledValueType: Set<String>] = [:],
+         isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil, authoredHeader: SpecTypeHeader? = nil, preferredStart: [(String, CompiledValue, CompiledValueType)]? = nil, directCopySource: DirectCopySource? = nil,
          directCopyLexicalSource: DirectCopyLexicalSource? = nil,
          stackSeedSource: OrderedIntStackSeedSource? = nil,
          procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = [],
@@ -76,6 +78,7 @@ package final class MacroCompilation: Sendable {
          orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] = [:]) throws {
         self.authoredStorageRecords = authoredStorageRecords
         self.authoredSwiftStringFields = authoredSwiftStringFields
+        self.authoredSwiftSetFields = authoredSwiftSetFields
         self.sourceSetIdentities = sourceSetIdentities
         self.preferredStart = preferredStart
         self.authoredHeader = authoredHeader

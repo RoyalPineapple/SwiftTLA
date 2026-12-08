@@ -336,15 +336,22 @@ struct NativeSwiftEmitter {
 
     func fieldRead(_ base: String, type: CompiledValueType, index: Int) -> String {
         let read = base + "." + fieldName(type, index: index)
-        guard model.authoredSwiftStringFields[type]?.contains(fieldName(type, index: index, escaped: false)) == true else {
-            return read
+        let field = fieldName(type, index: index, escaped: false)
+        if model.authoredSwiftStringFields[type]?.contains(field) == true {
+            return "SwiftTLA._NativeString(sourceString: \(read))"
         }
-        return "SwiftTLA._NativeString(sourceString: \(read))"
+        if model.authoredSwiftSetFields[type]?.contains(field) == true,
+           let fieldType = type.recordFields?[index].type,
+           let identity = nativeSetIdentity(for: fieldType) {
+            return "SwiftTLA._NativeSet<_SetIdentity\(identity)>(\(read))"
+        }
+        return read
     }
 
     func fieldArgument(_ value: String, type: CompiledValueType, index: Int) -> String {
         let field = fieldName(type, index: index, escaped: false)
-        if model.authoredSwiftStringFields[type]?.contains(field) == true {
+        if model.authoredSwiftStringFields[type]?.contains(field) == true
+            || model.authoredSwiftSetFields[type]?.contains(field) == true {
             return field + ": try SwiftTLA._NativeMachineOperations.checkedProjection(" + value + ")"
         }
         return field + ": " + value
