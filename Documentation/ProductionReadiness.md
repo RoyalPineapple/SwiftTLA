@@ -23,39 +23,51 @@ modules, and compile-time evaluation of closed configuration expressions. It is
 not a generated-machine execution or native-checking fallback. Its presence
 does not by itself complete the DSL migration.
 
+## Validation tiers
+
+All gates run in this repository's GitHub Actions. No external repository takes part.
+
+| Tier | When | What runs | What it proves |
+| --- | --- | --- | --- |
+| Per pull request | Every push to a pull request into `main` | `ci.yml` (Swift test legs, Apple client, proofs, corpus export) and the `Validation smoke (not admission)` job of `validation-pipeline.yml` | The change builds and passes tests, and five fast cases still match TLC. It is not admission. |
+| Nightly | 02:17 UTC on the head of `main` | `validation-pipeline.yml`, full matrix, admission mode | `Independent validation admission` for that `main` SHA. |
+| Per release | On demand, for the release SHA | `validation-pipeline.yml`, full matrix, admission mode, results saved | Admission for the exact released commit. |
+
+The smoke cases are `channel`, `cigarette-smokers`, `missionaries-and-cannibals`,
+`chang-roberts-mc`, and `string-literals` (`SMOKE_CASE_IDS` in the workflow). Each
+has a state limit of at most 1,000 and an upstream TLC timeout of at most 120 seconds
+in `Ports/Verification/FiniteGraph/cases.json`, and four have earlier hosted matches
+in the coverage ledger. Together they cover two small upstream TLA+ specifications
+(`Channel`, `CigaretteSmokers`), a case with an explicit exhaustive graph comparison
+(`MissionariesAndCannibals`), a PlusCal algorithm (`ChangRoberts`), and a repository
+validation model with string values. They use the same
+`case_ids` route as a dispatched family diagnostic.
+
+Only an unfiltered run can pass admission. A filtered run, a focused run, or the
+smoke run reports under a different job name and skips the temporal/symmetry and
+initial-failure jobs.
+
 ## Qualify a release commit
 
 1. Merge the candidate commit to `main`.
 2. Record the full 40-character SwiftTLA commit SHA.
 3. Wait for the required `ci.yml` jobs to pass for that SHA.
 4. Make sure that `canonical-corpus-<SwiftTLA SHA>` exists for that SHA.
-5. Run independent DSL/native and upstream TLC parity against that SHA.
-6. Run temporal and symmetry comparison against that SHA.
-7. Run PlusCal admission against that SHA.
-8. Record the run URLs, repository SHAs, and corpus artifact digest.
-
-Run the SwiftTLA comparisons:
+5. Run the full validation pipeline in admission mode against that SHA. It runs
+   generated-machine and upstream TLC parity for every case, temporal and symmetry
+   comparison, and the initial-failure proof. A green nightly run for the same SHA
+   also qualifies.
+6. Wait for `Independent validation admission` to pass.
+7. Save the results: download the run's artifacts and attach them to the GitHub
+   release for that SHA. Actions artifacts expire, so a run URL alone is not a
+   lasting record.
+8. Record the run URLs, the SHA, and the corpus artifact digest.
 
 ```sh
 gh workflow run validation-pipeline.yml \
   --repo RoyalPineapple/SwiftTLA \
   --ref main \
   -f swift_tla_sha="$swift_tla_sha" \
-  -f admission_mode=admission
-
-gh workflow run temporal-symmetry-conformance.yml \
-  --repo RoyalPineapple/SwiftTLA \
-  --ref main \
-  -f swift_tla_sha="$swift_tla_sha"
-```
-
-Run the PlusCal admission:
-
-```sh
-gh workflow run pluscal-oracle.yml \
-  --repo RoyalPineapple/SwiftTLA-ValidationEvidence \
-  --ref main \
-  -f swifttla_ref="$swift_tla_sha" \
   -f admission_mode=admission
 ```
 
@@ -67,7 +79,6 @@ gh workflow run pluscal-oracle.yml \
 - Every declared generated-machine scenario matches its independent generated-TLA TLC check; complete runs match full graphs.
 - Every declared upstream configuration matches generated TLA through independent TLC checks; complete runs match full graphs.
 - Every declared temporal and symmetry case completes and matches TLC.
-- PlusCal admission uses the corpus artifact for the exact merged SHA.
 - Public documentation describes the generated API in that commit.
 
 An incomplete, bounded, unavailable, or warning-only conformance result cannot
@@ -81,14 +92,12 @@ Record these values:
 SwiftTLA SHA:
 SwiftTLA CI run:
 canonical corpus artifact digest:
-ValidationEvidence SHA:
-finite graph run:
-temporal and symmetry run:
-PlusCal admission run:
+validation pipeline run (admission):
+GitHub release holding the saved artifacts:
 ```
 
-The three comparison runs identify their requested SwiftTLA SHA. Their artifact
-names contain the resolved SHA, run ID, and run attempt.
+The validation run identifies its requested SwiftTLA SHA. Its artifact names
+contain the resolved SHA, run ID, and run attempt.
 
 ## Scope
 
