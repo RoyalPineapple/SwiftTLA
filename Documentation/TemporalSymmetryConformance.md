@@ -52,6 +52,11 @@ graphs exactly, then validates the reduced TLC graph's representatives and
 quotient transitions under the declared permutations. Native checking does
 not construct a reduced graph or discard distinct states.
 
+The upstream corpus comparison does not check symmetry-reduced TLC runs; these
+four cases do. The corpus comparison runs every case with symmetry reduction disabled,
+including the cases whose upstream configuration selects `SYMMETRY`; see
+[what a match does not mean](FiniteGraphComparison.md#what-a-match-does-not-mean).
+
 ## Run the hosted comparison
 
 ```sh
