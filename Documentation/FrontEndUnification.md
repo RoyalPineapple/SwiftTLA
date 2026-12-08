@@ -118,7 +118,7 @@ three structural differences. None is an artifact of the hash.
 | Difference | Runtime builders | Syntax parser | Seen in |
 | --- | --- | --- | --- |
 | Literal set of `Bool` | one constant: `value(set[false, true])` | a set of element expressions: `set[value(true), value(false)]` | `BooleanSelection` |
-| Literal set of enum cases | a set of element expressions, in source order | one constant, sorted | `EnumSelection` |
+| Literal set of enum cases | a set of element expressions | one constant | `EnumSelection` |
 | Non-`Int` initial value | a constant: `value(set[])`, `value(record[...])` | an expression: `expression(set[])`, `expression(record<...>[...])` | `SetStepMachine`, `ProjectedProgress`, `CheckedViewInvariantMachine` |
 | Record construction | untyped `record[...]` | tagged with the nominal Swift type, `record<nominalRecord[Model.Type ...]>[...]` | `ProjectedProgress`, `CheckedViewInvariantMachine` |
 
