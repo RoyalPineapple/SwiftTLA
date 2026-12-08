@@ -94,7 +94,7 @@ A pull request is prose-only when every file it touches is Markdown outside
 job reports it, the build and test jobs are skipped, and `swift-tests` passes
 only if `documentation` passed and all three suites were skipped for that reason. `validation-pipeline.yml` runs a smoke set
 of TLC comparisons on each pull request and the full matrix nightly and per
-release (see `Documentation/ProductionReadiness.md`). `swiftlint.yml` rejects new
-SwiftLint violations in `Sources/` once a baseline is committed.
+release (see `Documentation/ProductionReadiness.md`). The `swiftlint` job in `ci.yml`
+rejects new SwiftLint violations in `Sources/`, and the required `swift-tests` check depends on it.
 
 Run focused local diagnosis through the approved wrapper.
