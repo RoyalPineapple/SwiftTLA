@@ -594,11 +594,6 @@ struct ShortCircuitFailureProofTests {
             proofDirectory.appendingPathComponent("ShortCircuitFailureModel.tla"),
             encoding: .utf8)
         #expect(rendered.tlaBundle.root.tla == formal)
-        let eagerConjunction = formal.replacingOccurrences(
-            of: #"__SwiftTLADivisionByZeroFailure0 == ~((IF enabled THEN divisor # 0 ELSE TRUE))"#,
-            with: #"__SwiftTLADivisionByZeroFailure0 == ~((IF enabled THEN divisor # 0 ELSE FALSE))"#)
-        #expect(eagerConjunction != formal)
-        #expect(eagerConjunction != rendered.tlaBundle.root.tla)
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
     }
 }

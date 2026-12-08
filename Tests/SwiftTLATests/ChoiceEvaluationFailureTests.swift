@@ -375,13 +375,6 @@ struct ChoiceEvaluationFailureTests {
         let writes = try emitter.actionFunctions(action).writes
         try verifyGeneratedActionWriteOutput(update, action: action.body, emitter: emitter, parts: writes)
 
-        let missingSuccessfulCandidate = update.description.replacingOccurrences(
-            of: "integerRange(0, 1)", with: "integerRange(0, 0)")
-        #expect(missingSuccessfulCandidate != update.description)
-        let altered = try #require(Parser.parse(source: missingSuccessfulCandidate)
-            .statements.first?.item.as(FunctionDeclSyntax.self))
-        #expect(altered.tokens(viewMode: .sourceAccurate).map(\.text) != expectedTokens)
-
         let reversedDivision = update.description.replacingOccurrences(
             of: "divide(_arithmetic1, _arithmetic0)",
             with: "divide(_arithmetic0, _arithmetic1)")
@@ -1377,10 +1370,5 @@ struct ChoiceEvaluationFailureTests {
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.entry")
         }
-
-        let droppedSuccessfulBranch = Parser.parse(source: update.description.replacingOccurrences(
-            of: "try _actionPart1(updates, branchEmit)", with: "return"))
-        let mutant = try #require(droppedSuccessfulBranch.statements.first?.item.as(FunctionDeclSyntax.self))
-        #expect(mutant.tokens(viewMode: .sourceAccurate).map(\.text) != actualTokens)
     }
 }

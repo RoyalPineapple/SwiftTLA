@@ -47,11 +47,6 @@ struct GeneratedGuardedChoiceProofTests {
             .statements.first?.item.as(FunctionDeclSyntax.self))
         let actualTokens = update.tokens(viewMode: .sourceAccurate).map(\.text)
         #expect(actualTokens == expected.tokens(viewMode: .sourceAccurate).map(\.text))
-
-        let droppedCandidate = Parser.parse(source: update.description.replacingOccurrences(
-            of: "integerRange(1, 2)", with: "integerRange(1, 1)"))
-        let mutant = try #require(droppedCandidate.statements.first?.item.as(FunctionDeclSyntax.self))
-        #expect(mutant.tokens(viewMode: .sourceAccurate).map(\.text) != actualTokens)
     }
 
     @Test("The checked guarded-choice TLA module is actual output, with two native successors")

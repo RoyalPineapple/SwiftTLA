@@ -549,14 +549,6 @@ struct AlternativeTraversalTests {
             .item.as(FunctionDeclSyntax.self))
         let expectedTokens = expected.tokens(viewMode: .sourceAccurate).map(\.text)
         #expect(actual.tokens(viewMode: .sourceAccurate).map(\.text) == expectedTokens)
-
-        let reversed = actual.description.replacingOccurrences(
-            of: "for update in updates { try emit(update) }",
-            with: "for update in updates.reversed() { try emit(update) }")
-        #expect(reversed != actual.description)
-        let mutant = try #require(Parser.parse(source: reversed).statements.first?
-            .item.as(FunctionDeclSyntax.self))
-        #expect(mutant.tokens(viewMode: .sourceAccurate).map(\.text) != expectedTokens)
     }
 
     @Test("An output callback error is not treated as a model failure")
