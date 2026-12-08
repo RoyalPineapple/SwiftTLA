@@ -697,7 +697,48 @@ struct AlgorithmBuilderTests {
     }
 
     @Test("procedure source bindings normalize to builder formal slots")
-    func generatedProcedureKeepsParserFidelity() {
+    func generatedProcedureKeepsParserFidelity() throws {
+        let output = Var<Int>("output")
+        let algorithm = Algorithm("ProcedureBuilder") {
+            Procedure(ProcedureName.work, parameters: Int.self, scoped: { value, scope in
+                let offset = scope.localVar(_name: "offset", initial: 1)
+                Do(TestControlLabel.enter) {
+                    Assign(output, to: value.expr + offset.expr)
+                    Return()
+                }
+            })
+            Do(TestControlLabel.start) { Call(ProcedureName.work, with: 7) }
+            Do(TestControlLabel.finished) { Stop() }
+        }
+        let built = try TLASpec(algorithm.model.name) {
+            Variable(output, 0)
+            algorithm
+        }.compile()
+        let parsed = try syntaxFrontEndSpecification(named: "ProcedureBuilder", stringEnums: [
+            "TestControlLabel": ["enter", "start", "finished"], "ProcedureName": ["work"]
+        ], """
+        {
+            let output = Var<Int>("output")
+            Variable(output, 0)
+            let ProcedureBuilder = Algorithm {
+                Procedure(ProcedureName.work, parameters: Int.self, scoped: { value, scope in
+                    let offset = scope.localVar(_name: "offset", initial: 1)
+                    Do(TestControlLabel.enter) {
+                        Assign(output, to: value.expr + offset.expr)
+                        Return()
+                    }
+                })
+                Do(TestControlLabel.start) { Call(ProcedureName.work, with: 7) }
+                Do(TestControlLabel.finished) { Stop() }
+            }
+            ProcedureBuilder
+        }
+        """)
+        #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
+        let compiled = try parsed.compile()
+        #expect(built.description.variables.map(\.name).contains("parameter0"))
+        #expect(compiled.description.variables.map(\.name).contains("parameter0"))
+        #expect(compiled.identity == built.identity)
     }
 
     @Test("parameterless statement macros expand into their surrounding atomic block")
@@ -813,7 +854,44 @@ struct AlgorithmBuilderTests {
     }
 
     @Test("macro process identifiers compile through both construction paths")
-    func macroProcessIdentifiersCompileThroughBothConstructionPaths() {
+    func macroProcessIdentifiersCompileThroughBothConstructionPaths() throws {
+        let marked = Var<Function<Node, Bool>>("marked")
+        let algorithm = Algorithm("MacroProcess") {
+            let mark = Macro { (node: MacroParameter<Node>) in
+                Assign(marked, to: marked.updating(node, to: true))
+            }
+
+            Each(Node.all) { node in
+                Do(TestControlLabel.mark) { mark(node) }
+                Do(TestControlLabel.done) { Stop() }
+            }
+        }
+        let built = try TLASpec(algorithm.model.name) {
+            Variable(marked, Function<Node, Bool>.literal((.first, false), (.second, false)))
+            algorithm
+        }.compile()
+        let parsed = try syntaxFrontEndSpecification(named: "MacroProcess", stringEnums: [
+            "TestControlLabel": ["mark", "done"], "Node": ["first", "second"]
+        ], """
+        {
+            let marked = Var<Function<Node, Bool>>("marked")
+            Variable(marked, Function<Node, Bool>.literal((Node.first, false), (Node.second, false)))
+            let MacroProcess = Algorithm {
+                let mark = Macro { (node: MacroParameter<Node>) in
+                    Assign(marked, to: marked.updating(node, to: true))
+                }
+
+                Each(Node.all) { node in
+                    Do(TestControlLabel.mark) { mark(node) }
+                    Do(TestControlLabel.done) { Stop() }
+                }
+            }
+            MacroProcess
+        }
+        """)
+        #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
+        let compiled = try parsed.compile()
+        #expect(compiled.identity == built.identity)
     }
 
     @Test("process control initialization joins typed process domains")
