@@ -1322,8 +1322,6 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case compilationIdentityMismatch
         case unsupportedGeneratedValueShape
         case unsupportedCanonicalCandidateOrder
-        case unsupportedReachabilityEvaluation
-        case unsupportedActionConstraintEvaluation
         case unresolvedGeneratedValueShape
         case emptyFormalModuleClosure
         case cyclicFormalModule

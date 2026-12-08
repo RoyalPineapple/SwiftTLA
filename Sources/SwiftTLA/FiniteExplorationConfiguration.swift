@@ -1,8 +1,6 @@
 package enum FiniteExplorationConfigurationError: Error, Sendable, Equatable {
     case nonPositiveStateLimit(Int)
     case nonPositivePermutationLimit(Int)
-    case symmetryReductionRequiresSafetyOnly
-    case symmetryReductionNotSupportedByFormalExplorer
 }
 
 /// Whether a rendered TLA+ bundle enables its declared symmetry reduction.

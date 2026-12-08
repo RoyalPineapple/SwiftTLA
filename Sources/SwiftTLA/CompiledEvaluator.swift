@@ -365,20 +365,6 @@ struct CompiledEvaluator: Sendable {
     let isEnabled: @Sendable (ActionID, CompiledValue?) throws -> Bool
 
     init(
-        state: CompiledState,
-        operators: CompiledOperators,
-        functions: [ResolvedFunction] = [],
-        bindings: CompiledBindings = .init(),
-        isEnabled: @escaping @Sendable (ActionID, CompiledValue?) throws -> Bool = { _, _ in false }
-    ) {
-        self.variableValue = { try state.value(for: $0) }
-        self.operators = operators
-        self.functions = functions
-        self.bindings = bindings
-        self.isEnabled = isEnabled
-    }
-
-    init(
         variableValues: [VariableID: CompiledValue],
         operators: CompiledOperators,
         functions: [ResolvedFunction] = [],
@@ -1390,14 +1376,10 @@ package func evaluateClosed(_ expression: StateExpr) throws -> TLAValue {
         actions: [],
         invariants: [.init(name: "value", body: expression)]
     ).compile()
-    let state = try CompiledState(values: [CompiledValue](), layout: compilation.layout, identity: compilation.identity)
     guard let invariant = compilation.semantics.behavior.invariants.first else {
         throw CompiledEvaluationError.unresolvedOperator
     }
-    guard let value = try CompiledRuntime(compilation: compilation)
-        .evaluate([invariant.predicate], in: state)
-        .first else {
-        throw CompiledEvaluationError.unresolvedOperator
-    }
+    let value = try CompiledEvaluator(variableValues: [:], operators: compilation.semantics.operators)
+        .evaluate(invariant.predicate.expression)
     return try value.rendered(using: compilation.layout)
 }
