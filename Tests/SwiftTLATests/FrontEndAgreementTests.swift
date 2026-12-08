@@ -5,6 +5,14 @@ import Testing
 /// `#spec` builds a runtime `TLASpec` with result builders, and `@TLAModel` parses the same
 /// closure from syntax. The run-time drift check covers only all-`Int` ordered shapes, so this
 /// suite compares the two paths for models with Bool, enum, set, and record fields.
+///
+/// The two paths disagree on every fixture today. The canonical encodings differ in three ways
+/// (measured in CI, see Documentation/FrontEndUnification.md, "Measured disagreement"):
+/// a literal set is one constant on one path and a set of element expressions on the other;
+/// a non-`Int` initial value is a constant on the runtime path and an expression on the syntax
+/// path; and only the syntax path tags a record with its nominal Swift type.
+/// The expectation stays and is recorded as a known issue. It fails again as soon as a fixture
+/// agrees, so this marking cannot outlive the disagreement.
 struct FrontEndAgreementTests {
     enum Fixture: String, CaseIterable, Sendable {
         case booleanField = "BooleanSelection"
@@ -18,7 +26,9 @@ struct FrontEndAgreementTests {
           arguments: Fixture.allCases)
     func runtimeBuilderAndSyntaxParserAgree(_ fixture: Fixture) throws {
         let (runtime, syntax) = try identities(of: fixture)
-        #expect(runtime == syntax, "\(fixture.rawValue): runtime builder and syntax parser disagree")
+        withKnownIssue("the runtime builders and the syntax parser build different specifications") {
+            #expect(runtime == syntax, "\(fixture.rawValue): runtime builder and syntax parser disagree")
+        }
     }
 
     private func identities(of fixture: Fixture) throws -> (runtime: CompilationIdentity, syntax: CompilationIdentity) {

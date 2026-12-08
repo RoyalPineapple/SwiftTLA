@@ -1,7 +1,6 @@
 # Front-end unification
 
-Status: design note and paper spike, December 2026. Nothing here has been
-built. Line numbers refer to commit `ea9548e`.
+Status: design note, December 2026. Step 2 is built; the rest is not. Line numbers refer to commit `ea9548e`.
 
 Owner decision: the syntax parser holds the meaning of a model. The runtime
 result builders become a type-checking shell if that is feasible. This note says
@@ -110,6 +109,30 @@ fairness. `CompiledProgram.identity` is copied from it
 (`CompiledTypeInputs.swift:123`). So equal identities mean the two paths built
 the same model.
 
+### Measured disagreement
+
+`FrontEndAgreementTests` fails for all five fixtures. A CI run that printed both
+canonical encodings (branch `takeover/diag-front-end`, run 48092382325) showed
+three structural differences. None is an artifact of the hash.
+
+| Difference | Runtime builders | Syntax parser | Seen in |
+| --- | --- | --- | --- |
+| Literal set of `Bool` | one constant: `value(set[false, true])` | a set of element expressions: `set[value(true), value(false)]` | `BooleanSelection` |
+| Literal set of enum cases | a set of element expressions, in source order | one constant, sorted | `EnumSelection` |
+| Non-`Int` initial value | a constant: `value(set[])`, `value(record[...])` | an expression: `expression(set[])`, `expression(record<...>[...])` | `SetStepMachine`, `ProjectedProgress`, `CheckedViewInvariantMachine` |
+| Record construction | untyped `record[...]` | tagged with the nominal Swift type, `record<nominalRecord[Model.Type ...]>[...]` | `ProjectedProgress`, `CheckedViewInvariantMachine` |
+
+The pairs look equivalent in meaning, but nothing checks that. So every test
+that calls `Model.spec.compile()` on a model with a set, enum, or record tests a
+specification with a different shape from the one the generated machine was
+compiled from. The nominal record tag exists only on the syntax path, because
+only the parser sees the Swift declarations.
+
+Consequence for the plan: step 1 below cannot be turned on as written. The guard
+would throw for nearly every non-`Int` model. The agreement tests keep their
+expectation and record it as a known issue, and the work goes straight to
+removing the runtime value's readers (steps 2 to 5).
+
 ## 2. Spike: can the runtime value be derived instead of rebuilt?
 
 **Deriving it from `CompiledProgram`: no.** The program is lowered, ID-based
@@ -185,7 +208,10 @@ generated models.
 
 ## 4. Ordered steps (each can land on its own)
 
-1. **General agreement guard.** `@TLAModel` emits the syntax identity as a
+1. **General agreement guard.** *Not to be done as written: see "Measured
+   disagreement". Aligning the builders on constant folding and nominal record
+   tags would be work that step 5 deletes. Skip to step 2; delete
+   `_checkingOrderedInt*` as part of step 5.* Original text: `@TLAModel` emits the syntax identity as a
    member. `#spec` inside a model attaches it to the runtime value, and
    `compile()` throws `compilationIdentityMismatch` when they differ. Every
    existing `Model.spec.compile()` call in CI then checks agreement for every
