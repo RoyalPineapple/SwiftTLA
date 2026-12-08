@@ -1,0 +1,10 @@
+# Changes that can weaken the checks gating a pull request need the owner's review.
+# Branch protection on main must require code-owner review for this file to bind.
+
+/.github/                                      @RoyalPineapple
+/.swiftlint.yml                                @RoyalPineapple
+/.swiftlint-baseline.json                      @RoyalPineapple
+/Ports/Verification/FiniteGraph/cases.json     @RoyalPineapple
+/Ports/Verification/FiniteGraph/toolchain.json @RoyalPineapple
+/Sources/UpstreamParity/Conformance/           @RoyalPineapple
+/Ports/Tools/TLCGraphBridge/                   @RoyalPineapple
