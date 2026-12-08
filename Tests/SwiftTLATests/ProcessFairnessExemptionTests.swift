@@ -83,7 +83,7 @@ struct ProcessFairnessExemptionTests {
         #expect(relaxedRender.tlaBundle.cfg.contains("SPECIFICATION SwiftTLAProfile0"))
         #expect(relaxedRender.tlaBundle.tla.contains("SwiftTLAProfile0 =="))
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
-            in: ScenarioFairnessSelectionModel.spec.compile()))
+            in: syntaxSpecification(ScenarioFairnessSelectionModel.self, in: "ProcessFairnessExemptionFixtures.swift")))
         let profile = try #require(program.behavior.fairnessProfiles.first)
         let module = try program.renderModule().renderedModuleSource
         try StraightLineRenderedActionCheck.verifyFiniteInvocations(program.behavior,

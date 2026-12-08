@@ -188,7 +188,7 @@ import SwiftTLAMacros
     }
 
     @Test func macroAcceptsLocalEnumFiniteDomainsInOrderedBindings() throws {
-        #expect(TypedFacadeEnumDomainMacro.spec.actions.first?.bindings == [
+        #expect(try syntaxSource(TypedFacadeEnumDomainMacro.self, in: "SpecParserFixtures.swift").actions.first?.bindings == [
             ActionParameter("person", values: TypedFacadeEnumDomainMacro.PersonID.finiteValues).actionBinding,
             ActionParameter("car", values: TypedFacadeEnumDomainMacro.CarID.finiteValues).actionBinding,
             ActionParameter("direction", values: TypedFacadeEnumDomainMacro.Direction.finiteValues).actionBinding
@@ -197,7 +197,7 @@ import SwiftTLAMacros
 
     @Test("macro parser and result builder produce one generated surface identity")
     func macroParserAndResultBuilderShareGeneratedSurfaceIdentity() throws {
-        let compilation = try TypedFacadeEnumDomainMacro.spec.compile()
+        let compilation = try syntaxSpecification(TypedFacadeEnumDomainMacro.self, in: "SpecParserFixtures.swift")
 
         #expect(compilation.description.identity == compilation.identity)
         _ = try TypedFacadeEnumDomainMacro.Machine.makeMachine()

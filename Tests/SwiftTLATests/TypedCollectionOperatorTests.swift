@@ -605,7 +605,7 @@ private enum FoldGeneratedModel {
         #expect(transitionBefore.values == [1, 2, 3, 4])
         #expect(machine.state.values == [4, 16])
         #expect(throws: NativeMachineEvaluationError.divisionByZero) { try machine.send(.emptyMembership) }
-        #expect(try TypedCollectionGeneratedModel.spec.compile().render().tlaBundle.tla.contains("keepEvenSquares"))
+        #expect(try syntaxSpecification(TypedCollectionGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render().tlaBundle.tla.contains("keepEvenSquares"))
     }
 
     @Test("typed conditional values parse without losing their result type")
@@ -700,7 +700,7 @@ private enum FoldGeneratedModel {
         try machine.send(.fold)
         #expect(machine.state.total == 2)
 
-        let rendered = try FoldGeneratedModel.spec.compile().render()
+        let rendered = try syntaxSpecification(FoldGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render()
         let suffixRule = #"(\w+)\[(\w+) \\in 1\.\.\(Len\((\w+)\[1\]\) \+ 1\)\] == IF \2 > Len\(\3\[1\]\) THEN \3\[2\] ELSE \(CHOOSE \w+ \\in \{\w+\((\w+)\[1\], \4\[2\]\) : \4 \\in \{<<\3\[1\]\[\2\], \1\[\2 \+ 1\]>>\}\} : TRUE\) IN \1\[1\]"#
         for source in [rendered.tlaBundle.tla, try rendered.plusCalBundle().root.tla] {
             #expect(source.range(of: suffixRule, options: .regularExpression) != nil)
@@ -743,7 +743,7 @@ private enum FoldGeneratedModel {
     @Test("generated integer-function sums agree with the imported formal operator")
     func generatedMachineSumsFunctionValues() throws {
         var machine = try FoldGeneratedModel.Machine.makeMachine()
-        let bundle = try FoldGeneratedModel.spec.compile().render().tlaBundle
+        let bundle = try syntaxSpecification(FoldGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render().tlaBundle
         #expect(bundle.tla.contains("SumFunctionOnSet("))
         #expect(bundle.imports.map(\.name) == ["Folds", "Functions"])
         try machine.send(.fold)
@@ -817,7 +817,7 @@ private enum FoldGeneratedModel {
         let tableValue = try #require(machine.state.table.element(at: 0))
         let inputValue = try #require(machine.state.input.element(at: 0))
         #expect(tableValue == inputValue)
-        #expect(try ZeroBasedSequenceGeneratedModel.spec.compile().render().tlaBundle.tla.contains("0.."))
+        #expect(try syntaxSpecification(ZeroBasedSequenceGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render().tlaBundle.tla.contains("0.."))
     }
 
     @Test("configured Swift-set subsets preserve type and exclude the empty set")
@@ -875,7 +875,7 @@ private enum FoldGeneratedModel {
         let beforeFailure = machine.state
         #expect(throws: NativeMachineEvaluationError.divisionByZero) { try machine.send(.firstError) }
         #expect(machine.state == beforeFailure)
-        #expect(try TypedQuantifierGeneratedModel.spec.compile().render().tlaBundle.tla.contains("\\E"))
+        #expect(try syntaxSpecification(TypedQuantifierGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render().tlaBundle.tla.contains("\\E"))
     }
 }
 

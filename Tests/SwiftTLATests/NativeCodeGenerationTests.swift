@@ -320,7 +320,7 @@ struct NativeCodeGenerationTests {
         let name = String(describing: EvaluatedNumericEnumProjectionFixture.self)
         let source = try String(contentsOf: fixture, encoding: .utf8)
         let authored = try AuthoredCopySyntax.select(source: source, modelName: name)
-        let specification = EvaluatedNumericEnumProjectionFixture.spec
+        let specification = try syntaxSource(EvaluatedNumericEnumProjectionFixture.self, in: "EvaluatedNumericEnumProjectionFixture.swift")
         let (compilation, _) = try specification.compileRetainingSequentialControl(
             retainingSequentialAssignmentTargets: true)
         let inputs = try authored.resolvedInputs(for: compilation)
@@ -526,7 +526,7 @@ struct NativeCodeGenerationTests {
             .appendingPathComponent(name + ".swift")
         let source = try String(contentsOf: fixture, encoding: .utf8)
         let selection = try AuthoredCopySyntax.select(source: source, modelName: name)
-        let spec = EvaluatedNumericEnumProjectionFixture.spec
+        let spec = try syntaxSource(EvaluatedNumericEnumProjectionFixture.self, in: "EvaluatedNumericEnumProjectionFixture.swift")
         let (compiled, sequential) = try spec.compileRetainingSequentialControl(
             retainingSequentialAssignmentTargets: true)
         let model = try CompiledModel(source: source, declarationNamed: name)

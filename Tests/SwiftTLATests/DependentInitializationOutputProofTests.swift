@@ -54,7 +54,7 @@ struct DependentInitializationOutputProofTests {
             #expect(diagnostic.actual == (["Init =="] + remaining.map { "  /\\ \($0)" }).joined(separator: "\n"))
         }
 
-        let compilation = try DependentInitializationOutputProofModel.spec.compile()
+        let compilation = try syntaxSpecification(DependentInitializationOutputProofModel.self, in: "DependentInitializationOutputProofFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let independentDomains = Dictionary(uniqueKeysWithValues: program.behavior.initializations.compactMap {
             initialization -> (String, String)? in

@@ -962,13 +962,7 @@ extension ParserSession {
                     declarationScope: declarationScope
                ) {
                 guard case .local(let state) = parsedVariable.component else { return nil }
-                components.append(.local(.init(
-                    root: state.root,
-                    initialization: state.initialization,
-                    swiftTypeName: state.swiftTypeName,
-                    resolvedValueType: state.resolvedValueType,
-                    exposed: state.exposed
-                )))
+                components.append(parsedVariable.component)
                 processScope = processScope.extending(binding: parsedVariable.sourceName,
                     to: .variable(state.root),
                     shape: parsedVariable.shape)

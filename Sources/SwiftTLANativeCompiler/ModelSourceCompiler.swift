@@ -48,6 +48,17 @@ package enum TLASpecVerifier {
         }.model
     }
 
+    /// Also returns the specification the syntax parser read and the compilation the model was resolved from.
+    package static func parseAndVerifyRetainingSpecification(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
+        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws
+        -> (model: MacroCompilation, parsed: TLASpec, specification: CompiledSpecification) {
+        let verified = try verifiedModel(declaration, modules: modules, armLocation: armLocation) { parsed in
+            let specification = try parsed.compile()
+            return (specification, (parsed: parsed, specification: specification))
+        }
+        return (verified.model, verified.evidence.parsed, verified.evidence.specification)
+    }
+
     package static func parseAndVerifyConditionalAssignments(_ declaration: some DeclGroupSyntax) throws
         -> (model: MacroCompilation, evidence: (parsed: TLASpec, returned: TLASpec.AtomicBranchCompilation)) {
         try verifiedModel(declaration, armLocation: nil) { parsed in
@@ -183,7 +194,9 @@ package enum TLASpecVerifier {
                 stackSeedSource: stackSeedSource, procedureLoopSources: procedureLoopSources,
                 sequentialAssignmentTargets: compilation.orderedSequentialAssignmentTargets,
                 orderedActionComparisons: compilation.orderedActionComparisons,
-                parsedSpecification: parsed, specification: compilation
+                publicActionArguments: Dictionary(parsed.publicActionDeclarations.compactMap { declaration in
+                    (declaration.declaration as? ParsedPublicAction).map { ($0.reference.name, $0.arguments) }
+                }, uniquingKeysWith: { first, _ in first })
             )
             return (model, evidence)
         } catch let diagnostic as CompilationDiagnostic {
@@ -219,11 +232,12 @@ package enum TLASpecVerifier {
 public struct CompiledModel: Sendable {
     private let compilation: MacroCompilation
 
-    package var program: CompiledProgram { compilation.program }
     /// The specification the syntax parser read from this model's source.
-    package var parsedSpecification: TLASpec? { compilation.parsedSpecification }
+    package let parsedSpecification: TLASpec
     /// The compilation of `parsedSpecification` that `program` was resolved from.
-    package var specification: CompiledSpecification? { compilation.specification }
+    package let specification: CompiledSpecification
+
+    package var program: CompiledProgram { compilation.program }
     package var sequentialAssignmentTargets: [ActionID: [BinderID: VariableID]] { compilation.sequentialAssignmentTargets }
 
     package var orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] {
@@ -237,12 +251,15 @@ public struct CompiledModel: Sendable {
         let converter = SourceLocationConverter(fileName: fileName, tree: declaration.root)
         let base = declaration.position.utf8Offset
         // Attached macros receive the declaration as a detached syntax root. Synthetic binders use offsets in that root.
-        self.compilation = try TLASpecVerifier.parseAndVerify(declaration.detached, modules: modules) { arm in
+        let verified = try TLASpecVerifier.parseAndVerifyRetainingSpecification(declaration.detached, modules: modules) { arm in
             guard let end = arm.rightParen else { return nil }
             let start = converter.location(for: .init(utf8Offset: base + arm.calledExpression.positionAfterSkippingLeadingTrivia.utf8Offset))
             let finish = converter.location(for: .init(utf8Offset: base + end.endPositionBeforeTrailingTrivia.utf8Offset))
             return ".init(file: \(String(reflecting: fileName)), line: \(start.line), column: \(start.column), endLine: \(finish.line), endColumn: \(finish.column))"
         }
+        compilation = verified.model
+        parsedSpecification = verified.parsed
+        specification = verified.specification
     }
 
     /// Selects one top-level model by its Swift declaration name.

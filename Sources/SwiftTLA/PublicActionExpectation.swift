@@ -29,10 +29,17 @@ extension PublicActionDeclaration {
     public var validationCheckReference: ValidationCheckReference { .publicAction(reference) }
 }
 
-// The syntax parser retains selection identity. Swift checks and constructs the actual operands.
+/// An `Expect` as the syntax parser read it: its name and the source text of its arguments.
+/// The generated machine constructs the expectation from that text.
 package struct ParsedPublicAction: PublicActionDeclaration {
     package let reference: PropertyReference
-    package init(name: String) { reference = PropertyReference(name: name) }
+    /// The labelled arguments exactly as authored, for example
+    /// `sending: .advance, from: .init(value: 0), toProduce: .init(value: 1)`.
+    package let arguments: String
+    package init(name: String, arguments: String) {
+        reference = PropertyReference(name: name)
+        self.arguments = arguments
+    }
 }
 
 /// The generated model supplies its own State and Action as the generic arguments.
@@ -128,18 +135,6 @@ extension TLASpec {
         publicActionDeclarations.append((publicAction.reference, publicAction))
     }
 
-    /// Bind the generated scenario to the declarations selected by the authored builder.
-    @_documentation(visibility: internal)
-    public func _publicActions<S, A>(for scenario: String, names: [String],
-                                     as type: PublicActionExpectation<S, A>.Type) throws -> [PublicActionExpectation<S, A>] {
-        guard let selection = validationScenarios.first(where: { $0.name == scenario })?.publicActionSelections,
-              selection.map(\.name) == names else { throw ExplorationError.configurationMismatch }
-        return try selection.map { id in
-            guard let action = publicActionDeclarations.first(where: { $0.reference == id })?.declaration as? PublicActionExpectation<S, A>
-            else { throw ExplorationError.configurationMismatch }
-            return action
-        }
-    }
 }
 
 /// A request for exactly one public dispatch, with a successful target or a failure expectation.

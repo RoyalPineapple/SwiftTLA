@@ -59,7 +59,7 @@ struct RecordUnionOrderingTests {
 
     @Test("mixed record domains render as equivalent initial alternatives")
     func rendersMixedRecordDomainWithoutTLCSetOrdering() throws {
-        let tla = try RecordUnionFieldDomainModel.spec.compile().render().tlaBundle.tla
+        let tla = try syntaxSpecification(RecordUnionFieldDomainModel.self, in: "../../Sources/UpstreamParity/ValidationModels/RecordUnionValues.swift").render().tlaBundle.tla
         #expect(tla.contains("value = [value |-> -1]"))
         #expect(tla.contains("value = [value |-> 0]"))
         #expect(tla.contains("value = [value |-> FALSE]"))

@@ -28,7 +28,7 @@ struct PositiveReachabilityTests {
 
     @Test("positive predicates and parameter bindings survive typed lowering")
     func retainsPositivePredicate() throws {
-        let compilation = try ReachabilityCounter.spec.compile()
+        let compilation = try syntaxSpecification(ReachabilityCounter.self, in: "ReachabilityFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let goal = try #require(program.behavior.reachabilityProperties.first)
         #expect(goal.name == "Target")
@@ -112,7 +112,7 @@ struct PositiveReachabilityTests {
 
     @Test("reachability declarations affect identity and reject conflicting property names")
     func declarationIdentityAndNames() throws {
-        let original = ReachabilityCounter.spec
+        let original = try syntaxSource(ReachabilityCounter.self, in: "ReachabilityFixtures.swift")
         var changed = original
         changed.reachabilityProperties = [.init(name: "Target", body: .value(.bool(false)))]
         #expect(try original.compile().identity != changed.compile().identity)

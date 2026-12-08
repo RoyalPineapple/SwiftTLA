@@ -5,7 +5,7 @@ import Testing
 struct SequenceExpressionLoweringContractTests {
     @Test("The real lowerer retains sequence reads and rejects a changed constructor or order")
     func actualConcatenationRetainsSourceOperands() throws {
-        let compiled = try SequenceConcatenationMachine.spec.compile()
+        let compiled = try syntaxSpecification(SequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift")
         let action = try #require(compiled.semantics.behavior.actions.first)
         var pending = [action.body]
         var concatenation: CompiledExpression?

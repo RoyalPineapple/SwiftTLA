@@ -90,7 +90,7 @@ struct SetConfigurationTests {
 
     @Test("set types and parameter identities survive lowering")
     func retainsResolvedTypes() throws {
-        let spec = SetConfiguredMachine.spec
+        let spec = try syntaxSource(SetConfiguredMachine.self, in: "SetConfigurationFixtures.swift")
         let compilation = try spec.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let parameter = try #require(program.layout.parameters.first)

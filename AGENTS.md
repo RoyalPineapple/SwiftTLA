@@ -8,6 +8,10 @@
 - Any mode outside the wrapper requires explicit user authorization for the exact command.
 - These rules protect the owner's Mac. In a disposable Linux cloud container (not the owner's machine), where the macOS-only wrapper cannot run, direct `swift build` and `swift test` are allowed with CI's flags: `--configuration debug -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors`. They stay diagnostic-only; hosted CI remains the admission authority. TLC, `make ci*` and proof tools still need explicit authorization there.
 
+## Lint
+
+- Turn on the commit hook in each clone: `git config core.hooksPath .githooks`. It runs SwiftLint on `Sources/` with CI's configuration and baseline, and rejects a commit that adds a violation.
+
 ## Typed Boundaries
 
 Treat string-keyed and otherwise untyped data as a guarded boundary.

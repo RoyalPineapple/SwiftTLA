@@ -1,0 +1,19 @@
+#!/bin/sh
+# Rejects a commit that adds a SwiftLint violation in Sources/, with the same
+# configuration, baseline and strictness as the `swiftlint` job in ci.yml.
+#
+# Turn it on once per clone:  git config core.hooksPath .githooks
+set -eu
+
+if git diff --cached --quiet --diff-filter=ACMR -- 'Sources/*.swift' .swiftlint.yml .swiftlint-baseline.json; then
+    exit 0
+fi
+
+if ! command -v swiftlint >/dev/null 2>&1; then
+    echo "pre-commit: swiftlint is not installed (CI uses 0.63.3). Install it, for example: brew install swiftlint" >&2
+    exit 1
+fi
+
+# The working tree is linted, not the index: unstaged edits in Sources/ are checked too.
+cd "$(git rev-parse --show-toplevel)"
+exec swiftlint lint --quiet --config .swiftlint.yml --strict --baseline .swiftlint-baseline.json Sources

@@ -25,7 +25,7 @@ private struct BoundedRecursiveCall {
 @Suite struct RecursiveFunctionDomainTests {
     @Test("Recursive calls check the callee's domain before entering its body")
     func checksDomainAcrossRecursiveCalls() throws {
-        let compilation = try BoundedRecursiveCall.spec.compile()
+        let compilation = try syntaxSpecification(BoundedRecursiveCall.self, in: "RecursiveFunctionDomainTests.swift")
         let runtime = CompiledRuntime(compilation: compilation)
         let initial = try #require(try runtime.initialStates().first)
         let action = try #require(compilation.layout.testActionID(named: "advance"))
