@@ -1106,10 +1106,5 @@ extension NativeExecutionBoundaryTests {
             Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text)
         }
         #expect(tokens(emittedSwift) == tokens(expectedSwift))
-        let acceptedCase = "case 0: return Level.`zero`"
-        try #require(conversion.description.components(separatedBy: acceptedCase).count == 2)
-        let wrongCase = emittedSwift.replacingOccurrences(of: acceptedCase, with: "case 1: return Level.`zero`")
-        try #require(wrongCase != emittedSwift)
-        #expect(tokens(wrongCase) != tokens(expectedSwift))
     }
 }

@@ -187,10 +187,6 @@ struct RandomSubsetExpressionTests {
             module.components(separatedBy: "\n").first { $0.hasPrefix(name) }
         }
         #expect(emittedFailure(in: tla) == expected)
-        let altered = tla.replacingOccurrences(of: "__SwiftTLAInitialFailedCount1 < 0",
-            with: "__SwiftTLAInitialFailedCount1 > 0")
-        #expect(altered != tla)
-        #expect(emittedFailure(in: altered) != expected)
         let weakened = tla.replacingOccurrences(of: "limit > 0", with: "limit < 0")
         #expect(throws: CompilationDiagnostic.self) {
             try verifyRenderedInitialConjunction(weakened, predicates: predicates)

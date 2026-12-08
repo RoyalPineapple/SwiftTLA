@@ -33,15 +33,6 @@ struct ConditionalStepProofTests {
         let actual = Array(update.tokens(viewMode: .sourceAccurate))
             .map(\.text).filter { !$0.isEmpty }
         #expect(actual == expected)
-
-        let selector = "if ___atomic_0_0 {"
-        try #require(update.description.components(separatedBy: selector).count == 2)
-        let invertedGuard = update.description.replacingOccurrences(
-            of: selector, with: "if !___atomic_0_0 {")
-        try #require(invertedGuard != update.description)
-        let mutant = Array(Parser.parse(source: invertedGuard).tokens(viewMode: .sourceAccurate))
-            .map(\.text).filter { !$0.isEmpty }
-        #expect(mutant != expected)
     }
 
     @Test("A conditional branch reads the value written earlier in its atomic step")

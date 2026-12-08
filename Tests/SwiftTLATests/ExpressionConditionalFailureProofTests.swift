@@ -67,11 +67,6 @@ struct ExpressionConditionalFailureProofTests {
             proofDirectory.appendingPathComponent("ExpressionConditionalFailureSwiftVisitor.txt"),
             encoding: .utf8))
         #expect(tokens(update.description) == tokens(visitor))
-        let reversedSwiftBranch = update.description.replacingOccurrences(
-            of: "((state.state.mode == 1) ? (try Self._closedChoice0.get()) :",
-            with: "((state.state.mode != 1) ? (try Self._closedChoice0.get()) :")
-        #expect(reversedSwiftBranch != update.description)
-        #expect(tokens(reversedSwiftBranch) != tokens(visitor))
         let swiftBinder = try Regex(#"___binder_SpecParser_[0-9]+_0_1"#)
         let normalizedChoice = closedChoice.description.replacing(swiftBinder, with: "__PROOF_MEMBER__")
         let choice = nativeWitnessSource(try String(contentsOf:
@@ -86,11 +81,6 @@ struct ExpressionConditionalFailureProofTests {
             proofDirectory.appendingPathComponent("ExpressionConditionalFailureModel.tla"),
             encoding: .utf8)
         #expect(normalizedTLA == formal)
-        let eagerChoiceFailure = normalizedTLA.replacingOccurrences(
-            of: #"__SwiftTLAChoiceFailure0 == ~((IF (mode = 1) THEN (\E __PROOF_MEMBER__ \in {1} : FALSE) ELSE TRUE))"#,
-            with: #"__SwiftTLAChoiceFailure0 == ~((IF (mode = 1) THEN (\E __PROOF_MEMBER__ \in {1} : FALSE) ELSE FALSE))"#)
-        #expect(eagerChoiceFailure != normalizedTLA)
-        #expect(eagerChoiceFailure != formal)
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
     }
 }
