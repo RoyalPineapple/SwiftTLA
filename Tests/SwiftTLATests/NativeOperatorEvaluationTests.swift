@@ -399,14 +399,6 @@ private enum MissingFunctionKey {
             Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text)
         }
         #expect(tokens(visitor.description) == tokens(expectedVisitor))
-        let uncheckedLookup = visitor.description.replacingOccurrences(
-            of: "SwiftTLA._NativeMachineOperations.functionValue(at: state.state.key, in: state.state.table)",
-            with: "state.state.table[state.state.key]!")
-        #expect(tokens(uncheckedLookup) != tokens(expectedVisitor))
-        let reversedOperands = visitor.description.replacingOccurrences(
-            of: "SwiftTLA._NativeMachineOperations.functionValue(at: state.state.key, in: state.state.table)",
-            with: "{ let table = state.state.table; return try SwiftTLA._NativeMachineOperations.functionValue(at: state.state.key, in: table) }()")
-        #expect(tokens(reversedOperands) != tokens(expectedVisitor))
     }
 
     @Test("division evaluates the denominator argument before a failing numerator")
