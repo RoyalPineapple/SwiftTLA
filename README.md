@@ -1,8 +1,14 @@
 # SwiftTLA
 
-Write a state machine once in Swift. Your app sends it typed actions, and the
-native checker explores the same generated transitions. SwiftTLA also exports
-the model to TLA+ for independent checking.
+SwiftTLA turns a Swift `#spec` declaration into a machine your app can run.
+You declare its `State`, its `Action` cases, and the rules for each step. Your
+app calls `send` with a typed action. The native checker explores the same
+generated machine. The compiler can also export a TLA+ module and a TLC
+configuration so you can check the model independently.
+
+To use SwiftTLA, add the `SwiftTLA` and `SwiftTLAMacros` library products to
+your SwiftPM target. The [external example package](Tests/Fixtures/GeneratedMachineDocumentation/Package.swift)
+shows the dependencies for an app and for a tool that exports TLA+.
 
 ## Write and run your first action
 
@@ -38,10 +44,10 @@ try counter.send(.advance)
 print(counter.state.value)  // 1
 ```
 
-At one, the guard `value < 5` is still true. A second `send(.advance)` throws
-because `Stop()` ended the algorithm. The counter stays at one. The compiler
-adds the `Terminating` action so the finished machine can take a step that
-leaves its state unchanged. The app only needs to send `.advance`.
+After that call, `value < 5` still holds. A second `send(.advance)` throws
+`GeneratedMachineError.noMatchingSuccessor` because `Stop()` finished the
+algorithm. The value stays at one. The authored enum includes `.Terminating`
+for the compiler’s final step, which leaves the complete state unchanged.
 
 ## Write the system rules
 
@@ -121,19 +127,11 @@ public enum ClockChecks {
 }
 ```
 
-`State` is the struct you read from `clock.state`. Its fields also name the values the spec reads and writes. `Action` is the enum accepted by `send`. Each successful `send(.tick)` runs the loop body once.
+Three declarations describe the clock.
 
-For a machine that requests work from the app, add one `effects:` argument, such as `effects: CameraEffects.self`. Declare it as an `@TLAEffects` protocol for method dispatch or an `@TLAEffects` enum for a closure that switches over requests. The clock needs neither.
-
-The `validTime` claim describes every legal clock state. The `clockSafety` validation selects that claim for a run. Pass the same `ClockChecks.clockSafety` value to native checking and formal export. Below, `makeMachine` chooses a particular starting time.
-
-Calling `ClockModel.Machine.makeMachine()` starts at midnight. The computed `State.initial` returns a memberwise `Self(...)` or `.init(...)` using supported model expressions. The clock’s validation still starts at every legal time.
-
-The ranges in `initially: .init(hour:minute:second:)` describe the allowed **starting values**.
-`validTime` asks a separate question about **reached values**. For example,
-an incorrect midnight update can write hour 24 even though the author allowed
-only hours 0 through 23 at startup. For a model with several processes, see
-how [Dijkstra selects safety and liveness separately](Documentation/DSLDesign.md#declaring-and-selecting-an-invariant).
+- **Where can it start?** `initially:` admits every combination of the three ranges. `State.initial` picks midnight for a call to `makeMachine()` with no arguments.
+- **What must stay true?** `validTime` checks the reached state after each tick as well as the initial state. If the midnight branch writes hour 24, the invariant catches it.
+- **What should a caller see?** `midnightRollover` sends one public `.tick` from 23:59:59 and expects 00:00:00. `ClockChecks.clockCorrectness.checkPublicActions()` runs that interaction.
 
 ## Run the generated machine
 
@@ -225,13 +223,28 @@ leaves the machine state unchanged. This view stores the diagnostic for display.
 Use the generated actor for shared asynchronous state. It stores the same
 generated machine behind actor isolation.
 
-## Add bounded assurance
+## Check the exported model with TLC
 
-This clock's generated machine supports native exploration. Its compiled model
-also renders direct TLA+ and the authored PlusCal algorithm. The independent
-validation pipeline compares the generated machine with a pinned TLC run of
-the exported TLA+. See
-[Finite graph comparison](Documentation/FiniteGraphComparison.md).
+In a verification tool that depends on `SwiftTLANativeCompiler`, pass the
+clock’s source file and the same typed validation selection to the compiler.
+
+```swift
+import SwiftTLANativeCompiler
+
+let compiled = try CompiledModel(contentsOf: clockSourceURL, declarationNamed: "ClockModel")
+let bundle = try compiled.render(validation: ClockChecks.clockSafety).tlaBundle
+```
+
+Here `clockSourceURL` points to the file containing `ClockModel`. The module
+defines the clock’s transitions, and its CFG selects `validTime`. The app can
+keep using `clock.send(.tick)` without loading either file.
+[Formal export guide](Documentation/GeneratedMachines.md#export-formal-artifacts)
+
+For finite corpus cases, the validation pipeline compares initial states and
+labeled transitions from the native machine and TLC. Each result applies to
+the configuration and properties checked. The proof that every accepted
+`#spec` preserves its meaning across both backends remains open.
+[Graph comparisons](Documentation/FiniteGraphComparison.md) · [Compiler proof and open obligations](Verification/Semantics/LanguageArgument/README.md)
 
 ## Use it where state order matters
 
@@ -241,9 +254,7 @@ CoreBluetooth. In the camera, Stop and Cancel both finish a recording, but
 only Stop keeps the resulting clip. Run the
 [Apple example apps](Examples/ApplePlatformExamples/README.md) to try both flows.
 
-Use generated `State` and action cases for value-based state. For shared
-running state, use the generated `Actor`. See
-[Generated Machines](Documentation/GeneratedMachines.md).
+The Apple examples use `@TLAEffects` to describe work the app performs after a transition. See [Generated Machines](Documentation/GeneratedMachines.md) for effects and actor isolation.
 
 ## Learn more
 
@@ -257,5 +268,5 @@ running state, use the generated `Actor`. See
 
 ## Requirements
 
-- Deployment target: macOS 14 or later
-- CI toolchain: Xcode 26.3 on macOS 15
+- **Linux.** The portable Swift package and its macro client build on Ubuntu 24.04 with the runner’s installed Swift toolchain. SwiftPM resolves SwiftSyntax and swift-crypto.
+- **macOS.** The package declares macOS 14 or later. CI runs the SwiftUI client and Apple framework examples on macOS 15 with Xcode 26.3.
