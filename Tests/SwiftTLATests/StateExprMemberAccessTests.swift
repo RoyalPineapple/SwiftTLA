@@ -34,7 +34,8 @@ import SwiftTLAMacros
             .deletingLastPathComponent().appendingPathComponent("GeneratedSwiftRecordFixtures.swift"), encoding: .utf8))
         let model = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "GeneratedSwiftRecord" })
-        let metadata = try SourceDeclarationTypes.metadata(in: model.memberBlock.members, enums: [])
+        let packetDeclaration = try #require(model.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "Packet" })
         let member: String
         switch kind {
         case "wrappedRecord": member = "Expr(Packet(count: 7, ready: false)).count"
@@ -67,15 +68,30 @@ import SwiftTLAMacros
                 ? "ForAll(in: SetExpr<Packet>.literal(Packet(count: 1, ready: false))) { packet in \(selected) }"
                 : selected
         let restored = quantified ? "Invariant(\"Restored\") { Expr<Int>(StateExpr.firstMatch((when: (packet.count >= 0).stateExpr, then: 1), fallback: 0)) == 1 }" : ""
-        let parsed = SpecParser.parseSpecClosure(named: "GeneratedSwiftRecord", try parseSpecTestClosure("""
-        {
-            let packet = Var<Packet>("storedPacket", Packet(count: 0, ready: false))
-            let history = Var<[Int]>("storedHistory", [1, 2])
-            let lookup = Var<\(lookupType)>("storedLookup", \(lookup))
-            Invariant("Selected") { \(predicate) }
-            \(restored)
+        let testSource = Parser.parse(source: """
+        enum GeneratedSwiftRecord {
+            \(packetDeclaration.trimmedDescription)
+
+            struct State {
+                var storedPacket: Packet = Packet(count: 0, ready: false)
+                var storedHistory: [Int] = [1, 2]
+                var storedLookup: \(lookupType) = \(lookup)
+            }
+
+            static var spec: TLASpec {
+                #spec(State.self) { state in
+                    let packet = state.storedPacket
+                    let history = state.storedHistory
+                    let lookup = state.storedLookup
+                    Invariant("Selected") { \(predicate) }
+                    \(restored)
+                }
+            }
         }
-        """), sourceTypes: metadata)
+        """)
+        let declaration = try #require(testSource.statements.first?.item.as(EnumDeclSyntax.self))
+        let metadata = try SourceDeclarationTypes.metadata(in: declaration.memberBlock.members, enums: [])
+        let parsed = try parsedAuthoredStateSpec(declaration)
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         let body = try #require(parsed.invariants.first).body
         func expected(_ value: StateExpr) -> StateExpr {

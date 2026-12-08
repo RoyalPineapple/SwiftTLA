@@ -8,13 +8,6 @@ public enum GeneratedTypedSurface {
     let ready: Bool
     let labels: Set<Step>
     let text: String
-
-    public init(count: Int, ready: Bool, labels: Set<Step>, text: String) {
-      self.count = count
-      self.ready = ready
-      self.labels = labels
-      self.text = text
-    }
   }
 
   public enum Step: String, CaseIterable, FormalCollectionElement {
@@ -22,11 +15,17 @@ public enum GeneratedTypedSurface {
   }
 
   public struct State {
-    public var value = 0
-    public var packet: Packet = Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")
-    public var archive: FormalSet<Packet> = FormalSet<Packet>([
-      Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"),
-      Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")])
+    public var value: Int
+    public var packet: Packet
+    public var archive: FormalSet<Packet>
+
+    public static var initial: Self {
+      .init(value: 0,
+        packet: Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"),
+        archive: FormalSet<Packet>([
+          Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"),
+          Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")]))
+    }
   }
 
   public enum Action: String, CaseIterable, Sendable { case advance, Terminating }
