@@ -1,0 +1,122 @@
+[
+  {
+    "id": "native-subtract-returns-zero",
+    "construct": "Int subtraction",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "try checked(lhs.subtractingReportingOverflow(rhs), operation: .subtraction, operands: [lhs, rhs])",
+    "replace": "0",
+    "expect_layer": "tests",
+    "expect_test": "",
+    "why": "The generated machine computes every difference as 0."
+  },
+  {
+    "id": "native-add-off-by-one",
+    "construct": "Int addition",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "lhs.addingReportingOverflow(rhs), operation: .addition",
+    "replace": "lhs.addingReportingOverflow(rhs &+ 1), operation: .addition",
+    "expect_layer": "tests",
+    "expect_test": "",
+    "why": "The generated machine adds one too many."
+  },
+  {
+    "id": "native-add-wraps",
+    "construct": "Int overflow",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "try checked(lhs.addingReportingOverflow(rhs), operation: .addition, operands: [lhs, rhs])",
+    "replace": "lhs &+ rhs",
+    "expect_layer": "tests",
+    "expect_test": "",
+    "why": "Addition wraps silently where it must fail."
+  },
+  {
+    "id": "native-multiply-adds",
+    "construct": "Int multiplication",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "lhs.multipliedReportingOverflow(by: rhs)",
+    "replace": "lhs.addingReportingOverflow(rhs)",
+    "expect_layer": "tests",
+    "expect_test": "",
+    "why": "The generated machine adds where it must multiply."
+  },
+  {
+    "id": "native-divide-truncates",
+    "construct": "Int division",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "return (dividend < 0) != (divisor < 0) && dividend % divisor != 0 ? quotient - 1 : quotient",
+    "replace": "return quotient",
+    "expect_layer": "tests",
+    "expect_test": "",
+    "why": "Division rounds toward zero; TLA+ division rounds down."
+  },
+  {
+    "id": "native-modulo-keeps-sign",
+    "construct": "Int modulo",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "return remainder < 0 ? remainder + divisor : remainder",
+    "replace": "return remainder",
+    "expect_layer": "tests",
+    "expect_test": "",
+    "why": "Modulo returns a negative remainder; TLA+ modulo is never negative."
+  },
+  {
+    "id": "emitter-subtract-calls-add",
+    "construct": "Int subtraction",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
+    "find": "case .subtract: operation = \"subtract\"",
+    "replace": "case .subtract: operation = \"add\"",
+    "expect_layer": "tests",
+    "expect_test": "",
+    "why": "The emitter writes a call to add for a subtraction."
+  },
+  {
+    "id": "emitter-multiply-calls-add",
+    "construct": "Int multiplication",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
+    "find": "case .multiply: operation = \"multiply\"",
+    "replace": "case .multiply: operation = \"add\"",
+    "expect_layer": "tests",
+    "expect_test": "",
+    "why": "The emitter writes a call to add for a multiplication."
+  },
+  {
+    "id": "tla-less-or-equal-renders-less",
+    "construct": "comparison <=",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "case .lessOrEqual: (\"(\", \" <= \", \")\")",
+    "replace": "case .lessOrEqual: (\"(\", \" < \", \")\")",
+    "expect_layer": "tests",
+    "expect_test": "",
+    "why": "The TLA+ export writes < where the model says <=."
+  },
+  {
+    "id": "tla-greater-renders-greater-or-equal",
+    "construct": "comparison >",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "case .greaterThan: (\"(\", \" > \", \")\")",
+    "replace": "case .greaterThan: (\"(\", \" >= \", \")\")",
+    "expect_layer": "tests",
+    "expect_test": "",
+    "why": "The TLA+ export writes >= where the model says >."
+  },
+  {
+    "id": "tla-subtract-renders-add",
+    "construct": "Int subtraction",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "case .subtract: (\"(\", \" - \", \")\")",
+    "replace": "case .subtract: (\"(\", \" + \", \")\")",
+    "expect_layer": "tests",
+    "expect_test": "",
+    "why": "The TLA+ export writes + where the model says -."
+  },
+  {
+    "id": "tla-union-renders-intersection",
+    "construct": "set union",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "case .union: (\"(\", \" \\\\cup \", \")\")",
+    "replace": "case .union: (\"(\", \" \\\\cap \", \")\")",
+    "expect_layer": "tests",
+    "expect_test": "",
+    "why": "The TLA+ export writes an intersection where the model says union."
+  }
+]
