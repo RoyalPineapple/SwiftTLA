@@ -28,7 +28,7 @@ struct GeneratedSelectionProofTests {
         ]
         for entry in cases {
             let declaration = try #require(source.statements.compactMap {
-                $0.item.as(StructDeclSyntax.self)
+                $0.item.as(EnumDeclSyntax.self)
             }.first { $0.name.text == entry.model })
             let model = try TLASpecVerifier.parseAndVerify(declaration)
             var emitter = NativeSwiftEmitter(model: model)

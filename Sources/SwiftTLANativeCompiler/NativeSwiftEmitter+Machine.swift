@@ -357,7 +357,10 @@ extension NativeSwiftEmitter {
 
     private func snapshotPublicFields() -> [(name: String, formal: Bool)] {
         guard model.api.variables.contains(where: { authoredDictionaryIdentity($0.id) }) else { return [] }
-        return model.api.variables.map { ($0.swiftIdentifier, authoredDictionaryIdentity($0.id)) }
+        let nominalFields = Set(model.authoredStateIdentityFields)
+        return model.api.variables.map {
+            ($0.swiftIdentifier, authoredDictionaryIdentity($0.id) || nominalFields.contains($0.argumentLabel))
+        }
     }
 
     private func structuralIdentityMembers(
@@ -2636,7 +2639,8 @@ func verifyGeneratedUpdateApplyOutput(
     // Derive the permitted output from the authored and resolved representations.
     for field in storage {
         if field.form == .zeroBasedSequence { carriedFields.insert(field.field) }
-        guard let form = field.form, case .dictionary(let key, let value) = field.type else { continue }
+        guard let form = field.form, form != .swiftNativeDictionary,
+              case .dictionary(let key, let value) = field.type else { continue }
         func dictionaryKeyUsesFormalStorage(_ type: CompiledValueType) -> Bool {
             switch type {
             case .named, .nominalRecord: return true

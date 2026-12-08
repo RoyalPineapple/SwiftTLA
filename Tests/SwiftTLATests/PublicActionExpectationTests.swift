@@ -329,16 +329,16 @@ struct PublicActionExpectationTests {
         @TLAModel struct Accumulator {
             struct State { var value = 9223372036854775807 }
             struct Configuration { @TLADomain(IntRange(1, through: 2)) let increment: Int }
-            enum Step: String, CaseIterable, Sendable { case add, Terminating }
+            enum Step: String, CaseIterable, Sendable { case add }
             static var spec: TLASpec {
-                #spec(State.self, actions: Step.self, configuration: Configuration.self) { state, config in
+                #spec(State.self, actions: Step.self, configuration: Configuration.self) { (state: State.Fields, config: Configuration.Fields) in
                     Algorithm("accumulate") { Loop(Step.add) { state.value += config.increment } }
                     let overflow = Expect(sending: .add, from: .init(value: Int.max),
                                           toFailWith: .integerOverflow(.addition, operands: [Int.max, 2]))
                     let reversed = Expect(sending: .add, from: .init(value: Int.max),
                                           toFailWith: .integerOverflow(.addition, operands: [2, Int.max]))
-                    Validation("one") { Bind(config.increment, to: 1) }.checking(only: [overflow])
-                    Validation("two") { Bind(config.increment, to: 2) }.checking(only: [overflow, reversed])
+                    SwiftTLA.Validation("one") { Bind(config.increment, to: 1) }.checking(only: [overflow])
+                    SwiftTLA.Validation("two") { Bind(config.increment, to: 2) }.checking(only: [overflow, reversed])
                 }
             }
         }

@@ -202,7 +202,8 @@ struct SpecificationSourceAuthorityTests {
         }
         """)
         let program = try TLASpecVerifier.parseAndVerify(model).program
-        let variable = try #require(program.layout.variables.first { $0.declaration.name == "stored" })
+        let variable = try #require(program.layout.variables.first { $0.declaration.name == "selected" })
+        #expect(variable.formalName == "stored")
         #expect(program.variableTypes[variable.id] == .int)
         guard case .memberOf(let domain) = program.behavior.initializations.first(where: { $0.variable == variable.id })?.initialization else {
             Issue.record("Expected the declared initial domain to survive resolution")
@@ -217,8 +218,7 @@ struct SpecificationSourceAuthorityTests {
         static var spec: TLASpec {
             #spec("ScopedTuple") { scope in
                 let initial = TupleExpr<Int>.literal(1, 2)
-                let items = Var<TupleExpr<Int>>("stored")
-                Variable(items, initial)
+                let items = Var<TupleExpr<Int>>("stored", initial)
                 Invariant("Length") {
                     let sequence = items.expr
                     sequence.count == 2

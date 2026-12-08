@@ -3,7 +3,7 @@ private static func _visitUpdates0(from state: Snapshot, checking context: inout
 
     var updates = _Updates()
     do {
-        guard (state._value_pc_0 == _ControlLocation.location0) else {
+        guard (state._value_pc_1 == _ControlLocation.location0) else {
         return []
     }
     guard ((Set<[Int]>(try (state.state.members).map { element in
@@ -16,7 +16,7 @@ private static func _visitUpdates0(from state: Snapshot, checking context: inout
                 }).count) == 0) else {
         return []
     }
-    updates._value_pc_0 = _ControlLocation.location1
+    updates._value_pc_1 = _ControlLocation.location1
     } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
         return [failure]
     }

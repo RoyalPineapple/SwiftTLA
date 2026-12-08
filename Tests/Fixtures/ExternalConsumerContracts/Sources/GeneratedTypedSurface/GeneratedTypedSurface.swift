@@ -8,6 +8,13 @@ public enum GeneratedTypedSurface {
     let ready: Bool
     let labels: Set<Step>
     let text: String
+
+    public init(count: Int, ready: Bool, labels: Set<Step>, text: String) {
+      self.count = count
+      self.ready = ready
+      self.labels = labels
+      self.text = text
+    }
   }
 
   public enum Step: String, CaseIterable, FormalCollectionElement {

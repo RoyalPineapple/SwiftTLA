@@ -4,9 +4,9 @@ EXTENDS Integers, FiniteSets, Sequences
 
 CONSTANTS OrderedIntMin, OrderedIntMax
 
-VARIABLES pc, x, y
+VARIABLES x, y, pc
 
-vars == <<pc, x, y>>
+vars == <<x, y, pc>>
 
 copy == (((pc = "copy")) = TRUE /\ (IF (IF (x >= -1000000000 /\ x <= 1000000000 /\ 1 >= -1000000000 /\ 1 <= 1000000000) THEN TRUE ELSE (IF 1 > 0 THEN x <= OrderedIntMax - (1) ELSE IF 1 < 0 THEN x >= OrderedIntMin - (1) ELSE TRUE)) THEN (LET __atomic_0 == (x + 1) IN (LET __atomic_1 == __atomic_0 IN ((TRUE /\ x' = __atomic_0) /\ (y' = __atomic_1 /\ pc' = "repeatWrites")))) ELSE FALSE))
 __SwiftTLAOverflowFailure0 == (((pc = "copy")) = TRUE /\ ~((IF (x >= -1000000000 /\ x <= 1000000000 /\ 1 >= -1000000000 /\ 1 <= 1000000000) THEN TRUE ELSE (IF 1 > 0 THEN x <= OrderedIntMax - (1) ELSE IF 1 < 0 THEN x >= OrderedIntMin - (1) ELSE TRUE))))
@@ -28,9 +28,9 @@ Terminating == (((((pc = "Done")) = TRUE /\ UNCHANGED pc) /\ (UNCHANGED x /\ UNC
 __SwiftTLAEvaluationOK == ~(__SwiftTLAAnyEvaluationFailure0) /\ ~(__SwiftTLAAnyEvaluationFailure1)
 
 Init ==
-  /\ pc = "copy"
   /\ x = 1
   /\ y = 0
+  /\ pc = "copy"
   /\ (IF (x >= (-2 * 1000000000 - 147483648) /\ x <= (2 * 1000000000 + 147483647)) THEN TRUE ELSE x \in OrderedIntMin..OrderedIntMax)
   /\ (IF (y >= (-2 * 1000000000 - 147483648) /\ y <= (2 * 1000000000 + 147483647)) THEN TRUE ELSE y \in OrderedIntMin..OrderedIntMax)
 
@@ -41,6 +41,6 @@ Next ==
 
 Spec ==
   /\ Init
-  /\ [][Next]_<<pc, x, y>>
+  /\ [][Next]_<<x, y, pc>>
 
 ====

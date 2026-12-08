@@ -75,7 +75,7 @@ struct RandomSubsetExpressionTests {
         }
 
         let tla = try compiledFixture(FiniteRandomSubsetInitialModel.self, in: "RandomSubsetFixtures.swift").render().tlaBundle.tla
-        let predicates = ["pc = \"stay\"", "(2 > 0 /\\ chosen \\in {1, 2, 3})",
+        let predicates = ["(2 > 0 /\\ chosen \\in {1, 2, 3})", "pc = \"stay\"",
             StraightLineRenderedActionCheck.initialIntStatePredicate(named: "chosen")]
         try verifyRenderedInitialConjunction(tla, predicates: predicates,
             expectedIntStateNames: ["chosen"], expectedPredicateCount: 3)
@@ -172,12 +172,12 @@ struct RandomSubsetExpressionTests {
     @Test("rendered initial states and negative-count failures match the source rule")
     func renderedMixedInitialOutcomes() throws {
         let tla = try compiledFixture(MixedInitialEvaluationModel.self, in: "RandomSubsetFixtures.swift").render().tlaBundle.tla
-        let predicates = ["pc = \"stay\"", "limit \\in {-1, 1}", "(limit > 0 /\\ chosen \\in {7})",
+        let predicates = ["limit \\in {-1, 1}", "(limit > 0 /\\ chosen \\in {7})", "pc = \"stay\"",
             StraightLineRenderedActionCheck.initialIntStatePredicate(named: "limit"),
             StraightLineRenderedActionCheck.initialIntStatePredicate(named: "chosen")]
         try verifyRenderedInitialConjunction(tla, predicates: predicates,
             expectedIntStateNames: ["limit", "chosen"], expectedPredicateCount: 5)
-        let name = "__SwiftTLAInitialRandomSubsetCountFailure2("
+        let name = "__SwiftTLAInitialRandomSubsetCountFailure1("
         let proofInput = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/RandomSubsetInitialOutcomeProof.tla")
             .standardizedFileURL
@@ -187,8 +187,8 @@ struct RandomSubsetExpressionTests {
             module.components(separatedBy: "\n").first { $0.hasPrefix(name) }
         }
         #expect(emittedFailure(in: tla) == expected)
-        let altered = tla.replacingOccurrences(of: "__SwiftTLAInitialFailedCount2 < 0",
-            with: "__SwiftTLAInitialFailedCount2 > 0")
+        let altered = tla.replacingOccurrences(of: "__SwiftTLAInitialFailedCount1 < 0",
+            with: "__SwiftTLAInitialFailedCount1 > 0")
         #expect(altered != tla)
         #expect(emittedFailure(in: altered) != expected)
         let weakened = tla.replacingOccurrences(of: "limit > 0", with: "limit < 0")

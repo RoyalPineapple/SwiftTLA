@@ -19,6 +19,7 @@ public enum VariableInitialization: Sendable, Equatable {
 package enum AuthoredCollectionStorage: Hashable, Sendable {
   case zeroBasedSequence
   case swiftDictionary
+  case swiftNativeDictionary
   case formalDictionary
 }
 

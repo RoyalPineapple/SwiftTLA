@@ -65,6 +65,17 @@ extension ParserSession {
                 return
             }
             components.variables.append(.init(name: name, initialization: .memberOf(domain), origin: .source))
+        } else if let type = components.variables.last(where: { $0.name == name })?.resolvedValueType?.enumerationType,
+                  let enumeration = enumDefinition(named: type),
+                  let member = initializer.as(MemberAccessExprSyntax.self),
+                  member.base == nil || enumCaseTypeName(from: initializer) != nil {
+            guard (member.base == nil || enumCaseTypeName(from: initializer) == type),
+                  let value = enumeration.value(named: member.declName.baseName.sourceIdentifierName) else {
+                components.diagnostics.append(.init(
+                    message: "Variable '\(name)' requires an initial case of '\(type)'.", source: initializer))
+                return
+            }
+            components.variables.append(.init(name: name, initial: value))
         } else if let value = parseInitialExpr(initializer) {
             components.variables.append(.init(name: name, initial: value))
         } else if let value = decodeTypedFacadeValue(initializer, scope: sourceScope) {

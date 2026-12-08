@@ -1029,15 +1029,15 @@ extension NativeExecutionBoundaryTests {
             _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
             var updates = _Updates()
             do {
-                guard (state._value_pc_0 == _ControlLocation.location0) else { return [] }
+                guard (state._value_pc_1 == _ControlLocation.location0) else { return [] }
                 let ___atomic_0_0 = (try { () throws -> Int in
                     let _arithmetic0: Int = state.state.count
                     let _arithmetic1: Int = \(operand)
                     let _arithmetic2: Int = try SwiftTLA._NativeMachineOperations.\(operation)(_arithmetic0, _arithmetic1)
                     return _arithmetic2
                 }())
-                updates._value_count_1 = ___atomic_0_0
-                updates._value_pc_0 = _ControlLocation.location1
+                updates._value_count_0 = ___atomic_0_0
+                updates._value_pc_1 = _ControlLocation.location1
             } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
                 return [failure]
             }

@@ -63,7 +63,8 @@ struct NativeCodeGenerationTests {
     @Test("Paired compiler output retains the host's parameterless refinement entry")
     func pairedParameterlessRefinementEntry() throws {
         let state = ConfiguredWideIntegerSuccessModel.State(small: 3, maximum: 7, committed: false)
-        let machine = try ConfiguredWideIntegerSuccessModel.Machine._machineForRefinement(state, configuration: .init())
+        let mapped = ConfiguredWideIntegerSuccessModel.Machine.RefinementState(small: 3, maximum: 7, committed: false)
+        let machine = try ConfiguredWideIntegerSuccessModel.Machine._machineForRefinement(mapped, configuration: .init())
         #expect(machine.state == state)
 
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -73,7 +74,9 @@ struct NativeCodeGenerationTests {
             .first { $0.name.text == "ConfiguredWideIntegerSuccessModel" })
         let model = try TLASpecVerifier.parseAndVerify(declaration)
         let artifacts = try SwiftNativeCompiler.artifacts(for: model)
-        let entries = artifacts.swiftMembers.compactMap { $0.as(FunctionDeclSyntax.self) }.filter {
+        let machineDeclaration = try #require(artifacts.swiftMembers.compactMap { $0.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "Machine" })
+        let entries = machineDeclaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
             $0.name.text == "_machineForRefinement" &&
                 $0.signature.parameterClause.parameters.map(\.firstName.text) == ["_", "configuration"]
         }
@@ -1317,7 +1320,8 @@ struct NativeCodeGenerationTests {
         let value = try #require(model.program.layout.variables.first { $0.declaration.name == "value" })
         #expect(model.program.variableTypes[value.id] == .oneOf(.named("Left"), .named("Right")))
         #expect(!NativeTypeDeclarations(model: model).finiteValues.contains([.constant("left"), .constant("right")]))
-        #expect(generated.contains("public let value: OneOf<Left, Right>"))
+        let slot = try #require(nativeVariableSlots(model.program.layout)[value.id])
+        #expect(generated.contains("var \(slot): OneOf<Left, Right>? = nil"))
         #expect(!generated.contains("case member_outside"))
         #expect(!generated.contains("public let value: _ModelValue"))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)

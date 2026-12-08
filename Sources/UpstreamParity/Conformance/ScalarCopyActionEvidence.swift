@@ -22,7 +22,8 @@ package enum ScalarCopyActionEvidence {
         guard let inputText = String(data: authoredSource, encoding: .utf8), !inputText.utf8.contains(0),
               let selection = try? AuthoredCopySyntax.select(source: inputText, modelName: modelName),
               frontend.algorithm.utf8.elementsEqual(selection.algorithm.utf8),
-              let receipt = try? decodedParserSource(nativeSource),
+              let receipt = try? decodedParserSource(nativeSource,
+                  insideMachine: selection.namespace),
               receipt.resolved.algorithm.utf8.elementsEqual(selection.algorithm.utf8),
               Set(receipt.resolved.fields.map { Array($0.utf8) }) == Set(frontend.fields.map { Array($0.utf8) }),
               let independentProof = try? AuthoredCopySyntax.proofInputs(selection, comparingParsedRows: true,
@@ -109,7 +110,8 @@ package enum ScalarCopyActionEvidence {
         ====
 
         """
-        let nativeReads = try nativeScalarCopyReads(nativeSource, program: program)
+        let nativeReads = try nativeScalarCopyReads(nativeSource, program: program,
+            authored: .init(source: inputText, name: modelName))
         let fieldsByID = Dictionary(uniqueKeysWithValues: variables.map { ($0.id, $0.declaration.name) })
         let rows = try actualRows.enumerated().map { offset, row in
             let number = offset + 1
@@ -476,10 +478,11 @@ package enum ScalarCopyActionEvidence {
         }
     }
 
-    private static func decodedParserSource(_ source: String) throws
+    private static func decodedParserSource(_ source: String, insideMachine: Bool) throws
         -> (resolved: DirectCopySource, lexical: DirectCopyLexicalSource) {
         let syntax = Parser.parse(source: source)
-        let entries = syntax.statements.compactMap { $0.item.as(FunctionDeclSyntax.self) }
+        let entries = try nativeEvidenceDeclarations(syntax, insideMachine: insideMachine)
+            .compactMap { $0.as(FunctionDeclSyntax.self) }
             .filter { $0.name.text == "visitValidationOutcomes" }
         guard !syntax.hasError, entries.count == 1, let entry = entries.first else {
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput

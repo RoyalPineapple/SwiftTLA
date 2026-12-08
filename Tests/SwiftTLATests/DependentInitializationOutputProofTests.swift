@@ -36,9 +36,9 @@ struct DependentInitializationOutputProofTests {
         #expect(rendered == checkedModule)
 
         let predicates = [
-            "pc = \"finish\"",
             "seed \\in 0..1",
             "choice \\in (IF (seed = 0) THEN {0} ELSE {0, 1})",
+            "pc = \"finish\"",
             StraightLineRenderedActionCheck.initialIntStatePredicate(named: "seed"),
             StraightLineRenderedActionCheck.initialIntStatePredicate(named: "choice"),
         ]
@@ -125,10 +125,9 @@ struct DependentInitializationOutputProofTests {
         #expect(outcomes.firstFailureInitializerOrdinal == choiceID.ordinal)
         try #require(outcomes.failures.count == 1)
         let seed = try #require(TLAStateProjection.Token(validating: "seed"))
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(outcomes.failures[0].site == .initializer(choiceID.ordinal))
         #expect(try outcomes.failures[0].formalBindingsBeforeFailure() == TLAStateProjection(validating: [
-            .init(token: pc, value: .string("finish")), .init(token: seed, value: .int(1))
+            .init(token: seed, value: .int(1))
         ]))
         var fallibleEmitter = NativeSwiftEmitter(model: try MacroCompilation(
             typeName: "DependentInitializationOutputProofModel", program: fallibleProgram))
@@ -221,12 +220,8 @@ struct DependentInitializationOutputProofTests {
                     siteOrdinal: choiceID.ordinal, eventSets: events, layout: fallibleProgram.layout)
             }
             try verifyEvents([eventSet])
-            let pcID = try #require(prefix.first { prior in
-                fallibleProgram.layout.variables[prior.variable.ordinal].declaration.origin == .programCounter
-            }?.variable)
-            let pcName = try #require(names[pcID])
             let seedName = try #require(names[seedID])
-            let before = "before |-> <<[name |-> \"pc\", value |-> \(pcName)], [name |-> \"seed\", value |-> \(seedName)]>>"
+            let before = "before |-> <<[name |-> \"seed\", value |-> \(seedName)]>>"
             let eventCorruptions = [
                 ("site", eventSet.replacingOccurrences(of: "site |-> \(choiceID.ordinal)",
                     with: "site |-> \(seedID.ordinal)")),
@@ -636,12 +631,14 @@ struct DependentInitializationOutputProofTests {
             }
         }
 
-        let specification = try #require(try TLASpecVerifier.findSpec(in: declaration.memberBlock.members))
-        try #require(declaration.description.components(separatedBy: specification.closure.description).count == 2)
-        let assumptionOnlySource = declaration.description.replacingOccurrences(
-            of: specification.closure.description, with: "{ Assume(true) }")
+        let assumptionOnlySource = """
+        @TLAModel
+        enum AssumptionOnly {
+            static var spec: TLASpec { #spec("AssumptionOnly") { Assume(true) } }
+        }
+        """
         let assumptionOnlyDeclaration = try #require(Parser.parse(source: assumptionOnlySource)
-            .statements.first?.item.as(StructDeclSyntax.self))
+            .statements.first?.item.as(EnumDeclSyntax.self))
         let assumptionOnly = try TLASpecVerifier.parseAndVerify(assumptionOnlyDeclaration)
         #expect(assumptionOnly.program.layout.variables.isEmpty)
         #expect(assumptionOnly.program.behavior.initializations.isEmpty)

@@ -36,8 +36,8 @@ struct ConstantStateClaimsTests {
             for predicate in ["trueInvariant == (TRUE)", "falseInvariant == (FALSE)",
                               "initialWitness == (~(TRUE))", "absentWitness == (~(FALSE))",
                               "configuredWitness == (~(enabled))"] {
-                #expect(rendered.tlaBundle.tla.contains(predicate + " /\\ (pc = pc)"))
-                #expect(try rendered.plusCalBundle().root.tla.contains(predicate + " /\\ (pc = pc)"))
+                #expect(rendered.tlaBundle.tla.contains(predicate + " /\\ (value = value)"))
+                #expect(try rendered.plusCalBundle().root.tla.contains(predicate + " /\\ (value = value)"))
             }
         }
     }

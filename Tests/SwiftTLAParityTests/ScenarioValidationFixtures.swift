@@ -31,6 +31,7 @@ struct IncompleteCounterScenario: ModelValidationScenario {
     typealias Machine = ConfiguredCounter.Machine
     typealias Property = ConfiguredCounter.Machine.Property
     let original: ConfiguredCounter.Machine.ValidationScenario
+    static var modelDeclarationName: String { ConfiguredCounter.Machine.ValidationScenario.modelDeclarationName }
     var compilationIdentity: String { original.compilationIdentity }
     var name: String { original.name }
     var displayName: String { original.displayName }

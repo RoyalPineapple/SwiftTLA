@@ -44,6 +44,9 @@ private struct DeclarationFacts {
     let hasState: Bool
     let hasMachine: Bool
     let configured: Bool
+    let stateIdentityFields: [String]
+    let configurationIdentityFields: [String]
+    let actionIdentityPayloads: [(name: String, positions: [Int])]
 
     init(_ model: MacroCompilation, types: NativeTypeDeclarations) {
         records = Set(types.nominalRecords.compactMap {
@@ -54,6 +57,9 @@ private struct DeclarationFacts {
         hasState = !model.program.layout.variables.isEmpty
         hasMachine = hasState || !model.program.behavior.actions.isEmpty
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
+        stateIdentityFields = model.authoredStateIdentityFields
+        configurationIdentityFields = model.authoredConfigurationIdentityFields
+        actionIdentityPayloads = model.authoredActionIdentityPayloads
     }
 }
 
@@ -101,7 +107,10 @@ extension ModelExpansion {
             return []
         }
         if let action = member.as(EnumDeclSyntax.self),
-           (!SourceDeclarationTypes.actionLabelCases(in: action).isEmpty || action.memberBlock.members.contains(where: { $0.decl.is(StructDeclSyntax.self) || $0.decl.is(EnumDeclSyntax.self) })),
+           action.memberBlock.members.contains(where: {
+               $0.decl.is(StructDeclSyntax.self) || $0.decl.is(EnumDeclSyntax.self)
+                   || $0.decl.as(EnumCaseDeclSyntax.self)?.elements.contains { $0.parameterClause != nil } == true
+           }),
            let host = declaration.asProtocol(NamedDeclSyntax.self),
            let specification = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text),
            specification.header?.actions == action.name.text, let facts = declarationFacts(declaration) {
@@ -112,9 +121,14 @@ extension ModelExpansion {
                    facts.enums.contains(action.name.text + "." + value.name.text) { return value.name.text }
                 return nil
             }
-            if !selected.isEmpty || !SourceDeclarationTypes.actionLabelCases(in: action).isEmpty {
-                let arguments = selected.map { String(reflecting: $0) }.joined(separator: ", ")
-                return [AttributeSyntax(stringLiteral: "@_TLAActionPayloads(\(arguments))")]
+            let identity = facts.actionIdentityPayloads
+            if !selected.isEmpty || !identity.isEmpty || !SourceDeclarationTypes.actionLabelCases(in: action).isEmpty {
+                var arguments = selected.map { String(reflecting: $0) }
+                if !identity.isEmpty {
+                    let entries = identity.map { "\(String(reflecting: $0.name)): \($0.positions)" }
+                    arguments.append("formalIdentityPayloads: [\(entries.joined(separator: ", "))]")
+                }
+                return [AttributeSyntax(stringLiteral: "@_TLAActionPayloads(\(arguments.joined(separator: ", ")))")]
             }
         }
         if let record = member.as(StructDeclSyntax.self) {
@@ -122,7 +136,10 @@ extension ModelExpansion {
                let header = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text)?.header,
                record.name.text == header.configuration {
                 let owner = host.name.text + (header.state != nil && declaration.is(EnumDeclSyntax.self) ? ".Machine" : "")
-                return [AttributeSyntax(stringLiteral: "@_TLAConfiguration(" + owner + ".self)")]
+                let fields = declarationFacts(declaration)?.configurationIdentityFields ?? []
+                let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
+                let identity = fields.isEmpty ? "" : ", formalIdentityFields: [\(names)]"
+                return [AttributeSyntax(stringLiteral: "@_TLAConfiguration(\(owner).self\(identity))")]
             }
             if let host = declaration.asProtocol(NamedDeclSyntax.self),
                let header = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text)?.header,
@@ -132,6 +149,11 @@ extension ModelExpansion {
                     $0.decl.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == "Int"
                 }) {
                     arguments.append("shadowedInt: true")
+                }
+                let fields = declarationFacts(declaration)?.stateIdentityFields ?? []
+                if !fields.isEmpty {
+                    let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
+                    arguments.append("formalIdentityFields: [\(names)]")
                 }
                 let suffix = arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))"
                 return [AttributeSyntax(stringLiteral: "@_TLAState" + suffix)]
@@ -181,12 +203,15 @@ extension ModelExpansion {
 
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         if let action = declaration.as(EnumDeclSyntax.self), node.attributeName.trimmedDescription == "_TLAActionPayloads" {
-            guard let labels = try SourceDeclarationTypes.actionLabels(in: action) else { return [] }
-            let cases = labels.cases.compactMap { entry -> String? in
-                guard case .string(let value) = entry.value else { return nil }
-                return "case `" + entry.name + "` = " + String(reflecting: value)
-            }.joined(separator: "\n")
-            return [DeclSyntax("public enum Label: String, CaseIterable, Sendable { \(raw: cases) }")]
+            var members = AuthoredIdentityMembers.actions(action, formalPayloads: AuthoredIdentityMembers.payloads(in: node))
+            if let labels = try SourceDeclarationTypes.actionLabels(in: action) {
+                let cases = labels.cases.compactMap { entry -> String? in
+                    guard case .string(let value) = entry.value else { return nil }
+                    return "case `" + entry.name + "` = " + String(reflecting: value)
+                }.joined(separator: "\n")
+                members.append("public enum Label: String, CaseIterable, Sendable { \(raw: cases) }")
+            }
+            return members
         }
         if let binding = TLASpecVerifier.storedInstanceBinding(in: declaration) {
             context.diagnose(Diagnostic(node: Syntax(binding.pattern),

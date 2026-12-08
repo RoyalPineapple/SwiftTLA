@@ -30,7 +30,7 @@ public struct AuthoredConfigurationMacro: MemberMacro, ExtensionMacro {
             case nil:
                 expression = domain
             }
-            return "let _field\(index) = scope.parameter(\(formal)as: \(field.type).self, in: \(expression), \(label)_name: \(String(reflecting: field.name)))"
+            return "let _field\(index) = scope.parameter(\(formal)as: \(field.type).self, in: \(expression), \(label)_name: \(String(reflecting: field.name)), _sourceOffset: \(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset), _sourceLength: \(field.identifier.trimmedLength.utf8Length))"
         }.joined(separator: "\n")
         let registered = fields.enumerated().map { $0.element.name + ": _field" + String($0.offset) }.joined(separator: ", ")
         let bindings = fields.map { "SwiftTLA.Bind(Self._parameters.fields.`\($0.name)`, to: self.`\($0.name)`)" }.joined(separator: "\n")
@@ -44,7 +44,7 @@ public struct AuthoredConfigurationMacro: MemberMacro, ExtensionMacro {
             "public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] { \(owner)._configurationFields }",
             "public func formalParameters() throws -> SwiftTLA.TLAStateProjection { try \(owner)._projectConfiguration(self) }",
             "fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration { SwiftTLA.Validation(name, label: label) { \(raw: bindings) } }",
-        ]
+        ] + AuthoredIdentityMembers.record(fields: fields.map(\.name), formalFields: AuthoredIdentityMembers.fields(in: node))
     }
 
     public static func expansion(of _: AttributeSyntax, attachedTo _: some DeclGroupSyntax,

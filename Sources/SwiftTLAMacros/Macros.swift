@@ -63,12 +63,12 @@ public macro TLADomain<Root, Keys: FormalSetValue, Values: FormalSetValue, Expre
 ) = #externalMacro(module: "SwiftTLAPlugin", type: "ConfigurationDomainMacro")
 
 @attached(memberAttribute)
-@attached(member, names: named(Label))
-public macro _TLAActionPayloads(_ names: String...) = #externalMacro(module: "SwiftTLAPlugin", type: "ModelMacro")
+@attached(member, names: named(Label), named(==), named(hash))
+public macro _TLAActionPayloads(_ names: String..., formalIdentityPayloads: [String: [Int]] = [:]) = #externalMacro(module: "SwiftTLAPlugin", type: "ModelMacro")
 
 @attached(member, names: arbitrary)
 @attached(extension, conformances: _AuthoredModelState)
-public macro _TLAState(_ effects: Any.Type = Never.self, shadowedInt: Bool = false) = #externalMacro(module: "SwiftTLAPlugin", type: "AuthoredStateMacro")
+public macro _TLAState(_ effects: Any.Type = Never.self, shadowedInt: Bool = false, formalIdentityFields: [String] = []) = #externalMacro(module: "SwiftTLAPlugin", type: "AuthoredStateMacro")
 
 @freestanding(expression)
 public macro spec<S: _AuthoredModelState>(_ state: S.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields) -> [SpecComponent]) -> TLASpec =
@@ -120,7 +120,7 @@ public macro spec<S: _AuthoredModelState, E>(_ state: S.Type, effects: E.Type, n
 
 @attached(member, names: arbitrary)
 @attached(extension, conformances: _AuthoredConfiguration)
-public macro _TLAConfiguration(_ owner: Any.Type) = #externalMacro(module: "SwiftTLAPlugin", type: "AuthoredConfigurationMacro")
+public macro _TLAConfiguration(_ owner: Any.Type, formalIdentityFields: [String] = []) = #externalMacro(module: "SwiftTLAPlugin", type: "AuthoredConfigurationMacro")
 
 /// A configured assumption with no machine state or actions.
 @freestanding(expression)

@@ -175,8 +175,12 @@ jobs:
           sampler=$!
           trap 'kill "$sampler" 2>/dev/null || true' EXIT
           launch=(swift test)
-          if [[ "$RUNNER_OS" == Linux && "$configuration" == release ]]; then
-            launch=(bash scripts/run-with-swift-resource-monitor.sh swift test -Xswiftc -gline-tables-only)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            # Keep test starts visible while a long test is still running.
+            launch=(stdbuf -oL -eL "${launch[@]}")
+            if [[ "$configuration" == release ]]; then
+              launch=(bash scripts/run-with-swift-resource-monitor.sh "${launch[@]}" -Xswiftc -gline-tables-only)
+            fi
           fi
           "${launch[@]}" --configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 3 || 1 }}" --no-parallel "${selection[@]}"
 
@@ -221,6 +225,26 @@ jobs:
           path: .build/test-diagnostics
           if-no-files-found: error
           retention-days: 14
+
+  canonical-corpus-export:
+    needs: swift-test-suites
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: canonical-corpus-${{ env.SWIFT_TLA_SHA }}
+          path: corpus
+      - name: Check the published corpus against its revision and file hashes
+        working-directory: corpus
+        run: |
+          jq -e --arg sha "$SWIFT_TLA_SHA" '
+            .schema == "CanonicalCorpusExport" and .swiftTLASHA == $sha and
+            (.cases | map(.module | ascii_downcase) | sort) == ["bakery", "boulanger", "kvsnap"] and
+            all(.cases[]; (.files | length) >= 4)
+          ' manifest.json
+          jq -r '.cases[].files[] | "\(.sha256)  \(.path)"' manifest.json | sha256sum --strict --check
 
   swift-tests:
     name: ${{ github.event_name == 'workflow_dispatch' && inputs.contracts_only && 'Selected Swift contracts (diagnostic)' || 'swift-tests' }}

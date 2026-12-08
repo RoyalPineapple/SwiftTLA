@@ -434,7 +434,7 @@ private func scalarDispatchRoutes(_ dispatch: FunctionDeclSyntax, handles: [Stri
 }
 
 package func nativePublicSendBinding(_ source: String, operations: String, checking: String,
-                                    module: String, binding: String) throws -> Data {
+                                    module: String, binding: String, checkedActionHandles: [String]? = nil) throws -> Data {
     guard module.range(of: "^[A-Za-z_][A-Za-z_0-9]*$", options: .regularExpression) != nil,
           binding.range(of: "^[A-Za-z_][A-Za-z_0-9]*$", options: .regularExpression) != nil else {
         throw InitialFailureEvidenceError.unsupportedGeneratedOutput
@@ -564,11 +564,14 @@ package func nativePublicSendBinding(_ source: String, operations: String, check
         }
         """, in: checkingDeclarations)
 
-    return try nativePublicSendFlow(declarations, state: state, collect: collect, singleton: singleton, module: module, binding: binding)
+    let handles = try checkedActionHandles ?? scalarActionHandles(declarations)
+    return try nativePublicSendFlow(declarations, state: state, collect: collect, singleton: singleton,
+        module: module, binding: binding, handles: handles)
 }
 
 private func nativePublicSendFlow(_ declarations: [DeclSyntax], state: VariableDeclSyntax,
-                                 collect: FunctionDeclSyntax, singleton: FunctionDeclSyntax, module: String, binding: String) throws -> Data {
+                                 collect: FunctionDeclSyntax, singleton: FunctionDeclSyntax, module: String, binding: String,
+                                 handles: [String]) throws -> Data {
     let invalid = InitialFailureEvidenceError.unsupportedGeneratedOutput
     let methods = declarations.compactMap { $0.as(FunctionDeclSyntax.self) }
 
@@ -666,7 +669,7 @@ private func nativePublicSendFlow(_ declarations: [DeclSyntax], state: VariableD
         if step.item.is(ReturnStmtSyntax.self) { return "return" }
         throw invalid
     }
-    let receivers = try scalarDispatchRoutes(method(visitor, arity: 3), handles: scalarActionHandles(declarations))
+    let receivers = try scalarDispatchRoutes(method(visitor, arity: 3), handles: handles)
     var delivery: [Int: TLAValue] = [:]
     for receiver in receivers {
         let ordinal = receiver.visitor - 1
@@ -878,7 +881,11 @@ private func nativePublicSendFlow(_ declarations: [DeclSyntax], state: VariableD
 
 // Interpret the scalar continuation grammar. Its reads come from the retained Swift.
 package func nativeScalarActionEvidence(_ source: String, program: CompiledProgram) throws -> Data {
-    let definitions = try nativeScalarActionDefinitions(source, program: program, comparisons: [:])
+    try nativeScalarActionEvidence(source, program: program, authored: nil)
+}
+
+func nativeScalarActionEvidence(_ source: String, program: CompiledProgram, authored: NativeScalarAuthoredModel?) throws -> Data {
+    let definitions = try nativeScalarActionDefinitions(source, program: program, comparisons: [:], authored: authored)
     return Data("""
     ---- MODULE SwiftTLANativeActions ----
     \(definitions)
@@ -892,9 +899,9 @@ struct NativeScalarCopyRead {
     let reference: StraightLineAssignmentCheck.ScalarCopyReceipt.Reference
 }
 
-func nativeScalarCopyReads(_ source: String, program: CompiledProgram)
+func nativeScalarCopyReads(_ source: String, program: CompiledProgram, authored: NativeScalarAuthoredModel? = nil)
 throws -> [ActionID: [NativeScalarCopyRead]] {
-    let actions = try decodeScalarActions(source, program: program, predicate: nil)
+    let actions = try decodeScalarActions(source, program: program, predicate: nil, authored: authored)
     let declarations = nativeBindersByLocal(program)
     let sourceNames = Dictionary(uniqueKeysWithValues: program.layout.variables
         .filter { $0.declaration.origin == .source }
@@ -1865,6 +1872,17 @@ private struct NativeScalarAuthoredSurface {
     }
 }
 
+func nativeEvidenceDeclarations(_ parsed: SourceFileSyntax, insideMachine: Bool) throws -> [DeclSyntax] {
+    guard !parsed.hasError else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
+    let topLevel = parsed.statements.compactMap { $0.item.as(DeclSyntax.self) }
+    guard insideMachine else { return topLevel }
+    guard topLevel.count == parsed.statements.count else {
+        throw InitialFailureEvidenceError.unsupportedGeneratedOutput
+    }
+    let machine = try checked(topLevel.compactMap { $0.as(StructDeclSyntax.self) }.filter { $0.name.text == "Machine" })
+    return machine.memberBlock.members.map(\.decl)
+}
+
 private func decodeScalarActions(_ source: String, program: CompiledProgram, predicate: [String]?,
                                  controlledFork: Bool = false, authored: NativeScalarAuthoredModel? = nil) throws
     -> [(label: String, formalLabel: String, handle: String, visitor: Int, fields: [ActionField],
@@ -1874,18 +1892,8 @@ private func decodeScalarActions(_ source: String, program: CompiledProgram, pre
     guard !parsed.hasError, !source.utf8.contains(0), program.layout.parameters.isEmpty else {
         throw InitialFailureEvidenceError.unsupportedGeneratedOutput
     }
-    let topLevel = parsed.statements.compactMap { $0.item.as(DeclSyntax.self) }
     let sourceDeclaration = try authored.map(NativeScalarAuthoredDeclaration.init)
-    let declarations: [DeclSyntax]
-    if sourceDeclaration?.namespace == true {
-        let machine = try checked(topLevel.compactMap { $0.as(StructDeclSyntax.self) }.filter { $0.name.text == "Machine" })
-        guard topLevel.count == parsed.statements.count else {
-            throw InitialFailureEvidenceError.unsupportedGeneratedOutput
-        }
-        declarations = machine.memberBlock.members.map(\.decl)
-    } else {
-        declarations = topLevel
-    }
+    let declarations = try nativeEvidenceDeclarations(parsed, insideMachine: sourceDeclaration?.namespace == true)
     let authoredSurface: NativeScalarAuthoredSurface?
     if let sourceDeclaration, sourceDeclaration.header != nil {
         authoredSurface = try .init(sourceDeclaration, declarations: declarations, program: program)

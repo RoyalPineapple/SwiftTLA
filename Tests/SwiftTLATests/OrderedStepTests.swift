@@ -82,6 +82,9 @@ import SwiftSyntax
         let formalCall = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "formalCall"
         })
+        let projectedCall = try #require(members.first {
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_formalCall"
+        })
         let witness = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/OrderedCopySwiftVisitors.txt")
             .standardizedFileURL
@@ -89,7 +92,7 @@ import SwiftSyntax
         func tokens(_ source: String) -> [String] {
             Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text)
         }
-        let actual = (visitors + [dispatch, formalCall]).map(\.description).joined(separator: "\n")
+        let actual = (visitors + [dispatch, formalCall, projectedCall]).map(\.description).joined(separator: "\n")
         #expect(tokens(actual) == tokens(expected))
         let wrongSecondRead = visitors[1].description.replacingOccurrences(
             of: "let _arithmetic0: \(nativeIntType) = ___atomic_2_2",
@@ -97,7 +100,7 @@ import SwiftSyntax
         #expect(wrongSecondRead != visitors[1].description)
         #expect(tokens(([
             visitors[0].description, wrongSecondRead, visitors[2].description,
-            dispatch.description, formalCall.description
+            dispatch.description, formalCall.description, projectedCall.description
         ]).joined(separator: "\n")) != tokens(expected))
         let secondAction = actions[1]
         let emittedWrites = try emitter.actionFunctions(secondAction).writes
@@ -128,7 +131,7 @@ import SwiftSyntax
              labels: api.bindings.filter(\.isPublic).map(\.swiftIdentifier))
         }
         try verifyGeneratedActionRoutingOutput(members, routes: routes, allActions: allActions,
-            candidates: candidatePlans, configurationArguments: "")
+            candidates: candidatePlans, configurationArguments: "", sharedFormalCall: compiled.supportsPublicActions)
         let wrongDispatch = try #require(Parser.parse(source: wrongRoute)
             .statements.first?.item.as(DeclSyntax.self))
         var wrongMembers = members
@@ -139,7 +142,7 @@ import SwiftSyntax
         do {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: routes, allActions: allActions,
                 candidates: candidatePlans,
-                configurationArguments: "")
+                configurationArguments: "", sharedFormalCall: compiled.supportsPublicActions)
             Issue.record("A generated action routed to the wrong compiled visitor")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.route."))
@@ -148,9 +151,10 @@ import SwiftSyntax
         let operations = try String(contentsOf: support.appendingPathComponent("NativeMachineOperations.swift"), encoding: .utf8)
         let checking = try String(contentsOf: support.appendingPathComponent("CheckingContext.swift"), encoding: .utf8)
         func sendBinding(_ declarations: [DeclSyntax], runtime: String? = nil) throws -> Data {
-            try nativePublicSendBinding(declarations.map(\.description).joined(separator: "\n"),
+            try nativePublicSendBinding(declarations.map { $0.formatted().description }.joined(separator: "\n"),
                 operations: runtime ?? operations, checking: checking,
-                module: "SwiftTLAOrderedAssignmentCatalogOrderedCopySendBinding", binding: "CatalogSendBinding")
+                module: "SwiftTLAOrderedAssignmentCatalogOrderedCopySendBinding", binding: "CatalogSendBinding",
+                checkedActionHandles: allActions.map(\.name))
         }
         let actualSendBinding = try sendBinding(members)
         let append = "try visit { result.record($0) }"
@@ -184,20 +188,20 @@ import SwiftSyntax
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
             try sendBinding(wrongMembers)
         }
-        let wrongLabel = formalCall.description.replacingOccurrences(
+        let wrongLabel = projectedCall.description.replacingOccurrences(
             of: "name: \"copy\"", with: "name: \"wrong\"")
-        #expect(wrongLabel != formalCall.description)
+        #expect(wrongLabel != projectedCall.description)
         let wrongFormalCall = try #require(Parser.parse(source: wrongLabel)
             .statements.first?.item.as(DeclSyntax.self))
         let formalIndex = try #require(wrongMembers.firstIndex {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "formalCall"
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_formalCall"
         })
         wrongMembers = members
         wrongMembers[formalIndex] = wrongFormalCall
         do {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: routes, allActions: allActions,
                 candidates: candidatePlans,
-                configurationArguments: "")
+                configurationArguments: "", sharedFormalCall: compiled.supportsPublicActions)
             Issue.record("A generated action used the wrong formal label")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.label.copy")
@@ -214,7 +218,7 @@ import SwiftSyntax
             .statements.first?.item.as(DeclSyntax.self))
         do {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: routes, allActions: allActions,
-                candidates: candidatePlans, configurationArguments: "")
+                candidates: candidatePlans, configurationArguments: "", sharedFormalCall: compiled.supportsPublicActions)
             Issue.record("A generated candidate list discarded every action")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.candidates")
@@ -233,7 +237,7 @@ import SwiftSyntax
             .statements.first?.item.as(DeclSyntax.self))
         do {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: routes, allActions: allActions,
-                candidates: candidatePlans, configurationArguments: "")
+                candidates: candidatePlans, configurationArguments: "", sharedFormalCall: compiled.supportsPublicActions)
             Issue.record("Generated checking ignored every action candidate")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.failureRouting")
@@ -249,7 +253,7 @@ import SwiftSyntax
             .statements.first?.item.as(DeclSyntax.self))
         do {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: routes, allActions: allActions,
-                candidates: candidatePlans, configurationArguments: "")
+                candidates: candidatePlans, configurationArguments: "", sharedFormalCall: compiled.supportsPublicActions)
             Issue.record("Generated candidate traversal duplicated one action")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.candidateSource")
@@ -265,7 +269,7 @@ import SwiftSyntax
             .statements.first?.item.as(DeclSyntax.self))
         do {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: routes, allActions: allActions,
-                candidates: candidatePlans, configurationArguments: "")
+                candidates: candidatePlans, configurationArguments: "", sharedFormalCall: compiled.supportsPublicActions)
             Issue.record("Generated send succeeded without applying its successor")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.send")
@@ -282,7 +286,7 @@ import SwiftSyntax
             .statements.first?.item.as(DeclSyntax.self))
         do {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: routes, allActions: allActions,
-                candidates: candidatePlans, configurationArguments: "")
+                candidates: candidatePlans, configurationArguments: "", sharedFormalCall: compiled.supportsPublicActions)
             Issue.record("Generated send discarded its callback")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.sendCollector")
@@ -301,7 +305,7 @@ import SwiftSyntax
             .statements.first?.item.as(DeclSyntax.self))
         do {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: routes, allActions: allActions,
-                candidates: candidatePlans, configurationArguments: "")
+                candidates: candidatePlans, configurationArguments: "", sharedFormalCall: compiled.supportsPublicActions)
             Issue.record("Generated successors discarded the complete visited relation")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.successorRoute")

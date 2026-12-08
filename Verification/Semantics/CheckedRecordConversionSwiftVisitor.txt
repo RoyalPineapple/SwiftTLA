@@ -2,22 +2,22 @@ private static func _visitUpdates2(from state: Snapshot, checking context: inout
                                            _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
     var updates = _Updates()
     do {
-        guard (state._value_pc_0 == _ControlLocation.location2) else {
+        guard (state._value_pc_1 == _ControlLocation.location2) else {
         return []
     }
     guard (try { () throws -> Bool in
         let _recordLeft: Level = (try { (value: CheckedRecordConversion.IntegerRecord) throws -> NativeRecord0 in
-                    NativeRecord0(count: (try CheckedRecordConversion.__PROOF_CONVERT__(value.`count`)))
+                    NativeRecord0(count: (try CheckedRecordConversion.Machine.__PROOF_CONVERT__(value.`count`)))
                 }(state.state.record)).`count`
         let _recordRight: Level = Level.`zero`
         let _recordOrder = { (lhs: Level, rhs: Level) -> Bool in
-                return CheckedRecordConversion.__PROOF_RANK__(lhs) < CheckedRecordConversion.__PROOF_RANK__(rhs)
+                return CheckedRecordConversion.Machine.__PROOF_RANK__(lhs) < CheckedRecordConversion.Machine.__PROOF_RANK__(rhs)
             }
         return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
         }()) else {
         return []
     }
-    updates._value_pc_0 = _ControlLocation.location3
+    updates._value_pc_1 = _ControlLocation.location3
     } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
         return [failure]
     }

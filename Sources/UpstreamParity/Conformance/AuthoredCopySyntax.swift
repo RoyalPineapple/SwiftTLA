@@ -2,12 +2,14 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import SwiftTLANativeCompiler
 
 // Read the same scoped Algorithm for copy binding and sequential-control evidence.
 enum AuthoredCopySyntax {
     struct Selection {
         fileprivate let members: MemberBlockItemListSyntax
         let algorithm: String
+        let namespace: Bool
         fileprivate let state: StateFields
         fileprivate let body: CodeBlockItemListSyntax
         fileprivate let sourceStart: Int
@@ -35,6 +37,7 @@ enum AuthoredCopySyntax {
             var name: String { AuthoredCopySyntax.name(identifier) }
         }
 
+        let typeName: String
         let receiver: String
         let fields: [Field]
         let scoped: Bool
@@ -55,9 +58,9 @@ enum AuthoredCopySyntax {
         guard !file.hasError, models.count == 1, let members = models.first,
               let spec = try ModelSpecificationSyntax.find(in: members, defaultName: modelName),
               !requiringModuleName || spec.name.utf8.elementsEqual(modelName.utf8),
-              let header = spec.header, let receiver = try header.stateReceiver(in: spec.closure)
+              let header = spec.header, let stateName = header.state, let receiver = try header.stateReceiver(in: spec.closure)
         else { throw unsupported }
-        let states = members.compactMap { $0.decl.as(StructDeclSyntax.self) }.filter { name($0.name) == header.state }
+        let states = members.compactMap { $0.decl.as(StructDeclSyntax.self) }.filter { name($0.name) == stateName }
         guard states.count == 1, let state = states.first else { throw unsupported }
         let scoped = try header.scopedFields(in: spec.closure)
         var inputs: [String: ExprSyntax] = [:]
@@ -83,7 +86,17 @@ enum AuthoredCopySyntax {
             return .init(identifier: field.identifier, initial: initial, isDomain: false)
         }
         guard inputs.isEmpty else { throw unsupported }
-        return (members, spec.closure, .init(receiver: receiver, fields: fields, scoped: scoped != nil))
+        return (members, spec.closure, .init(typeName: stateName, receiver: receiver, fields: fields, scoped: scoped != nil))
+    }
+
+    static func integerInitializers(_ selection: Selection) throws -> [_OrderedIntSourceComponent] {
+        let state = selection.state
+        let fields = Set(state.fields.map(\.name))
+        return try state.fields.map { field in
+            guard !field.isDomain, let initial = OrderedIntSourceSyntaxCheck.authoredIntegerInitializer(
+                field.initial, state: state.typeName, fields: fields) else { throw unsupported }
+            return .variable(root: field.name, initialization: initial)
+        }
     }
 
     static func select(source: String, modelName: String) throws -> Selection {
@@ -105,7 +118,8 @@ enum AuthoredCopySyntax {
             registration: binding.value.declaration, call: binding.value.call)
         guard let body = ModelSpecificationSyntax.algorithmBody(selected.call) else { throw unsupported }
         guard body.signature == nil else { throw unsupported }
-        return Selection(members: members, algorithm: selected.name, state: state,
+        return Selection(members: members, algorithm: selected.name,
+            namespace: members.parent?.parent?.is(EnumDeclSyntax.self) == true, state: state,
             body: body.statements,
             sourceStart: specBody.positionAfterSkippingLeadingTrivia.utf8Offset,
             declaration: selected.declaration, registration: selected.registration,

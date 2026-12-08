@@ -127,6 +127,11 @@ package enum OrderedIntSourceSyntaxCheck {
         return .expression(value)
     }
 
+    package static func authoredIntegerInitializer(_ expression: ExprSyntax, state: String,
+                                                   fields: Set<String>) -> VariableInitialization? {
+        readInitializer(.value(expression), state: state, isAvailable: fields.contains)
+    }
+
     private static func readInitializer(_ input: InitialInput, state: String?,
                                         isAvailable: (String) -> Bool) -> VariableInitialization? {
         func root(_ expression: ExprSyntax) -> String? {

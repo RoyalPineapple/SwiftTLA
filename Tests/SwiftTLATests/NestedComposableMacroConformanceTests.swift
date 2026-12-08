@@ -105,7 +105,7 @@ struct NestedComposableMacroConformanceTests {
         let build = try buildExternalConsumer("InvalidDynamicModelName")
 
         #expect(build.status != 0)
-        #expect(build.output.contains("Use a literal module name"))
+        #expect(build.output.contains("#spec requires a literal module name"))
     }
 
     @Test("@TLAModel rejects class and actor declarations")

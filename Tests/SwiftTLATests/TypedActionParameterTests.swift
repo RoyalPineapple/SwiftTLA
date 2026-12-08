@@ -112,7 +112,7 @@ struct TypedActionParameterTests {
             (name: item.swiftIdentifier, labels: item.bindings.filter(\.isPublic).map(\.swiftIdentifier))
         }
         try verifyGeneratedActionRoutingOutput(members, routes: [], allActions: routes,
-            candidates: candidates, configurationArguments: "", boundRoutes: boundRoutes)
+            candidates: candidates, configurationArguments: "", boundRoutes: boundRoutes, sharedFormalCall: compiled.supportsPublicActions)
         let candidateIndex = try #require(members.firstIndex {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitActionCandidates"
         })
@@ -124,7 +124,7 @@ struct TypedActionParameterTests {
             .statements.first?.item.as(DeclSyntax.self))
         #expect(throws: CompilationDiagnostic.self) {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: [], allActions: routes,
-                candidates: candidates, configurationArguments: "", boundRoutes: boundRoutes)
+                candidates: candidates, configurationArguments: "", boundRoutes: boundRoutes, sharedFormalCall: compiled.supportsPublicActions)
         }
         let dispatchIndex = try #require(members.firstIndex {
             $0.description.contains("private func _visitSuccessors(for action: Action,")
@@ -148,7 +148,7 @@ struct TypedActionParameterTests {
             .statements.first?.item.as(DeclSyntax.self))
         #expect(throws: CompilationDiagnostic.self) {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: [], allActions: routes,
-                candidates: candidates, configurationArguments: "", boundRoutes: boundRoutes)
+                candidates: candidates, configurationArguments: "", boundRoutes: boundRoutes, sharedFormalCall: compiled.supportsPublicActions)
         }
         let formalIndex = try #require(members.firstIndex {
             $0.as(FunctionDeclSyntax.self)?.name.text == "formalCall"
@@ -163,7 +163,7 @@ struct TypedActionParameterTests {
             .statements.first?.item.as(DeclSyntax.self))
         #expect(throws: CompilationDiagnostic.self) {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: [], allActions: routes,
-                candidates: candidates, configurationArguments: "", boundRoutes: boundRoutes)
+                candidates: candidates, configurationArguments: "", boundRoutes: boundRoutes, sharedFormalCall: compiled.supportsPublicActions)
         }
 
         let output = try program.renderModule()
@@ -214,7 +214,7 @@ struct TypedActionParameterTests {
              publicBindings: api.bindings.filter(\.isPublic).count)
         }
         try verifyGeneratedActionRoutingOutput(members, routes: [], allActions: allActions,
-            candidates: candidates, configurationArguments: "")
+            candidates: candidates, configurationArguments: "", sharedFormalCall: compiled.supportsPublicActions)
 
         let sourceIndex = try #require(members.firstIndex {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitActionCandidates"
@@ -229,7 +229,7 @@ struct TypedActionParameterTests {
             .statements.first?.item.as(DeclSyntax.self))
         do {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: [], allActions: allActions,
-                candidates: candidates, configurationArguments: "")
+                candidates: candidates, configurationArguments: "", sharedFormalCall: compiled.supportsPublicActions)
             Issue.record("A generated candidate replaced its bound argument with a constant")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.candidateSource")
@@ -247,7 +247,7 @@ struct TypedActionParameterTests {
             .statements.first?.item.as(DeclSyntax.self))
         do {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: [], allActions: allActions,
-                candidates: candidates, configurationArguments: "")
+                candidates: candidates, configurationArguments: "", sharedFormalCall: compiled.supportsPublicActions)
             Issue.record("A selected action reached the wrong compiled successor")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.route.choose")
@@ -265,7 +265,7 @@ struct TypedActionParameterTests {
             .statements.first?.item.as(DeclSyntax.self))
         do {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: [], allActions: allActions,
-                candidates: candidates, configurationArguments: "")
+                candidates: candidates, configurationArguments: "", sharedFormalCall: compiled.supportsPublicActions)
             Issue.record("A selected action used the wrong formal label")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "native.action.label.choose")

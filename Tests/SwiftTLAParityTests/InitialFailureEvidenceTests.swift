@@ -3,6 +3,7 @@ import Testing
 import SwiftTLA
 import SwiftSyntax
 import SwiftParser
+import SwiftBasicFormat
 @testable import SwiftTLAPlugin
 @testable import SwiftTLANativeCompiler
 @testable import UpstreamParity
@@ -20,13 +21,16 @@ struct InitialFailureEvidenceTests {
             .appendingPathComponent("Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift")
         let authoredSource = try Data(contentsOf: authoredModel)
         func emitNative(_ source: Data) throws -> String {
-            let file = Parser.parse(source: String(decoding: source, as: UTF8.self))
-            guard let declaration = file.statements.compactMap({ $0.item.as(StructDeclSyntax.self) })
-                .first(where: { $0.name.text == "CheckedAdditionPrefixInitialModel" }) else {
-                throw InitialFailureEvidenceError.unsupportedGeneratedOutput
-            }
-            var emitter = try NativeSwiftEmitter(model: TLASpecVerifier.parseAndVerify(declaration))
-            return try emitter.machineMembers().map(\.description).joined(separator: "\n")
+            let model = try CompiledModel(source: String(decoding: source, as: UTF8.self),
+                declarationNamed: "CheckedAdditionPrefixInitialModel")
+            let members = try model.nativeMembers()
+            let text = members.map { $0.formatted().description }.joined(separator: "\n")
+            let parsed = Parser.parse(source: text)
+            try #require(!parsed.hasError)
+            let input = members.flatMap { $0.tokens(viewMode: .sourceAccurate).map(\.text) }
+            let output = parsed.tokens(viewMode: .sourceAccurate).map(\.text).filter { !$0.isEmpty }
+            try #require(input.elementsEqual(output, by: { $0.utf8.elementsEqual($1.utf8) }))
+            return text
         }
         let nativeSource = try emitNative(authoredSource)
         let report = try InitialFailureEvidence.prepare(sourceSHA: sha, authoredSource: authoredSource,
@@ -39,7 +43,7 @@ struct InitialFailureEvidenceTests {
         }
         Attachment.record(Array(authoredSource), named: "DirectCopyAuthoredModel.swift")
         let changedRHS = String(decoding: authoredSource, as: UTF8.self)
-            .replacingOccurrences(of: "initial: first + 2", with: "initial: first + 7")
+            .replacingOccurrences(of: "State.initial(\\.first) + 2", with: "State.initial(\\.first) + 7")
         try #require(Data(changedRHS.utf8) != authoredSource)
         let changedNative = try emitNative(Data(changedRHS.utf8))
         try #require(changedNative != nativeSource)
@@ -60,7 +64,7 @@ struct InitialFailureEvidenceTests {
         #expect(report.result == "prepared")
         #expect(report.sourceSHA == sha)
         #expect(!report.graphCompared)
-        #expect(report.site == 3)
+        #expect(report.site == 2)
         #expect(report.kind == "integerOverflow.addition")
         #expect(report.operands == [3, Int.max])
 
@@ -81,14 +85,13 @@ struct InitialFailureEvidenceTests {
         let failures = try JSONDecoder().decode(NativeFailures.self, from: native).failures
         #expect(failures.count == 1)
         let failure = try #require(failures.first)
-        #expect(failure.site == 3)
+        #expect(failure.site == 2)
         #expect(failure.kind == "integerOverflow.addition")
         #expect(failure.operands == [3, Int.max])
-        #expect(failure.before.map(\.name) == ["first", "pc", "second"])
-        #expect(failure.before.count == 3)
+        #expect(failure.before.map(\.name) == ["first", "second"])
+        #expect(failure.before.count == 2)
         #expect(failure.before.first { $0.name == "first" }?.value == .int(1))
         #expect(failure.before.first { $0.name == "second" }?.value == .int(3))
-        #expect(failure.before.first { $0.name == "pc" }?.value == .string("stay"))
         let generated = directory.appendingPathComponent("generated-tla")
         let module = try Data(contentsOf: generated.appendingPathComponent("\(report.module).tla"))
         let checkModule = try Data(contentsOf: generated.appendingPathComponent("\(report.checkModule).tla"))
@@ -107,7 +110,7 @@ struct InitialFailureEvidenceTests {
             encoding: .utf8)
         #expect(proofText.contains("InitialFailurePrecedesGraph"))
         #expect(proofText.contains("1073741824"))
-        #expect(proofText.contains("ExpectedBefore == <<[name |-> \"first\", value |-> 1], [name |-> \"pc\", value |-> \"stay\"], [name |-> \"second\", value |-> 3]>>"))
+        #expect(proofText.contains("ExpectedBefore == <<[name |-> \"first\", value |-> 1], [name |-> \"second\", value |-> 3]>>"))
         #expect(proofText.contains("before |-> ExpectedBefore"))
         #expect(proofText.contains("ExpectedFailures == {ExpectedFailure}"))
         #expect(proofText.contains("THEOREM CompleteFailureEvents =="))
@@ -146,13 +149,13 @@ struct InitialFailureEvidenceTests {
         #expect(proofText.contains("THEOREM InitializerPlansInvokeCheckedExpressionParent =="))
         #expect(proofText.contains("ProofInitialization!Expressions!LiteralReadAddCertificateSuppliesExpressionParent"))
         let layout = "<<" + [
-            "[declaration |-> \"pc\", name |-> \"pc\", ordinal |-> 0, origin |-> \"programCounter\"]",
-            "[declaration |-> \"first\", name |-> \"first\", ordinal |-> 1, origin |-> \"source\"]",
-            "[declaration |-> \"second\", name |-> \"second\", ordinal |-> 2, origin |-> \"source\"]",
-            "[declaration |-> \"last\", name |-> \"last\", ordinal |-> 3, origin |-> \"source\"]",
+            "[declaration |-> \"first\", name |-> \"first\", ordinal |-> 0, origin |-> \"source\"]",
+            "[declaration |-> \"second\", name |-> \"second\", ordinal |-> 1, origin |-> \"source\"]",
+            "[declaration |-> \"last\", name |-> \"last\", ordinal |-> 2, origin |-> \"source\"]",
+            "[declaration |-> \"pc\", name |-> \"pc\", ordinal |-> 3, origin |-> \"programCounter\"]",
         ].joined(separator: ", ") + ">>"
         let order = "<<0, 1, 2, 3>>"
-        let prefixes = "<<<<>>, <<0>>, <<1, 0>>, <<1, 0, 2>>>>"
+        let prefixes = "<<<<>>, <<0>>, <<0, 1>>, <<0, 2, 1>>>>"
         #expect(proofText.contains("ActualLayout == \(layout)\n"))
         #expect(proofText.contains("ActualInitializationOrder == \(order)\n"))
         #expect(proofText.contains("ActualPrefixOrders == \(prefixes)\n"))
@@ -165,16 +168,14 @@ struct InitialFailureEvidenceTests {
         #expect(report.nativePrefixOrdersSHA256 == SHA256.hex(Data(prefixes.utf8)))
         #expect(proofText.contains("THEOREM ActualPrefixRecordsInvokeInitializationDecoder =="))
         #expect(proofText.contains("ProofInitialization!RenderedInitialPrefixAndSiteDecodingRetainsEveryIdentity"))
-        let seeds = "<<[ordinal |-> 0, value |-> \"stay\"]>>"
+        let seeds = "<<[ordinal |-> 3, value |-> \"stay\"]>>"
         #expect(proofText.contains("ActualControlSeeds == \(seeds)\n"))
         let preparation = try #require(JSONSerialization.jsonObject(with:
             Data(contentsOf: directory.appendingPathComponent("preparation.json"))) as? [String: Any])
         #expect(preparation["controlSeedsSHA256"] as? String == SHA256.hex(Data(seeds.utf8)))
-        let nativeControl = try #require(failure.before.first { $0.name == "pc" })
-        let nativeSeeds = "<<[ordinal |-> 0, value |-> \(nativeControl.value)]>>"
         let nativeSeedHash = try #require(preparation["nativeControlSeedsSHA256"] as? String)
-        #expect(nativeSeedHash == SHA256.hex(Data(nativeSeeds.utf8)))
-        #expect(proofText.contains("NativeControlSeeds == \(nativeSeeds)\n"))
+        #expect(nativeSeedHash == SHA256.hex(Data(seeds.utf8)))
+        #expect(proofText.contains("NativeControlSeeds == \(seeds)\n"))
         #expect(proofText.contains("ProofInitialization!InitializationHistoriesNeedOnlyReachableChildAgreement"))
         #expect(proofText.contains("ProofInitialization!DeterministicReachableInitializersConstructTheirOrderedObservations"))
         let helper = "SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)"
@@ -226,10 +227,10 @@ struct InitialFailureEvidenceTests {
             #expect(diagnostic.path == "native.formalProjection")
         }
         for (index, change) in [
-            ("evaluatingInitializerOrdinal = 3", "evaluatingInitializerOrdinal = 2",
+            ("evaluatingInitializerOrdinal = 2", "evaluatingInitializerOrdinal = 1",
              1, "native._initialStates.completeIntOutput"),
-            ("evaluatingInitialBindings = { [_value_pc_0, _value_first_1, _value_second_2] in",
-             "evaluatingInitialBindings = { [_value_first_1, _value_second_2] in",
+            ("evaluatingInitialBindings = { [_value_first_0, _value_second_1] in",
+             "evaluatingInitialBindings = { [_value_second_1] in",
              1, "native._initialStates.completeIntOutput"),
             (firstToken, "SwiftTLA.TLAStateProjection.Token(validating: \"first\")!",
              1, "native.formalProjection"),
@@ -237,15 +238,13 @@ struct InitialFailureEvidenceTests {
              1, "native.formalProjection"),
             ("SwiftTLA._nativeFormalInt(snapshot.state.second)", "SwiftTLA._nativeFormalInt(0)",
              1, "native.formalProjection"),
-            ("switch snapshot._value_pc_0 {\ncase .location0: return SwiftTLA._nativeFormalString(\"stay\")",
-             "switch snapshot._value_pc_0 {\ncase .location0: return SwiftTLA._nativeFormalString(\"changed\")",
+            ("SwiftTLA._nativeFormalString(\"stay\")", "SwiftTLA._nativeFormalString(\"changed\")",
              1, "native.formalProjection"),
-            ("switch snapshot._value_pc_0 {\ncase .location0: return SwiftTLA._nativeFormalString(\"stay\")",
-             "switch snapshot._value_pc_0 {\ncase .location0: return .string(\"stay\")",
+            ("SwiftTLA._nativeFormalString(\"stay\")", ".string(\"stay\")",
              1, "native.formalProjection"),
-            ("switch _value_pc_0 {\ncase .location0: return SwiftTLA._nativeFormalString(\"stay\")",
-             "switch _value_pc_0 {\ncase .location0: return .string(\"stay\")",
-             3, "native._initialStates.completeIntOutput"),
+            ("let _value_pc_3: _ControlLocation = _ControlLocation.location0",
+             "let _value_pc_3: _ControlLocation = _ControlLocation.location1",
+             1, "native._initialStates.completeIntOutput"),
         ].enumerated() {
             let (original, replacement, occurrences, path) = change
             try #require(nativeSource.components(separatedBy: original).count == occurrences + 1)
@@ -263,10 +262,10 @@ struct InitialFailureEvidenceTests {
         #expect(proofText.contains("ResolvedInitializers == \(plans)\n"))
         #expect(preparation["resolvedInitializersSHA256"] as? String == SHA256.hex(Data(plans.utf8)))
         let resolvedTypes = "<<" + [
-            "[ordinal |-> 0, type |-> \"_ControlLocation\"]",
+            "[ordinal |-> 0, type |-> \"Int\"]",
             "[ordinal |-> 1, type |-> \"Int\"]",
             "[ordinal |-> 2, type |-> \"Int\"]",
-            "[ordinal |-> 3, type |-> \"Int\"]",
+            "[ordinal |-> 3, type |-> \"_ControlLocation\"]",
         ].joined(separator: ", ") + ">>"
         #expect(proofText.contains("ResolvedVariableTypes == \(resolvedTypes)\n"))
         #expect(preparation["resolvedVariableTypesSHA256"] as? String == SHA256.hex(Data(resolvedTypes.utf8)))
@@ -313,10 +312,10 @@ struct InitialFailureEvidenceTests {
             try InitialFailureEvidence.prepare(sourceSHA: sourceSHA, authoredSource: authoredSource,
                 nativeSource: withoutParserResult, to: directory.appendingPathComponent("missing-parser-result"))
         }
-        let copy = "Do(Step.stay) {\n                    Assign(first, to: last)"
+        let copy = "Do(Action.stay) {\n                    Assign(state.first, to: state.last)"
         try #require(authored.components(separatedBy: copy).count == 2)
         let aliased = Data(authored.replacingOccurrences(of: copy, with:
-            "let from = last\n                Do(Step.stay) {\n                    Assign(first, to: from)").utf8)
+            "let from = state.last\n                Do(Action.stay) {\n                    Assign(state.first, to: from)").utf8)
         let aliasedNative = try emitNative(aliased)
         _ = try #require(try proof(authored: aliased, native: aliasedNative))
         #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
@@ -328,8 +327,8 @@ struct InitialFailureEvidenceTests {
         try #require(nativeSource.components(separatedBy: physicalRead).count == 2)
         let wrongRead = nativeSource.replacingOccurrences(of: physicalRead, with: "let ___atomic_2_2 = ___atomic_1_1")
         let action = try #require(program.layout.actions.first { $0.declaration.name == "stay" })
-        let positiveRead = try #require(try nativeScalarCopyReads(nativeSource, program: program)[action.id]?.last)
-        let negativeRead = try #require(try nativeScalarCopyReads(wrongRead, program: program)[action.id]?.last)
+        let positiveRead = try #require(try nativeScalarCopyReads(nativeSource, program: program, authored: .init(source: authored, name: modelName))[action.id]?.last)
+        let negativeRead = try #require(try nativeScalarCopyReads(wrongRead, program: program, authored: .init(source: authored, name: modelName))[action.id]?.last)
         #expect(positiveRead.declaration == negativeRead.declaration)
         #expect(positiveRead.reference == .capture(1))
         #expect(negativeRead.reference == .capture(2))

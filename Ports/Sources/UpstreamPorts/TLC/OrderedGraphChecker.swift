@@ -139,7 +139,8 @@ package enum OrderedGraphCheckerChecks {
         get throws {
             try .run("Graph1a",
                      configuration: .init(initials: [3], violations: [1], graph: [[1, 2], [1, 3], [4], [3]], witnesses: Set<[Int]>([]), workers: 1),
-                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
+                     checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Refinement],
+                     expectingViolations: [.Live])
         }
     }
 

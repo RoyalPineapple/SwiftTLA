@@ -56,6 +56,7 @@ private struct ResolvedSourceType {
     let type: CompiledValueType
     let view: FormalValueShape
     var authoredCollectionStorage: AuthoredCollectionStorage? = nil
+    var usesNativeScalarStorage = false
 }
 
 /// Resolves each source spelling and its dependencies once within an expansion stage.
@@ -183,13 +184,15 @@ package final class SourceTypeResolver {
         }
         if let array = type.as(ArrayTypeSyntax.self) {
             let element = try resolveType(array.element, resolving: resolving, sourceLocated: sourceLocated)
-            return .init(type: .array(element.type), view: .sequence(element.view))
+            return .init(type: .array(element.type), view: .sequence(element.view),
+                usesNativeScalarStorage: element.usesNativeScalarStorage)
         }
         if let dictionary = type.as(DictionaryTypeSyntax.self) {
             let key = try resolveType(dictionary.key, resolving: resolving, sourceLocated: sourceLocated)
             let value = try resolveType(dictionary.value, resolving: resolving, sourceLocated: sourceLocated)
+            let direct = key.usesNativeScalarStorage && value.usesNativeScalarStorage
             return .init(type: .dictionary(key.type, value.type), view: .function(key: key.view, value: value.view),
-                authoredCollectionStorage: .swiftDictionary)
+                authoredCollectionStorage: direct ? .swiftNativeDictionary : .swiftDictionary, usesNativeScalarStorage: direct)
         }
         let name: String
         let arguments: GenericArgumentClauseSyntax?
@@ -246,17 +249,19 @@ package final class SourceTypeResolver {
         case "Int", "Bool", "String", "FormalString", "_NativeString":
             _ = try resolveArguments(expecting: 0)
             switch name {
-            case "Int": return .init(type: .int, view: .integer)
-            case "Bool": return .init(type: .bool, view: .boolean)
+            case "Int": return .init(type: .int, view: .integer, usesNativeScalarStorage: true)
+            case "Bool": return .init(type: .bool, view: .boolean, usesNativeScalarStorage: true)
             default: return .init(type: .string, view: .string)
             }
         case "Optional": return try optional(resolveArguments(expecting: 1)[0])
         case "Set", "SetExpr", "FormalSet":
             let element = try resolveArguments(expecting: 1)[0]
-            return .init(type: .set(element.type), view: .set(element.view))
+            return .init(type: .set(element.type), view: .set(element.view),
+                usesNativeScalarStorage: name == "Set" && element.usesNativeScalarStorage)
         case "Array", "TupleExpr":
             let element = try resolveArguments(expecting: 1)[0]
-            return .init(type: .array(element.type), view: .sequence(element.view))
+            return .init(type: .array(element.type), view: .sequence(element.view),
+                usesNativeScalarStorage: name == "Array" && element.usesNativeScalarStorage)
         case "ZeroBasedSequence":
             let element = try resolveArguments(expecting: 1)[0]
             return .init(type: .dictionary(.int, element.type), view: .unsupported(source),
@@ -266,14 +271,15 @@ package final class SourceTypeResolver {
             let view: FormalValueShape = name == "Function"
                 ? .unsupported("total Function view")
                 : .function(key: parts[0].view, value: parts[1].view)
+            let direct = name == "Dictionary" && parts.allSatisfy(\.usesNativeScalarStorage)
             let storage: AuthoredCollectionStorage?
             switch name {
-            case "Dictionary": storage = .swiftDictionary
+            case "Dictionary": storage = direct ? .swiftNativeDictionary : .swiftDictionary
             case "FormalDictionary": storage = .formalDictionary
             default: storage = nil
             }
             return .init(type: .dictionary(parts[0].type, parts[1].type), view: view,
-                authoredCollectionStorage: storage)
+                authoredCollectionStorage: storage, usesNativeScalarStorage: direct)
         case "Pair":
             let parts = try resolveArguments(expecting: 2)
             return .init(type: .tuple(parts.map(\.type)), view: .tuple(parts.map(\.view)))

@@ -69,12 +69,9 @@ import SwiftTLAMacros
         let restored = quantified ? "Invariant(\"Restored\") { Expr<Int>(StateExpr.firstMatch((when: (packet.count >= 0).stateExpr, then: 1), fallback: 0)) == 1 }" : ""
         let parsed = SpecParser.parseSpecClosure(named: "GeneratedSwiftRecord", try parseSpecTestClosure("""
         {
-            let packet = Var<Packet>("storedPacket")
-            let history = Var<[Int]>("storedHistory")
-            let lookup = Var<\(lookupType)>("storedLookup")
-            Variable(packet, Packet(count: 0, ready: false))
-            Variable(history, [1, 2])
-            Variable(lookup, \(lookup))
+            let packet = Var<Packet>("storedPacket", Packet(count: 0, ready: false))
+            let history = Var<[Int]>("storedHistory", [1, 2])
+            let lookup = Var<\(lookupType)>("storedLookup", \(lookup))
             Invariant("Selected") { \(predicate) }
             \(restored)
         }

@@ -22,6 +22,42 @@ package final class MacroCompilation: Sendable {
     var machineTypeName: String { namespace && !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) ? typeName + ".Machine" : typeName }
     let api: GeneratedMachineAPI
     package let program: CompiledProgram
+    package func containsSourceNominal(_ type: CompiledValueType) -> Bool {
+        var pending = [type]
+        while let value = pending.popLast() {
+            if case .nominalRecord = value { return true }
+            if case .named(let name) = value, program.enums.cases[name] != nil { return true }
+            pending.append(contentsOf: value.components)
+        }
+        return false
+    }
+
+    package var authoredStateIdentityFields: [String] {
+        api.variables.compactMap { variable in
+            guard let type = program.variableTypes[variable.id], containsSourceNominal(type) else { return nil }
+            return variable.argumentLabel
+        }
+    }
+
+    package var authoredConfigurationIdentityFields: [String] {
+        program.layout.parameters.compactMap { parameter in
+            guard let type = program.bindingTypes[parameter.binder], containsSourceNominal(type) else { return nil }
+            return parameter.reference.name
+        }
+    }
+
+    package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] {
+        api.actions.compactMap { action in
+            let bindings = zip(program[action.compiledAction].bindings, action.bindings).filter { $0.1.isPublic }
+            let positions = bindings.enumerated().compactMap { position, binding -> Int? in
+                guard let type = program.bindingTypes[binding.0.binder], containsSourceNominal(type) else { return nil }
+                return position
+            }
+            guard !positions.isEmpty else { return nil }
+            return (action.swiftIdentifier.filter { $0 != "`" }, positions)
+        }
+    }
+
     let orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison]
     let sequentialAssignmentTargets: [ActionID: [BinderID: VariableID]]
     let directCopySource: DirectCopySource?

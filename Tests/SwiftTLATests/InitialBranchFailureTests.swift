@@ -158,12 +158,12 @@ struct InitialBranchFailureTests {
             })
         }
         let beforeInvariant = try prefix([("pc", .string("stay")), ("divisor", .int(0)), ("quotient", .int(1))])
-        let beforeInitializer = try prefix([("pc", .string("stay")), ("divisor", .int(1))])
+        let beforeInitializer = try prefix([("divisor", .int(1))])
         for failures in [generated.failures, compiled.failures] {
             #expect(failures.count == 2)
             guard failures.count == 2 else { continue }
             #expect(failures.map(\.failure) == [.negativeModuloDivisor(-1), .divisionByZero])
-            #expect(failures.map(\.site) == [.selectedInvariant, .initializer(2)])
+            #expect(failures.map(\.site) == [.selectedInvariant, .initializer(1)])
             #expect(try failures[0].formalBindingsBeforeFailure() == beforeInvariant)
             #expect(try failures[1].formalBindingsBeforeFailure() == beforeInitializer)
         }
@@ -194,7 +194,7 @@ struct InitialBranchFailureTests {
             .appendingPathComponent("../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift")
             .standardizedFileURL
         let syntax = Parser.parse(source: try String(contentsOf: sourceFile, encoding: .utf8))
-        let declaration = try #require(syntax.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
+        let declaration = try #require(syntax.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first { $0.name.text == "CheckedAdditionPrefixInitialModel" })
         let parsedModel = try TLASpecVerifier.parseAndVerify(declaration)
         for layout in [sourceCompilation.layout, parsedModel.program.layout] {
             let intNames = Set(layout.variables.filter {
@@ -214,7 +214,7 @@ struct InitialBranchFailureTests {
         let selectedRecord = try #require(rendered.split(separator: "\n").first {
             $0.hasPrefix("\(selectedRecordName) == ")
         })
-        #expect(selectedRecord.contains("site |-> 3"))
+        #expect(selectedRecord.contains("site |-> 2"))
         #expect(selectedRecord.contains("kind |-> \"integerOverflow.addition\""))
         #expect(selectedRecord.contains("operands |-> <<"))
         let aggregateName = "__SwiftTLAAnyInitialEvaluationFailure"
@@ -227,8 +227,8 @@ struct InitialBranchFailureTests {
         #expect(!rendered.contains("ASSUME ~\(aggregateName)"))
         try StraightLineRenderedActionCheck.verifyInitialFailureAggregate(rendered,
             predicates: predicates, name: aggregateName)
-        let wrongRecord = rendered.replacingOccurrences(of: "site |-> 3",
-            with: "site |-> 2")
+        let wrongRecord = rendered.replacingOccurrences(of: "site |-> 2",
+            with: "site |-> 1")
         #expect(wrongRecord != rendered)
         #expect(throws: CompilationDiagnostic.self) {
             try StraightLineRenderedActionCheck.verifyInitialFailureRecord(wrongRecord,
@@ -254,11 +254,11 @@ struct InitialBranchFailureTests {
             #expect(diagnostic.path == "tla.initialEvaluationAggregate")
         }
         let failures = rendered.split(separator: "\n").filter {
-            $0.hasPrefix("__SwiftTLAInitialOverflowFailure3(")
+            $0.hasPrefix("__SwiftTLAInitialOverflowFailure2(")
         }
         let failure = try #require(failures.count == 1 ? failures[0] : nil)
-        #expect(failure.contains("THEN (LET __SwiftTLAInitialValue2 =="))
-        #expect(rendered.contains("__SwiftTLAInitialOverflowOperation3 == \"addition\""))
+        #expect(failure.contains("THEN (LET __SwiftTLAInitialValue1 =="))
+        #expect(rendered.contains("__SwiftTLAInitialOverflowOperation2 == \"addition\""))
 
         let last = try #require(program.layout.variables.first { $0.declaration.name == "last" })
         #expect(generated.firstFailureInitializerOrdinal == last.id.ordinal)
@@ -325,23 +325,21 @@ struct InitialBranchFailureTests {
         let close = try #require(header.lastIndex(of: ")"))
         let operandsName = String(header[header.index(after: open)..<close])
         let operationDeclaration = try #require(rendered.split(separator: "\n").first {
-            $0.hasPrefix("__SwiftTLAInitialOverflowOperation3 == ")
+            $0.hasPrefix("__SwiftTLAInitialOverflowOperation2 == ")
         }).description
         let operands = try #require(checkedFailure.operands)
         let relationOperands = "\(operandsName) = \(operands)"
         #expect(relation.contains(relationOperands))
-        let pc = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
         let firstName = try #require(names[firstField.id])
-        let pcName = try #require(names[pc.id])
         let secondName = try #require(names[secondField.id])
-        let before = "<<[name |-> \"first\", value |-> \(firstName)], [name |-> \"pc\", value |-> \(pcName)], [name |-> \"second\", value |-> \(secondName)]>>"
+        let before = "<<[name |-> \"first\", value |-> \(firstName)], [name |-> \"second\", value |-> \(secondName)]>>"
         let record = relation.replacingOccurrences(of: relationOperands,
-            with: "[site |-> 3, kind |-> \"integerOverflow.addition\", operands |-> \(operands), before |-> \(before)]")
+            with: "[site |-> 2, kind |-> \"integerOverflow.addition\", operands |-> \(operands), before |-> \(before)]")
         #expect(selectedRecord.contains("before |-> \(before)"))
         try StraightLineRenderedActionCheck.verifyInitialAdditionFailures(expression,
             after: prefix, names: names,
             emitted: [(checkedFailure, relation, operandsName, predicates[1], operationDeclaration, record)],
-            siteOrdinal: 3, eventSets: nil, layout: program.layout)
+            siteOrdinal: 2, eventSets: nil, layout: program.layout)
 
         let secondBinding = "[name |-> \"second\", value |-> \(secondName)]"
         #expect(record.components(separatedBy: secondBinding).count == 2)
@@ -356,7 +354,7 @@ struct InitialBranchFailureTests {
                 try StraightLineRenderedActionCheck.verifyInitialAdditionFailures(expression,
                     after: prefix, names: names,
                     emitted: [(checkedFailure, relation, operandsName, predicates[1], operationDeclaration, wrongPrefixRecord)],
-                    siteOrdinal: 3, eventSets: nil, layout: program.layout)
+                    siteOrdinal: 2, eventSets: nil, layout: program.layout)
             }
         }
 
@@ -366,7 +364,7 @@ struct InitialBranchFailureTests {
             try StraightLineRenderedActionCheck.verifyInitialAdditionFailures(missingOperand,
                 after: prefix, names: names,
                 emitted: [(checkedFailure, relation, operandsName, predicates[1], operationDeclaration, record)],
-                siteOrdinal: 3, eventSets: nil, layout: program.layout)
+                siteOrdinal: 2, eventSets: nil, layout: program.layout)
             Issue.record("A malformed compiled addition escaped the emitted-output check")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "tla.initialEvaluationFailures")
@@ -376,8 +374,8 @@ struct InitialBranchFailureTests {
             try StraightLineRenderedActionCheck.verifyInitialAdditionFailures(expression,
                 after: prefix, names: names,
                 emitted: [(checkedFailure, relation, operandsName, predicates[1], operationDeclaration,
-                    record.replacingOccurrences(of: "site |-> 3", with: "site |-> 2"))],
-                siteOrdinal: 3, eventSets: nil, layout: program.layout)
+                    record.replacingOccurrences(of: "site |-> 2", with: "site |-> 1"))],
+                siteOrdinal: 2, eventSets: nil, layout: program.layout)
             Issue.record("A changed initial failure site escaped the emitted-output check")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "tla.initialEvaluationFailures")
@@ -388,7 +386,7 @@ struct InitialBranchFailureTests {
             try StraightLineRenderedActionCheck.verifyInitialAdditionFailures(expression,
                 after: prefix, names: names,
                 emitted: [(checkedFailure, relation, operandsName, "FALSE", operationDeclaration, record)],
-                siteOrdinal: 3,
+                siteOrdinal: 2,
                 eventSets: nil, layout: program.layout)
             Issue.record("A changed initial failure selection escaped the emitted-output check")
         } catch let diagnostic as CompilationDiagnostic {
@@ -399,7 +397,7 @@ struct InitialBranchFailureTests {
                 after: prefix, names: names,
                 emitted: [(checkedFailure, relation, operandsName, predicates[1],
                     operationDeclaration.replacingOccurrences(of: "\"addition\"", with: "\"subtraction\""), record)],
-                siteOrdinal: 3,
+                siteOrdinal: 2,
                 eventSets: nil, layout: program.layout)
             Issue.record("A changed initial overflow kind escaped the emitted-output check")
         } catch let diagnostic as CompilationDiagnostic {
@@ -418,14 +416,14 @@ struct InitialBranchFailureTests {
         let defined = try #require(try renderer.evaluationDefined(secondExpression,
             stateNames: names))
         let wrong = relation.replacingOccurrences(
-            of: "(IF \(defined) THEN (LET __SwiftTLAInitialValue2 ==",
-            with: "(IF TRUE THEN (LET __SwiftTLAInitialValue2 ==")
+            of: "(IF \(defined) THEN (LET __SwiftTLAInitialValue1 ==",
+            with: "(IF TRUE THEN (LET __SwiftTLAInitialValue1 ==")
         #expect(wrong != relation)
         do {
             try StraightLineRenderedActionCheck.verifyInitialAdditionFailures(expression,
                 after: prefix, names: names,
                 emitted: [(checkedFailure, wrong, operandsName, predicates[1], operationDeclaration, record)],
-                siteOrdinal: 3,
+                siteOrdinal: 2,
                 eventSets: nil, layout: program.layout)
             Issue.record("A later initial failure escaped its checked prefix")
         } catch let diagnostic as CompilationDiagnostic {

@@ -273,7 +273,7 @@ struct NativeSwiftEmitter {
               case .dictionary(let key, let value) = program.variableTypes[id] else { return false }
         let storage = program.layout.variables[id.ordinal].authoredCollectionStorage
         if storage == .formalDictionary { return true }
-        guard storage != nil else { return false }
+        guard storage != nil, storage != .swiftNativeDictionary else { return false }
         if nativeDictionaryIdentities(for: .dictionary(key, value)) != nil { return true }
         // Scalar strings and structured collection members can use distinct native storage.
         func requiresBridge(_ type: CompiledValueType) -> Bool {
@@ -494,13 +494,7 @@ struct NativeSwiftEmitter {
     }
 
     func containsSourceNominal(_ type: CompiledValueType) -> Bool {
-        var pending = [type]
-        while let value = pending.popLast() {
-            if case .nominalRecord = value { return true }
-            if case .named(let name) = value, program.enums.cases[name] != nil { return true }
-            pending.append(contentsOf: value.components)
-        }
-        return false
+        model.containsSourceNominal(type)
     }
 
     mutating func nominalSetElements(

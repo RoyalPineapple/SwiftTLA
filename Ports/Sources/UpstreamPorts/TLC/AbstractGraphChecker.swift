@@ -91,7 +91,8 @@ package enum AbstractGraphCheckerChecks {
 
     package static let graph1a: Run = .run("Graph1a",
         configuration: .init(initials: [3], violations: [1], graph: [[1, 2], [1, 3], [4], [3]]),
-        checking: [.Termination, .Live])
+        checking: [.Termination],
+        expectingViolations: [.Live], deadlock: .violated)
 
     package static let graph2: Run = .run("Graph2",
         configuration: .init(initials: [1, 3], violations: [2, 5], graph: [[1, 2], [1], [4, 5], [], []]),
@@ -128,11 +129,11 @@ package enum AbstractGraphCheckerChecks {
 
     package static let graph10: Run = .run("Graph10",
         configuration: .init(initials: [], violations: [], graph: []),
-        checking: [.Termination, .Live])
+        checking: [.Termination, .Live], deadlock: .violated)
 
     package static let graph11: Run = .run("Graph11",
         configuration: .init(initials: [], violations: [], graph: [[], [], [], [], [], [], [], [], [], []]),
-        checking: [.Termination, .Live])
+        checking: [.Termination, .Live], deadlock: .violated)
 
     package static let graph12: Run = .run("Graph12",
         configuration: .init(initials: [1, 2, 3], violations: [1], graph: [[], [], []]),

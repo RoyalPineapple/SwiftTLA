@@ -163,7 +163,7 @@ struct GeneratedRefinementBehaviorTests {
             configuration: Binding.Configuration(limit: 1),
             behavior: .initialAndNext, parameters: bindingParameters, state: bindingFields)
         let target = try #require(hidden.tlaBundle.imports.first { $0.name == "ConfiguredAlgorithmBindingMachine" })
-        try #require(target.tla.contains("vars == <<pc, row>>\n"), "The guard case must include hidden control state")
+        try #require(target.tla.contains("vars == <<row, pc>>\n"), "The guard case must include hidden control state")
         #expect(hidden.tlaBundle.root.tla.contains(
             "HiddenSafety == hidden!Init /\\ [][hidden!Next]_hidden!vars"))
     }

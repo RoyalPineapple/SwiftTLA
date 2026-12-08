@@ -112,8 +112,9 @@ package enum InitialFailureEvidence {
         guard let authoredText = String(data: authoredSource, encoding: .utf8) else {
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput
         }
-        let authoredSyntax = try AuthoredCopySyntax.select(source: authoredText,
-            modelName: String(describing: CheckedAdditionPrefixInitialModel.self))
+        let modelName = String(describing: CheckedAdditionPrefixInitialModel.self)
+        let authoredSyntax = try AuthoredCopySyntax.select(source: authoredText, modelName: modelName)
+        let authoredModel = NativeScalarAuthoredModel(source: authoredText, name: modelName)
         let typeInputs = try authoredSyntax.resolvedInputs(for: compilation)
         let instanceCompilation = try MacroCompilation(typeName: String(describing: CheckedAdditionPrefixInitialModel.self),
             program: CompiledProgram(inputs: typeInputs), hasPublicActionDeclarations: !source.publicActionDeclarations.isEmpty)
@@ -152,15 +153,17 @@ package enum InitialFailureEvidence {
         guard let copyRoutes = compilation.scalarCopyRoutes[sourceControl] else {
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput
         }
-        let actionSource = try authoredActionSource(sourceWitness, syntaxProof: syntaxProof, copyRoutes: copyRoutes)
-        let sourceInputs = try sourceInitializerInputs(sourceWitness)
+        let sourceRows = try AuthoredCopySyntax.integerInitializers(authoredSyntax)
+        let actionSource = try authoredActionSource(sourceRows + sourceWitness, syntaxProof: syntaxProof, copyRoutes: copyRoutes)
+        let sourceInputs = try sourceInitializerInputs(sourceRows)
         let sourceInitializers = sourceInputs.plans
         let sourceInitialControl = TLAValue.string(sourceControl).description
         let loweredInitializers = try initializerPlans(layout: compilation.layout,
             initializations: compilation.semantics.behavior.initializations, requireTypes: false)
         let resolvedInitializers = try initializerPlans(layout: resolvedProgram.layout,
             initializations: resolvedProgram.behavior.initializations, requireTypes: true)
-        let macroInitializers = try nativeInitializerPlans(nativeSource, program: resolvedProgram)
+        let macroInitializers = try nativeInitializerPlans(nativeSource, program: resolvedProgram,
+            insideMachine: authoredSyntax.namespace)
         let instanceSwift = instanceArtifacts.swiftMembers
             .map(\.trimmedDescription).joined(separator: "\n\n") + "\n"
         let nativeInitializers = try nativeInitializerPlans(instanceSwift, program: resolvedProgram)
@@ -176,7 +179,7 @@ package enum InitialFailureEvidence {
             _ = try retainNativeInitializerComparison(comparison, evaluated: instanceSwift, macro: nativeSource, in: directory)
             throw InitialFailureEvidenceError.differingInstanceInitializerProjection
         }
-        let nativeAction = try nativeScalarActionEvidence(nativeSource, program: resolvedProgram)
+        let nativeAction = try nativeScalarActionEvidence(nativeSource, program: resolvedProgram, authored: authoredModel)
         let controlProofBytes: Data?
         if let authoredControl, let controlProof = try sequentialControl?.proofSource(
             for: rendered, layout: resolvedProgram.layout, physicalAuthored: authoredControl
@@ -308,7 +311,7 @@ package enum InitialFailureEvidence {
         return Data(descriptor.utf8)
     }
 
-    // Retain the existing macro witness, independently of the built Algorithm model.
+    // Retain the authored initializer occurrences independently of the built Algorithm model.
     private static func sourceInitializerInputs(_ components: [_OrderedIntSourceComponent]) throws
         -> (compilerInputs: String, compilerDerivations: String, compilerSizes: String,
             allocationReports: String, plans: String, views: String, origins: String, indices: String, emissions: String,
@@ -538,12 +541,12 @@ package enum InitialFailureEvidence {
     }
 
     // Syntax coverage is required here; semantic interpretation of the full function remains a separate proof obligation.
-    private static func nativeInitializerPlans(_ source: String, program: CompiledProgram) throws
+    private static func nativeInitializerPlans(_ source: String, program: CompiledProgram, insideMachine: Bool = false) throws
         -> (plans: String, prefixes: String, order: String, seeds: String) {
         guard !source.utf8.contains(0) else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
         let file = Parser.parse(source: source)
         guard !file.hasError else { throw InitialFailureEvidenceError.unsupportedGeneratedOutput }
-        let members = file.statements.compactMap { $0.item.as(DeclSyntax.self) }
+        let members = try nativeEvidenceDeclarations(file, insideMachine: insideMachine)
         let declarations = members.compactMap { $0.as(FunctionDeclSyntax.self) }
             .filter { $0.name.text == "_initialStates" }
         guard declarations.count == 1, let declaration = declarations.first,
@@ -552,7 +555,7 @@ package enum InitialFailureEvidence {
               }) else {
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput
         }
-        let tokenTables = file.statements.compactMap { $0.item.as(VariableDeclSyntax.self) }.filter {
+        let tokenTables = members.compactMap { $0.as(VariableDeclSyntax.self) }.filter {
             $0.bindings.contains {
                 $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "__swifttlaFormalProjectionTokens"
             }
@@ -563,7 +566,7 @@ package enum InitialFailureEvidence {
         let visible = try program.layout.variables.filter { $0.declaration.origin == .source }.map {
             (id: $0.id, swiftIdentifier: try nativeSourceIdentifier($0.declaration.name))
         }
-        let projections = file.statements.compactMap { $0.item.as(FunctionDeclSyntax.self) }
+        let projections = members.compactMap { $0.as(FunctionDeclSyntax.self) }
             .filter { $0.name.text == "formalProjection" }
         guard projections.count == 1, let projection = projections.first else {
             throw InitialFailureEvidenceError.unsupportedGeneratedOutput
@@ -1344,7 +1347,7 @@ package enum InitialFailureEvidence {
         THEOREM SourceInitialControlMatchesResolvedIR ==
           /\\ Len(ActualControlSeeds) = 1
           /\\ ActualControlSeeds[1].value = SourceInitialControl
-          /\\ ActualInitializationOrder[1] = ActualControlSeeds[1].ordinal
+          /\\ ActualInitializationOrder[4] = ActualControlSeeds[1].ordinal
           /\\ \\A row \\in DOMAIN ActualLayout :
                  ActualLayout[row].ordinal = ActualControlSeeds[1].ordinal
                    => ActualLayout[row].origin = "programCounter"
@@ -1449,7 +1452,7 @@ package enum InitialFailureEvidence {
           /\\ ProofCount = 4
           /\\ ProofAllKeys = {"pc", "first", "second", "last"}
           /\\ ProofIntSlots = {"first", "second", "last"}
-          /\\ ProofOrder = <<"pc", "first", "second", "last">>
+          /\\ ProofOrder = <<"first", "second", "last", "pc">>
           PROOF
           <1>0. /\\ \\A row, other \\in DOMAIN ActualLayout :
                        ActualLayout[row].declaration = ActualLayout[other].declaration => row = other
@@ -1479,7 +1482,7 @@ package enum InitialFailureEvidence {
                 ProofInitialization!RenderedInitialRecordLayout
           <1>3a. DOMAIN ActualLayout = 1..4 /\\ DOMAIN SourceInitializers = 1..3
             BY ONLY SMT DEF ActualLayout, SourceInitializers
-          <1>3b. {entry \\in DOMAIN ActualLayout : ActualLayout[entry].origin = "source"} = {2, 3, 4}
+          <1>3b. {entry \\in DOMAIN ActualLayout : ActualLayout[entry].origin = "source"} = {1, 2, 3}
             BY ONLY <1>3a, SetExtensionality, SMT DEF ActualLayout
           <1>3c. ProofIntKeys = {"first", "second", "last"}
             BY ONLY <1>3a, SetExtensionality, SMT DEF ProofIntKeys, SourceInitializers
@@ -1494,7 +1497,7 @@ package enum InitialFailureEvidence {
           <1>4b. \\A position \\in 1..ProofCount : ProofOrder[position] = ActualLayout[position].declaration
             BY ONLY <1>1, <1>4a, NativeInitializationOrderMatchesResolvedIR, SMT
               DEF ProofOrder, ActualInitializationOrder, ActualLayout, ProofCount
-          <1>4c. ProofOrder = <<"pc", "first", "second", "last">>
+          <1>4c. ProofOrder = <<"first", "second", "last", "pc">>
             BY ONLY <1>4a, <1>4b, NativeInitializationOrderMatchesResolvedIR, SMT DEF ProofOrder, ActualLayout
           <1>4. ProofInitialization!InitializationOrder(ProofCount, ProofOrder)
             <2>columns. ProofInitialization!InitializerIDProjectionInputs(ActualLayout, ActualInitializationOrder)
@@ -1609,9 +1612,9 @@ package enum InitialFailureEvidence {
           <1>0. /\\ ProofCount = 4
                 /\\ ProofAllKeys = {"pc", "first", "second", "last"}
                 /\\ ProofIntSlots = {"first", "second", "last"}
-                /\\ ProofOrder = <<"pc", "first", "second", "last">>
-                /\\ ProofOrdinalKey(0) = "pc" /\\ ProofOrdinalKey(1) = "first"
-                /\\ ProofOrdinalKey(2) = "second" /\\ ProofOrdinalKey(3) = "last"
+                /\\ ProofOrder = <<"first", "second", "last", "pc">>
+                /\\ ProofOrdinalKey(0) = "first" /\\ ProofOrdinalKey(1) = "second"
+                /\\ ProofOrdinalKey(2) = "last" /\\ ProofOrdinalKey(3) = "pc"
             BY ONLY ActualLayoutSuppliesInitializationDecoderInputs, SMT DEF ActualLayout
           <1>1. ProofInitialization!RenderedInitialRecordLayout(ProofNames, ProofOrdinals)
             BY ActualLayoutSuppliesInitializationDecoderInputs, SMT
@@ -1664,8 +1667,8 @@ package enum InitialFailureEvidence {
                              /\\ ProofPrefixIntNames(position) = ProofBoundKeys(row)
               BY SMT
             <2>0. row \\in {1, 2, 3} BY SMT DEF SourceInitializers
-            <2>1. /\\ ProofOrder[row + 1] = SourceInitializers[row][1]
-                  /\\ ProofPrefixIntNames(row + 1) = ProofBoundKeys(row)
+            <2>1. /\\ ProofOrder[row] = SourceInitializers[row][1]
+                  /\\ ProofPrefixIntNames(row) = ProofBoundKeys(row)
               PROOF
               <3>1. CASE row = 1
                 BY ONLY <3>1, <1>0, SetExtensionality, SMT
@@ -1677,7 +1680,7 @@ package enum InitialFailureEvidence {
                 BY ONLY <3>3, <1>0, SetExtensionality, SMT
                   DEF SourceInitializers, ProofPrefixIntNames, ProofPrefixKeys, ProofBoundKeys
               <3>. QED BY ONLY <2>0, <3>1, <3>2, <3>3, SMT
-            <2>2. row + 1 \\in 1..ProofCount
+            <2>2. row \\in 1..ProofCount
               BY ONLY <2>0, NativeInitializationOrderMatchesResolvedIR, SMT DEF ProofCount, ActualInitializationOrder
             <2>. QED BY <2>0, <2>1, <2>2, SMT
           <1>6. \\A row \\in DOMAIN SourceInitializers : \\E position \\in 1..ProofCount :
@@ -1770,24 +1773,24 @@ package enum InitialFailureEvidence {
                                     /\\ ProofSourceExpressions[position][prior][index] \\in ProofInitialization!Expressions!ExpressionOutcomes
                                     /\\ ProofGeneratedExpressions[position][prior][index] \\in ProofInitialization!Expressions!ExpressionOutcomes
             BY SMT
-          <1>0a. /\\ ProofCount = 4 /\\ ProofIntPositions = {2, 3, 4}
-                 /\\ ProofOrder = <<"pc", "first", "second", "last">>
+          <1>0a. /\\ ProofCount = 4 /\\ ProofIntPositions = {1, 2, 3}
+                 /\\ ProofOrder = <<"first", "second", "last", "pc">>
                  /\\ ProofIntSlots = {"first", "second", "last"}
             BY ONLY ActualLayoutSuppliesInitializationDecoderInputs, SetExtensionality, SMT DEF ProofIntPositions
           <1>0. /\\ ProofSourceRow(position) \\in DOMAIN SourceInitializers
                 /\\ ProofPlans[position] = SourceInitializers[ProofSourceRow(position)][2]
                 /\\ ProofPrefixIntNames(position) = ProofBoundKeys(ProofSourceRow(position))
             PROOF
+            <2>1. CASE position = 1
+              BY ONLY <2>1, <1>0a, SetExtensionality, SMT
+                DEF ProofSourceRow, ProofPlans, SourceInitializers, ProofPrefixIntNames, ProofPrefixKeys, ProofBoundKeys
             <2>2. CASE position = 2
               BY ONLY <2>2, <1>0a, SetExtensionality, SMT
                 DEF ProofSourceRow, ProofPlans, SourceInitializers, ProofPrefixIntNames, ProofPrefixKeys, ProofBoundKeys
             <2>3. CASE position = 3
               BY ONLY <2>3, <1>0a, SetExtensionality, SMT
                 DEF ProofSourceRow, ProofPlans, SourceInitializers, ProofPrefixIntNames, ProofPrefixKeys, ProofBoundKeys
-            <2>4. CASE position = 4
-              BY ONLY <2>4, <1>0a, SetExtensionality, SMT
-                DEF ProofSourceRow, ProofPlans, SourceInitializers, ProofPrefixIntNames, ProofPrefixKeys, ProofBoundKeys
-            <2>. QED BY ONLY <1>0a, <2>2, <2>3, <2>4, SMT
+            <2>. QED BY ONLY <1>0a, <2>1, <2>2, <2>3, SMT
           <1>1. ProofReadState(position, prior) \\in [ProofBoundKeys(ProofSourceRow(position)) -> ProofIntMin..ProofIntMax]
             BY <1>0, ProofIntegerBounds, SMT DEF ProofReadState
           <1>2. \\E source, generated :
@@ -1827,16 +1830,16 @@ package enum InitialFailureEvidence {
                  ProofEvaluate(FALSE)[position][prior].firstFailure = ProofNoFailure
                    => \\E value \\in ProofValues : ProofEvaluate(FALSE)[position][prior].candidates = {value}
           PROOF
-          <1>0a. /\\ ProofCount = 4 /\\ ProofIntPositions = {2, 3, 4}
-                 /\\ ProofOrder = <<"pc", "first", "second", "last">>
+          <1>0a. /\\ ProofCount = 4 /\\ ProofIntPositions = {1, 2, 3}
+                 /\\ ProofOrder = <<"first", "second", "last", "pc">>
             BY ONLY ActualLayoutSuppliesInitializationDecoderInputs, SetExtensionality, SMT DEF ProofIntPositions
-          <1>0b. ProofControlSeed(1) = SourceInitialControl
+          <1>0b. ProofControlSeed(4) = SourceInitialControl
             BY ONLY <1>0a, SourceInitialControlMatchesResolvedIR, NativeInitializationOrderMatchesResolvedIR,
               NativeControlSeedsMatchResolvedIR, SMT
               DEF ProofControlSeed, ActualControlSeeds, ActualInitializationOrder
           <1>0c. SourceInitialControl \\in ProofValues
             BY ONLY SMT DEF SourceInitialControl, ProofValues
-          <1>0d. /\\ ProofPlans[2].count = 1 /\\ ProofPlans[3].count = 3 /\\ ProofPlans[4].count = 3
+          <1>0d. /\\ ProofPlans[1].count = 1 /\\ ProofPlans[2].count = 3 /\\ ProofPlans[3].count = 3
             BY ONLY <1>0a, SetExtensionality, SMT DEF ProofPlans, ProofSourceRow, SourceInitializers, ProofIntPositions
           <1>0. /\\ ProofCount \\in Nat /\\ ProofIntPositions \\subseteq 1..ProofCount
                 /\\ \\A position \\in (1..ProofCount) \\ ProofIntPositions : ProofControlSeed(position) \\in ProofValues
@@ -2067,53 +2070,53 @@ package enum InitialFailureEvidence {
         ProofObservedBefore == ProofInitialization!DecodedRenderedPrefixEntries(ExpectedBefore, ProofNames)
         ProofObservedPrior(position) == ProofInitialization!SourceRestriction(ProofObservedBefore, ProofPrefixKeys(position))
         ProofObservedFailures == ProofInitialization!DecodedNamedRenderedAdditionEvents(ExpectedFailures, ProofNames, ProofOrdinals)
+        ProofFailurePosition == 3
+
         ProofObservedEvent ==
-          [before |-> ProofObservedBefore, site |-> ProofOrder[ProofCount],
+          [before |-> ProofObservedBefore, site |-> ProofOrder[ProofFailurePosition],
            payload |-> <<"integerOverflow", "addition", <<ExpectedOperand0, ExpectedOperand1>>>>]
 
         THEOREM ActualNativePrefixSuppliesTheSourceInitializerOutcomes ==
-          /\\ \\A position \\in 1..ProofCount :
+          /\\ \\A position \\in 1..ProofFailurePosition :
                  /\\ ProofObservedPrior(position) \\in ProofInitialization!PartialBindings
                  /\\ DOMAIN ProofObservedPrior(position) = ProofPrefixKeys(position)
                  /\\ ProofEvaluate(FALSE)[position][ProofObservedPrior(position)] =
-                      IF position = ProofCount
+                      IF position = ProofFailurePosition
                       THEN ProofInitialization!SourceFailed(<<"integerOverflow", "addition", <<ExpectedOperand0, ExpectedOperand1>>>>)
                       ELSE ProofInitialization!SourceFixed(ProofObservedBefore[ProofOrder[position]])
-          /\\ ProofObservedBefore = ProofObservedPrior(ProofCount)
-          /\\ ProofObservedFailures = {[before |-> ProofObservedBefore, site |-> ProofOrder[ProofCount],
+          /\\ ProofObservedBefore = ProofObservedPrior(ProofFailurePosition)
+          /\\ ProofObservedFailures = {[before |-> ProofObservedBefore, site |-> ProofOrder[ProofFailurePosition],
                                       payload |-> <<"integerOverflow", "addition", <<ExpectedOperand0, ExpectedOperand1>>>>]}
-          /\\ ProofObservedBefore \\in [ProofPrefixKeys(ProofCount) -> ProofValues]
+          /\\ ProofObservedBefore \\in [ProofPrefixKeys(ProofFailurePosition) -> ProofValues]
           PROOF
-          <1>0c. /\\ ProofCount = 4 /\\ ProofOrder = <<"pc", "first", "second", "last">>
+          <1>0c. /\\ ProofCount = 4 /\\ ProofOrder = <<"first", "second", "last", "pc">>
                  /\\ ProofAllKeys = {"pc", "first", "second", "last"}
                  /\\ ProofIntSlots = {"first", "second", "last"}
             BY ONLY ActualLayoutSuppliesInitializationDecoderInputs, SMT
-          <1>0d. ProofIntPositions = {2, 3, 4}
+          <1>0d. ProofIntPositions = {1, 2, 3}
             BY ONLY <1>0c, SetExtensionality, SMT DEF ProofIntPositions
-          <1>0e. ProofOrdinals["last"] = 3
+          <1>0e. ProofOrdinals["last"] = 2
             BY ONLY ActualLayoutSuppliesInitializationDecoderInputs, SMT DEF ActualLayout
-          <1>0. /\\ ProofCount = 4 /\\ ProofIntPositions = {2, 3, 4}
-                /\\ ProofOrder = <<"pc", "first", "second", "last">>
-                /\\ ExpectedFailure.site = ProofOrdinals[ProofOrder[ProofCount]]
-            BY ONLY <1>0c, <1>0d, <1>0e, SMT DEF ExpectedFailure
+          <1>0. /\\ ProofCount = 4 /\\ ProofFailurePosition = 3 /\\ ProofIntPositions = {1, 2, 3}
+                /\\ ProofOrder = <<"first", "second", "last", "pc">>
+                /\\ ExpectedFailure.site = ProofOrdinals[ProofOrder[ProofFailurePosition]]
+            BY ONLY <1>0c, <1>0d, <1>0e, SMT DEF ExpectedFailure, ProofFailurePosition
 
           <1>0a. ProofIntSlots = {"first", "second", "last"}
             BY ONLY ActualLayoutSuppliesInitializationDecoderInputs, SMT
-          <1>1. /\\ DOMAIN ProofObservedBefore = {"pc", "first", "second"}
-                /\\ ProofObservedBefore["pc"] = "stay" /\\ ProofObservedBefore["first"] = 1
+          <1>1. /\\ DOMAIN ProofObservedBefore = {"first", "second"}
+                /\\ ProofObservedBefore["first"] = 1
                 /\\ ProofObservedBefore["second"] = 3
                 /\\ ExpectedOperand0 = 3 /\\ ExpectedOperand1 = ProofIntMax
-                /\\ ProofObservedBefore \\in [ProofPrefixKeys(ProofCount) -> ProofValues]
+                /\\ ProofObservedBefore \\in [ProofPrefixKeys(ProofFailurePosition) -> ProofValues]
             PROOF
-            <2>. DEFINE observed == [key \\in {"pc", "first", "second"} |->
-                CASE key = "pc" -> "stay" [] key = "first" -> 1 [] OTHER -> 3]
-            <2>0a. "stay" \\in STRING
-              BY ONLY SMT
-            <2>0b. ProofPrefixKeys(ProofCount) = {"pc", "first", "second"}
+            <2>. DEFINE observed == [key \\in {"first", "second"} |->
+                IF key = "first" THEN 1 ELSE 3]
+            <2>0b. ProofPrefixKeys(ProofFailurePosition) = {"first", "second"}
               BY ONLY <1>0, SetExtensionality, SMT DEF ProofPrefixKeys
-            <2>0c. observed \\in [{"pc", "first", "second"} -> ProofValues]
-              BY ONLY <2>0a, SMT DEF observed, ProofValues
-            <2>0. /\\ observed \\in [ProofPrefixKeys(ProofCount) -> ProofValues]
+            <2>0c. observed \\in [{"first", "second"} -> ProofValues]
+              BY ONLY SMT DEF observed, ProofValues
+            <2>0. /\\ observed \\in [ProofPrefixKeys(ProofFailurePosition) -> ProofValues]
                   /\\ ExpectedOperand0 = 3 /\\ ExpectedOperand1 = ProofIntMax
               BY ONLY <2>0b, <2>0c, SMT DEF ExpectedOperand0, ExpectedOperand1, ProofIntMax
             <2>1a0. /\\ \\A row \\in DOMAIN ActualLayout :
@@ -2121,14 +2124,13 @@ package enum InitialFailureEvidence {
                     /\\ \\A row \\in DOMAIN ActualLayout :
                            ProofOrdinalKey(ActualLayout[row].ordinal) = ActualLayout[row].declaration
               BY ONLY ActualLayoutSuppliesInitializationDecoderInputs, SMT
-            <2>1a. /\\ ProofNames["first"] = "first" /\\ ProofNames["pc"] = "pc"
-                   /\\ ProofNames["second"] = "second"
-                   /\\ ProofOrdinalKey(0) = "pc" /\\ ProofOrdinalKey(1) = "first" /\\ ProofOrdinalKey(2) = "second"
+            <2>1a. /\\ ProofNames["first"] = "first" /\\ ProofNames["second"] = "second"
+                   /\\ ProofOrdinalKey(0) = "first" /\\ ProofOrdinalKey(1) = "second"
               BY ONLY <2>1a0, SMT DEF ActualLayout
-            <2>1b. ProofPrefixOrder(ProofCount) = <<"first", "pc", "second">>
+            <2>1b. ProofPrefixOrder(ProofFailurePosition) = <<"first", "second">>
               BY ONLY <1>0, <2>1a, NativePrefixOrdersMatchResolvedIR, SMT DEF ProofPrefixOrder, ActualPrefixOrders
             <2>1. ExpectedBefore = ProofInitialization!RenderedInitialPrefixEntries(
-                ProofCount - 1, ProofPrefixOrder(ProofCount), ProofNames, observed)
+                ProofFailurePosition - 1, ProofPrefixOrder(ProofFailurePosition), ProofNames, observed)
               BY ONLY <1>0, <2>1a, <2>1b, SMT
                 DEF ExpectedBefore, observed, ProofInitialization!RenderedInitialPrefixEntries
             <2>2. ProofObservedBefore = observed
@@ -2136,8 +2138,6 @@ package enum InitialFailureEvidence {
                 DEF ProofObservedBefore
             <2>. QED BY ONLY <2>0, <2>2, SMT DEF observed
 
-          <1>1a. "stay" \\in STRING
-            BY ONLY SMT
           <1>1c0. /\\ DOMAIN SourceInitializers = 1..3
                   /\\ \\A row, other \\in DOMAIN SourceInitializers :
                          SourceInitializers[row][1] = SourceInitializers[other][1] => row = other
@@ -2151,18 +2151,18 @@ package enum InitialFailureEvidence {
               BY SMT
             <2>0. row \\in DOMAIN SourceInitializers BY SMT
             <2>. QED BY ONLY <1>1c0, <2>0, SMT
-          <1>1c2. /\\ SourceInitializers[1][1] = ProofOrder[2]
-                  /\\ SourceInitializers[2][1] = ProofOrder[3]
-                  /\\ SourceInitializers[3][1] = ProofOrder[4]
+          <1>1c2. /\\ SourceInitializers[1][1] = ProofOrder[1]
+                  /\\ SourceInitializers[2][1] = ProofOrder[2]
+                  /\\ SourceInitializers[3][1] = ProofOrder[3]
             BY ONLY <1>0, SMT DEF SourceInitializers
-          <1>1c. /\\ ProofSourceRow(2) = 1 /\\ ProofSourceRow(3) = 2 /\\ ProofSourceRow(4) = 3
+          <1>1c. /\\ ProofSourceRow(1) = 1 /\\ ProofSourceRow(2) = 2 /\\ ProofSourceRow(3) = 3
             BY ONLY <1>1c0, <1>1c1, <1>1c2, SMT DEF ProofSourceRow
-          <1>1b. /\\ ProofPlans[2] = SourceInitializers[1][2]
-                 /\\ ProofPlans[3] = SourceInitializers[2][2]
-                 /\\ ProofPlans[4] = SourceInitializers[3][2]
+          <1>1b. /\\ ProofPlans[1] = SourceInitializers[1][2]
+                 /\\ ProofPlans[2] = SourceInitializers[2][2]
+                 /\\ ProofPlans[3] = SourceInitializers[3][2]
             BY ONLY <1>0, <1>1c, SMT DEF ProofPlans
-          <1>1d. /\\ ProofPlans[2].count = 1
-                 /\\ ProofPlans[3].count = 3 /\\ ProofPlans[4].count = 3
+          <1>1d. /\\ ProofPlans[1].count = 1
+                 /\\ ProofPlans[2].count = 3 /\\ ProofPlans[3].count = 3
             PROOF
             <2>1. SourceInitializers[1][2].count = 1
               BY ONLY SMT DEF SourceInitializers
@@ -2171,11 +2171,11 @@ package enum InitialFailureEvidence {
             <2>3. SourceInitializers[3][2].count = 3
               BY ONLY SMT DEF SourceInitializers
             <2>. QED BY ONLY <1>1b, <2>1, <2>2, <2>3, SMT
-          <1>2. \\A position \\in 1..ProofCount :
+          <1>2. \\A position \\in 1..ProofFailurePosition :
                   /\\ ProofObservedPrior(position) \\in ProofInitialization!PartialBindings
                   /\\ DOMAIN ProofObservedPrior(position) = ProofPrefixKeys(position)
             PROOF
-            <2>. SUFFICES ASSUME NEW position \\in 1..ProofCount
+            <2>. SUFFICES ASSUME NEW position \\in 1..ProofFailurePosition
                          PROVE /\\ ProofObservedPrior(position) \\in ProofInitialization!PartialBindings
                                /\\ DOMAIN ProofObservedPrior(position) = ProofPrefixKeys(position)
               BY SMT
@@ -2197,7 +2197,7 @@ package enum InitialFailureEvidence {
           <1>3. \\A position \\in ProofIntPositions :
                   SourcePlanHistory(ProofPlans[position], ProofReadState(position, ProofObservedPrior(position)),
                       ProofSourceExpressions[position][ProofObservedPrior(position)])
-            BY <1>2, ActualInitializerExpressionsSupplyTheirParents, SMT
+            BY <1>0, <1>2, ActualInitializerExpressionsSupplyTheirParents, SMT
               DEF ProofIntPositions
           <1>3b. \\A position \\in ProofIntPositions : \\A index \\in 1..ProofPlans[position].count :
               ProofSourceExpressions[position][ProofObservedPrior(position)][index]
@@ -2212,40 +2212,32 @@ package enum InitialFailureEvidence {
                 = ProofInitialization!SourceIntInitializerOutcome(
                     ProofSourceExpressions[position][ProofObservedPrior(position)][ProofPlans[position].count])
             BY ONLY <1>0, <1>2, SMT DEF ProofEvaluate
-          <1>4a. ProofEvaluate(FALSE)[1][ProofObservedPrior(1)]
-              = ProofInitialization!SourceFixed(SourceInitialControl)
-            BY ONLY <1>0, <1>2, SMT DEF ProofEvaluate
-          <1>4b. SourceInitialControl = ProofObservedBefore[ProofOrder[1]]
-            BY ONLY <1>0, <1>1, SMT DEF SourceInitialControl
-          <1>4. ProofEvaluate(FALSE)[1][ProofObservedPrior(1)]
-              = ProofInitialization!SourceFixed(ProofObservedBefore[ProofOrder[1]])
-            BY ONLY <1>4a, <1>4b, SMT
-          <1>5. \\A position \\in {2, 3} :
+          <1>5. \\A position \\in {1, 2} :
               ProofEvaluate(FALSE)[position][ProofObservedPrior(position)]
                 = ProofInitialization!SourceFixed(ProofObservedBefore[ProofOrder[position]])
             PROOF
-            <2>. SUFFICES ASSUME NEW position \\in {2, 3}
+            <2>. SUFFICES ASSUME NEW position \\in {1, 2}
                          PROVE ProofEvaluate(FALSE)[position][ProofObservedPrior(position)]
                                        = ProofInitialization!SourceFixed(ProofObservedBefore[ProofOrder[position]])
               BY SMT
-            <2>1. CASE position = 2
-              <3>1. ProofSourceExpressions[2][ProofObservedPrior(2)][1] = ProofInitialization!Expressions!Success(1)
+            <2>1. CASE position = 1
+              <3>1. ProofSourceExpressions[1][ProofObservedPrior(1)][1] = ProofInitialization!Expressions!Success(1)
                 BY ONLY <1>0, <1>1b, <1>1d, <1>3b, SMT
                   DEF SourceInitializers, ProofInitialization!Expressions!SourceNode
               <3>. QED BY ONLY <2>1, <3>1, <1>0, <1>1, <1>1d, <1>3c, SMT
                 DEF ProofInitialization!SourceIntInitializerOutcome, ProofInitialization!Expressions!Success
-            <2>2. CASE position = 3
-              <3>0. ProofReadState(3, ProofObservedPrior(3))["first"] = 1
+            <2>2. CASE position = 2
+              <3>0. ProofReadState(2, ProofObservedPrior(2))["first"] = 1
                 BY ONLY <1>0, <1>0a, <1>1, ProofIntegerBounds, SetExtensionality, SMT
                   DEF ProofReadState, ProofObservedPrior, ProofPrefixIntNames, ProofPrefixKeys,
                     ProofInitialization!SourceRestriction
-              <3>1. ProofSourceExpressions[3][ProofObservedPrior(3)][1] = ProofInitialization!Expressions!Success(1)
+              <3>1. ProofSourceExpressions[2][ProofObservedPrior(2)][1] = ProofInitialization!Expressions!Success(1)
                 BY ONLY <1>0, <1>1b, <1>1d, <1>3b, <3>0, SMT
                   DEF SourceInitializers, ProofInitialization!Expressions!SourceNode
-              <3>2. ProofSourceExpressions[3][ProofObservedPrior(3)][2] = ProofInitialization!Expressions!Success(2)
+              <3>2. ProofSourceExpressions[2][ProofObservedPrior(2)][2] = ProofInitialization!Expressions!Success(2)
                 BY ONLY <1>0, <1>1b, <1>1d, <1>3b, SMT
                   DEF SourceInitializers, ProofInitialization!Expressions!SourceNode
-              <3>3. ProofSourceExpressions[3][ProofObservedPrior(3)][3] = ProofInitialization!Expressions!Success(3)
+              <3>3. ProofSourceExpressions[2][ProofObservedPrior(2)][3] = ProofInitialization!Expressions!Success(3)
                 BY ONLY <1>0, <1>1b, <1>1d, <1>3b, <3>1, <3>2, ProofIntegerBounds, SMT
                   DEF SourceInitializers, ProofInitialization!Expressions!SourceNode,
                     ProofInitialization!Expressions!SourceCombine, ProofInitialization!Expressions!SourceAdd,
@@ -2253,20 +2245,20 @@ package enum InitialFailureEvidence {
               <3>. QED BY ONLY <2>2, <3>3, <1>0, <1>1, <1>1d, <1>3c, SMT
                 DEF ProofInitialization!SourceIntInitializerOutcome, ProofInitialization!Expressions!Success
             <2>. QED BY ONLY <2>1, <2>2, SMT
-          <1>6. ProofEvaluate(FALSE)[ProofCount][ProofObservedPrior(ProofCount)]
+          <1>6. ProofEvaluate(FALSE)[ProofFailurePosition][ProofObservedPrior(ProofFailurePosition)]
               = ProofInitialization!SourceFailed(<<"integerOverflow", "addition", <<ExpectedOperand0, ExpectedOperand1>>>>)
             PROOF
-            <2>0. ProofReadState(4, ProofObservedPrior(4))["second"] = 3
+            <2>0. ProofReadState(3, ProofObservedPrior(3))["second"] = 3
               BY ONLY <1>0, <1>0a, <1>1, ProofIntegerBounds, SetExtensionality, SMT
                 DEF ProofReadState, ProofObservedPrior, ProofPrefixIntNames, ProofPrefixKeys,
                   ProofInitialization!SourceRestriction
-            <2>1. ProofSourceExpressions[4][ProofObservedPrior(4)][1] = ProofInitialization!Expressions!Success(3)
+            <2>1. ProofSourceExpressions[3][ProofObservedPrior(3)][1] = ProofInitialization!Expressions!Success(3)
               BY ONLY <1>0, <1>1b, <1>1d, <1>3b, <2>0, SMT
                 DEF SourceInitializers, ProofInitialization!Expressions!SourceNode
-            <2>2. ProofSourceExpressions[4][ProofObservedPrior(4)][2] = ProofInitialization!Expressions!Success(ProofIntMax)
+            <2>2. ProofSourceExpressions[3][ProofObservedPrior(3)][2] = ProofInitialization!Expressions!Success(ProofIntMax)
               BY ONLY <1>0, <1>1b, <1>1d, <1>3b, SMT
                 DEF SourceInitializers, ProofIntMax, ProofInitialization!Expressions!SourceNode
-            <2>3. ProofSourceExpressions[4][ProofObservedPrior(4)][3] = ProofInitialization!Expressions!SourceOverflow(3, ProofIntMax)
+            <2>3. ProofSourceExpressions[3][ProofObservedPrior(3)][3] = ProofInitialization!Expressions!SourceOverflow(3, ProofIntMax)
               BY ONLY <1>0, <1>1b, <1>1d, <1>3b, <2>1, <2>2, ProofIntegerBounds, SMT
                 DEF SourceInitializers, ProofInitialization!Expressions!SourceNode,
                   ProofInitialization!Expressions!SourceCombine, ProofInitialization!Expressions!SourceAdd,
@@ -2274,58 +2266,58 @@ package enum InitialFailureEvidence {
             <2>. QED BY ONLY <1>0, <1>1, <1>1d, <1>3c, <2>3, SMT
               DEF ProofInitialization!SourceIntInitializerOutcome,
                 ProofInitialization!Expressions!SourceOverflow
-          <1>7. /\\ ProofObservedBefore = ProofObservedPrior(ProofCount)
-                /\\ ProofObservedBefore \\in [ProofPrefixKeys(ProofCount) -> ProofValues]
+          <1>7. /\\ ProofObservedBefore = ProofObservedPrior(ProofFailurePosition)
+                /\\ ProofObservedBefore \\in [ProofPrefixKeys(ProofFailurePosition) -> ProofValues]
             PROOF
-            <2>1. DOMAIN ProofObservedBefore = ProofPrefixKeys(ProofCount)
+            <2>1. DOMAIN ProofObservedBefore = ProofPrefixKeys(ProofFailurePosition)
               BY ONLY <1>1, SMT
-            <2>2. [name \\in ProofPrefixKeys(ProofCount) |-> ProofObservedBefore[name]] = ProofObservedBefore
+            <2>2. [name \\in ProofPrefixKeys(ProofFailurePosition) |-> ProofObservedBefore[name]] = ProofObservedBefore
               BY ONLY <1>1, <2>1, SMT
             <2>. QED BY ONLY <1>1, <2>2, SMT
               DEF ProofObservedPrior, ProofInitialization!SourceRestriction
-          <1>8. ProofInitialization!DecodedRenderedInitializerSite(ExpectedFailure.site, ProofOrdinals) = ProofOrder[ProofCount]
+          <1>8. ProofInitialization!DecodedRenderedInitializerSite(ExpectedFailure.site, ProofOrdinals) = ProofOrder[ProofFailurePosition]
             BY ONLY <1>0, <1>0c, <1>7, ActualLayoutSuppliesInitializationDecoderInputs,
               ActualPrefixRecordsInvokeInitializationDecoder, SMT
-          <1>9. ProofObservedFailures = {[before |-> ProofObservedBefore, site |-> ProofOrder[ProofCount],
+          <1>9. ProofObservedFailures = {[before |-> ProofObservedBefore, site |-> ProofOrder[ProofFailurePosition],
                                         payload |-> <<"integerOverflow", "addition", <<ExpectedOperand0, ExpectedOperand1>>>>]}
             BY <1>8, SMT DEF ProofObservedFailures, ExpectedFailures, ExpectedFailure, ProofObservedBefore,
               ProofInitialization!DecodedNamedRenderedAdditionEvents
-          <1>. QED BY <1>0, <1>2, <1>4, <1>5, <1>6, <1>7, <1>9, SMT
+          <1>. QED BY <1>0, <1>2, <1>5, <1>6, <1>7, <1>9, SMT
 
         THEOREM ActualNativeFailureIsInTheDerivedInitializerFailureSet ==
           /\\ ProofObservedBefore \\in ProofInitialization!SourceConstraintPrefix(
-                 ProofOrder, ProofCount - 1, ProofEvaluate(FALSE))
+                 ProofOrder, ProofFailurePosition - 1, ProofEvaluate(FALSE))
           /\\ ProofObservedFailures = {ProofObservedEvent}
           /\\ ProofObservedEvent \\in ProofInitialization!SourceFailureConstraintPrefix(
-                 ProofOrder, ProofCount, ProofEvaluate(FALSE))
+                 ProofOrder, ProofFailurePosition, ProofEvaluate(FALSE))
         PROOF
         <1>order. /\\ ProofInitialization!InitializationOrder(ProofCount, ProofOrder)
-                  /\\ ProofCount \\in 1..ProofCount
-            BY ONLY ActualLayoutSuppliesInitializationDecoderInputs, SMT
+                  /\\ ProofFailurePosition \\in 1..ProofCount
+            BY ONLY ActualLayoutSuppliesInitializationDecoderInputs, SMT DEF ProofFailurePosition
         <1>evaluate. ProofInitialization!InitializerEvaluators(ProofCount, ProofEvaluate(FALSE))
             BY ONLY ActualInitializerEvaluatorsAreTypedAndAgree, SMT
-        <1>domain. ProofObservedBefore \\in [ProofInitialization!PrefixKeys(ProofOrder, ProofCount - 1) -> ProofValues]
+        <1>domain. ProofObservedBefore \\in [ProofInitialization!PrefixKeys(ProofOrder, ProofFailurePosition - 1) -> ProofValues]
             BY ONLY ActualNativePrefixSuppliesTheSourceInitializerOutcomes, SMT
                 DEF ProofPrefixKeys, ProofInitialization!PrefixKeys
-        <1>values. \\A index \\in 1..(ProofCount - 1) :
+        <1>values. \\A index \\in 1..(ProofFailurePosition - 1) :
             ProofObservedBefore[ProofOrder[index]] \\in ProofEvaluate(FALSE)[index][
                 ProofInitialization!SourceRestriction(ProofObservedBefore, ProofInitialization!PrefixKeys(ProofOrder, index - 1))].candidates
             BY ONLY <1>order, ActualNativePrefixSuppliesTheSourceInitializerOutcomes, SMT
                 DEF ProofObservedPrior, ProofPrefixKeys, ProofInitialization!PrefixKeys, ProofInitialization!SourceFixed
         <1>prior. ProofObservedBefore \\in ProofInitialization!SourceConstraintPrefix(
-                ProofOrder, ProofCount - 1, ProofEvaluate(FALSE))
+                ProofOrder, ProofFailurePosition - 1, ProofEvaluate(FALSE))
             BY ONLY <1>domain, <1>values, SMT DEF ProofInitialization!SourceConstraintPrefix
-        <1>payload. /\\ ProofEvaluate(FALSE)[ProofCount][ProofObservedBefore] =
+        <1>payload. /\\ ProofEvaluate(FALSE)[ProofFailurePosition][ProofObservedBefore] =
                         ProofInitialization!SourceFailed(<<"integerOverflow", "addition", <<ExpectedOperand0, ExpectedOperand1>>>>)
                     /\\ <<"integerOverflow", "addition", <<ExpectedOperand0, ExpectedOperand1>>>> # ProofNoFailure
             BY ONLY <1>order, ActualNativePrefixSuppliesTheSourceInitializerOutcomes, ProofInitialSentinels,
                 ProofIntegerBounds, SMT DEF ExpectedOperand0, ExpectedOperand1, ProofFailureValues,
                     ProofIntMax, ProofInitialization!InitialSentinels
-        <1>at. ProofInitialization!SourceInitializerFailureAt(ProofOrder, ProofCount, ProofEvaluate(FALSE), ProofObservedEvent)
+        <1>at. ProofInitialization!SourceInitializerFailureAt(ProofOrder, ProofFailurePosition, ProofEvaluate(FALSE), ProofObservedEvent)
             BY ONLY <1>prior, <1>payload, SMT
                 DEF ProofInitialization!SourceInitializerFailureAt, ProofObservedEvent, ProofInitialization!SourceFailed
         <1>member. ProofObservedEvent \\in ProofInitialization!SourceFailureConstraintPrefix(
-                ProofOrder, ProofCount, ProofEvaluate(FALSE))
+                ProofOrder, ProofFailurePosition, ProofEvaluate(FALSE))
             BY ONLY <1>order, <1>evaluate, <1>at, ProofInitialSentinels,
                 ProofInitialization!ReachedInitializerFailuresAreExactlyTheDerivedPrefixEvents, SMT
                   DEF ProofInitialization!InitialSentinels
@@ -2401,74 +2393,84 @@ package enum InitialFailureEvidence {
                                 => ProofEvaluate(FALSE)[position][prior] =
                                      ProofInitialization!SourceIntInitializerOutcome(meaning[ProofSyntaxViews[position].root])
             BY ONLY <1>5, ActualPlansInvokeCompleteInitializationAndObservationParents, SMT
-          <1>2. /\\ source[ProofCount - 1].states = {ProofObservedBefore}
-                /\\ source[ProofCount - 1].failures = {}
-                /\\ observations[ProofCount - 1].stateHistory[1] = ProofObservedBefore
+          <1>2. /\\ source[ProofFailurePosition - 1].states = {ProofObservedBefore}
+                /\\ source[ProofFailurePosition - 1].failures = {}
+                /\\ observations[ProofFailurePosition - 1].stateHistory[1] = ProofObservedBefore
             PROOF
-            <2>ordinal. /\\ ProofCount \\in 1..ProofCount /\\ ProofCount - 1 \\in 0..ProofCount
-              BY ONLY ActualLayoutSuppliesInitializationDecoderInputs, SMT
+            <2>ordinal. /\\ ProofFailurePosition \\in 1..ProofCount /\\ ProofFailurePosition - 1 \\in 0..ProofCount
+              BY ONLY ActualLayoutSuppliesInitializationDecoderInputs, SMT DEF ProofFailurePosition
             <2>evaluate. ProofInitialization!InitializerEvaluators(ProofCount, ProofEvaluate(FALSE))
               BY ONLY ActualInitializerEvaluatorsAreTypedAndAgree, SMT
-            <2>prefix. source[ProofCount - 1].states =
-                ProofInitialization!SourceConstraintPrefix(ProofOrder, ProofCount - 1, ProofEvaluate(FALSE))
+            <2>prefix. source[ProofFailurePosition - 1].states =
+                ProofInitialization!SourceConstraintPrefix(ProofOrder, ProofFailurePosition - 1, ProofEvaluate(FALSE))
               BY ONLY <1>0, <1>1, <2>ordinal, <2>evaluate, ProofInitialSentinels,
                   ProofInitialization!SourceHistoriesMatchEveryInitializerPrefix, SMT
                     DEF ProofInitialization!InitialSentinels
-            <2>physical. ProofObservedBefore \\in source[ProofCount - 1].states
+            <2>physical. ProofObservedBefore \\in source[ProofFailurePosition - 1].states
               BY ONLY <2>prefix, ActualNativeFailureIsInTheDerivedInitializerFailureSet, SMT
-            <2>bounded. /\\ observations[ProofCount - 1].stateCount <= 1
-                        /\\ observations[ProofCount - 1].stateCount + observations[ProofCount - 1].failureCount = 1
-                        /\\ ProofInitialization!InitialObservationIsTyped(observations[ProofCount - 1])
+            <2>bounded. /\\ observations[ProofFailurePosition - 1].stateCount <= 1
+                        /\\ observations[ProofFailurePosition - 1].stateCount + observations[ProofFailurePosition - 1].failureCount = 1
+                        /\\ ProofInitialization!InitialObservationIsTyped(observations[ProofFailurePosition - 1])
               BY ONLY <1>0, <1>1, <2>ordinal, <2>evaluate, ProofInitialSentinels,
                   ProofInitialization!SingleBranchInitializationDerivesItsObservationBounds, SMT
                     DEF ProofInitialization!InitialSentinels
-            <2>project. ProofInitialization!InitialSetProjection(observations[ProofCount - 1]) = source[ProofCount - 1]
+            <2>project. ProofInitialization!InitialSetProjection(observations[ProofFailurePosition - 1]) = source[ProofFailurePosition - 1]
               BY ONLY <1>1, <2>ordinal, SMT
-            <2>live. /\\ observations[ProofCount - 1].stateCount = 1
-                     /\\ observations[ProofCount - 1].failureCount = 0
+            <2>live. /\\ observations[ProofFailurePosition - 1].stateCount = 1
+                     /\\ observations[ProofFailurePosition - 1].failureCount = 0
               BY ONLY <2>physical, <2>bounded, <2>project, SMT
                     DEF ProofInitialization!InitialObservationIsTyped, ProofInitialization!InitialFailureHistory,
                         ProofInitialization!InitialSetProjection
             <2>. QED BY ONLY <2>physical, <2>project, <2>live, SMT
                 DEF ProofInitialization!InitialSetProjection, ProofInitialization!InitialFailureSet
-          <1>3. /\\ source[ProofCount].states = {}
-                /\\ source[ProofCount].failures = ProofObservedFailures
+          <1>atFailure. /\\ source[ProofFailurePosition].states = {}
+                /\\ source[ProofFailurePosition].failures = ProofObservedFailures
                 /\\ ProofObservedFailures # {}
             PROOF
-            <2>edge. source[ProofCount] = ProofInitialization!SourceAdvance(
-                  source[ProofCount - 1], ProofOrder[ProofCount], ProofEvaluate(FALSE)[ProofCount])
+            <2>edge. source[ProofFailurePosition] = ProofInitialization!SourceAdvance(
+                  source[ProofFailurePosition - 1], ProofOrder[ProofFailurePosition], ProofEvaluate(FALSE)[ProofFailurePosition])
               BY ONLY <1>1, ActualLayoutSuppliesInitializationDecoderInputs, SMT
-                  DEF ProofInitialization!InitializationHistory, ProofInitialization!InitializationAdvance
-            <2>outcome. ProofEvaluate(FALSE)[ProofCount][ProofObservedBefore] =
+                  DEF ProofFailurePosition, ProofInitialization!InitializationHistory, ProofInitialization!InitializationAdvance
+            <2>outcome. ProofEvaluate(FALSE)[ProofFailurePosition][ProofObservedBefore] =
                 ProofInitialization!SourceFailed(<<"integerOverflow", "addition", <<ExpectedOperand0, ExpectedOperand1>>>>)
               BY ONLY ActualLayoutSuppliesInitializationDecoderInputs, ActualNativePrefixSuppliesTheSourceInitializerOutcomes, SMT
-            <2>leaf. ProofInitialization!SourceInitialLeaf(ProofObservedBefore, ProofOrder[ProofCount],
-                  ProofEvaluate(FALSE)[ProofCount][ProofObservedBefore]) =
+            <2>leaf. ProofInitialization!SourceInitialLeaf(ProofObservedBefore, ProofOrder[ProofFailurePosition],
+                  ProofEvaluate(FALSE)[ProofFailurePosition][ProofObservedBefore]) =
                 [states |-> {}, failures |-> ProofObservedFailures]
               BY ONLY <2>outcome, ActualNativeFailureIsInTheDerivedInitializerFailureSet, ProofInitialSentinels,
                   ProofIntegerBounds, SetExtensionality, SMT DEF ProofObservedEvent, ExpectedOperand0, ExpectedOperand1,
                     ProofIntMax, ProofFailureValues, ProofInitialization!InitialSentinels, ProofInitialization!SourceFailed,
                     ProofInitialization!SourceInitialLeaf, ProofInitialization!SourceInitialStates, ProofInitialization!SourceInitialFailures
             <2>. DEFINE leaf(prior) == ProofInitialization!SourceInitialLeaf(
-                  prior, ProofOrder[ProofCount], ProofEvaluate(FALSE)[ProofCount][prior])
-            <2>states. {leaf(prior).states : prior \\in source[ProofCount - 1].states} = {{}}
+                  prior, ProofOrder[ProofFailurePosition], ProofEvaluate(FALSE)[ProofFailurePosition][prior])
+            <2>states. {leaf(prior).states : prior \\in source[ProofFailurePosition - 1].states} = {{}}
               BY ONLY <1>2, <2>leaf, SetExtensionality, SMT DEF leaf
-            <2>failures. {leaf(prior).failures : prior \\in source[ProofCount - 1].states} = {ProofObservedFailures}
+            <2>failures. {leaf(prior).failures : prior \\in source[ProofFailurePosition - 1].states} = {ProofObservedFailures}
               BY ONLY <1>2, <2>leaf, SetExtensionality, SMT DEF leaf
             <2>unions. \\A values :
                 /\\ UNION {values} = values
                 /\\ {} \\cup values = values
               BY ONLY SetExtensionality, SMT
-            <2>record. source[ProofCount] =
-                [states |-> UNION {leaf(prior).states : prior \\in source[ProofCount - 1].states},
-                 failures |-> source[ProofCount - 1].failures \\cup
-                     UNION {leaf(prior).failures : prior \\in source[ProofCount - 1].states}]
+            <2>record. source[ProofFailurePosition] =
+                [states |-> UNION {leaf(prior).states : prior \\in source[ProofFailurePosition - 1].states},
+                 failures |-> source[ProofFailurePosition - 1].failures \\cup
+                     UNION {leaf(prior).failures : prior \\in source[ProofFailurePosition - 1].states}]
               BY ONLY <2>edge DEF ProofInitialization!SourceAdvance, leaf
-            <2>advance. source[ProofCount] = [states |-> {}, failures |-> ProofObservedFailures]
+            <2>advance. source[ProofFailurePosition] = [states |-> {}, failures |-> ProofObservedFailures]
               BY ONLY <1>2, <2>states, <2>failures, <2>unions, <2>record, SMT
             <2>nonempty. ProofObservedFailures # {}
               BY ONLY ActualNativeFailureIsInTheDerivedInitializerFailureSet, SMT
             <2>. QED BY ONLY <2>advance, <2>nonempty, SMT
+          <1>3. /\\ source[ProofCount].states = {}
+                /\\ source[ProofCount].failures = ProofObservedFailures
+                /\\ ProofObservedFailures # {}
+            <2>suffix. ProofCount = ProofFailurePosition + 1
+              BY ONLY ActualLayoutSuppliesInitializationDecoderInputs, SMT DEF ProofFailurePosition
+            <2>edge. source[ProofCount] = ProofInitialization!SourceAdvance(
+                  source[ProofFailurePosition], ProofOrder[ProofCount], ProofEvaluate(FALSE)[ProofCount])
+              BY ONLY <1>1, <2>suffix, ActualLayoutSuppliesInitializationDecoderInputs, SMT
+                DEF ProofInitialization!InitializationHistory, ProofInitialization!InitializationAdvance
+            <2>. QED BY ONLY <1>atFailure, <2>edge, SetExtensionality, SMT DEF ProofInitialization!SourceAdvance
           <1>4. /\\ observations[ProofCount].stateCount = 0 /\\ observations[ProofCount].failureCount = 1
                 /\\ {observations[ProofCount].failureHistory[1]} = ProofObservedFailures
             PROOF

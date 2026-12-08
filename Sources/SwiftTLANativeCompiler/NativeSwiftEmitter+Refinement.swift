@@ -5,12 +5,15 @@ extension NativeSwiftEmitter {
     func parameterlessRefinementTarget() throws -> [DeclSyntax] {
         let hidden = program.layout.variables.filter { $0.declaration.origin != .source }
         if hidden.isEmpty {
-            return try nativeDeclarations("""
-            public typealias Configuration = SwiftTLA.EmptyModelConfiguration
-            public static func _machineForRefinement(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-                _machineForRefinement(state)
+            guard model.authoredHeader != nil else {
+                return try nativeDeclarations("""
+                public typealias Configuration = SwiftTLA.EmptyModelConfiguration
+                public static func _machineForRefinement(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
+                    _machineForRefinement(state)
+                }
+                """)
             }
-            """)
+            return try authoredParameterlessRefinementTarget()
         }
         guard hidden.count == 1, let pc = hidden.first, pc.declaration.origin == .programCounter,
               case .dictionary(let processType, .controlLocation) = program.variableTypes[pc.id] else {
@@ -81,6 +84,37 @@ extension NativeSwiftEmitter {
             }
             \(conversions.joined(separator: "\n"))
             return Self(execution: Snapshot(state: State(\(stateArguments.joined(separator: ", "))), \(variable(pc.id)): _field\(pc.id.ordinal)))
+        }
+        """)
+    }
+
+    private func authoredParameterlessRefinementTarget() throws -> [DeclSyntax] {
+        let fields = try model.api.variables.map { field in
+            let layout = program.layout.variables[field.id.ordinal]
+            let type = try layout.generatedSwiftType ?? swiftType(program.variableTypes[field.id]!)
+            return (name: field.swiftIdentifier, label: field.argumentLabel, type: type,
+                    formal: layout.formalName, local: "_field\(field.id.ordinal)")
+        }
+        let declarations = fields.map { "public let \($0.name): \($0.type)" }.joined(separator: "\n")
+        let parameters = fields.map { "\($0.label) \($0.local): \($0.type)" }.joined(separator: ", ")
+        let assignments = fields.map { "self.\($0.name) = \($0.local)" }.joined(separator: "\n")
+        let identities = fields.map { field in
+            "\\Self.\(field.name): .init(swiftName: \(String(reflecting: field.name)), formalName: \(String(reflecting: field.formal)))"
+        }.joined(separator: ",\n")
+        let arguments = fields.map { "\($0.label): mapped.\($0.name)" }.joined(separator: ", ")
+        return try nativeDeclarations("""
+        public typealias Configuration = SwiftTLA.EmptyModelConfiguration
+        public struct RefinementState: SwiftTLA.GeneratedModelFields {
+            \(declarations)
+            public init(\(parameters)) {
+                \(assignments)
+            }
+            public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+                [\(identities.isEmpty ? ":" : identities)]
+            }
+        }
+        public static func _machineForRefinement(_ mapped: RefinementState, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
+            _machineForRefinement(State(\(arguments)))
         }
         """)
     }

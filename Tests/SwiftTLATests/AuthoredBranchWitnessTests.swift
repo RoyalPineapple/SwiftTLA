@@ -12,7 +12,7 @@ struct AuthoredBranchWitnessTests {
         @TLAModel
         struct Duplicate {
             struct State { var value: Int }
-            enum Step: String, CaseIterable, Sendable { case advance, Terminating }
+            enum Step: String, CaseIterable, Sendable { case advance }
             static var spec: TLASpec {
                 #spec(State.self, actions: Step.self, initially: .init(value: 0...2)) { state in
                     Algorithm("advanceValue") {
