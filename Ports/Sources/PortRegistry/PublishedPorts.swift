@@ -41,8 +41,8 @@ private let models: [PortModel] = [
     .init(id: "ewd998-sequence-channel", file: "ewd998/EWD998SequenceChannel.swift", scenarios: { try [EWD998SequenceChannelChecks.upstream] }),
     .init(id: "one-step-byzantine-consensus", file: "cf1s-folklore/OneStepByzantineConsensus.swift", scenarios: { try [OneStepByzantineConsensusChecks.upstream] }),
     .init(id: "transactional-key-value-store", file: "KeyValueStore/TransactionalKeyValueStore.swift", scenarios: { TransactionalKeyValueStoreChecks.scenarios }),
-    .init(id: "dining-philosophers", file: "DiningPhilosophers/DiningPhilosophers.swift", scenarios: { [DiningPhilosophersChecks.fiveSeats, DiningPhilosophersChecks.safety, DiningPhilosophersChecks.oneSeat, DiningPhilosophersChecks.sixSeats] }),
-    .init(id: "dijkstra-scholten", file: "ewd687a/DijkstraScholten.swift", scenarios: { try [DijkstraScholtenChecks.counters, DijkstraScholtenChecks.twoProcesses] }),
+    .init(id: "dining-philosophers", file: "DiningPhilosophers/DiningPhilosophers.swift", scenarios: { [DiningPhilosophersChecks.fiveSeats, DiningPhilosophersChecks.safety, DiningPhilosophersChecks.oneSeat, DiningPhilosophersChecks.sixSeats, DiningPhilosophersChecks.unfairTwoSeats] }),
+    .init(id: "dijkstra-scholten", file: "ewd687a/DijkstraScholten.swift", scenarios: { try [DijkstraScholtenChecks.counters, DijkstraScholtenChecks.twoProcesses, DijkstraScholtenChecks.unfairTwoProcesses] }),
     .init(id: "dijkstra-mutex", file: "dijkstra-mutex/DijkstraMutex.swift", scenarios: { DijkstraMutexChecks.scenarios }),
     .init(id: "ewd840", file: "ewd840/EWD840.swift", scenarios: { EWD840Checks.scenarios }),
     .init(id: "ewd840-anim", file: "ewd840/EWD840Animation.swift", scenarios: { [EWD840AnimationChecks.ewd840_anim] }),
@@ -128,9 +128,10 @@ private let models: [PortModel] = [
     .init(id: "barrier", file: "barriers/Barrier.swift", scenarios: { [BarrierChecks.safety, BarrierChecks.twoProcessSafety, BarrierChecks.twoProcessRelease, BarrierChecks.release] }),
     .init(id: "readers-writers", file: "ReadersWriters/ReadersWriters.swift", scenarios: {
         [ReadersWritersChecks.publishedSafety, ReadersWritersChecks.safety(actorCount: 2, name: "APReadersWritersTwoActors"),
-         ReadersWritersChecks.publishedFair, ReadersWritersChecks.fair(actorCount: 2, name: "MCTwoActors")]
+         ReadersWritersChecks.publishedFair, ReadersWritersChecks.fair(actorCount: 2, name: "MCTwoActors"),
+         ReadersWritersChecks.unfairTwoActors]
     }),
-    .init(id: "single-lane-bridge", file: "SingleLaneBridge/SingleLaneBridge.swift", scenarios: { [SingleLaneBridgeChecks.mc, SingleLaneBridgeChecks.adjacentLanes, SingleLaneBridgeChecks.swappedLanes, SingleLaneBridgeChecks.rightApproach] }),
+    .init(id: "single-lane-bridge", file: "SingleLaneBridge/SingleLaneBridge.swift", scenarios: { [SingleLaneBridgeChecks.mc, SingleLaneBridgeChecks.adjacentLanes, SingleLaneBridgeChecks.swappedLanes, SingleLaneBridgeChecks.rightApproach, SingleLaneBridgeChecks.gappedPositions] }),
     .init(id: "game-of-life", file: "GameOfLife/GameOfLife.swift", scenarios: { [GameOfLifeChecks.gameOfLife] }),
     .init(id: "two-phase", file: "TwoPhase/TwoPhase.swift", scenarios: { TwoPhaseChecks.scenarios }),
     .init(id: "teaching-simple", file: "TeachingConcurrency/TeachingConcurrency_Simple.swift", scenarios: { [TeachingSimpleChecks.published, TeachingSimpleChecks.threeProcesses] }),

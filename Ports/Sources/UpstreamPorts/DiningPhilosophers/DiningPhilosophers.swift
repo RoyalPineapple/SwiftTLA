@@ -106,4 +106,10 @@ package enum DiningPhilosophersChecks {
     // Both fork references coincide at a table for one.
     package static let oneSeat: Run = fair("OneSeat", seats: 1)
     package static let sixSeats: Run = fair("SixSeats", seats: 6)
+
+    // Must-fail check for NobodyStarves ([]<>(~hungry[p])), where the philosopher.hungry local replaces hungry[p].
+    // INIT/NEXT drops fairness, so a behavior may stutter at Init, where every philosopher is hungry.
+    package static let unfairTwoSeats: Run = .run("UnfairTwoSeats", configuration: .init(tableSize: 2),
+                    checking: [.TypeOK, .ExclusiveAccess], expectingViolations: [.NobodyStarves],
+                    deadlock: nil, behavior: .initialAndNext)
 }

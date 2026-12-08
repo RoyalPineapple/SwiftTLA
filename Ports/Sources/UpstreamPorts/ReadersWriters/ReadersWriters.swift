@@ -119,4 +119,12 @@ package enum ReadersWritersChecks {
 
     package static let publishedSafety = safety(actorCount: 3, name: "APReadersWriters")
     package static let publishedFair = fair(actorCount: 3, name: "MC")
+
+    // Must-fail check for Liveness, whose four upstream conjunctions are regrouped per actor.
+    // INIT/NEXT drops fairness, so a behavior may stutter at Init, where readers is empty.
+    // That violates []<>(actor \in readers) for every actor.
+    package static let unfairTwoActors: Run = .run("UnfairTwoActors",
+             configuration: .init(actorCount: 2, exposeStoppingActor: false),
+             checking: [.TypeOK, .Safety], expectingViolations: [.Liveness],
+             deadlock: nil, behavior: .initialAndNext)
 }
