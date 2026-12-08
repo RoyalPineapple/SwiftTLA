@@ -111,11 +111,11 @@ Independent TLC comparisons cover the registered finite cases and model-owned sc
 Full DSL support, corpus coverage, and complete independent validation remain outstanding.
 
 The temporal and symmetry conformance checks explore generated native machines.
-The package-only `ModelChecker` and compiled-state evaluator remain for
-formal-core compiler fixtures, including imported TLA+ modules; the parser also
-uses the evaluator at compile time for closed configuration expressions. They
-are not an application API, a native-checking fallback, or an independent
-implementation selected by a generated model. Formal calls remain serialization
+The package-only compiled expression evaluator remains for compile-time
+evaluation of closed configuration expressions and for formal export. It does
+not enumerate states or actions, and it is not an application API, a
+native-checking fallback, or an independent implementation selected by a
+generated model. Formal calls remain serialization
 data for TLC action labels, not instructions for generated execution.
 The replacement and deletion requirements in `DSLDesign.md` remain part of completion.
 
@@ -145,8 +145,8 @@ Five layers, each catching what the others miss:
    name no test yet, and CI does not yet check that the named tests passed.
 2. **Executable reference semantics with random differential tests**
    (reference interpreter against generated Swift machine against TLC on the
-   export). Not in the repository. The package-only `ModelChecker` and
-   compiled-state evaluator are older interpreters, not this reference semantics.
+   export). Not in the repository. The package-only compiled expression
+   evaluator is a compile-time helper, not this reference semantics.
 3. **Corpus comparison.** Exists: the
    [independent validation pipeline](FiniteGraphComparison.md) over the
    registered cases, as a five-case smoke check on pull requests and the full

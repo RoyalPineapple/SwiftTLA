@@ -658,7 +658,7 @@ It does not encode successor reads in variable names.
 Native checking uses generated predicates over the same snapshots and transitions as application execution.
 A counterexample includes the violating transition and a fair continuation.
 A successor read in an initializer, invariant, state liveness predicate, or another successor read fails compilation.
-The existing state-only interpreter cannot check transition predicates and reports an explicit failure.
+The compile-time expression evaluator cannot evaluate transition predicates and reports an explicit failure.
 
 Acceptance includes nominal record fields, scalar projections, composite values, stuttering, multiple initial states, and mixed temporal compositions.
 A non-Boolean result or a closure without two distinct parameters fails compilation.
@@ -1676,7 +1676,7 @@ identify paths to replace, not permission to delete necessary semantics.
 | Parallel application authoring through `Variable` / raw `Action` declarations | Scoped typed authoring | Application callers migrated; formal boundary needs identified separately |
 | Manual application record schemas, field tables, and formal conversions | Generated projections from supported Swift record declarations | Required record behavior and strict decoding covered |
 | Repeated source-type resolution and type reconstruction | One resolved typed model | Both emitters consume the stored types |
-| `CompiledEvaluator`, `CompiledRuntime`, and compiled action enumeration in Swift model checking | Exploration of generated transitions | All checking callers migrated; any separate formal-tool consumers explicitly justified |
+| `CompiledEvaluator` in Swift model checking | Exploration of generated transitions | Done for state and action enumeration: the in-process interpreter is removed. The evaluator remains only for compile-time closed expressions and formal export |
 | Hand-maintained generated-model check lists and `.cfg` files | Derived scenario configuration | Generated declarations reproduce the checks and bindings |
 | Repeated scenario bindings in implementation registries | Registration derived from DSL scenarios | All required scenarios discoverable without duplicate records |
 | State counts used as a substitute for equivalence | Canonical graph and outcome comparison | Comparison and mismatch reporting operational; counts retained only as diagnostics |

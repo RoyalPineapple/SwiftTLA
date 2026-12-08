@@ -87,7 +87,7 @@ compilation identity embedded in generated scenarios and configurations
 (`ModelSourceCompiler.swift:288-319`).
 
 From path B (runtime): `Model.spec.compile()` and everything derived from it
-(description, identity, legacy `render()`, the interpreter in tests); the
+(description, identity, legacy `render()`); the
 operands of `Expect` checks; runtime builder diagnostics, which surface only
 when `compile()` is called (`SpecCompilation.swift:1398`).
 
@@ -169,7 +169,7 @@ the closure against the builder types, which is the "type-checking shell".
   `ZSequences.module` at macro time (`SpecParser.swift:157-159`), and the Ports
   plugin passes its modules into the macro (`UpstreamModelPlugin.swift:7`).
 - About 280 direct `TLASpec("...") { ... }` constructions in tests and parity
-  fixtures that test the formal core and the interpreter.
+  fixtures that test the formal core.
 - Standalone `#spec("Name") { ... }` outside any `@TLAModel`, for example
   `AlgorithmPlusCalRendererTests.swift:376`. No syntax path runs for these.
 
