@@ -143,7 +143,9 @@ jobs:
       matrix:
         # `scenarios` runs every registered validation scenario through the native checker
         # (ScenarioValidationTests). It is slow, so it has its own leg and its own time limit.
-        suite: ${{ fromJSON('["ordinary","upstream","scenarios"]') }}
+        # It does not run on pull requests, so a pull request never waits hours for it;
+        # it runs on pushes to main and on manual runs.
+        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["ordinary","upstream"]' || '["ordinary","upstream","scenarios"]') }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: ${{ matrix.suite == 'scenarios' && 350 || 120 }}
     steps:
