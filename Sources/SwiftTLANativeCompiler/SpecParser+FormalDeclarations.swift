@@ -65,7 +65,8 @@ extension ParserSession {
                 return
             }
             components.variables.append(.init(name: name, initialization: .memberOf(domain), origin: .source))
-        } else if let type = components.variables.last(where: { $0.name == name })?.resolvedValueType?.enumerationType,
+        } else if let variable = components.variables.last(where: { $0.name == name }),
+                  let type = (variable.resolvedValueType ?? variable.generatedSwiftType.flatMap { try? sourceTypeResolver.resolve($0) })?.enumerationType,
                   let enumeration = enumDefinition(named: type),
                   let member = initializer.as(MemberAccessExprSyntax.self),
                   member.base == nil || enumCaseTypeName(from: initializer) != nil {

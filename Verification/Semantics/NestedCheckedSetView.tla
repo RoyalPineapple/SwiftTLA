@@ -1,9 +1,9 @@
 ---- MODULE NestedCheckedSetView ----
 EXTENDS Integers, FiniteSets, Sequences
 
-VARIABLES pc, members
+VARIABLES members, pc
 
-vars == <<pc, members>>
+vars == <<members, pc>>
 
 inspect == (((((pc = "inspect")) = TRUE /\ (IF (IF (\A _shapeMember0 \in members : FALSE) THEN TRUE ELSE FALSE) THEN ((Cardinality((LET _checkedValue == members IN CASE (\A _shapeMember0 \in _checkedValue : FALSE) -> _checkedValue)) = 0)) = TRUE ELSE FALSE)) /\ (TRUE /\ pc' = "Done")) /\ UNCHANGED members)
 __SwiftTLANoMatchingCaseFailure0 == (((pc = "inspect")) = TRUE /\ ~((\A _shapeMember0 \in members : FALSE)))
@@ -12,8 +12,8 @@ Terminating == ((((pc = "Done")) = TRUE /\ UNCHANGED pc) /\ (UNCHANGED members /
 __SwiftTLAEvaluationOK == ~(__SwiftTLAAnyEvaluationFailure0)
 
 Init ==
-  /\ pc = "inspect"
   /\ members = {1}
+  /\ pc = "inspect"
 
 Next ==
   \/ inspect
@@ -21,6 +21,6 @@ Next ==
 
 Spec ==
   /\ Init
-  /\ [][Next]_<<pc, members>>
+  /\ [][Next]_<<members, pc>>
 
 ====

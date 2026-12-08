@@ -344,7 +344,7 @@ extension SequentialControlEvidence {
         let sharedRoots = Set(algorithm.components.compactMap { component -> String? in
             guard case .shared(let shared) = component else { return nil }
             return shared.root
-        })
+        }).union(source.variables.lazy.filter { $0.origin == .source }.map(\.name))
         let assertionOwners = (algorithm.sequentialSteps + algorithm.processes.flatMap(\.steps)
                                + algorithm.procedures.flatMap(\.steps)).filter { hasAssertion($0.statements) }.count
         return algorithm.procedures.flatMap { procedure in

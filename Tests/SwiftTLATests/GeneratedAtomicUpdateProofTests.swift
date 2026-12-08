@@ -197,6 +197,7 @@ struct GeneratedAtomicUpdateProofTests {
         try #require(client.status == 0, Comment(rawValue: client.output))
 
         let native = artifacts.swiftMembers.map { $0.formatted().description }.joined(separator: "\n")
+        Attachment.record(Array(native.utf8), named: "\(modelName)NativeMembers.swift")
         let library = packageRoot().appendingPathComponent("Sources/SwiftTLA")
         let operations = try String(contentsOf: library.appendingPathComponent("NativeMachineOperations.swift"), encoding: .utf8)
         let checking = try String(contentsOf: library.appendingPathComponent("CheckingContext.swift"), encoding: .utf8)
@@ -515,6 +516,7 @@ struct GeneratedAtomicUpdateProofTests {
             "renamed label true",
         ])
         let native = artifacts.swiftMembers.map { $0.formatted().description }.joined(separator: "\n")
+        Attachment.record(Array(native.utf8), named: "\(modelName)NativeMembers.swift")
         let library = packageRoot().appendingPathComponent("Sources/SwiftTLA")
         let operations = try String(contentsOf: library.appendingPathComponent("NativeMachineOperations.swift"), encoding: .utf8)
         let checking = try String(contentsOf: library.appendingPathComponent("CheckingContext.swift"), encoding: .utf8)
@@ -655,12 +657,16 @@ struct GeneratedAtomicUpdateProofTests {
         let corruptedNative = native.replacingOccurrences(of: operand + latestLocal, with: operand + earlierLocal)
         let predicate = Parser.parse(source: "(state.state.left < state.state.right)")
             .tokens(viewMode: .sourceAccurate).filter { $0.tokenKind != .endOfFile }.map(\.text)
-        let decoded = try nativeConditionalActionPlans(native, program: program, predicate: predicate)
-        let redirectedNative = try nativeConditionalActionPlans(corruptedNative, program: program, predicate: predicate)
+        let authoredModel = NativeScalarAuthoredModel(source: authored, name: modelName)
+        let decoded = try nativeConditionalActionPlans(native, program: program, predicate: predicate, authored: authoredModel)
+        let redirectedNative = try nativeConditionalActionPlans(corruptedNative, program: program, predicate: predicate, authored: authoredModel)
         #expect(decoded.ifFalse.capturePlans[3].reads.first == .tuple([.string("capture"), .int(3)]))
         #expect(redirectedNative.ifFalse.capturePlans[3].reads.first == .tuple([.string("capture"), .int(1)]))
 
-        let visitor = try #require(Parser.parse(source: corruptedNative).statements.compactMap { $0.item.as(DeclSyntax.self) }
+        let machine = try #require(Parser.parse(source: corruptedNative).statements.compactMap {
+            $0.item.as(StructDeclSyntax.self)
+        }.first { $0.name.text == "Machine" })
+        let visitor = try #require(machine.memberBlock.members.map(\.decl)
             .first { $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(action.id.ordinal)" })
         var emitter = NativeSwiftEmitter(model: compilation)
         let parts = try emitter.actionFunctions(action)
@@ -674,7 +680,6 @@ struct GeneratedAtomicUpdateProofTests {
         }
 
         #expect(proof.configuration == configuration)
-        Attachment.record(Array(native.utf8), named: "\(modelName)NativeMembers.swift")
         for module in [(proof.name, proof.bytes), proof.configured, proof.domain] + proof.arms {
             Attachment.record(Array(module.1), named: "\(module.0).tla")
         }
@@ -878,7 +883,7 @@ struct GeneratedAtomicUpdateProofTests {
     @Test("The proof input contains the generated Swift state and copy paths")
     func emittedSwiftTransitionMatchesProofInput() throws {
         let model = try compiledProofModel()
-        var emitter = NativeSwiftEmitter(model: model)
+        let emitter = NativeSwiftEmitter(model: model)
         let machine = try #require(try SwiftNativeCompiler.members(for: model).compactMap {
             $0.as(StructDeclSyntax.self)
         }.first { $0.name.text == "Machine" })
@@ -1156,7 +1161,10 @@ struct GeneratedAtomicUpdateProofTests {
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.actual == "the projected value for \(secondField) reads a different snapshot field")
         }
-        let emittedState = try #require(member(named: "State", in: members))
+        var generatedStateEmitter = NativeSwiftEmitter(model: try MacroCompilation(
+            typeName: "GeneratedCopyStateControl", program: model.program))
+        let generatedStateMembers = try generatedStateEmitter.machineMembers()
+        let emittedState = try #require(member(named: "State", in: generatedStateMembers))
         try verifyGeneratedStateConstructorOutput(emittedState, fields: [
             (name: firstField, type: nativeIntType, ordinal: 0, formalName: firstField),
             (name: secondField, type: nativeIntType, ordinal: 1, formalName: secondField),

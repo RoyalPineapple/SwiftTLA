@@ -46,9 +46,9 @@ struct ConfiguredWideIntegerOutcomeTests {
         let source = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render()
         let linked = try source.addingGeneratedRefinement("Projected", instance: "projected",
             of: ConfiguredWideIntegerSuccessModel.Machine.self, compiler: compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift"), configuration: .init(),
-            parameters: [], state: [(\ConfiguredWideIntegerSuccessModel.State.small, "0"),
-                                    (\ConfiguredWideIntegerSuccessModel.State.maximum, "limit"),
-                                    (\ConfiguredWideIntegerSuccessModel.State.committed, "flag")])
+            parameters: [], state: [(\ConfiguredWideIntegerSuccessModel.Machine.RefinementState.small, "0"),
+                                    (\ConfiguredWideIntegerSuccessModel.Machine.RefinementState.maximum, "limit"),
+                                    (\ConfiguredWideIntegerSuccessModel.Machine.RefinementState.committed, "flag")])
         let abstract = try #require(linked.tlaBundle.imports.first { $0.name == "ConfiguredWideIntegerSuccess" })
         #expect(linked.tlaBundle.root.tla.contains("small <- (0)"))
         #expect(abstract.tla.contains("small = 0"))

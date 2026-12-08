@@ -648,7 +648,7 @@ private enum ReachableInvariantFailure {
         let physicalModule = try ConfiguredInt64.checkingModuleComponents(rendered.tlaBundle.root.tla)
         _ = try #require(physicalModule.wire)
         let mathematicalModule = physicalModule.view
-        let initialPredicates = ["pc = \"advance\"", "count = \(TLAValue.int(Int.max).description)",
+        let initialPredicates = ["count = \(TLAValue.int(Int.max).description)", "pc = \"advance\"",
             StraightLineRenderedActionCheck.initialIntStatePredicate(named: "count")]
         try verifyRenderedInitialConjunction(mathematicalModule, predicates: initialPredicates,
             expectedIntLiterals: ["count": Int.max], expectedControlLocations: ["pc": "advance"],
@@ -667,7 +667,16 @@ private enum ReachableInvariantFailure {
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/CheckedExecutionOverflow.tla")
             .standardizedFileURL
-        #expect(mathematicalModule == (try String(contentsOf: proofInput, encoding: .utf8)))
+        // The proof fixtures predate authored State and put hidden control first.
+        func proofInputInAuthoredOrder(_ url: URL, countTerm: String) throws -> String {
+            try String(contentsOf: url, encoding: .utf8)
+                .replacingOccurrences(of: "VARIABLES pc, count", with: "VARIABLES count, pc")
+                .replacingOccurrences(of: "<<pc, count>>", with: "<<count, pc>>")
+                .replacingOccurrences(of: "  /\\ pc = \"advance\"\n  /\\ count = \(countTerm)",
+                    with: "  /\\ count = \(countTerm)\n  /\\ pc = \"advance\"")
+        }
+        #expect(mathematicalModule == (try proofInputInAuthoredOrder(proofInput,
+            countTerm: TLAValue.int(Int.max).description)))
         let symbolicProofInput = proofInput.deletingLastPathComponent()
             .appendingPathComponent("CheckedExecutionOverflowSymbolic.tla")
         #expect(Int.min == -Int.max - 1)
@@ -679,7 +688,7 @@ private enum ReachableInvariantFailure {
                 with: "EXTENDS Integers, FiniteSets, Sequences\n\nCONSTANTS SwiftIntMin, SwiftIntMax\n\nVARIABLES")
             .replacingOccurrences(of: TLAValue.int(.min).description, with: "SwiftIntMin")
             .replacingOccurrences(of: TLAValue.int(.max).description, with: "SwiftIntMax")
-        #expect(symbolicOutput == (try String(contentsOf: symbolicProofInput, encoding: .utf8)))
+        #expect(symbolicOutput == (try proofInputInAuthoredOrder(symbolicProofInput, countTerm: "SwiftIntMax")))
         let direct = mathematicalModule.split(separator: "\n")
         let action = try #require(direct.first { $0.hasPrefix("advance ==") })
         let machine = try CheckedExecutionOverflow.Machine.makeMachine()

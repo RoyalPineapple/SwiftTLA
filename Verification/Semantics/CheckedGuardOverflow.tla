@@ -1,9 +1,9 @@
 ---- MODULE CheckedGuardOverflow ----
 EXTENDS Integers, FiniteSets, Sequences
 
-VARIABLES pc, count
+VARIABLES count, pc
 
-vars == <<pc, count>>
+vars == <<count, pc>>
 
 advance == ((((pc = "advance")) = TRUE /\ (IF (IF (count >= -1000000000 /\ count <= 1000000000 /\ 1 >= -1000000000 /\ 1 <= 1000000000) THEN TRUE ELSE (IF 1 > 0 THEN count <= ((9 * 1000000000 + 223372036) * 1000000000 + 854775807) - (1) ELSE IF 1 < 0 THEN count >= ((-9 * 1000000000 - 223372036) * 1000000000 - 854775808) - (1) ELSE TRUE)) THEN (((count + 1) > 0)) = TRUE ELSE FALSE)) /\ (LET __atomic_0 == 0 IN ((TRUE /\ count' = __atomic_0) /\ pc' = "Done")))
 __SwiftTLAOverflowFailure0 == (((pc = "advance")) = TRUE /\ ~((IF (count >= -1000000000 /\ count <= 1000000000 /\ 1 >= -1000000000 /\ 1 <= 1000000000) THEN TRUE ELSE (IF 1 > 0 THEN count <= ((9 * 1000000000 + 223372036) * 1000000000 + 854775807) - (1) ELSE IF 1 < 0 THEN count >= ((-9 * 1000000000 - 223372036) * 1000000000 - 854775808) - (1) ELSE TRUE))))
@@ -14,8 +14,8 @@ Terminating == ((((pc = "Done")) = TRUE /\ UNCHANGED pc) /\ (UNCHANGED count /\ 
 __SwiftTLAEvaluationOK == ~(__SwiftTLAAnyEvaluationFailure0)
 
 Init ==
-  /\ pc = "advance"
   /\ count \in {((9 * 1000000000 + 223372036) * 1000000000 + 854775807), 1}
+  /\ pc = "advance"
   /\ (IF (count >= (-2 * 1000000000 - 147483648) /\ count <= (2 * 1000000000 + 147483647)) THEN TRUE ELSE count \in ((-9 * 1000000000 - 223372036) * 1000000000 - 854775808)..((9 * 1000000000 + 223372036) * 1000000000 + 854775807))
 
 Next ==
@@ -24,6 +24,6 @@ Next ==
 
 Spec ==
   /\ Init
-  /\ [][Next]_<<pc, count>>
+  /\ [][Next]_<<count, pc>>
 
 ====

@@ -745,8 +745,8 @@ package enum StraightLineAssignmentCheck {
                   !action.isTermination && action.name == step.label.name
               }) else { throw mismatch() }
         let roots = enclosingStateNames.union(shared.map(\.root))
+        let integerRoots = enclosingIntRoots.union(shared.filter { $0.swiftTypeName == "Int" }.map(\.root))
         var orderedIntSteps = !enumerateInitialControl
-            && enclosingStateNames == enclosingIntRoots
             && steps.allSatisfy { $0.loopCondition == nil }
             && steps.contains { !$0.statements.isEmpty }
             && shared.allSatisfy { $0.swiftTypeName == "Int" }
@@ -761,7 +761,8 @@ package enum StraightLineAssignmentCheck {
             let atomic = AtomicStep(model: step)
             let action = lowered.actions[index].bindings.isEmpty ? lowered.actions[index].body : nil
             if let verified = try verifySequentialIntAssignments(atomic, lowered: action,
-                stateRoots: roots, control: (entry, next), scheduledCopy: scheduledCopies[step.label.name],
+                stateRoots: roots, assignmentRoots: orderedIntSteps ? integerRoots : nil,
+                control: (entry, next), scheduledCopy: scheduledCopies[step.label.name],
                 scheduledTargets: orderedIntSteps ? scheduledTargets.map { $0[step.label.name] ?? [:] } : nil,
                 verifyingEmptyFrame: orderedIntSteps) {
                 scalarCopies[step.label.name] = verified.scalarCopy
@@ -1126,17 +1127,18 @@ package enum StraightLineAssignmentCheck {
 
     private static func verifySequentialIntAssignments(
         _ step: AtomicStep, lowered: ActionExpr?, stateRoots: Set<String>,
-        control: (entry: ControlLocationReference, next: ControlLocationReference)?,
+        assignmentRoots: Set<String>? = nil, control: (entry: ControlLocationReference, next: ControlLocationReference)?,
         scheduledCopy: ScalarCopyReceipt? = nil, scheduledTargets: [String: String]? = nil,
         verifyingEmptyFrame: Bool = false
     ) throws -> VerifiedSequentialIntAction? {
         guard step.bindings.isEmpty, verifyingEmptyFrame || !step.model.statements.isEmpty,
               control != nil || step.model.statements.count > 1 else { return nil }
+        let operandRoots = assignmentRoots ?? stateRoots
         var source: [(root: String, expression: StateExpr)] = []
         for statement in step.model.statements {
             guard case .set(.root(let root), let expression) = statement,
-                  stateRoots.contains(root),
-                  orderedIntPlan(expression, reads: stateRoots) != nil else { return nil }
+                  operandRoots.contains(root),
+                  orderedIntPlan(expression, reads: operandRoots) != nil else { return nil }
             source.append((root, expression))
         }
         func mismatch() -> CompilationDiagnostic {

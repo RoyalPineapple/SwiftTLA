@@ -1,9 +1,9 @@
 ---- MODULE NestedCheckedRecordView ----
 EXTENDS Integers, FiniteSets, Sequences
 
-VARIABLES pc, record
+VARIABLES record, pc
 
-vars == <<pc, record>>
+vars == <<record, pc>>
 
 inspect == (((((pc = "inspect")) = TRUE /\ (IF (IF (DOMAIN record = {"nested"} /\ (FALSE)) THEN TRUE ELSE FALSE) THEN ((Len(((LET _checkedValue == record IN CASE (DOMAIN _checkedValue = {"nested"} /\ (FALSE)) -> _checkedValue)).nested) = 0)) = TRUE ELSE FALSE)) /\ (TRUE /\ pc' = "Done")) /\ UNCHANGED record)
 __SwiftTLANoMatchingCaseFailure0 == (((pc = "inspect")) = TRUE /\ ~((DOMAIN record = {"nested"} /\ (FALSE))))
@@ -12,8 +12,8 @@ Terminating == ((((pc = "Done")) = TRUE /\ UNCHANGED pc) /\ (UNCHANGED record /\
 __SwiftTLAEvaluationOK == ~(__SwiftTLAAnyEvaluationFailure0)
 
 Init ==
-  /\ pc = "inspect"
   /\ record = [nested |-> 1]
+  /\ pc = "inspect"
 
 Next ==
   \/ inspect
@@ -21,6 +21,6 @@ Next ==
 
 Spec ==
   /\ Init
-  /\ [][Next]_<<pc, record>>
+  /\ [][Next]_<<record, pc>>
 
 ====

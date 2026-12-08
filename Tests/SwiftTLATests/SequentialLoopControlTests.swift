@@ -72,11 +72,12 @@ struct SequentialLoopControlTests {
             native: (Data(members.utf8), operations, checking)))
         let equivalence = "Spec <=>"
         #expect(String(decoding: proof.configured, as: UTF8.self).contains(equivalence))
-        let plain = "Algorithm(label: \"Loop\") {"
+        let header = "#spec(State.self, actions: Action.self, named: \"FinishingLoop\") { state in"
+        let plain = "\(header)\n            let loop = Algorithm(label: \"Loop\") {"
         let authoredText = String(decoding: authored, as: UTF8.self)
         try #require(authoredText.components(separatedBy: plain).count == 2)
         let fair = authoredText.replacingOccurrences(of: plain,
-            with: "Algorithm(label: \"Loop\", fairness: .weak) {")
+            with: "\(header)\n            let loop = Algorithm(label: \"Loop\", fairness: .weak) {")
         try #require(fair != authoredText)
         let fairProof = try #require(try SequentialControlOutputEvidence.proof(authoredSource: Data(fair.utf8),
             modelName: modelName, spec: FinishingLoop.spec, rendered: rendered,
@@ -203,8 +204,8 @@ struct SequentialLoopControlTests {
                 #expect(try runtime.successors(for: advance, from: one).isEmpty)
             }
 
-            let compilation = try TLASpecVerifier.parseAndVerify(declaration)
-            let program = compilation.program
+            let macroCompilation = try TLASpecVerifier.parseAndVerify(declaration)
+            let program = macroCompilation.program
             let module = try program.renderModule()
             let configuration = module.configuration
             let rendered = try RenderedSpecification(_generatedModule: module.moduleName, source: module.renderedModuleSource,
@@ -224,7 +225,7 @@ struct SequentialLoopControlTests {
             } else {
                 #expect(regions.isEmpty)
             }
-            let members = try SwiftNativeCompiler.members(for: compilation).map { $0.formatted().description }.joined(separator: "\n")
+            let members = try SwiftNativeCompiler.members(for: macroCompilation).map { $0.formatted().description }.joined(separator: "\n")
             let library = fixture.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("Sources/SwiftTLA")
             let operations = try Data(contentsOf: library.appendingPathComponent("NativeMachineOperations.swift"))

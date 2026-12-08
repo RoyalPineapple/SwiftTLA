@@ -215,11 +215,20 @@ struct InitialFailureEvidenceTests {
         }
         let firstToken = "SwiftTLA._nativeFormalProjectionToken(validating: \"first\")!"
         let secondToken = "SwiftTLA._nativeFormalProjectionToken(validating: \"second\")!"
-        try #require(nativeSource.components(separatedBy: firstToken).count == 2)
-        try #require(nativeSource.components(separatedBy: secondToken).count == 2)
-        let swappedTokens = nativeSource.replacingOccurrences(of: firstToken, with: "__swappedToken__")
+        let machine = try #require(Parser.parse(source: nativeSource).statements.compactMap {
+            $0.item.as(StructDeclSyntax.self)
+        }.first { $0.name.text == "Machine" })
+        let projectionTokens = try #require(machine.memberBlock.members.compactMap {
+            $0.decl.as(VariableDeclSyntax.self)
+        }.first { $0.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+            == "__swifttlaFormalProjectionTokens" }).trimmedDescription
+        try #require(nativeSource.components(separatedBy: projectionTokens).count == 2)
+        try #require(projectionTokens.components(separatedBy: firstToken).count == 2)
+        try #require(projectionTokens.components(separatedBy: secondToken).count == 2)
+        let swappedTable = projectionTokens.replacingOccurrences(of: firstToken, with: "__swappedToken__")
             .replacingOccurrences(of: secondToken, with: firstToken)
             .replacingOccurrences(of: "__swappedToken__", with: secondToken)
+        let swappedTokens = nativeSource.replacingOccurrences(of: projectionTokens, with: swappedTable)
         try #require(swappedTokens != nativeSource)
         do {
             _ = try InitialFailureEvidence.prepare(sourceSHA: sha, authoredSource: authoredSource,
@@ -249,8 +258,12 @@ struct InitialFailureEvidenceTests {
              1, "native._initialStates.completeIntOutput"),
         ].enumerated() {
             let (original, replacement, occurrences, path) = change
-            try #require(nativeSource.components(separatedBy: original).count == occurrences + 1)
-            let changedProjection = nativeSource.replacingOccurrences(of: original, with: replacement)
+            let target = original == firstToken ? projectionTokens : nativeSource
+            try #require(target.components(separatedBy: original).count == occurrences + 1, Comment(rawValue: original))
+            let changedTarget = target.replacingOccurrences(of: original, with: replacement)
+            let changedProjection = original == firstToken
+                ? nativeSource.replacingOccurrences(of: projectionTokens, with: changedTarget)
+                : changedTarget
             try #require(changedProjection != nativeSource)
             do {
                 _ = try InitialFailureEvidence.prepare(sourceSHA: sha, authoredSource: authoredSource,

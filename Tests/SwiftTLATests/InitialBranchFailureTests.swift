@@ -274,16 +274,20 @@ struct InitialBranchFailureTests {
         let secondField = try #require(program.layout.variables.first { $0.declaration.name == "second" })
         let firstField = try #require(program.layout.variables.first { $0.declaration.name == "first" })
         let correctPrefix = "SwiftTLA._nativeFormalInt(\(emitter.variable(secondField.id)))"
-        try #require(swiftOutput.description.components(separatedBy: correctPrefix).count == 2)
-        let wrongPrefix = swiftOutput.description.replacingOccurrences(of: correctPrefix,
+        let source = swiftOutput.description
+        let siteAssignment = "evaluatingInitializerOrdinal = \(last.id.ordinal)"
+        let site = try #require(source.range(of: siteAssignment))
+        let prefixUpdate = try #require(source.range(of: "evaluatingInitialBindings =",
+            options: .backwards, range: source.startIndex..<site.lowerBound))
+        let prefixOperand = try #require(source.range(of: correctPrefix,
+            range: prefixUpdate.upperBound..<site.lowerBound))
+        let wrongPrefix = source.replacingCharacters(in: prefixOperand,
             with: "SwiftTLA._nativeFormalInt(\(emitter.variable(firstField.id)))")
-        try #require(wrongPrefix != swiftOutput.description)
         let wrongPrefixOutput = try #require(Parser.parse(source: wrongPrefix)
             .statements.first?.item.as(DeclSyntax.self))
         #expect(throws: CompilationDiagnostic.self) {
             try emitter.verifyIntInitialOutput(wrongPrefixOutput)
         }
-        let siteAssignment = "evaluatingInitializerOrdinal = \(last.id.ordinal)"
         let wrongSwift = swiftOutput.description.replacingOccurrences(of: siteAssignment,
             with: "evaluatingInitializerOrdinal = \(last.id.ordinal - 1)")
         #expect(wrongSwift != swiftOutput.description)

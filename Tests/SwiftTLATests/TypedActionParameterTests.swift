@@ -150,8 +150,9 @@ struct TypedActionParameterTests {
             try verifyGeneratedActionRoutingOutput(wrongMembers, routes: [], allActions: routes,
                 candidates: candidates, configurationArguments: "", boundRoutes: boundRoutes, sharedFormalCall: compiled.supportsPublicActions)
         }
+        let formalMethod = compiled.supportsPublicActions ? "_formalCall" : "formalCall"
         let formalIndex = try #require(members.firstIndex {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "formalCall"
+            $0.as(FunctionDeclSyntax.self)?.name.text == formalMethod
         })
         let formal = members[formalIndex].description
         let actualArgument = "SwiftTLA._nativeFormalInt(\(binder))"
@@ -253,8 +254,9 @@ struct TypedActionParameterTests {
             #expect(diagnostic.path == "native.action.route.choose")
         }
 
+        let formalMethod = compiled.supportsPublicActions ? "_formalCall" : "formalCall"
         let formalIndex = try #require(members.firstIndex {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "formalCall"
+            $0.as(FunctionDeclSyntax.self)?.name.text == formalMethod
         })
         let formalName = try #require(allActions.first?.formalName)
         let wrongLabel = members[formalIndex].description.replacingOccurrences(
