@@ -16,5 +16,10 @@ still pass, the checks have a hole, and it has a name.
 run. `expect_test`, when set, narrows the run to one test; when empty, the whole
 pull-request test leg runs and the result records the tests that failed.
 
+Outcomes: `caught` (tests ran and failed), `caught-at-build` (the build refused
+the seeded code with a compiler error, so a check inside the build caught it
+before any test ran; the result records the errors), `survived`, and `not-run`
+(nothing ran and no compiler error was reported; this is red).
+
 Use the seed table before deleting any check: a deletion must not turn a
 caught seed into a survivor. Never commit an applied seed.

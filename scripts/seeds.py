@@ -12,8 +12,10 @@ the checks have a hole.
   seeds.py report DIR            print a table from the result files in DIR; fail if a seed survived
 
 `run` restores the file afterwards and writes .build/seeds/ID.json. Exit status:
-0 the seed was caught (tests ran and failed), 1 the seed survived (tests
-passed with the bug in place), 3 the tests never ran (the seed does not build).
+0 the seed was caught (tests ran and failed, or the build refused the seeded
+code with a compiler error: outcome `caught-at-build`), 1 the seed survived
+(tests passed with the bug in place), 3 nothing ran and no compiler error was
+reported.
 A seed with an `expect_test` runs only that test; one without runs the whole
 pull-request test leg, and the result records which tests failed.
 """
@@ -114,15 +116,23 @@ def run(seed):
     text = log.read_text(encoding="utf-8", errors="replace")
     ran = re.search(r"Test run with \d+ tests?", text) is not None
     failed = sorted(set(re.findall(r'✘ Test "?(.+?)"? failed after', text)))
-    outcome = "not-run" if not ran else ("survived" if status == 0 else "caught")
+    build_errors = [line.strip() for line in text.splitlines() if re.search(r"\berror: ", line)]
+    if ran:
+        outcome = "survived" if status == 0 else "caught"
+    else:
+        # The build refused the seeded code: a check inside the build caught it before any test ran.
+        outcome = "caught-at-build" if status != 0 and build_errors else "not-run"
     result = {"id": seed["id"], "construct": seed["construct"], "expect_layer": seed["expect_layer"],
-              "outcome": outcome, "failed_test_count": len(failed), "failed_tests": failed[:40]}
+              "outcome": outcome, "failed_test_count": len(failed), "failed_tests": failed[:40],
+              "build_errors": [] if ran else build_errors[:10]}
     (RESULTS / f"{seed['id']}.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print("\n".join(text.splitlines()[-15:]))
     print(f"seeds: {seed['id']}: {outcome}; {len(failed)} tests failed")
     for name in failed[:40]:
         print(f"  failed: {name}")
-    sys.exit({"caught": 0, "survived": 1, "not-run": 3}[outcome])
+    for line in result["build_errors"]:
+        print(f"  build error: {line}")
+    sys.exit({"caught": 0, "caught-at-build": 0, "survived": 1, "not-run": 3}[outcome])
 
 
 def report(directory):
@@ -135,7 +145,7 @@ def report(directory):
         print(f"| `{result['id']}` | {result['construct']} | {result['outcome']} | {result['failed_test_count']} |")
     for identifier in missing:
         print(f"| `{identifier}` | | no result | |")
-    bad = [result["id"] for result in results if result["outcome"] != "caught"] + missing
+    bad = [result["id"] for result in results if result["outcome"] not in ("caught", "caught-at-build")] + missing
     if bad:
         print(f"\nNot caught: {', '.join(bad)}")
         sys.exit(1)
