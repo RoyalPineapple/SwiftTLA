@@ -141,7 +141,7 @@ struct FormalUnionTests {
 
     @Test("#spec preserves a labeled formal-union view through both construction paths")
     func generatedAlgorithmPreservesFormalUnion() throws {
-        _ = try GeneratedFormalUnionAlgorithm.spec.compile()
+        _ = try syntaxSpecification(GeneratedFormalUnionAlgorithm.self, in: "FormalUnionTests.swift")
     }
 
     @Test("record-union field guards distinguish alternatives in generated execution")

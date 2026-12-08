@@ -197,7 +197,7 @@ import SwiftTLAMacros
 
     @Test("macro parser and result builder produce one generated surface identity")
     func macroParserAndResultBuilderShareGeneratedSurfaceIdentity() throws {
-        let compilation = try TypedFacadeEnumDomainMacro.spec.compile()
+        let compilation = try syntaxSpecification(TypedFacadeEnumDomainMacro.self, in: "SpecParserFixtures.swift")
 
         #expect(compilation.description.identity == compilation.identity)
         _ = try TypedFacadeEnumDomainMacro.Machine.makeMachine()

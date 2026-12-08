@@ -1676,7 +1676,7 @@ struct OrderedAssignmentLoweringTests {
         let source = try #require(sourceModel.variables.first {
             $0.name == "first"
         })
-        let inputs = try SourceTypeResolver().resolve(in: SequentialCopyProofModel.spec.compile())
+        let inputs = try SourceTypeResolver().resolve(in: syntaxSpecification(SequentialCopyProofModel.self, in: "OrderedStepFixtures.swift"))
         let variable = try #require(inputs.layout.variables.first { $0.declaration.name == "first" })
         let lowered = try #require(inputs.semantics.behavior.initializations.first {
             $0.variable == variable.id
@@ -2201,7 +2201,7 @@ struct OrderedAssignmentLoweringTests {
     @Test("Generated deterministic Int initialization rejects an early exit before its complete state")
     func deterministicIntInitializationRejectsEarlyExit() throws {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
-            in: SequentialCopyProofModel.spec.compile()))
+            in: syntaxSpecification(SequentialCopyProofModel.self, in: "OrderedStepFixtures.swift")))
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
             typeName: "SequentialCopyProofModel", program: program))
         let original = try #require(try emitter.machineMembers().first {
@@ -2593,7 +2593,7 @@ struct OrderedAssignmentLoweringTests {
         let stale = String(declaration).replacingOccurrences(
             of: "__atomic_1 == __atomic_0", with: "__atomic_1 == first")
         #expect(stale != declaration)
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: GeneratedAtomicCopyProofModel.spec.compile()))
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: syntaxSpecification(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")))
         let action = try #require(program.behavior.actions.first)
         try StraightLineRenderedActionCheck.verify(action.body, rendered: String(declaration),
             layout: program.layout, binders: program.binderNames)

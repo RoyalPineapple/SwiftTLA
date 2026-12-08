@@ -11,7 +11,7 @@ struct TypedActionParameterTests {
     @Test("Finite bound action calls form the complete generated TLA transition relation")
     func finiteBoundCallsRejectMissingOrChangedInvocation() throws {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
-            in: BoundOrderedAssignment.spec.compile()))
+            in: syntaxSpecification(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")))
         let module = try program.renderModule().renderedModuleSource
         try StraightLineRenderedActionCheck.verifyFiniteInvocations(program.behavior,
             layout: program.layout, binders: program.binderNames, module: module)
@@ -302,7 +302,7 @@ struct TypedActionParameterTests {
         #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))
 
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
-            in: TypedParameterSelection.spec.compile()))
+            in: syntaxSpecification(TypedParameterSelection.self, in: "TypedActionParameterFixtures.swift")))
         let output = try program.renderModule()
         let renderer = CompiledTLARenderer(moduleName: program.moduleName,
             reservedNames: [], layout: program.layout,

@@ -202,7 +202,7 @@ struct StateDeclarationNamesTests {
 
     @Test("escaped Swift declarations retain unescaped model identities")
     func resolvesEscapedStateNames() throws {
-        let compiled = try EscapedStateNamesModel.spec.compile()
+        let compiled = try syntaxSpecification(EscapedStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift")
         let names = Set(compiled.layout.variables.map(\.declaration.name))
         #expect(names.isSuperset(of: ["repeat", "default", "case"]))
         #expect(names.allSatisfy { !$0.contains("`") })
@@ -285,7 +285,7 @@ struct StateDeclarationNamesTests {
 
     @Test("scoped state names derive from Swift bindings across builder scopes")
     func derivesStateNames() throws {
-        let compiled = try BoundStateNamesModel.spec.compile()
+        let compiled = try syntaxSpecification(BoundStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift")
         let names = Set(compiled.layout.variables.map(\.declaration.name))
         #expect(names.isSuperset(of: ["text", "Init", "seen"]))
         #expect(!names.contains("payload"))

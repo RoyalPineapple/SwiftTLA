@@ -18,7 +18,7 @@ struct InitialBranchFailureTests {
         #expect(generated.states.map(\.state) == [.init(divisor: 1, quotient: 1)])
         #expect(generated.firstFailure == .divisionByZero)
 
-        let compilation = try DependentDivisionInitialModel.spec.compile()
+        let compilation = try syntaxSpecification(DependentDivisionInitialModel.self, in: "InitialBranchFailureFixtures.swift")
         let compiled = try CompiledRuntime(compilation: compilation).initialOutcomes()
         #expect(compiled.states.count == 1)
         #expect(compiled.firstFailure == generated.firstFailure)
@@ -135,7 +135,7 @@ struct InitialBranchFailureTests {
         #expect(generated.states.map(\.state) == [.init(divisor: 1, quotient: 1)])
         #expect(generated.firstFailure == .divisionByZero)
 
-        let compilation = try SelectedInitialInvariantFailureModel.spec.compile()
+        let compilation = try syntaxSpecification(SelectedInitialInvariantFailureModel.self, in: "InitialBranchFailureFixtures.swift")
         let compiled = try CompiledRuntime(compilation: compilation).initialOutcomes()
         #expect(compiled.states.count == 1)
         #expect(compiled.firstFailure == generated.firstFailure)
@@ -149,7 +149,7 @@ struct InitialBranchFailureTests {
         #expect(generated.states.isEmpty)
         #expect(generated.firstFailure == .negativeModuloDivisor(-1))
 
-        let compiled = try CompiledRuntime(compilation: InitialFailureOrderModel.spec.compile()).initialOutcomes()
+        let compiled = try CompiledRuntime(compilation: syntaxSpecification(InitialFailureOrderModel.self, in: "InitialBranchFailureFixtures.swift")).initialOutcomes()
         #expect(compiled.states.isEmpty)
         #expect(compiled.firstFailure == generated.firstFailure)
         func prefix(_ entries: [(String, TLAValue)]) throws -> TLAStateProjection {
@@ -177,7 +177,7 @@ struct InitialBranchFailureTests {
         #expect(generated.states[0].state.result == 42)
         #expect(generated.firstFailure == .functionArgumentOutsideDomain)
 
-        let compilation = try DependentFunctionReadInitialModel.spec.compile()
+        let compilation = try syntaxSpecification(DependentFunctionReadInitialModel.self, in: "InitialBranchFailureFixtures.swift")
         let compiled = try CompiledRuntime(compilation: compilation).initialOutcomes()
         #expect(compiled.states.count == 1)
         #expect(compiled.firstFailure == generated.firstFailure)

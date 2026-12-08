@@ -31,7 +31,7 @@ struct MultiBindingChooseTests {
 
     @Test("macro parser produces the same nested choice model as the builder")
     func parserBuilderFidelity() throws {
-        let compilation = try MultiBindingChooseModel.spec.compile()
+        let compilation = try syntaxSpecification(MultiBindingChooseModel.self, in: "MultiBindingChooseTests.swift")
         let initial = try #require(try CompiledRuntime(compilation: compilation).initialStates().first)
         let choose = try #require(compilation.layout.testActionID(named: "choose"))
         let selected = try #require(compilation.layout.testVariableID(named: "selected"))

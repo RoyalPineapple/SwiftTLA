@@ -728,7 +728,7 @@ import SwiftSyntax
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
 
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
-            in: NestedAdditionOverflowModel.spec.compile()))
+            in: syntaxSpecification(NestedAdditionOverflowModel.self, in: "OrderedStepFixtures.swift")))
         let action = try #require(program.behavior.actions.first)
         let output = try program.renderModule()
         let checked = try ConfiguredInt64.checkingModuleComponents(output.renderedModuleSource)
@@ -857,7 +857,7 @@ import SwiftSyntax
             initialMachines: SavedStepValueModel.Machine.initialMachines(), maximumStates: 4)
         #expect(graph.safetyViolations.isEmpty)
 
-        let compilation = try SavedStepValueModel.spec.compile()
+        let compilation = try syntaxSpecification(SavedStepValueModel.self, in: "OrderedStepFixtures.swift")
         let initial = try firstCompiledState(in: compilation)
         let next = try #require(try compiledSuccessors(
             named: "advance", arguments: [], in: compilation, from: initial).first)

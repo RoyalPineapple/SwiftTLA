@@ -217,3 +217,14 @@ func compiledFixture<Model>(_ model: Model.Type, in path: String, relativeTo tes
     let source = URL(fileURLWithPath: testFile).deletingLastPathComponent().appendingPathComponent(path)
     return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model))
 }
+
+struct MissingSyntaxSpecification: Error {}
+
+/// The compilation a fixture model's generated machine was built from: the syntax parser's
+/// reading of the model, not the runtime value of `Model.spec`.
+func syntaxSpecification<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> CompiledSpecification {
+    guard let specification = try compiledFixture(model, in: path, relativeTo: testFile).specification else {
+        throw MissingSyntaxSpecification()
+    }
+    return specification
+}

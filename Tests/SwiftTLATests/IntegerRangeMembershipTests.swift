@@ -165,7 +165,7 @@ struct IntegerRangeMembershipTests {
         var machine = try IntegerRangeMembershipModel.Machine.makeMachine(configuration: .init(lower: 0, upper: 0, value: 4))
         try machine.send(.large)
         #expect(machine.state.result)
-        let compilation = try IntegerRangeMembershipModel.spec.compile()
+        let compilation = try syntaxSpecification(IntegerRangeMembershipModel.self, in: "IntegerRangeMembershipFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let action = try #require(program.behavior.actions.first {
             program.layout.actions[$0.id.ordinal].declaration.name == "large"
@@ -228,7 +228,7 @@ struct IntegerRangeMembershipTests {
             #expect(throws: NativeMachineEvaluationError.divisionByZero) { try machine.send(action) }
             #expect(machine.snapshot == before)
         }
-        let compilation = try IntegerRangeMembershipModel.spec.compile()
+        let compilation = try syntaxSpecification(IntegerRangeMembershipModel.self, in: "IntegerRangeMembershipFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let zero = try #require(program.layout.variables.first { $0.declaration.name == "zero" }).id
         var bindings = CompiledBindings()

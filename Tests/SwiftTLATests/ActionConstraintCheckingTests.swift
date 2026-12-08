@@ -28,7 +28,7 @@ struct ActionConstraintCheckingTests {
 
     @Test("The generated TLA and TLC configuration carry the same transition bound")
     func rendersFormalActionConstraint() throws {
-        let compilation = try ActionConstrainedCounter.spec.compile()
+        let compilation = try syntaxSpecification(ActionConstrainedCounter.self, in: "ActionConstraintCheckingFixtures.swift")
         #expect(compilation.description.actionConstraint == "ActionConstraint")
         let bundle = try compilation.render().plusCalBundle()
         #expect(bundle.root.tla.contains("ActionConstraint =="))
@@ -63,7 +63,7 @@ struct ActionConstraintCheckingTests {
         var application = initial
         try application.send(.advance)
         #expect(application.state.count == 1)
-        let bundle = try ActionConstrainedRegisterCounter.spec.compile().render().plusCalBundle()
+        let bundle = try syntaxSpecification(ActionConstrainedRegisterCounter.self, in: "ActionConstraintCheckingFixtures.swift").render().plusCalBundle()
         #expect(bundle.root.tla.contains("TLCSet"))
         #expect(bundle.cfg.contains("ACTION_CONSTRAINT ActionConstraint"))
     }
@@ -118,7 +118,7 @@ struct ActionConstraintCheckingTests {
 
     @Test("The obsolete formal explorer refuses to omit action constraints")
     func legacyExplorerRejectsActionConstraint() throws {
-        let compilation = try ActionConstrainedCounter.spec.compile()
+        let compilation = try syntaxSpecification(ActionConstrainedCounter.self, in: "ActionConstraintCheckingFixtures.swift")
         let checker = ModelChecker(compilation: compilation,
             configuration: try .init(maximumStateLimit: 4, symmetryReduction: .disabled))
         do {

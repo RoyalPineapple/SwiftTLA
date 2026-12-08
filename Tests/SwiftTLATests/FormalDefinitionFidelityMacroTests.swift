@@ -8,6 +8,6 @@ import SwiftTLAMacros
 @Suite(.serialized) struct FormalDefinitionFidelityMacroTests {
     @Test func macroExpansionRetainsFormalDefinition() throws {
         #expect(FormalDefinitionFidelityMacro.spec.formalOperatorDefinitions.map(\.name) == ["Refines"])
-        _ = try FormalDefinitionFidelityMacro.spec.compile()
+        _ = try syntaxSpecification(FormalDefinitionFidelityMacro.self, in: "SpecParserFixtures.swift")
     }
 }

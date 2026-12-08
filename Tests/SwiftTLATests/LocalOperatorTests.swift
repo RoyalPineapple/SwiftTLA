@@ -321,7 +321,7 @@ struct LocalOperatorTests {
     }
     #expect(operators.first?.domain == .integerRange(.int(0), .int(4)))
     #expect(call == .recursiveCall("Count", [.int(4)]))
-    let compilation = try GeneratedTypedLocalRecursionModel.spec.compile()
+    let compilation = try syntaxSpecification(GeneratedTypedLocalRecursionModel.self, in: "LocalOperatorTests.swift")
     let compiledDefinitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
     let compiledDefinition = try #require(compilation.semantics.operators[compiledDefinitionID])
     guard case .letIn(let compiledOperators) = compiledDefinition.body.operation,
@@ -347,7 +347,7 @@ struct LocalOperatorTests {
       GeneratedTypedFormalDefinitionAlgorithm.spec.formalOperatorDefinitions.first
     )
     #expect(definition.parameters == [.value("value0", typeName: "Int"), .value("value1", typeName: "Int")])
-    let compilation = try GeneratedTypedFormalDefinitionAlgorithm.spec.compile()
+    let compilation = try syntaxSpecification(GeneratedTypedFormalDefinitionAlgorithm.self, in: "LocalOperatorTests.swift")
     let compiledDefinitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
     let compiledDefinition = try #require(compilation.semantics.operators[compiledDefinitionID])
     guard case .letIn(let operators) = compiledDefinition.body.operation else {
@@ -369,7 +369,7 @@ struct LocalOperatorTests {
       GeneratedTopLevelTypedFormalDefinitionModel.spec.formalOperatorDefinitions.first
     )
     #expect(definition.parameters == [.value("value0", typeName: "Int")])
-    let rendered = try GeneratedTopLevelTypedFormalDefinitionModel.spec.compile().render().tlaBundle.tla
+    let rendered = try syntaxSpecification(GeneratedTopLevelTypedFormalDefinitionModel.self, in: "LocalOperatorTests.swift").render().tlaBundle.tla
     #expect(rendered.contains("0..bound"))
     #expect(rendered.contains("SA[value0]"))
 

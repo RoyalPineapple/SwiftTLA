@@ -21,7 +21,7 @@ struct TypedSelectionTests {
 
     @Test("Integer selection retains its compiled choice and exact formal output")
     func renderedSelectionUsesLeastMember() throws {
-        let compilation = try IncreasingSelection.spec.compile()
+        let compilation = try syntaxSpecification(IncreasingSelection.self, in: "TypedSelectionFixtures.swift")
         let action = try #require(compilation.semantics.behavior.actions.first)
         guard case .define(_, let choice, _) = action.body,
               case .choose = choice.operation else {
@@ -72,7 +72,7 @@ struct TypedSelectionTests {
 
     @Test("Boolean selection prefers false in both generated outputs")
     func booleanSelectionUsesLeastMember() throws {
-        let compilation = try BooleanSelection.spec.compile()
+        let compilation = try syntaxSpecification(BooleanSelection.self, in: "TypedSelectionFixtures.swift")
         let action = try #require(compilation.semantics.behavior.actions.first)
         guard case .and(.guard_(let control), let body) = action.body,
               case .equal = control.operation,
@@ -114,7 +114,7 @@ struct TypedSelectionTests {
 
     @Test("Enum selection uses the same canonical case order in Swift and TLA+")
     func enumSelectionUsesLeastMember() throws {
-        let compilation = try EnumSelection.spec.compile()
+        let compilation = try syntaxSpecification(EnumSelection.self, in: "TypedSelectionFixtures.swift")
         let action = try #require(compilation.semantics.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,
@@ -153,7 +153,7 @@ struct TypedSelectionTests {
 
     @Test("Closed String selection uses the same least value in Swift and TLA+")
     func stringSelectionUsesLeastMember() throws {
-        let compilation = try StringSelection.spec.compile()
+        let compilation = try syntaxSpecification(StringSelection.self, in: "TypedSelectionFixtures.swift")
         let action = try #require(compilation.semantics.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,
@@ -190,7 +190,7 @@ struct TypedSelectionTests {
 
     @Test("Canonical Unicode selection has the same least value in Swift and TLA+")
     func canonicalUnicodeSelectionUsesLeastMember() throws {
-        let compilation = try CanonicalUnicodeStringSelection.spec.compile()
+        let compilation = try syntaxSpecification(CanonicalUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift")
         let action = try #require(compilation.semantics.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,
@@ -239,7 +239,7 @@ struct TypedSelectionTests {
 
     @Test("Closed sequence selection retains the lexicographically first complete value")
     func sequenceSelectionUsesLeastMember() throws {
-        let compilation = try SequenceSelection.spec.compile()
+        let compilation = try syntaxSpecification(SequenceSelection.self, in: "TypedSelectionFixtures.swift")
         let action = try #require(compilation.semantics.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,

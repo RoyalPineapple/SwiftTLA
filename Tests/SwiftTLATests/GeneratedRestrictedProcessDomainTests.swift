@@ -6,7 +6,7 @@ import Testing
 struct GeneratedRestrictedProcessDomainTests {
     @Test("a process declaration keeps its explicit member subset")
     func compiledProcessUsesOnlyDeclaredMembers() throws {
-        let compilation = try GeneratedRestrictedProcessDomain.spec.compile()
+        let compilation = try syntaxSpecification(GeneratedRestrictedProcessDomain.self, in: "GeneratedStateMachineFixtures.swift")
         let binding = try #require(compilation.semantics.behavior.actions.first?.bindings.first)
         #expect(binding.sourceName == "process")
         #expect(binding.literalMembers == [.integer(1)])

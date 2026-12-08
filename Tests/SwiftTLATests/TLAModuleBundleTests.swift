@@ -114,7 +114,7 @@ struct TLAModuleBundleTests {
   ])
   func compiledSpecRetainsImportedModule(name: String, expected: String) throws {
     if name == "ImportedFormalModuleGeneratedModel" {
-      #expect(try ImportedFormalModuleGeneratedModel.spec.compile().description.name == "WF_ImportedFormalModuleGeneratedModel")
+      #expect(try syntaxSpecification(ImportedFormalModuleGeneratedModel.self, in: "TLAModuleBundleTests.swift").description.name == "WF_ImportedFormalModuleGeneratedModel")
       let generated = try compiledFixture(ImportedFormalModuleGeneratedModel.self, in: "TLAModuleBundleTests.swift").render()
       #expect(generated.tlaBundle.root.name == "_WF_ImportedFormalModuleGeneratedModel")
       #expect(generated.tlaBundle.root.tla.hasPrefix("---- MODULE _WF_ImportedFormalModuleGeneratedModel ----\n"))
@@ -187,7 +187,7 @@ struct TLAModuleBundleTests {
 
   @Test("#spec compilation preserves a named module instance")
   func compiledSpecRetainsNamedModuleInstance() throws {
-    let bundle = try InstancedFormalModuleGeneratedModel.spec.compile().render().tlaBundle
+    let bundle = try syntaxSpecification(InstancedFormalModuleGeneratedModel.self, in: "TLAModuleBundleTests.swift").render().tlaBundle
 
     #expect(bundle.imports.map(\.name) == ["Folds"])
     #expect(bundle.root.tla.contains("Folding == INSTANCE Folds"))

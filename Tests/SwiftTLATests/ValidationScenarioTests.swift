@@ -38,7 +38,7 @@ struct ValidationScenarioTests {
         #expect(graph.reachabilityResults[.BeyondLimit] == .unreachable)
         #expect(graph.transitions.count == 3)
         #expect(try compiledFixture(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift").render(validation: scenario).tlaBundle.tla.contains("BeyondLimit == ~("))
-        let compiled = try ScenarioExpectations.spec.compile()
+        let compiled = try syntaxSpecification(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let binding = try #require(program.behavior.validationScenarios.first?.bindings.values.first)
         #expect(binding.resultType == .int)

@@ -812,7 +812,7 @@ struct AlgorithmBuilderTests {
 
     @Test("#spec compilation retains typed filtered function domains")
     func compiledSpecRetainsFilteredFunctionDomain() throws {
-        let compilation = try FunctionDomainGeneratedModel.spec.compile()
+        let compilation = try syntaxSpecification(FunctionDomainGeneratedModel.self, in: "AlgorithmBuilderTests.swift")
         #expect(try CompiledRuntime(compilation: compilation).initialStates().count == 4)
     }
 
@@ -824,7 +824,7 @@ struct AlgorithmBuilderTests {
 
     @Test("#spec compilation retains static filtered function selections")
     func compiledSpecRetainsStaticFilteredFunctionSelection() throws {
-        let compilation = try StaticFilteredFunctionSelectionModel.spec.compile()
+        let compilation = try syntaxSpecification(StaticFilteredFunctionSelectionModel.self, in: "AlgorithmBuilderTests.swift")
         #expect(try CompiledRuntime(compilation: compilation).initialStates().count == 1)
     }
 

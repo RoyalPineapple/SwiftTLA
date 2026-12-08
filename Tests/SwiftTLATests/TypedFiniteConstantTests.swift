@@ -125,8 +125,8 @@ struct TypedFiniteConstantTests {
                 .set([.string("a2"), .string("a3")])
             ]))
         ])
-        #expect(try NestedFiniteConstantGeneratedModel.spec.compile().render().tlaBundle.tla.contains("ASSUME Value = {\"v1\", \"v2\"}"))
-        #expect(try NestedFiniteConstantGeneratedModel.spec.compile().render().tlaBundle.tla.contains("ASSUME Quorum = {{\"a1\", \"a2\"}, {\"a2\", \"a3\"}}"))
+        #expect(try syntaxSpecification(NestedFiniteConstantGeneratedModel.self, in: "TypedFiniteConstantTests.swift").render().tlaBundle.tla.contains("ASSUME Value = {\"v1\", \"v2\"}"))
+        #expect(try syntaxSpecification(NestedFiniteConstantGeneratedModel.self, in: "TypedFiniteConstantTests.swift").render().tlaBundle.tla.contains("ASSUME Quorum = {{\"a1\", \"a2\"}, {\"a2\", \"a3\"}}"))
     }
 
     @Test func parserRejectsUnconsumedConstantSyntax() throws {

@@ -15,7 +15,7 @@ struct ProjectedFairnessTests {
         #expect(tla.contains("WF_((position).progress)(Next)"))
         #expect(tla.contains("SF_((position).progress)(Next)"))
         let preserved = "Next /\\ UNCHANGED ((position).noise)"
-        let compilation = try ProjectedProgress.spec.compile()
+        let compilation = try syntaxSpecification(ProjectedProgress.self, in: "ProjectedFairnessFixtures.swift")
         func checkSpec(_ module: String) throws {
             try StraightLineRenderedActionCheck.verifyFiniteInvocations(compilation.semantics.behavior,
                 layout: compilation.layout, binders: compilation.bindings.binders, module: module)
@@ -59,7 +59,7 @@ struct ProjectedFairnessTests {
         #expect(witness.cycle == [machine.snapshot, machine.snapshot])
         #expect(witness.cycleActions == [nil])
         let tla = try compiledFixture(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift").render().tlaBundle.tla
-        let layout = try ProjectedStuttering.spec.compile().layout
+        let layout = try syntaxSpecification(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift").layout
         let fairness = try #require(StraightLineRenderedActionCheck.emittedSpecFairness(
             in: tla.components(separatedBy: "\n"), frameFields: layout.variables.map(\.formalName)))
         #expect(fairness == ["WF_(progress)(toggle)", "SF_(progress)(toggle)"])
