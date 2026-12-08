@@ -56,6 +56,31 @@ and temporal/symmetry conformance checks:
 ./scripts/local-validation.sh swiftpm-test "UpstreamParityTests"
 ```
 
-GitHub Actions runs both test targets as the required `swift-tests` job. The
-job also builds the valid and invalid external-consumer targets exercised by
-the test suites. Run focused local diagnosis through the approved wrapper.
+## What hosted CI runs
+
+`ci.yml` runs on every pull request into `main` and every push to `main`. The
+`swift-tests` job passes only when all of these pass:
+
+- `swift-test-suites (ordinary)`: both test targets in debug, except
+  `UpstreamParityTests` and `ScenarioValidationTests`. The same leg then runs
+  `TransitionEffectDeliveryTests/cameraRequestParity` against pinned TLC and
+  exports the canonical PlusCal corpus.
+- `swift-test-suites (upstream)`: `UpstreamParityTests` in release.
+- `swift-test-suites (scenarios)`: `ScenarioValidationTests` in release. It runs
+  every registered validation scenario through the native checker and has a
+  longer time limit than the other legs.
+- `portable-spec`: two tests of `Tests/Fixtures/GeneratedMachineDocumentation` on Ubuntu.
+- `apple-client`: the whole `GeneratedMachineDocumentation` package through
+  `xcodebuild` on macOS.
+
+Each test leg fails if its filter selects no tests. The suites build the valid
+and invalid external-consumer targets that the tests exercise. Tests gated on
+`FINITE_GRAPH_TOOL_ROOT` other than `cameraRequestParity` report as skipped in CI.
+
+`ci.yml` also runs `apple-platform-examples`, the TLAPS proof workers, and the
+corpus export check as separate jobs. `validation-pipeline.yml` runs a smoke set
+of TLC comparisons on each pull request and the full matrix nightly and per
+release (see `Documentation/ProductionReadiness.md`). `swiftlint.yml` rejects new
+SwiftLint violations in `Sources/` once a baseline is committed.
+
+Run focused local diagnosis through the approved wrapper.
