@@ -396,7 +396,11 @@ struct NativeSwiftEmitter {
             throw unsupported("literal of \(name)")
         }
         switch (value, type) {
-        case (.integer(let value), .int): return value == Int.min ? "SwiftTLA._nativeIntMinimum()" : String(value)
+        case (.integer(let value), .int):
+            // Swift decides a comparison with a literal bound at compile time and warns about the dead branch.
+            if value == Int.min { return "SwiftTLA._nativeIntMinimum()" }
+            if value == Int.max { return "SwiftTLA._nativeIntMaximum()" }
+            return String(value)
         case (.boolean(let value), .bool): return String(value)
         case (.string(let value), .string): return "\(nativeStringValueType)(formalString: \(String(reflecting: value)))"
         case (.constant(let value), .modelValue):

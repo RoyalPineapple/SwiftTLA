@@ -47,10 +47,7 @@ machine. A Python release that changed the `random` algorithms would make
 - `Int` expressions: fields, literals from 0 to `Int.max`, and parenthesized
   `+`, `-`, `*`. Every operator has a field operand, so the Swift compiler
   never folds a literal-only expression.
-- Conditions: `<`, `<=`, `>`, `>=`, `==`, `!=`, `&&`, `||`, `!`. The generator
-  does not write `e <= Int.max` or `e > Int.max`: the compiler emits those as a
-  guard that Swift rejects when warnings are errors. That is a product defect,
-  kept visible by the known-issue test `boundaryComparisonCompilesWithoutWarnings`. Arithmetic
+- Conditions: `<`, `<=`, `>`, `>=`, `==`, `!=`, `&&`, `||`, `!`. Arithmetic
   appears in a condition only as the left operand of a single comparison, never
   inside `&&`, `||` or `!`. This keeps the Swift type checker fast and makes
   short-circuit evaluation (rule R10) unobservable in generated programs.

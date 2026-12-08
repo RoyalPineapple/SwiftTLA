@@ -149,7 +149,7 @@ enum RefSem2026M02 {
             Algorithm("program") {
                 Loop(Action.tick) {
                     Either {
-                        When(state.x1 == 3, state.x0 <= 4611686018427387904) {
+                        When(state.x1 == 3, state.x0 <= 9223372036854775807) {
                             state.x0 += state.x1
                         }
                         When(state.x0 != 4, state.x1 != 3) {
@@ -235,7 +235,7 @@ enum RefSem2026M04 {
                         }
                     }
                 }
-                Do(Action.s2, when: (state.x0 > 4) && (state.x0 > 4611686018427387904)) {
+                Do(Action.s2, when: (state.x0 > 4) && (state.x0 > 9223372036854775807)) {
                     state.x0 += 3 + state.x0
                 }
                 Loop(Action.tick) {

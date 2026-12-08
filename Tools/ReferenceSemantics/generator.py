@@ -59,11 +59,6 @@ class _Builder:
         right = self.int_field() if self.rng.random() < 0.3 else self.literal()
         if not contains_field([op, left, right]):
             left = self.int_field()
-        if op in ("le", "gt") and right == ["int", BIG]:
-            # `e <= Int.max` and `e > Int.max` are decided without evaluating e. The
-            # compiler emits them as a guard Swift rejects under warnings-as-errors
-            # (see boundaryComparisonCompilesWarningFree), so the generator avoids them.
-            right = ["int", HALF]
         return [op, left, right]
 
     def atom(self, simple=False):
