@@ -15,20 +15,11 @@ on:
         type: choice
         default: ubuntu-24.04
         options: [ubuntu-24.04, macos-15]
-      contracts_only:
-        description: Run ordinary, upstream, consumer, and export diagnostics only (not admission)
-        type: boolean
-        default: false
-      proof_family:
-        description: Focused language-family diagnostic only (not admission)
-        type: choice
-        default: none
-        options: [none, scoped-action-binding, boolean-expression, sequence-expression]
 
 concurrency:
   # The nightly run has its own group, so a push to main does not cancel it.
-  group: ${{ github.event_name == 'schedule' && format('{0}-nightly', github.workflow) || github.event_name == 'workflow_dispatch' && inputs.proof_family != '' && inputs.proof_family != 'none' && format('{0}-family-{1}-{2}-{3}', github.workflow, inputs.proof_family, github.sha, github.run_id) || format('{0}-{1}', github.workflow, github.ref) }}
-  cancel-in-progress: ${{ github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
+  group: ${{ github.event_name == 'schedule' && format('{0}-nightly', github.workflow) || format('{0}-{1}', github.workflow, github.ref) }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 # Read-only token. `actions: read` lets the camera-parity step download the pinned TLC
 # build artifact with FINITE_GRAPH_GITHUB_TOKEN.
@@ -89,7 +80,6 @@ jobs:
     # GeneratedMachineDocumentation package, and the guide's local links resolve.
     # Runs for every change, prose-only or not; swift-tests requires it.
     name: Check documentation examples and links
-    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -98,28 +88,10 @@ jobs:
           ref: ${{ env.SWIFT_TLA_SHA }}
       - run: python3 scripts/check-documentation.py
 
-  build:
-    # Compiles the package products only, so a compile error shows before the test legs
-    # finish building. Diagnostic: the required checks do not depend on it.
-    name: Build products (fast compile check)
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.SWIFT_TLA_SHA }}
-      - name: Build all products with warnings as errors
-        run: |
-          set -euo pipefail
-          swift --version
-          swift build -Xswiftc -warnings-as-errors -j 3
-
   portable-spec:
     name: Compile and run authored Swift on Ubuntu
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -134,100 +106,17 @@ jobs:
           swift test -j 3 --filter 'copiesUseTheWorkingState|hourRangePreservesBounds' 2>&1 | tee "$RUNNER_TEMP/portable-spec.log"
           grep -Eq 'Test run with 2 tests .*passed' "$RUNNER_TEMP/portable-spec.log"
 
-  proof-family:
-    name: Family diagnostic / ${{ inputs.proof_family }} / ${{ matrix.check }}
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.proof_family != '' && inputs.proof_family != 'none' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - check: proofs
-            runner: ubuntu-24.04
-          - check: implementation-and-mutations
-            runner: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
-    env:
-      PROOF_FAMILY: ${{ inputs.proof_family }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.SWIFT_TLA_SHA }}
-
-      - name: Select focused family inputs
-        id: family
-        run: bash scripts/proof-family-inputs.sh "$PROOF_FAMILY" >> "$GITHUB_OUTPUT"
-
-      - name: Record frozen diagnostic inputs
-        env:
-          CHECK: ${{ matrix.check }}
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
-          test '${{ inputs.contracts_only }}' != true
-          mkdir -p .build/proof-family-evidence
-          printf '%s\n' "$SWIFT_TLA_SHA" > .build/proof-family-evidence/source-sha.txt
-          printf '%s\n' "family=$PROOF_FAMILY" "check=$CHECK" \
-            "run=$GITHUB_RUN_ID" "attempt=$GITHUB_RUN_ATTEMPT" \
-            'claim=focused-diagnostic-not-admission' > .build/proof-family-evidence/context.txt
-          python3 - <<'PYTHON' > .build/proof-family-evidence/source-inputs.sha256
-          import runpy
-          import sys
-          from pathlib import Path
-          sys.path.insert(0, "scripts")
-          for path, digest in sorted(runpy.run_path("scripts/prepare-initial-proof.py")["payloads"](Path(".")).items()):
-              print(f"{digest}  {path}")
-          PYTHON
-
-      - uses: ./.github/actions/setup-pinned-tlaps
-        if: matrix.check == 'proofs'
-        id: proof-tool
-        with:
-          evidence: .build/proof-family-evidence/toolchain
-
-      - name: Run separate rules then composition
-        if: matrix.check == 'proofs'
-        env:
-          BATCH: ${{ steps.family.outputs.batch }}
-          PROOF_TOOL_DIR: ${{ steps.proof-tool.outputs.directory }}
-        run: bash scripts/check-language-proof-batch.sh "$PROOF_TOOL_DIR/tlapm/bin/tlapm" "$BATCH" .build/proof-family-evidence/proofs
-
-      - name: Run real implementation and rejecting mutations
-        if: matrix.check == 'implementation-and-mutations'
-        env:
-          TEST_FILTER: ${{ steps.family.outputs.tests }}
-        run: |
-          set -euo pipefail
-          swift --version > .build/proof-family-evidence/swift-version.txt
-          swift -print-target-info > .build/proof-family-evidence/swift-target.json
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            xcodebuild -version > .build/proof-family-evidence/xcode-version.txt
-            xcrun --sdk macosx --show-sdk-build-version > .build/proof-family-evidence/sdk-build-version.txt
-          fi
-          swift test -Xswiftc -warnings-as-errors -j 1 --no-parallel --filter "$TEST_FILTER" \
-            2>&1 | tee .build/proof-family-evidence/implementation-and-mutations.log
-          grep -Eq 'Test run with [1-9][0-9]* tests? passed' .build/proof-family-evidence/implementation-and-mutations.log
-
-      - name: Retain focused family diagnostic
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: proof-family-${{ inputs.proof_family }}-${{ matrix.check }}-${{ env.SWIFT_TLA_SHA }}-${{ github.run_attempt }}
-          path: .build/proof-family-evidence
-          if-no-files-found: error
-          retention-days: 14
-
   swift-test-suites:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
     strategy:
       fail-fast: false
       matrix:
         # `scenarios` runs every registered validation scenario through the native checker
-        # (ScenarioValidationTests). It is slow, so it has its own leg and its own time limit.
+        # (ScenarioValidationTests) in release. It is slow, so it has its own leg and time limit.
         # It does not run on pull requests, so a pull request never waits hours for it;
         # it runs on pushes to main, nightly and on manual runs.
-        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["ordinary","upstream"]' || '["ordinary","upstream","scenarios"]') }}
+        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["ordinary"]' || '["ordinary","scenarios"]') }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: ${{ matrix.suite == 'scenarios' && 350 || 120 }}
     steps:
@@ -235,14 +124,23 @@ jobs:
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
 
+      - name: Install pinned TLC for the tests that compare with it
+        if: matrix.suite == 'ordinary'
+        env:
+          FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
+        run: scripts/setup-finite-graph-tools.sh --tool-root "$GITHUB_WORKSPACE/.build/finite-graph-tools" --skip-inputs
+
       - name: Run complete Swift test suite
         timeout-minutes: ${{ matrix.suite == 'scenarios' && 340 || 115 }}
         run: |
           set -o pipefail
           configuration=release
           case '${{ matrix.suite }}' in
-            ordinary) configuration=debug; selection=(--skip 'UpstreamParityTests|ScenarioValidationTests') ;;
-            upstream) selection=(--filter UpstreamParityTests) ;;
+            ordinary)
+              configuration=debug; selection=(--skip ScenarioValidationTests)
+              # With the tool root set, no test that compares with TLC is skipped.
+              export FINITE_GRAPH_TOOL_ROOT="$GITHUB_WORKSPACE/.build/finite-graph-tools"
+              ;;
             scenarios) selection=(--filter ScenarioValidationTests) ;;
             *) exit 64 ;;
           esac
@@ -281,17 +179,11 @@ jobs:
           # A filter or skip list that matches nothing must not pass.
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test.log
 
-      - name: Compare camera requests with pinned TLC for both effects declarations
+      - name: Require the camera request comparison with TLC to have run for both effects declarations
         if: matrix.suite == 'ordinary'
-        env:
-          FINITE_GRAPH_TOOL_ROOT: ${{ github.workspace }}/.build/finite-graph-tools
-          FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          scripts/setup-finite-graph-tools.sh --tool-root "$FINITE_GRAPH_TOOL_ROOT" --skip-inputs
-          unset FINITE_GRAPH_GITHUB_TOKEN
-          log=.build/test-diagnostics/camera-request-parity.log
-          swift test --skip-build --no-parallel --filter 'TransitionEffectDeliveryTests/cameraRequestParity' 2>&1 | tee "$log"
+          log=.build/test-diagnostics/swift-test.log
           for receiver in protocol enum; do
             grep -Fq "Camera discard check · $receiver · corrupt=false · TLC=completed" "$log"
             grep -Fq "Camera discard check · $receiver · corrupt=true · TLC=safetyViolation" "$log"
@@ -325,7 +217,7 @@ jobs:
 
   canonical-corpus-export:
     needs: [changes, swift-test-suites]
-    if: ${{ always() && needs.changes.outputs.prose_only != 'true' && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
+    if: ${{ always() && needs.changes.outputs.prose_only != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -344,9 +236,9 @@ jobs:
           jq -r '.cases[].files[] | "\(.sha256)  \(.path)"' manifest.json | sha256sum --strict --check
 
   swift-tests:
-    name: ${{ github.event_name == 'workflow_dispatch' && inputs.contracts_only && 'Selected Swift contracts (diagnostic)' || 'swift-tests' }}
+    name: swift-tests
     needs: [changes, documentation, swift-test-suites, portable-spec, apple-client]
-    if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
+    if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -373,7 +265,7 @@ jobs:
   semantic-proof-workers:
     # Proof jobs are diagnostics. They run nightly on main and on manual runs only, so they
     # never compete with the required checks of a pull request or a merge for runners.
-    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (inputs.proof_family == '' || inputs.proof_family == 'none') }}
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     strategy:
       fail-fast: false
       matrix:
@@ -512,7 +404,7 @@ jobs:
     # Reports proved / failed / not attempted per module; fails if any attempted module fails.
     # Proof jobs are diagnostics. They run nightly on main and on manual runs only, so they
     # never compete with the required checks of a pull request or a merge for runners.
-    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (inputs.proof_family == '' || inputs.proof_family == 'none') }}
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     strategy:
       fail-fast: false
       matrix:
@@ -559,7 +451,7 @@ jobs:
 
   semantic-proof-diagnostic:
     needs: semantic-proof-workers
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (inputs.proof_family == '' || inputs.proof_family == 'none') }}
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -570,7 +462,7 @@ jobs:
 
   apple-client:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
     runs-on: macos-15
     timeout-minutes: 90
     env:
@@ -589,7 +481,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:

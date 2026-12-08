@@ -330,7 +330,7 @@ run_guarded() {
         ruby -e 'require "yaml"; ARGV.each { |path| YAML.parse_file(path) }' \
             .github/workflows/ci.yml .github/workflows/validation-pipeline.yml \
             .github/workflows/validation-batch.yml .github/workflows/validation-case.yml .github/actions/setup-pinned-tlaps/action.yml
-        bash -n scripts/build-pinned-tlaps.sh scripts/check-language-proof-batch.sh scripts/proof-family-inputs.sh scripts/bootstrap-pinned-proof.sh
+        bash -n scripts/build-pinned-tlaps.sh scripts/check-language-proof-batch.sh scripts/bootstrap-pinned-proof.sh
         python3 -c 'import ast, pathlib; ast.parse(pathlib.Path("scripts/check-initial-proof-step.py").read_text())'
         python3 -c 'import ast, pathlib; ast.parse(pathlib.Path("scripts/prepare-initial-proof.py").read_text())'
         python3 scripts/prepare-initial-proof.py --self-check

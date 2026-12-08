@@ -62,10 +62,10 @@ and temporal/symmetry conformance checks:
 nightly on `main`. The `swift-tests` job passes only when all of these pass:
 
 - `swift-test-suites (ordinary)`: both test targets in debug, except
-  `UpstreamParityTests` and `ScenarioValidationTests`. The same leg then runs
-  `TransitionEffectDeliveryTests/cameraRequestParity` against pinned TLC and
-  exports the canonical PlusCal corpus.
-- `swift-test-suites (upstream)`: `UpstreamParityTests` in release.
+  `ScenarioValidationTests`. The leg installs pinned TLC first and sets
+  `FINITE_GRAPH_TOOL_ROOT`, so the tests that compare with TLC run; it then
+  requires the camera request comparison to appear in the log, and exports the
+  canonical PlusCal corpus.
 - `swift-test-suites (scenarios)`: `ScenarioValidationTests` in release. It runs
   every registered validation scenario through the native checker and has a
   longer time limit than the other legs. It runs on pushes to `main`, nightly
@@ -75,12 +75,10 @@ nightly on `main`. The `swift-tests` job passes only when all of these pass:
   `xcodebuild` on macOS.
 
 Each test leg fails if its filter selects no tests. The suites build the valid
-and invalid external-consumer targets that the tests exercise. Tests gated on
-`FINITE_GRAPH_TOOL_ROOT` other than `cameraRequestParity` report as skipped in CI.
+and invalid external-consumer targets that the tests exercise.
 
 `ci.yml` also runs `apple-platform-examples` and the corpus export check as
-separate jobs, and `build`, which compiles the products only so a compile error
-shows early. The TLAPS proof jobs are diagnostics: they run nightly and on manual
+separate jobs. The TLAPS proof jobs are diagnostics: they run nightly and on manual
 runs, never on a pull request or a push.
 
 No Swift test reads prose. `scripts/check-documentation.py` checks that the Swift
