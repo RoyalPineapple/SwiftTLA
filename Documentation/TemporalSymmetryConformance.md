@@ -59,14 +59,18 @@ including the cases whose upstream configuration selects `SYMMETRY`; see
 
 ## Run the hosted comparison
 
+The comparison is the `Temporal and symmetry parity` job of
+`validation-pipeline.yml`. It runs in every full-matrix run: nightly on `main`,
+and on demand for a commit:
+
 ```sh
-gh workflow run temporal-symmetry-conformance.yml \
+gh workflow run validation-pipeline.yml \
   --ref main \
   -f swift_tla_sha="$swift_tla_sha"
 ```
 
-The workflow uses the requested commit. Its artifact name contains the
-resolved commit, run ID, and run attempt.
+The job uses the requested commit. Its artifact name contains the commit, run
+ID, and run attempt.
 
 | Exit | Result |
 | ---: | --- |
