@@ -67,6 +67,73 @@ machine scenarios are declared in the SwiftTLA corpus. Both lists are
 enumerated by the validator, so a newly declared case enters the appropriate
 hosted matrix without a manually maintained workflow list.
 
+## What a match does not mean
+
+Four limits apply to every result from this pipeline.
+
+**Property agreement is verdict-level.** Both jobs compare the verdict of each
+selected invariant, property, deadlock check, and postcondition by name. They
+do not compare the predicates themselves or their value in each state. A port
+invariant, or a miscompiled invariant, that is weaker than upstream's but still
+holds on every reachable state produces the same "satisfied" verdict and
+passes. Graph equality protects states and transitions, not property text.
+
+**Seven upstream comparisons rewrite the upstream states first.** For these
+cases the port stores a variable in a different shape from upstream. The
+`upstream-parity` job rewrites each upstream TLC state into the port's shape
+before comparing it with the generated-TLA graph. The rewrites are declared in
+[`Ports/Sources/PortRegistry/PublishedPorts.swift`](../Ports/Sources/PortRegistry/PublishedPorts.swift)
+and applied only to the upstream reference graph, in `readBinary` in
+[`ValidationEvidenceComparison.swift`](../Sources/UpstreamParity/Conformance/ValidationEvidenceComparison.swift)
+(`CanonicalBinaryState.mappingUpstreamTuples`, then
+`CanonicalBinaryState.wrappingIndexedField`). The generated-TLA graph and the
+`dsl-native-parity` job are not rewritten.
+
+| Cases | Upstream variable | Rewrite |
+| --- | --- | --- |
+| `dining-philosophers`, `ap-dining-philosophers` | `hungry`, a per-process sequence of Booleans | Renamed to `philosopher`; element *i* becomes the one-field record `[hungry \|-> hungry[i]]`. |
+| `readers-writers`, `ap-readers-writers` | `waiting`, a sequence of pairs | Each pair `<<k, a>>` becomes the record `[kind \|-> k, actor \|-> a]`. Sequence order is kept. |
+| `bosco-bosco`, `bosco-apbosco` | `sent`, a set of pairs; `rcvd`, a per-process sequence of sets of pairs | Each pair `<<s, e>>` becomes `[sender \|-> s, echo \|-> e]`. Set elements are re-sorted into canonical order. |
+| `ewd840-anim-0` | `history`, a triple | `<<s, r, a>>` becomes `[lastSender \|-> s, lastRecipient \|-> r, action \|-> a]`. |
+
+Each rewrite maps every tuple slot to exactly one named field and drops no
+participant, field, or value. A state that does not have the declared shape,
+or a declared layout that is never used, fails the comparison.
+
+**Symmetry reduction is off in every case.** Every case in `cases.json`
+declares `"symmetryReduction": "disabled"`, and the manifest reader rejects any
+other value. When the upstream configuration selects `SYMMETRY`, the reference
+run drops that line and keeps the rest of the model declarations, so both
+sides compare the complete unreduced graph, not upstream's reduced run as
+published. These eleven cases are affected:
+
+| Case | Upstream configuration | Symmetry |
+| --- | --- | --- |
+| `checkpoint-coordination` | `checkpoint-coordination/MCCheckpointCoordination.cfg` | `NodeSymmetry` |
+| `checkpoint-coordination-failure` | `checkpoint-coordination/MCCheckpointCoordinationFailure.cfg` | `NodeSymmetry` |
+| `flash-mutex` | `flash-protocol/MCFlashWithMutex.cfg` | `Symmetry` |
+| `german-control` | `german-protocol/MCGermanControl.cfg` | `Symmetry` |
+| `german-data` | `german-protocol/MCGermanData.cfg` | `Symmetry` |
+| `german-mutex` | `german-protocol/MCGermanCMPWithMutex.cfg` | `Symmetry` |
+| `keyvaluestore-mckvsnap` | `kvsnap-published/MCKVsnap.cfg` | `TxIdSymmetric` |
+| `multipaxos-smr-multipaxos-mc-small` | `multipaxos-smr/MultiPaxos_MC_small.cfg` | `SymmetricPerms` |
+| `paxos-mcpaxos` | `paxos-singleton/MCPaxos.cfg` | `MCSymmetry` |
+| `paxos-mcvoting` | `paxos-voting/MCVoting.cfg` | `MCSymmetry` |
+| `simplifiedfastpaxos-paxos` | `simplified-fast-paxos/Paxos.cfg` | `PaxosSymmetry` |
+
+Paths are under `Verification/FiniteGraph/fixtures/`. The `kvsnap` case uses a
+local copy of `MCKVsnap.cfg` with the `SYMMETRY` line already removed (see its
+fixture README). Symmetry-reduced behavior is checked only by the separate
+[temporal and symmetry conformance](TemporalSymmetryConformance.md) cases.
+
+**Not every case has an upstream source.** Of the 186 cases in `cases.json`,
+two (`string-literals` and `action-references`) are internal comparison
+fixtures registered in
+[`ModelValidationCorpus.swift`](../Sources/UpstreamParity/ValidationModels/ModelValidationCorpus.swift).
+They have no `sourceInput` and no upstream module; their reference TLA+ is
+written in this repository. The remaining 184 cases come from the pinned
+upstream examples.
+
 ## Port an upstream example locally
 
 Capture the original module with its published configuration before writing the
