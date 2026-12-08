@@ -119,43 +119,50 @@ implementation selected by a generated model. Formal calls remain serialization
 data for TLC action labels, not instructions for generated execution.
 The replacement and deletion requirements in `DSLDesign.md` remain part of completion.
 
-## Backstop (intended design)
+## Backstop
 
-This section records the intended assurance design. It is a target, not a
-description of what CI enforces today. Each layer says what exists now.
+This section records the assurance design and, for each part, what exists now.
 
 The syntax parser (`SpecParser` in `SwiftTLANativeCompiler`) is meant to hold
 the meaning of `#spec`. Today `#spec` expands to runtime result-builder calls,
 and `@TLAModel` parses the same closure with the syntax parser, so two code
-paths produce a source model; see the [vocabulary](Vocabulary.md#compiler-path). The in-repository validation
-pipeline is the release gate, by owner decision; it replaces the external
-`SwiftTLA-ValidationEvidence` admission repository. The
-intended cadence is tests and a few fast cases per push, the full matrix
-nightly on `main` and for each release, with release results saved. Today
-`ci.yml` runs per push and the full matrix runs only on demand.
+paths produce a source model; see the [vocabulary](Vocabulary.md#compiler-path).
+The two paths build differently shaped specifications for models with sets,
+enums or records (`FrontEndAgreementTests` records this as a known issue).
+
+The in-repository validation pipeline is the release gate, by owner decision;
+it replaces the external `SwiftTLA-ValidationEvidence` admission repository.
+The cadence is: tests and five fast cases on each pull request, the full
+matrix and the whole of `ci.yml` nightly on `main`, and the full matrix on
+demand for a release. See [Production readiness](ProductionReadiness.md).
 
 Five layers, each catching what the others miss:
 
 1. **Construct ledger tied to CI tests.** Partly exists.
-   [`LanguageProofPlan.md`](../Verification/Semantics/LanguageProofPlan.md)
-   is the construct ledger. It is maintained by hand; no CI check ties its
-   entries to tests.
+   `Verification/Ledger/constructs.json` lists the language constructs and the
+   tests that guard them. `construct-ledger.yml` checks its schema, that every
+   named test exists, and that the generated `STATUS.md` is current. Many rows
+   name no test yet, and CI does not yet check that the named tests passed.
 2. **Executable reference semantics with random differential tests**
    (reference interpreter against generated Swift machine against TLC on the
-   export). Does not exist. The package-only `ModelChecker` and compiled-state
-   evaluator are older interpreters, not this reference semantics.
+   export). Not in the repository. The package-only `ModelChecker` and
+   compiled-state evaluator are older interpreters, not this reference semantics.
 3. **Corpus comparison.** Exists: the
    [independent validation pipeline](FiniteGraphComparison.md) over the
-   registered cases. It runs on demand only; there is no nightly run and no
-   per-push smoke subset yet.
+   registered cases, as a five-case smoke check on pull requests and the full
+   matrix nightly.
 4. **In-compiler validation, behind a build flag and reporting coverage.**
-   Partly exists. The compiler and emitter run self-checks today (for example
+   Partly exists. The compiler and emitter run self-checks (for example
    `StraightLineAssignmentCheck`, called from `ProgramResolver`, and the
    emitter's checks of its own generated Swift). They are always on, with no
-   build flag and no coverage report.
-5. **Machine-checked lemmas.** Exists for part of the proof corpus. CI runs the proof
-   tool over the top-level `Verification/Semantics/*.tla` modules, not over
-   `LanguageArgument/`, `AtomicScheduler/`, or `CompilerOutput/`.
+   build flag. `TranslationValidationCoverage` records which actions the
+   resolved-assignment check and the rendered-action check validated; the other
+   checks report no coverage.
+5. **Machine-checked lemmas.** Exists for part of the proof corpus. The proof
+   jobs run nightly and on manual runs, over the top-level
+   `Verification/Semantics/*.tla` modules and, staged with their imports, the
+   modules under `LanguageArgument/`, `AtomicScheduler/` and `CompilerOutput/`.
+   They are diagnostics and do not gate a merge.
 
 Four rules apply to every layer:
 
@@ -164,5 +171,6 @@ Four rules apply to every layer:
 - Status is generated from CI results, not written by hand. The coverage
   ledger (`Verification/UpstreamExamples/coverage.json`) is still hand-written.
 - A pull request cannot weaken the checks that gate it (workflows, the case
-  registry, tool pins) without separate review. No mechanism in the
-  repository enforces this yet.
+  registry, tool pins) without separate review. `.github/CODEOWNERS` names the
+  owner for those paths; it binds only once branch protection requires
+  code-owner review, which it does not yet.

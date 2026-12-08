@@ -1371,8 +1371,8 @@ Scalar and set-valued parameters use the contracts in this section. Bindings are
 values, not opaque closures that backends evaluate differently. State, parameter,
 and operator dependencies in scenario bindings currently produce explicit diagnostics.
 Parameter-dependent process populations use the configured `Each` contract.
-Fixed `ModelCollection` replacement follows the member-ID parameter contract
-above; the legacy API has been deleted locally and awaits hosted parity.
+Fixed collections follow the member-ID parameter contract above. The
+`ModelCollection` API they replaced has been deleted.
 
 Registered refinements have model-owned property handles and participate in every scenario by default.
 Declaring the refinement registers it. Use the binding to refer to it in a validation scenario.
