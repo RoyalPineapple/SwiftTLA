@@ -347,8 +347,7 @@ complete native snapshot to a validated `TLAStateProjection`. The macro emits
 this conversion from resolved types, including compiler-owned control state.
 Collection members use the machine's configured correspondence to formal IDs;
 unknown members and malformed formal values throw. Use one finite configuration
-for the entire graph. This explicit serialization boundary does not execute the
-formal interpreter or invoke TLC.
+for the entire graph. This explicit serialization boundary does not invoke TLC.
 
 ## Export formal artifacts
 
