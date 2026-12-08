@@ -1,11 +1,9 @@
 name: TLC Reference Build
 
+# Builds the TLC jar that Ports/Verification/FiniteGraph/toolchain.json pins.
+# Run it by hand when the pin is renewed.
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/native-compiler]
-    paths:
-      - .github/workflows/tlc-reference-build.yml
 
 permissions:
   contents: read
