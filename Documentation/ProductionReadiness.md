@@ -29,8 +29,9 @@ All gates run in this repository's GitHub Actions. No external repository takes 
 
 | Tier | When | What runs | What it proves |
 | --- | --- | --- | --- |
-| Per pull request | Every push to a pull request into `main` | `ci.yml` (Swift test legs, Apple client, proofs, corpus export) and the `Validation smoke (not admission)` job of `validation-pipeline.yml` | The change builds and passes tests, and five fast cases still match TLC. It is not admission. |
+| Per pull request | Every push to a pull request into `main` | `ci.yml` (Swift test legs, Apple client, corpus export; skipped for a prose-only pull request) and the `Validation smoke (not admission)` job of `validation-pipeline.yml` | The change builds and passes tests, and five fast cases still match TLC. It is not admission. |
 | Nightly | 02:17 UTC on the head of `main` | `validation-pipeline.yml`, full matrix, admission mode | `Independent validation admission` for that `main` SHA. |
+| Nightly | 03:43 UTC on the head of `main` | `ci.yml`, every job including the TLAPS proof diagnostics | The tests pass on `main`; proof results are diagnostics and do not gate. |
 | Per release | On demand, for the release SHA | `validation-pipeline.yml`, full matrix, admission mode, results saved | Admission for the exact released commit. |
 
 The smoke cases are `channel`, `cigarette-smokers`, `missionaries-and-cannibals`,

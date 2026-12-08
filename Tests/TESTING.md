@@ -58,8 +58,8 @@ and temporal/symmetry conformance checks:
 
 ## What hosted CI runs
 
-`ci.yml` runs on every pull request into `main` and every push to `main`. The
-`swift-tests` job passes only when all of these pass:
+`ci.yml` runs on every pull request into `main`, every push to `main`, and
+nightly on `main`. The `swift-tests` job passes only when all of these pass:
 
 - `swift-test-suites (ordinary)`: both test targets in debug, except
   `UpstreamParityTests` and `ScenarioValidationTests`. The same leg then runs
@@ -68,8 +68,8 @@ and temporal/symmetry conformance checks:
 - `swift-test-suites (upstream)`: `UpstreamParityTests` in release.
 - `swift-test-suites (scenarios)`: `ScenarioValidationTests` in release. It runs
   every registered validation scenario through the native checker and has a
-  longer time limit than the other legs. It runs on pushes to `main` and on
-  manual runs, not on pull requests.
+  longer time limit than the other legs. It runs on pushes to `main`, nightly
+  and on manual runs, not on pull requests.
 - `portable-spec`: two tests of `Tests/Fixtures/GeneratedMachineDocumentation` on Ubuntu.
 - `apple-client`: the whole `GeneratedMachineDocumentation` package through
   `xcodebuild` on macOS.
@@ -78,8 +78,21 @@ Each test leg fails if its filter selects no tests. The suites build the valid
 and invalid external-consumer targets that the tests exercise. Tests gated on
 `FINITE_GRAPH_TOOL_ROOT` other than `cameraRequestParity` report as skipped in CI.
 
-`ci.yml` also runs `apple-platform-examples`, the TLAPS proof workers, and the
-corpus export check as separate jobs. `validation-pipeline.yml` runs a smoke set
+`ci.yml` also runs `apple-platform-examples` and the corpus export check as
+separate jobs, and `build`, which compiles the products only so a compile error
+shows early. The TLAPS proof jobs are diagnostics: they run nightly and on manual
+runs, never on a pull request or a push.
+
+No Swift test reads prose. `scripts/check-documentation.py` checks that the Swift
+examples in `README.md` and `Documentation/GeneratedMachines.md` equal the
+sources of `Tests/Fixtures/GeneratedMachineDocumentation`, and that the guide's
+local links resolve. The `documentation` job runs it on every change, and
+`swift-tests` requires it.
+
+A pull request is prose-only when every file it touches is Markdown outside
+`Ports/`, `Tests/` and `.github/`. For a prose-only pull request the `changes`
+job reports it, the build and test jobs are skipped, and `swift-tests` passes
+only if `documentation` passed and all three suites were skipped for that reason. `validation-pipeline.yml` runs a smoke set
 of TLC comparisons on each pull request and the full matrix nightly and per
 release (see `Documentation/ProductionReadiness.md`). `swiftlint.yml` rejects new
 SwiftLint violations in `Sources/` once a baseline is committed.
