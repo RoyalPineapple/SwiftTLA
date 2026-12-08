@@ -1,0 +1,25 @@
+{
+  "schema": "swifttla.expected-coverage",
+  "note": "Removing a case or weakening how one is compared must change this file too.",
+  "cases": 186,
+  "comparisonModes": {
+    "assumptions-only": 8,
+    "decisive-counterexample": 3,
+    "exhaustive": 174,
+    "simulation": 1
+  },
+  "graphNotCompared": [
+    "ap-mc-inner-fifo",
+    "car-talk-puzzle-1",
+    "car-talk-puzzle-2",
+    "dag-consensus-blockdagtest",
+    "die-hardest-global-freeze",
+    "ewd840-anim-0",
+    "mc-die-hardest",
+    "misra-reachability-all",
+    "print-values-0",
+    "simple-math-0",
+    "stones-0",
+    "sums-even-0"
+  ]
+}

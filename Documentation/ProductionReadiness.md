@@ -34,15 +34,27 @@ All gates run in this repository's GitHub Actions. No external repository takes 
 | Nightly | 03:43 UTC on the head of `main` | `ci.yml`, every job including the TLAPS proof diagnostics | The tests pass on `main`; proof results are diagnostics and do not gate. |
 | Per release | On demand, for the release SHA | `validation-pipeline.yml`, full matrix, admission mode, results saved | Admission for the exact released commit. |
 
-The smoke cases are `channel`, `cigarette-smokers`, `missionaries-and-cannibals`,
-`chang-roberts-mc`, and `string-literals` (`SMOKE_CASE_IDS` in the workflow). Each
-has a state limit of at most 1,000 and an upstream TLC timeout of at most 120 seconds
-in `Ports/Verification/FiniteGraph/cases.json`, and four have earlier hosted matches
-in the coverage ledger. Together they cover two small upstream TLA+ specifications
-(`Channel`, `CigaretteSmokers`), a case with an explicit exhaustive graph comparison
-(`MissionariesAndCannibals`), a PlusCal algorithm (`ChangRoberts`), and a repository
-validation model with string values. They use the same
-`case_ids` route as a dispatched family diagnostic.
+The smoke cases (`SMOKE_CASE_IDS` in the workflow) are chosen for what they
+exercise, and each has an upstream TLC timeout of at most 120 seconds in
+`Ports/Verification/FiniteGraph/cases.json`:
+
+| Case | Exercises |
+| --- | --- |
+| `chang-roberts-mc` | a PlusCal algorithm with processes, weak fairness, a temporal property |
+| `missionaries-and-cannibals` | an expected violation with an exhaustive graph comparison |
+| `string-literals` | a repository model with string values and no upstream source |
+| `mc-alternating-bit` | weak and strong fairness, refinement, sequences, an instance, a constraint |
+| `echo-mc` | processes, sequences, a recursive definition, a loop, an assertion |
+| `hanoi-five` | arithmetic and an instance, with a violation |
+| `ap-mc-inner-fifo` | the decisive-counterexample comparison |
+| `dag-consensus-blockdagtest` | the assumptions-only comparison |
+
+They use the same `case_ids` route as a dispatched family diagnostic.
+
+`Ports/Verification/FiniteGraph/expected-coverage.json` pins the number of
+registered cases, the count in each comparison mode, and the cases that do not
+compare whole graphs. Every run checks the registry against it, and a registered
+case outside that list must compare whole graphs to pass.
 
 Only an unfiltered run can pass admission. A filtered run, a focused run, or the
 smoke run reports under a different job name and skips the temporal/symmetry and

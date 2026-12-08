@@ -5,6 +5,7 @@
 /.swiftlint.yml                                @RoyalPineapple
 /.swiftlint-baseline.json                      @RoyalPineapple
 /Ports/Verification/FiniteGraph/cases.json     @RoyalPineapple
+/Ports/Verification/FiniteGraph/expected-coverage.json @RoyalPineapple
 /Ports/Verification/FiniteGraph/toolchain.json @RoyalPineapple
 /Sources/UpstreamParity/Conformance/           @RoyalPineapple
 /Ports/Tools/TLCGraphBridge/                   @RoyalPineapple

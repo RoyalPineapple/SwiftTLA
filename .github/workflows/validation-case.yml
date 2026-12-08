@@ -107,7 +107,7 @@ jobs:
         id: oracle-cache
         with:
           path: .build/validation-evidence/oracle/${{ inputs.case_id }}
-          key: generated-tlc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ steps.oracle-key.outputs.key }}-${{ hashFiles('Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Sources/UpstreamParity/Conformance/AssumptionValidationEvidence.swift', 'Sources/UpstreamParity/Conformance/TLCProcess.swift') }}
+          key: generated-tlc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ steps.oracle-key.outputs.key }}-${{ hashFiles('Sources/UpstreamParity/Conformance/**', 'Sources/TLCValidate/**', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Sources/UpstreamParity/Conformance/AssumptionValidationEvidence.swift', 'Sources/UpstreamParity/Conformance/TLCProcess.swift') }}
       - name: Validate generated TLA with TLC
         if: steps.oracle-cache.outputs.cache-hit != 'true'
         timeout-minutes: ${{ fromJSON(steps.exploration-limit.outputs.timeout_minutes) }}
@@ -131,7 +131,7 @@ jobs:
         if: steps.oracle-cache.outputs.cache-hit != 'true'
         with:
           path: .build/validation-evidence/oracle/${{ inputs.case_id }}
-          key: generated-tlc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ steps.oracle-key.outputs.key }}-${{ hashFiles('Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Sources/UpstreamParity/Conformance/AssumptionValidationEvidence.swift', 'Sources/UpstreamParity/Conformance/TLCProcess.swift') }}
+          key: generated-tlc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ steps.oracle-key.outputs.key }}-${{ hashFiles('Sources/UpstreamParity/Conformance/**', 'Sources/TLCValidate/**', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Sources/UpstreamParity/Conformance/AssumptionValidationEvidence.swift', 'Sources/UpstreamParity/Conformance/TLCProcess.swift') }}
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -269,6 +269,11 @@ jobs:
             --oracle .build/validation-evidence/oracle \
             --output .build/validation-evidence/comparison
           jq -e '.result == "exact"' ".build/validation-evidence/comparison/$CASE_ID/comparison.json"
+          # A registered case must compare whole graphs unless expected-coverage.json lists it as weaker.
+          if jq -e --arg id "$CASE_ID" 'any(.cases[]; .id == $id)' Ports/Verification/FiniteGraph/cases.json >/dev/null &&
+             ! jq -e --arg id "$CASE_ID" '.graphNotCompared | index($id) != null' Ports/Verification/FiniteGraph/expected-coverage.json >/dev/null; then
+            jq -e '.graphCompared == true' ".build/validation-evidence/comparison/$CASE_ID/comparison.json"
+          fi
       - uses: actions/upload-artifact@v6
         if: always()
         with:

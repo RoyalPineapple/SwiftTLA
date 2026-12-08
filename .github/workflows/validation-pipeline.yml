@@ -73,7 +73,7 @@ env:
   ADMISSION_MODE: ${{ inputs.admission_mode || (github.event_name == 'schedule' && 'admission' || 'candidate') }}
   # Smoke cases: state limit <= 1000 and upstream TLC timeout <= 120 s in cases.json,
   # chosen to cover different spec shapes. See Documentation/ProductionReadiness.md.
-  SMOKE_CASE_IDS: channel,cigarette-smokers,missionaries-and-cannibals,chang-roberts-mc,string-literals
+  SMOKE_CASE_IDS: chang-roberts-mc,missionaries-and-cannibals,string-literals,mc-alternating-bit,echo-mc,hanoi-five,ap-mc-inner-fifo,dag-consensus-blockdagtest
 
 jobs:
   prepare:
@@ -192,6 +192,17 @@ jobs:
           test -x .build/release/tlc-validate
           python3 scripts/validation-provenance.py verify .build/release/tlc-validate
           python3 scripts/retain-native-initial-source.py verify
+      - name: Require the registered cases to match the expected coverage
+        run: |
+          # A removed case, or a case moved to a weaker comparison, must also change
+          # expected-coverage.json, so it cannot happen by accident.
+          jq -e --slurpfile expected Ports/Verification/FiniteGraph/expected-coverage.json '
+            $expected[0] as $want
+            | (.cases | map(.comparisonMode // "exhaustive")) as $modes
+            | (.cases | length) == $want.cases
+              and ($modes | group_by(.) | map({key: .[0], value: length}) | from_entries) == $want.comparisonModes
+              and ([.cases[] | select((.comparisonMode // "exhaustive") != "exhaustive") | .id] | sort) == $want.graphNotCompared
+          ' Ports/Verification/FiniteGraph/cases.json
       - name: Enumerate complete case coverage
         id: cases
         env:
