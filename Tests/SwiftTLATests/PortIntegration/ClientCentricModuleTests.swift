@@ -24,10 +24,6 @@ struct ClientCentricModuleTests {
     }
 
     let compilation = try consumer.compile()
-    let runtime = CompiledRuntime(compilation: compilation)
-    let state = try #require(try runtime.initialStates().first)
-    let invariant = try #require(compilation.semantics.behavior.invariants.first)
-    #expect(try runtime.invariantHolds(invariant, in: state))
     #expect(try compilation.render().tlaBundle.imports.map(\.name) == ["Folds", "Functions", "Util", "ClientCentric"])
     #expect(try compilation.render().tlaBundle.tla.contains("CC == INSTANCE ClientCentric WITH Keys <- {\"k\"}, Values <- {\"none\"}"))
   }

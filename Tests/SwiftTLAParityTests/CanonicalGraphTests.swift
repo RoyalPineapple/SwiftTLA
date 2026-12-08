@@ -269,63 +269,6 @@ struct CanonicalGraphTests {
         ]) == .record(["nested": record]))
     }
 
-    @Test("Swift canonicalization preserves complete graph state references")
-    func normalizesStatesEdgesAndObservations() throws {
-        let first = StateGraph.StateID(0)
-        let second = StateGraph.StateID(1)
-        let firstCars: TLAValue = .function([.string("carA"): .int(0), .string("carB"): .int(1)])
-        let secondCars: TLAValue = .function([.string("carA"): .int(1), .string("carB"): .int(1)])
-        let compilation = try TLASpec(
-            name: "NormalizedFixture", variables: [.init(name: "cars", initialization: .value(firstCars), origin: .compiler)],
-            actions: [], invariants: []
-        ).compile()
-        let exploration = FiniteExploration(
-            graph: StateGraph(
-                specName: "NormalizedFixture",
-                variableNames: ["cars"],
-                transitions: [first: [.init(label: .init(.init(name: "move")), target: second)]],
-                states: [
-                    first: try projection([("cars", firstCars)]),
-                    second: try projection([("cars", secondCars)])
-                ]
-            ),
-            initialStateIDs: [first],
-            completion: .ok(statesCount: 2),
-            compilationIdentity: compilation.identity,
-            configuration: try .init(maximumStateLimit: 10, symmetryReduction: .disabled),
-            compiledStates: [
-                first: try CompiledState(values: [.init(formal: firstCars)], layout: compilation.layout, identity: compilation.identity),
-                second: try CompiledState(values: [.init(formal: secondCars)], layout: compilation.layout, identity: compilation.identity)
-            ]
-        )
-        let finiteGraphCase = try FiniteGraphCase(
-            id: "normalized-fixture",
-            exploration: exploration.configuration,
-            moduleSHA256: String(repeating: "a", count: 64),
-            cfgSHA256: String(repeating: "b", count: 64),
-            arguments: [],
-            environment: [:],
-            pin: try testReferencePin(),
-            renderedActions: [
-                RenderedAction(sourceName: "move", arguments: [], renderedName: "Move")
-            ]
-        )
-
-        let run = try FormalGraphExporter().export(exploration, for: finiteGraphCase)
-        let expectedFirst = CanonicalState(bindings: [
-            "cars": .record(["carA": .integer(0), "carB": .integer(1)])
-        ])
-        let expectedSecond = CanonicalState(bindings: [
-            "cars": .record(["carA": .integer(1), "carB": .integer(1)])
-        ])
-
-        #expect(Set(run.graph.states.values) == Set([expectedFirst, expectedSecond]))
-        #expect(run.graph.initialStateKeys == Set([expectedFirst.key]))
-        #expect(run.graph.edges == [
-            CanonicalEdge(source: expectedFirst.key, action: "Move", target: expectedSecond.key)
-        ])
-    }
-
     @Test("finite graph cases require unique rendered action identities and names")
     func rejectsDuplicateRenderedActions() throws {
         #expect(throws: FiniteGraphCaseError.invalidRenderedActions) {

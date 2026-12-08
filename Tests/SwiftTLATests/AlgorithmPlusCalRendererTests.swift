@@ -438,14 +438,6 @@ struct AlgorithmPlusCalRendererTests {
             if reservingParameterName { Constant("parameter0", 9) }
             algorithm
         }.compile()
-        let runtime = CompiledRuntime(compilation: compilation)
-        var state = try #require(try runtime.initialStates().first)
-        for label in ["start", "procedure.work.enter"] {
-            let action = try #require(compilation.layout.testActionID(named: label))
-            state = try #require(try runtime.successors(for: action, from: state).first).state
-        }
-        let output = try #require(compilation.layout.testVariableID(named: "output"))
-        #expect(try state.value(for: output) == .integer(8))
         let rendered = try compilation.render().plusCalBundle().root.tla
         let renderedTLA = try compilation.render().tlaBundle.root.tla
         let parameter = reservingParameterName ? "parameter0__2" : "parameter0"

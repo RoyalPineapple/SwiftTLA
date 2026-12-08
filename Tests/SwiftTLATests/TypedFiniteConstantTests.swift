@@ -65,9 +65,6 @@ struct TypedFiniteConstantTests {
         #expect(spec.constants == [ConstantDecl(name, .set([.int(1), .int(2)])),
                                     ConstantDecl(sibling, .set([.int(3)]))])
         let compilation = try spec.compile()
-        let count = try #require(compilation.layout.testVariableID(named: "count"))
-        let initial = try #require(try CompiledRuntime(compilation: compilation).initialStates().first)
-        #expect(try initial.value(for: count) == .integer(2))
         let bundle = try compilation.render().tlaBundle
         let binding = try #require(bundle.cfg.split(separator: "\n").first {
             $0.hasPrefix("CONSTANT ") && $0.hasSuffix(" = {1, 2}")

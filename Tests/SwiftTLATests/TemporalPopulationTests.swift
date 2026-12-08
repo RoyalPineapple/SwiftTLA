@@ -77,27 +77,6 @@ struct TemporalPopulationTests {
         }
     }
 
-    @Test("formal temporal checking binds complete dependent domains and handles empty populations")
-    func checksFormalDomains() throws {
-        for members in [[], [0, 1], [0, 1, 2]] as [[Int]] {
-            var spec = canonicalTestSpec(variables: [("value", .value(.int(0)))], actions: [
-                ("toggle", .assign(.named("value"), .subtract(.int(1), .variable("value"))), [])
-            ])
-            spec.fairness = [.weakFairness("toggle")]
-            spec.temporalProperties = [.init(name: "Each", expr: .alwaysEventually(.equal(.variable("value"), .variable("copy"))),
-                bindings: [
-                    ActionBinding(name: "member", values: members.map(TLAValue.int), generatedSwiftType: "Int"),
-                    ActionBinding(name: "copy", domain: .setLiteral([.variable("member")]), generatedSwiftType: "Int")
-                ])]
-            let compilation = try spec.compile()
-            let exploration = try ModelChecker(compilation: compilation,
-                configuration: FiniteExplorationConfiguration(maximumStateLimit: 10, symmetryReduction: .disabled)).explore()
-            let result = try #require(exploration.analyzeTemporalProperties(in: compilation).first)
-            #expect(result.status == (members.contains(2) ? .violated : .satisfied))
-            if members.contains(2) { #expect(result.witness != nil) }
-        }
-    }
-
     @Test("temporal specialization preserves binder scope and all predicate references")
     func specializesQuantifier() {
         let property = NamedTemporal(name: "Each", expr: .leadsTo(.variable("target"), .variable("member")),

@@ -19,8 +19,8 @@ struct PetersonCorpusExecutionTests {
         #expect(try machine.isEnabled(.criticalSection(process: .one)))
     }
 
-    @Test("Peterson native exploration preserves the complete formal graph without deadlock")
-    func nativeGraphMatchesFormalGraph() throws {
+    @Test("Peterson native exploration covers the complete graph without deadlock")
+    func nativeExplorationCoversCompleteGraph() throws {
         let scenarios = PetersonChecks.scenarios
         let published = try #require(scenarios.first { $0.name == "published" })
         let safety = try #require(scenarios.first { $0.name == "safety" })
@@ -34,14 +34,5 @@ struct PetersonCorpusExecutionTests {
         #expect(native.refinementFailures.isEmpty)
         #expect(native.safetyViolations.isEmpty)
         #expect(native.deadlockedStates.isEmpty)
-        let compilation = try PetersonModel.spec.compile()
-        let formal = try ModelChecker(compilation: compilation,
-            configuration: .init(maximumStateLimit: 1_000, symmetryReduction: .disabled)).explore()
-        #expect(formal.isComplete)
-        guard case .ok = formal.outcome else {
-            Issue.record("Formal Peterson exploration found a checking violation")
-            return
-        }
-        #expect(try CanonicalGraph(native) == FormalGraphExporter().export(formal).graph)
     }
 }

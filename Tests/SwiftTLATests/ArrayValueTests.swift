@@ -159,11 +159,6 @@ struct ArrayValueTests {
         #expect(read.children.map(\.operation) == [
             .stateVariable(sequenceID), .value(.integer(1))
         ])
-        let runtime = CompiledRuntime(compilation: compilation)
-        let initial = try #require(try runtime.initialStates().first)
-        #expect(throws: EvalError.indexOutOfBounds(1, 0)) {
-            try runtime.successors(for: action.id, from: initial)
-        }
 
         var machine = try ArrayReadOutsideDomainMachine.Machine.makeMachine()
         let before = machine.state
@@ -267,8 +262,6 @@ struct ArrayValueTests {
         let sequenceID = try #require(compilation.layout.testVariableID(named: "sequence"))
         let actions = compilation.semantics.behavior.actions
         #expect(actions.count == 2)
-        let runtime = CompiledRuntime(compilation: compilation)
-        let initial = try #require(try runtime.initialStates().first)
         for (action, operation) in zip(actions, [CompiledOperation.tupleHead, .tupleTail]) {
             guard case .define(_, let read, _) = action.body else {
                 Issue.record("The sequence read must lower to one ordered binding")
@@ -276,9 +269,6 @@ struct ArrayValueTests {
             }
             #expect(read.operation == operation)
             #expect(read.children.map(\.operation) == [.stateVariable(sequenceID)])
-            #expect(throws: EvalError.emptySequence) {
-                try runtime.successors(for: action.id, from: initial)
-            }
         }
         var machine = try EmptySequenceReadMachine.Machine.makeMachine()
         let before = machine.state

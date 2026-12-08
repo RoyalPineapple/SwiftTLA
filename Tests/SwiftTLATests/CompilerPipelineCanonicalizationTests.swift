@@ -522,46 +522,6 @@ struct CompilerPipelineCanonicalizationTests {
         #expect(compilerControl.controlLocations.map(\.sourceName) == ["Done"])
     }
 
-    @Test("compiled algorithm control state uses control-location identities")
-    func compiledAlgorithmUsesControlLocationIdentities() throws {
-        let value = Var<Int>("value")
-        let algorithm = Algorithm("ControlRuntime") {
-            Each(CompilerPipelineNode.all) { _ in
-                Do(TestControlLabel.start) {
-                    Assign(value, to: value + 1)
-                    Goto(TestControlLabel.finish)
-                }
-                Do(TestControlLabel.finish) {
-                    Stop()
-                }
-            }
-        }.withFormalDeclarations([Variable(value, 0)])
-        let compilation = try loweredSourceSpecification(algorithm).compile()
-        let runtime = CompiledRuntime(compilation: compilation)
-        let pc = try #require(compilation.layout.testVariableID(named: "pc"))
-        let initial = try #require(runtime.initialStates().first)
-
-        guard case .function(let initialControls) = try initial.value(for: pc) else {
-            Issue.record("Expected a process-family control function")
-            return
-        }
-        #expect(initialControls.values.allSatisfy {
-            if case .controlLocation = $0 { return true }
-            return false
-        })
-
-        let successors = try runtime.successors(from: initial)
-        let advanced = try #require(successors.first)
-        guard case .function(let nextControls) = try advanced.state.value(for: pc) else {
-            Issue.record("Expected a process-family control function")
-            return
-        }
-        #expect(nextControls.values.allSatisfy {
-            if case .controlLocation = $0 { return true }
-            return false
-        })
-    }
-
     @Test("compiled actions use declaration and binder identities")
     func compiledActionsUsePrivateIdentities() throws {
         let spec = TLASpec(
@@ -633,64 +593,6 @@ struct CompilerPipelineCanonicalizationTests {
         }
     }
 
-    @Test("compiled choice binders are visible to their action guards and updates")
-    func compiledChoiceBindersDriveSelectedUpdates() throws {
-        let spec = TLASpec(
-            name: "CompiledChoice",
-            variables: [
-                .init(name: "counter", initial: .int(0)),
-                .init(name: "candidate", initial: .int(0))
-            ],
-            actions: [
-                .init(
-                    name: "select",
-                    body: .existsAction("selected", .setLiteral([.int(1), .int(2)]),
-                        .guard_(.equal(.variable("selected"), .int(2)))
-                        && .assign(.named("candidate"), .variable("selected"))
-                        && .assign(.named("counter"), .variable("selected")))
-                )
-            ],
-            invariants: []
-        )
-        let compilation = try spec.compile()
-        let state = try CompiledState(values: [.integer(0), .integer(0)], layout: compilation.layout, identity: compilation.identity)
-        let action = try #require(compilation.semantics.behavior.actions.first)
-        let nextStates = try CompiledRuntime(compilation: compilation)
-            .successors(for: action.id, from: state)
-            .map(\.state)
-        let counter = try nextStates[0].value(for: .init(ordinal: 0))
-        let candidate = try nextStates[0].value(for: .init(ordinal: 1))
-
-        #expect(nextStates.count == 1)
-        #expect(counter == .integer(2))
-        #expect(candidate == .integer(2))
-    }
-
-    @Test("compiled action bindings enumerate their declared values")
-    func compiledActionBindingsUseBinderSlots() throws {
-        let spec = TLASpec(
-            name: "CompiledActionBinding",
-            variables: [.init(name: "counter", initial: .int(0))],
-            actions: [
-                .init(
-                    name: "advance",
-                    body: .assign(.named("counter"), .variable("increment")),
-                    bindings: [.init(name: "increment", values: [.int(1), .int(2)])]
-                )
-            ],
-            invariants: []
-        )
-        let compilation = try spec.compile()
-        let state = try CompiledState(values: [.integer(0)], layout: compilation.layout, identity: compilation.identity)
-        let action = try #require(compilation.semantics.behavior.actions.first)
-        let next = try CompiledRuntime(compilation: compilation)
-            .successors(for: action.id, from: state)
-            .map(\.state)
-
-        let values = try next.map { try $0.value(for: .init(ordinal: 0)) }
-        #expect(Set(values) == [.integer(1), .integer(2)])
-    }
-
     @Test("compiled formal calls use operator identities")
     func compiledFormalCallsUseOperatorIDs() throws {
         let double = FormalOperatorDefinition(
@@ -714,100 +616,13 @@ struct CompilerPipelineCanonicalizationTests {
             formalOperatorDefinitions: [double]
         )
         let compilation = try spec.compile()
-        let state = try CompiledState(values: [.integer(0)], layout: compilation.layout, identity: compilation.identity)
-        let action = try #require(compilation.semantics.behavior.actions.first)
-        let next = try CompiledRuntime(compilation: compilation)
-            .successors(for: action.id, from: state)
-            .map(\.state)
 
         guard case .assign(_, let expression5) = compilation.semantics.behavior.actions[0].body,
               case .operatorApplication(.reference(let id, _), _) = expression5.operation else {
             Issue.record("Expected an operator identity")
             return
         }
-        let counter = try #require(next.first).value(for: .init(ordinal: 0))
         #expect(compilation.semantics.operators.formalDefinitionIDs.contains(id))
-        #expect(counter == .integer(4))
-    }
-
-    @Test("compiled higher-order calls bind operator identities")
-    func compiledHigherOrderCallsBindOperatorIDs() throws {
-        let applyTwice = FormalOperatorDefinition(
-            name: "ApplyTwice",
-            parameters: [.operator("operation", arity: 1), .value("initial")],
-            body: .operatorApplication(
-                .reference("operation", arity: 1),
-                [.value(.operatorApplication(
-                    .reference("operation", arity: 1),
-                    [.value(.variable("initial"))]
-                ))]
-            )
-        )
-        let increment = FormalOperator.lambda(.init(
-            parameters: ["value"],
-            body: .add(.variable("value"), .int(1))
-        ))
-        let spec = TLASpec(
-            name: "CompiledHigherOrderCall",
-            variables: [.init(name: "counter", initial: .int(0))],
-            actions: [
-                .init(
-                    name: "advance",
-                    body: .assign(
-                        .named("counter"),
-                        .operatorApplication(
-                            .reference("ApplyTwice", arity: 2),
-                            [.operator(increment), .value(.int(4))]
-                        )
-                    )
-                )
-            ],
-            invariants: [],
-            formalOperatorDefinitions: [applyTwice]
-        )
-        let compilation = try spec.compile()
-        let state = try CompiledState(values: [.integer(0)], layout: compilation.layout, identity: compilation.identity)
-        let action = try #require(compilation.semantics.behavior.actions.first)
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let next = try CompiledRuntime(program: program)
-            .successors(for: action.id, from: state)
-            .map(\.state)
-        let counter = try #require(next.first).value(for: .init(ordinal: 0))
-
-        #expect(counter == .integer(6))
-    }
-
-    @Test("compiled runtime enumerates slot-backed initial and successor states")
-    func compiledRuntimeUsesSlotsForExecution() throws {
-        let spec = TLASpec(
-            name: "CompiledRuntime",
-            variables: [
-                .init(name: "counter", initial: .int(0)),
-                .init(
-                    name: "choice",
-                    initialization: .memberOf(.setLiteral([.value(.int(1)), .value(.int(2))])),
-                    generatedSwiftType: "Int",
-                    origin: .source
-                )
-            ],
-            actions: [
-                .init(
-                    name: "advance",
-                    body: .guard_(.lessThan(.variable("counter"), .variable("choice")))
-                        && .assign(.named("counter"), .add(.variable("counter"), .int(1)))
-                )
-            ],
-            invariants: [.init(name: "Bounded", body: .lessOrEqual(.variable("counter"), .variable("choice")))]
-        )
-        let compilation = try spec.compile()
-        let runtime = CompiledRuntime(compilation: compilation)
-        let initial = try runtime.initialStates()
-
-        #expect(initial.count == 2)
-        let firstSuccessor = try runtime.successors(from: try #require(initial.first))
-        let invariantHolds = try runtime.invariantHolds(compilation.semantics.behavior.invariants[0], in: firstSuccessor[0].state)
-        #expect(firstSuccessor.count == 1)
-        #expect(invariantHolds)
     }
 
     @Test("compiled higher-order calls retain lambda binder identities")
@@ -865,54 +680,6 @@ struct CompilerPipelineCanonicalizationTests {
         #expect(value == compilation.layout.variables[0].id)
     }
 
-    @Test("formal state stores values by compiled variable identity")
-    func formalStateUsesVariableSlots() throws {
-        let spec = TLASpec(
-            name: "CompiledState",
-            variables: [
-                .init(name: "first", initial: .int(1)),
-                .init(name: "second", initial: .int(2)),
-            ],
-            actions: [],
-            invariants: []
-        )
-        let compilation = try spec.compile()
-        let first = compilation.layout.variables[0].id
-        let second = compilation.layout.variables[1].id
-        let state = try CompiledState(values: [.integer(1), .integer(2)], layout: compilation.layout, identity: compilation.identity)
-        let updated = try state.updating(second, to: .integer(3))
-        let stateFirst = try state.value(for: first)
-        let stateSecond = try state.value(for: second)
-        let updatedFirst = try updated.value(for: first)
-        let updatedSecond = try updated.value(for: second)
-
-        #expect(stateFirst == .integer(1))
-        #expect(stateSecond == .integer(2))
-        #expect(updatedFirst == .integer(1))
-        #expect(updatedSecond == .integer(3))
-    }
-
-    @Test("compiled runtimes reject states from another declaration layout")
-    func compiledRuntimeRejectsForeignState() throws {
-        let first = try TLASpec(
-            name: "FirstLayout",
-            variables: [.init(name: "count", initial: .int(0))],
-            actions: [],
-            invariants: []
-        ).compile()
-        let second = try TLASpec(
-            name: "SecondLayout",
-            variables: [.init(name: "count", initial: .int(0))],
-            actions: [],
-            invariants: []
-        ).compile()
-
-        let foreignState = try CompiledState(values: [.integer(0)], layout: first.layout, identity: first.identity)
-        #expect(throws: CompiledEvaluationError.self) {
-            try CompiledRuntime(compilation: second).successors(from: foreignState)
-        }
-    }
-
     @Test("compiled evaluator reads slots and binders without names")
     func compiledEvaluatorUsesPrivateIdentities() throws {
         let spec = TLASpec(
@@ -931,7 +698,7 @@ struct CompilerPipelineCanonicalizationTests {
             invariants: []
         )
         let compilation = try spec.compile()
-        let state = try CompiledState(values: [.integer(1)], layout: compilation.layout, identity: compilation.identity)
+        let counter = try #require(compilation.layout.testVariableID(named: "counter"))
 
         guard case .existsAction(let binder, _, let expression12) = compilation.semantics.behavior.actions[0].body,
               case .and(let expression13, let expression14) = expression12,
@@ -941,7 +708,7 @@ struct CompilerPipelineCanonicalizationTests {
             return
         }
         let value = try CompiledEvaluator(
-            state: state,
+            variableValues: [counter: .integer(1)],
             operators: compilation.semantics.operators,
             bindings: .init().binding(.integer(1), to: binder)
         ).evaluate(expression)
@@ -1048,38 +815,15 @@ struct CompilerPipelineCanonicalizationTests {
             invariants: []
         )
         let compilation = try spec.compile()
-        let state = try CompiledState(values: [], layout: compilation.layout, identity: compilation.identity)
-
         guard case .guard_(let compiled) = compilation.semantics.behavior.actions[0].body else {
             Issue.record("Expected a compiled guard")
             return
         }
         let value = try CompiledEvaluator(
-            state: state,
+            variableValues: [:],
             operators: compilation.semantics.operators
         ).evaluate(compiled)
         #expect(value == .boolean(true))
-    }
-
-    @Test("compiled actions update formal state by variable identity")
-    func compiledActionsUpdateFormalState() throws {
-        let spec = TLASpec(
-            name: "CompiledActionExecution",
-            variables: [.init(name: "counter", initial: .int(0))],
-            actions: [.init(name: "step", body: .assign(.named("counter"), .add(.variable("counter"), .int(1))))],
-            invariants: []
-        )
-        let compilation = try spec.compile()
-        let state = try CompiledState(values: [.integer(1)], layout: compilation.layout, identity: compilation.identity)
-
-        let action = compilation.semantics.behavior.actions[0]
-        let successors = try CompiledRuntime(compilation: compilation)
-            .successors(for: action.id, from: state)
-            .map(\.state)
-        let counter = try successors[0].value(for: compilation.layout.variables[0].id)
-
-        #expect(successors.count == 1)
-        #expect(counter == .integer(2))
     }
 
     @Test("Record names are validated when expressions are lowered", arguments: ["", "bad name", "1field", "é"])
@@ -1117,34 +861,6 @@ struct CompilerPipelineCanonicalizationTests {
             return
         }
         #expect(field == "count")
-        let initial = try firstCompiledState(in: compilation)
-        let successors = try compiledSuccessors(named: "step", arguments: [], in: compilation, from: initial)
-        #expect(successors.count == 1)
-    }
-
-    @Test("compiled record function access retains its formal key")
-    func compiledRecordFunctionAccessRetainsFormalKey() throws {
-        let recordInitial: TLARecord = ["count": .int(1)]
-        let state = Var<TLARecord>("state", recordInitial)
-        let key = Var<String>("key", "count")
-        let spec = TLASpec("CompiledRecordFunctionAccess") {
-            Variable(state)
-            Variable(key)
-            Action("step") {
-                ActionExpr.and(
-                    .guard_(.equal(.functionApply(.variable("state"), .variable("key")), .int(1))),
-                    .assign(.named("state"), .except(.variable("state"), .variable("key"), .int(2)))
-                )
-            }
-        }
-        let compilation = try spec.compile()
-        let initial = try firstCompiledState(in: compilation)
-        let successor = try #require(
-            try compiledSuccessors(named: "step", arguments: [], in: compilation, from: initial).first
-        )
-        let stateValue = try renderedValue(named: "state", in: successor, compilation: compilation)
-
-        #expect(stateValue == TLAValue.record(["count": .int(2)]))
     }
 
     @Test("declaration order changes the compilation identity")
@@ -1539,15 +1255,11 @@ struct CompilerPipelineCanonicalizationTests {
             invariants: []
         )
         let compilation = try specification.compile()
-        let states = try CompiledRuntime(compilation: compilation).initialStates()
         let initializationOrder = compilation.semantics.behavior.initializations.map { initialization in
             compilation.layout.variables.first { $0.id == initialization.variable }?.declaration.name
         }
 
         #expect(initializationOrder == ["firstIndependent", "secondIndependent", "limit", "choice", "derived", "lastIndependent"])
-        #expect(Set(try states.map {
-            try renderedValue(named: "derived", in: $0, compilation: compilation)
-        }) == [.int(2), .int(3), .int(4)])
 
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         try program.validateInitializationDependencies()
@@ -1611,13 +1323,6 @@ struct CompilerPipelineCanonicalizationTests {
                 initialization: .memberOf(domain), generatedSwiftType: "Int", origin: choice.origin)
             let domainCompilation = try domainSpecification.compile()
             let domainProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: domainCompilation))
-            if domain != .integerSet {
-                let domainStates = try CompiledRuntime(program: domainProgram).initialStates()
-                #expect(domainStates.count == 3)
-                #expect(Set(try domainStates.map {
-                    try renderedValue(named: "derived", in: $0, compilation: domainCompilation)
-                }) == [.int(2), .int(3), .int(4)])
-            }
             let altered = try reorderedProgram(domainProgram,
                 positions: domain == .integerSet ? [0, 1, 4, 2, 3, 5] : [0, 1, 2, 5, 3, 4])
             do {
@@ -1646,17 +1351,7 @@ struct CompilerPipelineCanonicalizationTests {
             failureProgram.layout.variables[entry.variable.ordinal].declaration.name
         }
         #expect(failureOrder == ["limit", "firstIndependent", "secondIndependent", "choice", "derived", "lastIndependent"])
-        let firstFailure = try CompiledRuntime(program: failureProgram).initialOutcomes()
-        #expect(firstFailure.states.isEmpty)
-        #expect(firstFailure.firstFailure == .integerOverflow(.addition, operands: [3, Int.max]))
-        let first = try #require(failureProgram.layout.variables.first { $0.declaration.name == "firstIndependent" })
-        #expect(firstFailure.firstFailureInitializerOrdinal == first.id.ordinal)
         let changed = try reorderedProgram(failureProgram, positions: [0, 2, 1, 3, 4, 5])
-        let changedFailure = try CompiledRuntime(program: changed).initialOutcomes()
-        #expect(changedFailure.states.isEmpty)
-        #expect(changedFailure.firstFailure == .integerOverflow(.addition, operands: [4, Int.max]))
-        let second = try #require(failureProgram.layout.variables.first { $0.declaration.name == "secondIndependent" })
-        #expect(changedFailure.firstFailureInitializerOrdinal == second.id.ordinal)
         do {
             try changed.validateInitializationDependencies()
             Issue.record("Resolved initialization order corruption accepted: firstFailurePayload")
@@ -1739,9 +1434,8 @@ struct CompilerPipelineCanonicalizationTests {
                 )
             ]
         ).compile()
-        let state = try firstCompiledState(in: compilation)
 
-        #expect(try renderedValue(named: "derived", in: state, compilation: compilation) == .int(5))
+        #expect(try renderedInitialValue(named: "derived", in: compilation) == .int(5))
     }
 
     @Test("a zero-arity formal definition is a variable initializer value")
@@ -1762,9 +1456,8 @@ struct CompilerPipelineCanonicalizationTests {
                 .init(name: "InitialValue", parameters: [], body: .int(3))
             ]
         ).compile()
-        let state = try firstCompiledState(in: compilation)
 
-        #expect(try renderedValue(named: "value", in: state, compilation: compilation) == .int(3))
+        #expect(try renderedInitialValue(named: "value", in: compilation) == .int(3))
     }
 
     @Test("a formal definition with parameters is not a value")
@@ -1879,9 +1572,8 @@ struct CompilerPipelineCanonicalizationTests {
             actions: [],
             invariants: []
         ).compile()
-        let state = try firstCompiledState(in: compilation)
 
-        #expect(try renderedValue(named: "owner", in: state, compilation: compilation) == .int(1))
+        #expect(try renderedInitialValue(named: "owner", in: compilation) == .int(1))
     }
 
     @Test("action enabledness cannot initialize a variable")
@@ -1977,9 +1669,8 @@ struct CompilerPipelineCanonicalizationTests {
                 )
             ]
         ).compile()
-        let state = try firstCompiledState(in: compilation)
 
-        #expect(try renderedValue(named: "owner", in: state, compilation: compilation) == .int(1))
+        #expect(try renderedInitialValue(named: "owner", in: compilation) == .int(1))
     }
 
     @Test("invoked operator arguments retain variable-initialization dependencies")
@@ -2017,9 +1708,8 @@ struct CompilerPipelineCanonicalizationTests {
                 )
             ]
         ).compile()
-        let state = try firstCompiledState(in: compilation)
 
-        #expect(try renderedValue(named: "derived", in: state, compilation: compilation) == .int(4))
+        #expect(try renderedInitialValue(named: "derived", in: compilation) == .int(4))
     }
 
     @Test("bounded local calls retain variable-initialization dependencies from their arguments")
@@ -2045,9 +1735,8 @@ struct CompilerPipelineCanonicalizationTests {
             actions: [],
             invariants: []
         ).compile()
-        let state = try firstCompiledState(in: compilation)
 
-        #expect(try renderedValue(named: "derived", in: state, compilation: compilation) == .int(1))
+        #expect(try renderedInitialValue(named: "derived", in: compilation) == .int(1))
     }
 
     @Test("recursive call arguments retain variable-initialization dependencies")
@@ -2077,9 +1766,8 @@ struct CompilerPipelineCanonicalizationTests {
                 )
             ]
         ).compile()
-        let state = try firstCompiledState(in: compilation)
 
-        #expect(try renderedValue(named: "derived", in: state, compilation: compilation) == .int(0))
+        #expect(try renderedInitialValue(named: "derived", in: compilation) == .int(0))
     }
 
     @Test("unused recursive operator arguments do not create variable-initialization cycles")
@@ -2129,10 +1817,9 @@ struct CompilerPipelineCanonicalizationTests {
                 )
             ]
         ).compile()
-        let state = try firstCompiledState(in: compilation)
 
-        #expect(try renderedValue(named: "owner", in: state, compilation: compilation) == .int(1))
-        #expect(try renderedValue(named: "dependent", in: state, compilation: compilation) == .int(1))
+        #expect(try renderedInitialValue(named: "owner", in: compilation) == .int(1))
+        #expect(try renderedInitialValue(named: "dependent", in: compilation) == .int(1))
     }
 
     @Test("forwarded recursive operator arguments terminate variable-initialization analysis")
@@ -2176,9 +1863,8 @@ struct CompilerPipelineCanonicalizationTests {
                 )
             ]
         ).compile()
-        let state = try firstCompiledState(in: compilation)
 
-        #expect(try renderedValue(named: "value", in: state, compilation: compilation) == .int(1))
+        #expect(try renderedInitialValue(named: "value", in: compilation) == .int(1))
     }
 
     @Test("recursive operator lambdas retain their call-site lexical scope")
@@ -2235,10 +1921,9 @@ struct CompilerPipelineCanonicalizationTests {
         let initializationOrder = compilation.semantics.behavior.initializations.map { initialization in
             compilation.layout.variables.first { $0.id == initialization.variable }?.declaration.name
         }
-        let state = try firstCompiledState(in: compilation)
 
         #expect(initializationOrder == ["source", "derived"])
-        #expect(try renderedValue(named: "derived", in: state, compilation: compilation) == .int(4))
+        #expect(try renderedInitialValue(named: "derived", in: compilation) == .int(4))
     }
 
     @Test("recursive operator demands reach every rotated parameter")
@@ -2296,10 +1981,9 @@ struct CompilerPipelineCanonicalizationTests {
         let initializationOrder = compilation.semantics.behavior.initializations.map { initialization in
             compilation.layout.variables.first { $0.id == initialization.variable }?.declaration.name
         }
-        let state = try firstCompiledState(in: compilation)
 
         #expect(initializationOrder == ["source", "derived"])
-        #expect(try renderedValue(named: "derived", in: state, compilation: compilation) == .int(4))
+        #expect(try renderedInitialValue(named: "derived", in: compilation) == .int(4))
     }
 
     @Test("recursive operator arguments retain transitive variable-initialization dependencies")
@@ -2353,9 +2037,8 @@ struct CompilerPipelineCanonicalizationTests {
                 )
             ]
         ).compile()
-        let state = try firstCompiledState(in: compilation)
 
-        #expect(try renderedValue(named: "derived", in: state, compilation: compilation) == .int(4))
+        #expect(try renderedInitialValue(named: "derived", in: compilation) == .int(4))
     }
 
     @Test("formal values remain substitutional during variable initialization")
@@ -2403,11 +2086,10 @@ struct CompilerPipelineCanonicalizationTests {
                 .init(name: "Identity", parameters: [.value("value")], body: .variable("value"))
             ]
         ).compile()
-        let state = try firstCompiledState(in: compilation)
 
-        #expect(try renderedValue(named: "operatorValue", in: state, compilation: compilation) == .int(1))
-        #expect(try renderedValue(named: "letValue", in: state, compilation: compilation) == .int(2))
-        #expect(try renderedValue(named: "nestedValue", in: state, compilation: compilation) == .int(3))
+        #expect(try renderedInitialValue(named: "operatorValue", in: compilation) == .int(1))
+        #expect(try renderedInitialValue(named: "letValue", in: compilation) == .int(2))
+        #expect(try renderedInitialValue(named: "nestedValue", in: compilation) == .int(3))
     }
 
     @Test("semantic compilation fields change the identity")

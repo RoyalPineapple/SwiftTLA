@@ -50,10 +50,7 @@ import Testing
                 Variable(Var<Int>("minimum"), value)
             }
             let compilation = try specification.compile()
-            let runtime = CompiledRuntime(compilation: compilation)
-            let initial = try #require(try runtime.initialStates().first)
             let field = try #require(compilation.layout.testVariableID(named: "minimum"))
-            #expect(try initial.value(for: field) == .integer(value))
             do {
                 let rendered = try compilation.render().tlaBundle.tla
                 let scalar = (-2_147_483_648...2_147_483_647).contains(value)
@@ -96,9 +93,6 @@ import Testing
     @Test("Generated Swift retains raw and formal signed division")
     func generatedSignedDivision() throws {
         let compilation = try SignedDivisionOutputModel.spec.compile()
-        let runtime = CompiledRuntime(compilation: compilation)
-        let initial = try #require(try runtime.initialStates().first)
-        let quotient = try #require(compilation.layout.variables.first { $0.declaration.name == "quotient" }).id
         let cases: [(SignedDivisionOutputModel.Action, String, Int)] = [
             (.divide, "divide", -2), (.formalDivide, "formalDivide", -3),
             (.integerDivide, "integerDivide", -3),
@@ -106,26 +100,20 @@ import Testing
             (.rawLocal, "rawLocal", -2),
         ]
         for (step, label, expected) in cases {
-            let action = try #require(compilation.layout.testActionID(named: label))
-            let successor = try #require(try runtime.successors(for: action, from: initial).first)
-            #expect(try successor.state.value(for: quotient) == .integer(expected), "Runtime \(label)")
             var machine = try SignedDivisionOutputModel.Machine.makeMachine()
             #expect(machine.state.quotient == 0)
             try machine.send(step)
             #expect(machine.state.quotient == expected, "Native \(label)")
         }
-        let failures: [(SignedDivisionOutputModel.Action, String, NativeMachineEvaluationError, EvalError)] = [
-            (.zeroDivide, "zeroDivide", .divisionByZero, .divisionByZero),
-            (.overflowDivide, "overflowDivide", .integerOverflow(.division, operands: [Int.min, -1]),
-                .integerOverflow(.division, operands: [Int.min, -1])),
+        let failures: [(SignedDivisionOutputModel.Action, NativeMachineEvaluationError)] = [
+            (.zeroDivide, .divisionByZero),
+            (.overflowDivide, .integerOverflow(.division, operands: [Int.min, -1])),
         ]
-        for (step, label, nativeFailure, runtimeFailure) in failures {
+        for (step, nativeFailure) in failures {
             var machine = try SignedDivisionOutputModel.Machine.makeMachine()
             let before = machine.snapshot
             #expect(throws: nativeFailure) { try machine.send(step) }
             #expect(machine.snapshot == before)
-            let action = try #require(compilation.layout.testActionID(named: label))
-            #expect(throws: runtimeFailure) { try runtime.successors(for: action, from: initial) }
         }
 
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
@@ -222,30 +210,21 @@ import Testing
 
     @Test("Generated Swift machine uses nonnegative modulo for positive divisors")
     func generatedSignedModulo() throws {
-        let compilation = try SignedModuloOutputModel.spec.compile()
-        let runtime = CompiledRuntime(compilation: compilation)
-        let initial = try #require(try runtime.initialStates().first)
-        let remainder = try #require(compilation.layout.variables.first { $0.declaration.name == "remainder" }).id
-        let cases: [(SignedModuloOutputModel.Action, String)] = [(.modulo, "modulo"), (.literalModulo, "literalModulo")]
-        for (step, label) in cases {
+        let cases: [SignedModuloOutputModel.Action] = [.modulo, .literalModulo]
+        for step in cases {
             var machine = try SignedModuloOutputModel.Machine.makeMachine()
             try machine.send(step)
             #expect(machine.state.remainder == 1)
-            let action = try #require(compilation.layout.testActionID(named: label))
-            let successor = try #require(try runtime.successors(for: action, from: initial).first)
-            #expect(try successor.state.value(for: remainder) == .integer(1))
         }
-        let failures: [(SignedModuloOutputModel.Action, String, NativeMachineEvaluationError, EvalError)] = [
-            (.negativeModulo, "negativeModulo", .negativeModuloDivisor(-2), .negativeModuloDivisor(-2)),
-            (.zeroModulo, "zeroModulo", .divisionByZero, .divisionByZero),
+        let failures: [(SignedModuloOutputModel.Action, NativeMachineEvaluationError)] = [
+            (.negativeModulo, .negativeModuloDivisor(-2)),
+            (.zeroModulo, .divisionByZero),
         ]
-        for (step, label, nativeFailure, runtimeFailure) in failures {
+        for (step, nativeFailure) in failures {
             var machine = try SignedModuloOutputModel.Machine.makeMachine()
             let before = machine.snapshot
             #expect(throws: nativeFailure) { try machine.send(step) }
             #expect(machine.snapshot == before)
-            let action = try #require(compilation.layout.testActionID(named: label))
-            #expect(throws: runtimeFailure) { try runtime.successors(for: action, from: initial) }
         }
     }
 
@@ -411,12 +390,6 @@ import Testing
 
     @Test("Membership checks its set before an overflowing member on both outputs")
     func generatedMembershipFailureOrder() throws {
-        let compilation = try GeneratedMembershipFailureOrderModel.spec.compile()
-        let initial = try firstCompiledState(in: compilation)
-        #expect(throws: EvalError.divisionByZero) {
-            try compiledSuccessors(named: "compute", arguments: [], in: compilation, from: initial)
-        }
-
         var machine = try GeneratedMembershipFailureOrderModel.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.divisionByZero) {

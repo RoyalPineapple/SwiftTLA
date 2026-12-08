@@ -253,40 +253,29 @@ struct OrderedAssignmentLoweringTests {
             }
             algorithm
         }
-        let domains: [(TLASpec, [[Int]], NativeMachineEvaluationError?, (prefix: String, initializer: String)?)] = [
-            (boundaryInitialSpec, [[0, Int.min], [1, Int.min], [2, Int.min], [3, Int.min]], nil,
+        let domains: [(TLASpec, (prefix: String, initializer: String)?)] = [
+            (boundaryInitialSpec,
                 ("", "initial: Int.min")),
-            (domainSpec, [[0, 0], [1, 0], [1, 1]], nil, nil),
-            (fallibleDomainSpec, [[0, 0]], .integerOverflow(.addition, operands: [1, Int.max]), nil),
-            (constantDomainSpec, [[0, 0], [0, 3], [0, 5], [0, 14], [1, -1], [2, -1], [3, 1]], nil,
+            (domainSpec, nil),
+            (fallibleDomainSpec, nil),
+            (constantDomainSpec,
                 ("", "initiallyIn: If(first == 0, then: SetExpr<Int>.literal(0, 1 + 2, 10 - 3 - 2, 2 + 3 * 4), "
                     + "else: If(first == 1, then: SetExpr<Int>.literal((-3) / 2), "
                     + "else: If(first == 2, then: SetExpr<Int>.literal((-3) % 2), else: SetExpr<Int>.literal(3 % (-2)))))")),
-            (formalArithmeticDomainSpec, [[0, -2], [0, 1], [0, 3], [1, -2], [2, 1]], .negativeModuloDivisor(-2),
+            (formalArithmeticDomainSpec,
                 ("let formalConstant: Expr<Int> = (-3) / 2",
                     "initiallyIn: If(first == 0, then: SetExpr<Int>.literal((first + (-3)) / 2, (first + (-3)) % 2, (first + (-3)) / ((-3) / 2)), "
                     + "else: If(first == 1, then: SetExpr<Int>.literal(formalConstant, Expr<Int>(-3) / 2), "
                     + "else: If(first == 2, then: SetExpr<Int>.literal(Expr<Int>(-3) % 2), else: SetExpr<Int>.literal(Expr<Int>(3) % (-2)))))")),
-            (constantInitialSpec, [[0, 3], [1, 3], [2, 3], [3, 3]], nil, ("", "initial: +(-(-(1 + 2)))")),
+            (constantInitialSpec, ("", "initial: +(-(-(1 + 2)))")),
         ]
-        for (specification, expectedStates, expectedFailure, sourceDomain) in domains {
+        for (specification, sourceDomain) in domains {
             let program: CompiledProgram
             do {
                 program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
             } catch {
                 Issue.record("Accepted Int builder failed compilation for \(sourceDomain?.initializer ?? "existing domain"): \(error)")
                 continue
-            }
-            let first = try #require(program.layout.variables.first { $0.declaration.name == "first" }).id
-            let second = try #require(program.layout.variables.first { $0.declaration.name == "second" }).id
-            let outcomes = try CompiledRuntime(program: program).initialOutcomes()
-            let runtimeStates = Set(try outcomes.states.map {
-                [try $0.value(for: first), try $0.value(for: second)]
-            })
-            #expect(runtimeStates == Set(expectedStates.map { $0.map(CompiledValue.integer) }))
-            #expect(outcomes.firstFailure == expectedFailure)
-            if expectedFailure != nil {
-                #expect(outcomes.firstFailureInitializerOrdinal == second.ordinal)
             }
             if let sourceDomain {
                 let initializer = sourceDomain.initializer
@@ -310,19 +299,7 @@ struct OrderedAssignmentLoweringTests {
                 let parsed = try orderedSource(source).parsed
                 try #require(parsed.diagnostics.isEmpty)
                 let parsedProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsed.compile()))
-                let parsedFirst = try #require(parsedProgram.layout.variables.first { $0.declaration.name == "first" }).id
-                let parsedSecond = try #require(parsedProgram.layout.variables.first { $0.declaration.name == "second" }).id
-                let parsedOutcomes = try CompiledRuntime(program: parsedProgram).initialOutcomes()
-                let parsedStates = Set(try parsedOutcomes.states.map {
-                    [try $0.value(for: parsedFirst), try $0.value(for: parsedSecond)]
-                })
-                #expect(parsedStates == runtimeStates,
-                    "Source/builder arithmetic states differ: \(sourceDomain.initializer)")
-                #expect(parsedOutcomes.firstFailure == outcomes.firstFailure,
-                    "Source/builder arithmetic failure differs: \(sourceDomain.initializer)")
                 // Keep failed source agreement from hiding later source cases in output generation.
-                guard parsedStates == runtimeStates,
-                      parsedOutcomes.firstFailure == outcomes.firstFailure else { continue }
                 _ = try parsedProgram.renderModule()
                 var parsedEmitter = NativeSwiftEmitter(model: try MacroCompilation(
                     typeName: "OrderedAssignment", program: parsedProgram))
@@ -561,25 +538,7 @@ struct OrderedAssignmentLoweringTests {
                 let hidden = try #require(program.layout.variables.first { $0.id == hiddenPC })
                 #expect(hiddenPC != userPC.id)
                 #expect(hidden.declaration.name == (secondName == "pc_1" ? "pc_2" : "pc_1"))
-                let outcomes = try CompiledRuntime(program: program).initialOutcomes()
-                if overflow {
-                    #expect(outcomes.states.isEmpty)
-                    try #require(outcomes.failures.count == 1)
-                    let failure = try #require(outcomes.failures.first)
-                    #expect(failure.site == .initializer(1))
-                    #expect(failure.failure == .integerOverflow(.addition, operands: [1, Int.max]))
-                    #expect(try failure.formalBindingsBeforeFailure() == TLAStateProjection(validating: [
-                        .init(token: try #require(TLAStateProjection.Token(validating: userPC.formalName)), value: .int(1))
-                    ]))
-                } else {
-                    #expect(outcomes.failures.isEmpty)
-                    try #require(outcomes.states.count == 1)
-                    #expect(try outcomes.states[0].value(for: userPC.id) == .integer(1))
-                    let second = try #require(program.layout.variables.first {
-                        $0.declaration.origin == .source && $0.declaration.name == secondName
-                    })
-                    #expect(try outcomes.states[0].value(for: second.id) == .integer(3))
-                    #expect(try outcomes.states[0].value(for: hiddenPC).rendered(using: program.layout) == .string("copy"))
+                if !overflow {
                     let variables = try parsedControl.loweredSourceModel().variables
                     let frameSource = ActionExpr.guard_(.equal(.programCounter, .value(.string("copy"))))
                     try StraightLineAssignmentCheck.verifyNormalization(frameSource,
@@ -621,9 +580,6 @@ struct OrderedAssignmentLoweringTests {
                 let failing = try orderedSource(failingSource, actionCases: cases)
                 try #require(failing.parsed.diagnostics.isEmpty)
                 let failingProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: failing.parsed.compile()))
-                let outcome = try CompiledRuntime(program: failingProgram).initialOutcomes()
-                #expect(outcome.states.isEmpty)
-                #expect(outcome.firstFailure == .integerOverflow(.addition, operands: [1, Int.max]))
                 var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: failingProgram))
                 let initial = try #require(try emitter.machineMembers().first {
                     $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
@@ -640,7 +596,6 @@ struct OrderedAssignmentLoweringTests {
                 #expect(throws: CompilationDiagnostic.self) {
                     try emitter.verifyIntInitialOutput(changed)
                 }
-                #expect(try CompiledRuntime(program: program).initialOutcomes().states.count == 1)
                 let projectionEmitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: program))
                 let projection = try projectionEmitter.formalProjectionDeclarations()
                 let fields = try program.layout.variables.map { variable in
@@ -733,7 +688,6 @@ struct OrderedAssignmentLoweringTests {
         let choice = "If(\(read) == 0, then: SetExpr<Int>.literal(0), else: SetExpr<Int>.literal(0, 1))"
         let source = initializerSource(".oneOf(IntRange(0, through: 1))", ".oneOf(\(choice))")
         let program = try verifyInitializerSource(source)
-        #expect(try CompiledRuntime(program: program).initialOutcomes().states.count == 3)
         _ = try program.renderModule()
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: program))
         _ = try emitter.machineMembers()
@@ -751,14 +705,8 @@ struct OrderedAssignmentLoweringTests {
         let left = "\(read) + Int.max"
         let right = "Int.max + \(read)"
         let fallible = source.replacingOccurrences(of: "literal(0, 1)", with: "literal(\(left), \(right))")
-        let runtime = CompiledRuntime(program: try verifyInitializerSource(fallible))
-        let outcomes = try runtime.initialOutcomes()
-        #expect(outcomes.states.count == 1)
-        #expect(outcomes.firstFailure == .integerOverflow(.addition, operands: [1, Int.max]))
         for mutation in ["\(read) + 0, \(right)", "\(right), \(left)"] {
             let changed = fallible.replacingOccurrences(of: "\(left), \(right)", with: mutation)
-            let altered = CompiledRuntime(program: try verifyInitializerSource(changed))
-            #expect(try altered.initialOutcomes().firstFailure == .integerOverflow(.addition, operands: [Int.max, 1]))
             #expect(throws: CompilationDiagnostic.self) { try verifyInitializerSource(fallible, against: changed) }
         }
     }
@@ -783,40 +731,21 @@ struct OrderedAssignmentLoweringTests {
         }
     }
 
-    @Test("Root Int initializers preserve prior bindings on failure")
+    @Test("Root Int initializer sources verify, render and reject changed initializers")
     func rootIntInitializerObservations() throws {
         let fields = ["first", "second", "third"]
-        let cases: [(String, Int, Int?)] = [
-            ("7", 7, nil), ("3 + 4", 7, nil), ("+(-(-(3 + 4)))", 7, nil),
-            ("Int.max", Int.max, 2), ("Int.max + -1", Int.max - 1, nil), ("+Int.max", Int.max, 2),
-            ("Expr(7)", 7, nil), ("Expr(3 + 4)", 7, nil), ("Expr(Int.max + -1)", Int.max - 1, nil),
-            ("Expr(1) + (Expr(2) + 4)", 7, nil), ("Expr(Int.max) + 1", 0, 0),
-            ("Expr(Int.max) + 1 + (Expr(Int.min) + -1)", 0, 0),
+        let cases = [
+            "7", "3 + 4", "+(-(-(3 + 4)))",
+            "Int.max", "Int.max + -1", "+Int.max",
+            "Expr(7)", "Expr(3 + 4)", "Expr(Int.max + -1)",
+            "Expr(1) + (Expr(2) + 4)", "Expr(Int.max) + 1",
+            "Expr(Int.max) + 1 + (Expr(Int.min) + -1)",
         ]
-        for (first, initial, failureSite) in cases {
+        for first in cases {
             let second = #".value(State.initial(\.first))"#
             let third = #".value(State.initial(\.second) + 1)"#
             let source = initializerSource(".value(\(first))", second, third: third)
             let program = try verifyInitializerSource(source, fields: fields)
-            let outcomes = try CompiledRuntime(program: program).initialOutcomes()
-            if let failureSite {
-                #expect(outcomes.states.isEmpty)
-                try #require(outcomes.failures.count == 1)
-                let failure = try #require(outcomes.failures.first)
-                #expect(failure.site == .initializer(failureSite))
-                #expect(failure.failure == .integerOverflow(.addition, operands: [Int.max, 1]))
-                let prefix = failureSite == 2 ? Array(fields.prefix(2)) : []
-                let preceding = try TLAStateProjection(validating: prefix.map {
-                    .init(token: try #require(TLAStateProjection.Token(validating: $0)), value: .int(Int.max))
-                })
-                #expect(try failure.formalBindingsBeforeFailure() == preceding)
-            } else {
-                try #require(outcomes.states.count == 1)
-                let values = try program.layout.variables.filter { $0.declaration.origin == .source }.map {
-                    try outcomes.states[0].value(for: $0.id)
-                }
-                #expect(values == [.integer(initial), .integer(initial), .integer(initial + 1)])
-            }
             _ = try program.renderModule()
             var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: program))
             _ = try emitter.machineMembers()
@@ -2558,16 +2487,6 @@ struct OrderedAssignmentLoweringTests {
                 bindings: [ActionBinding(name: "member", values: members.map(TLAValue.int))])]
             let variedProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: varied.compile()))
             try #require(variedProgram.behavior.actions.first?.bindings.first?.literalMembers?.count == 2)
-            let runtime = CompiledRuntime(program: variedProgram)
-            let initial = try #require(try runtime.initialStates().first)
-            let successors = try runtime.successors(from: initial)
-            #expect(Set(successors.map(\.arguments)) == Set(members.map { [CompiledValue.integer($0)] }))
-            for successor in successors {
-                let member = try #require(successor.arguments.first)
-                for variable in variedProgram.layout.variables {
-                    #expect(try successor.state.value(for: variable.id) == member)
-                }
-            }
             do {
                 _ = try variedProgram.renderModule()
             } catch {

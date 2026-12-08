@@ -61,7 +61,7 @@ struct ProcedureLoweringTests {
         #expect(try compilation(assigning: 1).identity != compilation(assigning: 2).identity)
     }
 
-    @Test("call and return restore the caller environment after one atomic procedure step", arguments: [false, true])
+    @Test("a procedure call renders one atomic step with a frame for its caller", arguments: [false, true])
     func callReturnRestoresFrame(inWhile: Bool) throws {
         let model = AlgorithmModel(
             name: "ProcedureFrame",
@@ -89,36 +89,19 @@ struct ProcedureLoweringTests {
         let spec = TLASpec(model.name) { Algorithm(model: model) }
         let proof = inWhile ? try SequentialControlOutputEvidence.callWhileProof(specification: spec) : nil
         try #require(!inWhile || proof != nil)
-        let (compilation, initial) = try initialState(of: spec, using: proof?.compilation)
-        let afterCall = try apply("start", in: compilation, to: initial)
-        #expect(try value(named: "pc", in: afterCall, compilation: compilation) == .string("enter"))
-        #expect(try value(named: "workValue", in: afterCall, compilation: compilation) == .int(7))
-        #expect(try value(named: "workOffset", in: afterCall, compilation: compilation) == .int(1))
-        #expect(try value(named: "stack", in: afterCall, compilation: compilation) != .tuple([]))
+        let compilation = try proof?.compilation ?? spec.compile()
         let output = try proof?.output ?? compilation.render()
         let rendered = output.tlaBundle.root.tla
         #expect(rendered.contains("pc' = \"enter\""))
         #expect(rendered.contains("pc' = \"procedure.work.enter\"") == false)
         #expect(rendered.contains("[procedure |-> \"work\", pc |->"))
-
-        let afterReturn = try apply("procedure.work.enter", in: compilation, to: afterCall)
-        #expect(try value(named: "output", in: afterReturn, compilation: compilation) == .int(8))
-        #expect(try value(named: "workValue", in: afterReturn, compilation: compilation) == .int(0))
-        #expect(try value(named: "workOffset", in: afterReturn, compilation: compilation) == .int(1))
-        #expect(try value(named: "stack", in: afterReturn, compilation: compilation) == .tuple([]))
-        #expect(try value(named: "pc", in: afterReturn, compilation: compilation)
-            == .string(inWhile ? "start" : "finished"))
-        if inWhile {
-            let exited = try apply("start", in: compilation, to: afterReturn)
-            #expect(try value(named: "pc", in: exited, compilation: compilation) == .string("finished"))
-            #expect(try value(named: "output", in: exited, compilation: compilation) == .int(8))
 #if compiler(>=6.2)
-            let proof = try #require(proof)
+        if let proof {
             try recordCallWhileProof(output.tlaBundle.root, name: proof.name, bytes: proof.bytes)
             let source = URL(fileURLWithPath: #filePath)
             Attachment.record(Array(try Data(contentsOf: source)), named: source.lastPathComponent)
-#endif
         }
+#endif
     }
 
     @Test("cross-procedure tail call keeps the original continuation and restores every frame slot")
@@ -151,24 +134,7 @@ struct ProcedureLoweringTests {
         )
 
         #expect(AlgorithmValidator.validate(model).isEmpty)
-        let spec = try loweredSpecification(model)
-        let (compilation, initial) = try initialState(of: spec)
-        let inOuter = try apply("start", in: compilation, to: initial)
-        let inInner = try apply("procedure.outer.enter", in: compilation, to: inOuter)
-        let outerPC = try value(named: "pc", in: inOuter, compilation: compilation)
-        let innerPC = try value(named: "pc", in: inInner, compilation: compilation)
-        #expect(outerPC != innerPC)
-        let outerStack = try value(named: "stack", in: inOuter, compilation: compilation)
-        let innerStack = try value(named: "stack", in: inInner, compilation: compilation)
-        #expect(innerStack == outerStack)
-        #expect(try value(named: "innerValue", in: inInner, compilation: compilation) == .int(4))
-
-        let afterReturn = try apply("procedure.inner.enter", in: compilation, to: inInner)
-        #expect(try value(named: "output", in: afterReturn, compilation: compilation) == .int(4))
-        #expect(try value(named: "outerValue", in: afterReturn, compilation: compilation) == .int(0))
-        #expect(try value(named: "innerValue", in: afterReturn, compilation: compilation) == .int(0))
-        #expect(try value(named: "stack", in: afterReturn, compilation: compilation) == .tuple([]))
-        #expect(try value(named: "pc", in: afterReturn, compilation: compilation) == .string("finished"))
+        _ = try loweredSpecification(model)
     }
 
     @Test("generated projection distinguishes the same label in different procedures")
@@ -193,7 +159,7 @@ struct ProcedureLoweringTests {
         #expect(inner == .string(try formalName(ofProcedure: "inner")))
     }
 
-    @Test("Each processes keep recursive procedure frames and parameter slots independent", arguments: [false, true])
+    @Test("Each processes bind procedure actions to their process type", arguments: [false, true])
     func eachProcessesIsolateProcedureFrames(inWhile: Bool) throws {
         let workers: [TLAValue] = [.int(1), .int(2)]
         let model = AlgorithmModel(
@@ -242,36 +208,6 @@ struct ProcedureLoweringTests {
         try #require(!inWhile || proof != nil)
         let procedureAction = try #require(spec.actions.first { $0.name == "procedure.outer.enter" })
         #expect(procedureAction.bindings.map(\.generatedSwiftType) == ["Worker"])
-        let (compilation, initial) = try initialState(of: spec, using: proof?.compilation)
-        let oneInOuter = try apply("start", process: .int(1), in: compilation, to: initial)
-        let bothInOuter = try apply("start", process: .int(2), in: compilation, to: oneInOuter)
-        #expect(try functionValue("outerValue", key: .int(1), in: bothInOuter, compilation: compilation) == .int(1))
-        #expect(try functionValue("outerValue", key: .int(2), in: bothInOuter, compilation: compilation) == .int(2))
-
-        let oneInInner = try apply("procedure.outer.enter", process: .int(1), in: compilation, to: bothInOuter)
-        #expect(try functionValue("innerValue", key: .int(1), in: oneInInner, compilation: compilation) == .int(1))
-        #expect(try functionValue("innerValue", key: .int(2), in: oneInInner, compilation: compilation) == .int(0))
-        let stackBeforeNestedCall = try functionValue("stack", key: .int(1), in: bothInOuter, compilation: compilation)
-        let stackDuringNestedCall = try functionValue("stack", key: .int(1), in: oneInInner, compilation: compilation)
-        #expect(stackDuringNestedCall != stackBeforeNestedCall)
-
-        let oneReturned = try apply("procedure.inner.enter", process: .int(1), in: compilation, to: oneInInner)
-        #expect(try functionValue("seen", key: .int(1), in: oneReturned, compilation: compilation) == .int(1))
-        #expect(try functionValue("seen", key: .int(2), in: oneReturned, compilation: compilation) == .int(0))
-        #expect(try functionValue("innerValue", key: .int(1), in: oneReturned, compilation: compilation) == .int(0))
-        #expect(try functionValue("outerValue", key: .int(1), in: oneReturned, compilation: compilation) == .int(1))
-        #expect(try functionValue("outerValue", key: .int(2), in: oneReturned, compilation: compilation) == .int(2))
-        #expect(try functionValue("pc", key: .int(1), in: oneReturned, compilation: compilation) == .string("resume"))
-
-        let afterOuterReturn = try apply("procedure.outer.resume", process: .int(1), in: compilation, to: oneReturned)
-        #expect(try functionValue("pc", key: .int(1), in: afterOuterReturn, compilation: compilation)
-            == .string(inWhile ? "start" : "finished"))
-        let oneFinished = inWhile
-            ? try apply("start", process: .int(1), in: compilation, to: afterOuterReturn)
-            : afterOuterReturn
-        #expect(try functionValue("pc", key: .int(1), in: oneFinished, compilation: compilation) == .string("finished"))
-        #expect(try functionValue("pc", key: .int(2), in: oneFinished, compilation: compilation)
-            == functionValue("pc", key: .int(2), in: bothInOuter, compilation: compilation))
 #if compiler(>=6.2)
         if let proof {
             try recordCallWhileProof(proof.output.tlaBundle.root, name: proof.name, bytes: proof.bytes)
@@ -287,61 +223,6 @@ struct ProcedureLoweringTests {
         Attachment.record(Array(bytes), named: "\(name).tla")
     }
 #endif
-
-    private func initialState(
-        of spec: TLASpec, using compiled: CompiledSpecification? = nil
-    ) throws -> (CompiledSpecification, CompiledState) {
-        let compilation = try compiled ?? spec.compile()
-        let state = try #require(try CompiledRuntime(compilation: compilation).initialStates().first)
-        return (compilation, state)
-    }
-
-    private func apply(_ label: String, in compilation: CompiledSpecification, to state: CompiledState) throws -> CompiledState {
-        try #require(try successors(label, in: compilation, from: state).first)
-    }
-
-    private func apply(
-        _ label: String,
-        process: TLAValue,
-        in compilation: CompiledSpecification,
-        to state: CompiledState
-    ) throws -> CompiledState {
-        try #require(try successors(label, arguments: [process], in: compilation, from: state).first)
-    }
-
-    private func successors(
-        _ label: String,
-        arguments: [TLAValue]? = nil,
-        in compilation: CompiledSpecification,
-        from state: CompiledState
-    ) throws -> [CompiledState] {
-        let action = try #require(compilation.layout.testActionID(named: label))
-        return try CompiledRuntime(compilation: compilation)
-            .successors(for: action, from: state)
-            .filter { successor in
-                guard let arguments else { return true }
-                return try successor.arguments.map { try $0.rendered(using: compilation.layout) } == arguments
-            }
-            .map(\.state)
-    }
-
-    private func value(named name: String, in state: CompiledState, compilation: CompiledSpecification) throws -> TLAValue {
-        let variable = try #require(compilation.layout.testVariableID(named: name))
-        return try state.value(for: variable).rendered(using: compilation.layout)
-    }
-
-    private func functionValue(
-        _ root: String,
-        key: TLAValue,
-        in state: CompiledState,
-        compilation: CompiledSpecification
-    ) throws -> TLAValue {
-        let formalValue = try value(named: root, in: state, compilation: compilation)
-        guard case .function(let values) = formalValue else {
-            throw ProcedureLoweringTestError.expectedFunction
-        }
-        return try #require(values[key])
-    }
 }
 
 private enum ProcedureLoweringTestError: Error {

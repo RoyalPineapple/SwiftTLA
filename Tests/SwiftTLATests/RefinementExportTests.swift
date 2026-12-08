@@ -46,9 +46,6 @@ struct RefinementExportTests {
             Refinement(_name: "Refines", instance: instance, mappings: [.init(value, from: value)])
         }
         let compilation = try source.compile()
-        let valueID = try #require(compilation.layout.testVariableID(named: "value"))
-        let initial = try #require(try CompiledRuntime(compilation: compilation).initialStates().first)
-        #expect(try initial.value(for: valueID) == .integer(0))
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let module = try program.renderModule()
         var rootConstantNames = [marker]

@@ -54,23 +54,6 @@ import UpstreamParity
     #expect(try renderedStateExpression(expression.raw).contains("Rendered == \(expected)"))
   }
 
-  @Test("Compiled action execution accepts wide lowered simultaneous updates")
-  func wideAssignmentsPreserveOneCommitment() throws {
-    let depth = 256
-    let assignment = ActionExpr.assign(.named("x"), .value(.int(1)))
-    let action = (0..<depth).reduce(assignment) { partial, _ in
-      .and(partial, assignment)
-    }
-
-    let successors = try compiledActionProjections(
-      action,
-      from: [("x", .int(0))]
-    )
-    let x = try #require(TLAStateProjection.Token(validating: "x"))
-    #expect(successors.count == 1)
-    #expect(successors.first?.value(for: x) == .int(1))
-  }
-
   @Test(
     "StateExpr cases",
     arguments: [

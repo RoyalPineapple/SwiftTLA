@@ -161,9 +161,6 @@ struct CompiledSpecificationRendererTests {
                                                  "TRUE", "FALSE", "BOOLEAN", "STRING"]))
             #expect(varied.layout.actions.map(\.declaration.name) == names)
             if names.count > 1 { #expect(!formalNames.contains("Next")) }
-            let runtime = CompiledRuntime(compilation: varied)
-            let initial = try #require(try runtime.initialStates().first)
-            #expect(Set(try runtime.successors(from: initial).map(\.action)) == Set(varied.layout.actions.map(\.id)))
             do {
                 let output = try varied.render().tlaBundle.tla
                 let actionName = try #require(varied.layout.actions.first?.renderedName)

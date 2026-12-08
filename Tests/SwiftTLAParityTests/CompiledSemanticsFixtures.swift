@@ -4,23 +4,6 @@ import SwiftTLANativeCompiler
 @testable import SwiftTLA
 import Testing
 
-func compiledActionProjections(
-  _ body: ActionExpr, from values: [(String, TLAValue)]
-) throws -> [TLAStateProjection] {
-  let spec = TLASpec(
-    name: "ActionFixture",
-    variables: values.map { NamedVar(name: $0.0, initial: $0.1) },
-    actions: [NamedAction(name: "step", body: body)],
-    invariants: []
-  )
-  let compilation = try spec.compile()
-  let runtime = CompiledRuntime(compilation: compilation)
-  let state = try #require(try runtime.initialStates().first)
-  let action = try #require(compilation.layout.testActionID(named: "step"))
-  return try runtime.successors(for: action, from: state)
-    .map { try $0.state.projection(using: compilation.layout) }
-}
-
 func renderedStateExpression(
   _ expression: StateExpr,
   variables: [String] = ["x", "a", "b", "s"]

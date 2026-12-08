@@ -148,12 +148,9 @@ struct PropertyDeclarationNamesTests {
         }
         let first = try compiled("First label")
         #expect(first.identity == (try compiled("Second label")).identity)
-        let runtime = CompiledRuntime(compilation: first)
-        let initial = try #require(try runtime.initialStates().first)
         let queries = (first.semantics.behavior.invariants + first.semantics.behavior.reachabilityProperties).map(\.predicate)
             + first.semantics.behavior.temporalProperties.flatMap { $0.expression.predicates }
         #expect(queries.count == 1)
-        #expect(try runtime.predicateHolds(try #require(queries.first), in: initial))
         #expect(first.layout.properties.map(\.declaration.name) == [name])
         #expect(first.layout.propertyDisplayName(try #require(first.layout.properties.first).id) == "First label")
         #expect(first.description.invariants + first.description.reachabilityProperties + first.description.temporalProperties == [name])

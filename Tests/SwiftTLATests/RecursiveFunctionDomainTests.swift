@@ -25,22 +25,6 @@ private struct BoundedRecursiveCall {
 @Suite struct RecursiveFunctionDomainTests {
     @Test("Recursive calls check the callee's domain before entering its body")
     func checksDomainAcrossRecursiveCalls() throws {
-        let compilation = try BoundedRecursiveCall.spec.compile()
-        let runtime = CompiledRuntime(compilation: compilation)
-        let initial = try #require(try runtime.initialStates().first)
-        let action = try #require(compilation.layout.testActionID(named: "advance"))
-        #expect(throws: EvalError.recursiveArgumentOutsideDomain) {
-            try runtime.successors(for: action, from: initial)
-        }
-        var compiledFailures: [NativeMachineEvaluationError] = []
-        do {
-            try _visitNativeInitialBranch {
-                _ = try runtime.successors(for: action, from: initial)
-            } onEvaluationFailure: { compiledFailures.append($0) }
-        } catch {
-            Issue.record("A logical recursive-domain failure escaped branch recovery: \(error)")
-        }
-        #expect(compiledFailures == [.functionArgumentOutsideDomain])
         var machine = try BoundedRecursiveCall.makeMachine()
         let before = machine.state
         #expect(throws: NativeMachineEvaluationError.functionArgumentOutsideDomain) {

@@ -132,23 +132,6 @@ struct GuardedStepExecutionTests {
         let loop = try #require(compiled.procedureLoopSources.first)
         let shared = try #require(compiled.program.layout.variables.first { $0.declaration.name == "bodyReady" })
         let local = try #require(compiled.program.layout.variables.first { loop.localRoots.contains($0.declaration.name) })
-        let value = try #require(compiled.program.layout.variables.first { $0.declaration.name == "value" })
-        let enter = try #require(compiled.program.layout.testActionID(named: "enter"))
-        let prepare = try #require(compiled.program.layout.testActionID(named: loop.action))
-        let runtime = CompiledRuntime(program: compiled.program)
-        let entries = try runtime.initialStates().flatMap { try runtime.successors(for: enter, from: $0) }
-        let entered = try #require(entries.first)
-        let worker = try #require(entered.arguments.first)
-        let permission: CompiledValue? = switch try entered.state.value(for: local.id) {
-        case .function(let values): values[worker]
-        default: nil
-        }
-        #expect(try entered.state.value(for: shared.id) == .boolean(true))
-        #expect(permission == .boolean(true))
-        #expect(try entered.state.value(for: value.id) == .integer(1))
-        let successors = try runtime.successors(for: prepare, from: entered.state)
-        let completed = try #require(successors.first { $0.arguments == entered.arguments })
-        #expect(try completed.state.value(for: value.id) == .integer(3))
 
         let module = try compiled.program.renderModule()
         let configuration = module.configuration

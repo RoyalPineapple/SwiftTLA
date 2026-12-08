@@ -145,11 +145,6 @@ struct NativeCodeGenerationTests {
             let api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions)
             #expect(api.actions.first?.bindings.first?.swiftIdentifier == sourceName)
             #expect(api.actions.first?.bindings.first?.isPublic == true)
-            let runtime = CompiledRuntime(compilation: compilation)
-            let initial = try #require(try runtime.initialStates().first)
-            let count = try #require(compilation.layout.testVariableID(named: "count"))
-            #expect(Set(try runtime.successors(from: initial).map { try $0.state.value(for: count) })
-                == [.integer(1), .integer(2)])
             var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "BindingNames", program: program))
             let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
             #expect(generated.contains("_\(name)_\(parameter.ordinal)"))
@@ -236,17 +231,6 @@ struct NativeCodeGenerationTests {
         #expect(access.resultType == .int)
         try access.operation.apply(to: &values, operandCount: 1)
         #expect(values == [.integer(0)])
-        let runtime = CompiledRuntime(compilation: compilation)
-        let initial = try #require(try runtime.initialStates().first)
-        for invariant in compilation.semantics.behavior.invariants {
-            if invariant.name == "StrictRead" {
-                #expect(throws: EvalError.divisionByZero) {
-                    try runtime.invariantHolds(invariant, in: initial)
-                }
-            } else {
-                #expect(try runtime.invariantHolds(invariant, in: initial))
-            }
-        }
         let bundle = try compilation.render().tlaBundle
         let typed = try program.renderModule().renderedModuleSource
         for source in [bundle.tla, typed] {
@@ -786,78 +770,6 @@ struct NativeCodeGenerationTests {
         #expect(program.functions.count == 1)
         let function = try #require(program.functions.first)
         #expect(function.body.operation == .value(.boolean(true)))
-        let runtime = CompiledRuntime(program: program)
-        let initial = try #require(try runtime.initialStates().first)
-        #expect(try runtime.invariantHolds(try #require(program.behavior.invariants.first), in: initial))
-    }
-
-    @Test("Resolved calls execute during initialization")
-    func initializesThroughResolvedCalls() throws {
-        let source = TLASpec(name: "InitialCall", variables: [
-            .init(name: "value", initialization: .expression(.letIn([
-                LocalOperator("Seed", body: .int(3))
-            ], .recursiveCall("Seed", []))), origin: .source)
-        ], actions: [], invariants: [])
-        let compilation = try source.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let states = try CompiledRuntime(program: program).initialStates()
-        #expect(try states == CompiledRuntime(compilation: compilation).initialStates())
-        #expect(try #require(states.first).value(for: .init(ordinal: 0)) == .integer(3))
-    }
-
-    @Test("Forwarded callbacks retain captured values across resolved calls")
-    func forwardsResolvedCallbacks() throws {
-        let callback = FormalOperator.lambda(.init(parameters: ["item"],
-            body: .add(.variable("item"), .variable("offset"))))
-        let source = TLASpec(name: "ForwardedCallback", variables: [], actions: [], invariants: [
-            .init(name: "Result", body: .letValue("offset", .int(7), .equal(
-                .operatorApplication(.reference("Forward", arity: 2), [
-                    .operator(callback), .value(.int(2))
-                ]), .int(9))))
-        ], formalOperatorDefinitions: [
-            .init(name: "Apply", parameters: [.operator("operation", arity: 1), .value("value")],
-                body: .operatorApplication(.reference("operation", arity: 1), [.value(.variable("value"))])),
-            .init(name: "Forward", parameters: [.operator("operation", arity: 1), .value("value")],
-                body: .operatorApplication(.reference("Apply", arity: 2), [
-                    .operator(.reference("operation", arity: 1)), .value(.variable("value"))
-                ]))
-        ])
-        let compilation = try source.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let runtime = CompiledRuntime(program: program)
-        let initial = try #require(try runtime.initialStates().first)
-        #expect(try runtime.invariantHolds(try #require(program.behavior.invariants.first), in: initial))
-    }
-
-    @Test("Resolved actions share choice, binding, and simultaneous-update enumeration")
-    func enumeratesResolvedActions() throws {
-        let specification = TLASpec(name: "ResolvedActions", variables: [
-            .init(name: "first", initial: .int(0)), .init(name: "second", initial: .int(1))
-        ], actions: [.init(name: "choose", body:
-            .or(
-                .existsAction("choice", .value(.set([.int(2), .int(3)])),
-                    .define("selected", .variable("choice"),
-                        .ifElse(.value(.bool(true)),
-                            .and(.assign(.named("first"), .variable("second")),
-                                 .assign(.named("second"), .variable("selected"))),
-                            .unchanged(.named("first"))))),
-                .and(.guard_(.value(.bool(false))),
-                     .assign(.named("first"), .divide(.value(.int(1)), .value(.int(0)))))))
-        ], invariants: [])
-        let compilation = try specification.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let runtime = CompiledRuntime(compilation: compilation)
-        let initial = try #require(try runtime.initialStates().first)
-        let resolved = try CompiledRuntime(program: program).successors(from: initial)
-        let formal = try runtime.successors(from: initial)
-        #expect(resolved.count == 2)
-        #expect(resolved.map(\.state) == formal.map(\.state))
-        #expect(resolved.map(\.arguments) == formal.map(\.arguments))
-        #expect(resolved.map(\.action) == formal.map(\.action))
-        let first = try #require(program.layout.variables.first?.id)
-        let second = try #require(program.layout.variables.last?.id)
-        #expect(try resolved.map { try $0.state.value(for: first) } == [.integer(1), .integer(1)])
-        #expect(try resolved.map { try $0.state.value(for: second) } == [.integer(2), .integer(3)])
     }
 
     @Test("Native emission plans each execution and temporal function once")
@@ -938,11 +850,6 @@ struct NativeCodeGenerationTests {
         }
         #expect(predicate.enabledActions == [ready, advance])
         #expect(predicate.expression.resultType == .bool)
-        let runtime = CompiledRuntime(compilation: compilation)
-        let initial = try #require(runtime.initialStates().first)
-        #expect(try runtime.invariantHolds(invariant, in: initial))
-        let successor = try #require(runtime.successors(for: advance, from: initial).first)
-        #expect(try !runtime.invariantHolds(invariant, in: successor.state))
     }
 
     @Test("Enum emission uses resolved formal order rather than declaration order")
@@ -1377,12 +1284,6 @@ extension NativeCodeGenerationTests {
         let model = try TLASpecVerifier.parseAndVerify(declaration)
         let compilation = try parsedAuthoredStateSpec(declaration).compile()
         #expect(model.program.identity == compilation.identity)
-        let runtime = CompiledRuntime(compilation: compilation)
-        let initial = try #require(try runtime.initialStates().first)
-        let action = try #require(compilation.layout.testActionID(named: "advance"))
-        let count = try #require(compilation.layout.testVariableID(named: "count"))
-        let successor = try #require(try runtime.successors(for: action, from: initial).first)
-        #expect(try successor.state.value(for: count) == .integer(12))
     }
 
     @Test("Nested state-dependent updates emit valid Swift")

@@ -190,19 +190,7 @@ struct SequentialLoopControlTests {
             let captures = blocked.observations.filter { if case .capture = $0 { return true }; return false }
             #expect(captures.count == (captureFirst ? 2 : 1))
 
-            let runtime = CompiledRuntime(compilation: compilation)
-            let advance = try #require(compilation.layout.testActionID(named: "advance"))
-            let zero = try #require(try runtime.initialStates().first)
             let value = try #require(compilation.layout.testVariableID(named: "value"))
-            let one = try zero.updating(value, to: .integer(1))
-            #expect(try runtime.successors(for: advance, from: zero).isEmpty)
-            if captureFirst {
-                #expect(throws: EvalError.integerOverflow(.addition, operands: [1, Int.max])) {
-                    try runtime.successors(for: advance, from: one)
-                }
-            } else {
-                #expect(try runtime.successors(for: advance, from: one).isEmpty)
-            }
 
             let macroCompilation = try TLASpecVerifier.parseAndVerify(declaration)
             let program = macroCompilation.program

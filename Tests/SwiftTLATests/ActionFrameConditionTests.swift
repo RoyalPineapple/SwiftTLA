@@ -140,41 +140,6 @@ struct ActionFrameConditionTests {
             variables: variables) == .and(write, disabled))
     }
 
-    @Test("Frame completion cannot capture a continuation's state reads")
-    func completionRenamesOnlyCapturingBinders() throws {
-        let compilation = try canonicalTestSpec(
-            variables: [("value", .value(.int(3))), ("copied", .value(.int(0)))],
-            actions: [("copy", .and(
-                .existsAction("value", .setLiteral([.int(1)]), .guard_(.bool(true))),
-                .assign(.named("copied"), .variable("value"))
-            ), [])]
-        ).compile()
-        let runtime = CompiledRuntime(compilation: compilation)
-        let initial = try #require(try runtime.initialStates().first)
-        let next = try #require(try runtime.successors(from: initial).first)
-        let copied = try #require(compilation.layout.testVariableID(named: "copied"))
-        #expect(try next.state.value(for: copied) == .integer(3))
-    }
-
-    @Test("UNCHANGED disables conflicting assignments in either order")
-    func unchangedDisablesConflictingUpdatesInEitherOrder() throws {
-        let unchanged = ActionExpr.unchanged(.named("value"))
-        let updates: [ActionExpr] = [
-            .assign(.named("value"), .int(1)),
-            .existsAction("selected", .setLiteral([.int(1)]), .assign(.named("value"), .variable("selected")))
-        ]
-        for update in updates {
-            for body in [ActionExpr.and(update, unchanged), .and(unchanged, update)] {
-                let compilation = try canonicalTestSpec(
-                    variables: [("value", .value(.int(0)))], actions: [("change", body, [])]
-                ).compile()
-                let runtime = CompiledRuntime(compilation: compilation)
-                let initial = try #require(try runtime.initialStates().first)
-                #expect(try runtime.successors(from: initial).isEmpty)
-            }
-        }
-    }
-
     @Test("a conflicting conjunction leaves an alternative generated transition enabled")
     func conflictingConjunctionDoesNotAbortAlternative() throws {
         let machine = try ConjunctiveFrameModel.makeMachine()
@@ -184,23 +149,5 @@ struct ActionFrameConditionTests {
         let successors = try machine.successors(for: .choose)
         #expect(successors.count == 1)
         #expect(successors.first?.state.value == 0)
-    }
-
-    @Test("UNCHANGED permits matching assignments and independent updates")
-    func unchangedPreservesConsistentFrameConditions() throws {
-        let compilation = try canonicalTestSpec(
-            variables: [("value", .value(.int(0))), ("other", .value(.int(0)))],
-            actions: [("change", .and(
-                .unchanged(.named("value")),
-                .and(.assign(.named("value"), .int(0)), .assign(.named("other"), .int(1)))
-            ), [])]
-        ).compile()
-        let runtime = CompiledRuntime(compilation: compilation)
-        let initial = try #require(try runtime.initialStates().first)
-        let next = try #require(try runtime.successors(from: initial).first)
-        let unchanged = try #require(compilation.layout.testVariableID(named: "value"))
-        let updated = try #require(compilation.layout.testVariableID(named: "other"))
-        #expect(try next.state.value(for: unchanged) == .integer(0))
-        #expect(try next.state.value(for: updated) == .integer(1))
     }
 }

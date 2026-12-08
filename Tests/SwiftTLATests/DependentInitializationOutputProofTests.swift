@@ -115,20 +115,8 @@ struct DependentInitializationOutputProofTests {
             proof
         }
         let fallibleProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: fallible.compile()))
-        let outcomes = try CompiledRuntime(program: fallibleProgram).initialOutcomes()
-        try #require(outcomes.states.count == 1)
         let seedID = try #require(fallibleProgram.layout.variables.first { $0.declaration.name == "seed" }).id
         let choiceID = try #require(fallibleProgram.layout.variables.first { $0.declaration.name == "choice" }).id
-        #expect(try outcomes.states[0].value(for: seedID) == .integer(0))
-        #expect(try outcomes.states[0].value(for: choiceID) == .integer(0))
-        #expect(outcomes.firstFailure == .integerOverflow(.addition, operands: [1, Int.max]))
-        #expect(outcomes.firstFailureInitializerOrdinal == choiceID.ordinal)
-        try #require(outcomes.failures.count == 1)
-        let seed = try #require(TLAStateProjection.Token(validating: "seed"))
-        #expect(outcomes.failures[0].site == .initializer(choiceID.ordinal))
-        #expect(try outcomes.failures[0].formalBindingsBeforeFailure() == TLAStateProjection(validating: [
-            .init(token: seed, value: .int(1))
-        ]))
         var fallibleEmitter = NativeSwiftEmitter(model: try MacroCompilation(
             typeName: "DependentInitializationOutputProofModel", program: fallibleProgram))
         let native = try #require(try fallibleEmitter.machineMembers().first {
@@ -334,21 +322,12 @@ struct DependentInitializationOutputProofTests {
             }
             proof
         }
-        for (label, specification, expectedChoices) in [
-            ("plainSet", plainSet, [0, Int.max]),
-            ("afterRange", afterRange, [Int.max]),
+        for (label, specification) in [
+            ("plainSet", plainSet),
+            ("afterRange", afterRange),
         ] {
             let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-            let seed = try #require(program.layout.variables.first { $0.declaration.name == "seed" }).id
             let choice = try #require(program.layout.variables.first { $0.declaration.name == "choice" }).id
-            let outcomes = try CompiledRuntime(program: program).initialOutcomes()
-            try #require(outcomes.states.count == expectedChoices.count)
-            #expect(try outcomes.states.map { try $0.value(for: seed) }
-                == expectedChoices.map { _ in CompiledValue.integer(0) })
-            #expect(Set(try outcomes.states.map { try $0.value(for: choice) })
-                == Set(expectedChoices.map(CompiledValue.integer)))
-            #expect(outcomes.firstFailure == .integerOverflow(.addition, operands: [1, Int.max]))
-            #expect(outcomes.firstFailureInitializerOrdinal == choice.ordinal)
             var emitter = NativeSwiftEmitter(model: try MacroCompilation(
                 typeName: "DependentInitializationOutputProofModel", program: program))
             _ = try emitter.machineMembers()
@@ -642,9 +621,6 @@ struct DependentInitializationOutputProofTests {
         let assumptionOnly = try TLASpecVerifier.parseAndVerify(assumptionOnlyDeclaration)
         #expect(assumptionOnly.program.layout.variables.isEmpty)
         #expect(assumptionOnly.program.behavior.initializations.isEmpty)
-        let emptyStateOutcomes = try CompiledRuntime(program: assumptionOnly.program).initialOutcomes()
-        #expect(emptyStateOutcomes.states.count == 1)
-        #expect(emptyStateOutcomes.failures.isEmpty)
         var assumptionOnlyEmitter = NativeSwiftEmitter(model: assumptionOnly)
         let emptyStateInitial = try #require(try assumptionOnlyEmitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"

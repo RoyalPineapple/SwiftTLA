@@ -20,9 +20,6 @@ struct UnboundedSequenceTests {
             try UnboundedSequenceModel.Machine.initialOutcomes()
         }
         let compilation = try UnboundedSequenceModel.spec.compile()
-        #expect(throws: EvalError.nonEnumerableSequenceDomain) {
-            try CompiledRuntime(compilation: compilation).initialOutcomes()
-        }
         let bundle = try compilation.render().tlaBundle
         #expect(bundle.tla.contains("Seq({1, 2})"))
     }

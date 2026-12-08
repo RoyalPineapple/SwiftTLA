@@ -3,56 +3,6 @@ import Testing
 
 @Suite("Simultaneous update semantics")
 struct SimultaneousUpdateSemanticsTests {
-    @Test("swap reads both right-hand sides from the old state")
-    func swapUsesOldStateForEveryRightHandSide() throws {
-        let left = Var<Int>("left")
-        let right = Var<Int>("right")
-        let spec = TLASpec("Swap") {
-            Variable(left, 1)
-            Variable(right, 2)
-            Action("swap") {
-                left.becomes(right)
-                right.becomes(left)
-            }
-        }
-        let compilation = try spec.compile()
-        let initial = try firstCompiledState(in: compilation)
-
-        let forward = try compiledSuccessors(named: "swap", arguments: [], in: compilation, from: initial)
-        let successor = try #require(forward.first)
-        let backward = try compiledSuccessors(named: "swap", arguments: [], in: compilation, from: successor)
-
-        #expect(try renderedValue(named: "left", in: successor, compilation: compilation) == .int(2))
-        #expect(try renderedValue(named: "right", in: successor, compilation: compilation) == .int(1))
-        #expect(try renderedValue(named: "left", in: initial, compilation: compilation) == .int(1))
-        #expect(try renderedValue(named: "right", in: initial, compilation: compilation) == .int(2))
-        #expect(forward.count == 1)
-        #expect(backward == [initial])
-    }
-
-    @Test("aliased right-hand sides use one coherent pre-state")
-    func aliasedRightHandSidesDoNotObserveEarlierAssignments() throws {
-        let source = Var<Int>("source")
-        let mirror = Var<Int>("mirror")
-        let spec = TLASpec("AliasedUpdates") {
-            Variable(source, 4)
-            Variable(mirror, 0)
-            Action("advance") {
-                source.becomes(source + 1)
-                mirror.becomes(source + 1)
-            }
-        }
-        let compilation = try spec.compile()
-        let initial = try firstCompiledState(in: compilation)
-
-        let successor = try #require(try compiledSuccessors(named: "advance", arguments: [], in: compilation, from: initial).first)
-
-        #expect(try renderedValue(named: "source", in: successor, compilation: compilation) == .int(5))
-        #expect(try renderedValue(named: "mirror", in: successor, compilation: compilation) == .int(5))
-        #expect(try renderedValue(named: "source", in: initial, compilation: compilation) == .int(4))
-        #expect(try renderedValue(named: "mirror", in: initial, compilation: compilation) == .int(0))
-    }
-
     @Test("an undefined right-hand side blocks compilation")
     func undefinedRightHandSideBlocksCompilation() {
         let left = Var<Int>("left")

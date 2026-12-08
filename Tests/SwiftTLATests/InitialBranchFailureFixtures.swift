@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 private extension SwiftTLA.TLAStateProjection.Token {
     init?(validating identifier: Swift.String) {
-        let compiled = try! CompiledRuntime(compilation: InitialFailureOrderModel.spec.compile()).initialOutcomes()
+        let compiled = try! InitialFailureOrderModel.Machine.initialOutcomes()
         self = try! compiled.failures[0].formalBindingsBeforeFailure().entries[0].token
     }
 }
@@ -14,7 +14,7 @@ private extension SwiftTLA.TLAValue {
 
 private extension SwiftTLA.TLAStateProjection.Entry {
     init(token: TLAStateProjection.Token, value: TLAValue) {
-        let compiled = try! CompiledRuntime(compilation: InitialFailureOrderModel.spec.compile()).initialOutcomes()
+        let compiled = try! InitialFailureOrderModel.Machine.initialOutcomes()
         self = try! compiled.failures[0].formalBindingsBeforeFailure().entries[0]
     }
 }
@@ -22,7 +22,7 @@ private extension SwiftTLA.TLAStateProjection.Entry {
 private extension SwiftTLA.InitialEvaluationFailure {
     init(site: Site, failure: NativeMachineEvaluationError,
          projectingBefore: @escaping @Sendable () throws -> TLAStateProjection) {
-        let compiled = try! CompiledRuntime(compilation: InitialFailureOrderModel.spec.compile()).initialOutcomes()
+        let compiled = try! InitialFailureOrderModel.Machine.initialOutcomes()
         self = compiled.failures[0]
     }
 }
