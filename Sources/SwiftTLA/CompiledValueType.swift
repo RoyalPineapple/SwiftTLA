@@ -38,6 +38,13 @@ package indirect enum CompiledValueType: Hashable, Sendable {
         }
     }
 
+    package var hasRecordDomain: Bool {
+        if let alternatives = unionAlternatives {
+            return !alternatives.isEmpty && alternatives.allSatisfy(\.hasRecordDomain)
+        }
+        return recordFields != nil
+    }
+
     package func updatingRecordFields(_ fields: [CompiledFieldType]) throws -> Self {
         switch self {
         case .record: return .record(fields)
@@ -52,9 +59,14 @@ package indirect enum CompiledValueType: Hashable, Sendable {
         case .dictionary(let key, let value): [key, value]
         case .oneOf(let first, let second): [first, second]
         case .record(let fields), .nominalRecord(_, let fields): fields.map(\.type)
-        case .tuple(let values), .union(let values): values
+        case .tuple(let layout): layout
+        case .union(let values): values
         default: []
         }
+    }
+
+    package var componentsRecursivelyContainString: Bool {
+        self == .string || components.contains { $0.componentsRecursivelyContainString }
     }
 
     private func embeds(_ other: CompiledValueType) -> Bool {
@@ -65,7 +77,9 @@ package indirect enum CompiledValueType: Hashable, Sendable {
         case (.array(let a), .array(let b)), (.set(let a), .set(let b)): return a.embeds(b)
         case (.dictionary(let a, let b), .dictionary(let c, let d)): return a.embeds(c) && b.embeds(d)
         case (.oneOf(let a, let b), .oneOf(let c, let d)): return a.embeds(c) && b.embeds(d)
-        case (.tuple(let a), .tuple(let b)), (.union(let a), .union(let b)):
+        case (.tuple(let a), .tuple(let b)):
+            return a.count == b.count && zip(a, b).allSatisfy { $0.embeds($1) }
+        case (.union(let a), .union(let b)):
             return a.count == b.count && zip(a, b).allSatisfy { $0.embeds($1) }
         case (.record(let a), .record(let b)) where a.map(\.name) == b.map(\.name):
             return zip(a, b).allSatisfy { $0.type.embeds($1.type) }
@@ -106,7 +120,8 @@ package indirect enum CompiledValueType: Hashable, Sendable {
         case .dictionary(let key, let value): key.resolved && value.resolved
         case .oneOf(let first, let second): first.resolved && second.resolved
         case .record(let fields), .nominalRecord(_, let fields): fields.allSatisfy { $0.type.resolved }
-        case .tuple(let elements), .union(let elements): elements.allSatisfy(\.resolved)
+        case .tuple(let elements): elements.allSatisfy(\.resolved)
+        case .union(let elements): elements.allSatisfy(\.resolved)
         default: true
         }
     }
@@ -124,7 +139,9 @@ package indirect enum CompiledValueType: Hashable, Sendable {
                 + second.missingTypePaths(from: path + ".second")
         case .record(let fields), .nominalRecord(_, let fields):
             return fields.flatMap { $0.type.missingTypePaths(from: path + "." + $0.name) }
-        case .tuple(let elements), .union(let elements):
+        case .tuple(let layout):
+            return layout.enumerated().flatMap { $0.element.missingTypePaths(from: path + "[\($0.offset + 1)]") }
+        case .union(let elements):
             return elements.enumerated().flatMap {
                 $0.element.missingTypePaths(from: path + "[\($0.offset + 1)]")
             }

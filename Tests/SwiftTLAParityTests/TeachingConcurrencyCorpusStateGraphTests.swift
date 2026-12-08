@@ -1,11 +1,14 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct TeachingConcurrencyCorpusStateGraphTests {
     @Test("The five-process Simple configuration checks its complete graph and three invariants")
     func configuredSimple() throws {
-        let scenario = try #require(TeachingSimpleN5Model.validationScenarios().first)
+        let scenario = TeachingSimpleChecks.published
         #expect(scenario.name == "simpleValidation")
         #expect(scenario.displayName == "Simple")
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
@@ -22,7 +25,7 @@ struct TeachingConcurrencyCorpusStateGraphTests {
 
     @Test("The eight-process SimpleRegular configuration checks its complete graph and three invariants")
     func configuredSimpleRegular() throws {
-        let scenario = try #require(TeachingSimpleRegularN8Model.validationScenarios().first)
+        let scenario = TeachingSimpleRegularChecks.published
         #expect(scenario.name == "simpleRegularValidation")
         #expect(scenario.displayName == "SimpleRegular")
         let run = try NativeScenarioRun(scenario, maximumStates: 300_000)

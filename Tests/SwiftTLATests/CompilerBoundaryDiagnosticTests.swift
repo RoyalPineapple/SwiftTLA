@@ -1,74 +1,83 @@
+import SwiftTLAModelExpansion
+import SwiftTLACompilerSupport
 import Foundation
 import Testing
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 @testable import SwiftTLA
 
 @Suite("Compiler boundary diagnostics")
 struct CompilerBoundaryDiagnosticTests {
-    @Test("Raw formal values cannot become generated Swift state")
-    func rawFormalStateTypePointsToDeclaration() throws {
-        for body in [
-            """
-            #spec { scope in
-                let value: SharedVariable<TLAValue> = scope.sharedVar(initial: 0)
+    @Test("a repeated default-start argument highlights the second argument")
+    func duplicateDefaultFieldLocation() throws {
+        let source = """
+        enum Counter {
+            struct State {
+                var count: Int
+                static var initial: Self { .init(count: 1, count: 2) }
             }
-            """,
-            """
-            #spec {
-                let algorithm = Algorithm(scoped: { scope in
-                    let value: SharedVariable<TLAValue> = scope.sharedVar(initial: 0)
-                    Do(Control.advance) { Stop() }
-                })
-                algorithm
-            }
-            """
-        ] {
-            let source = Parser.parse(source: """
-            struct InvalidModel {
-                enum Control: String, CaseIterable, FiniteTLAValueDomain { case advance }
-                static var spec: TLASpec { \(body) }
-            }
-            """)
-            let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-            let rawType = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == "TLAValue" })
-
-            do {
-                _ = try TLASpecVerifier.parseAndVerify(model)
-                Issue.record("A raw formal value must not become generated Swift state")
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.sourceSpan.location == .utf8Offset(
-                    rawType.positionAfterSkippingLeadingTrivia.utf8Offset), "\(diagnostic)")
-            }
-        }
-    }
-
-    @Test("Unsupported associated-value enum state points to its initializer")
-    func associatedValueEnumStatePointsToInitializer() throws {
-        let source = Parser.parse(source: """
-        struct InvalidModel {
-            enum Message { case payload(Int) }
+            enum Action: String, CaseIterable, Sendable { case stay }
             static var spec: TLASpec {
-                #spec { scope in
-                    let message = scope.sharedVar(initial: Message.payload(1))
+                #spec(State.self, actions: Action.self) { state in
+                    Do(Action.stay) { state.count.set(state.count) }
                 }
             }
         }
+        """
+        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
+        let duplicate = try #require(source.range(of: "count: 2"))
+        let offset = source[..<duplicate.lowerBound].utf8.count
+        do {
+            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            Issue.record("A repeated State.initial argument compiled")
+        } catch let diagnostic as SourceParseDiagnostic {
+            #expect(diagnostic.message == "Name each initial State field once.")
+            #expect(diagnostic.sourceSpan.location == .utf8Offset(offset))
+            #expect(parserDiagnostic(diagnostic, in: declaration).node.positionAfterSkippingLeadingTrivia.utf8Offset == offset)
+        }
+    }
+
+    @Test("Raw formal values cannot become generated Swift state")
+    func rawFormalStateTypePointsToDeclaration() throws {
+        let source = Parser.parse(source: """
+        struct InvalidModel {
+            struct State { var value: TLAValue = 0 }
+            static var spec: TLASpec { #spec(State.self) { _ in } }
+        }
         """)
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let initializer = try #require(Array(source.tokens(viewMode: .sourceAccurate))
-            .last { $0.text == "Message" })
+        let rawType = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == "TLAValue" })
+        do {
+            _ = try TLASpecVerifier.parseAndVerify(model)
+            Issue.record("A raw formal value must not become generated Swift state")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.sourceOffset == rawType.positionAfterSkippingLeadingTrivia.utf8Offset)
+            #expect(diagnostic.actual.contains("raw TLAValue"))
+        }
+    }
+
+    @Test("Unsupported associated-value enum state points to its type")
+    func associatedValueEnumStatePointsToType() throws {
+        let source = Parser.parse(source: """
+        struct InvalidModel {
+            enum Message { case payload(Int) }
+            struct State { var message: Message = Message.payload(1) }
+            static var spec: TLASpec { #spec(State.self) { _ in } }
+        }
+        """)
+        let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let fieldType = try #require(Array(source.tokens(viewMode: .sourceAccurate))
+            .filter { $0.text == "Message" }.dropFirst().first)
 
         do {
             _ = try TLASpecVerifier.parseAndVerify(model)
             Issue.record("An associated-value enum without a model-value contract must not become generated state")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.sourceSpan.location == .utf8Offset(
-                initializer.positionAfterSkippingLeadingTrivia.utf8Offset), "\(diagnostic)")
-            #expect(diagnostic.source == "Message.payload(1)")
-            #expect(diagnostic.nextSafeAction == "Use a supported typed model value or domain; arbitrary Swift expressions are not translated into generated state or TLA+.")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.sourceOffset == fieldType.positionAfterSkippingLeadingTrivia.utf8Offset)
+            #expect(diagnostic.actual.contains("Message"))
         }
     }
 
@@ -76,24 +85,21 @@ struct CompilerBoundaryDiagnosticTests {
     func unresolvedCollectionStatePointsToInitializer() throws {
         let source = Parser.parse(source: """
         struct InvalidModel {
-            static var spec: TLASpec {
-                #spec { scope in
-                    let items = scope.sharedVar(initial: [])
-                }
-            }
+            struct State { var items = [] }
+            static var spec: TLASpec { #spec(State.self) { _ in } }
         }
         """)
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let initializer = try #require(source.tokens(viewMode: .sourceAccurate)
-            .first { $0.text == "[" })
+        let field = try #require(source.tokens(viewMode: .sourceAccurate)
+            .first { $0.text == "items" })
 
         do {
             _ = try TLASpecVerifier.parseAndVerify(model)
             Issue.record("An empty collection without element type must not become generated state")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.sourceSpan.location == .utf8Offset(
-                initializer.positionAfterSkippingLeadingTrivia.utf8Offset))
-            #expect(diagnostic.nextSafeAction.contains("concrete type"))
+                field.positionAfterSkippingLeadingTrivia.utf8Offset))
+            #expect(diagnostic.message.contains("Give the field a type"))
         }
     }
 
@@ -109,7 +115,7 @@ struct CompilerBoundaryDiagnosticTests {
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
 
         do {
-            _ = try TLASpecVerifier.collectEnumVariables(from: declaration.memberBlock.members)
+            _ = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
             Issue.record("Expected an explicit unsupported enum raw value to fail.")
         } catch let error as ModelMacroError {
             #expect(error == .invalidEnumRawValue(typeName: "Phase", caseName: "waiting"))
@@ -200,22 +206,9 @@ struct CompilerBoundaryDiagnosticTests {
 
     @Test("A generated value type error points to the offending state declaration")
     func generatedTypeErrorPointsToStateDeclaration() throws {
-        for body in [
-            """
-            #spec { scope in
-                let count: SharedVariable<Int> = scope.sharedVar(initial: true)
-            }
-            """,
-            """
-            #spec {
-                let counter = Algorithm(scoped: { scope in
-                    let count: SharedVariable<Int> = scope.sharedVar(initial: true)
-                    Do(Control.advance) { Stop() }
-                })
-                counter
-            }
-            """,
-            """
+        for (fields, body) in [
+            ("struct State { var count: Int = true }", "#spec(State.self) { _ in }"),
+            ("", """
             #spec {
                 let counter = Algorithm(scoped: { scope in
                     Each(Control.all, scoped: { _, process in
@@ -225,19 +218,14 @@ struct CompilerBoundaryDiagnosticTests {
                 })
                 counter
             }
-            """,
-            """
-            #spec { scope in
-                let count: SharedVariable<Int> = scope.sharedVar(initial: true)
-                let auxiliary = TLASpec("Auxiliary") {}
-            }
-            """
+            """)
         ] {
             let source = Parser.parse(source: """
             struct InvalidModel {
                 enum Control: String, CaseIterable, FiniteTLAValueDomain {
                     case advance
                 }
+                \(fields)
                 static var spec: TLASpec {
                     \(body)
                 }
@@ -265,8 +253,9 @@ struct CompilerBoundaryDiagnosticTests {
             enum Step: String, CaseIterable, FiniteTLAValueDomain { case idle, advance }
             static var spec: TLASpec {
                 #spec {
+                    let members = Var<Set<Int>>("members")
+                    Variable(members, Set<Int>([0]))
                     let algorithm = Algorithm(scoped: { scope in
-                        let members = scope.sharedVar(initial: Set<Int>([0]))
                         Each(Set<Int>([1])) { _ in
                             Do(Step.idle) { Skip() }
                         }
@@ -312,8 +301,9 @@ struct CompilerBoundaryDiagnosticTests {
             enum ProcedureName: String, CaseIterable, FiniteTLAValueDomain { case helper }
             static var spec: TLASpec {
                 #spec {
+                    let count = Var<Int>("count")
+                    Variable(count, 0)
                     let algorithm = Algorithm(scoped: { scope in
-                        let count: SharedVariable<Int> = scope.sharedVar(initial: 0)
                         \(body)
                     })
                     algorithm
@@ -373,24 +363,25 @@ struct CompilerBoundaryDiagnosticTests {
 
     @Test("Generated property type errors point to their predicate registration")
     func generatedPropertyTypeErrorPointsToRegistration() throws {
-        for (handle, registration, insideAlgorithm, path) in [
-            ("Invariant", "Claim { 1 }", false, "invariants.Claim"),
-            ("Reachable", "Claim { 1 }", false, "reachabilityProperties.Claim"),
-            ("Invariant", "Claim { 1 }", true, "invariants.Claim"),
-            ("Eventually", "Claim(1)", false, "temporalProperties.Claim"),
-            ("Eventually", "Claim(1)", true, "temporalProperties.Claim")
+        for (handle, insideAlgorithm, path) in [
+            ("Invariant", false, "invariants.Claim"),
+            ("Reachable", false, "reachabilityProperties.Claim"),
+            ("Invariant", true, "invariants.Claim"),
+            ("Eventually", false, "temporalProperties.Claim"),
+            ("Eventually", true, "temporalProperties.Claim")
         ] {
+            let propertySource = "let Claim = " + handle + (handle == "Eventually" ? "(1)" : " { 1 }")
             let source = Parser.parse(source: """
         struct InvalidModel {
             enum Step: String, CaseIterable, FiniteTLAValueDomain { case advance }
             static var spec: TLASpec {
                 #spec {
-                    let Claim = \(handle)()
-                    \(insideAlgorithm ? "" : registration)
+                    \(insideAlgorithm ? "" : propertySource)
+                    let count = Var<Int>("count")
+                    Variable(count, 0)
                     let algorithm = Algorithm(scoped: { scope in
-                        let count = scope.sharedVar(initial: 0)
                         Do(Step.advance) { Stop() }
-                        \(insideAlgorithm ? registration : "")
+                        \(insideAlgorithm ? propertySource : "")
                     })
                     algorithm
                 }
@@ -398,7 +389,7 @@ struct CompilerBoundaryDiagnosticTests {
         }
         """)
             let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-            let registration = try #require(source.tokens(viewMode: .sourceAccurate).filter { $0.text == "Claim" }.last)
+            let registration = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == handle })
 
             do {
                 _ = try TLASpecVerifier.parseAndVerify(declaration)
@@ -427,7 +418,8 @@ struct CompilerBoundaryDiagnosticTests {
                         Variable(value, 0)
                         SwiftTLA.Action("stay") { value.stays }
                     }
-                    let count = scope.sharedVar(initial: 0)
+                    let count = Var<Int>("count")
+                    Variable(count, 0)
                     let target = Instance("Target", of: abstract)
                     target
                     let Refines = Refinement(instance: target,
@@ -460,7 +452,8 @@ struct CompilerBoundaryDiagnosticTests {
             static var spec: TLASpec {
                 #spec { scope in
                     let N = scope.parameter(as: Int.self, in: Int.all)
-                    let tpos = scope.sharedVar(initial: 0)
+                    let tpos = Var<Int>("tpos")
+                    Variable(tpos, 0)
                     Do(Step.stay) { Assign(tpos, to: tpos) }
                     let TD = Instance(of: AbstractModel.self) {
                         Bind(\\.N, to: tpos)
@@ -497,7 +490,8 @@ struct CompilerBoundaryDiagnosticTests {
             enum Step: String, CaseIterable, FiniteTLAValueDomain { case TD }
             static var spec: TLASpec {
                 #spec { scope in
-                    let count = scope.sharedVar(initial: 0)
+                    let count = Var<Int>("count")
+                    Variable(count, 0)
                     let advance = Do(Step.TD) { Assign(count, to: count + 1) }
                     advance
                     let TD = Instance(of: AbstractModel.self) {
@@ -534,7 +528,8 @@ struct CompilerBoundaryDiagnosticTests {
                         let value = Var<Int>("Value")
                         Variable(value, 0)
                     }
-                    let count = scope.sharedVar(initial: 0)
+                    let count = Var<Int>("count")
+                    Variable(count, 0)
                     let target = Instance("Target", of: abstract, with: [
                         ModuleArgument("Value", value: Unsupported())
                     ])
@@ -564,7 +559,8 @@ struct CompilerBoundaryDiagnosticTests {
         struct InvalidModel {
             static var spec: TLASpec {
                 #spec { scope in
-                    let count = scope.sharedVar(initial: 0)
+                    let count = Var<Int>("count")
+                    Variable(count, 0)
                     FormalDefinition("Refines", parameters: [], body: true, dependsOn: ["Missing"])
                 }
             }
@@ -598,8 +594,9 @@ struct CompilerBoundaryDiagnosticTests {
             static var spec: TLASpec {
                 #spec { scope in
                     \(input)
+                    let count = Var<Int>("count")
+                    Variable(count, 0)
                     let counter = Algorithm(scoped: { scope in
-                        let count = scope.sharedVar(initial: 0)
                         Do(Step.advance) { Stop() }
                     })
                     counter
@@ -638,8 +635,9 @@ struct CompilerBoundaryDiagnosticTests {
             static var spec: TLASpec {
                 #spec {
                     \(declaration)
+                    let count = Var<Int>("count")
+                    Variable(count, 0)
                     let algorithm = Algorithm(scoped: { scope in
-                        let count = scope.sharedVar(initial: 0)
                         \(algorithmPredicate)
                         Do(Step.advance) { Stop() }
                     })
@@ -671,8 +669,9 @@ struct CompilerBoundaryDiagnosticTests {
             static var spec: TLASpec {
                 #spec { scope in
                     let limit = scope.parameter(as: Int.self, in: 0...3)
+                    let count = Var<Int>("count")
+                    Variable(count, 0)
                     let counter = Algorithm(scoped: { scope in
-                        let count = scope.sharedVar(initial: 0)
                         Do(Step.advance) { Stop() }
                     })
                     counter
@@ -703,7 +702,8 @@ struct CompilerBoundaryDiagnosticTests {
             static var spec: TLASpec {
                 #spec { scope in
                     let limit = scope.parameter(as: Int.self, in: 0...3)
-                    let count = scope.sharedVar(initial: 0)
+                    let count = Var<Int>("count")
+                    Variable(count, 0)
                     let incomplete = Validation {}
                     incomplete
                 }
@@ -730,11 +730,11 @@ struct CompilerBoundaryDiagnosticTests {
             enum Member: String, CaseIterable, FiniteTLAValueDomain { case a, b }
             static var spec: TLASpec {
                 #spec { scope in
-                    let value = scope.sharedVar(initial: 0)
+                    let value = Var<Int>("value")
+                    Variable(value, 0)
                     let members = Symmetry(Set(Member.all))
                     members
-                    let progress = Eventually()
-                    progress(value == 1)
+                    Eventually("progress", value == 1)
                     let check = Validation {}.usingSymmetry(members)
                     check
                 }
@@ -764,7 +764,8 @@ struct CompilerBoundaryDiagnosticTests {
             enum Member: String, CaseIterable, FiniteTLAValueDomain { case a, b }
             static var spec: TLASpec {
                 #spec { scope in
-                    let value = scope.sharedVar(initial: 0)
+                    let value = Var<Int>("value")
+                    Variable(value, 0)
                     let first = Symmetry(Set(Member.all))
                     first
                     let second = Symmetry(Set(Member.all))
@@ -870,7 +871,8 @@ struct CompilerBoundaryDiagnosticTests {
                         Variable(value, 0)
                         SwiftTLA.Action("stay") { value.stays }
                     }
-                    let value = scope.sharedVar(initial: 0)
+                    let value = Var<Int>("value")
+                    Variable(value, 0)
                     Do(Step.stay) { Assign(value, to: value) }
                     let target = Instance("Abstract", of: abstract)
                     target
@@ -960,8 +962,9 @@ struct CompilerBoundaryDiagnosticTests {
     func parserAndResultBuilderShareCompilationIdentity() throws {
         let source = """
         {
+            let count = Var<Int>("count")
+            Variable(count, 0)
             let IdentityAlgorithm = Algorithm(scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
                 Do(TestControlLabel.increment) {
                     Assign(count, to: count + 1)
                     Stop()
@@ -980,8 +983,9 @@ struct CompilerBoundaryDiagnosticTests {
         )
         let parsedCompilation = try parsed.compile()
         let resultBuilderCompilation = try TLASpec("IdentityAlgorithm") {
+            let count = Var<Int>("count")
+            Variable(count, 0)
             Algorithm("IdentityAlgorithm", scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
                 Do(TestControlLabel.increment) {
                     Assign(count, to: count + 1)
                     Stop()
@@ -997,8 +1001,9 @@ struct CompilerBoundaryDiagnosticTests {
     func boundBuildersUseSwiftBindingIdentities() throws {
         let source = """
         {
+            let count = Var<Int>("count")
+            Variable(count, 0)
             let counter = Algorithm(scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
                 Do(TestControlLabel.increment) {
                     Assign(count, to: count + 1)
                     Stop()
@@ -1026,15 +1031,27 @@ struct CompilerBoundaryDiagnosticTests {
         #expect(parsed.sourceAlgorithms.map(\.model.name) == ["counter"])
         #expect(parsed.validationScenarios.map(\.name) == ["complete"])
         #expect(try parsed.compile().identity == labelled.compile().identity)
+
+        let inlineSource = source.replacingOccurrences(of: "let complete = Validation {}\n    complete",
+            with: #"SwiftTLA.Validation("complete", label: "Complete") {}"#)
+        let inlineClosure = try #require(Parser.parse(source: inlineSource)
+            .statements.first?.item.as(ClosureExprSyntax.self))
+        let inline = SpecParser.parseSpecClosure(named: "BoundBuilders", inlineClosure, sourceTypes: metadata)
+        #expect(inline.diagnostics.isEmpty)
+        #expect(inline.validationScenarios.map(\.displayLabel) == ["Complete"])
+        #expect(try inline.compile().identity == parsed.compile().identity)
     }
 
-    @Test("Algorithm and Validation require immutable bindings without positional names")
+    @Test("Implicit builder identities require immutable bindings and inline validation names are literal")
     func buildersRequireImmutableIdentityBindings() throws {
         for body in [
             "Algorithm {}",
             "Validation {}",
-            "Algorithm(\"Named\") {}",
-            "Validation(\"Named\") {}",
+            "Algorithm(\"\") {}",
+            "Algorithm(name) {}",
+            "Validation(\"\") {}",
+            "Validation(name) {}",
+            "Validation(\"bad \\(name)\") {}",
             "let algorithm = Algorithm(\"Named\") {}",
             "let validation = Validation(\"Named\") {}",
             "let algorithm = Algorithm(_name: \"Faked\") {}",
@@ -1051,6 +1068,17 @@ struct CompilerBoundaryDiagnosticTests {
             #expect(parsed.diagnostics[0].sourceSpan.location != .unavailable)
             #expect(parsed.sourceAlgorithms.isEmpty)
             #expect(parsed.validationScenarios.isEmpty)
+        }
+    }
+
+    @Test("#spec rejects unnamed inline Algorithm and Validation builders")
+    func macroRejectsInlineBuilders() throws {
+        let build = try buildExternalConsumer("InvalidInlineSpecBuilder")
+
+        #expect(build.status != 0)
+        #expect(build.output.contains("Use an immutable let binding for Algorithm or Validation"))
+        for line in [5, 9, 13] {
+            #expect(build.output.contains("main.swift:\(line):"))
         }
     }
 

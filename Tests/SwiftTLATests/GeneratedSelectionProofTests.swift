@@ -3,6 +3,7 @@ import Testing
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 @Suite("Generated selection proof input")
 struct GeneratedSelectionProofTests {
@@ -27,7 +28,7 @@ struct GeneratedSelectionProofTests {
         ]
         for entry in cases {
             let declaration = try #require(source.statements.compactMap {
-                $0.item.as(StructDeclSyntax.self)
+                $0.item.as(EnumDeclSyntax.self)
             }.first { $0.name.text == entry.model })
             let model = try TLASpecVerifier.parseAndVerify(declaration)
             var emitter = NativeSwiftEmitter(model: model)
@@ -39,6 +40,12 @@ struct GeneratedSelectionProofTests {
             if entry.cache {
                 let cache = try #require(members.first { $0.description.contains("let _closedChoice0") })
                 emitted = cache.description + "\n" + emitted
+            }
+            let references = Set(Parser.parse(source: emitted).tokens(viewMode: .sourceAccurate).map(\.text))
+            for member in members {
+                guard let name = member.as(FunctionDeclSyntax.self)?.name.text, references.contains(name),
+                      name.hasPrefix("_nativeOrder") || name.hasPrefix("_nativeValueRank") else { continue }
+                emitted += "\n" + member.description
             }
             let binderPattern = try Regex(#"___binder_SpecParser_[0-9]+_0_1"#)
             let binders = Set(emitted.matches(of: binderPattern).map { String(emitted[$0.range]) })
@@ -52,7 +59,7 @@ struct GeneratedSelectionProofTests {
                 .deletingLastPathComponent()
                 .appendingPathComponent("../../Verification/Semantics/\(entry.witness)")
                 .standardizedFileURL
-            let expected = Array(Parser.parse(source: try String(contentsOf: witness, encoding: .utf8))
+            let expected = Array(Parser.parse(source: nativeWitnessSource(try String(contentsOf: witness, encoding: .utf8)))
                 .tokens(viewMode: .sourceAccurate)).map(\.text)
             let actual = Array(Parser.parse(source: normalized).tokens(viewMode: .sourceAccurate)).map(\.text)
             #expect(actual == expected, "Generated output changed for \(entry.model)")

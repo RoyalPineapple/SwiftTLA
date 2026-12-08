@@ -2,14 +2,15 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct InvalidObservedModelState {
+enum InvalidObservedModelState {
+  struct State { var count = 0 }
   var count = 0 {
     didSet {}
   }
 
   static var spec: TLASpec {
-    #spec("InvalidObservedModelState") { scope in
-      let state = scope.sharedVar(initial: 0)
+    #spec(State.self) { state in
+      Invariant("Safe") { state.count == 0 }
     }
   }
 }

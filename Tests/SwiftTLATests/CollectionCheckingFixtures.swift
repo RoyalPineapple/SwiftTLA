@@ -2,136 +2,241 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct SetStepMachine {
-    enum Step: String, CaseIterable { case add, remove }
+enum SetStepMachine {
+    struct State {
+        var seen: Set<Int>
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case add
+        case remove
+    }
 
     static var spec: TLASpec {
-        #spec("SetStepMachine") { scope in
-            let seen = scope.sharedVar(initial: Set<Int>())
-            Do(Step.add) { Assign(seen, to: seen.inserting(1)) }
-            Do(Step.remove) {
-                When(seen.contains(1))
-                Assign(seen, to: seen.removing(1))
+        #spec(State.self, actions: Action.self, named: "SetStepMachine") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                seen: .value(Set<Int>()))
+
+            Do(Action.add) { Assign(state.seen, to: state.seen.inserting(1)) }
+            Do(Action.remove) {
+                Guard(state.seen.contains(1))
+                Assign(state.seen, to: state.seen.removing(1))
             }
-            let bounded = Invariant()
-            bounded { seen.isEmpty || seen.contains(1) }
+            Invariant("bounded") { state.seen.isEmpty || state.seen.contains(1) }
         }
     }
 }
 
 @TLAModel
-struct ArrayStepMachine {
-    enum Step: String, CaseIterable { case append }
+enum ArrayStepMachine {
+    struct State {
+        var values: [Int] = [Int]()
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case append
+    }
 
     static var spec: TLASpec {
-        #spec("ArrayStepMachine") { scope in
-            let values = scope.sharedVar(initial: [Int]())
-            Do(Step.append) {
-                When(values.count < 2)
-                Assign(values, to: values.appending(1))
+        #spec(State.self, actions: Action.self, named: "ArrayStepMachine") { state in
+            Do(Action.append) {
+                Guard(state.values.count < 2)
+                Assign(state.values, to: state.values.appending(1))
             }
-            let bounded = Invariant()
-            bounded { values.count <= 2 }
+            Invariant("bounded") { state.values.count <= 2 }
         }
     }
 }
 
 @TLAModel
-struct SequenceConcatenationMachine {
-    enum Step: String, CaseIterable { case combine }
+enum SequenceConcatenationMachine {
+    struct State {
+        var front: [Int]
+        var back: [Int]
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case combine
+    }
 
     static var spec: TLASpec {
-        #spec("SequenceConcatenationMachine") { scope in
-            let front = scope.sharedVar(initial: [Int]([1]))
-            let back = scope.sharedVar(initial: [Int]([2, 2]))
-            Do(Step.combine) {
-                When(front.count == 1)
-                Assign(front, to: front.concatenating(back))
+        #spec(State.self, actions: Action.self, named: "SequenceConcatenationMachine") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                front: .value([Int]([1])),
+                back: .value([Int]([2, 2])))
+
+            Do(Action.combine) {
+                Guard(state.front.count == 1)
+                Assign(state.front, to: state.front.concatenating(state.back))
             }
-            let bounded = Invariant()
-            bounded { front.count <= 3 && back.count == 2 }
+            Invariant("bounded") { state.front.count <= 3 && state.back.count == 2 }
         }
     }
 }
 
 @TLAModel
-struct FallibleSequenceConcatenationMachine {
-    enum Step: String, CaseIterable { case combine }
-
-    static var spec: TLASpec {
-        #spec("FallibleSequenceConcatenationMachine") { scope in
-            let front = scope.sharedVar(initial: [Int]([1]))
-            let back = scope.sharedVar(initial: [Int]([2, 2]))
-            let frontLength = scope.sharedVar(in: 1...2)
-            let backLength = scope.sharedVar(in: 2...3)
-            Do(Step.combine) {
-                Assign(front, to: front.prefix(length: frontLength)
-                    .concatenating(back.prefix(length: backLength)))
-            }
-        }
+enum FallibleSequenceConcatenationMachine {
+    struct State {
+        var front: [Int]
+        var back: [Int]
+        var frontLength: Int
+        var backLength: Int
     }
-}
 
-@TLAModel
-struct FallibleSequenceAppendMachine {
-    enum Step: String, CaseIterable { case append }
-
-    static var spec: TLASpec {
-        #spec("FallibleSequenceAppendMachine") { scope in
-            let values = scope.sharedVar(initial: [Int]([1]))
-            let length = scope.sharedVar(in: 1...2)
-            Do(Step.append) {
-                Assign(values, to: values.prefix(length: length).appending(3))
-            }
-        }
+    enum Action: String, CaseIterable, Sendable {
+        case combine
     }
-}
-
-@TLAModel
-struct FallibleSequenceLengthMachine {
-    enum Step: String, CaseIterable { case measure }
 
     static var spec: TLASpec {
-        #spec("FallibleSequenceLengthMachine") { scope in
-            let values = scope.sharedVar(initial: [Int]([1]))
-            let length = scope.sharedVar(in: 1...2)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.measure) {
-                Assign(result, to: values.prefix(length: length).count)
-            }
-        }
-    }
-}
+        #spec(State.self, actions: Action.self, named: "FallibleSequenceConcatenationMachine") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                front: .value([Int]([1])),
+                back: .value([Int]([2, 2])),
+                frontLength: .oneOf(IntRange(1, through: 2)),
+                backLength: .oneOf(IntRange(2, through: 3)))
 
-@TLAModel
-struct FallibleSequenceHeadMachine {
-    enum Step: String, CaseIterable { case readHead }
-
-    static var spec: TLASpec {
-        #spec("FallibleSequenceHeadMachine") { scope in
-            let values = scope.sharedVar(initial: [Int]([1]))
-            let length = scope.sharedVar(in: 0...2)
-            let result = scope.sharedVar(initial: 0)
-            Do(Step.readHead) {
-                Assign(result, to: values.prefix(length: length).head())
+            Do(Action.combine) {
+                Assign(state.front, to: state.front.prefix(length: state.frontLength)
+                    .concatenating(state.back.prefix(length: state.backLength)))
             }
         }
     }
 }
 
 @TLAModel
-struct FiniteInitialStepMachine {
-    enum Step: String, CaseIterable { case prepare }
+enum FallibleSequenceAppendMachine {
+    struct State {
+        var values: [Int]
+        var length: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case append
+    }
 
     static var spec: TLASpec {
-        #spec("FiniteInitialStepMachine") { scope in
-            let phase = scope.sharedVar(in: Set<Int>([1, 2]))
-            Do(Step.prepare) {
-                When(phase == 1)
-                Assign(phase, to: 2)
+        #spec(State.self, actions: Action.self, named: "FallibleSequenceAppendMachine") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                values: .value([Int]([1])),
+                length: .oneOf(IntRange(1, through: 2)))
+
+            Do(Action.append) {
+                Assign(state.values, to: state.values.prefix(length: state.length).appending(3))
             }
-            let knownPhase = Invariant()
-            knownPhase { phase == 1 || phase == 2 }
+        }
+    }
+}
+
+@TLAModel
+enum FallibleSequenceLengthMachine {
+    struct State {
+        var values: [Int]
+        var length: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case measure
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "FallibleSequenceLengthMachine") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                values: .value([Int]([1])),
+                length: .oneOf(IntRange(1, through: 2)))
+
+            Do(Action.measure) {
+                Assign(state.result, to: state.values.prefix(length: state.length).count)
+            }
+        }
+    }
+}
+
+@TLAModel
+enum FallibleSequenceHeadMachine {
+    struct State {
+        var values: [Int]
+        var length: Int
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case readHead
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "FallibleSequenceHeadMachine") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                values: .value([Int]([1])),
+                length: .oneOf(IntRange(0, through: 2)))
+
+            Do(Action.readHead) {
+                Assign(state.result, to: state.values.prefix(length: state.length).head())
+            }
+        }
+    }
+}
+
+@TLAModel
+enum FiniteInitialStepMachine {
+    struct State {
+        var phase: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case prepare
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "FiniteInitialStepMachine") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                phase: .oneOf(Set<Int>([1, 2])))
+
+            Do(Action.prepare) {
+                Guard(state.phase == 1)
+                Assign(state.phase, to: 2)
+            }
+            Invariant("knownPhase") { state.phase == 1 || state.phase == 2 }
+        }
+    }
+}
+
+@TLAModel
+enum OrderedCollectionCommitFailure {
+    struct Configuration {
+        @TLADomain(IntRange(0, through: 1)) package let start: Int
+    }
+
+    struct State {
+        var queue: [Int]
+        var entries: [Int: Int]
+        var divisor: Int
+        var number: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case replace
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "OrderedCollectionCommitFailure") { (initialScope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: initialScope,
+                queue: .value([Int]([3, 5])),
+                entries: .value([0: 11, 1: 13]),
+                divisor: .value(config.start),
+                number: .value(Int.max))
+
+            Do(Action.advance) {
+                state.queue.set(state.queue.appending(1))
+                state.divisor.set(1 / state.divisor)
+                state.number.set(state.number + 1)
+            }
+            Do(Action.replace) {
+                state.entries[0].set(99)
+                state.divisor.set(1 / state.divisor)
+                state.number.set(state.number + 1)
+            }
         }
     }
 }

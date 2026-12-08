@@ -4,12 +4,13 @@ import SwiftTLAMacros
 final class MutableReferenceState {}
 
 @TLAModel
-struct InvalidModelStoredState {
+enum InvalidModelStoredState {
+  struct State { var count = 0 }
   let reference = MutableReferenceState()
 
   static var spec: TLASpec {
-    #spec("InvalidModelStoredState") { scope in
-      let count = scope.sharedVar(initial: 0)
+    #spec(State.self) { state in
+      Invariant("Safe") { state.count == 0 }
     }
   }
 }

@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftUI
 
 struct CounterView: View {
-    @State private var machine: CounterScreenModel?
+    @State private var machine: BoundedCounter.Machine?
     @State private var diagnostic = ""
 
     var body: some View {
@@ -13,7 +13,7 @@ struct CounterView: View {
             Button("Advance") {
                 do {
                     guard var machine else { return }
-                    _ = try machine.send(.advance)
+                    try machine.send(.advance)
                     self.machine = machine
                     diagnostic = ""
                 } catch {
@@ -27,7 +27,7 @@ struct CounterView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try CounterScreenModel.makeMachine()
+                machine = try BoundedCounter.Machine.makeMachine()
             } catch {
                 diagnostic = String(describing: error)
             }

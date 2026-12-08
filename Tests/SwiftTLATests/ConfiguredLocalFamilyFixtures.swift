@@ -9,7 +9,6 @@ struct ConfiguredLocalFamilyModel: Sendable {
         #spec("ConfiguredLocalFamily") { scope in
             let members = scope.parameter(as: Set<Int>.self,
                 in: Set<Set<Int>>([Set<Int>([]), Set<Int>([7]), Set<Int>([2, 5])]))
-            let Family = Invariant()
             let publish = Algorithm(label: "Publish") {
                 Each(members, scoped: { member, process in
                     let value = process.localVar(initial: member + 10)
@@ -19,7 +18,7 @@ struct ConfiguredLocalFamilyModel: Sendable {
                     Do(Step.publish) {
                         Assign(value, to: member + 11)
                     }
-                    Family { familyValid }
+                    Invariant("Family") { familyValid }
                 })
             }
             publish

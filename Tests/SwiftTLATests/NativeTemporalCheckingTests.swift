@@ -5,7 +5,7 @@ import Testing
 struct NativeTemporalCheckingTests {
     @Test("Native temporal counterexamples retain replayable typed states and actions")
     func counterexampleRetainsTypedTransitions() throws {
-        let machine = try UnreachableCounter.makeMachine()
+        let machine = try UnreachableCounter.Machine.makeMachine()
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10)
         let results = graph.temporalResults
         let result = try #require(results[.ReachesTwo])
@@ -30,18 +30,23 @@ struct NativeTemporalCheckingTests {
 }
 
 @TLAModel
-private struct UnreachableCounter {
-    enum Step: String, CaseIterable { case advance }
+private enum UnreachableCounter {
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
 
     static var spec: TLASpec {
-        #spec("UnreachableCounter") {
-            let counter = Algorithm(label: "Counter", fairness: .weak, scoped: { scope in
-                let count = scope.sharedVar(_name: "count", initial: 0)
-                While(Step.advance, true) {
-                    Assign(count, to: 1 - count)
+        #spec(State.self, actions: Action.self, named: "UnreachableCounter") { state in
+            let counter = Algorithm(label: "Counter", fairness: .weak) {
+                While(Action.advance, true) {
+                    Assign(state.count, to: 1 - state.count)
                 }
-                Eventually("ReachesTwo", count == 2)
-            })
+                Eventually("ReachesTwo", state.count == 2)
+            }
             counter
         }
     }

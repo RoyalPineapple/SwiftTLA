@@ -1,7 +1,87 @@
+import Foundation
+import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
 
 struct ActionFrameConditionTests {
+    @Test("Lowering and resolution preserve which authored arm a guard reports",
+          arguments: [nil, 17] as [Int?])
+    func guardArmIdentity(_ offset: Int?) throws {
+        let condition: StateExpr = .bool(true)
+        let guardAction = offset.map { ActionExpr.authoredGuard(condition, armOffset: $0) } ?? .guard_(condition)
+        let spec = canonicalTestSpec(variables: [("value", .value(.int(0)))],
+            actions: [("stay", .and(guardAction, .unchanged(.named("value"))), [])])
+        let inputs = try SourceTypeResolver().resolve(in: spec.compile())
+        let program = try CompiledProgram(inputs: inputs)
+        let original = try #require(inputs.semantics.behavior.actions.first)
+        let resolved = try #require(program.behavior.actions.first { $0.id == original.id })
+        guard case .and(.guard_(let loweredGuard), let loweredTail) = original.body,
+              case .and(.guard_(let resolvedGuard), let resolvedTail) = resolved.body else {
+            Issue.record("The returned action must contain the guard and its frame")
+            return
+        }
+        try #require(loweredGuard.authoredArmOffset == offset)
+        try #require(resolvedGuard.authoredArmOffset == offset)
+        func checkLowering(_ body: CompiledActionExpr) throws {
+            let comparison = try StraightLineAssignmentCheck.verifyCompiled(spec.actions[0],
+                bindings: original.bindings, body: body, layout: program.layout, bodyBinderOrdinals: 0..<0)
+            _ = try #require(comparison)
+        }
+        func checkResolution(_ body: CompiledActionExpr) throws {
+            let comparison = try StraightLineAssignmentCheck.verifyResolved(original,
+                resolved: .init(id: resolved.id, bindings: resolved.bindings, body: body),
+                variableTypes: inputs.variableTypes, resolvedVariableTypes: program.variableTypes,
+                resolvedBindingTypes: program.bindingTypes)
+            _ = try #require(comparison)
+        }
+        try checkLowering(original.body)
+        try checkResolution(resolved.body)
+        #expect(throws: CompilationDiagnostic.self) {
+            try checkLowering(.and(.guard_(loweredGuard.recordingArm(23)), loweredTail))
+        }
+        #expect(throws: CompilationDiagnostic.self) {
+            try checkResolution(.and(.guard_(resolvedGuard.recordingArm(23)), resolvedTail))
+        }
+    }
+
+    @Test("Nested frames retain source identities through lowering and TLA+ emission")
+    func nestedFramesRetainVariableIdentity() throws {
+        let source = ActionExpr.existsAction("selected", .setLiteral([.int(0)]),
+            .and(.unchanged(.named("left")), .unchanged(.named("right"))))
+        let spec = canonicalTestSpec(
+            variables: [("left", .value(.int(0))), ("right", .value(.int(0)))],
+            actions: [("stay", source, [])])
+        let compiled = try spec.compile()
+        let action = try #require(compiled.semantics.behavior.actions.first)
+        guard case .existsAction(let binder, let domain,
+                .and(.unchanged(let left), .unchanged(let right))) = action.body else {
+            Issue.record("The source frames must survive inside the compiled selection")
+            return
+        }
+        try StraightLineAssignmentCheck.verifyCompiled(spec.actions[0], bindings: action.bindings,
+            body: action.body, layout: compiled.layout)
+        #expect(left != right)
+        #expect(throws: CompilationDiagnostic.self) {
+            try StraightLineAssignmentCheck.verifyCompiled(spec.actions[0], bindings: action.bindings,
+                body: .existsAction(binder, domain,
+                    .and(.unchanged(right), .unchanged(left))), layout: compiled.layout)
+        }
+
+        let renderer = CompiledTLARenderer(moduleName: spec.name, reservedNames: [],
+            layout: compiled.layout, bindings: compiled.bindings,
+            operators: compiled.semantics.operators,
+            actions: compiled.semantics.behavior.actions, functions: [])
+        let rendered = try renderer.action(action.body)
+        let wrongFrame = rendered.replacingOccurrences(of: "UNCHANGED left", with: "UNCHANGED right")
+        #expect(wrongFrame != rendered)
+        try StraightLineRenderedActionCheck.verifyStructure(action.body,
+            rendered: rendered, renderer: renderer)
+        #expect(throws: CompilationDiagnostic.self) {
+            try StraightLineRenderedActionCheck.verifyStructure(action.body,
+                rendered: wrongFrame, renderer: renderer)
+        }
+    }
+
     @Test("every enabled branch must account for every model variable")
     func enabledBranchesRequireCompleteFrames() throws {
         let variables = [
@@ -26,6 +106,24 @@ struct ActionFrameConditionTests {
         )
         try ActionNormalization.verifyComplete(disabledAlternative, variables: variables,
             at: "actions.step.body")
+    }
+
+    @Test("Terminal normalization retains the hidden program-counter frame")
+    func terminalRequiresHiddenControlFrame() throws {
+        let variables = [
+            NamedVar(name: "pc", initialization: .expression(.controlLocation(.init(
+                owner: .sequential(algorithm: "Frame"), sourceName: "done"))),
+                origin: .programCounter),
+            NamedVar(name: "value", initial: .int(0)),
+        ]
+        let source = ActionExpr.and(.unchanged(.named("pc")), .unchanged(.named("value")))
+        #expect(throws: CompilationDiagnostic.self) {
+            try ActionNormalization.verifyComplete(source, variables: variables,
+                at: "actions.Terminating.body")
+        }
+        try ActionNormalization.verifyComplete(
+            ActionNormalization.complete(source, variables: variables),
+            variables: variables, at: "actions.Terminating.body")
     }
 
     @Test("Frame completion preserves shared effects and short-circuited continuations")

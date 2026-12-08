@@ -1,9 +1,34 @@
+import PortTestScope
+@testable import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct GeneratedTLCOracleTests {
+    @Test("an imported assumption failure is not an initial evaluation failure")
+    func attributesInitialFailureToProbe() throws {
+        let retained = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let logs = retained.appendingPathComponent("logs")
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: retained) }
+        let stdout = logs.appendingPathComponent("tlc.stdout.log")
+        let module = "Counter__InitialFailureCheck"
+
+        #expect(try GeneratedTLCOracle.initialFailureVerdict(
+            outcome: .completed, retained: retained, module: module) == .satisfied)
+        try Data("Error: Assumption line 3 of module Counter is false.\n".utf8).write(to: stdout)
+        #expect(throws: GeneratedTLCOracle.Error.invalidOutcome(
+            "initial failure check: unrelated assumption violation")) {
+            try GeneratedTLCOracle.initialFailureVerdict(
+                outcome: .assumptionViolation, retained: retained, module: module)
+        }
+        try Data("Error: Assumption line 3 of module \(module) is false.\n".utf8).write(to: stdout)
+        #expect(try GeneratedTLCOracle.initialFailureVerdict(
+            outcome: .assumptionViolation, retained: retained, module: module) == .violated)
+    }
+
     @Test("postcondition failures are distinguished from ordinary assumption failures")
     func identifiesPostconditionVerdict() throws {
         let retained = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -26,11 +51,12 @@ struct GeneratedTLCOracleTests {
 
     @Test("expecting an invariant failure does not change TLC inputs or cache identity")
     func expectationsDoNotSelectOracleChecks() throws {
-        let original = try #require(ConstantStateClaims.validationScenarios().first)
+        let original = try #require(ConstantStateClaims.Machine.validationScenarios().first)
         var expectations = original.expectations
         expectations[.falseInvariant] = .satisfied
-        let changed = ConstantStateClaims.ValidationScenario(
+        let changed = ConstantStateClaims.Machine.ValidationScenario(
             name: original.name, displayName: original.displayName, configuration: original.configuration,
+            interactions: original.interactions,
             checking: original.checking, checkingMode: original.checkingMode, behavior: original.behavior,
             selectedSymmetry: original.selectedSymmetry,
             selectedFairnessProfile: original.selectedFairnessProfile,
@@ -50,21 +76,12 @@ struct GeneratedTLCOracleTests {
 
     @Test("decisive stopping changes oracle cache identity without changing model semantics")
     func decisiveModeChangesCacheIdentity() throws {
-        let decisive = try #require(DieHardestModel.validationScenarios().first)
-        let exhaustive = DieHardestModel.ValidationScenario(
-            name: decisive.name, displayName: decisive.displayName, configuration: decisive.configuration,
-            checking: decisive.checking, checkingMode: .exhaustive, behavior: decisive.behavior,
-            selectedSymmetry: decisive.selectedSymmetry,
-            selectedFairnessProfile: decisive.selectedFairnessProfile,
-            selectedFairnessProfileName: decisive.selectedFairnessProfileName,
-            selectedView: decisive.selectedView,
-            selectedPostcondition: decisive.selectedPostcondition,
-            postconditionName: decisive.postconditionName,
-            postconditionExpectation: decisive.postconditionExpectation,
-            expectations: decisive.expectations, deadlockExpectation: decisive.deadlockExpectation)
+        let decisive = try DieHardestChecks.mcDieHardest
+        let exhaustive = DieHardestChecks.Run.run(decisive.name, configuration: decisive.configuration,
+            checking: [], expectingViolations: [.NotSolved])
         let pin = try testReferencePin()
-        let decisiveBundle = try decisive.render().tlaBundle
-        let exhaustiveBundle = try exhaustive.render().tlaBundle
+        let decisiveBundle = try renderCorpusValidation(decisive).tlaBundle
+        let exhaustiveBundle = try renderCorpusValidation(exhaustive).tlaBundle
         #expect(decisiveBundle.tla == exhaustiveBundle.tla)
         #expect(decisiveBundle.cfg == exhaustiveBundle.cfg)
         #expect(try GeneratedTLCOracle.cacheKey(
@@ -75,34 +92,16 @@ struct GeneratedTLCOracleTests {
 
     @Test("sampled TLC evidence keys include trace count and maximum depth")
     func simulationLimitsChangeCacheIdentity() throws {
-        let configured = try #require(EWD840AnimationModel.validationScenarios().first)
+        let configured = EWD840AnimationChecks.ewd840_anim
         let pin = try testReferencePin()
         let base = try GeneratedTLCOracle.cacheKey(
             scenario: configured, id: "ewd840-anim-0", maximumStates: 1_000_000, pin: pin)
-        let moreTraces = EWD840AnimationModel.ValidationScenario(
-            name: configured.name, displayName: configured.displayName,
-            configuration: configured.configuration, checking: configured.checking,
-            checkingMode: .simulation(traces: 101, maximumDepth: 100),
-            behavior: configured.behavior, selectedSymmetry: configured.selectedSymmetry,
-            selectedFairnessProfile: configured.selectedFairnessProfile,
-            selectedFairnessProfileName: configured.selectedFairnessProfileName,
-            selectedView: configured.selectedView,
-            selectedPostcondition: configured.selectedPostcondition,
-            postconditionName: configured.postconditionName,
-            postconditionExpectation: configured.postconditionExpectation,
-            expectations: configured.expectations, deadlockExpectation: configured.deadlockExpectation)
-        let deeper = EWD840AnimationModel.ValidationScenario(
-            name: configured.name, displayName: configured.displayName,
-            configuration: configured.configuration, checking: configured.checking,
-            checkingMode: .simulation(traces: 100, maximumDepth: 101),
-            behavior: configured.behavior, selectedSymmetry: configured.selectedSymmetry,
-            selectedFairnessProfile: configured.selectedFairnessProfile,
-            selectedFairnessProfileName: configured.selectedFairnessProfileName,
-            selectedView: configured.selectedView,
-            selectedPostcondition: configured.selectedPostcondition,
-            postconditionName: configured.postconditionName,
-            postconditionExpectation: configured.postconditionExpectation,
-            expectations: configured.expectations, deadlockExpectation: configured.deadlockExpectation)
+        let moreTraces = EWD840AnimationChecks.Run.run(configured.name, configuration: configured.configuration,
+            checking: [], expectingViolations: [.AnimInv], deadlock: nil,
+            checkingMode: .simulation(traces: 101, maximumDepth: 100))
+        let deeper = EWD840AnimationChecks.Run.run(configured.name, configuration: configured.configuration,
+            checking: [], expectingViolations: [.AnimInv], deadlock: nil,
+            checkingMode: .simulation(traces: 100, maximumDepth: 101))
         #expect(base != (try GeneratedTLCOracle.cacheKey(
             scenario: moreTraces, id: "ewd840-anim-0", maximumStates: 1_000_000, pin: pin)))
         #expect(base != (try GeneratedTLCOracle.cacheKey(

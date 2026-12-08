@@ -4,6 +4,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 @Suite("Generated Skip frame")
 struct GeneratedSkipFrameTests {
@@ -14,7 +15,7 @@ struct GeneratedSkipFrameTests {
             .appendingPathComponent("GeneratedSkipFrameFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "GeneratedSkipFrameModel" })
         let model = try TLASpecVerifier.parseAndVerify(declaration)
         let actions = model.program.behavior.actions
@@ -42,28 +43,33 @@ struct GeneratedSkipFrameTests {
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedSkipFrameSwiftWitness.txt")
             .standardizedFileURL
-        let expected = try String(contentsOf: witness, encoding: .utf8)
+        let expected = nativeWitnessSource(try String(contentsOf: witness, encoding: .utf8))
         let expectedTokens = Array(Parser.parse(source: expected).tokens(viewMode: .sourceAccurate)).map(\.text)
         #expect(Array(Parser.parse(source: swift).tokens(viewMode: .sourceAccurate)).map(\.text)
             == expectedTokens)
-        let wrongRead = swift.replacingOccurrences(of: "state.state.value", with: "1")
+        let wrongRead = swift.replacingOccurrences(of: "let updates = _Updates()", with: "let updates = _Updates(\(emitter.variable(variable.id)): 1)")
+        try #require(wrongRead != swift)
         let wrongReadVisitor = try #require(Parser.parse(source: wrongRead)
             .statements.first?.item.as(DeclSyntax.self))
         #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedActionWriteOutput(wrongReadVisitor, action: action.body,
-                program: model.program, stateFields: emitter.stateMemberNames, parts: [
+            try verifyGeneratedActionWriteOutput(wrongReadVisitor, action: action.body, emitter: emitter, parts: [
                 (id: 1, slot: emitter.variable(variable.id), value: "state.state.value"),
             ])
         }
+        #expect(throws: CompilationDiagnostic.self) {
+            try verifyGeneratedActionWriteOutput(wrongReadVisitor, action: action.body, emitter: emitter, parts: [
+                (id: 1, slot: emitter.variable(variable.id), value: "1"),
+            ])
+        }
 
-        let tla = try GeneratedSkipFrameModel.render().tlaBundle.root.tla
+        let tla = try compiledFixture(GeneratedSkipFrameModel.self, in: "GeneratedSkipFrameFixtures.swift").render().tlaBundle.root.tla
         let module = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedSkipFrameModel.tla")
             .standardizedFileURL
         #expect(tla == (try String(contentsOf: module, encoding: .utf8)))
 
-        let machine = try GeneratedSkipFrameModel.makeMachine()
+        let machine = try GeneratedSkipFrameModel.Machine.makeMachine()
         let successors = try machine.successors(for: .stay)
         #expect(successors.count == 1)
         let successor = try #require(successors.first)

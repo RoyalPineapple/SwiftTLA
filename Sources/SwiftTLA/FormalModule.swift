@@ -1,5 +1,13 @@
 import Foundation
 
+
+extension ConfiguredInt64 {
+  package static func isDeclared(in source: String) -> Bool {
+    source.split(separator: "\n").dropFirst().prefix(while: { $0.hasPrefix("\\*") })
+      .contains(Substring(declaration))
+  }
+}
+
 /// One source file in a TLA+ module bundle.
 ///
 /// The root file may own a TLC configuration. Imported files are source
@@ -117,7 +125,13 @@ public struct TLAModuleBundle: Sendable, Equatable {
   public var cfg: String { root.cfg ?? "" }
   public var files: [TLAModuleFile] { imports + [root] }
 
+  package var usesConfiguredInt64: Bool {
+    guard case .compiled = provenance else { return false }
+    return ConfiguredInt64.isDeclared(in: root.tla)
+  }
+
   package var usesFormalStringEncoding: Bool {
+    if usesConfiguredInt64 { return true }
     let declaredInModule = files.contains { file in
       file.tla.split(separator: "\n", maxSplits: 2).dropFirst().first
         == Substring(FormalStringEncoding.declaration)
@@ -651,7 +665,7 @@ package struct FormalModuleClosure: Sendable {
 
     func actionFreeNames(_ action: ActionExpr) -> Set<String> {
       switch action {
-      case .assign(_, let value), .guard_(let value):
+      case .assign(_, let value), .guard_(let value), .authoredGuard(let value, _):
         return value.freeVariableNames
       case .unchanged:
         return []

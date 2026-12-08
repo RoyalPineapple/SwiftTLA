@@ -1,38 +1,19 @@
 # SwiftTLA examples
 
-The examples consume one generated SwiftTLA machine as their state-transition
-authority.
+[Camera and Bluetooth](ApplePlatformExamples/README.md) show how an app sends typed actions, delivers effects to Apple frameworks, and brings their callbacks back to the generated machine. Camera owns the recording state. The Bluetooth scanner owns radio state and each peripheral owns its connection state. File URLs and framework objects stay in the adapters.
 
-Each example has three layers:
+The [upstream port corpus](../Ports/) serves a different purpose. Each port preserves the published model and its action labels for comparison with pinned TLC. The [case registry](../Verification/FiniteGraph/cases.json) identifies the configurations used for comparison.
 
-1. A SwiftTLA specification defines the state, allowed transitions, and
-   formal properties.
-2. A generated machine or generated `Actor` owns the executable state and
-   applies those transitions.
-3. A thin application adapter receives platform events, invokes generated
-   actions, and renders generated state.
+## Read a port alongside its trace
 
-For example, a CoreBluetooth delegate maps discovery and connection callbacks
-to generated actions, with connection phase owned by generated state. A
-SwiftUI view stores a generated machine in `@State` and delegates transition
-legality to that machine.
+The Swift ports are grouped by their directory in the pinned upstream repository. Each file links to its published source. Start with one action and follow the state it leaves for the next one.
 
-Keep platform values at the edge. A record in the model can hold a formal
-device identifier or other formal state; the adapter maps that identifier to
-the concrete `CBPeripheral`, AVFoundation object, or UI effect.
-
-Tests belong beside the example models. They run the generated transition and
-state checks through generated machine APIs. The app demonstrates those same
-generated machines in use.
-
-## Packages
-
-- `SwiftTLADemos` contains the source models and their tests for the bespoke
-  demonstrations.
-- `SwiftTLADemoApp` is the SwiftUI application that imports `SwiftTLADemos`.
-- `ApplePlatformExamples` contains separate Apple-framework consumers of the
-  SwiftTLA library. See its [adoption proof and camera checks](ApplePlatformExamples/README.md).
-
-When an example needs a new behavior, add the smallest typed formal capability
-required by the source model. The source model declares that behavior, and the
-generated machine executes it.
+| Port | What to follow |
+| --- | --- |
+| [Readers–Writers](../Ports/Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift) | Follow an actor from `TryRead` into the queue. `ReadOrWrite` grants access when its request reaches the head. |
+| [Bounded FIFO](../Ports/Sources/UpstreamPorts/SpecifyingSystems/FIFO/BoundedFIFO.swift) | Send the same value twice. The ready and acknowledgement bits distinguish the two transfers. |
+| [Chang–Roberts](../Ports/Sources/UpstreamPorts/chang_roberts/ChangRoberts.swift) | Follow the smallest initiator ID around the ring until its owner recognizes it. |
+| [Misra parallel reachability](../Ports/Sources/UpstreamPorts/MisraReachability/ParallelReachable.swift) | Two workers can pick the same node. Watch which worker marks it and where its successors wait to be published. |
+| [Chameneos](../Ports/Sources/UpstreamPorts/Chameneos/Chameneos.swift) | One creature waits and another completes the meeting. Their two personal counters explain the final tally. |
+| [Tower of Hanoi](../Ports/Sources/UpstreamPorts/tower_of_hanoi/TowerOfHanoi.swift) | Follow the counterexample to `NotSolved`. Each transition in that witness moves one disk, and its final state has every disk on the last peg. |
+| [VoteProof](../Ports/Sources/UpstreamPorts/byzpaxos/PublishedVoteProof.swift) | Watch individual votes accumulate. The abstract consensus state changes when a value first earns a quorum in a single ballot. |

@@ -1,7 +1,9 @@
+import SwiftTLACompilerSupport
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftTLA
+import SwiftTLANativeCompiler
 
 public struct RecordValueMacro: ExtensionMacro, MemberMacro {
     public static func expansion(
@@ -26,7 +28,7 @@ public struct RecordValueMacro: ExtensionMacro, MemberMacro {
         """)]
     }
 
-    private static func recordFields(_ record: StructDeclSyntax) throws -> [(name: String, type: String)] {
+    static func recordFields(_ record: StructDeclSyntax) throws -> [(name: String, type: String)] {
         try record.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
             .filter { !$0.modifiers.contains { $0.name.text == "static" || $0.name.text == "class" } }
             .flatMap { variable in
@@ -40,7 +42,7 @@ public struct RecordValueMacro: ExtensionMacro, MemberMacro {
             }
     }
 
-    private static func accessPrefix(for record: StructDeclSyntax, in context: some MacroExpansionContext) -> String {
+    static func accessPrefix(for record: StructDeclSyntax, in context: some MacroExpansionContext) -> String {
         func level(_ modifiers: DeclModifierListSyntax) -> Int {
             for modifier in modifiers {
                 switch modifier.name.text {
@@ -76,31 +78,9 @@ public struct RecordValueMacro: ExtensionMacro, MemberMacro {
         guard let record = declaration.as(StructDeclSyntax.self) else { return [] }
         let access = accessPrefix(for: record, in: context)
         let fields = try recordFields(record).map(\.name)
-        let defaults = fields.map { "\($0): Self._formalRecordDefault(for: \\Self.`\($0)`)" }.joined(separator: ", ")
-        let shapes = fields.map { ".init(name: \(String(reflecting: $0)), shape: Self._formalRecordShape(for: \\Self.`\($0)`))" }.joined(separator: ", ")
-        let values = fields.map { ".init(\(String(reflecting: $0)), self.`\($0)`.tlaValue)" }.joined(separator: ", ")
-        let names = fields.sorted().map { String(reflecting: $0) }.joined(separator: ", ")
-        let decoded = fields.enumerated().map { index, field in
-            "let raw\(index) = record.value(named: \(String(reflecting: field))), let value\(index) = Self._formalRecordValue(raw\(index), for: \\Self.`\(field)`)"
-        }
-        let guards = (["case .record(let record) = formalValue", "record.fields.map(\\.name) == [\(names)]"] + decoded).joined(separator: ",\n")
-        let arguments = fields.enumerated().map { "\($0.element): value\($0.offset)" }.joined(separator: ", ")
-        let fieldNames = fields.map {
-            "if keyPath == \\Self.`\($0)` { return \(String(reflecting: $0)) }"
-        }.joined(separator: "\n")
         return [try ExtensionDeclSyntax("""
         extension \(type): SwiftTLA._GeneratedRecordValue {
-            \(raw: access)static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
-                \(raw: fieldNames)
-                return nil
-            }
-            \(raw: access)static var defaultValue: Self { Self(\(raw: defaults)) }
-            \(raw: access)static var formalValueShape: SwiftTLA.FormalValueShape { .record([\(raw: shapes)]) }
-            \(raw: access)var tlaValue: SwiftTLA.TLAValue { .record(SwiftTLA.TLARecord([\(raw: values)])) }
-            \(raw: access)init?(formalValue: SwiftTLA.TLAValue) {
-                guard \(raw: guards) else { return nil }
-                self.init(\(raw: arguments))
-            }
+            \(raw: nativeRecordValueMembers(fields: fields, access: access))
         }
         """)]
     }

@@ -4,6 +4,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 @Suite("Generated guarded choice proof input")
 struct GeneratedGuardedChoiceProofTests {
@@ -14,7 +15,7 @@ struct GeneratedGuardedChoiceProofTests {
             .appendingPathComponent("GeneratedGuardedChoiceProofFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "GeneratedGuardedChoiceProofModel" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
         let action = try #require(compiled.program.behavior.actions.first)
@@ -42,7 +43,7 @@ struct GeneratedGuardedChoiceProofTests {
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedGuardedChoiceSwiftWitness.txt")
             .standardizedFileURL
-        let expected = try #require(Parser.parse(source: String(contentsOf: witness, encoding: .utf8))
+        let expected = try #require(Parser.parse(source: nativeWitnessSource(String(contentsOf: witness, encoding: .utf8)))
             .statements.first?.item.as(FunctionDeclSyntax.self))
         let actualTokens = update.tokens(viewMode: .sourceAccurate).map(\.text)
         #expect(actualTokens == expected.tokens(viewMode: .sourceAccurate).map(\.text))
@@ -55,14 +56,15 @@ struct GeneratedGuardedChoiceProofTests {
 
     @Test("The checked guarded-choice TLA module is actual output, with two native successors")
     func generatedMachineChoice() throws {
-        let rendered = try GeneratedGuardedChoiceProofModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(GeneratedGuardedChoiceProofModel.self, in: "GeneratedGuardedChoiceProofFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedGuardedChoiceProofModel.tla")
             .standardizedFileURL
-        #expect(rendered == (try String(contentsOf: proofInput, encoding: .utf8)))
+        let expectedProofModule = try String(contentsOf: proofInput, encoding: .utf8)
+        #expect(rendered == expectedProofModule)
 
-        let machine = try GeneratedGuardedChoiceProofModel.makeMachine()
+        let machine = try GeneratedGuardedChoiceProofModel.Machine.makeMachine()
         #expect(try machine.formalCall(for: .choose).name == "choose")
         #expect(machine.state.selected == 0)
         let successors = try machine.successors(for: .choose)

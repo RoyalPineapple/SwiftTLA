@@ -1,9 +1,9 @@
 ---- MODULE CheckedRecordConversion ----
 EXTENDS Integers, FiniteSets, Sequences
 
-VARIABLES pc, record
+VARIABLES record, pc
 
-vars == <<pc, record>>
+vars == <<record, pc>>
 
 valid == (((((pc = "valid")) = TRUE /\ (IF (IF (DOMAIN record = {"count"} /\ (record["count"] \in {0})) THEN TRUE ELSE FALSE) THEN ((((LET _checkedValue == record IN CASE (DOMAIN _checkedValue = {"count"} /\ (_checkedValue["count"] \in {0})) -> _checkedValue)).count = 0)) = TRUE ELSE FALSE)) /\ (TRUE /\ pc' = "change")) /\ UNCHANGED record)
 __SwiftTLANoMatchingCaseFailure0 == (((pc = "valid")) = TRUE /\ ~((DOMAIN record = {"count"} /\ (record["count"] \in {0}))))
@@ -16,8 +16,8 @@ Terminating == ((((pc = "Done")) = TRUE /\ UNCHANGED pc) /\ (UNCHANGED record /\
 __SwiftTLAEvaluationOK == ~(__SwiftTLAAnyEvaluationFailure0) /\ ~(__SwiftTLAAnyEvaluationFailure2)
 
 Init ==
-  /\ pc = "valid"
   /\ record = [count |-> 0]
+  /\ pc = "valid"
 
 Next ==
   \/ valid
@@ -27,6 +27,6 @@ Next ==
 
 Spec ==
   /\ Init
-  /\ [][Next]_<<pc, record>>
+  /\ [][Next]_<<record, pc>>
 
 ====

@@ -1,4 +1,8 @@
+#if canImport(Darwin)
 import Darwin
+#else
+import Glibc
+#endif
 import Foundation
 import SwiftTLA
 
@@ -83,25 +87,38 @@ package enum CanonicalValue: Hashable, Sendable {
         }
     }
 
-    package func decodingFormalStrings() throws -> Self {
+    package func decodingConfiguredValues(formalStrings: Bool, int64: Bool) throws -> Self {
         switch self {
         case .integer, .boolean, .constant: return self
         case .string(let value):
+            guard formalStrings else { return self }
             guard value.utf8.allSatisfy({ $0 < 128 }),
                   let decoded = FormalStringEncoding.decode(value) else {
                 throw TLCGraphEventError.unsupportedValue(value)
             }
             return .string(decoded)
-        case .orderedSet(let values): return .set(try values.map { try $0.decodingFormalStrings() })
-        case .orderedTuple(let values): return .tuple(try values.map { try $0.decodingFormalStrings() })
+        case .orderedSet(let values):
+            return .set(try values.map { try $0.decodingConfiguredValues(formalStrings: formalStrings, int64: int64) })
+        case .orderedTuple(let values):
+            if int64, case .string(ConfiguredInt64.tag)? = values.first {
+                guard let integer = ConfiguredInt64.decodeLimbs(values.dropFirst().compactMap {
+                    if case .integer(let value) = $0 { return value }
+                    return nil
+                }), values.count == 5 else {
+                    throw TLCGraphEventError.unsupportedValue("malformed configured Int64")
+                }
+                return .integer(integer)
+            }
+            return .tuple(try values.map { try $0.decodingConfiguredValues(formalStrings: formalStrings, int64: int64) })
         case .orderedRecord(let fields):
             return .orderedRecord(try fields.map {
-                CanonicalRecordField(name: $0.name, value: try $0.value.decodingFormalStrings())
+                CanonicalRecordField(name: $0.name,
+                    value: try $0.value.decodingConfiguredValues(formalStrings: formalStrings, int64: int64))
             })
         case .orderedFunction(let entries):
             return try .function(entries.map {
-                try CanonicalFunctionEntry(key: $0.key.decodingFormalStrings(),
-                    value: $0.value.decodingFormalStrings())
+                try CanonicalFunctionEntry(key: $0.key.decodingConfiguredValues(formalStrings: formalStrings, int64: int64),
+                    value: $0.value.decodingConfiguredValues(formalStrings: formalStrings, int64: int64))
             })
         }
     }

@@ -14,7 +14,8 @@ enum ActionNormalization {
         case definition(String, StateExpr)
     }
 
-    static func complete(_ action: ActionExpr, variables: [NamedVar]) -> ActionExpr {
+    static func complete(_ action: ActionExpr, variables: [NamedVar],
+                         renamingDefinition: (String, String) -> Void = { _, _ in }) -> ActionExpr {
         let targets = variables.map(actionTarget(for:))
         var unavailable = action.scopeNames
         var tasks = [CompletionTask.visit([action], [])]
@@ -32,9 +33,9 @@ enum ActionNormalization {
                     case .assign(let target, _), .unchanged(let target):
                         defined.insert(target)
                         prefix.append(node)
-                    case .guard_:
+                    case .guard_, .authoredGuard:
                         prefix.append(node)
-                        if case .guard_(.value(.bool(false))) = node {
+                        if node.isDisabledGuard {
                             results.append(combine(prefix, with: ActionExpr.and)!)
                             suspended = true
                             break traversal
@@ -58,6 +59,7 @@ enum ActionNormalization {
                             : body.substitutingVariable(binder, with: .variable(fresh))
                         if !prefix.isEmpty { tasks.append(.prepend(prefix)) }
                         if case .define = node {
+                            if fresh != binder { renamingDefinition(binder, fresh) }
                             tasks.append(.definition(fresh, domain))
                         } else {
                             tasks.append(.existential(fresh, domain))
@@ -90,6 +92,14 @@ enum ActionNormalization {
         return results[0]
     }
 
+    static func checkedComplete(_ action: ActionExpr, variables: [NamedVar], at path: String,
+                                renamingDefinition: (String, String) -> Void = { _, _ in }) throws -> ActionExpr {
+        let normalized = complete(action, variables: variables, renamingDefinition: renamingDefinition)
+        try StraightLineAssignmentCheck.verifyNormalization(action, normalized: normalized,
+            variables: variables, at: path)
+        return normalized
+    }
+
     static func verifyComplete(_ action: ActionExpr, variables: [NamedVar], at path: String) throws {
         var tasks = [FrameCheckTask.visit(action)]
         var guaranteed: [Set<ActionTarget>?] = []
@@ -99,9 +109,9 @@ enum ActionNormalization {
                 switch expression {
                 case .assign(let target, _), .unchanged(let target):
                     guaranteed.append([target])
-                case .guard_(.value(.bool(false))):
+                case .guard_(.value(.bool(false))), .authoredGuard(.value(.bool(false)), _):
                     guaranteed.append(nil)
-                case .guard_:
+                case .guard_, .authoredGuard:
                     guaranteed.append([])
                 case .existsAction(_, _, let body), .define(_, _, let body):
                     tasks.append(.visit(body))
@@ -190,7 +200,7 @@ enum ActionNormalization {
                     tasks.append(.concatenate)
                     tasks.append(.expression(right))
                     tasks.append(.expression(left))
-                case .guard_(let condition):
+                case .guard_(let condition), .authoredGuard(let condition, _):
                     branches.append(guardBranches(condition))
                 case .and(let left, let right):
                     tasks.append(.conjoin)
@@ -242,7 +252,7 @@ enum ActionNormalization {
             return .define(binder, value, normalized(body))
         case .ifElse(let condition, let then, let otherwise):
             return .ifElse(condition, normalized(then), normalized(otherwise))
-        case .assign, .unchanged, .guard_:
+        case .assign, .unchanged, .guard_, .authoredGuard:
             return action
         }
     }

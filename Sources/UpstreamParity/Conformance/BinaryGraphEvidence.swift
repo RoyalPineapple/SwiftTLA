@@ -1,4 +1,4 @@
-import CryptoKit
+import Crypto
 import Foundation
 import SwiftTLA
 
@@ -6,7 +6,7 @@ enum BinaryGraphEvidenceError: Error {
     case invalid(String)
 }
 
-struct BinaryEvaluationFailure {
+struct BinaryEvaluationFailure: Encodable {
     let code: UInt8
     let detail: String
     let integers: [Int]
@@ -31,9 +31,10 @@ struct BinaryEvaluationFailure {
         case .emptySequence: self.init(14)
         case .functionArgumentOutsideDomain: self.init(15)
         case .tupleIndexOutsideDomain(let index): self.init(16, integers: [index])
-        case .recordFieldUnavailable(let field): self.init(17, detail: field)
+        case .recordFieldUnavailable(let field): self.init(17, detail: field.formalString)
         case .invalidRandomSubsetCount(let count): self.init(18, integers: [count])
         case .emptyRandomElementDomain: self.init(19)
+        case .nonEnumerableStringDomain: self.init(20)
         }
     }
 
@@ -52,7 +53,7 @@ struct BinaryEvaluationFailure {
         let valid: Bool
         switch code {
         case 1, 11, 16, 18: valid = detail.isEmpty && count == 1
-        case 2, 3, 4, 7, 8, 10, 14, 15, 19: valid = detail.isEmpty && count == 0
+        case 2, 3, 4, 7, 8, 10, 14, 15, 19, 20: valid = detail.isEmpty && count == 0
         case 5: valid = NativeMachineEvaluationError.CollectionOperation(rawValue: detail) != nil && count == 2
         case 6, 12: valid = detail.isEmpty && count == 2
         case 9:
@@ -83,7 +84,7 @@ struct BinaryGraphEvidenceWriter {
     private let compressor: Process?
     private let compressedOutput: FileHandle?
     private var buffer = Data()
-    private var digest = CryptoKit.SHA256()
+    private var digest = Crypto.SHA256()
     private(set) var states = 0
     private(set) var initials = 0
     private(set) var edges = 0
@@ -241,7 +242,7 @@ struct BinaryGraphEvidenceWriter {
         uint64(UInt64(reachability))
         byte(completion)
         append(hash)
-        try handle.write(contentsOf: buffer)
+        try handle.writeEvidenceChunk(buffer)
         buffer.removeAll(keepingCapacity: true)
         try handle.close()
         if let compressor {
@@ -298,8 +299,27 @@ struct BinaryGraphEvidenceWriter {
     private mutating func flush() throws {
         guard !buffer.isEmpty else { return }
         digest.update(data: buffer)
-        try handle.write(contentsOf: buffer)
+        try handle.writeEvidenceChunk(buffer)
         buffer.removeAll(keepingCapacity: true)
+    }
+}
+
+// FileHandle can autorelease each Foundation I/O buffer on Darwin. Bound its lifetime to the transfer.
+extension FileHandle {
+    func readEvidenceChunk(upToCount count: Int) throws -> Data? {
+        #if canImport(ObjectiveC)
+        try autoreleasepool { try read(upToCount: count) }
+        #else
+        try read(upToCount: count)
+        #endif
+    }
+
+    func writeEvidenceChunk(_ data: Data) throws {
+        #if canImport(ObjectiveC)
+        try autoreleasepool { try write(contentsOf: data) }
+        #else
+        try write(contentsOf: data)
+        #endif
     }
 }
 
@@ -309,7 +329,7 @@ struct BinaryGraphEvidenceReader {
     private let fileSize: UInt64?
     private let digestPrefixLength: UInt64?
     private let checksumFooterLength: UInt64?
-    private var digest = CryptoKit.SHA256()
+    private var digest = Crypto.SHA256()
     private var digestedBytes: UInt64 = 0
     private var digestTail = Data()
     private var buffer = Data()
@@ -350,7 +370,7 @@ struct BinaryGraphEvidenceReader {
     mutating func isAtEnd() throws -> Bool {
         if let fileSize { return offset == fileSize }
         guard buffer.count == cursor else { return false }
-        let extra = try handle.read(upToCount: 1) ?? Data()
+        let extra = try handle.readEvidenceChunk(upToCount: 1) ?? Data()
         guard extra.isEmpty else { return false }
         decompressor?.waitUntilExit()
         guard decompressor?.terminationStatus == 0 else {
@@ -444,7 +464,7 @@ struct BinaryGraphEvidenceReader {
                 buffer.removeSubrange(0..<cursor)
                 cursor = 0
             }
-            let chunk = try handle.read(upToCount: max(1_048_576, count - buffer.count)) ?? Data()
+            let chunk = try handle.readEvidenceChunk(upToCount: max(1_048_576, count - buffer.count)) ?? Data()
             guard !chunk.isEmpty else { throw BinaryGraphEvidenceError.invalid("truncated record") }
             if let digestPrefixLength, digestedBytes < digestPrefixLength {
                 let length = Int(min(UInt64(chunk.count), digestPrefixLength - digestedBytes))
@@ -496,7 +516,7 @@ struct BinaryEdgeWriter {
 
     private mutating func flush() throws {
         guard !buffer.isEmpty else { return }
-        try handle.write(contentsOf: buffer)
+        try handle.writeEvidenceChunk(buffer)
         buffer.removeAll(keepingCapacity: true)
     }
 }
@@ -532,7 +552,7 @@ struct BinaryStateWriter {
 
     private mutating func flush() throws {
         guard !buffer.isEmpty else { return }
-        try handle.write(contentsOf: buffer)
+        try handle.writeEvidenceChunk(buffer)
         buffer.removeAll(keepingCapacity: true)
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ClockView: View {
-    @State private var machine: ClockModel?
+    @State private var machine: ClockModel.Machine?
     @State private var diagnostic = ""
 
     var body: some View {
@@ -11,7 +11,7 @@ struct ClockView: View {
                 Button("Tick") {
                     do {
                         var machine = machine
-                        _ = try machine.send(.tick)
+                        try machine.send(.tick)
                         self.machine = machine
                         diagnostic = ""
                     } catch {
@@ -29,7 +29,7 @@ struct ClockView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try ClockModel.makeMachine(
+                machine = try ClockModel.Machine.makeMachine(
                     .init(hour: 16, minute: 19, second: 59)
                 )
             } catch {

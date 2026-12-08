@@ -1,4 +1,8 @@
+#if canImport(Darwin)
 import Darwin
+#else
+import Glibc
+#endif
 import Foundation
 import Testing
 @testable import UpstreamParity
@@ -24,7 +28,7 @@ struct ProcessCaptureTests {
       arguments: ["-c", "/bin/sleep 30 & printf '%s' \"$!\""],
       directory: FileManager.default.temporaryDirectory, timeout: 2)
     let child = try #require(Int32(result.stdout))
-    defer { _ = Darwin.kill(child, SIGKILL) }
+    defer { _ = kill(child, SIGKILL) }
     #expect(result.status == 0)
     #expect(started.duration(to: .now) < .seconds(2))
   }

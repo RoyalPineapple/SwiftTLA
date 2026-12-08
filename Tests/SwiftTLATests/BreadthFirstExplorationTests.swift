@@ -5,8 +5,8 @@ struct BreadthFirstExplorationTests {
     @Test("Expanding frontiers preserve every edge and shortest traces from all initial states",
         arguments: [false, true])
     func preservesCompleteGraph(additionalRoot: Bool) throws {
-        var initial = [try ConvergingFrontiers.makeMachine(.init(node: 1))]
-        if additionalRoot { initial.append(try ConvergingFrontiers.makeMachine(.init(node: 3))) }
+        var initial = [try ConvergingFrontiers.Machine.makeMachine(.init(node: 1))]
+        if additionalRoot { initial.append(try ConvergingFrontiers.Machine.makeMachine(.init(node: 3))) }
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 130)
         #expect(graph.initialStates == Set(initial.map(\.snapshot)))
         #expect(graph.transitions.count == 130)

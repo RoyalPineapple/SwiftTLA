@@ -19,8 +19,9 @@ Typed model
 
 ## One semantic pipeline
 
-`#spec`, scoped `Algorithm`, `scope.sharedVar`, process or procedure
-`scope.localVar`, `Each`, and `Do` describe the model. Resolve lexical bindings,
+The model’s `State` and `Action` declarations supply the Swift types used by
+`#spec`. Use the [language design rules](DSLDesign.md#language-design-rules)
+when choosing the authoring surface for an operation. Resolve lexical bindings,
 types, control flow, and declarations once. Preserve that information in the
 typed model consumed by both code generation and export. Backends must not
 reconstruct types or independently reinterpret the source specification.

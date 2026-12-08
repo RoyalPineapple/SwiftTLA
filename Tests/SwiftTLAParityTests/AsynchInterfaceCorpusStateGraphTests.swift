@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct AsynchInterfaceCorpusStateGraphTests {
     @Test("AsynchInterface pins original and AP references with model-owned scenarios")
     func pinsIndependentReferences() throws {
@@ -26,10 +29,10 @@ struct AsynchInterfaceCorpusStateGraphTests {
 
     @Test("AsynchInterface preserves complete configured graphs, invariants, deadlocks, and formal tags")
     func preservesConfiguredGraphs() throws {
-        let scenarios = try AsynchInterfaceModel.validationScenarios()
-        #expect(scenarios.map(\.name) == ["Upstream", "APAsynchInterface"])
+        let scenarios = AsynchInterfaceChecks.scenarios
+        #expect(scenarios.map(\.name) == ["Upstream", "APAsynchInterface", "MixedData"])
         for scenario in scenarios {
-            let count = scenario.configuration.Data.count
+            let count = scenario.configuration.dataValues.count
             let run = try NativeScenarioRun(scenario, maximumStates: 100)
             try run.validateExpectations()
             #expect(run.coverage.coversCompleteScenario)
@@ -39,21 +42,21 @@ struct AsynchInterfaceCorpusStateGraphTests {
             #expect(graph.edges.count == 2 * count * (count + 1))
             #expect(run.native.checks.deadlock == .satisfied)
             #expect(run.native.checks.properties == ["TypeInvariant": .satisfied])
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.checksDeadlock)
             #expect(rendered.checkNames == ["TypeInvariant"])
             #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
             #expect(rendered.tlaBundle.tla.contains("\\in Data"))
-            if scenario.name == "Upstream" {
-                #expect(count == 3)
-                #expect(rendered.tlaBundle.cfg.contains("CONSTANT Data = {d1, d2, d3}"))
-            } else {
-                #expect(count == 2)
-                #expect(rendered.tlaBundle.cfg.contains("CONSTANT Data = {\"d1_OF_DATUM\", \"d2_OF_DATUM\"}"))
+            let expected: Set<Substring> = switch scenario.name {
+            case "Upstream": ["d1", "d2", "d3"]
+            case "APAsynchInterface": ["\"d1_OF_DATUM\"", "\"d2_OF_DATUM\""]
+            default: ["d1", "\"d1_OF_DATUM\""]
             }
-        }
-        #expect(throws: GeneratedMachineStateDiagnostic.self) {
-            try AsynchInterfaceModel.Configuration(Data: [.d1, .ap1])
+            let binding = try #require(rendered.tlaBundle.cfg.split(separator: "\n").first { $0.hasPrefix("CONSTANT Data = {") })
+            try #require(binding.last == "}")
+            let members = binding.dropFirst("CONSTANT Data = {".count).dropLast().split(separator: ", ")
+            #expect(Set(members) == expected)
+            #expect(count == expected.count)
         }
     }
 }

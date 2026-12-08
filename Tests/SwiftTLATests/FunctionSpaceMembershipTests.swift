@@ -4,7 +4,7 @@ import Testing
 struct FunctionSpaceMembershipTests {
     @Test("parameter-bound function domains retain every total assignment")
     func configuredDomains() throws {
-        let scenarios = try ConfiguredFunctionDomainModel.validationScenarios()
+        let scenarios = try ConfiguredFunctionDomainModel.Machine.validationScenarios()
         let expected: [Set<[Int: Int]>] = [[[:]], [[0: 0, 1: 0], [0: 0, 1: 1], [0: 1, 1: 0], [0: 1, 1: 1]]]
         #expect(scenarios.count == expected.count)
         for (scenario, assignments) in zip(scenarios, expected) {
@@ -13,7 +13,7 @@ struct FunctionSpaceMembershipTests {
             for machine in machines {
                 #expect(try machine.successors().first?.machine.state.values == machine.state.values)
             }
-            let bundle = try scenario.render().tlaBundle
+            let bundle = try compiledFixture(ConfiguredFunctionDomainModel.self, in: "FunctionSpaceMembershipFixtures.swift").render(validation: scenario).tlaBundle
             #expect(bundle.tla.contains("size"))
             #expect(bundle.tla.contains("->"))
         }
@@ -21,7 +21,7 @@ struct FunctionSpaceMembershipTests {
 
     @Test("function mappings retain configured domains and lexical keys")
     func configuredMappings() throws {
-        let scenarios = try ConfiguredFunctionMappingModel.validationScenarios()
+        let scenarios = try ConfiguredFunctionMappingModel.Machine.validationScenarios()
         let expected: [[Int: Int]] = [[:], [0: 2, 1: 3]]
         #expect(scenarios.count == expected.count)
         for (scenario, values) in zip(scenarios, expected) {
@@ -33,7 +33,7 @@ struct FunctionSpaceMembershipTests {
             let successor = try #require(try machine.successors().first)
             #expect(successor.machine.state.values == values)
             #expect(successor.machine.state.constants == machine.state.constants)
-            #expect(try scenario.render().tlaBundle.tla.contains("|->"))
+            #expect(try compiledFixture(ConfiguredFunctionMappingModel.self, in: "FunctionSpaceMembershipFixtures.swift").render(validation: scenario).tlaBundle.tla.contains("|->"))
         }
     }
 
@@ -68,6 +68,14 @@ struct FunctionSpaceMembershipTests {
         }
     }
 
+    @Test("Formal export checks function keys and values without enumerating a symbolic codomain")
+    func symbolicCodomain() throws {
+        let keys = StateExpr.setLiteral([.int(1)])
+        let space = StateExpr.functionSet(keys, .integerSet)
+        #expect(try compiledValue(.in(.value(.function([.int(1): .int(7)])), space)) == .bool(true))
+        #expect(try compiledValue(.in(.value(.function([.int(2): .int(7)])), space)) == .bool(false))
+    }
+
     @Test("Membership does not require a representable function-space cardinality")
     func largeSpace() throws {
         let domain = StateExpr.integerRange(0, 99)
@@ -78,10 +86,12 @@ struct FunctionSpaceMembershipTests {
 
     @Test("Generated membership accepts large function spaces and preserves failures")
     func generatedMembershipPreservesFailure() throws {
-        var machine = try FunctionSpaceMembershipModel.makeMachine()
-        #expect(try machine.send(.accepted).after.result)
-        #expect(try machine.send(.largeAccepted).after.result)
-        var failing = try FunctionSpaceMembershipModel.makeMachine()
+        var machine = try FunctionSpaceMembershipModel.Machine.makeMachine()
+        try machine.send(.accepted)
+        #expect(machine.state.result)
+        try machine.send(.largeAccepted)
+        #expect(machine.state.result)
+        var failing = try FunctionSpaceMembershipModel.Machine.makeMachine()
         let before = failing.snapshot
         #expect(throws: NativeMachineEvaluationError.divisionByZero) { try failing.send(.candidateFailure) }
         #expect(failing.snapshot == before)
@@ -89,8 +99,10 @@ struct FunctionSpaceMembershipTests {
 
     @Test("Generated function membership checks an unbounded integer codomain symbolically")
     func generatedUnboundedRangeMembership() throws {
-        var machine = try FunctionSpaceMembershipModel.makeMachine()
-        #expect(try machine.send(.integerRangeAccepted).after.result)
-        #expect(try !machine.send(.integerRangeRejected).after.result)
+        var machine = try FunctionSpaceMembershipModel.Machine.makeMachine()
+        try machine.send(.integerRangeAccepted)
+        #expect(machine.state.result)
+        try machine.send(.integerRangeRejected)
+        #expect(!machine.state.result)
     }
 }

@@ -3,73 +3,78 @@ import SwiftTLAMacros
 
 // Formal-boundary fixture: an invalid action exposes premature enabledness evaluation.
 @TLAModel
-struct GuardedEnabledness {
-    enum Step: String, CaseIterable { case divide, stay, guardedStay, blocked }
+enum GuardedEnabledness {
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case divide
+        case stay
+        case guardedStay
+        case blocked
+    }
 
     static var spec: TLASpec {
-        #spec("GuardedEnabledness") { scope in
-            let count = scope.sharedVar(initial: 0)
-            let divide = Do(Step.divide) { Assign(count, to: 1 / count) }
-            let stay = Do(Step.stay) { Skip() }
-            let guardedStay = Do(Step.guardedStay) {
-                When(count == 0 || divide.enabled)
+        #spec(State.self, actions: Action.self, named: "GuardedEnabledness") { state in
+            let divide = Do(Action.divide) { Assign(state.count, to: 1 / state.count) }
+            let stay = Do(Action.stay) { Skip() }
+            let guardedStay = Do(Action.guardedStay) {
+                Guard(state.count == 0 || divide.enabled)
             }
-            let blocked = Do(Step.blocked) {
-                When(count > 0 && divide.enabled)
+            let blocked = Do(Action.blocked) {
+                Guard(state.count > 0 && divide.enabled)
             }
             divide
             stay
             guardedStay
             blocked
-            Constraint(count == 0 || divide.enabled)
-            let guardedInvariant = Invariant()
-            let demandedInvariant = Invariant()
-            let guardedReachable = Reachable()
-            let demandedReachable = Reachable()
-            guardedInvariant { count == 0 || divide.enabled }
-            demandedInvariant { divide.enabled }
-            guardedReachable { count == 0 || divide.enabled }
-            demandedReachable { divide.enabled }
-            let stutter = Temporal()
-            let guarded = Temporal()
-            let alternative = Temporal()
-            let demanded = Temporal()
-            let transitive = Temporal()
-            stutter(.alwaysStep(on: count) { before, after in divide.enabled })
-            guarded(.always(count == 0 || divide.enabled))
-            alternative(.always(stay.enabled || divide.enabled))
-            demanded(.always(divide.enabled))
-            transitive(.always(guardedStay.enabled))
+            Constraint(state.count == 0 || divide.enabled)
+            Invariant("guardedInvariant") { state.count == 0 || divide.enabled }
+            Invariant("demandedInvariant") { divide.enabled }
+            Reachable("guardedReachable") { state.count == 0 || divide.enabled }
+            Reachable("demandedReachable") { divide.enabled }
+            Temporal("stutter", .alwaysStep(on: state.count) { before, after in divide.enabled })
+            Temporal("guarded", .always(state.count == 0 || divide.enabled))
+            Temporal("alternative", .always(stay.enabled || divide.enabled))
+            Temporal("demanded", .always(divide.enabled))
+            Temporal("transitive", .always(guardedStay.enabled))
         }
     }
 }
 
 @TLAModel
-struct BoundStepEnabledness {
-    enum Step: String, CaseIterable { case advance, finish }
+enum BoundStepEnabledness {
+    struct Configuration {
+        @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) package let choices: Set<Int>
+    }
+
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: Hashable, Sendable {
+        case advance(amount: Int)
+        case finish
+    }
 
     static var spec: TLASpec {
-        #spec("BoundStepEnabledness") { scope in
-            let choices = scope.parameter(as: Set<Int>.self,
-                in: Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])]))
-            let count = scope.sharedVar(initial: 0)
-            let advance = Do(Step.advance, over: choices) { amount in
-                When(count < 2)
-                Assign(count, to: count + amount)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "BoundStepEnabledness") { state, config in
+            let advance = Do(Action.Label.advance, over: config.choices) { amount in
+                Guard(state.count < 2)
+                Assign(state.count, to: state.count + amount)
             }
-            let finish = Do(Step.finish, when: count >= 2) { Skip() }
-            advance
-            finish
+            let finish = Do(Action.Label.finish, when: state.count >= 2) { Skip() }
             WeakFairness(advance)
             StrongFairness(finish)
             Invariant("Enabled") {
-                advance.enabled == (!choices.isEmpty && count < 2)
-                    && finish.enabled == (count >= 2)
+                advance.enabled == (!config.choices.isEmpty && state.count < 2)
+                    && finish.enabled == (state.count >= 2)
             }
-            let Finished = Temporal()
-            Finished(.eventually(finish.enabled))
-            let choicesValidation = Validation(label: "Choices") { Bind(choices, to: Set<Int>([1, 2])) }
-            choicesValidation
+            Temporal("Finished", .eventually(finish.enabled))
+            SwiftTLA.Validation("choicesValidation", label: "Choices") {
+                Bind(config.choices, to: Set<Int>([1, 2]))
+            }
         }
     }
 }

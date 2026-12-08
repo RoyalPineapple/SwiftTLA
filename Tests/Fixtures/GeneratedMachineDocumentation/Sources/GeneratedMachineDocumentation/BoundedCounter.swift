@@ -4,27 +4,18 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct BoundedCounter {
-    enum Process: String, FiniteTLAValueDomain {
-        case only
-    }
-
-    enum Step: String, CaseIterable {
-        case advance
-    }
+enum BoundedCounter {
+    struct State { var value: Int = 0 }
+    enum Action: String, CaseIterable, Sendable { case advance, Terminating }
 
     static var spec: TLASpec {
-        #spec {
-            let boundedCounter = Algorithm(scoped: { scope in
-                let value = scope.sharedVar(initial: 0)
-                Each(Process.all) { _ in
-                    Do(Step.advance, when: value < 1) {
-                        Assign(value, to: value + 1)
-                        Stop()
-                    }
+        #spec(State.self, actions: Action.self) { state in
+            Algorithm("boundedCounter") {
+                Do(Action.advance, when: state.value < 1) {
+                    state.value += 1
+                    Stop()
                 }
-            })
-            boundedCounter
+            }
         }
     }
 }

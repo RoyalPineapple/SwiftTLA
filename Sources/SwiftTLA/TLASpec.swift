@@ -16,12 +16,21 @@ public enum VariableInitialization: Sendable, Equatable {
   }
 }
 
+package enum AuthoredCollectionStorage: Hashable, Sendable {
+  case zeroBasedSequence
+  case swiftDictionary
+  case swiftNativeDictionary
+  case formalDictionary
+}
+
 public struct NamedVar: Sendable, CustomStringConvertible, Equatable {
   public let name: String
+  package let tlaName: String?
   package let displayLabel: String?
   public let initialization: VariableInitialization
   package let generatedSwiftType: String?
   package let resolvedValueType: CompiledValueType?
+  package let authoredCollectionStorage: AuthoredCollectionStorage?
   package let origin: VariableOrigin
 
   public init(
@@ -37,16 +46,19 @@ public struct NamedVar: Sendable, CustomStringConvertible, Equatable {
 
   package init(
     name: String, initialization: VariableInitialization,
-    displayLabel: String? = nil,
+    tlaName: String? = nil, displayLabel: String? = nil,
     generatedSwiftType: String? = nil,
     resolvedValueType: CompiledValueType? = nil,
+    authoredCollectionStorage: AuthoredCollectionStorage? = nil,
     origin: VariableOrigin
   ) {
     self.name = name
+    self.tlaName = tlaName
     self.displayLabel = displayLabel
     self.initialization = initialization.normalized
     self.generatedSwiftType = generatedSwiftType
     self.resolvedValueType = resolvedValueType
+    self.authoredCollectionStorage = authoredCollectionStorage
     self.origin = origin
   }
   public var description: String {
@@ -137,6 +149,7 @@ public struct NamedAction: Sendable, CustomStringConvertible, Equatable {
   public let bindings: [ActionBinding]
   let sourceIssue: SourceModelIssue?
   let isTermination: Bool
+  let displacedAssignmentTargets: [String: String]
 
   public init(name: String, body: ActionExpr, bindings: [ActionBinding] = []) {
     self.init(name: name, body: body, bindings: bindings, isTermination: false)
@@ -148,11 +161,17 @@ public struct NamedAction: Sendable, CustomStringConvertible, Equatable {
     bindings: [ActionBinding] = [],
     isTermination: Bool
   ) {
+    self.init(name: name, body: body, bindings: bindings, isTermination: isTermination, displacedAssignmentTargets: [:])
+  }
+
+  init(name: String, body: ActionExpr, bindings: [ActionBinding] = [], isTermination: Bool,
+       displacedAssignmentTargets: [String: String]) {
     self.name = name
     self.body = body
     self.bindings = bindings
     self.sourceIssue = Self.bindingIssue(action: name, bindings: bindings)
     self.isTermination = isTermination
+    self.displacedAssignmentTargets = bindings.isEmpty ? displacedAssignmentTargets : [:]
   }
 
   private static func bindingIssue(action: String, bindings: [ActionBinding]) -> SourceModelIssue? {
@@ -247,6 +266,18 @@ public enum StandardModule: String, Sendable, Hashable, CaseIterable {
   case sequences = "Sequences"
   case tlc = "TLC"
   case randomization = "Randomization"
+
+  var exportedDeclarationNames: Set<String> {
+    switch self {
+    case .integers: ["Int", "Nat"]
+    case .naturals: ["Nat"]
+    case .finiteSets: ["IsFiniteSet", "Cardinality"]
+    case .sequences: ["Seq", "Len", "Append", "Head", "Tail", "SubSeq", "SelectSeq"]
+    case .tlc: ["Print", "PrintT", "Assert", "JavaTime", "TLCGet", "TLCSet",
+                "Permutations", "SortSeq", "RandomElement", "Any", "ToString", "TLCEval"]
+    case .randomization: ["RandomSubset", "RandomSetOfSubsets", "TestRandomSetOfSubsets"]
+    }
+  }
 }
 
 package func canonicalStandardModules(_ modules: [StandardModule]) -> [StandardModule] {
@@ -265,6 +296,8 @@ public struct TLASpec: Sendable {
   package var constants: [ConstantDecl]
   package var parameters: [ModelParameterDeclaration] = []
   package var checkingRegisters: [CheckingRegisterDeclaration] = []
+  package var publicActionDeclarations: [(reference: PropertyReference, declaration: any PublicActionDeclaration)] = []
+  package var stateViews: [StateView] = []
   package var validationScenarios: [ValidationDeclaration] = []
   package var fairnessProfiles: [FairnessProfileDecl] = []
   /// Parameters supplied by a named TLA+ `INSTANCE … WITH` declaration.
@@ -295,9 +328,15 @@ public struct TLASpec: Sendable {
   package var symmetrySets: [SymmetrySet]
   /// The authored Algorithm declaration that supplies the compiled PlusCal plan.
   package var sourceAlgorithms: [Algorithm]
+  package var observesTransitionEffects = false
   package var sourceAtomicSteps: [AtomicStep] = []
   var authoredPlusCalAlgorithmPlan: AuthoredPlusCalAlgorithmPlan?
   package var algorithmPhase: AlgorithmPhase
+  var orderedIntProofActionNames: Set<String> = []
+  var scalarCopyRoutes: [String: StraightLineAssignmentCheck.ScalarCopyReceipt] = [:]
+  var sequentialAssignmentTargets: [String: [String: String]] = [:]
+  package var sourceSpecDefaultDeadlockWitness = false
+  package var orderedIntSourceComponents: [_OrderedIntSourceComponent]?
   package var diagnostics: [SourceParseDiagnostic] = []
 
   package init(
@@ -358,6 +397,21 @@ public struct TLASpec: Sendable {
   }
 }
 public protocol SpecComponent: Sendable {}
+
+/// A named state projection that a validation can use as its visited-state identity.
+public struct StateView: SpecComponent {
+    package let name: String
+    package let expression: StateExpr
+
+    public init<Value>(_ name: String, _ expression: some TypedExpression<Value>) {
+        self.init(name: name, expression: expression.stateExpr)
+    }
+
+    package init(name: String, expression: StateExpr) {
+        self.name = name
+        self.expression = expression
+    }
+}
 /// The legal source section for a declaration in an authored PlusCal module.
 public enum AuthoredPlusCalDeclarationPhase: Sendable, Hashable {
   case prelude
@@ -367,16 +421,18 @@ public enum AuthoredPlusCalDeclarationPhase: Sendable, Hashable {
 
 public struct VarDecl: SpecComponent, Sendable {
   public let name: String
+  package let tlaName: String?
   package let displayLabel: String?
   public let initialization: VariableInitialization
   package let generatedSwiftType: String?
   package init(
     _ name: String,
     initialization: VariableInitialization,
-    displayLabel: String? = nil,
+    tlaName: String? = nil, displayLabel: String? = nil,
     generatedSwiftType: String? = nil
   ) {
     self.name = name
+    self.tlaName = tlaName
     self.displayLabel = displayLabel
     self.initialization = initialization.normalized
     self.generatedSwiftType = generatedSwiftType
@@ -416,9 +472,10 @@ public struct InitialStatesDecl: SpecComponent {
 
 /// Selects a declared invariant as the model's initial-state predicate.
 /// Variable domains must enumerate every value the predicate permits.
-public func InitialStates(satisfying invariant: InvariantHandle) -> InitialStatesDecl {
+public func InitialStates(satisfying invariant: InvDecl) -> InitialStatesDecl {
   .init(invariant: invariant.reference)
 }
+
 public struct ReachableDecl: ModelProperty, SpecComponent {
   public let reference: PropertyReference
   public let name: String
@@ -436,10 +493,12 @@ public struct TemporalDecl: ModelProperty, SpecComponent {
   public let reference: PropertyReference
   public let name: String
   public let expr: TemporalCondition<StateExpr>
+  package let bindings: [ActionBinding]
   package init(_ name: String, _ expr: TemporalCondition<StateExpr>) {
     self.init(reference: .init(name: name), expr: expr)
   }
-  package init(reference: PropertyReference, expr: TemporalCondition<StateExpr>) {
+  package init(reference: PropertyReference, expr: TemporalCondition<StateExpr>, bindings: [ActionBinding] = []) {
+    self.bindings = bindings
     self.reference = reference
     self.name = reference.name
     self.expr = expr
@@ -616,6 +675,16 @@ public struct RefinementMapping: Sendable, Equatable {
 }
 
 public func Refinement(
+  _ name: String,
+  instance: FormalModuleInstance,
+  operator: RefinementDecl.Operator = .spec,
+  mappings: [RefinementMapping],
+  label: String? = nil
+) -> RefinementDecl {
+  Refinement(_name: name, instance: instance, operator: `operator`, mappings: mappings, label: label)
+}
+
+public func Refinement(
   _name: String = "",
   instance: FormalModuleInstance,
   operator: RefinementDecl.Operator = .spec,
@@ -697,6 +766,8 @@ public enum SpecBuilder {
   public static func buildExpression(_ expr: InvDecl) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: InitialStatesDecl) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: ReachableDecl) -> [SpecComponent] { [expr] }
+  public static func buildExpression(_ expr: some PublicActionDeclaration) -> [SpecComponent] { [expr] }
+  public static func buildExpression(_ expr: StateView) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: ValidationDeclaration) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: FairnessProfileDecl) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: TemporalDecl) -> [SpecComponent] { [expr] }
@@ -869,26 +940,42 @@ public func Action(
     bindings: parameters.map(\.actionBinding)
   )
 }
-public func Invariant(_ name: String, @InvariantBuilder _ body: () -> StateExpr) -> InvDecl {
-  InvDecl(name, body())
+/// Inside `#spec`, an immutable binding supplies the omitted property name.
+public func Invariant(_ name: String = "", label: String? = nil, @InvariantBuilder _ body: () -> StateExpr) -> InvDecl {
+  .init(reference: .init(name: name, displayLabel: label), body: body())
 }
-public func Reachable(_ name: String, @InvariantBuilder _ body: () -> StateExpr) -> ReachableDecl {
-  ReachableDecl(name, body())
+public func Reachable(_ name: String = "", label: String? = nil, @InvariantBuilder _ body: () -> StateExpr) -> ReachableDecl {
+  .init(reference: .init(name: name, displayLabel: label), body: body())
 }
-public func LeadsTo(_ name: String, _ from: some TypedExpression<Bool>, _ to: some TypedExpression<Bool>) -> TemporalDecl {
-  TemporalDecl(name, .leadsTo(from.stateExpr, to.stateExpr))
+public func LeadsTo(label: String? = nil, _ from: some TypedExpression<Bool>, _ to: some TypedExpression<Bool>) -> TemporalDecl {
+  LeadsTo("", label: label, from, to)
 }
-public func Eventually(_ name: String, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
-  TemporalDecl(name, .eventually(expr.stateExpr))
+public func LeadsTo(_ name: String, label: String? = nil, _ from: some TypedExpression<Bool>, _ to: some TypedExpression<Bool>) -> TemporalDecl {
+  TemporalDecl(reference: .init(name: name, displayLabel: label), expr: .leadsTo(from.stateExpr, to.stateExpr))
 }
-public func Always(_ name: String, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
-  TemporalDecl(name, .always(expr.stateExpr))
+public func Eventually(label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  Eventually("", label: label, expr)
 }
-public func AlwaysEventually(_ name: String, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
-  TemporalDecl(name, .alwaysEventually(expr.stateExpr))
+public func Eventually(_ name: String, label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  TemporalDecl(reference: .init(name: name, displayLabel: label), expr: .eventually(expr.stateExpr))
 }
-public func EventuallyAlways(_ name: String, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
-  TemporalDecl(name, .eventuallyAlways(expr.stateExpr))
+public func Always(label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  Always("", label: label, expr)
+}
+public func Always(_ name: String, label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  TemporalDecl(reference: .init(name: name, displayLabel: label), expr: .always(expr.stateExpr))
+}
+public func AlwaysEventually(label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  AlwaysEventually("", label: label, expr)
+}
+public func AlwaysEventually(_ name: String, label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  TemporalDecl(reference: .init(name: name, displayLabel: label), expr: .alwaysEventually(expr.stateExpr))
+}
+public func EventuallyAlways(label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  EventuallyAlways("", label: label, expr)
+}
+public func EventuallyAlways(_ name: String, label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
+  TemporalDecl(reference: .init(name: name, displayLabel: label), expr: .eventuallyAlways(expr.stateExpr))
 }
 public func WeakFairness(_ action: ActionDecl) -> FairnessDecl {
   FairnessDecl(.weakFairness(action.name))
@@ -902,6 +989,7 @@ public func WeakFairness(_ step: AtomicStep) -> FairnessDecl {
 public func WeakFairness(anyOf steps: [AtomicStep]) -> FairnessDecl {
   FairnessDecl(.weakFairnessActionGroup(steps.map { $0.model.label.name }))
 }
+/// Groups enabled steps by their first argument (the actor), across all remaining argument choices.
 public func WeakFairness(eachOf steps: [AtomicStep]) -> FairnessDecl {
   FairnessDecl(.weakFairnessEachActionGroup(steps.map { $0.model.label.name }))
 }
@@ -911,6 +999,7 @@ public func StrongFairness(_ step: AtomicStep) -> FairnessDecl {
 public func StrongFairness(anyOf steps: [AtomicStep]) -> FairnessDecl {
   FairnessDecl(.strongFairnessActionGroup(steps.map { $0.model.label.name }))
 }
+/// Groups enabled steps by their first argument (the actor), across all remaining argument choices.
 public func StrongFairness(eachOf steps: [AtomicStep]) -> FairnessDecl {
   FairnessDecl(.strongFairnessEachActionGroup(steps.map { $0.model.label.name }))
 }
@@ -925,6 +1014,14 @@ public func WeakFairness(_ step: AtomicStep, on projection: some TypedExpression
 }
 public func StrongFairness(_ step: AtomicStep, on projection: some TypedExpression) -> FairnessDecl {
   FairnessDecl(.projected(.strongFairness(step.model.label.name), projection.stateExpr))
+}
+/// Requires weak fairness only for nonstuttering steps that preserve this value.
+public func WeakFairnessNext(preserving value: some TypedExpression) -> FairnessDecl {
+  FairnessDecl(.weakFairnessNextPreserving(value.stateExpr))
+}
+/// Counts steps that change the projection and leave the preserved value unchanged.
+public func WeakFairnessNext(on projection: some TypedExpression, preserving value: some TypedExpression) -> FairnessDecl {
+  FairnessDecl(.projected(.weakFairnessNextPreserving(value.stateExpr), projection.stateExpr))
 }
 public func WeakFairnessNext(on projection: some TypedExpression) -> FairnessDecl {
   FairnessDecl(.projected(.weakFairnessNext, projection.stateExpr))

@@ -1,8 +1,41 @@
 extension CompiledProgram {
     package init(inputs: CompiledTypeInputs) throws {
         var checker = try CompiledTypeChecker(inputs: inputs)
-        self = try ProgramResolver(checked: checker.checkProgram(), types: inputs.types,
+        let checked = try checker.checkProgram()
+        self = try ProgramResolver(checked: checked, types: inputs.types,
             nextBinder: (inputs.bindings.binders.keys.map(\.ordinal).max() ?? -1) + 1).resolve()
+        let checkedInitializations = Dictionary(uniqueKeysWithValues: checked.behavior.initializations.map {
+            ($0.variable, $0.initialization)
+        })
+        let resolvedInitializations = Dictionary(uniqueKeysWithValues: behavior.initializations.map {
+            ($0.variable, $0.initialization)
+        })
+        for original in inputs.semantics.behavior.initializations {
+            let name = inputs.layout.variables[original.variable.ordinal].declaration.name
+            let path = "variables.\(name).initialization"
+            if variableTypes[original.variable] == .int {
+                try StraightLineAssignmentCheck.verifyResolvedInitialIntExpression(
+                    original.initialization, checked: checkedInitializations[original.variable],
+                    resolved: resolvedInitializations[original.variable], at: path)
+            }
+            try StraightLineAssignmentCheck.verifyResolvedInitialControlLocation(
+                original.initialization, resolved: resolvedInitializations[original.variable], at: path)
+        }
+        for action in inputs.semantics.behavior.actions {
+            let control = requiresOrderedIntOutput(action.id) ? layout.programCounterID() : nil
+            let resolved = behavior.actions.first { $0.id == action.id }
+            var definitions = try StraightLineAssignmentCheck.verifyResolved(action,
+                resolved: resolved, variableTypes: inputs.variableTypes,
+                resolvedVariableTypes: variableTypes, resolvedBindingTypes: bindingTypes,
+                orderedControl: control)
+            if definitions == nil, action.bindings.isEmpty, let resolved,
+               enums.projectedAssignmentBinders(in: resolved.body) != nil {
+                definitions = try? StraightLineAssignmentCheck.verifyResolved(action, resolved: resolved,
+                    variableTypes: inputs.variableTypes, resolvedVariableTypes: variableTypes,
+                    resolvedBindingTypes: bindingTypes, projectedProgram: self)
+            }
+            if let definitions { verifiedDefinitions[action.id] = definitions }
+        }
     }
 }
 
@@ -44,7 +77,8 @@ private final class ProgramResolver {
     }
 
     func resolve() throws -> CompiledProgram {
-        let behavior = try checked.behavior.map(root)
+        var behavior = try checked.behavior.map(root)
+        behavior.outlineGuards()
         let authoredAlgorithm = try checked.authoredAlgorithm.map { try $0.map(root) }
         let replacements = try checked.formalModuleReplacements.map {
             CompiledFormalModuleReplacement(moduleName: $0.moduleName, operatorName: $0.operatorName,
@@ -68,10 +102,17 @@ private final class ProgramResolver {
                 throw CompiledValueType.unresolvedDiagnostic(function.resultType, at: "function[\(index)].result")
             }
         }
+        var expressionRoots: [CompiledExpression] = []
+        for action in behavior.actions {
+            _ = action.map { expressionRoots.append($0); return $0 }
+        }
+        expressionRoots += (behavior.invariants + behavior.reachabilityProperties).map { $0.predicate.expression }
+        let outlines = ExpressionOutlining(roots: expressionRoots,
+            parameters: Set(checked.layout.parameters.map(\.binder)))
         let program = CompiledProgram(identity: checked.identity, moduleMetadata: checked.moduleMetadata,
             moduleImports: checked.moduleImports, formalModuleReplacements: replacements,
             requiredStandardModules: checked.requiredStandardModules, layout: checked.layout,
-            behavior: behavior, refinements: refinements,
+            expressionOutlining: outlines, behavior: behavior, refinements: refinements,
             generatedRefinements: generatedRefinements, enums: checked.enums,
             projections: projections, variableTypes: checked.variableTypes,
             checkingRegisterTypes: checked.checkingRegisterTypes, bindingTypes: checked.bindingTypes, binderNames: binderNames,

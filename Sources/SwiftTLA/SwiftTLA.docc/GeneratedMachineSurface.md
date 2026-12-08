@@ -12,7 +12,6 @@ Each generated machine exposes these `Sendable` value types:
 - `State`: immutable typed values for declared variables.
 - `Action`: a typed action identity and typed parameters.
 - `Property`: a model-owned identity for each invariant, reachability goal, temporal property, and refinement.
-- `Transition`: the typed action and state before and after one successful transition.
 
 Collections use native `Set`, `Array`, and `Dictionary` values. Pairs and records
 use generated immutable structs, and finite unions use generated enums.
@@ -34,9 +33,9 @@ serializes `send(_:)` and exposes the same typed state and actions.
 
 ```swift
 let actor = try Counter.Actor()
-let transition = try await actor.send(.advance)
+try await actor.send(.advance)
 let actorState = await actor.state
-assert(actorState == transition.after)
+assert(actorState.count == 1)
 
 let seeded = try Counter.Actor(.init(count: 0))
 let seededState = await seeded.state
@@ -45,6 +44,16 @@ assert(seededState.count == 0)
 
 The typed initializer selects one unique state from the source model's declared
 initial states.
+
+`initialOutcomes()` retains successful initial states and reached model failures.
+An attempt to enumerate mathematical `Int` or `Seq(S)` with a nonempty element set throws a capability error.
+Powersets, integer ranges and function spaces also throw when their collection count exceeds native representation limits.
+Call-depth exhaustion and missing checking contexts propagate too.
+This does not mean that a model branch failed.
+Logical out-of-domain function calls remain reached model failures.
+An assumption-only model without parameters has one empty initial state.
+An empty set of initial states represents a different outcome.
+When domain membership does not require enumeration, you can supply a typed initial state to `makeMachine(_:)`.
 
 ## Property checks
 
@@ -61,24 +70,21 @@ A property from another model cannot identify a result in this model.
 
 ## Model-owned validation scenarios
 
-`let completesAtTwo = Validation(label: "Completes at two") { Bind(limit, to: 2); Bind(stopAtLimit, to: true) }`
-followed by `completesAtTwo` inside `#spec` declares a finite configuration
-beside the algorithm. The binding is its identity; the optional label is only
-for display. `.expectDeadlock(.violated)` changes the expected deadlock outcome
-without disabling its check.
+A peer declaration gives a configuration and its selected properties a Swift name.
+For example, the clock exposes its safety run as a static value:
 
-`Model.validationScenarios()` returns immutable generated scenario values.
-Each scenario provides `initialMachines()`, `explore(maximumStates:)`, and `render()`.
-Generated scenarios conform to `ModelValidationScenario`, which supplies shared
-exploration through the generated machine.
-By default, typed `expectations` include every property, with `.satisfied` as the
-expected outcome. `.expect(propertyHandle, .violated)` overrides one expectation.
-The property handle must appear in the specification body to register its declaration.
+```swift
+enum ClockChecks {
+    static let clockSafety = ClockModel.Machine.ValidationScenario.run(
+        "clockSafety", checking: [.validTime])
+}
+```
 
-`.checking(only: [propertyHandle])` selects specific registered properties.
-An empty array selects no properties. `.checkingDeadlock(false)` disables the
-deadlock check without asserting an expected outcome. Duplicate selections and
-expectations for unselected checks fail compilation.
+Pass `ClockChecks.clockSafety` to native checking and to
+`compiledClock.render(validation:)`. Each run provides `initialMachines()` and
+`explore(maximumStates:)`. The generated machine owns its property cases.
+Use `expectingViolations:` when a selected property should fail, `deadlock: nil`
+to disable the deadlock check, and `deadlock: .violated` to require a deadlock.
 
 The generated `checking` value has type `ModelChecks<Property>`.
 Native exploration and formal export consume this same selection.

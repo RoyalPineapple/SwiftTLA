@@ -1,7 +1,9 @@
+import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct ParameterizedAtomicStepTests {
     @Test("literal action domains retain empty-set types and discard duplicate set members", arguments: [
@@ -10,7 +12,8 @@ struct ParameterizedAtomicStepTests {
     func preservesLiteralSetSemantics(_ domain: String, _ count: Int) throws {
         let source = SpecParser.parseSpecClosure(named: "LiteralDomain", try parseSpecTestClosure("""
         { scope in
-            let value = scope.sharedVar(initial: 0)
+            let value = Var<Int>("value")
+            Variable(value, 0)
             Do(Step.select, over: \(domain)) { member in Assign(value, to: member) }
         }
         """), sourceTypes: .init(enums: [parserTestEnum("Step", cases: ["select": .string("select")])]))
@@ -25,30 +28,30 @@ struct ParameterizedAtomicStepTests {
 
     @Test("independent action arguments preserve typed dispatch and ordered assignments")
     func dispatchesTypedArguments() throws {
-        var machine = try ParameterizedAtomicSteps.makeMachine(configuration: .init(members: [0, 1]))
+        var machine = try ParameterizedAtomicSteps.Machine.makeMachine(configuration: .init(members: [0, 1]))
         #expect(try !machine.isEnabled(.transfer(source: 1, destination: 0)))
         #expect(try !machine.isEnabled(.select(member: 2)))
-        _ = try machine.send(.select(member: 1))
+        try machine.send(.select(member: 1))
         #expect(machine.state.value == 1 && machine.state.copied == 1)
-        _ = try machine.send(.transfer(source: 1, destination: 0))
+        try machine.send(.transfer(source: 1, destination: 0))
         #expect(machine.state.value == 0 && machine.state.copied == 0)
     }
 
     @Test("configured domains retain all argument-labeled edges and default deadlock checks")
     func exploresConfiguredDomains() throws {
-        let scenarios = try ParameterizedAtomicSteps.validationScenarios()
+        let scenarios = try ParameterizedAtomicSteps.Machine.validationScenarios()
         #expect(scenarios.count == 3)
         for (index, scenario) in scenarios.enumerated() {
             let run = try NativeScenarioRun(scenario, maximumStates: 10)
             try run.validateExpectations()
             #expect(run.coverage.coversCompleteScenario)
-            let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 10), rendered: scenario.render())
+            let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 10), rendered: renderCorpusValidation(scenario))
             #expect(exhaustive.graph.graph.states.count == [1, 1, 2][index])
             #expect(exhaustive.graph.graph.edges.count == [0, 1, 6][index])
             #expect(exhaustive.checks.properties.values.allSatisfy { $0 == .satisfied })
             #expect(run.native.checks.properties.values.allSatisfy { $0 == (index == 0 ? .unavailable : .satisfied) })
             #expect(run.native.graph == (index == 0 ? nil : exhaustive.graph))
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.actions.count == [0, 2, 6][index])
             #expect(!rendered.tlaBundle.tla.contains("VARIABLES pc"))
             #expect(rendered.tlaBundle.tla.contains("select(member)"))
@@ -65,7 +68,7 @@ struct ParameterizedAtomicStepTests {
 
     @Test("three action arguments retain every Cartesian invocation and generated value")
     func exploresThreeArgumentCartesianActions() throws {
-        let native = try ReachabilityGraph(initialMachines: ThreeArgumentActionModel.initialMachines(), maximumStates: 9)
+        let native = try ReachabilityGraph(initialMachines: ThreeArgumentActionModel.Machine.initialMachines(), maximumStates: 9)
         let zero = CanonicalState(bindings: ["value": .integer(0)])
         let combinations = [1, 2].flatMap { source in
             [10, 20].flatMap { destination in
@@ -84,12 +87,12 @@ struct ParameterizedAtomicStepTests {
             })
         #expect(try CanonicalGraph(native) == expected)
 
-        var machine = try ThreeArgumentActionModel.makeMachine()
+        var machine = try ThreeArgumentActionModel.Machine.makeMachine()
         #expect(try machine.isEnabled(.transfer(source: 2, destination: 20, amount: 200)))
-        _ = try machine.send(.transfer(source: 2, destination: 20, amount: 200))
+        try machine.send(.transfer(source: 2, destination: 20, amount: 200))
         #expect(machine.state.value == 222)
 
-        let rendered = try ThreeArgumentActionModel.render()
+        let rendered = try compiledFixture(ThreeArgumentActionModel.self, in: "ThreeArgumentActionFixtures.swift").render()
         #expect(rendered.tlaBundle.tla.contains("transfer(source, destination, amount) =="))
         #expect(rendered.actions.count == 8)
         #expect(rendered.actions.allSatisfy { $0.sourceName == "transfer" })
@@ -115,7 +118,8 @@ struct ParameterizedAtomicStepTests {
     func rejectsInvalidBindings(_ body: String) throws {
         let source = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         { scope in
-            let selected = scope.sharedVar(initial: Set<Int>([0]))
+            let selected = Var<Set<Int>>("selected")
+            Variable(selected, Set<Int>([0]))
             \(body)
         }
         """), sourceTypes: .init(enums: [parserTestEnum("Step", cases: ["select": .string("select")])]))

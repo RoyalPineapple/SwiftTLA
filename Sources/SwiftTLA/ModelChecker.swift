@@ -28,8 +28,6 @@ package struct ModelChecker {
         }
         return exploration.outcome
     }
-    func exploreGraph() throws -> StateGraph { try explore().graph }
-
     /// Safety violations are retained without truncating the reachable graph.
     package func explore() throws -> FiniteExploration {
         guard compilation.semantics.behavior.actionConstraint == nil else {
@@ -88,7 +86,7 @@ package struct ModelChecker {
         FiniteExploration(
             graph: StateGraph(
                 specName: compilation.description.name,
-                variableNames: compilation.layout.variables.map(\.declaration.name),
+                variableNames: compilation.layout.variables.map(\.formalName),
                 transitions: [:],
                 states: [:]
             ),
@@ -130,7 +128,7 @@ private func compiledBFS(
         }
         return StateGraph(
             specName: specificationName,
-            variableNames: layout.variables.map(\.declaration.name),
+            variableNames: layout.variables.map(\.formalName),
             transitions: transitions,
             states: states
         )

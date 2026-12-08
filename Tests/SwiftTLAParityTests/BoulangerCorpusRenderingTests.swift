@@ -1,16 +1,18 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct BoulangerCorpusRenderingTests {
     @Test("Boulanger preserves its Algorithm source through parser and builder")
     func parserBuilderFidelity() throws {
 
-        let scenarios = try BoulangerModel.validationScenarios()
-        #expect(scenarios.map(\.name) == ["MCBoulanger"])
-        let scenario = try #require(scenarios.first)
-        #expect(scenario.configuration.N == 3)
-        #expect(scenario.configuration.MaxNat == 3)
-        let rendered = try scenario.render()
+        let scenario = BoulangerChecks.mcBoulanger
+        #expect(scenario.name == "MCBoulanger")
+        #expect(scenario.configuration.processCount == 3)
+        #expect(scenario.configuration.maximumNatural == 3)
+        let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == ["TypeOK", "Inv", "MutualExclusion"])
         #expect(rendered.checksDeadlock)
         let module = try rendered.plusCalBundle().root.tla

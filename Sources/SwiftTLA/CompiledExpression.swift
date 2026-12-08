@@ -1,9 +1,8 @@
-import Foundation
-
 /// The operation and binding metadata for a compiled expression.
 package enum CompiledOperation: Hashable, Sendable {
     case value(CompiledValue)
     case integerSet
+    case stringSet
     case stateVariable(VariableID)
     case boundValue(BinderID)
     case checkingRegister(CheckingRegisterID)
@@ -34,6 +33,7 @@ package enum CompiledOperation: Hashable, Sendable {
     case not
     case ifThenElse
     case printT
+    case printReturning
     case setLiteral
     case `in`
     case subset
@@ -98,8 +98,10 @@ package enum CompiledOperation: Hashable, Sendable {
 /// One expression representation from lowering through checking and backend execution.
 /// Checking fills the result type and records explicit conversions.
 package struct CompiledExpression: Hashable, Sendable {
-    // Copies retain occurrence identity without recursively owned class instances.
-    private let identity = UUID()
+    private final class Occurrence: Sendable {}
+    // Copies share identity; the token owns no expression children.
+    private let identity = Occurrence()
+    package private(set) var authoredArmOffset: Int?
     package let operation: CompiledOperation
     package let resultType: CompiledValueType
     package let children: [Self]
@@ -111,8 +113,14 @@ package struct CompiledExpression: Hashable, Sendable {
         self.children = children
     }
 
+    func recordingArm(_ offset: Int?) -> Self {
+        var copy = self
+        copy.authoredArmOffset = offset
+        return copy
+    }
+
     package func hasSameOccurrence(as other: Self) -> Bool {
-        identity == other.identity
+        identity === other.identity
     }
 
     /// The operation before its explicit representation conversion.
@@ -144,8 +152,8 @@ package struct CompiledExpression: Hashable, Sendable {
         return inverted ? !value : value
     }
 
-    package static func == (lhs: Self, rhs: Self) -> Bool { lhs.identity == rhs.identity }
-    package func hash(into hasher: inout Hasher) { hasher.combine(identity) }
+    package static func == (lhs: Self, rhs: Self) -> Bool { lhs.identity === rhs.identity }
+    package func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(identity)) }
 }
 
 extension CompiledExpression {
@@ -169,8 +177,31 @@ extension CompiledExpression {
     package static func operatorReference(_ id: OperatorID) -> Self {
         .init(operation: .operatorReference(id), children: [])
     }
+    /// Membership in these domains needs only the candidate’s shape.
+    var literalSetValue: Set<CompiledValue>? {
+        if case .value(.set(let members)) = operation { return members }
+        return literalSetMembers.map { Set($0) }
+    }
+
+    var symbolicMemberShape: FormalValueShape? {
+        switch operation {
+        case .integerSet: return .integer
+        case .stringSet: return .string
+        case .assertView(.set(let member)):
+            // A view can describe a larger domain. Only the exact literal members authorize this shortcut.
+            guard case .finite(_, let expected) = member else { return nil }
+            guard let actual = children[0].literalSetValue else { return nil }
+            return actual == Set(expected.map(CompiledValue.init(formal:))) ? member : nil
+        case .powerSet: return children[0].symbolicMemberShape.map(FormalValueShape.set)
+        case .sequenceSet: return children[0].symbolicMemberShape.map(FormalValueShape.sequence)
+        default: return nil
+        }
+    }
+
     package static func assertView(_ value: Self, _ shape: FormalValueShape) -> Self {
-        .init(operation: .assertView(shape), children: [value])
+        // This view describes the domain exactly. Keep symbolic domains such as Int and STRING unevaluated.
+        if case .set(let member) = shape, value.symbolicMemberShape == member { return value }
+        return .init(operation: .assertView(shape), children: [value])
     }
     package static func ifThenElse(_ condition: Self, _ then: Self, _ otherwise: Self) -> Self {
         .init(operation: .ifThenElse, children: [condition, then, otherwise])

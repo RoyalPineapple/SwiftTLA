@@ -1,60 +1,64 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import SwiftTLA
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct QueensCorpusStateGraphTests {
     @Test("direct Queens preserves its complete graph without PlusCal control or termination steps")
     func completeConfiguredGraph() throws {
-        let scenario = try #require(QueensModel.validationScenarios().first)
+        let scenario = QueensChecks.fourQueens
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1)
-        #expect(initial[0].state.todo == [[]])
-        #expect(initial[0].state.sols.isEmpty)
+        #expect(initial[0].state.pending == [[]])
+        #expect(initial[0].state.solutions.isEmpty)
         let graph = try scenario.explore(maximumStates: 5_000)
         #expect(graph.transitions.count == 785)
         #expect(graph.temporalResults.isEmpty)
-        let terminal = try #require(graph.transitions.keys.first { $0.state.todo.isEmpty })
-        #expect(graph.transitions.keys.filter { $0.state.todo.isEmpty }.count == 1)
-        #expect(terminal.state.sols == [[2, 4, 1, 3], [3, 1, 4, 2]])
+        let terminal = try #require(graph.transitions.keys.first { $0.state.pending.isEmpty })
+        #expect(graph.transitions.keys.filter { $0.state.pending.isEmpty }.count == 1)
+        #expect(terminal.state.solutions == [[2, 4, 1, 3], [3, 1, 4, 2]])
         #expect(graph.transitions[terminal]?.isEmpty == true)
         #expect(!graph.safetyViolations.isEmpty)
         for (snapshot, violations) in graph.safetyViolations {
             #expect(violations == [.invariant(.NoSolutions)])
-            #expect(!snapshot.state.sols.isEmpty)
+            #expect(!snapshot.state.solutions.isEmpty)
         }
 
         struct Edge: Hashable {
-            let source: QueensModel.Snapshot
-            let action: QueensModel.Action
-            let target: QueensModel.Snapshot
+            let source: QueensModel.Machine.Snapshot
+            let action: QueensModel.Machine.Action
+            let target: QueensModel.Machine.Snapshot
         }
         let checkedEdges = Set(graph.transitions.flatMap { source, transitions in
             transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
         })
         var pending = initial
-        var states: Set<QueensModel.Snapshot> = []
+        var states: Set<QueensModel.Machine.Snapshot> = []
         var edges: Set<Edge> = []
         while let machine = pending.popLast() {
             guard states.insert(machine.snapshot).inserted else { continue }
             try #require(states.count <= 785)
-            let successors = try machine.successors(for: .PlaceQueen)
+            let successors = try machine.successors(for: .placeQueen)
             var sent = machine
             if successors.isEmpty {
-                #expect(machine.state.todo.isEmpty)
+                #expect(machine.state.pending.isEmpty)
                 #expect(try machine.enabledActions().isEmpty)
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.send(.PlaceQueen) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.send(.placeQueen) }
                 #expect(sent.snapshot == machine.snapshot)
             } else if successors.count == 1 {
-                let transition = try sent.send(.PlaceQueen)
-                #expect(transition.before == machine.state)
-                #expect(transition.after == successors[0].state)
+                let transitionBefore = sent.state
+                try sent.send(.placeQueen)
+                #expect(transitionBefore == machine.state)
+                #expect(sent.state == successors[0].state)
                 #expect(sent.snapshot == successors[0].snapshot)
             } else {
-                #expect(throws: GeneratedMachineError.ambiguousAction) { try sent.send(.PlaceQueen) }
+                #expect(throws: GeneratedMachineError.ambiguousAction) { try sent.send(.placeQueen) }
                 #expect(sent.snapshot == machine.snapshot)
             }
-            edges.formUnion(successors.map { Edge(source: machine.snapshot, action: .PlaceQueen, target: $0.snapshot) })
+            edges.formUnion(successors.map { Edge(source: machine.snapshot, action: .placeQueen, target: $0.snapshot) })
             pending.append(contentsOf: successors)
         }
         #expect(states == Set(graph.transitions.keys))
@@ -70,7 +74,7 @@ struct QueensCorpusStateGraphTests {
             Issue.record("Expected the upstream NoSolutions counterexample")
             return
         }
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         let exhaustive = try NativeModelRun(graph, rendered: rendered)
         try trace.validate(in: exhaustive.graph.graph)
         #expect(exhaustive.checks.properties["TypeInvariant"] == .satisfied)

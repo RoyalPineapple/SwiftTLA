@@ -1,34 +1,59 @@
 # SwiftTLA
 
-**SwiftTLA turns typed state rules into a typed Swift machine.**
+SwiftTLA turns a Swift `#spec` declaration into a machine your app can run.
+You declare its `State`, its `Action` cases, and the rules for each step. Your
+app calls `send` with a typed action. The native checker explores the same
+generated machine. The compiler can also export a TLA+ module and a TLC
+configuration so you can check the model independently.
 
-Write one Swift source model for state, actions, and invariants. At build time,
-`@TLAModel` compiles that model and generates typed `State`, `Action`, and
-`Transition` values together with native Swift initialization, guards, and
-updates. The generated machine executes this Swift code directly. SwiftUI
-stores the machine as a value; the generated `Actor` serializes access to it.
-The native checker explores those same generated transitions. The compiler also
-exports equivalent TLA+ for independent TLC validation; application execution
-and native checking do not invoke TLC or a formal expression interpreter.
+To use SwiftTLA, add the `SwiftTLA` and `SwiftTLAMacros` library products to
+your SwiftPM target. The [external example package](Tests/Fixtures/GeneratedMachineDocumentation/Package.swift)
+shows the dependencies for an app and for a tool that exports TLA+.
 
-**One source model. Typed application state. Bounded formal evidence.**
+## Write and run your first action
 
-```text
-Swift source model → validated, resolved compiler representation
- ├── @TLAModel → native Swift State, Action, Transition, and machine
- │               └── native checking of generated transitions
- └── formal export → TLA+ bundle and, for one authored Algorithm, PlusCal bundle
-                     └── independent TLC validation
+This counter starts at zero. The `.advance` action adds one and then stops.
 
-Generated machine
- ├── value stored in SwiftUI @State
- └── generated Actor around the same value
+<!-- **Example ID:** `readme-sequential-counter` -->
+
+```swift
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+enum SequentialCounter {
+    struct State { var value: Int = 0 }
+    enum Action: String, CaseIterable, Sendable { case advance, Terminating }
+
+    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
+        Algorithm("counter") {
+            Do(Action.advance, when: state.value < 5) {
+                state.value += 1
+                Stop()
+            }
+        }
+    }
+}
 ```
+
+In a throwing function, create the machine and send the action.
+
+```swift
+var counter = try SequentialCounter.Machine.makeMachine()
+try counter.send(.advance)
+print(counter.state.value)  // 1
+```
+
+After that call, `value < 5` still holds. A second `send(.advance)` throws
+`GeneratedMachineError.noMatchingSuccessor` because `Stop()` finished the
+algorithm. The value stays at one. The authored enum includes `.Terminating`
+for the compiler’s final step, which leaves the complete state unchanged.
 
 ## Write the system rules
 
-Use `#spec` and `Algorithm` to define the behavior that matters. The DSL
-expresses data, transitions, procedures, invariants, and temporal properties.
+For a rule that repeats, consider a clock. Each tick adds a second. At
+23:59:59 it rolls over to midnight. Select `validTime` to check the hour,
+minute, and second in the starting state and in each state the checker reaches.
 
 **Example ID:** `readme-clock-model`
 
@@ -38,73 +63,110 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-public struct ClockModel: Sendable {
-    private enum Step: String, CaseIterable {
+public enum ClockModel {
+    public struct State {
+        public var hour: Int
+        public var minute: Int
+        public var second: Int
+
+        public static var initial: Self { .init(hour: 0, minute: 0, second: 0) }
+    }
+
+    public enum Action: String, CaseIterable, Sendable {
         case tick
     }
 
     public static var spec: TLASpec {
-        #spec("Clock") {
-            let ValidTime = Invariant()
-            let clock = Algorithm(label: "Clock", scoped: { scope in
-                let hour = scope.sharedVar(in: 0...23)
-                let minute = scope.sharedVar(in: 0...59)
-                let second = scope.sharedVar(in: 0...59)
-
-                While(Step.tick, true) {
+        #spec(State.self, actions: Action.self, named: "Clock",
+              initially: .init(hour: 0...23, minute: 0...59, second: 0...59)) { state in
+            Algorithm("clock", label: "Clock") {
+                Loop(Action.tick) {
                     Either {
-                        When(second < 59)
-                        Assign(second, to: second + 1)
-                    } or: {
-                        Either {
-                            When(second == 59)
-                            When(minute < 59)
-                            Assign(second, to: 0)
-                            Assign(minute, to: minute + 1)
-                        } or: {
-                            Either {
-                                When(second == 59)
-                                When(minute == 59)
-                                When(hour < 23)
-                                Assign(second, to: 0)
-                                Assign(minute, to: 0)
-                                Assign(hour, to: hour + 1)
-                            } or: {
-                                When(second == 59)
-                                When(minute == 59)
-                                When(hour == 23)
-                                Assign(second, to: 0)
-                                Assign(minute, to: 0)
-                                Assign(hour, to: 0)
-                            }
+                        When(state.second < 59) {
+                            state.second += 1
+                        }
+                        When(state.second == 59, state.minute < 59) {
+                            state.second.set(0)
+                            state.minute += 1
+                        }
+                        When(state.second == 59, state.minute == 59, state.hour < 23) {
+                            state.second.set(0)
+                            state.minute.set(0)
+                            state.hour += 1
+                        }
+                        When(state.second == 59, state.minute == 59, state.hour == 23) {
+                            state.second.set(0)
+                            state.minute.set(0)
+                            state.hour.set(0)
                         }
                     }
                 }
+            }
 
-                ValidTime {
-                    hour >= 0 && hour <= 23 &&
-                    minute >= 0 && minute <= 59 &&
-                    second >= 0 && second <= 59
-                }
-            })
-            clock
+            Invariant("validTime") {
+                (0...23).contains(state.hour)
+                (0...59).contains(state.minute)
+                (0...59).contains(state.second)
+            }
         }
     }
 }
+
+public enum ClockChecks {
+    public static let clockSafety = ClockModel.Machine.ValidationScenario.run(
+        "clockSafety", checking: [.validTime]
+    )
+    public static let midnightRollover = ClockModel.Machine.Expect(
+        "midnightRollover", sending: .tick,
+        from: .init(hour: 23, minute: 59, second: 59),
+        toProduce: .init(hour: 0, minute: 0, second: 0)
+    )
+    public static let clockCorrectness = ClockModel.Machine.ValidationScenario.run(
+        "clockCorrectness", checking: [.validTime], expectations: [midnightRollover]
+    )
+}
 ```
+
+Three declarations describe the clock.
+
+- **Where can it start?** `initially:` admits every combination of the three ranges. `State.initial` picks midnight for a call to `makeMachine()` with no arguments.
+- **What must stay true?** `validTime` checks the reached state after each tick as well as the initial state. If the midnight branch writes hour 24, the invariant catches it.
+- **What should a caller see?** `midnightRollover` sends one public `.tick` from 23:59:59 and expects 00:00:00. `ClockChecks.clockCorrectness.checkPublicActions()` runs that interaction.
 
 ## Run the generated machine
 
-The generated API gives your application typed state and action cases.
+`ClockModel` is a case-less enum that declares the model. Each `ClockModel.Machine` instance has its own state and accepts the clock’s actions.
 
 ```swift
-var clock = try ClockModel.makeMachine(
+var clock = try ClockModel.Machine.makeMachine(
     .init(hour: 16, minute: 19, second: 59)
 )
-let transition = try clock.send(.tick)
-print(transition.after)
+try clock.send(.tick)
+print(clock.state)
 // State(hour: 16, minute: 20, second: 0)
 ```
+
+## Check and replay a midnight tick
+
+Start the clock at 23:59:59 and select its `validTime` invariant. This check
+explores up to ten states from that one start. A counterexample contains the
+initial snapshot and the action and snapshot for each step that follows.
+Replay follows those steps and returns a clock at the failure. The starting clock stays at 23:59:59.
+
+```swift
+let start = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
+let report = try start.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
+print(report)
+if case .counterexample(let witness) = report.outcome {
+    let failedClock = try start.replay(witness)
+    print(failedClock.state)
+}
+```
+
+To see a failure, change the midnight branch's `hour.set(0)` to
+`hour += 1`. One `.tick` now takes the clock to hour 24,
+minute 0, second 0. Restore the reset and the same tick reaches 00:00:00.
+The fixed clock continues ticking, so the ten-state check reaches its limit.
 
 ## Use the machine in SwiftUI
 
@@ -117,7 +179,7 @@ typed actions. The machine keeps each transition atomic.
 import SwiftUI
 
 struct ClockView: View {
-    @State private var machine: ClockModel?
+    @State private var machine: ClockModel.Machine?
     @State private var diagnostic = ""
 
     var body: some View {
@@ -127,7 +189,7 @@ struct ClockView: View {
                 Button("Tick") {
                     do {
                         var machine = machine
-                        _ = try machine.send(.tick)
+                        try machine.send(.tick)
                         self.machine = machine
                         diagnostic = ""
                     } catch {
@@ -145,7 +207,7 @@ struct ClockView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try ClockModel.makeMachine(
+                machine = try ClockModel.Machine.makeMachine(
                     .init(hour: 16, minute: 19, second: 59)
                 )
             } catch {
@@ -161,33 +223,50 @@ leaves the machine state unchanged. This view stores the diagnostic for display.
 Use the generated actor for shared asynchronous state. It stores the same
 generated machine behind actor isolation.
 
-## Add bounded assurance
+## Check the exported model with TLC
 
-This clock's generated machine supports native exploration. Its compiled model
-also renders direct TLA+ and the authored PlusCal algorithm. The independent
-validation pipeline compares the generated machine with a pinned TLC run of
-the exported TLA+. See
-[Finite graph comparison](Documentation/FiniteGraphComparison.md).
+In a verification tool that depends on `SwiftTLANativeCompiler`, pass the
+clock’s source file and the same typed validation selection to the compiler.
+
+```swift
+import SwiftTLANativeCompiler
+
+let compiled = try CompiledModel(contentsOf: clockSourceURL, declarationNamed: "ClockModel")
+let bundle = try compiled.render(validation: ClockChecks.clockSafety).tlaBundle
+```
+
+Here `clockSourceURL` points to the file containing `ClockModel`. The module
+defines the clock’s transitions, and its CFG selects `validTime`. The app can
+keep using `clock.send(.tick)` without loading either file.
+[Formal export guide](Documentation/GeneratedMachines.md#export-formal-artifacts)
+
+For finite corpus cases, the validation pipeline compares initial states and
+labeled transitions from the native machine and TLC. Each result applies to
+the configuration and properties checked. The proof that every accepted
+`#spec` preserves its meaning across both backends remains open.
+[Graph comparisons](Documentation/FiniteGraphComparison.md) · [Compiler proof and open obligations](Verification/Semantics/LanguageArgument/README.md)
 
 ## Use it where state order matters
 
-SwiftTLA applies to concurrent tasks, retries, cancellation, sync, background
-work, permissions, protocols, and distributed systems.
+In the Bluetooth browser, a device row asks its machine whether to enable
+Discover Services. Tapping the button sends that same action before calling
+CoreBluetooth. In the camera, Stop and Cancel both finish a recording, but
+only Stop keeps the resulting clip. Run the
+[Apple example apps](Examples/ApplePlatformExamples/README.md) to try both flows.
 
-Use generated `State` and action cases for value-based state. For shared
-running state, use the generated `Actor`. See
-[Generated Machines](Documentation/GeneratedMachines.md).
+The Apple examples use `@TLAEffects` to describe work the app performs after a transition. See [Generated Machines](Documentation/GeneratedMachines.md) for effects and actor isolation.
 
 ## Learn more
 
+- [Language design rules](Documentation/DSLDesign.md#language-design-rules)
 - [Compiler design](Documentation/Design.md)
 - [Production readiness](Documentation/ProductionReadiness.md)
 - [Finite graph comparison](Documentation/FiniteGraphComparison.md)
 - [Temporal and symmetry conformance](Documentation/TemporalSymmetryConformance.md)
 - [SwiftTLA DocC](Sources/SwiftTLA/SwiftTLA.docc/SwiftTLA.md)
-- [Demonstrations app](Examples/SwiftTLADemoApp)
+- [Validated upstream ports](Ports/)
 
 ## Requirements
 
-- macOS 14+
-- Xcode 16.4
+- **Linux.** The portable Swift package and its macro client build on Ubuntu 24.04 with the runner’s installed Swift toolchain. SwiftPM resolves SwiftSyntax and swift-crypto.
+- **macOS.** The package declares macOS 14 or later. CI runs the SwiftUI client and Apple framework examples on macOS 15 with Xcode 26.3.

@@ -1,3 +1,4 @@
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import UpstreamParity
@@ -5,7 +6,7 @@ import Testing
 struct UpstreamScenarioCoverageTests {
     @Test("cached upstream evidence reports selected and omitted model checks")
     func annotatesRetainedComparison() throws {
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == "Selected" })
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first { $0.name == "Selected" })
         let url = try retainedReport(properties: ["Reached": .reached, "Safe": .satisfied])
         defer { try? FileManager.default.removeItem(at: url) }
 
@@ -22,7 +23,7 @@ struct UpstreamScenarioCoverageTests {
 
     @Test("a complete upstream comparison cannot omit a scenario-selected check")
     func rejectsIncompleteSelectedVerdicts() throws {
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == "Selected" })
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first { $0.name == "Selected" })
         let url = try retainedReport(properties: ["Safe": .satisfied])
         defer { try? FileManager.default.removeItem(at: url) }
 
@@ -33,7 +34,7 @@ struct UpstreamScenarioCoverageTests {
 
     @Test("Echo's complete selected checks annotate exact upstream evidence")
     func annotatesEchoChecks() throws {
-        let scenario = try #require(EchoModel.validationScenarios().first { $0.name == "MCEcho" })
+        let scenario = try EchoChecks.mcEcho
         let url = try retainedReport(properties: [
             "AncestorProperties": .satisfied, "TypeOK": .satisfied
         ], deadlockSelected: true)

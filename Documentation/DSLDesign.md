@@ -34,11 +34,38 @@ The authoring API must make three questions easy to answer:
 2. What should be true of its states and executions?
 3. Under which finite configurations should we validate those claims?
 
+Use a Swift reader's prediction as the readability check for a corpus example.
+Can they identify the possible starting states, predict one enabled action,
+and give an example of a state that violates a rule? In HourClock, any hour
+from 1 through 12 is a valid start, a tick at 12 produces 1, and 0 violates
+the clock invariant. Keep the upstream names available for traces and use
+Swift names in the expressions people read. Explain a modeling choice where
+it matters, such as whether several assignments happen in one action.
+
+Use familiar Swift vocabulary when it conveys the behavior. Use `count` for the
+number of members, `filter` to keep matching members, and `contains` to ask
+whether a match exists. When a concept needs a new name, explain it with a
+consequence the reader can predict. An invariant is a rule that must hold in
+every reachable state. A guard determines whether an action can run. A false
+guard disables that action. A broken invariant reports a failure.
+
+### Language design rules
+
+Apply these rules when designing a feature, authoring a port, or reviewing a generated API.
+
+1. **Declare the machine once.** Use a case-less `@TLAModel` enum with one static `spec: TLASpec`. Its `State` struct contains persistent application values. Its `Action` enum names inputs and their payloads. Instantiate the generated `Machine`. Keep process-local storage with its process and include hidden control in the execution snapshot.
+2. **Carry Swift types through.** The state read from a machine and the actions sent to it have the author's types. Generic APIs should obtain `State`, `Action`, `Configuration`, and `Effects` from the model. Resolve the meaning of an operation once in typed IR. Use a distinct formal collection type where Swift equality would merge values that the model distinguishes.
+3. **Choose defaults by the values they admit.** With no parameters there is exactly one configuration, `EmptyModelConfiguration()`. With no effects there are zero request values, represented by `Never`. Both declarations can be omitted. An assumption-only module needs no invented state or action.
+4. **Show the control flow that changes the graph.** A `Do` is atomic. Later statements see earlier writes. A false `Guard` disables the current path. `If` chooses an arm by its condition. In an `Either`, every enabled arm contributes a possible successor. Preserve action arguments, fairness scope, and trace labels when improving a spelling.
+5. **Put external work on the transition that requests it.** Capture arguments at the authored line. Deliver ordered requests after a successful commit. Checking enabledness, exploring, replaying, or rejecting an action invokes no receiver. A framework callback re-enters as a typed action. See the [camera's cancellation step](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift).
+6. **Let the run choose its question.** A model owns the configuration type and the meaning of its predicates. A peer checks declaration supplies concrete values, selected claims, and expectations. Pass that same run to native checking and TLA+ export. See [the camera's selected checks](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift).
+7. **Preserve observable behavior across representations.** Compare complete initial states, labeled transitions, ordered requests, reached failures with their operands and preceding bindings, and selected checking outcomes. For an upstream port, keep the published configuration and document any representation mapping in the comparator. Report bounded runs with their limits. An exhaustive comparison establishes agreement for that configuration. Proving preservation for every accepted program also requires a checked connection to both compiler outputs.
+
 ## 2. Architecture
 
 ```mermaid
 flowchart TD
-    A[Typed DSL and attached validation scenarios] --> B[Resolve bindings, types and semantics once]
+    A[Typed DSL and selected peer validation] --> B[Resolve bindings, types and semantics once]
     B --> C[Typed model]
     C --> D[Generated Swift transitions and predicates]
     D --> E[Application execution]
@@ -48,6 +75,13 @@ flowchart TD
     F --> I[Compare graphs and property outcomes]
     H --> I
 ```
+
+Prefer Swift spellings that lower to existing typed operations. For example,
+`marked.insert(node)` lowers to one assignment of the union of `marked` and
+the singleton set containing `node`. The statement reads the current value
+of `marked` at that point in the step. To reuse a preservation proof, establish
+that the builder and parser produce that assignment with the same target and
+operand bindings.
 
 Applications select transitions. Model checking explores transitions. Both use
 the same generated Swift implementations. Do not add an expression interpreter
@@ -60,9 +94,9 @@ Swift tests do not invoke it.
 
 | Concern | Requirement |
 | --- | --- |
-| Authoring style | Use scoped `#spec`, `Algorithm`, `Each`, `Do`, variables, assignments, and explicit choices |
+| Authoring style | Declare shared state as fields of `State` and register it with `#spec(State.self, …)`. Use `Algorithm` and `Each` when the behavior needs control locations and process scope |
 | Whole-step guard | `Do(label, when: condition)` guards the entire body |
-| Nested guard | `When(condition)` guards the enclosing branch where local bindings are available |
+| Nested guard | `Guard(condition)` guards the enclosing branch where local bindings are available |
 | Removed spelling | `Await` must not exist as an API or compatibility alias |
 | Properties | Express safety, positive reachability, and temporal claims without changing transition behavior |
 | Validation | Associate named finite scenarios and expected outcomes with the DSL model |
@@ -99,79 +133,73 @@ declaration when that is sufficient.
 Retain typed, scoped variable handles. References between declarations must use
 handles rather than another string lookup.
 
+### Collections of modeled enum cases
+
+Use `Set<Int>` for ordinary integer sets. When a state field holds cases of a finite model enum, declare the enum as a `FormalCollectionElement` and write the field as `FormalSet<Choice>`. The generated machine exposes the same field type. Inserting a case twice keeps one member. Two distinct cases remain separate even if the enum supplies a custom Swift `==` that treats them as equal. Turing Consensus and Byzantine Paxos Consensus use this spelling for `state.chosen`.
+
+For a finite mapping between two modeled enums, use `FormalDictionary<Manager, Phase>`. In Transaction Commit the spec updates `state.resourceManagerStates[manager]`, and the running machine exposes that same typed dictionary.
+
 ### Names and display labels
 
 Use a declaration's Swift name as its default name in reports and diagnostics.
 Authors must not repeat that name as a required string. For example, a property
 bound as `mutualExclusion` must not also require `"MutualExclusion"`.
 
-For a generated model, `#spec { ... }` uses the enclosing Swift struct name as
-the TLA+ module name. `#spec("UpstreamModule") { ... }` remains available when
-the formal module must retain a different name; it is an export identity, not
-a second authoring style.
-
-Allow an optional display label for a more readable report. A label changes
-presentation, not declaration identity, type, references, or machine semantics.
-References must continue to use typed declarations, not display-label strings.
-Two declarations with the same display label must remain distinguishable.
-
-Generate valid, unambiguous TLA+ identifiers from declaration identities and
-source names. A display label containing spaces or punctuation must not become
-an unchecked formal identifier.
-
-`Algorithm` and `Validation` require immutable `let` bindings inside `#spec`.
-The binding is their stable identity; the builder expression is registered by
-referencing that binding. For example,
-`let protocolAlgorithm = Algorithm(label: "Protocol") { ... }; protocolAlgorithm`
-and `let exhaustive = Validation(label: "Exhaustive check") { ... }; exhaustive`.
-The nonempty literal `label:` is optional and only for presentation;
-interpolation is rejected.
-Duplicate labels are allowed; generated scenario `name` remains the identity
-and `displayName` uses the label or falls back to that name. Compiled algorithm
-descriptions expose the same `name`/`displayName` distinction. Named state,
-parameter, property, and refinement declarations follow their binding and
-registration rules below. Inline control constructs such as `Each`, `Do`,
-`While`, `If`, and `With` are structural statements, not declarations that
-need an additional Swift binding or compiler-invented identity. `Do` and
-`While` use their typed control labels; `Procedure` uses its typed enum case
-as its formal name. Those names affect behavior and are not display labels.
-An anonymous declaration that requires a binding fails at its source location;
-an inline structural statement remains valid without one.
-
-Inside `#spec`, scoped state declarations derive their names from immutable Swift bindings:
+An unnamed `#spec` uses its enclosing model’s Swift name for the TLA+ module. Use
+`named: "TCommit"` when an upstream module has its own published name. Give a
+field or action case an `@TLAName` only when its published name differs.
 
 ```swift
-let count = scope.sharedVar(initial: 0)
-let hour = scope.sharedVar(in: 1...12)
-let visited = process.localVar(initial: false)
-let publicCount = process.localVar(initial: 0, exposed: true)
-let readable = scope.sharedVar(label: "Current value", initial: 0)
-let limit = scope.parameter(as: Int.self, in: 1...12, label: "Visit limit")
+struct Configuration {
+    @TLAName("RM") let resourceManagers: FormalSet<Manager>
+}
+
+struct State {
+    @TLAName("rmState") var resourceManagerStates: FormalDictionary<Manager, Phase>
+}
+
+enum Action: Hashable, Sendable {
+    @TLAName("Prepare") case prepare(manager: Manager)
+    @TLAName("Decide") case commitOrAbort(manager: Manager)
+}
 ```
 
-The same rule applies to specification, algorithm, process, and procedure scopes.
-`Assign` changes the state value, not the handle binding.
-An initial string value is data and does not supply a declaration name.
-The macro supplies the internal `_name` argument for the formal builder boundary.
-The former positional-name signatures are not supported.
-Unbound state declarations are rejected at their source location with guidance
-to use an immutable `let` binding. `sharedVar` and `localVar` accept an optional
-`label:` that must be one nonempty string literal without interpolation. A
-label is presentation metadata: the compiled variable description exposes it
-for every variable, and generated `State.displayNames` exposes labels for public
-state fields keyed by typed Swift key paths, falling back to the Swift binding
-name. Labels do not change the formal identifier, state
-value, transitions, or compilation identity; duplicate labels are permitted.
-Process-local values are internal to generated execution by default. Use
-`exposed: true` only when a typed generated `State` field is needed outside the
-process, such as for a refinement mapping. Exposure does not change the formal
-state or transition semantics; it changes the generated Swift surface.
+In Transaction Commit, Swift reads `state.resourceManagerStates[manager]` and
+the application sends `.prepare(manager: .r1)`. The CFG binds `RM`, the trace
+shows `Prepare(r1)`, and the snapshot has the field `rmState`.
+[Transaction Commit source](../Ports/Sources/UpstreamPorts/transaction_commit/TransactionCommit.swift)
 
-Parameter handles also derive their names from immutable Swift bindings and
-accept an optional nonempty literal `label:`. The label is available through
-`CompilationDescription.parameters` and generated `Configuration.displayNames`;
-it does not change the parameter identity, binding, legal domain, or TLA+ export.
-Unlabelled parameters display their Swift binding names.
+Keep concrete inputs and check selections together on a peer of the model.
+Both backends can take the same run.
+
+```swift
+enum TransactionCommitChecks {
+    typealias Run = TransactionCommitModel.Machine.ValidationScenario
+
+    static let oneManager = Run.run("OneManager",
+        configuration: .init(resourceManagers: [.r1]),
+        checking: [.TCTypeOK, .TCConsistent], deadlock: nil)
+}
+```
+
+A run’s name identifies it. Its optional display label changes how the report
+presents it. Multiple runs may share a display label. Bind a declaration to
+`let` when another declaration needs to reference it. Inline `Each`, `Do`,
+`If` and `With` at their place in the algorithm. Use `Loop` for unconditional
+repetition and `While` when a false condition advances to the following step.
+
+A per-process local belongs inside `Each`. Each process gets its own value,
+including when several processes are at the same control location.
+
+```swift
+let visited = process.localVar(initial: false)
+let publicCount = process.localVar(initial: 0, exposed: true)
+```
+
+Use `exposed: true` when a client or refinement needs the local’s typed value.
+Exposure changes its Swift visibility. Each transition still reads and writes
+the same process-local storage. Local display labels may repeat and must be
+nonempty string literals.
 
 Swift backticks escape keywords but are not part of declaration identity.
 For example, a state binding spelled `` `repeat` `` has the formal name `repeat`.
@@ -181,7 +209,7 @@ The whole-step guard syntax is:
 
 ```swift
 Do(Step.increment, when: count < limit) {
-    Assign(count, to: count + 1)
+    count += 1
     Goto(Step.increment)
 }
 ```
@@ -196,8 +224,8 @@ Keep a nested guard where it needs a value bound inside the body:
 ```swift
 Do(Step.select) {
     Choose(1...3) { candidate in
-        When(candidate != selected)
-        Assign(selected, to: candidate)
+        Guard(candidate != selected)
+        selected.set(candidate)
     }
 }
 ```
@@ -214,20 +242,22 @@ partial state update.
 
 Direct-TLA models can declare `Do` directly inside scoped `#spec`.
 `Do` returns an `AtomicStep`, which both specification and algorithm builders accept.
-At specification scope, each step declares an independent action over `scope.sharedVar` state.
+At specification scope, each step declares an independent action over the fields of the model’s state.
 No program counter, source-order scheduling, or termination action is added.
 
 ```swift
-#spec("IndependentCounter") { scope in
-    let count = scope.sharedVar(initial: 0)
-    Do(Step.increment, when: count < 2) {
-        Assign(count, to: count + 1)
+struct State { var count: Int = 0 }
+enum Action: String, CaseIterable, Sendable { case increment, reset }
+
+static var spec: TLASpec {
+    #spec(State.self, actions: Action.self, named: "IndependentCounter") { state in
+        Do(Action.increment, when: state.count < 2) {
+            state.count += 1
+        }
+        Do(Action.reset, when: state.count == 2) {
+            state.count.set(0)
+        }
     }
-    Do(Step.reset, when: count == 2) {
-        Assign(count, to: 0)
-    }
-    let complete = Validation {}
-    complete
 }
 ```
 
@@ -246,18 +276,16 @@ Acceptance requires generated execution, complete native graphs, TLA+ export wit
 The direct model must not acquire an authored PlusCal algorithm.
 
 An immutable binding can retain an independent `Do` step for later references.
-The binding does not register the step. A separate expression registers it once:
+The declaration registers the step once. Later expressions can refer to the same step by name.
 
 ```swift
 let finish = Do(Step.finish, when: count == 0) { Skip() }
-finish
-let Finished = Temporal()
-Finished(.eventually(finish.enabled))
+Eventually("Finished", finish.enabled)
 WeakFairness(finish)
 ```
 
 `step.enabled` tests whether the step has a successor, including its guards and local choices.
-Parameterized steps quantify over their configured arguments. An empty argument domain makes the step disabled.
+On a parameterized step, `step.enabled` tests whether any configured argument enables it. For a step with one parameter, `enterElevator.isEnabled(for: car)` checks just that car. A value outside the configured domain returns `false`.
 `WeakFairness(step)` and `StrongFairness(step)` refer to that same registered action.
 For a parameterized independent step, these forms apply to the action as a whole.
 `WeakFairness(each: step)` and `StrongFairness(each: step)` instead apply separately
@@ -268,9 +296,8 @@ not change the generated scheduler or transitions. A mutable domain is rejected.
 
 ```swift
 let visit = Do(Step.visit, over: members) { member in
-    Assign(seen[member], to: true)
+    seen[member].set(true)
 }
-visit
 WeakFairness(each: visit)
 ```
 
@@ -290,10 +317,10 @@ The compiler retains each argument type and binding identity through native gene
 
 ```swift
 Do(Step.pour, over: jugs, jugs) { source, destination in
-    When(source != destination)
+    Guard(source != destination)
     let amount = contents[source]
-    Assign(contents[source], to: 0)
-    Assign(contents[destination], to: contents[destination] + amount)
+    contents[source].set(0)
+    contents[destination] += amount
 }
 ```
 
@@ -314,7 +341,7 @@ An immutable `Macro` binding at specification scope defines reusable statements 
 Each call expands inside its enclosing atomic step. It does not add an action, process, or program counter.
 
 ```swift
-let advance = Macro { Assign(count, to: count + 1) }
+let advance = Macro { count += 1 }
 Do(Step.once) { advance() }
 Do(Step.twice) { advance(); advance() }
 ```
@@ -323,7 +350,7 @@ Later calls observe assignments from earlier calls in the same step.
 Parameterized independent steps and nested algorithms can use these macros.
 An algorithm can declare a local macro with the same name.
 An `Each` body can also declare a bound macro after its local state and use it
-inside its `Do` or `While` steps. Such a macro can capture that process's typed
+inside its `Do`, `Loop`, or `While` steps. Such a macro can capture that process's typed
 state; expansion remains inside the caller's atomic step.
 Specification macros require unique immutable bindings.
 Control transfers inside a macro still require an enclosing algorithm.
@@ -340,14 +367,64 @@ transition: other processes cannot observe or act on intermediate values.
 ```swift
 // With x initially 1, the resulting state has x == 2 and y == 2.
 Do(Step.copy) {
-    Assign(x, to: x + 1)
-    Assign(y, to: x)
+    x += 1
+    y.set(x)
 }
 ```
 
+`x += amount` inside a step adds to a writable integer location. It has the
+same ordered reads and overflow behavior as `Assign(x, to: x + amount)`.
+Use `second.set(0)` to replace a value or `y.set(x)` to copy the current value
+of another field. Keep the variable handle declared with `let`.
+
+For a writable sequence, `waiting.append(request)` puts the request at the back of the queue. It lowers to `waiting.set(waiting.appending(request))` at the same point in the step.
+
+For writable sets, use `marked.insert(node)` to add a member,
+`frontier.remove(node)` to remove one, and `frontier.formUnion(successors)`
+to add a set of members in one assignment.
+
+A finite string-backed enum expression exposes its Swift `rawValue`. For example,
+a model value `d1` has the raw string `"d1"`. Comparing the enum cases directly
+keeps their formal identities. In a validation binding, the parameter type
+determines the collection. `Bind(Prisoner, to: ["Alice", "Bob"])` supplies a set
+when `Prisoner` has type `Set<String>`.
+
+For an upstream model that encodes an empty slot as the formal string `"none"`,
+conform the wrapped string enum to `NoneEncodedOptionalElement`. The elevator
+declares `Car.rider: PersonID?`, assigns with `rider.set(person)`, and clears
+with `rider.set(nil)`. The generated Swift state exposes the optional. The formal
+state retains the upstream strings. The model declaration rejects a wrapped
+case that would also encode as `"none"`.
+
+Declare `count` and `previous` on the model’s `State`. A later write in a step
+sees earlier writes in the same step.
+
+```swift
+Do(Action.reset) {
+    state.previous.set(state.count)
+    state.count.set(0)
+}
+```
+
+Starting from `count == 7`, the result is `previous == 7` and `count == 0`.
+Reverse the writes and both fields become zero. An addition such as
+`state.count += state.batch` also reads the values at its position in the
+step. On overflow the machine reports the operands and rolls back the writes.
+
 Repeated assignments are allowed and execute in order. Conditions, nested
-`When` guards, and choice domains read the values available at their position in
+`Guard` statements, and choice domains read the values available at their position in
 the block. The `when:` condition on `Do` reads the entry state.
+
+Write ordered alternatives as `If(a) { … }.ElseIf(b) { … } else: { … }`. Append another
+`.ElseIf` for each alternative. Only the first true arm executes. Without a fallback,
+execution continues after the chain if every condition is false.
+
+Inside `Either`, write each guarded alternative as a sibling `When` block.
+For example, the clock uses `When(second == 59, minute < 59)` for a minute
+rollover. The guards run from left to right. A false guard skips the remaining
+guards and updates in that alternative. If two alternatives are enabled, both
+can produce successors. If they produce different snapshots, `send` reports
+an ambiguous action. Use `If` when the rule should choose one branch by priority.
 
 A failed nested guard disables that candidate transition entirely. Earlier
 assignments in that candidate must not leak into the machine state. Evaluation
@@ -380,8 +457,8 @@ uses the same saved-value semantics.
 ```swift
 Do(Step.swap) {
     let originalLeft = left
-    Assign(left, to: right)
-    Assign(right, to: originalLeft)
+    left.set(right)
+    right.set(originalLeft)
 }
 ```
 
@@ -415,58 +492,63 @@ finish independently of any property run that stops on the first stuck state.
 
 | Declaration | Meaning | Positive result requires |
 | --- | --- | --- |
-| `Invariant()` handle with a registered predicate | Every reachable state satisfies the predicate | Complete exploration with no violation |
-| `Reachable()` handle with a registered predicate | Some reachable state satisfies the predicate | A valid execution reaching a matching state |
+| `Invariant { … }` | Every reachable state satisfies the predicate | Complete exploration with no violation |
+| `Reachable { … }` | Some reachable state satisfies the predicate | A valid execution reaching a matching state |
 | `Eventually` | Every allowed execution eventually satisfies the predicate | Complete temporal analysis under the declared semantics |
 | `LeadsTo` | Whenever a premise holds, its consequence eventually follows | Complete temporal analysis under the declared semantics |
 
-`Reachable()` creates the named handle for a positive reachability claim.
-Its predicate registration selects the matching states. Do not add a `Counterexample` declaration that asks
-users to negate their goal. Counterexamples name results of failed properties.
-Additional property-handle forms need a named corpus case and an explicit
-contract. Retain the temporal composition capabilities needed by the corpus;
-these four forms do not limit expressiveness.
+An invariant checks each reached state. A `Reachable` claim asks for one state
+satisfying its predicate. An `Assert` inside a step checks the point at which
+that step executes the assertion.
 
-### Invariant handles across scopes
+### Name a property in Swift and in the model
 
-The invariant forward-declaration syntax is `let safe = Invariant()` inside `#spec`.
-The macro supplies the Swift binding name. The declaration creates an immutable handle, not a registered predicate.
-The signature is `Invariant() -> InvariantHandle`.
-The handle exposes `callAsFunction(@InvariantBuilder _ body: () -> StateExpr) -> InvDecl`.
-The expression `safe { predicate }` registers the predicate in its enclosing specification, algorithm, or process builder.
-An outer scenario can select this same handle with `.checking(only: [safe])` or reference it with `.expect(safe, .satisfied)`.
-The predicate retains its inner scope and any process-member quantification.
+Declare a claim where its state, action and process references are in scope.
+Its name becomes a typed selection on the generated machine. Put named runs
+in a peer checks namespace so callers can pass the same selection to native
+checking and formal export.
+
+| Spelling inside `#spec` | Effect |
+| --- | --- |
+| `Invariant("TypeOK") { count >= 0 }` | Registers the formal name `TypeOK`. |
+| `let validTime = Invariant { … }` | Uses the Swift binding as its formal name. |
+| `Reachable("Solution") { … }` | Makes `.Solution` available for selection. |
+| `LeadsTo("Progress", waiting, served)` | Makes `.Progress` available for temporal checking. |
+
+### Declaring and selecting an invariant
+
+In the [clock](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift),
+the predicate reads the three clock fields inside `#spec`. Its peer selects the
+property without repeating the predicate:
 
 ```swift
-let safe = Invariant()
-let worker = Algorithm(scoped: { scope in
-    let value = scope.sharedVar(initial: 0)
-    Do(Step.wait) { Goto(Step.wait) }
-    safe { value == 0 }
-})
-worker
-let safety = Validation {}.checking(only: [safe])
-safety
+public enum ClockChecks {
+    public static let clockSafety = ClockModel.Machine.ValidationScenario.run(
+        "clockSafety", checking: [.validTime]
+    )
+}
 ```
 
-A bare forward handle is not a builder component. A scenario reference without a registered predicate fails compilation.
-Two predicate registrations for the same handle also fail compilation, even when their bodies agree.
-For example, `safe { true }` followed by `safe { false }` is invalid.
-An unused handle registers no claim, like an unused bound predicate declaration.
-An unbound forward constructor such as `Invariant()` is rejected at its source
-location; authors bind the handle with `let` and call it to register the claim.
+[Dijkstra mutex](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift)
+declares `MutualExclusion` over all processes inside `Algorithm`. It declares
+`DeadlockFreedom` inside `Each`, where the predicate can refer to the current
+process. Both are available to the [peer checks](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutexChecks.swift).
+The four-process safety run selects mutual exclusion and checks for deadlock.
+The three-process liveness run also selects the temporal property
+`DeadlockFreedom` and applies `NonCriticalMayStutter`. The two runs bind their
+own process populations.
 
 ### Property display labels
 
-Each forward constructor accepts `label: String? = nil` before its macro-supplied name.
-For example, `let safe = Invariant(label: "Mutual exclusion")` keeps `safe` as the declaration name.
+A property declaration accepts an optional display label.
+For example, `let safe = Invariant(label: "Mutual exclusion") { holders.count <= 1 }` keeps `safe` as the declaration name.
 This applies to `Invariant`, `Reachable`, `Always`, `Eventually`, `AlwaysEventually`, `EventuallyAlways`, `LeadsTo`, and `Temporal`.
 Inside `#spec`, an explicit label must be a nonempty string literal without interpolation.
 An omitted label uses the Swift declaration name for display.
 
 Refinements use the same naming and label rules.
 For example, `let refines = Refinement(instance: target, mappings: mappings, label: "Abstract behavior")` keeps `refines` as its formal name.
-The separate `refines` builder expression registers this declaration.
+The `refines` declaration registers the refinement.
 The macro supplies the internal `_name` argument from the Swift binding.
 The former `Refinement(name: ...)` spelling is not supported.
 
@@ -479,14 +561,9 @@ Two properties with the label `"Safety / progress"` must retain distinct generat
 A numeric label, an interpolated label, or a duplicate label argument must fail compilation.
 Inline control labels remain semantic names rather than property display labels.
 
-### Reachability handles across scopes
+### Reachability properties
 
-The forward declaration is `let solved = Reachable()` inside `#spec`.
-Its signature is `Reachable() -> ReachableHandle`.
-The handle exposes `callAsFunction(@InvariantBuilder _ body: () -> StateExpr) -> ReachableDecl`.
-The expression `solved { predicate }` registers one positive claim in its enclosing specification, algorithm, or process builder.
-The handle follows the invariant identity, naming, registration, and `Sendable` rules.
-Outer scenarios can select the handle or declare `.expect(solved, .violated)` without changing its meaning.
+`Reachable("Solved") { predicate }` declares a positive state claim. A validation can select a bound declaration with `.checking(only: [solved])` or set its expected outcome with `.expect(solved, .violated)`.
 
 Inside `Each`, the claim requires one reachable state where every member satisfies the predicate.
 The compiler universally quantifies the state predicate before the reachability check.
@@ -501,65 +578,50 @@ A claim that every process has visited succeeds only after both visits occur in 
 Missing definitions, duplicate registrations, foreign handles, bare handles, and non-Boolean predicates must fail compilation.
 Complete native and hosted TLC evidence remains required for this contract.
 
-### Temporal handles across scopes
+### Temporal properties
 
-Temporal forward declarations use the same identity and registration rules as invariant handles.
-This contract decision requires implementation and acceptance evidence before completion.
+| Declaration | Temporal meaning |
+| --- | --- |
+| `Always("Safe", predicate)` | `[]predicate` |
+| `Eventually("Done", predicate)` | `<>predicate` |
+| `AlwaysEventually("Recurs", predicate)` | `[]<>predicate` |
+| `EventuallyAlways("Stable", predicate)` | `<>[]predicate` |
+| `LeadsTo("Responds", premise, consequence)` | `premise ~> consequence` |
 
-| Constructor signature | Handle definition | Temporal meaning |
-| --- | --- | --- |
-| `Always() -> TemporalHandle` | `claim(predicate)` | `[]predicate` |
-| `Eventually() -> TemporalHandle` | `claim(predicate)` | `<>predicate` |
-| `AlwaysEventually() -> TemporalHandle` | `claim(predicate)` | `[]<>predicate` |
-| `EventuallyAlways() -> TemporalHandle` | `claim(predicate)` | `<>[]predicate` |
-| `LeadsTo() -> LeadsToHandle` | `claim(premise, consequence)` | `premise ~> consequence` |
+A process property retains the member binding and local state of the enclosing process. A validation in that scope can select the completed declaration. It configures one scenario for the entire model, including when the process population is empty.
 
-`TemporalHandle` exposes `callAsFunction(_ predicate: some TypedExpression<Bool>) -> TemporalDecl`.
-`LeadsToHandle` exposes `callAsFunction(_ premise: some TypedExpression<Bool>, _ consequence: some TypedExpression<Bool>) -> TemporalDecl`.
-Both handles conform to `ModelProperty` and have compiler-checked `Sendable` conformance.
-Neither handle is a builder component before its definition.
-Each constructor requires a named `let` binding inside `#spec`, which supplies the default name without a duplicate string.
-
-The definition registers one claim in its enclosing specification, algorithm, or process builder.
-A process definition retains the member binding, local state, and universal temporal quantification described in this section.
-Outer scenarios reference the handle, not the predicate body or a formal name string.
 An expected violation changes only the validation verdict. It does not alter fairness, transitions, or the selected checks.
 
 For example, the existing `RecurringPopulation` declarations supply `members`, `value`, and `Step` in this excerpt:
 
 ```swift
-let EachRecurs = AlwaysEventually()
-let toggle = Algorithm {
+Algorithm("toggle") {
     Each(members, fairness: .weak) { member in
-        While(Step.toggle, true) {
-            Assign(value, to: 1 - value)
+        Loop(Step.toggle) {
+            value.set(1 - value)
         }
-        EachRecurs(value == member)
+        let eachRecurs = AlwaysEventually("EachRecurs", value == member)
+        Validation("outsideCycle", label: "Outside cycle") { Bind(members, to: Set<Int>([2])) }
+            .expect(eachRecurs, .violated)
     }
 }
-toggle
-let outsideCycle = Validation(label: "Outside cycle") { Bind(members, to: Set<Int>([2])) }
-    .expect(EachRecurs, .violated)
-outsideCycle
 ```
 
 Acceptance requires the expected violation and actionable native and TLC lassos for member `2`.
 The successful and empty populations must retain their existing outcomes.
 A missing definition, duplicate registration, or foreign handle must fail compilation.
 Wrong predicate types and wrong argument counts must fail Swift compilation.
-For example, a handle from `LeadsTo()` cannot accept one predicate, and a handle from `Eventually()` cannot accept two.
+For example, `LeadsTo` takes two predicates and `Eventually` takes one.
 These forms do not limit the temporal composition required by the corpus.
 
-`Temporal() -> TemporalPropertyHandle` declares a handle for a composed temporal claim.
-Its definition accepts `TemporalCondition<Expr<Bool>>` with typed Boolean predicates.
+`Temporal("Progress", condition)` declares a composed temporal claim. Its condition uses `TemporalCondition<Expr<Bool>>` with typed Boolean predicates.
 Swift rejects integer predicates and raw `TemporalCondition<StateExpr>` values at this handle.
 The supported compositions include `.all([...])` and `.conditional(predicate, then: condition, else: condition)`.
 Both branches can contain further compositions or the temporal forms in the table.
 The member form `premise.leadsTo(consequence)` returns the same typed condition and can appear inside either composition.
 
 ```swift
-let hypothesis = Temporal()
-hypothesis(.conditional(value == 0,
+Temporal("hypothesis", .conditional(value == 0,
     then: .eventually(value == 1),
     else: .eventually(value == 2)))
 ```
@@ -579,8 +641,7 @@ The arguments describe the selected value before and after one transition.
 For example:
 
 ```swift
-let decreases = Temporal()
-decreases(.alwaysStep(on: can) { before, after in
+Temporal("decreases", .alwaysStep(on: can) { before, after in
     after.black + after.white < before.black + before.white
 })
 ```
@@ -609,9 +670,7 @@ solution even when some executions loop forever without finding it.
 Write puzzle goals positively:
 
 ```swift
-let Solved = Reachable()
-// Inside the algorithm:
-Solved {
+Reachable("Solved") {
     board.isSolved
 }
 ```
@@ -666,11 +725,8 @@ the author registers that binding once:
 
 ```swift
 let memberSymmetry = Symmetry(Set(Member.all))
-memberSymmetry
-let ordinary = Validation {}
-ordinary
-let reduced = Validation {}.usingSymmetry(memberSymmetry)
-reduced
+Validation("ordinary") {}
+Validation("reduced") {}.usingSymmetry(memberSymmetry)
 ```
 
 A typed set parameter can supply the members for different configurations:
@@ -679,7 +735,6 @@ A typed set parameter can supply the members for different configurations:
 let members = scope.parameter(as: Set<Member>.self,
     in: NonEmptySubsets(of: Set(Member.all)))
 let memberSymmetry = Symmetry(members)
-memberSymmetry
 ```
 
 The current finite-domain implementation accepts enumerated nonempty member
@@ -734,13 +789,12 @@ each member one weak-fairness obligation over its eligible steps other than
 `ncs`:
 
 ```swift
-let algorithm = Algorithm {
+Algorithm("algorithm") {
     Each(members, fairness: .weak(excluding: [Step.ncs])) { _ in
         Do(Step.ncs) { Goto(Step.pass) }
         Do(Step.pass) { Goto(Step.ncs) }
     }
 }
-algorithm
 ```
 
 Putting `WeakFairness(Step.pass)` inside that `Each` is invalid. An inner `Do`
@@ -757,15 +811,17 @@ The compiler preserves resolved control-location identities through native check
 PlusCal export marks each exempt label with `:-`, including `While` labels.
 This contract supplies the fairness exemption required by upstream Boulanger's `ncs:-` declaration.
 
-A model can declare a named alternative fairness profile when published configurations
-select different fairness for the same algorithm. Inside `#spec`, an immutable Swift
-binding registers it, and `Validation.usingFairness(_:)` selects it for one scenario:
+Dijkstra declares the process fairness profile beside the algorithm. Its peer
+checks select that profile only for the three-process liveness run:
 
 ```swift
-let NonCriticalMayStutter = FairnessProfile(excluding: [Step.ncs])
+// In the spec
+let NonCriticalMayStutter = FairnessProfile(excluding: [Action.Label.nonCritical])
 NonCriticalMayStutter
-let liveness = Validation {}.usingFairness(NonCriticalMayStutter)
-liveness
+
+// In DijkstraMutexChecks.threeProcessLiveness
+Run.run("Liveness3Processors", configuration: .init(processes: [.one, .two, .three]),
+            checking: [.MutualExclusion, .DeadlockFreedom], fairness: .NonCriticalMayStutter)
 ```
 
 Without a selection, the algorithm's declared process fairness is unchanged.
@@ -780,6 +836,12 @@ translated `Spec`. Both exports come from the compiled algorithm, not a
 post-render text rewrite. Dijkstra's three-process `LSpec` configuration uses
 this form, while its four-process safety configuration keeps the default `Spec`.
 
+A direct-action model can require a temporal condition separately for each member
+of an immutable finite domain, without declaring a process. In ReadersWriters,
+`Liveness(forEach: actors) { actor in .alwaysEventually(readers.contains(actor)) }`
+requires every actor to read repeatedly. The observations for different actors
+can occur at different times. An empty domain satisfies the universal condition.
+
 ### Temporal claims for each process member
 
 A temporal declaration inside `Each` applies separately to every member of that
@@ -787,12 +849,11 @@ process population. Its predicate can reference the member and process-local sta
 The population must depend only on constants or immutable model parameters.
 
 ```swift
-let EachRecurs = AlwaysEventually()
 Each(members, fairness: .weak) { member in
-    While(Step.toggle, true) {
-        Assign(value, to: 1 - value)
+    Loop(Step.toggle) {
+        value.set(1 - value)
     }
-    EachRecurs(value == member)
+    AlwaysEventually("EachRecurs", value == member)
 }
 ```
 
@@ -804,8 +865,7 @@ Fairness remains explicit and independent of the claim.
 
 The compiler retains typed member bindings through native generation and TLA+ export.
 Generated predicates capture native member values. They do not invoke an expression interpreter.
-Outer validation declarations can reference invariant handles through the forward-declaration syntax in this section.
-Temporal scope references use the temporal forward-declaration contract in this section.
+Place a validation that selects a process-local property alongside its declaration.
 Other fairness and symmetry references are not inferred from this temporal scope.
 Source-aligned native/TLC evidence remains required.
 
@@ -838,11 +898,11 @@ The bound finite-set syntax, scenario selection, and their validation rules are
 specified above. Other reductions are not part of this DSL contract;
 independent parity evidence is still required for an explicitly selected reduction.
 
-## 6. Validation scenarios attached to the model
+## 6. Validation scenarios beside the model
 
 ### Configuration is part of the DSL
 
-The DSL must declare validation configuration beside the algorithm. Native
+The model declares its parameters. A peer checks namespace chooses their values for a run. Native
 validation and TLA+ export must consume the same resolved configuration.
 Authors must not repeat its bindings or check selection in a handwritten
 registry or generated `.cfg` file.
@@ -873,12 +933,10 @@ retains. An action constraint selects successors using a typed before/after
 value beside the algorithm it bounds:
 
 ```swift
-let counter = Algorithm(scoped: { scope in
-    let count = scope.sharedVar(initial: 0)
-    While(Step.advance, true) { Assign(count, to: count + 1) }
-    ActionConstraint(on: count) { before, after in after <= 2 }
-})
-counter
+Algorithm("counter") {
+    Loop(Action.advance) { state.count += 1 }
+    ActionConstraint(on: state.count) { before, after in after <= 2 }
+}
 ```
 
 Neither constraint changes the executable transition relation. Deadlock checks
@@ -902,31 +960,26 @@ An expected deadlock differs from a disabled deadlock check. The former requires
 a deadlock result and a valid witness. The latter establishes no deadlock
 verdict. Neither choice permits a truncated graph to pass equivalence validation.
 
-The check-selection syntax is:
+The model is a case-less enum. Instantiate its nested `Machine` to run it.
+Store each named run on a peer checks namespace. Dijkstra’s safety run configures four processes and selects mutual exclusion. Its three-process liveness run also selects deadlock freedom and applies the fairness profile shown above.
 
 ```swift
-let upstreamSelection = Validation(label: "Upstream selection") {
-    Bind(processCount, to: 3)
-}
-.checking(only: [exclusion])
-.checkingDeadlock(false)
-upstreamSelection
+package static let fourProcessSafety: Run = .run(
+    "Safety4Processors",
+    configuration: .init(processes: [.one, .two, .three, .four]),
+    checking: [.MutualExclusion]
+)
 ```
 
-`Bind` accepts a typed value or a closed typed expression, such as
-`Bind(processCount, to: IntRange(1, through: 3).cardinality)`. The expression
-must not depend on model state, another parameter, or an operator; the resolved
-value supplies both the native configuration and TLA+ export.
+The generated property cases belong to this machine. `checking: []` selects
+zero properties. Deadlock checking defaults to an expected satisfied outcome.
+Use `deadlock: nil` to disable it, or `deadlock: .violated` to require a witness.
+Use `expectingViolations:` for a named property that should fail. Both native
+validation and formal export take the same run value.
 
-`checking(only:)` accepts registered property handles from the same model.
-An empty array selects no properties. Without this modifier, the scenario selects
-every declared property. `checkingDeadlock(_:)` accepts a Boolean literal and overrides
-the model's deadlock selection for this scenario.
-
-Duplicate selection modifiers, duplicate handles, foreign handles, and expectations
-for unselected checks produce diagnostics. Modifier order does not change these rules.
-Selected properties default to an expected satisfied outcome. Unselected properties
-have no outcome or expectation. The native checker must not evaluate their predicates.
+A named `StateView("ledgerAndMessages", Pair.literal(distributedLedger, received))`
+declares a projection of model state. The peer selects `view: .ledgerAndMessages`
+when that projected value should identify visited states during exploration.
 
 Generated scenarios expose a typed `ModelChecks<Property>` value through `checking`.
 Native exploration and export consume this same value. Selection does not change
@@ -963,16 +1016,23 @@ checks. For example, EWD998ChanID excludes vector clocks while retaining the
 active flags, colors, counters, clock-free inbox, and pass count:
 
 ```swift
-let published = Validation { Bind(Node, to: fiveNodes) }
+Validation("published") { Bind(Node, to: fiveNodes) }
     .viewing(Quintuple.literal(active, color, counter, viewInbox, passes))
     .checking(only: [EWD998Safe, Max3TokenRounds, EWD998ChanSpec, EWD998Live])
     .checkingDeadlock(false)
-published
 ```
 
 View-based exploration records complete representative states for diagnostics,
 but graph equality compares the complete, typed view values and labeled edges.
 Representatives chosen by the two independent checkers need not be identical.
+During native capture the checker supplies the event's snapshot and search level.
+The generated scenario supplies the identity already evaluated for an admitted
+state. For a VIEW made of direct field reads in a tuple, the writer can assemble
+the key from the same encoded fields it writes in the full representative.
+A failed check on an excluded successor retains that successor's snapshot and
+level even when an admitted state has the same VIEW. Ordinary checking can run
+without producing formal projections or graph bytes.
+
 The view may include `scope.checkingLevel` when a trace must distinguish a
 revisited model state at a later breadth-first depth. Initial states have level
 1, and each successor is evaluated at its source level plus 1 in native checking
@@ -992,9 +1052,8 @@ view-identified search. For example:
 Inside `#spec { scope in ... }`, a scenario can declare:
 
 ```swift
-let trace = Validation {}.postcondition(scope.checkingDiameter == 3,
+Validation("trace") {}.postcondition(scope.checkingDiameter == 3,
     name: "TraceAccepted")
-trace
 ```
 
 The condition is a check of the completed run, not a state invariant. It must
@@ -1004,91 +1063,69 @@ TLC report its verdict separately from graph, property, and deadlock results.
 
 ### Declaration syntax
 
-#### Counter parameter contract
+#### Configuration belongs to the model
 
-The parameter surface for Counter is:
+A field normally accepts the domain of its Swift type. Use `@TLADomain` when only a subset is legal. For example, `@TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(FormalSet<DeviceID>.self)))` on `let devices: FormalSet<DeviceID>` requires at least one device. The generated configuration initializer throws for an empty set.
 
-```swift
-let limit = scope.parameter(as: Int.self, in: 0...100)
-let stopAtLimit = scope.parameter(as: Bool.self)
-```
-
-`parameter(as:in:)` declares an immutable, typed model parameter. The integer
-overload accepts a closed range as its legal domain. The generic overload accepts
-a typed set expression with the same element type as the parameter.
-`parameter(as: Bool.self)` uses the complete Boolean domain.
-Legal domains can depend on immutable parameters, but not on machine state or
-enabled actions. The compiler must reject these dependencies, including those
-inside helper functions.
-
-The Swift binding supplies the declaration name. The macro retains its source
-location and assigns a model-owned identity. A parameter reference retains this
-identity through lowering. A display label must not replace it.
-
-Every scenario must bind each required parameter exactly once. The value must
-have the declared Swift type and belong to the legal domain. A parameter is not
-a state variable and cannot be an assignment target. Parameter values remain
-configuration data, not substituted literals in the compiled transition program.
-
-The generated machine owns one immutable `Configuration` value. Its generated
-initializer accepts one typed argument per parameter and rejects values outside
-their legal domains. Application execution and exploration both receive this
-configuration. Every configuration uses the same generated `State`, `Action`,
-and `Snapshot` types.
-
-For the declarations above, the generated entry points are:
+Dining Philosophers declares one input. Swift callers use `tableSize`, and the
+exported module uses the published constant `NP`.
 
 ```swift
-try Counter.Configuration(limit: 2, stopAtLimit: true)
-try Counter.initialMachines(configuration: configuration)
-try Counter.makeMachine(configuration: configuration)
-try Counter.render(configuration: configuration)
+package struct Configuration: Sendable {
+    @TLAName("NP") package let tableSize: Int
+}
 ```
 
-The first expression succeeds. `Counter.Configuration(limit: 101,
-stopAtLimit: true)` throws a domain error. A string supplied for `limit` fails
-Swift type checking. A binding to a parameter from another model fails model
-validation, even when its name and type match.
+The spec registers `configuration: Configuration.self` and uses
+`Assume(config.tableSize > 0)` before defining the seats as
+`IntRange(1, through: config.tableSize)`. The Swift initializer stores a
+typed integer. The assumption expresses which integers describe a legal
+table. A machine with no inputs can omit the configuration declaration.
 
-`render(configuration:)` returns `RenderedSpecification`. The macro renders the
-resolved typed program once. The generated method combines that module with the
-supplied configuration at the serialization boundary. It must not compile the
-specification again or interpret expressions at runtime.
+The peer checks supply the size and select the question. These two runs use
+five seats. The first selects `NobodyStarves` under the fair specification.
+The second selects the two safety invariants under `Init` and `Next`.
 
-Parameters remain symbolic constants in the TLA+ module. Different configurations
-change the TLC constant bindings, not the transition module. Legal domains remain
-explicit module assumptions. Export retains every declared check and the model's
-deadlock selection. It does not turn an expected failure into a different model.
+```swift
+let fair = DiningPhilosophersChecks.fiveSeats
+let safety = DiningPhilosophersChecks.safety
+let machine = try DiningPhilosophersModel.Machine.makeMachine(configuration: fair.configuration)
+let compiled = try CompiledModel(contentsOf: sourceURL, declarationNamed: "DiningPhilosophersModel")
+let safetyExport = try compiled.render(validation: safety)
+```
 
-For example, valid limits of 2 and 4 produce identical transition modules and
-different constant bindings. An invalid limit fails `Configuration` construction
-before export. Unsupported module closures must fail explicitly, without partial
-output or a fallback to an earlier compiler representation.
-
-This contract also applies to parameter-dependent collection domains below.
-They use the same identities and configuration values.
+Each configured run owns its constant bindings, behavior selection, deadlock
+policy and selected checks. The same model also accepts a different table
+size, including one seat where both fork references point to the same fork.
+[Model and runs](../Ports/Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift) · [Native and CFG comparison](../Tests/SwiftTLAParityTests/DiningPhilosophersCorpusConfigurationTests.swift)
 
 #### Set-valued parameters
 
-Ordinary Swift sets can supply parameter values, legal domains, and model state:
+A configured model declares its inputs in a nested Swift struct. For example,
+the AP spanning-tree algorithm takes a node set, edges, a root and a distance
+bound. Its configuration includes these fields:
 
 ```swift
-let nodes = scope.parameter(as: Set<Int>.self,
-    in: Set<Set<Int>>([Set<Int>([1]), Set<Int>([1, 2, 3])]))
-let quorum = scope.parameter(as: Int.self, in: IntRange(1, through: nodes.cardinality))
-let selected = scope.sharedVar(initial: Set<Int>([]))
-
-let threeNodes = Validation(label: "Three nodes") {
-    Bind(nodes, to: Set<Int>([1, 2, 3]))
-    Bind(quorum, to: 2)
-}
-threeNodes
+@TLAName("Nodes") package let nodes: Set<FormalString>
+@TLAName("Root") package let root: FormalString
+@TLAName("MaxCardinality") package let maxCardinality: Int
+@TLAName("Edges") package let edges: Set<Set<FormalString>>
 ```
 
-The generated configuration stores `Set<Int>`. Its initializer checks both the
-set domain and the dependent quorum domain. Scenario bindings use the same
-configuration initializer. Different populations retain the same generated
-state and action types. Export changes constant bindings, not the transition module.
+Inside the spec, `Assume(nodes.contains(config.root) && config.maxCardinality >= nodes.count)`
+relates the inputs. Each edge must contain two distinct members of `nodes`.
+A peer run supplies concrete values and selects the invariant:
+
+```swift
+package static let newRoot = Run.run("NewRoot",
+    configuration: .init(nodes: ["east", "west"], root: "west", maxCardinality: 2,
+                         edges: [["east", "west"]]),
+    checking: [.TypeOK], deadlock: nil)
+```
+
+The published run and this two-node run use the same transition module.
+Their CFGs bind different constants. `FormalString` preserves the identity
+of the published TLA string values. [Model and configured runs](../Ports/Sources/UpstreamPorts/SpanningTree/APSpanTree.swift)
 
 Set expressions support membership, cardinality, subset checks, union,
 intersection, difference, insertion, and removal. These operations preserve the
@@ -1111,13 +1148,15 @@ Swift arrays serve directly as model state and configuration values.
 The compiler preserves element order, repeated elements, and nominal element types.
 
 ```swift
-let input = scope.parameter(as: [Int].self,
-    in: Set<[Int]>([[Int](), [Int]([2, 1, 2])]))
-let row = scope.sharedVar(initial: [Int]())
+struct Configuration {
+    @TLADomain(Set<[Int]>([[], [2, 1, 2]])) let input: [Int]
+}
+struct State { var row: [Int] = [] }
 ```
 
+Use `state.row.isEmpty` to check whether a sequence has zero elements and `state.row.count` for its length.
 Array expressions support append, concatenation, indexed reads, indexed removal,
-selection, length, head, and folds through the shared sequence operations.
+selection, head, and folds through the shared sequence operations.
 These operations retain the array type. They do not require a `TupleExpr` value.
 When a TLA+ state value is a heterogeneous fixed-length tuple rather than a
 sequence, `Pair<A, B>`, `Triple<A, B, C>`, and five-position `Quintuple` retain
@@ -1142,9 +1181,10 @@ The bounded sequence builders accept typed set expressions for their elements an
 Both domains can depend on parameters:
 
 ```swift
-let row = scope.sharedVar(in: Sequences(of: members, lengths: IntRange(0, through: limit)))
-let sorted = scope.sharedVar(in: SortedSequences(of: members, lengths: lengths))
-let zeroBased = scope.sharedVar(in: ZeroBasedSequences(of: members, lengths: lengths))
+let state = State.initially(in: scope,
+    row: .oneOf(Sequences(of: members, lengths: IntRange(0, through: limit))),
+    sorted: .oneOf(SortedSequences(of: members, lengths: lengths)),
+    zeroBased: .oneOf(ZeroBasedSequences(of: members, lengths: lengths)))
 ```
 
 `SortedSequences` requires integer elements and retains only nondecreasing sequences.
@@ -1173,8 +1213,8 @@ Generated Swift stores these values as typed dictionaries.
 Function-space membership rejects missing keys, extra keys, and values outside the supplied range.
 
 ```swift
-let values = algorithm.sharedVar(in: Functions(
-    from: IntRange(0, through: size - 1), to: Set<Int>([0, 1])))
+let state = State.initially(in: scope, values: .oneOf(Functions(
+    from: IntRange(0, through: config.size - 1), to: Set<Int>([0, 1]))))
 ```
 
 An empty domain has one function: the empty function, even when the range is empty.
@@ -1186,13 +1226,14 @@ Dictionary expressions expose `.keys` as a typed set. An empty dictionary has an
 Native generation and TLA+ export preserve the key type and domain expression.
 `IntRange` produces `Expr<Set<Int>>`. A set's `.mapping` expression produces a Swift `Set` of its result type, which must be `Hashable`.
 Both operations retain formal expressions until evaluation. They do not enumerate their members during source construction.
-`ForAll(in:)` and `Exists(in:)` accept typed Swift sets and retain their element types.
+Use `members.allSatisfy { member in … }` to check every member of a typed set. Use `members.contains { member in … }` to check whether any member satisfies the predicate. On an empty set, these return true and false respectively. Both bind the element with its model type. Use `members.contains(member)` to check membership and `members.count` to count distinct members.
+A query such as `members.filter { member in ready[member] }.count` counts the ready members. The filtered value is itself a set. Use it in another expression or pass it to `formUnion` in a step.
 Their predicate closures can use immutable `let` bindings before one final `return` expression.
 Each binding retains references to the quantified members, earlier bindings, and enclosing model values.
 Nested quantifiers retain their own scope. Mutable bindings and statements after `return` are invalid.
 
 ```swift
-ForAll(in: members) { member in
+members.allSatisfy { member in
     let expected = member + 10
     let matches = family[member] == expected
     return matches
@@ -1209,8 +1250,8 @@ The closure binds each key and can read parameters or earlier variables.
 An empty domain produces an empty dictionary without evaluation of the closure body.
 
 ```swift
-let f = algorithm.sharedVar(initial: Dictionary<Int, Int>.mapping(
-    over: IntRange(0, through: n * 2)) { _ in -1 })
+let state = State.initially(in: scope, f: .value(Dictionary<Int, Int>.mapping(
+    over: IntRange(0, through: config.n * 2)) { _ in -1 }))
 ```
 
 The compiler retains the domain, key binding, and body as one typed function expression.
@@ -1221,11 +1262,10 @@ Ordinary dictionary literals can bind function-valued model parameters:
 ```swift
 let capacity = scope.parameter(as: [String: Int].self,
     in: Functions(from: jugs, to: Set<Int>([3, 5])))
-let twoJugs = Validation(label: "Two jugs") {
+Validation("twoJugs", label: "Two jugs") {
     Bind(jugs, to: Set<String>(["small", "big"]))
     Bind(capacity, to: ["small": 3, "big": 5])
 }
-twoJugs
 ```
 
 The parameter type supplies the key and value types, including for `[:]`.
@@ -1241,16 +1281,16 @@ identifier type. Both existing closure forms retain their meaning:
 ```swift
 Each(nodes) { member in
     Do(Step.visit) {
-        Assign(selected, to: selected.inserting(member))
+        selected.set(selected.inserting(member))
     }
 }
 
-Each(nodes, scoped: { member, process in
+Each(nodes) { member, process in
     let visited = process.localVar(initial: false)
     Do(Step.visit) {
-        Assign(visited, to: true)
+        visited.set(true)
     }
-})
+}
 ```
 
 When the process action needs a stable formal name, pass a typed String-backed
@@ -1279,40 +1319,26 @@ Process domains remain symbolic in TLA+ output. Action metadata contains the
 configured members and complete arguments. Explicit fairness applies separately
 to each process instance. A set does not declare fairness or symmetry.
 
-This settles the process-population syntax and the replacement design for
-fixed `ModelCollection` declarations in B-01. Assume the model declares
-`enum DeviceID: String, CaseIterable { case east, west }` and
-`enum Step: String, CaseIterable { case advance }`. The intended authoring
-shape is:
+The [configured device client](../Tests/Fixtures/ExternalConsumerContracts/Sources/ConfiguredPopulationConsumer/ConfiguredPopulationConsumer.swift) declares its device population in `Configuration` and its per-device counters in `State`. The algorithm uses the same device identity as the public action:
 
 ```swift
-let devices = scope.parameter(as: Set<DeviceID>.self,
-    in: Subsets(of: Set<DeviceID>([.east, .west])))
-let phase = scope.sharedVar(initial:
-    Dictionary<DeviceID, Int>.mapping(over: devices) { _ in 0 })
-
-let protocolAlgorithm = Algorithm(scoped: { _ in
-    Each(devices) { member in
-        Do(Step.advance) { Assign(phase[member], to: phase[member] + 1) }
+Each(config.devices) { device in
+    Do(Action.Label.advance) {
+        state.phase[device] += 1
+        Goto(Action.Label.advance)
     }
-})
-protocolAlgorithm
-
-let pair = Validation(label: "Pair") {
-    Bind(devices, to: Set<DeviceID>([.east, .west]))
 }
-pair
 ```
 
-`DeviceID` values identify the same members in configuration, actions, state,
-and formal output. A different binding changes the population and dictionary
-domain without changing generated `State` or `Action` types. The compiler must
-reject `Each(activeDevices)` when `activeDevices` is mutable model state, and
-configuration construction must reject a member type whose distinct Swift IDs
-collapse to the same formal value. No parallel `CollectionVar` schema, opaque
-generated member constants, or fixed verification-scope declaration remains in
-the authoring API. The legacy `ModelCollection` callers, fixtures, and API have
-been removed locally; hosted parity on the cutover revision remains required.
+The client chooses the population when it constructs the machine. Sending an action names its device directly:
+
+```swift
+let configuration = try DeviceContract.Configuration(devices: [.east, .west])
+var machine = try DeviceContract.Machine.makeMachine(configuration: configuration)
+try machine.send(.advance(on: .east))
+```
+
+Both devices start at zero. After this action, the east device is at one and the west device is still at zero. This model declares a nonempty population, so constructing its configuration with an empty set throws.
 
 Generated scenarios support empty, singleton, and multi-member populations, including explicit weak and strong fairness.
 Independent validation remains required for every upstream configuration.
@@ -1321,28 +1347,23 @@ Additional collection-composition forms need a named upstream case and their own
 The selected syntax inside a model scope containing typed declarations is:
 
 ```swift
-let exclusion = Invariant(label: "Mutual exclusion")
-exclusion {
+let exclusion = Invariant(label: "Mutual exclusion") {
     criticalSection.count <= 1
 }
 
-let correctProtocol = Validation(label: "Correct protocol") {
+Validation("correctProtocol", label: "Correct protocol") {
     Bind(processCount, to: 3)
     Bind(lockEnabled, to: true)
 }
-correctProtocol
 
-let missingLock = Validation(label: "Missing lock") {
+Validation("missingLock", label: "Missing lock") {
     Bind(processCount, to: 3)
     Bind(lockEnabled, to: false)
 }
 .expect(exclusion, .violated)
-missingLock
 ```
 
-The `exclusion { ... }` expression registers the predicate in the builder.
-A `let` binding alone must not register it.
-The handle retains a model-owned identity through expectation binding.
+The declaration registers the predicate and gives the validation a reference to that property.
 
 `Validation`, `Bind`, and `.expect` declare model-owned scenarios. Parameter handles have
 types, are immutable for an execution, and are distinct from state variables.
@@ -1354,7 +1375,7 @@ Fixed `ModelCollection` replacement follows the member-ID parameter contract
 above; the legacy API has been deleted locally and awaits hosted parity.
 
 Registered refinements have model-owned property handles and participate in every scenario by default.
-A `let` binding alone does not register a refinement. Its handle must also appear as a specification builder expression.
+Declaring the refinement registers it. Use the binding to refer to it in a validation scenario.
 `.expect(refinement, .violated)` changes the expected outcome without disabling the refinement or other checks.
 A distinct handle with the same name does not resolve to the registered refinement.
 Generated native checking and TLA+ export use the same resolved refinement identity and mappings.
@@ -1371,15 +1392,13 @@ second handwritten formal schema. The selected authoring shape is a bound instan
 followed by a bound, registered refinement:
 
 ```swift
-let TD = Instance(of: SyncTerminationDetectionModel.self) {
+let TD = Instance(of: SyncTerminationDetectionModel.Machine.self) {
     Bind(\.N, to: N)
 }
-TD
 let TDSpec = Refinement(instance: TD) {
     Map(\.active, from: active)
     Map(\.terminationDetected, from: terminationDetected)
 }
-TDSpec
 ```
 
 The key paths address generated `Configuration` and `State` members of the abstract
@@ -1397,6 +1416,13 @@ The abstract model's compiled generated transitions supply native refinement
 checking; its compiled TLA+ module supplies export. The concrete model's one
 resolved mapping supplies both paths. Neither path compiles the abstract model
 again at runtime, copies its declarations, or evaluates it through an interpreter.
+LockHS refines two machines with no parameters. Each target declares
+`ParameterlessGeneratedModel` and the instance has an empty binding block.
+For a process algorithm, the refinement also maps the program counter. For
+example, `Map(\.pc, projecting: translatedPC)` maps each process to a label
+in the target. The native checker constructs the target snapshot from these
+labels and the mapped fields. The app still reads its ordinary typed `State`.
+
 EWD840's selected `TDSpec` must include the abstract model's fairness obligation.
 `Refinement(instance: TD, behavior: .initialAndNext)` instead checks the
 abstract initial predicate and next-state relation without its fairness; this
@@ -1414,7 +1440,7 @@ an immutable abstract parameter.
 check. Duplicate overrides and expectations for disabled checks are errors.
 `Model.validationScenarios()` returns generated scenario values with immutable
 `Configuration` values, typed property expectations, and a deadlock expectation.
-Each scenario provides `initialMachines()`, `check(maximumStates:)`, `explore(maximumStates:)`, and `render()`.
+Each scenario provides `initialMachines()`, `check(maximumStates:)` and `explore(maximumStates:)`. Pass it to the compiler’s `render(validation:)` method for its TLA and CFG.
 These methods use the same generated machine and symbolic transition module.
 
 Generated scenarios conform to `ModelValidationScenario`.
@@ -1673,7 +1699,7 @@ observable contracts:
 | ID | Required check |
 | --- | --- |
 | AC-01 | A false `Do` guard produces no successor, assignment, control transfer, or body-evaluation failure; a true guard preserves every enabled branch |
-| AC-02 | Nested `When` reads values at its position, including earlier assignments, and filters only its candidate branch; blocked candidates commit no partial updates |
+| AC-02 | Nested `Guard` reads values at its position, including earlier assignments, and filters only its candidate branch; blocked candidates commit no partial updates |
 | AC-03 | With x initially 1, incrementing x then assigning y from x produces x = 2 and y = 2; repeated writes execute in order; explicit saved values support swaps; intermediate states are not observable |
 | AC-04 | Generated application dispatch and Swift exploration produce the same successors, disabled outcomes, ambiguity outcomes, and evaluation failures |
 | AC-05 | A reachability witness establishes existence; absence is reported only after complete exploration; neither result is confused with universal eventual progress |
@@ -1720,7 +1746,7 @@ Hosted equivalence is separate from settling the syntax and semantics.
 | ID | Decision |
 | --- | --- |
 | B-01 | Settled: typed parameter-dependent domains and model-owned finite scenario bindings use the same resolved parameter identities and generated `Configuration`; `Each` and dictionary state use stable member IDs, not application objects. Runner limits stop validation and never constrain the model. The fixed `ModelCollection` authoring API is removed. Acceptance still requires source-aligned tests and hosted parity for applicable configurations |
-| B-02 | Settled: name-bearing declarations use their specified immutable Swift binding or typed enum identity; `Algorithm` and `Validation` require explicit registration by bound reference. Inline control statements need no extra identity. Optional `label:` is presentation-only |
+| B-02 | Settled: name-bearing declarations use their specified immutable Swift binding or typed enum identity; `Algorithm("name")` and `Validation("name")` register inline. Declaring a named component also registers it. Inline control statements need no extra identity. Optional `label:` is presentation-only |
 | B-03 | Settled: typed `.expect(property, .violated)` and `.expectDeadlock(.violated)` change scenario admission only; checking retains its default selections and typed result shapes |
 | B-04 | Settled for this DSL surface: only the explicit bound-step, `Next`, process-member, and projected fairness forms above declare obligations; inner process steps have no independent handles. Finite symmetry is opt-in for a registered, immutable binding, and only a safety-only TLC scenario may select it. Native checking remains unreduced. Unsupported scopes and reductions fail rather than silently changing meaning; independent parity evidence is still required |
 | B-05 | Bounded current contract: ordinary supported Swift values and the typed operations above retain their types; immutable local expressions and bound `Macro` statements are the supported reuse forms, not arbitrary Swift function bodies. Inference must resolve completely before emission; checked `Int` arithmetic and other specified evaluation failures must agree in generated Swift and TLA+, including failure identity and evaluation order. Reachable overflow is a checking failure, not a compile-time rejection. One-based DSL sequence indices apply. Additional value or helper forms require a named case and a new native/formal contract |
@@ -1743,18 +1769,19 @@ Algorithm.init(label: String? = nil, fairness: SequentialAlgorithmFairness = .no
     @AlgorithmBuilder _ body: () -> [AlgorithmElement])
 Algorithm.init(label: String? = nil, fairness: SequentialAlgorithmFairness = .none,
     @AlgorithmBuilder scoped body: (AlgorithmScope) -> [AlgorithmElement])
+Validation(_ name: String, label: String? = nil,
+    @ValidationBuilder _ bindings: () -> [ValidationBinding]) -> ValidationDeclaration
 Validation(label: String? = nil,
     @ValidationBuilder _ bindings: () -> [ValidationBinding]) -> ValidationDeclaration
 ```
 
-The macro supplies their internal `_name` from an immutable `let` binding. The
-author registers each by referencing that binding.
-`let algorithm = Algorithm { Do(Step.start) { Stop() } }; algorithm`
-and `let exhaustive = Validation {}; exhaustive` are positive examples.
+An inline call such as `Validation("exhaustive") {}` declares and registers
+the scenario. For declarations that use an immutable `let` binding, the macro
+supplies the name and registers the component. Prefer `Algorithm("algorithm") { Do(Step.start) { Stop() } }`
+and `Validation("exhaustive") {}` when the component needs only a name.
 `Algorithm { Do(Step.start) { Stop() } }` without a binding, and
 `var exhaustive = Validation {}` with a mutable binding, fail at their source
-locations. A named property handle likewise needs its declared binding and
-predicate registration. `Each`, `Do`, and `While` remain inline statements;
+locations. A named property takes its condition at declaration. `Each`, `Do`, `Loop`, and `While` remain inline statements;
 `Procedure(ProcedureName.scan) { ... }` uses a typed enum case, not another
 required Swift `let`. Existing formal-core constructors with explicit names
 are not a parallel application-authoring style.
@@ -1763,7 +1790,7 @@ For B-03, the public modifiers `expect(_ property: some ModelProperty, _ expecte
 and `expectDeadlock(_ expected: ValidationExpectation)` accept `.satisfied` or
 `.violated`. All declared properties and deadlock are
 selected by default. An expected unfinished stuck state is written as
-`let expectedStuck = Validation(label: "Expected stuck") {}.expectDeadlock(.violated); expectedStuck`;
+`Validation("expectedStuck", label: "Expected stuck") {}.expectDeadlock(.violated)`;
 the same check
 remains enabled and must return a replayable deadlock witness. Normal completion
 must satisfy the default deadlock check. An expectation for a disabled check,
@@ -1783,23 +1810,3 @@ An example outside the bounded decisions in section 11 remains candidate
 syntax until its source and generated behavior have acceptance tests. The
 architecture and explicit guard contract remain requirements throughout the
 corpus migration.
-
-## 12. Implementation and completion
-
-1. Verify the bounded section 11 decisions with compiling examples and
-   source-located rejection fixtures. Specify any new corpus-driven form first.
-2. Implement one model end to end through the typed pipeline, generated runtime,
-   native checking, and separate TLC validation.
-3. Migrate its callers and remove the old path using section 9. Preserve required
-   behavior, not compatibility spellings.
-4. Complete the other acceptance models, then expand across the independently
-   pinned corpus. Each expansion must include its variants and validation results.
-
-A slice is complete only when its acceptance criteria pass and its replacement
-is complete. Adding a new path while leaving the old application/checking path
-in use does not satisfy this specification.
-
-Keep this document as the implementation contract and update it deliberately as
-requirements change. Keep API usage guides separate from this contract; remove
-superseded design prose and migration bookkeeping rather than maintaining
-competing specifications.

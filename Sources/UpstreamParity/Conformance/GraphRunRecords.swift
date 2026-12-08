@@ -1,4 +1,8 @@
+#if canImport(Darwin)
 import Darwin
+#else
+import Glibc
+#endif
 import Foundation
 
 package enum GraphRunRecords {
@@ -18,7 +22,7 @@ package enum GraphRunRecords {
       }
     }
     func emit(_ record: [String: Any]) throws {
-      try autoreleasepool {
+      try withEvidenceAutoreleasePool {
         var data = try JSONSerialization.data(withJSONObject: record, options: [.sortedKeys])
         data.append(0x0a)
         if data.count > bufferLimit - buffer.count { try flush() }

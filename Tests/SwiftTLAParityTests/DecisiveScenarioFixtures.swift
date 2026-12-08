@@ -4,14 +4,19 @@ import SwiftTLAMacros
 import UpstreamParity
 
 @TLAModel
-struct TraceReplayCounter {
-    enum Step: String, CaseIterable { case Next }
+enum TraceReplayCounter {
+    struct State {
+        var x: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case Next
+    }
+
     static var spec: TLASpec {
-        #spec("TraceReplayCounter") { scope in
-            let x = scope.sharedVar(initial: 0)
-            Do(Step.Next) { Assign(x, to: x + 1) }
-            let BelowThree = Invariant()
-            BelowThree { x < 3 }
+        #spec(State.self, actions: Action.self, named: "TraceReplayCounter") { state in
+            Do(Action.Next) { Assign(state.x, to: state.x + 1) }
+            let BelowThree = Invariant("BelowThree") { state.x < 3 }
             let infinite = Validation(label: "Infinite") {}.expect(BelowThree, .violated)
             infinite
         }
@@ -19,27 +24,42 @@ struct TraceReplayCounter {
 }
 
 @TLAModel
-struct TraceReplayInitialFailure {
-    enum Step: String, CaseIterable { case Next }
+enum TraceReplayInitialFailure {
+    struct State {
+        var x: Int = 3
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case Next
+    }
+
     static var spec: TLASpec {
-        #spec("TraceReplayInitialFailure") { scope in
-            let x = scope.sharedVar(initial: 3)
-            Do(Step.Next) { Assign(x, to: x + 1) }
-            let BelowThree = Invariant()
-            BelowThree { x < 3 }
+        #spec(State.self, actions: Action.self, named: "TraceReplayInitialFailure") { state in
+            Do(Action.Next) { Assign(state.x, to: state.x + 1) }
+            let BelowThree = Invariant("BelowThree") { state.x < 3 }
             let initialFailure = Validation(label: "Initial failure") {}.expect(BelowThree, .violated)
             initialFailure
+            Validation("sampledFailure") {}.checking(only: [BelowThree]).checkingDeadlock(false)
+                .simulating(traces: 2, maximumDepth: 3).expect(BelowThree, .violated)
+            Validation("sampledUnchecked") {}.checking(only: []).checkingDeadlock(false)
+                .simulating(traces: 2, maximumDepth: 3)
         }
     }
 }
 
 @TLAModel
-struct TraceReplayDeadlock {
-    enum Step: String, CaseIterable { case Next }
+enum TraceReplayDeadlock {
+    struct State {
+        var x: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case Next
+    }
+
     static var spec: TLASpec {
-        #spec("TraceReplayDeadlock") { scope in
-            let x = scope.sharedVar(initial: 0)
-            Do(Step.Next, when: x < 0) { Assign(x, to: x + 1) }
+        #spec(State.self, actions: Action.self, named: "TraceReplayDeadlock") { state in
+            Do(Action.Next, when: state.x < 0) { Assign(state.x, to: state.x + 1) }
             let deadlock = Validation(label: "Deadlock") {}.expectDeadlock(.violated)
             deadlock
         }
@@ -47,20 +67,22 @@ struct TraceReplayDeadlock {
 }
 
 @TLAModel
-struct TraceReplayQueries {
-    enum Step: String, CaseIterable { case Next }
+enum TraceReplayQueries {
+    struct State {
+        var x: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case Next
+    }
+
     static var spec: TLASpec {
-        #spec("TraceReplayQueries") { scope in
-            let x = scope.sharedVar(initial: 0)
-            Do(Step.Next) { Assign(x, to: x + 1) }
-            let BelowThree = Invariant()
-            BelowThree { x < 3 }
-            let Started = Reachable()
-            Started { x == 0 }
-            let ReachedTwo = Reachable()
-            ReachedTwo { x == 2 }
-            let Later = Reachable()
-            Later { x == 4 }
+        #spec(State.self, actions: Action.self, named: "TraceReplayQueries") { state in
+            Do(Action.Next) { Assign(state.x, to: state.x + 1) }
+            let BelowThree = Invariant("BelowThree") { state.x < 3 }
+            Reachable("Started") { state.x == 0 }
+            Reachable("ReachedTwo") { state.x == 2 }
+            Reachable("Later") { state.x == 4 }
             let mixedQueries = Validation(label: "Mixed queries") {}.expect(BelowThree, .violated)
             mixedQueries
         }

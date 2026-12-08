@@ -1,0 +1,46 @@
+name: Independent Validation Batch
+
+on:
+  workflow_call:
+    inputs:
+      cases:
+        required: true
+        type: string
+      swift_tla_sha:
+        required: true
+        type: string
+      admission_mode:
+        required: true
+        type: string
+      profile_native:
+        required: true
+        type: boolean
+      focused_case:
+        required: true
+        type: string
+      validation_runner:
+        type: string
+        default: ubuntu-24.04
+      validator_toolchain_key:
+        type: string
+        required: true
+
+jobs:
+  validate:
+    name: Validate ${{ matrix.case.id }}
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        case: ${{ fromJSON(inputs.cases) }}
+    uses: ./.github/workflows/validation-case.yml
+    with:
+      case_id: ${{ matrix.case.id }}
+      native_enabled: ${{ matrix.case.native }}
+      upstream_enabled: ${{ matrix.case.upstream }}
+      swift_tla_sha: ${{ inputs.swift_tla_sha }}
+      admission_mode: ${{ inputs.admission_mode }}
+      profile_native: ${{ inputs.profile_native }}
+      focused_case: ${{ inputs.focused_case }}
+      validation_runner: ${{ inputs.validation_runner }}
+      validator_toolchain_key: ${{ inputs.validator_toolchain_key }}

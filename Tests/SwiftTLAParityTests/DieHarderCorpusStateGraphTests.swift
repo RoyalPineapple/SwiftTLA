@@ -1,9 +1,25 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct DieHarderCorpusStateGraphTests {
+    @Test("Capacity keys must match the configured jugs exactly")
+    func capacitiesCoverEveryJug() throws {
+        for capacities: [FormalString: Int] in [[:], ["flask": 7, "other": 1]] {
+            #expect(throws: GeneratedMachineStateDiagnostic.self) {
+                try DieHarderModel.Configuration(jugs: ["flask"], capacities: capacities, goal: 7)
+            }
+        }
+        let configuration = try DieHarderModel.Configuration(jugs: ["flask"], capacities: ["flask": 7], goal: 7)
+        var machine = try DieHarderModel.Machine.makeMachine(configuration: configuration)
+        try machine.send(.fillJug(j: "flask"))
+        #expect(machine.state.contents == ["flask": 7])
+    }
+
     @Test("DieHarder reference declarations pin both original configurations and their shared module")
     func pinsIndependentReferences() throws {
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
@@ -24,17 +40,16 @@ struct DieHarderCorpusStateGraphTests {
 
     @Test("DieHarder configurations retain complete labeled graphs and upstream check selections")
     func preservesConfiguredGraphs() throws {
-        let scenarios = try DieHarderModel.validationScenarios()
-        #expect(scenarios.map(\.name) == ["MCDieHarder", "APDieHarder"])
+        let scenarios = try [DieHarderChecks.mcDieHarder, DieHarderChecks.apDieHarder]
         for scenario in scenarios {
             let run = try NativeScenarioRun(scenario, maximumStates: 100)
             try run.validateExpectations()
-            let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 100), rendered: scenario.render())
+            let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 100), rendered: renderCorpusValidation(scenario))
             #expect(exhaustive.graph.graph.states.count == 16)
             #expect(exhaustive.graph.graph.edges.count == 96)
             #expect(exhaustive.checks.deadlock == .satisfied)
             #expect(exhaustive.checks.properties["TypeOK"] == .satisfied)
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.checksDeadlock)
             #expect(rendered.tlaBundle.tla.contains("DOMAIN contents"))
             #expect(!rendered.tlaBundle.tla.contains("VARIABLES pc"))
@@ -63,16 +78,16 @@ struct DieHarderCorpusStateGraphTests {
 
     @Test("pouring preserves the captured amount and uses generated typed arguments")
     func preservesOrderedPouring() throws {
-        let scenario = try #require(DieHarderModel.validationScenarios().first)
-        var machine = try DieHarderModel.makeMachine(configuration: scenario.configuration)
-        _ = try machine.send(.FillJug(j: "j2"))
-        _ = try machine.send(.JugToJug(j: "j2", k: "j1"))
+        let scenario = try #require(DieHarderChecks.scenarios.first)
+        var machine = try DieHarderModel.Machine.makeMachine(configuration: scenario.configuration)
+        try machine.send(.fillJug(j: "j2"))
+        try machine.send(.jugToJug(j: "j2", k: "j1"))
         #expect(machine.state.contents == ["j1": 3, "j2": 2])
-        _ = try machine.send(.EmptyJug(j: "j1"))
-        _ = try machine.send(.JugToJug(j: "j2", k: "j1"))
+        try machine.send(.emptyJug(j: "j1"))
+        try machine.send(.jugToJug(j: "j2", k: "j1"))
         #expect(machine.state.contents == ["j1": 2, "j2": 0])
-        _ = try machine.send(.FillJug(j: "j2"))
-        _ = try machine.send(.JugToJug(j: "j2", k: "j1"))
+        try machine.send(.fillJug(j: "j2"))
+        try machine.send(.jugToJug(j: "j2", k: "j1"))
         #expect(machine.state.contents == ["j1": 3, "j2": 4])
     }
 }

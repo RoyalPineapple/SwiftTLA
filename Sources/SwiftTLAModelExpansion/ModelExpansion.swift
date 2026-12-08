@@ -1,0 +1,396 @@
+import Foundation
+import SwiftSyntax
+import SwiftSyntaxBuilder
+import SwiftSyntaxMacros
+import SwiftDiagnostics
+import SwiftParser
+import SwiftTLA
+import SwiftTLACompilerSupport
+import SwiftTLANativeCompiler
+
+// MARK: - Macros
+
+private final class AssumedRecordTypeUse: SyntaxVisitor {
+    let name: String
+    var found = false
+
+    init(name: String) {
+        self.name = name
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        guard !found,
+              let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+              member.declName.baseName.sourceIdentifierName == "assuming",
+              node.arguments.count == 1,
+              let metatype = node.arguments.first?.expression.as(MemberAccessExprSyntax.self),
+              metatype.declName.baseName.sourceIdentifierName == "self",
+              let source = metatype.base else { return .visitChildren }
+        found = source.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == name
+            || source.as(MemberAccessExprSyntax.self)?.declName.baseName.sourceIdentifierName == name
+        return .visitChildren
+    }
+}
+
+/// Macro plugins may supply their own compiled formal modules by Swift declaration name.
+public protocol ModelExpansion: MemberMacro, MemberAttributeMacro, ExtensionMacro {
+    static var formalModules: [String: TLASpec] { get }
+}
+
+private struct DeclarationFacts {
+    let records: Set<String>
+    let enums: Set<String>
+    let hasState: Bool
+    let hasMachine: Bool
+    let configured: Bool
+    let stateIdentityFields: [String]
+    let configurationIdentityFields: [String]
+    let actionIdentityPayloads: [(name: String, positions: [Int])]
+
+    init(_ model: MacroCompilation, types: NativeTypeDeclarations) {
+        records = Set(types.nominalRecords.compactMap {
+            if case .nominalRecord(let name, _) = $0 { return name }
+            return nil
+        })
+        enums = types.enumNames
+        hasState = !model.program.layout.variables.isEmpty
+        hasMachine = hasState || !model.program.behavior.actions.isEmpty
+        configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
+        stateIdentityFields = model.authoredStateIdentityFields
+        configurationIdentityFields = model.authoredConfigurationIdentityFields
+        actionIdentityPayloads = model.authoredActionIdentityPayloads
+    }
+}
+
+// Macro roles are separate callbacks. Retain one declaration's location-independent facts per worker.
+private struct LastDeclaration {
+    let source: [UInt8]
+    let owner: [UInt8]
+    let facts: DeclarationFacts
+}
+
+extension ModelExpansion {
+    fileprivate static func declarationFacts(_ declaration: some DeclGroupSyntax, compiled: MacroCompilation? = nil, sharedTypes: NativeTypeDeclarations? = nil) -> DeclarationFacts? {
+        guard let host = declaration.asProtocol(NamedDeclSyntax.self) else { return nil }
+        let cache = Thread.current.threadDictionary
+        let key = "SwiftTLA.ModelMacro.lastDeclaration.\(String(reflecting: Self.self))"
+        let source = Array(declaration.description.utf8)
+        let owner = Array(SourceTypeResolver.qualifiedName(of: host).utf8)
+        if let prior = cache[key] as? LastDeclaration, prior.source == source, prior.owner == owner {
+            return prior.facts
+        }
+        guard let model = compiled ?? (try? TLASpecVerifier.parseAndVerify(declaration, modules: formalModules)) else { return nil }
+        let facts = DeclarationFacts(model, types: sharedTypes ?? NativeTypeDeclarations(model: model))
+        cache[key] = LastDeclaration(source: source, owner: owner, facts: facts)
+        return facts
+    }
+
+    public static func expansion(
+        of node: AttributeSyntax,
+        attachedTo declaration: some DeclGroupSyntax,
+        providingAttributesFor member: some DeclSyntaxProtocol,
+        in context: some MacroExpansionContext
+    ) throws -> [AttributeSyntax] {
+        if declaration.is(EnumDeclSyntax.self), node.attributeName.trimmedDescription.hasSuffix("_TLAActionPayloads") {
+            let selected = node.arguments?.as(LabeledExprListSyntax.self)?.compactMap {
+                $0.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
+            } ?? []
+            if let record = member.as(StructDeclSyntax.self), selected.contains(record.name.text) { return ["@_TLARecordValue"] }
+            if let value = member.as(EnumDeclSyntax.self), selected.contains(value.name.text) {
+                let inherited = SourceDeclarationTypes.inheritedTypeNames(in: value.inheritanceClause)
+                if SourceDeclarationTypes.infersFiniteEnumConformance(inherited) || inherited.contains("FiniteTLAValueDomain") {
+                    return ["@_TLAFiniteEnum"]
+                }
+                if inherited.contains("TLAValueType") { return ["@_TLAValueEnum"] }
+            }
+            return []
+        }
+        if let action = member.as(EnumDeclSyntax.self),
+           action.memberBlock.members.contains(where: {
+               $0.decl.is(StructDeclSyntax.self) || $0.decl.is(EnumDeclSyntax.self)
+                   || $0.decl.as(EnumCaseDeclSyntax.self)?.elements.contains { $0.parameterClause != nil } == true
+           }),
+           let host = declaration.asProtocol(NamedDeclSyntax.self),
+           let specification = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text),
+           specification.header?.actions == action.name.text, let facts = declarationFacts(declaration) {
+            let selected = action.memberBlock.members.compactMap { member -> String? in
+                if let record = member.decl.as(StructDeclSyntax.self),
+                   facts.records.contains(SourceTypeResolver.qualifiedName(of: host) + "." + action.name.text + "." + record.name.text) { return record.name.text }
+                if let value = member.decl.as(EnumDeclSyntax.self),
+                   facts.enums.contains(action.name.text + "." + value.name.text) { return value.name.text }
+                return nil
+            }
+            let identity = facts.actionIdentityPayloads
+            if !selected.isEmpty || !identity.isEmpty || !SourceDeclarationTypes.actionLabelCases(in: action).isEmpty {
+                var arguments = selected.map { String(reflecting: $0) }
+                if !identity.isEmpty {
+                    let entries = identity.map { "\(String(reflecting: $0.name)): \($0.positions)" }
+                    arguments.append("formalIdentityPayloads: [\(entries.joined(separator: ", "))]")
+                }
+                return [AttributeSyntax(stringLiteral: "@_TLAActionPayloads(\(arguments.joined(separator: ", ")))")]
+            }
+        }
+        if let record = member.as(StructDeclSyntax.self) {
+            if let host = declaration.asProtocol(NamedDeclSyntax.self),
+               let header = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text)?.header,
+               record.name.text == header.configuration {
+                let owner = host.name.text + (header.state != nil && declaration.is(EnumDeclSyntax.self) ? ".Machine" : "")
+                let fields = declarationFacts(declaration)?.configurationIdentityFields ?? []
+                let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
+                let identity = fields.isEmpty ? "" : ", formalIdentityFields: [\(names)]"
+                return [AttributeSyntax(stringLiteral: "@_TLAConfiguration(\(owner).self\(identity))")]
+            }
+            if let host = declaration.asProtocol(NamedDeclSyntax.self),
+               let header = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text)?.header,
+               record.name.text == header.state {
+                var arguments = header.effects.map { ["\($0)Requests.self"] } ?? []
+                if declaration.memberBlock.members.contains(where: {
+                    $0.decl.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == "Int"
+                }) {
+                    arguments.append("shadowedInt: true")
+                }
+                let fields = declarationFacts(declaration)?.stateIdentityFields ?? []
+                if !fields.isEmpty {
+                    let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
+                    arguments.append("formalIdentityFields: [\(names)]")
+                }
+                let suffix = arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))"
+                return [AttributeSyntax(stringLiteral: "@_TLAState" + suffix)]
+            }
+            guard !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType"),
+                  let source = declaration.memberBlock.members.compactMap({ $0.decl.as(StructDeclSyntax.self) })
+                    .first(where: { $0.name.sourceIdentifierName == record.name.sourceIdentifierName }),
+                  let facts = declarationFacts(declaration) else { return [] }
+            let usedAsState = facts.records.contains(SourceTypeResolver.qualifiedName(of: source))
+            if !usedAsState {
+                guard let specification = try? TLASpecVerifier.findSpec(in: declaration.memberBlock.members,
+                    defaultName: declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName) else { return [] }
+                let use = AssumedRecordTypeUse(name: source.name.sourceIdentifierName)
+                use.walk(Syntax(specification.closure))
+                guard use.found else { return [] }
+            }
+            return ["@_TLARecordValue"]
+        }
+        guard let enumDeclaration = member.as(EnumDeclSyntax.self),
+              let inheritance = enumDeclaration.inheritanceClause
+        else { return [] }
+        let inheritedNames = SourceDeclarationTypes.inheritedTypeNames(in: inheritance)
+        if SourceDeclarationTypes.infersFiniteEnumConformance(inheritedNames) {
+            guard declarationFacts(declaration)?.enums.contains(enumDeclaration.name.sourceIdentifierName) == true
+            else { return [] }
+            return ["@_TLAFiniteEnum"]
+        }
+        let memberNames = Set(enumDeclaration.memberBlock.members.compactMap {
+            if let variable = $0.decl.as(VariableDeclSyntax.self) {
+                return variable.bindings.compactMap {
+                    $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+                }.first
+            }
+            return nil
+        })
+        if inheritedNames.contains("FormalCollectionElement") { return ["@_TLAFiniteEnum"] }
+        if inheritedNames.contains("FiniteTLAValueDomain"),
+           !memberNames.contains("defaultValue"),
+           !memberNames.contains("finiteValues") {
+            return ["@_TLAFiniteEnum"]
+        }
+        if inheritedNames.contains("TLAValueType"), !memberNames.contains("defaultValue") {
+            return ["@_TLAValueEnum"]
+        }
+        return []
+    }
+
+    public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        if let action = declaration.as(EnumDeclSyntax.self), node.attributeName.trimmedDescription == "_TLAActionPayloads" {
+            var members = AuthoredIdentityMembers.actions(action, formalPayloads: AuthoredIdentityMembers.payloads(in: node))
+            if let labels = try SourceDeclarationTypes.actionLabels(in: action) {
+                let cases = labels.cases.compactMap { entry -> String? in
+                    guard case .string(let value) = entry.value else { return nil }
+                    return "case `" + entry.name + "` = " + String(reflecting: value)
+                }.joined(separator: "\n")
+                members.append("public enum Label: String, CaseIterable, Sendable { \(raw: cases) }")
+            }
+            return members
+        }
+        if let binding = TLASpecVerifier.storedInstanceBinding(in: declaration) {
+            context.diagnose(Diagnostic(node: Syntax(binding.pattern),
+                message: ModelDiagnostic("model-instance-stored-state", message: TLASpecVerifier.storedInstanceMessage)))
+            return []
+        }
+        do {
+            let model = try TLASpecVerifier.parseAndVerify(declaration, modules: formalModules) { arm in
+                guard let endToken = arm.rightParen,
+                      let start = context.location(of: arm.calledExpression, at: .afterLeadingTrivia, filePathMode: .filePath),
+                      let end = context.location(of: endToken, at: .beforeTrailingTrivia, filePathMode: .filePath) else { return nil }
+                return ".init(file: \(start.file), line: \(start.line), column: \(start.column), endLine: \(end.line), endColumn: \(end.column))"
+            }
+            let types = NativeTypeDeclarations(model: model)
+            _ = declarationFacts(declaration, compiled: model, sharedTypes: types)
+            return try SwiftNativeCompiler.members(for: model, sharedTypes: types)
+        } catch let diagnostic as SourceParseDiagnostic {
+            context.diagnose(parserDiagnostic(diagnostic, in: declaration))
+            return []
+        } catch let diagnostic as CompilationDiagnostic {
+            context.diagnose(modelCompilationDiagnostic(diagnostic, in: declaration))
+            return []
+        } catch let diagnostic as ModelMacroError {
+            context.diagnose(modelMacroDiagnostic(diagnostic, in: declaration))
+            return []
+        } catch {
+            throw error
+        }
+    }
+}
+
+private struct ModelDiagnostic: DiagnosticMessage {
+    let message: String
+    let diagnosticID: MessageID
+    let severity: DiagnosticSeverity = .error
+
+    init(_ id: String, message: String) {
+        self.message = message
+        diagnosticID = MessageID(domain: "SwiftTLA", id: id)
+    }
+}
+
+package func parserDiagnostic(
+    _ diagnostic: SourceParseDiagnostic,
+    in declaration: some DeclGroupSyntax
+) -> Diagnostic {
+    let finder = ParserDiagnosticNodeFinder(
+        location: diagnostic.sourceSpan.location
+    )
+    finder.walk(Syntax(declaration))
+    return Diagnostic(
+        node: finder.resolvedNode() ?? Syntax(declaration),
+        message: ModelDiagnostic("unsupported-spec-expression", message: diagnostic.renderedMessage)
+    )
+}
+
+package func modelCompilationDiagnostic(
+    _ diagnostic: CompilationDiagnostic,
+    in declaration: some DeclGroupSyntax
+) -> Diagnostic {
+    let sourceNode: Syntax?
+    if let sourceOffset = diagnostic.sourceOffset {
+        let finder = ParserDiagnosticNodeFinder(location: .utf8Offset(sourceOffset))
+        finder.walk(Syntax(declaration))
+        sourceNode = finder.resolvedNode()
+    } else {
+        sourceNode = nil
+    }
+    return Diagnostic(
+        node: sourceNode ?? Syntax(declaration),
+        message: ModelDiagnostic("model-compilation-failure", message:
+            "What failed: compilation failed [\(diagnostic.code.rawValue)] at \(diagnostic.stage.rawValue) \(diagnostic.path). "
+                + "Where: \(sourceNode == nil ? "this @TLAModel declaration" : "the indicated source declaration"). "
+                + "Expected: \(diagnostic.expected). "
+                + "Actual: \(diagnostic.actual). Next safe action: \(diagnostic.nextSafeAction)")
+    )
+}
+
+package func modelMacroDiagnostic(
+    _ error: ModelMacroError,
+    in declaration: some DeclGroupSyntax
+) -> Diagnostic {
+    Diagnostic(
+        node: modelMacroErrorNode(error, in: declaration) ?? Syntax(declaration),
+        message: ModelDiagnostic("model-macro-failure", message: error.description)
+    )
+}
+
+private func modelMacroErrorNode(
+    _ error: ModelMacroError,
+    in declaration: some DeclGroupSyntax
+) -> Syntax? {
+    let members = declaration.memberBlock.members
+    if case .duplicateTypeDeclaration(let name) = error {
+        let names = members.compactMap { member -> TokenSyntax? in
+            if let type = member.decl.as(TypeAliasDeclSyntax.self) { return type.name }
+            if let type = member.decl.as(StructDeclSyntax.self) { return type.name }
+            return member.decl.as(EnumDeclSyntax.self)?.name
+        }
+        return names.filter { $0.sourceIdentifierName == name }.dropFirst().first.map(Syntax.init)
+    }
+
+    let typeName: String
+    let bindingName: String?
+    let caseName: String?
+    switch error {
+    case .dynamicFiniteDomain(let name):
+        typeName = name; bindingName = "finiteValues"; caseName = nil
+    case .unsupportedEnumEncoding(let name):
+        typeName = name; bindingName = "tlaValue"; caseName = nil
+    case .invalidEnumRawValue(let name, let member),
+         .duplicateEnumCase(let name, let member),
+         .duplicateEnumRawValue(let name, let member):
+        typeName = name; bindingName = nil; caseName = member
+    default:
+        return nil
+    }
+    guard let type = members.compactMap({ $0.decl.as(EnumDeclSyntax.self) })
+        .first(where: { $0.name.sourceIdentifierName == typeName }) else { return nil }
+    if let bindingName {
+        let bindings = type.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
+            .flatMap { Array($0.bindings) }
+        return bindings.last(where: {
+            $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName == bindingName
+        }).map { Syntax($0.pattern) }
+    }
+    let cases = type.memberBlock.members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }
+        .flatMap { Array($0.elements) }
+    return cases.last(where: { $0.name.sourceIdentifierName == caseName }).map { Syntax($0.name) }
+}
+
+private final class ParserDiagnosticNodeFinder: SyntaxAnyVisitor {
+    let location: CompilerSourceSpan.Location
+    var node: Syntax?
+
+    init(
+        location: CompilerSourceSpan.Location
+    ) {
+        self.location = location
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visitAny(_ candidate: Syntax) -> SyntaxVisitorContinueKind {
+        guard node == nil else { return .skipChildren }
+        let matchesOffset: Bool
+        switch location {
+        case .utf8Offset(let offset):
+            matchesOffset = candidate.positionAfterSkippingLeadingTrivia.utf8Offset == offset
+        case .unavailable:
+            matchesOffset = false
+        }
+        if matchesOffset {
+            node = candidate
+            return .skipChildren
+        }
+        return .visitChildren
+    }
+
+    func resolvedNode() -> Syntax? {
+        node
+    }
+}
+
+extension ModelExpansion {
+    public static func expansion(
+        of node: AttributeSyntax,
+        attachedTo declaration: some DeclGroupSyntax,
+        providingExtensionsOf type: some TypeSyntaxProtocol,
+        conformingTo protocols: [TypeSyntax],
+        in context: some MacroExpansionContext
+    ) throws -> [ExtensionDeclSyntax] {
+        guard !protocols.isEmpty, let facts = declarationFacts(declaration) else { return [] }
+        if declaration.is(EnumDeclSyntax.self), facts.hasMachine {
+            return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition {}")]
+        }
+        guard declaration.is(StructDeclSyntax.self), facts.hasState else { return [] }
+        if !facts.configured {
+            return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine {}")]
+        }
+        return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine, SwiftTLA.ConfiguredGeneratedModel {}")]
+    }
+}

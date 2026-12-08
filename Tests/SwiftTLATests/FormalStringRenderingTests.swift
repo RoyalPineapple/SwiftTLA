@@ -35,6 +35,14 @@ struct FormalStringRenderingTests {
             #expect(encoded.utf8.allSatisfy { $0 < 128 })
             #expect(FormalStringEncoding.decode(encoded)?.utf8.elementsEqual(sample.utf8) == true)
         }
+        for byte in [0, 1, 11, 27, 31, 127] {
+            let value = String(try #require(UnicodeScalar(byte)))
+            let encoded = FormalStringEncoding.encode(value)
+            #expect(encoded.utf8.starts(with: FormalStringEncoding.prefix.utf8))
+            #expect(FormalStringEncoding.decode(encoded)?.utf8.elementsEqual(value.utf8) == true)
+            // A raw legacy export still decodes without an encoded marker.
+            #expect(FormalStringEncoding.decode(value)?.utf8.elementsEqual(value.utf8) == true)
+        }
         #expect(FormalStringEncoding.encode("é") != FormalStringEncoding.encode("e\u{301}"))
         #expect(FormalStringEncoding.decode(FormalStringEncoding.prefix + "C3A") == nil)
         #expect(FormalStringEncoding.decode(FormalStringEncoding.prefix + "C3A9ff") == nil)
@@ -56,6 +64,8 @@ struct FormalStringRenderingTests {
     func typedStringIdentity() throws {
         let composed = "\u{00E9}"
         let decomposed = "e\u{301}"
+        #expect(Set([FormalString(formalString: composed), FormalString(formalString: decomposed)]).count == 2)
+        #expect(FormalString(sourceString: decomposed) == FormalString(formalString: composed))
         #expect(composed == decomposed)
         #expect(composed.tlaValue == decomposed.tlaValue)
         #expect(Set([composed.tlaValue, decomposed.tlaValue]).count == 1)

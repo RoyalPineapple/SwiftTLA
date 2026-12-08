@@ -1,17 +1,19 @@
+import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct TransitionPropertyTests {
     @Test("Typed before and after records share native transitions and preserve fair property outcomes")
     func nativeClaims() throws {
-        for (scenario, limit) in zip(try TransitionPropertyClaims.validationScenarios(), [2, 3]) {
+        for (scenario, limit) in zip(try TransitionPropertyClaims.Machine.validationScenarios(), [2, 3]) {
             let run = try NativeScenarioRun(scenario, maximumStates: 20)
             try run.validateExpectations()
             let graph = try scenario.explore(maximumStates: 20)
             #expect(graph.transitions.count == limit + 1)
-            for property: TransitionPropertyClaims.Property in [.increases, .preservesMarker, .composed, .selectedStuttering] {
+            for property: TransitionPropertyClaims.Machine.Property in [.increases, .preservesMarker, .composed, .selectedStuttering] {
                 #expect(graph.temporalResults[property]?.status == .satisfied)
             }
             let failure = try #require(graph.temporalResults[.preservesParity])
@@ -25,7 +27,7 @@ struct TransitionPropertyTests {
                 continue
             }
             try trace.validate(in: #require(run.native.graph).graph)
-            let bundle = try scenario.render().tlaBundle
+            let bundle = try renderCorpusValidation(scenario).tlaBundle
             #expect(bundle.tla.contains("(value)'"))
             #expect(bundle.tla.contains("increases == []["))
             #expect(bundle.tla.contains("]_(value)"))
@@ -118,9 +120,9 @@ struct TransitionPropertyTests {
     func rejectsMalformedSyntax(_ condition: String) throws {
         let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         { scope in
-            let value = scope.sharedVar(initial: 0)
-            let claim = Temporal()
-            claim(\(condition))
+            let value = Var<Int>("value")
+            Variable(value, 0)
+            Temporal("claim", \(condition))
             let check = Validation(label: "Check") {}
             check
         }

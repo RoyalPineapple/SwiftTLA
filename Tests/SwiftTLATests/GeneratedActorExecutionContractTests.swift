@@ -1,11 +1,12 @@
 import Testing
 import SwiftTLA
+import SwiftTLAMacros
 
 struct GeneratedActorExecutionContractTests {
     @Test("actor matches the generated machine for a typed schedule")
     func actorMatchesGeneratedMachineForTypedSchedule() async throws {
-        var machine = try ParameterizedActorModel.makeMachine()
-        let actor = try ParameterizedActorModel.Actor()
+        var machine = try ParameterizedActorModel.Machine.makeMachine()
+        let actor = try ParameterizedActorModel.Machine.Actor()
         let schedule: [ParameterizedActorModel.Action] = [
             .pass(from: 1, to: 2, round: 1),
             .pass(from: 2, to: 1, round: 2),
@@ -15,19 +16,15 @@ struct GeneratedActorExecutionContractTests {
         #expect(await actor.state == machine.state)
 
         for action in schedule {
-            let expected = try machine.send(action)
-            let actual = try await actor.send(action)
-
-            #expect(actual.action == expected.action)
-            #expect(actual.before == expected.before)
-            #expect(actual.after == expected.after)
-            #expect(await actor.state == expected.after)
+            try machine.send(action)
+            try await actor.send(action)
+            #expect(await actor.state == machine.state)
         }
     }
 
     @Test("disabled typed action leaves actor state unchanged")
     func disabledTypedActionLeavesActorStateUnchanged() async throws {
-        let actor = try ParameterizedActorModel.Actor()
+        let actor = try ParameterizedActorModel.Machine.Actor()
         let unavailable = ParameterizedActorModel.Action.pass(from: 2, to: 1, round: 1)
         let before = await actor.state
         await #expect(throws: GeneratedMachineError.self) {
@@ -39,50 +36,54 @@ struct GeneratedActorExecutionContractTests {
 
     @Test("concurrent duplicate actions commit once")
     func concurrentDuplicateActionsCommitOnce() async throws {
-        let actor = try ParameterizedActorModel.Actor()
+        let actor = try ParameterizedActorModel.Machine.Actor()
         let action = ParameterizedActorModel.Action.pass(from: 1, to: 2, round: 1)
 
         async let first = submit(actor, action: action)
         async let second = submit(actor, action: action)
-        let submissions = await [first, second]
+        let submissions = try await [first, second]
 
-        var machine = try ParameterizedActorModel.makeMachine()
-        let expected = try machine.send(action)
-        let committedTransitions = submissions.compactMap(\.transition)
-        let rejected = submissions.filter(\.isUnexpected)
-
-        #expect(committedTransitions.count == 1)
-        #expect(rejected.count == 1)
-        #expect(committedTransitions[0].action == expected.action)
-        #expect(committedTransitions[0].before == expected.before)
-        #expect(committedTransitions[0].after == expected.after)
-        #expect(await actor.state == expected.after)
+        var machine = try ParameterizedActorModel.Machine.makeMachine()
+        try machine.send(action)
+        #expect(submissions.filter { $0 == .applied }.count == 1)
+        #expect(submissions.filter { $0 == .disabled }.count == 1)
+        #expect(await actor.state == machine.state)
     }
 
     private func submit(
-        _ actor: ParameterizedActorModel.Actor,
+        _ actor: ParameterizedActorModel.Machine.Actor,
         action: ParameterizedActorModel.Action
-    ) async -> Submission {
+    ) async throws -> Submission {
         do {
-            let transition = try await actor.send(action)
-            return .applied(transition)
-        } catch {
-            return .unexpected
+            try await actor.send(action)
+            return .applied
+        } catch GeneratedMachineError.noMatchingSuccessor {
+            return .disabled
         }
     }
 
-    private enum Submission: Sendable {
-        case applied(ParameterizedActorModel.Transition)
-        case unexpected
+    private enum Submission: Sendable { case applied, disabled }
+}
 
-        var transition: ParameterizedActorModel.Transition? {
-            guard case .applied(let transition) = self else { return nil }
-            return transition
-        }
+@TLAModel
+private enum ParameterizedActorModel {
+    struct State {
+        var leader: Int = 1
+        var turn: Int = 0
+    }
 
-        var isUnexpected: Bool {
-            if case .unexpected = self { return true }
-            return false
+    enum Action: Hashable, Sendable {
+        case pass(from: Int, to: Int, round: Int)
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.Label.pass, over: Set<Int>([1, 2]), Set<Int>([1, 2]), Set<Int>([1, 2, 3])) {
+                from, to, round in
+                Guard(state.leader == from && to != from && state.turn + 1 == round)
+                Assign(state.leader, to: to)
+                Assign(state.turn, to: round)
+            }
         }
     }
 }

@@ -4,7 +4,7 @@ import SwiftTLA
 @Suite struct NativeReachabilityTests {
     @Test("Exploration distinguishes control locations and retains every choice")
     func completeExecutionState() throws {
-        let initial = try BranchingControl.makeMachine()
+        let initial = try BranchingControl.Machine.makeMachine()
         let entered = try #require(try initial.successors(for: .enter).first)
         #expect(initial.state == entered.state)
         #expect(initial.snapshot != entered.snapshot)
@@ -18,13 +18,14 @@ import SwiftTLA
         #expect(choices.allSatisfy { $0.action == .choose })
         #expect(graph.transitions.count == 4)
         var application = initial
-        #expect(try application.send(.enter).after == entered.state)
+        try application.send(.enter)
+        #expect(application.state == entered.state)
         #expect(application.snapshot == entered.snapshot)
         #expect(throws: GeneratedMachineError.ambiguousAction) { try application.send(.choose) }
         #expect(application.snapshot == entered.snapshot)
 
         var pending = [initial]
-        var visited: Set<BranchingControl.Snapshot> = []
+        var visited: Set<BranchingControl.Machine.Snapshot> = []
         while let machine = pending.popLast() {
             guard visited.insert(machine.snapshot).inserted else { continue }
             let edges = try #require(graph.transitions[machine.snapshot])
@@ -41,9 +42,10 @@ import SwiftTLA
                     #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try dispatched.send(action) }
                     #expect(dispatched.snapshot == machine.snapshot)
                 case 1:
-                    let transition = try dispatched.send(action)
-                    #expect(transition.before == machine.state)
-                    #expect(transition.after == successors[0].state)
+                    let transitionBefore = dispatched.state
+                    try dispatched.send(action)
+                    #expect(transitionBefore == machine.state)
+                    #expect(dispatched.state == successors[0].state)
                     #expect(dispatched.snapshot == successors[0].snapshot)
                 default:
                     #expect(throws: GeneratedMachineError.ambiguousAction) { try dispatched.send(action) }
@@ -57,7 +59,7 @@ import SwiftTLA
 
     @Test("Safety checking retains the complete graph and a native counterexample")
     func invariantCounterexample() throws {
-        let graph = try ReachabilityGraph(initialMachines: BranchingControl.initialMachines(), maximumStates: 10)
+        let graph = try ReachabilityGraph(initialMachines: BranchingControl.Machine.initialMachines(), maximumStates: 10)
         let failure = try #require(graph.safetyViolations.first)
         #expect(graph.safetyViolations.count == 1)
         #expect(failure.value == [.invariant(.AtMostOne)])
@@ -75,9 +77,39 @@ import SwiftTLA
         #expect(!graph.safetyViolations.values.joined().contains(.deadlock))
     }
 
+    @Test("Replay follows the recorded choice and checks the starting control location")
+    func replaysBranchingWitness() throws {
+        let start = try BranchingControl.Machine.makeMachine()
+        let before = start.snapshot
+        guard case .counterexample(let witness) = try start.check(
+            properties: [.AtMostOne], checkDeadlock: false, maximumStates: 10
+        ) else {
+            Issue.record("Expected the choice of two to violate AtMostOne")
+            return
+        }
+        let failed = try start.replay(witness)
+        #expect(failed.state.value == 2)
+        #expect(failed.snapshot == witness.trace.last?.state)
+        #expect(start.snapshot == before)
+
+        var entered = start
+        try entered.send(.enter)
+        #expect(entered.state == start.state)
+        #expect(throws: ExplorationError.replayMismatch(step: 0)) { try entered.replay(witness) }
+
+        guard case .counterexample(let initialViolation) = try failed.check(
+            properties: [.AtMostOne], checkDeadlock: false, maximumStates: 1
+        ) else {
+            Issue.record("Expected an initial violation at the failing snapshot")
+            return
+        }
+        #expect(initialViolation.trace.count == 1)
+        #expect(try failed.replay(initialViolation).snapshot == failed.snapshot)
+    }
+
     @Test("An unfinished blocked machine is a deadlock with an initial-state trace")
     func blockedControlIsDeadlocked() throws {
-        var initial = try BlockedControl.makeMachine()
+        var initial = try BlockedControl.Machine.makeMachine()
         let snapshot = initial.snapshot
         #expect(try initial.successors(for: .wait).isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try initial.send(.wait) }
@@ -93,13 +125,13 @@ import SwiftTLA
     @Test("False generated assumptions reject exploration")
     func rejectsFalseAssumptions() throws {
         #expect(throws: ExplorationError.assumptionViolated) {
-            try ReachabilityGraph(initialMachines: InvalidAssumption.initialMachines(), maximumStates: 10)
+            try ReachabilityGraph(initialMachines: InvalidAssumption.Machine.initialMachines(), maximumStates: 10)
         }
     }
 
     @Test("An incomplete exploration never returns a graph")
     func rejectsIncompleteExploration() throws {
-        let initial = try BranchingControl.makeMachine()
+        let initial = try BranchingControl.Machine.makeMachine()
         #expect(throws: ExplorationError.stateLimitExceeded(1)) {
             try ReachabilityGraph(initialMachines: [initial], maximumStates: 1)
         }
@@ -107,7 +139,7 @@ import SwiftTLA
             try ReachabilityGraph(initialMachines: [initial], maximumStates: 0)
         }
         #expect(throws: ExplorationError.noInitialStates) {
-            try ReachabilityGraph<BranchingControl>(initialMachines: [], maximumStates: 10)
+            try ReachabilityGraph<BranchingControl.Machine>(initialMachines: [], maximumStates: 10)
         }
     }
 }

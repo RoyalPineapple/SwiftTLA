@@ -31,15 +31,15 @@ struct SymmetryExportTests {
 
     @Test("A validation scenario does not select declared symmetry by default")
     func scenarioDefaultsToUnreducedChecking() throws {
-        let model = try SymmetryScenarioModel.render()
+        let model = try compiledFixture(SymmetryScenarioModel.self, in: "SymmetryExportTests.swift").render()
         #expect(!model.tlaBundle.cfg.contains("SYMMETRY"))
         #expect(try model.tlaBundle(symmetryReduction: .enabled(maximumPermutationCount: 2))
             .cfg.contains("SYMMETRY Symmmembers"))
-        let scenarios = try SymmetryScenarioModel.validationScenarios()
+        let scenarios = try SymmetryScenarioModel.Machine.validationScenarios()
         let ordinary = try #require(scenarios.first(where: { $0.name == "ordinary" }))
         let reduced = try #require(scenarios.first(where: { $0.name == "reduced" }))
-        #expect(try !ordinary.render().tlaBundle.cfg.contains("SYMMETRY"))
-        #expect(try reduced.render().tlaBundle.cfg.contains("SYMMETRY Symmmembers"))
+        #expect(try !compiledFixture(SymmetryScenarioModel.self, in: "SymmetryExportTests.swift").render(validation: ordinary).tlaBundle.cfg.contains("SYMMETRY"))
+        #expect(try compiledFixture(SymmetryScenarioModel.self, in: "SymmetryExportTests.swift").render(validation: reduced).tlaBundle.cfg.contains("SYMMETRY Symmmembers"))
         let full = try ordinary.explore(maximumStates: 3)
         let selected = try reduced.explore(maximumStates: 3)
         #expect(Set(full.initialStates.map { $0.state.value }) == [.a, .b])
@@ -121,20 +121,30 @@ struct SymmetryExportTests {
 }
 
 @TLAModel
-private struct SymmetryScenarioModel {
-    enum Step: String, CaseIterable { case choose }
+private enum SymmetryScenarioModel {
+
     enum Member: String, FiniteTLAValueDomain {
         case a, b
         static var defaultValue: Self { .a }
         static let finiteValues: [Self] = [.a, .b]
     }
 
+    struct State {
+        var value: Member
+    }
+
+    enum Action: Hashable, Sendable {
+        case choose(member: Member)
+    }
+
     static var spec: TLASpec {
-        #spec("SymmetryScenario") { scope in
-            let value = scope.sharedVar(in: Member.all)
+        #spec(State.self, actions: Action.self, named: "SymmetryScenario") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                value: .oneOf(Member.all))
+
             let members = Symmetry(Set(Member.all))
             members
-            Do(Step.choose, over: Member.all) { member in Assign(value, to: member) }
+            Do(Action.Label.choose, over: Member.all) { member in Assign(state.value, to: member) }
             let ordinary = Validation {}
             ordinary
             let reduced = Validation {}.usingSymmetry(members)

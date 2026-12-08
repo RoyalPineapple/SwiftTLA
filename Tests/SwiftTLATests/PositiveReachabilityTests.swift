@@ -1,9 +1,31 @@
+import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
 
 struct PositiveReachabilityTests {
+    @Test("one native report keeps the selected invariant and the path to each positive goal")
+    func reportSelectedGoals() throws {
+        let counter = try ConfiguredCounter.Machine.makeMachine(configuration: .init(limit: 2, stopAtLimit: true))
+        let report = try counter.checkReport(properties: [.Bounded, .AtLimit], checkDeadlock: false, maximumStates: 10)
+        guard case .reached(let path, false) = report.goals[.AtLimit] else {
+            Issue.record("Expected an interior witness for AtLimit")
+            return
+        }
+        #expect(path.map { $0.state.state.value } == [0, 1, 2])
+        #expect(report.description.contains("Bounded  HELD"))
+        #expect(report.description.contains("AtLimit  REACHED"))
+        #expect(throws: ExplorationError.invalidStateLimit(0)) {
+            try counter.checkReport(properties: [.AtLimit], checkDeadlock: false, maximumStates: 0)
+        }
+        for target in [0, 2, 3] {
+            let start = try ReachabilityCounter.Machine.makeMachine(configuration: .init(target: target, exploredThrough: 1))
+            let goal = try start.checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 10)
+            #expect(goal.description.contains([0: "at start", 2: "matched at constraint boundary", 3: "UNREACHABLE"][target]!))
+        }
+    }
+
     @Test("positive predicates and parameter bindings survive typed lowering")
     func retainsPositivePredicate() throws {
         let compilation = try ReachabilityCounter.spec.compile()
@@ -22,7 +44,7 @@ struct PositiveReachabilityTests {
     @Test("native reachability retains full witnesses and does not truncate graph capture")
     func retainsNativeWitnesses() throws {
         for target in [0, 1, 2] {
-            let graph = try ReachabilityGraph(initialMachines: ReachabilityCounter.initialMachines(
+            let graph = try ReachabilityGraph(initialMachines: ReachabilityCounter.Machine.initialMachines(
                 configuration: .init(target: target, exploredThrough: 2)), maximumStates: 10)
             guard case .reached(let state) = graph.reachabilityResults[.Target] else {
                 Issue.record("Expected a positive reachability witness for \(target)")
@@ -31,11 +53,11 @@ struct PositiveReachabilityTests {
             #expect(state.state.count == target)
             let trace = try graph.trace(to: state)
             #expect(trace.map { $0.state.state.count } == Array(0...target))
-            var application = try ReachabilityCounter.makeMachine(
+            var application = try ReachabilityCounter.Machine.makeMachine(
                 configuration: .init(target: target, exploredThrough: 2))
             #expect(trace.first?.state == application.snapshot)
             for step in trace.dropFirst() {
-                _ = try application.send(#require(step.action))
+                try application.send(#require(step.action))
                 #expect(application.snapshot == step.state)
             }
             #expect(application.snapshot == state)
@@ -47,14 +69,14 @@ struct PositiveReachabilityTests {
 
     @Test("only complete exploration establishes an unreachable goal")
     func unreachableAndIncompleteRemainDistinct() throws {
-        let graph = try ReachabilityGraph(initialMachines: ReachabilityCounter.initialMachines(
+        let graph = try ReachabilityGraph(initialMachines: ReachabilityCounter.Machine.initialMachines(
             configuration: .init(target: 3, exploredThrough: 2)), maximumStates: 10)
         #expect(graph.reachabilityResults[.Target] == .unreachable)
         #expect(graph.transitions.count == 3)
         #expect(graph.transitions.values.flatMap { $0 }.count == 2)
         for target in [0, 3] {
             #expect(throws: ExplorationError.stateLimitExceeded(1)) {
-                try ReachabilityGraph(initialMachines: ReachabilityCounter.initialMachines(
+                try ReachabilityGraph(initialMachines: ReachabilityCounter.Machine.initialMachines(
                     configuration: .init(target: target, exploredThrough: 2)), maximumStates: 1)
             }
         }
@@ -62,7 +84,7 @@ struct PositiveReachabilityTests {
 
     @Test("constraint-boundary matches retain executable witness states outside the graph")
     func retainsBoundaryWitness() throws {
-        let graph = try ReachabilityGraph(initialMachines: ReachabilityCounter.initialMachines(
+        let graph = try ReachabilityGraph(initialMachines: ReachabilityCounter.Machine.initialMachines(
             configuration: .init(target: 2, exploredThrough: 1)), maximumStates: 10)
         guard case .reached(let state) = graph.reachabilityResults[.Target] else {
             Issue.record("Expected a witness for the excluded candidate")
@@ -76,8 +98,8 @@ struct PositiveReachabilityTests {
 
     @Test("TLC export alone negates the predicate and retains positive check metadata")
     func negatesOnlyAtExport() throws {
-        let first = try ConfiguredCounter.render(configuration: .init(limit: 2, stopAtLimit: true))
-        let second = try ConfiguredCounter.render(configuration: .init(limit: 4, stopAtLimit: false))
+        let first = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 2, stopAtLimit: true))
+        let second = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 4, stopAtLimit: false))
         #expect(first.tlaBundle.tla == second.tlaBundle.tla)
         #expect(first.tlaBundle.tla.contains("AtLimit == ~("))
         #expect(first.tlaBundle.cfg.contains("INVARIANT AtLimit"))

@@ -1,5 +1,5 @@
 import CoreFoundation
-import CryptoKit
+import Crypto
 import Foundation
 import SwiftTLA
 
@@ -49,10 +49,12 @@ package struct TLCGraphReader: Sendable {
     private let finiteGraphCase: FiniteGraphCase
     private let renderedActions: [String: String]
     private let decodesFormalStrings: Bool
+    private let decodesConfiguredInt64: Bool
 
-    package init(finiteGraphCase: FiniteGraphCase, decodesFormalStrings: Bool = false) {
+    package init(finiteGraphCase: FiniteGraphCase, decodesFormalStrings: Bool = false, decodesConfiguredInt64: Bool = false) {
         self.finiteGraphCase = finiteGraphCase
         self.decodesFormalStrings = decodesFormalStrings
+        self.decodesConfiguredInt64 = decodesConfiguredInt64
         self.renderedActions = Dictionary(
             uniqueKeysWithValues: finiteGraphCase.renderedActions.map {
                 (
@@ -79,13 +81,13 @@ package struct TLCGraphReader: Sendable {
         var representatives: [String: TLCGraphState] = [:]
         var counts: [String: Int] = [:]
         var footer: [String: Any]?
-        var bodyHash = CryptoKit.SHA256()
+        var bodyHash = Crypto.SHA256()
         let newline = Data([10])
         var offset = data.startIndex
         var recordCount = 0
 
         while let separator = data.range(of: newline, in: offset..<data.endIndex) {
-            try autoreleasepool {
+            try withEvidenceAutoreleasePool {
                 let index = recordCount
                 let line = index + 1
                 let lineData = data.subdata(in: offset..<separator.lowerBound)
@@ -356,7 +358,9 @@ package struct TLCGraphReader: Sendable {
                 throw TLCGraphEventError.invalidRecord(line: 0, reason: "duplicate binding")
             }
             let parsed = try TLCValueParser.parse(binding.tla)
-            let value = try decodesFormalStrings ? parsed.decodingFormalStrings() : parsed
+            let value = try (decodesFormalStrings || decodesConfiguredInt64)
+                ? parsed.decodingConfiguredValues(formalStrings: decodesFormalStrings, int64: decodesConfiguredInt64)
+                : parsed
             bindings[binding.name] = value
         }
         return CanonicalState(bindings: bindings)
@@ -393,6 +397,20 @@ package struct TLCGraphReader: Sendable {
 }
 
 enum TLCValueParser {
+    static func parsePrint(_ text: String, decodesConfiguredInt64: Bool = false) throws -> AssumptionPrint<CanonicalValue> {
+        // Pinned TLC separates the two Print operands with two spaces outside quoted or nested values.
+        let operands = try splitTopLevel(text.trimmingCharacters(in: .whitespacesAndNewlines), separator: "  ")
+        func parseOperand(_ operand: String) throws -> CanonicalValue {
+            let value = try parse(operand)
+            return decodesConfiguredInt64 ? try value.decodingConfiguredValues(formalStrings: true, int64: true) : value
+        }
+        switch operands.count {
+        case 1: return .value(try parseOperand(operands[0]))
+        case 2: return .returning(try parseOperand(operands[0]), try parseOperand(operands[1]))
+        default: throw TLCGraphEventError.unsupportedValue(text)
+        }
+    }
+
     static func parse(_ text: String) throws -> CanonicalValue {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { throw TLCGraphEventError.unsupportedValue(text) }
@@ -524,8 +542,7 @@ private func string(_ object: [String: Any], _ key: String, _ line: Int) throws 
 
 private func int(_ object: [String: Any], _ key: String, _ line: Int) throws -> Int {
     guard let value = object[key] as? NSNumber,
-          CFGetTypeID(value) != CFBooleanGetTypeID(),
-          !CFNumberIsFloatType(value),
+          TLAJSONValue.isIntegerNumber(value),
           let integer = Int(value.stringValue)
     else { throw TLCGraphEventError.invalidRecord(line: line, reason: key) }
     return integer

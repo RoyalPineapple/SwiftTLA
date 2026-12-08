@@ -4,10 +4,11 @@ import SwiftTLAMacros
 let dynamicName = "DynamicModelName"
 
 @TLAModel
-struct InvalidDynamicModelName {
+enum InvalidDynamicModelName {
+  struct State { var count = 0 }
   static var spec: TLASpec {
-    #spec(dynamicName) { scope in
-      let count = scope.sharedVar(initial: 0)
+    #spec(State.self, named: dynamicName) { state in
+      Invariant("Safe") { state.count == 0 }
     }
   }
 }

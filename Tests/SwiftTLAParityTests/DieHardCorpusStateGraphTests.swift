@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct DieHardCorpusStateGraphTests {
     @Test("DieHard stops at the upstream expected violation and retains an independently checked complete graph")
     func preservesUpstreamChecks() throws {
@@ -14,13 +17,13 @@ struct DieHardCorpusStateGraphTests {
         let reference = try Data(contentsOf: projectURL("Verification/FiniteGraph/fixtures/die-hard/DieHard.cfg"))
         #expect(SHA256.hex(reference) == declaration.cfgSHA256)
         #expect(String(decoding: reference, as: UTF8.self) == "SPECIFICATION Spec\nINVARIANTS TypeOK NotSolved\n")
-        let scenarios = try DieHardModel.validationScenarios()
+        let scenarios = DieHardChecks.scenarios
         #expect(scenarios.count == 1)
         let scenario = try #require(scenarios.first)
         let run = try NativeScenarioRun(scenario, maximumStates: 100)
         try run.validateExpectations()
         #expect(run.coverage.coversCompleteScenario)
-        let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 100), rendered: scenario.render())
+        let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 100), rendered: renderCorpusValidation(scenario))
         #expect(exhaustive.graph.graph.states.count == 16)
         #expect(exhaustive.graph.graph.edges.count == 96)
         #expect(exhaustive.checks.properties["TypeOK"] == .satisfied)
@@ -34,7 +37,7 @@ struct DieHardCorpusStateGraphTests {
         }
         try trace.validate(in: exhaustive.graph.graph)
         #expect(trace.cycleStartIndex == nil)
-        let bundle = try scenario.render().tlaBundle
+        let bundle = try renderCorpusValidation(scenario).tlaBundle
         #expect(bundle.cfg.contains("INVARIANT TypeOK"))
         #expect(bundle.cfg.contains("INVARIANT NotSolved"))
         #expect(!bundle.tla.contains("VARIABLES pc"))

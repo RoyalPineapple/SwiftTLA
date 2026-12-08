@@ -1,6 +1,9 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct BakeryCorpusConfigurationTests {
     @Test("MCBakery is available to independent native validation")
     func nativePipelineSelectsPublishedConfiguration() throws {
@@ -11,18 +14,18 @@ struct BakeryCorpusConfigurationTests {
 
     @Test("MCBakery enumerates the pinned ISpec initial-state population")
     func publishedInitialPopulation() throws {
-        let scenario = try #require(BakeryModel.validationScenarios().first)
+        let scenario = BakeryChecks.mcBakery
         #expect(try scenario.initialMachines().count == 655_200)
     }
 
     @Test("MCBakery selects invariant-defined initial states and its published checks")
     func publishedConfiguration() throws {
-        let scenario = try #require(BakeryModel.validationScenarios().first)
+        let scenario = BakeryChecks.mcBakery
         #expect(scenario.name == "MCBakery")
-        #expect(scenario.configuration.N == 2)
-        #expect(scenario.configuration.MaxNat == 2)
+        #expect(scenario.configuration.processCount == 2)
+        #expect(scenario.configuration.maximumNatural == 2)
 
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == ["MutualExclusion", "TypeOK", "Inv"])
         #expect(!rendered.checksDeadlock)
         let configuration = try #require(rendered.tlaBundle.root.cfg)

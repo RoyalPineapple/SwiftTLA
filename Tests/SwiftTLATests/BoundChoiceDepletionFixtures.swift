@@ -2,17 +2,25 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct BoundChoiceDepletionModel {
-    enum Step: String, CaseIterable { case pick }
+enum BoundChoiceDepletionModel {
+    struct State {
+        var picked: Int = 0
+        var source: Set<Int>
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
 
     static var spec: TLASpec {
-        #spec { scope in
-            let picked = scope.sharedVar(initial: 0)
-            let source = scope.sharedVar(initial: Set<Int>([1, 2, 3]))
-            Do(Step.pick) {
-                With(source) { selected in
-                    Assign(picked, to: selected)
-                    Assign(source, to: source.removing(selected))
+        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                source: .value(Set<Int>([1, 2, 3])))
+
+            Do(Action.pick) {
+                With(state.source) { selected in
+                    Assign(state.picked, to: selected)
+                    Assign(state.source, to: state.source.removing(selected))
                 }
             }
         }

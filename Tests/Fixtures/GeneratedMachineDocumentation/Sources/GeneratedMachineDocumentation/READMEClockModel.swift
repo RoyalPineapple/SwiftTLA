@@ -3,56 +3,65 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-public struct ClockModel: Sendable {
-    private enum Step: String, CaseIterable {
+public enum ClockModel {
+    public struct State {
+        public var hour: Int
+        public var minute: Int
+        public var second: Int
+
+        public static var initial: Self { .init(hour: 0, minute: 0, second: 0) }
+    }
+
+    public enum Action: String, CaseIterable, Sendable {
         case tick
     }
 
     public static var spec: TLASpec {
-        #spec("Clock") {
-            let ValidTime = Invariant()
-            let clock = Algorithm(label: "Clock", scoped: { scope in
-                let hour = scope.sharedVar(in: 0...23)
-                let minute = scope.sharedVar(in: 0...59)
-                let second = scope.sharedVar(in: 0...59)
-
-                While(Step.tick, true) {
+        #spec(State.self, actions: Action.self, named: "Clock",
+              initially: .init(hour: 0...23, minute: 0...59, second: 0...59)) { state in
+            Algorithm("clock", label: "Clock") {
+                Loop(Action.tick) {
                     Either {
-                        When(second < 59)
-                        Assign(second, to: second + 1)
-                    } or: {
-                        Either {
-                            When(second == 59)
-                            When(minute < 59)
-                            Assign(second, to: 0)
-                            Assign(minute, to: minute + 1)
-                        } or: {
-                            Either {
-                                When(second == 59)
-                                When(minute == 59)
-                                When(hour < 23)
-                                Assign(second, to: 0)
-                                Assign(minute, to: 0)
-                                Assign(hour, to: hour + 1)
-                            } or: {
-                                When(second == 59)
-                                When(minute == 59)
-                                When(hour == 23)
-                                Assign(second, to: 0)
-                                Assign(minute, to: 0)
-                                Assign(hour, to: 0)
-                            }
+                        When(state.second < 59) {
+                            state.second += 1
+                        }
+                        When(state.second == 59, state.minute < 59) {
+                            state.second.set(0)
+                            state.minute += 1
+                        }
+                        When(state.second == 59, state.minute == 59, state.hour < 23) {
+                            state.second.set(0)
+                            state.minute.set(0)
+                            state.hour += 1
+                        }
+                        When(state.second == 59, state.minute == 59, state.hour == 23) {
+                            state.second.set(0)
+                            state.minute.set(0)
+                            state.hour.set(0)
                         }
                     }
                 }
+            }
 
-                ValidTime {
-                    hour >= 0 && hour <= 23 &&
-                    minute >= 0 && minute <= 59 &&
-                    second >= 0 && second <= 59
-                }
-            })
-            clock
+            Invariant("validTime") {
+                (0...23).contains(state.hour)
+                (0...59).contains(state.minute)
+                (0...59).contains(state.second)
+            }
         }
     }
+}
+
+public enum ClockChecks {
+    public static let clockSafety = ClockModel.Machine.ValidationScenario.run(
+        "clockSafety", checking: [.validTime]
+    )
+    public static let midnightRollover = ClockModel.Machine.Expect(
+        "midnightRollover", sending: .tick,
+        from: .init(hour: 23, minute: 59, second: 59),
+        toProduce: .init(hour: 0, minute: 0, second: 0)
+    )
+    public static let clockCorrectness = ClockModel.Machine.ValidationScenario.run(
+        "clockCorrectness", checking: [.validTime], expectations: [midnightRollover]
+    )
 }

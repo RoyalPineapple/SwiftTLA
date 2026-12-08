@@ -49,10 +49,8 @@ struct SpecBuilderTests {
 
   @Test("typed shared declarations retain their generated state type")
   func typedSharedDeclarationsRetainGeneratedStateType() throws {
-    let compilation = try TLASpec("TypedSharedDeclaration") { scope in
-      let _: SharedVariable<Int> = scope.sharedVar(_name: "count",
-        initial: IntRange(1, through: 3).cardinality
-      )
+    let compilation = try TLASpec("TypedSharedDeclaration") {
+      Variable(Var<Int>("count"), IntRange(1, through: 3).cardinality)
     }.compile()
 
     #expect(compilation.layout.variables.filter { $0.declaration.origin == .source }.map(\.generatedSwiftType) == ["Int"])
@@ -61,11 +59,11 @@ struct SpecBuilderTests {
   @Test("literal and typed-expression initializers have one compilation identity")
   func literalAndExpressionInitializersShareIdentity() throws {
     let expression = Expr<Int>(.value(.int(1)))
-    let literal = try TLASpec("EquivalentInitializer") { scope in
-      let _ = scope.sharedVar(_name: "count", initial: 1)
+    let literal = try TLASpec("EquivalentInitializer") {
+      Variable(Var<Int>("count"), 1)
     }.compile()
-    let typedExpression = try TLASpec("EquivalentInitializer") { scope in
-      let _ = scope.sharedVar(_name: "count", initial: expression)
+    let typedExpression = try TLASpec("EquivalentInitializer") {
+      Variable(Var<Int>("count"), expression)
     }.compile()
 
     #expect(literal.identity == typedExpression.identity)

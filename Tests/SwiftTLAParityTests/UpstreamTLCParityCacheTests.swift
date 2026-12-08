@@ -1,13 +1,50 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
-import UpstreamParity
+@testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct UpstreamTLCParityCacheTests {
+    @Test("unchanged original inputs reuse the captured process and changed configuration runs TLC again")
+    func reusesOnlyMatchingReferenceInputs() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let executor = RecordingTLCExecutor(results: (1...3).map { .init(status: 0, stdout: "run \($0)", stderr: "") })
+        let process = TLCProcessAdapter(executor: executor)
+        let launch = try fixtureCase(testReferencePin())
+        let cache = root.appendingPathComponent("cache")
+        func capture(_ name: String, cfg: String, requireHit: Bool = false) throws {
+            let request = TLCProcessRequest(javaExecutable: root.appendingPathComponent("java"),
+                jar: root.appendingPathComponent("tlc.jar"), bridgeJar: root.appendingPathComponent("bridge.jar"),
+                bundle: .external(root: .init(name: "Reference", tla: "---- MODULE Reference ----\n====", cfg: cfg)),
+                graphEvents: root.appendingPathComponent("events.bin.gz"), traceOutput: root.appendingPathComponent("trace.json"),
+                workingDirectory: root, finiteGraphCase: launch, runID: UUID(), invocation: .propertyCheck)
+            _ = try UpstreamReferenceCache.run(request, process: process, retainingIn: root.appendingPathComponent(name), cache: cache, requireHit: requireHit)
+        }
+        try capture("first", cfg: "SPECIFICATION Spec")
+        try capture("again", cfg: "SPECIFICATION Spec", requireHit: true)
+        #expect(executor.requests.count == 1)
+        #expect(try Data(contentsOf: root.appendingPathComponent("first/tlc-process.json")) ==
+            Data(contentsOf: root.appendingPathComponent("again/tlc-process.json")))
+        let entry = try #require(fm.contentsOfDirectory(at: cache, includingPropertiesForKeys: nil).first)
+        try Data("changed".utf8).write(to: entry.appendingPathComponent("logs/tlc.stdout.log"))
+        #expect(throws: UpstreamTLCParityError.self) { try capture("corrupt", cfg: "SPECIFICATION Spec") }
+        #expect(throws: UpstreamTLCParityError.self) {
+            try capture("missing", cfg: "SPECIFICATION Spec\nINVARIANT Safe", requireHit: true)
+        }
+        #expect(executor.requests.count == 1)
+        try capture("different", cfg: "SPECIFICATION Spec\nINVARIANT Safe")
+        #expect(executor.requests.count == 2)
+    }
+
     @Test("sampled upstream evidence changes identity with simulation bounds and source")
     func sampledInputsHaveDistinctKeys() throws {
-        let scenario = try #require(EWD840AnimationModel.validationScenarios().first)
-        let rendered = try scenario.render()
+        let scenario = EWD840AnimationChecks.ewd840_anim
+        let rendered = try renderCorpusValidation(scenario)
         let pin = try testReferencePin()
         func key(module: String, traces: Int, depth: Int) throws -> String {
             let reference = TLAModuleBundle.external(root: .init(name: "Reference",
@@ -71,16 +108,35 @@ struct UpstreamTLCParityCacheTests {
 
         let output = root.appendingPathComponent("generated-graph")
         #expect(try UpstreamTLCParity.reuseGeneratedGraph(
-            from: oracle, to: output, id: "fixture", bundle: bundle, pin: pin))
+            from: oracle, to: output, id: "fixture", bundle: bundle, maximumStates: 100, pin: pin))
         #expect(try Data(contentsOf: output.appendingPathComponent("tlc-process.json"))
             == Data(contentsOf: receiptURL))
         let changed = TLAModuleBundle.external(root: .init(
-            name: "Fixture", tla: "---- MODULE Fixture ----\nInit == FALSE\n====",
-            cfg: bundle.cfg))
+            name: "Fixture", tla: bundle.tla, cfg: "SPECIFICATION Spec\nCHECK_DEADLOCK TRUE\n"))
         let stale = root.appendingPathComponent("stale")
+        #expect(throws: UpstreamTLCParityError.inputMismatch("fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture", bundle: changed, maximumStates: 100, pin: pin)
+        }
         #expect(try !UpstreamTLCParity.reuseGeneratedGraph(
-            from: oracle, to: stale, id: "fixture", bundle: changed, pin: pin))
+            from: oracle, to: stale, id: "fixture", bundle: changed, maximumStates: 100, pin: pin, requireMatch: false))
+        #expect(throws: UpstreamTLCParityError.inputMismatch("fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture",
+                bundle: bundle, maximumStates: 99, pin: pin)
+        }
         #expect(!FileManager.default.fileExists(atPath: stale.path))
+        try FileManager.default.removeItem(at: oracle.appendingPathComponent("evidence-origin.json"))
+        var freshReport = try JSONDecoder().decode(GeneratedTLCOracleReport.self,
+            from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
+        freshReport.capture = try .init(in: graph)
+        try JSONEncoder().encode(freshReport).write(to: oracle.appendingPathComponent("oracle.json"))
+        let local = root.appendingPathComponent("local")
+        #expect(try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: local, id: "fixture", bundle: bundle, maximumStates: 100, pin: pin))
+        #expect(!FileManager.default.fileExists(atPath: local.appendingPathComponent("evidence-origin.json").path))
+        let events = graph.appendingPathComponent("graph-events.bin.gz")
+        try Data([0, 0]).write(to: events, options: .atomic)
+        #expect(throws: UpstreamTLCParityError.invalidOutcome("generated oracle capture digest: fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture", bundle: bundle, maximumStates: 100, pin: pin)
+        }
         var wrongPin = expectedPin
         wrongPin["jarSHA256"] = String(repeating: "0", count: 64)
         var wrongTool = receipt
@@ -89,7 +145,7 @@ struct UpstreamTLCParityCacheTests {
         #expect(throws: UpstreamTLCParityError.invalidOutcome("cached generated oracle receipt: fixture")) {
             _ = try UpstreamTLCParity.reuseGeneratedGraph(
                 from: oracle, to: root.appendingPathComponent("wrong-pin"),
-                id: "fixture", bundle: bundle, pin: pin)
+                id: "fixture", bundle: bundle, maximumStates: 100, pin: pin)
         }
         var incomplete = receipt
         incomplete["invocation"] = ["exitStatus": 12,
@@ -98,7 +154,7 @@ struct UpstreamTLCParityCacheTests {
         #expect(throws: UpstreamTLCParityError.invalidOutcome("cached generated oracle receipt: fixture")) {
             _ = try UpstreamTLCParity.reuseGeneratedGraph(
                 from: oracle, to: root.appendingPathComponent("incomplete"),
-                id: "fixture", bundle: bundle, pin: pin)
+                id: "fixture", bundle: bundle, maximumStates: 100, pin: pin)
         }
         try FileManager.default.removeItem(at: oracle)
         #expect(try Data(contentsOf: output.appendingPathComponent("graph-events.bin.gz"))
@@ -108,7 +164,7 @@ struct UpstreamTLCParityCacheTests {
     @Test("upstream evidence is bound to both module inputs and the exploration limit")
     func cacheKeyChangesWithReferenceOrLimit() throws {
         let scenario = try #require(modelValidationScenarios().first).scenario
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         let pin = try testReferencePin()
         func reference(_ value: Int) -> TLAModuleBundle {
             .external(root: .init(name: "Reference", tla: "---- MODULE Reference ----\nX == \(value)\n====",

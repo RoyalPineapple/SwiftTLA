@@ -146,9 +146,9 @@ struct ChoiceScopeTests {
     @Test("Conditional normalization retains explicit control transfers and implicit fallthrough")
     func generatedControlPathsRetainTheirDestinations() throws {
         for jumps in [false, true] {
-            let algorithm = Algorithm("ConditionalControl", scoped: { scope in
-                let flag = scope.sharedVar(_name: "flag", initial: jumps)
-                let count = scope.sharedVar(_name: "count", initial: 0)
+            let flag = Var<Bool>("flag")
+            let count = Var<Int>("count")
+            let algorithm = Algorithm("ConditionalControl") {
                 Do(TestControlLabel.advance) {
                     If(flag) {
                         Goto(TestControlLabel.done)
@@ -161,17 +161,17 @@ struct ChoiceScopeTests {
                     Stop()
                 }
                 Do(TestControlLabel.done) { Stop() }
-            })
+            }.withFormalDeclarations([Variable(flag, jumps), Variable(count, 0)])
             let compilation = try TLASpec("ConditionalControl") { algorithm }.compile()
             let runtime = CompiledRuntime(compilation: compilation)
             let initial = try #require(try runtime.initialStates().first)
             let advance = try #require(compilation.layout.testActionID(named: "advance"))
             let next = try #require(try runtime.successors(for: advance, from: initial).first)
             let counter = try #require(compilation.layout.variables.first { $0.declaration.origin == .programCounter })
-            let count = try #require(compilation.layout.testVariableID(named: "count"))
+            let countID = try #require(compilation.layout.testVariableID(named: "count"))
             #expect(try next.state.value(for: counter.id).rendered(using: compilation.layout)
                 == .string(jumps ? "done" : "copy"))
-            #expect(try next.state.value(for: count) == .integer(jumps ? 0 : 1))
+            #expect(try next.state.value(for: countID) == .integer(jumps ? 0 : 1))
         }
     }
 

@@ -1,9 +1,11 @@
+import SwiftTLACompilerSupport
 import Testing
 import SwiftParser
 import SwiftSyntax
 import SwiftBasicFormat
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct CandidateTraversalTests {
     @Test("Checked enum views retain token boundaries in nested candidate continuations")
@@ -15,8 +17,11 @@ struct CandidateTraversalTests {
         let program = try CompiledProgram(inputs: types.resolve(in: compilation))
         let emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "CheckedCandidate", program: program))
         let view = try emitter.checkedView("member", from: .int, to: .named("Member"))
-        #expect(view.contains("in\nswitch value"))
-        let source = "visit { outer in\nvisit { inner in\nlet checked = \(view)\n}\n}"
+        let conversions = try emitter.sharedHelperDeclarations().compactMap { $0.as(FunctionDeclSyntax.self) }
+        let conversion = try #require(conversions.first { view.contains("CheckedCandidate." + $0.name.text + "(member)") })
+        let switchBody = try #require(conversion.body?.statements.first?.item.as(ExpressionStmtSyntax.self)?.expression.as(SwitchExprSyntax.self))
+        #expect(switchBody.cases.count == 3)
+        let source = "\(conversion)\nvisit { outer in\nvisit { inner in\nlet checked = \(view)\n}\n}"
         let formatted = Parser.parse(source: source).formatted().description
         #expect(!formatted.contains("inswitch"))
         #expect(!Parser.parse(source: formatted).hasError)
@@ -24,7 +29,7 @@ struct CandidateTraversalTests {
 
     @Test("Generated choices finish each candidate before advancing the outer choice")
     func visitsCandidatesInOrder() throws {
-        let machine = try OrderedCandidateChoices.makeMachine()
+        let machine = try OrderedCandidateChoices.Machine.makeMachine()
         let successors = try machine.successors()
         #expect(successors.map { $0.machine.state.first * 10 + $0.machine.state.second } == [11, 12, 22])
         #expect(successors.allSatisfy { $0.machine.state.previous == 0 })

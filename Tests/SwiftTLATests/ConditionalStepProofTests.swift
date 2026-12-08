@@ -4,6 +4,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 @Suite("Conditional step proof input")
 struct ConditionalStepProofTests {
@@ -14,7 +15,7 @@ struct ConditionalStepProofTests {
             .appendingPathComponent("ConditionalStepProofFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
+            $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "ConditionalStepProofModel" })
         let model = try TLASpecVerifier.parseAndVerify(declaration)
         var emitter = NativeSwiftEmitter(model: model)
@@ -26,16 +27,18 @@ struct ConditionalStepProofTests {
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/GeneratedConditionalStepSwiftWitness.txt")
             .standardizedFileURL
-        let checked = try String(contentsOf: proofInput, encoding: .utf8)
+        let checked = nativeWitnessSource(try String(contentsOf: proofInput, encoding: .utf8))
         let expected = Array(Parser.parse(source: checked).tokens(viewMode: .sourceAccurate))
             .map(\.text).filter { !$0.isEmpty }
         let actual = Array(update.tokens(viewMode: .sourceAccurate))
             .map(\.text).filter { !$0.isEmpty }
         #expect(actual == expected)
 
+        let selector = "if ___atomic_0_0 {"
+        try #require(update.description.components(separatedBy: selector).count == 2)
         let invertedGuard = update.description.replacingOccurrences(
-            of: "guard ___atomic_0_0 else", with: "guard (!___atomic_0_0) else")
-        #expect(invertedGuard != update.description)
+            of: selector, with: "if !___atomic_0_0 {")
+        try #require(invertedGuard != update.description)
         let mutant = Array(Parser.parse(source: invertedGuard).tokens(viewMode: .sourceAccurate))
             .map(\.text).filter { !$0.isEmpty }
         #expect(mutant != expected)
@@ -43,7 +46,7 @@ struct ConditionalStepProofTests {
 
     @Test("A conditional branch reads the value written earlier in its atomic step")
     func generatedConditionalBranches() throws {
-        let initial = try ConditionalStepProofModel.initialMachines()
+        let initial = try ConditionalStepProofModel.Machine.initialMachines()
         #expect(initial.count == 2)
         for machine in initial {
             let successors = try machine.successors(for: .choose)
@@ -53,12 +56,13 @@ struct ConditionalStepProofTests {
             #expect(successor.state.chooseFirst == !machine.state.chooseFirst)
             #expect(try !successor.isEnabled(.choose))
         }
-        let rendered = try ConditionalStepProofModel.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(ConditionalStepProofModel.self, in: "ConditionalStepProofFixtures.swift").render().tlaBundle.root.tla
         let proofInput = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("../../Verification/Semantics/ConditionalStepProofModel.tla")
             .standardizedFileURL
-        #expect(rendered == (try String(contentsOf: proofInput, encoding: .utf8)))
+        let expectedProofModule = try String(contentsOf: proofInput, encoding: .utf8)
+        #expect(rendered == expectedProofModule)
     }
 
     @Test("Compiled conditional selects the branch from the prior atomic write")

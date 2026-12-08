@@ -1,8 +1,11 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct HourClockCorpusStateGraphTests {
     @Test("original and INSTANCE-wrapped HourClock references retain pinned inputs and model-owned checks")
     func retainsIndependentConfigurations() throws {
@@ -11,10 +14,18 @@ struct HourClockCorpusStateGraphTests {
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
             from: Data(contentsOf: root.appendingPathComponent("Verification/FiniteGraph/cases.json")))
         let declarations = manifest.cases.filter { $0.sourceModel.rawValue == "hour-clock" }
-        #expect(Set(declarations.map(\.id)) == ["hour-clock", "ap-hour-clock"])
+        let upstreamPaths = [
+            "hour-clock": "HourClock/HourClock.tla",
+            "ap-hour-clock": "HourClock/APHourClock.tla",
+            "ap-hour-clock-composing": "Composing/APHourClock.tla",
+            "ap-hour-clock-liveness": "Liveness/APHourClock.tla",
+            "ap-live-hour-clock": "Liveness/APLiveHourClock.tla",
+        ]
+        #expect(Set(declarations.map(\.id)) == Set(upstreamPaths.keys))
         for declaration in declarations {
             let pin = try #require(declaration.sourceInput)
-            #expect(pin.path.hasPrefix("tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/HourClock/"))
+            let upstreamPath = try #require(upstreamPaths[declaration.id])
+            #expect(pin.path == "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/\(upstreamPath)")
             #expect(pin.sha256 == declaration.moduleSHA256)
             for (path, digest) in [(declaration.module, declaration.moduleSHA256),
                                    (declaration.configuration, declaration.cfgSHA256)] {
@@ -28,7 +39,7 @@ struct HourClockCorpusStateGraphTests {
             #expect(graph.initialStateKeys.count == 12)
             #expect(graph.states.count == 12)
             #expect(graph.edges.count == 12)
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.invariantNames == ["HCini"])
             #expect(rendered.checksDeadlock)
         }
@@ -40,10 +51,10 @@ struct HourClockCorpusStateGraphTests {
 
     @Test("HourClock generated initial-state selection rejects ambiguity and out-of-domain hours")
     func rejectsInvalidInitialSelection() throws {
-        #expect(throws: GeneratedMachineError.ambiguousInitialState) { try HourClockModel.makeMachine() }
+        #expect(throws: GeneratedMachineError.ambiguousInitialState) { try HourClockModel.Machine.makeMachine() }
         for invalid in [0, 13] {
             #expect(throws: GeneratedMachineError.invalidInitialState) {
-                try HourClockModel.makeMachine(.init(hr: invalid))
+                try HourClockModel.Machine.makeMachine(.init(hr: invalid))
             }
         }
     }

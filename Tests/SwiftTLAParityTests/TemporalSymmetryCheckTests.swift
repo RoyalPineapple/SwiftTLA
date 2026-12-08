@@ -175,15 +175,8 @@ struct TemporalSymmetryCheckTests {
   private func registeredManifest() throws -> TemporalSymmetryManifest {
     try JSONDecoder().decode(
       TemporalSymmetryManifest.self,
-      from: Data(contentsOf: projectRoot().appendingPathComponent(
+      from: Data(contentsOf: projectURL(
         "Verification/TemporalSymmetryConformance/cases.json"))
     )
-  }
-
-  private func projectRoot() -> URL {
-    URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent()
-      .deletingLastPathComponent()
-      .deletingLastPathComponent()
   }
 }

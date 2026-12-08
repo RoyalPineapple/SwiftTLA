@@ -1,9 +1,11 @@
+import SwiftTLACompilerSupport
 import Foundation
 import SwiftParser
 import SwiftSyntax
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct SwiftRecordTypeTests {
     @Test("explicit imported records validate their shape and preserve nominal identity", arguments: [
@@ -72,13 +74,24 @@ struct SwiftRecordTypeTests {
         let value = CompiledValue(formal: .record(["z": .int(2), "a": .int(1)]))
         #expect(try emitter.swiftType(record) == "Model.Packet")
         #expect(try emitter.literal(value, as: record) == "Model.Packet(z: 2, a: 1)")
-        let ordering = try emitter.ordering(record)
-        let a = try #require(ordering.range(of: "lhs.`a`"))
-        let z = try #require(ordering.range(of: "lhs.`z`"))
+        let order = try emitter.ordering(record)
+        let helper = try #require(try emitter.sharedHelperDeclarations().compactMap {
+            $0.as(FunctionDeclSyntax.self)
+        }.first { "RecordBoundary." + $0.name.text == order })
+        let a = try #require(helper.description.range(of: "lhs.`a`"))
+        let z = try #require(helper.description.range(of: "lhs.`z`"))
         #expect(a.lowerBound < z.lowerBound)
         let projection = try emitter.formalValue("packet", type: record)
-        #expect(projection.contains(".init(\"z\", TLAValue.int(packet.`z`))"))
-        #expect(projection.contains(".init(\"a\", TLAValue.int(packet.`a`))"))
+        let priorProjection = try emitter.formalValue("prior", type: record)
+        let projectors = try emitter.sharedHelperDeclarations().compactMap { $0.as(FunctionDeclSyntax.self) }
+            .filter { $0.name.text.hasPrefix("_nativeFormalValue") }
+        let projector = try #require(projectors.count == 1 ? projectors.first : nil)
+        #expect(projection == "try RecordBoundary.\(projector.name.text)(packet)")
+        #expect(priorProjection == "try RecordBoundary.\(projector.name.text)(prior)")
+        let fields = try #require(projector.body?.description)
+        let first = try #require(fields.range(of: ".init(\"z\", SwiftTLA._nativeFormalInt(value.`z`))"))
+        let second = try #require(fields.range(of: ".init(\"a\", SwiftTLA._nativeFormalInt(value.`a`))"))
+        #expect(first.lowerBound < second.lowerBound)
     }
 
     @Test("native record literals reject lossy and malformed field projections")
@@ -154,8 +167,6 @@ struct SwiftRecordTypeTests {
             .init(name: "items", shape: .sequence(.record([.init(name: "value", shape: .integer)]))),
             .init(name: "recipients", shape: .set(.string))
         ]))
-        let declarations = NativeTypeDeclarations(types: [packet], literals: [], namedDomains: [:])
-        #expect(declarations.records.isEmpty)
     }
 
     @Test("equally named record declarations in different models retain distinct identities")

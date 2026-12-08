@@ -14,7 +14,11 @@ package enum TLCTraceError: Error, Equatable, Sendable {
 }
 
 package struct TLCTraceParser: Sendable {
-    package init() {}
+    private let decodesConfiguredInt64: Bool
+
+    package init(decodesConfiguredInt64: Bool = false) {
+        self.decodesConfiguredInt64 = decodesConfiguredInt64
+    }
 
     package func parseCounterexample(_ data: Data, states knownStates: some Collection<CanonicalState>,
         renderedActions: [RenderedAction] = []) throws -> GraphTrace {
@@ -213,8 +217,7 @@ package struct TLCTraceParser: Sendable {
 
     private func parseBindings(_ raw: Any, variables: [String], index: Int) throws -> [String: Any] {
         guard let pair = raw as? [Any], pair.count == 2,
-              let number = pair[0] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-              number.doubleValue == Double(index + 1),
+              Self.jsonInteger(pair[0]) == index + 1,
               let bindings = pair[1] as? [String: Any], Set(bindings.keys) == Set(variables)
         else { throw TLCTraceError.invalidState(index) }
         return bindings
@@ -231,12 +234,10 @@ package struct TLCTraceParser: Sendable {
             source[name].map { matchesJSON($0, value: value) } ?? false
         }) else { throw TLCTraceError.invalidAction(index) }
         guard let targetPair = triple[2] as? [Any], targetPair.count == 2,
-              let number = targetPair[0] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-              number.doubleValue >= 1, number.doubleValue <= Double(states.count),
-              number.doubleValue == Double(number.intValue) else {
+              let number = Self.jsonInteger(targetPair[0]), (1...states.count).contains(number) else {
             throw TLCTraceError.invalidAction(index)
         }
-        let targetIndex = number.intValue - 1
+        let targetIndex = number - 1
         let target = try parseBindings(targetPair, variables: variables, index: targetIndex)
         guard states[targetIndex].bindings.allSatisfy({ name, value in
             target[name].map { matchesJSON($0, value: value) } ?? false
@@ -247,8 +248,7 @@ package struct TLCTraceParser: Sendable {
             guard name == "UnnamedAction", Set(location.keys) == Set(coordinates + ["module"]),
                   coordinates.allSatisfy({ key in
                       guard let number = location[key] as? NSNumber else { return false }
-                      return CFGetTypeID(number) != CFBooleanGetTypeID()
-                          && !CFNumberIsFloatType(number) && number.stringValue == "0"
+                      return TLAJSONValue.isIntegerNumber(number) && number.stringValue == "0"
                   }), states[index].key == states[targetIndex].key else {
                 throw TLCTraceError.invalidAction(index)
             }
@@ -289,18 +289,26 @@ package struct TLCTraceParser: Sendable {
     private func matchesJSON(_ raw: Any, value: CanonicalValue) -> Bool {
         switch value {
         case .integer(let expected):
-            guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-                  !CFNumberIsFloatType(number), let actual = Int(number.stringValue) else { return false }
+            if decodesConfiguredInt64, let parts = raw as? [Any], parts.count == 5,
+               parts.first as? String == ConfiguredInt64.tag {
+                let limbs = parts.dropFirst().compactMap(Self.jsonInteger)
+                return ConfiguredInt64.decodeLimbs(limbs) == expected
+            }
+            guard let number = raw as? NSNumber, TLAJSONValue.isIntegerNumber(number), let actual = Int(number.stringValue) else { return false }
             return actual == expected
         case .boolean(let expected):
             guard let number = raw as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return false }
             return number.boolValue == expected
         case .string(let expected), .constant(let expected):
             guard let actual = raw as? String else { return false }
+            if decodesConfiguredInt64, case .string = value {
+                return FormalStringEncoding.decode(actual)?.utf8.elementsEqual(expected.utf8) == true
+            }
             return actual.utf8.elementsEqual(expected.utf8)
         case .orderedTuple(let values):
             if values.isEmpty, let object = raw as? [String: Any], object.isEmpty { return true }
             guard let array = raw as? [Any], array.count == values.count else { return false }
+            if decodesConfiguredInt64, array.first as? String == ConfiguredInt64.tag { return false }
             return zip(array, values).allSatisfy { matchesJSON($0, value: $1) }
         case .orderedSet(let values):
             guard let array = raw as? [Any], array.count == values.count else { return false }
@@ -308,18 +316,31 @@ package struct TLCTraceParser: Sendable {
         case .orderedRecord(let fields):
             guard let object = raw as? [String: Any], object.count == fields.count else { return false }
             return fields.allSatisfy { field in
-                guard let index = object.index(forKey: field.name) else { return false }
+                let encoded = decodesConfiguredInt64 ? FormalStringEncoding.encode(field.name) : field.name
+                guard let index = object.index(forKey: encoded) else { return false }
                 let entry = object[index]
-                return entry.key.utf8.elementsEqual(field.name.utf8)
+                return entry.key.utf8.elementsEqual(encoded.utf8)
                     && matchesJSON(entry.value, value: field.value)
             }
         case .orderedFunction(let entries):
             guard let object = raw as? [String: Any], object.count == entries.count else { return false }
             return matchesUnordered(Array(object), values: entries) { field, entry in
-                let keyMatches = entry.key == .string(field.key) || (try? TLCValueParser.parse(field.key)) == entry.key
-                return keyMatches && matchesJSON(field.value, value: entry.value)
+                let parsed = try? TLCValueParser.parse(field.key)
+                let formalKey = if decodesConfiguredInt64 {
+                    parsed.flatMap { try? $0.decodingConfiguredValues(formalStrings: true, int64: true) }
+                } else {
+                    parsed
+                }
+                let stringKey = decodesConfiguredInt64 ? FormalStringEncoding.decode(field.key) : field.key
+                return (stringKey.map(CanonicalValue.string) == entry.key || formalKey == entry.key)
+                    && matchesJSON(field.value, value: entry.value)
             }
         }
+    }
+
+    private static func jsonInteger(_ raw: Any) -> Int? {
+        guard let number = raw as? NSNumber, TLAJSONValue.isIntegerNumber(number) else { return nil }
+        return Int(number.stringValue)
     }
 
     /// Find a bijection: erased JSON values can match more than one typed member.

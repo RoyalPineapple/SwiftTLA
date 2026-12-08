@@ -1,63 +1,67 @@
 # Typed collections in `#spec`
 
-Use a typed model parameter to choose a finite population for each validation
-scenario. The population changes configuration data, not the generated Swift
-`State` or `Action` types.
+The device model accepts a nonempty set of devices. Each device has its own phase.
+The model declares the population in `Configuration` and stores each phase in `State`.
 
 ```swift
-import SwiftTLA
-import SwiftTLAMacros
+struct Configuration {
+    @TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(FormalSet<DeviceID>.self)))
+    let devices: FormalSet<DeviceID>
+}
+struct State { var phase: FormalDictionary<DeviceID, Int> }
+enum Action: Hashable, Sendable {
+    case advance(on: DeviceID)
+    @TLAName("Terminating") case terminated
+}
+```
 
-@TLAModel
-struct DeviceContract {
-    enum DeviceID: String, CaseIterable { case east, west }
-    enum Label: String, CaseIterable { case advance }
+Inside the spec, the algorithm assigns a step to each configured device.
 
-    static var spec: TLASpec {
-        #spec("Devices") { scope in
-            let devices = scope.parameter(as: Set<DeviceID>.self,
-                in: Subsets(of: Set<DeviceID>([.east, .west])))
-            let phase = scope.sharedVar(initial:
-                Dictionary<DeviceID, Int>.mapping(over: devices) { _ in 0 })
-            let NonnegativePhase = Invariant()
-
-            let advance = Algorithm(scoped: { scope in
-                Each(devices, scoped: { (device: ProcessIdentifier<DeviceID>, scope: ProcessScope) in
-                    Do(Label.advance) {
-                        Assign(phase[device], to: phase[device] + 1)
-                        Goto(Label.advance)
-                    }
-                })
-            })
-            advance
-            NonnegativePhase {
-                ForAll(in: devices) { device in phase[device] >= 0 }
-            }
-
-            let twoDevices = Validation { Bind(devices, to: Set<DeviceID>([.east, .west])) }
-            twoDevices
+```swift
+Algorithm("advance") {
+    Each(config.devices) { device in
+        Do(Action.Label.advance) {
+            state.phase[device] += 1
+            Goto(Action.Label.advance)
         }
     }
 }
 ```
 
-The algorithm defines one typed action family over the configured `devices`
-set. Its shared `phase` value is a function keyed by those process IDs. The
-scenario binds stable member IDs once; native execution and TLA+ export use the
-same binding and transition program. A different valid ID set changes the process
-instances, not the generated type of `phase` or the action family. Application
-objects stay outside model state; their stable `DeviceID` values are modeled.
-
-Application code uses the generated machine and typed actions:
+The two devices start at zero. Sending one action to east increments only its phase.
 
 ```swift
 let configuration = try DeviceContract.Configuration(devices: [.east, .west])
-var machine = try DeviceContract.makeMachine(configuration: configuration)
-_ = try machine.send(.advance(process: .east))
-let firstPhase: Int? = machine.state.phase[.east]
+var machine = try DeviceContract.Machine.makeMachine(configuration: configuration)
+try machine.send(.advance(on: .east))
+let eastPhase = machine.state.phase[.east]  // 1
+let westPhase = machine.state.phase[.west]  // 0
 ```
+
+The same configuration selects the population for a validation. The external client
+also checks that an empty population is rejected and that the formal action carries
+the same device as the Swift call. [Compiling device example](../Tests/Fixtures/ExternalConsumerContracts/Sources/ConfiguredPopulationConsumer/ConfiguredPopulationConsumer.swift)
 
 The checker treats members as distinct unless the model explicitly declares
 and justifies symmetry. A collection or process population alone never enables
 symmetry reduction. See [DSLDesign.md](DSLDesign.md) for the configuration and
 symmetry contracts.
+
+## Records and ordered collections
+
+Readers–Writers uses a queue because the order in which requests arrive matters.
+It uses sets for the current readers and writers because membership matters there.
+A request carries two named fields, so the machine exposes a Swift record.
+
+```swift
+try machine.send(.enqueueReadRequest(actor: 2))
+let request = machine.state.requestQueue.first
+// request?.kind == .read and request?.actor == 2
+```
+
+The generated TLA action is `TryRead(2)`. It appends the record
+`[kind |-> "read", actor |-> 2]`. The upstream specification uses the pair
+`<<"read", 2>>`. For this port the comparison uses position one as `kind`
+and position two as `actor` on upstream graph input. Queue order and the
+action label carry through to the comparison. The application and generated
+TLA both use the named fields.

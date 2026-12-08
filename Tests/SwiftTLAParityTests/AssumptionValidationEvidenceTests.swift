@@ -1,7 +1,9 @@
+import PortTestScope
 import Foundation
 import Testing
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct AssumptionValidationEvidenceTests {
     @Test("a state-free verdict matches only with a matching TLC receipt")
     func comparesCompleteAssumptionVerdicts() throws {

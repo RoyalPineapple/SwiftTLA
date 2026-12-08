@@ -1,4 +1,5 @@
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 import Foundation
 import SwiftParser
 import SwiftSyntax

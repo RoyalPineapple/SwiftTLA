@@ -1,42 +1,14 @@
 // Example ID: generated-machine-actor
 
 import SwiftTLA
-import SwiftTLAMacros
-
-@TLAModel
-struct CounterHost {
-    enum Process: String, FiniteTLAValueDomain {
-        case only
-    }
-
-    enum Step: String, CaseIterable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec {
-            let counterHost = Algorithm(scoped: { scope in
-                let value = scope.sharedVar(initial: 0)
-                Each(Process.all) { _ in
-                    Do(Step.advance, when: value < 1) {
-                        Assign(value, to: value + 1)
-                        Stop()
-                    }
-                }
-            })
-            counterHost
-        }
-    }
-
-}
 
 func runActorAccess() async throws {
-    let actor = try CounterHost.Actor()
-    let transition = try await actor.send(.advance)
-    let seeded = try CounterHost.Actor(.init(value: 0))
+    let actor = try BoundedCounter.Machine.Actor()
+    try await actor.send(.advance)
+    let seeded = try BoundedCounter.Machine.Actor(.init(value: 0))
 
     let actorState = await actor.state
     let seededState = await seeded.state
-    assert(actorState == transition.after)
+    assert(actorState.value == 1)
     assert(seededState.value == 0)
 }

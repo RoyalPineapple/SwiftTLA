@@ -2,24 +2,33 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct ReachabilityCounter {
-    enum Step: String, CaseIterable { case advance }
+enum ReachabilityCounter {
+    struct Configuration {
+        @TLADomain(IntRange(0, through: 3)) package let target: Int
+        @TLADomain(IntRange(1, through: 2)) package let exploredThrough: Int
+    }
+
+    struct State {
+        var count: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("ReachabilityCounter") { scope in
-            let target = scope.parameter(as: Int.self, in: 0...3)
-            let exploredThrough = scope.parameter(as: Int.self, in: 1...2)
-            let count = scope.sharedVar(initial: 0)
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ReachabilityCounter") { state, config in
             let counter = Algorithm(label: "Counter") {
-                Do(Step.advance, when: count < 2) {
-                    Assign(count, to: count + 1)
-                    Goto(Step.advance)
+                Do(Action.advance, when: state.count < 2) {
+                    Assign(state.count, to: state.count + 1)
+                    Goto(Action.advance)
                 }
-                StateConstraint(count <= exploredThrough)
+                StateConstraint(state.count <= config.exploredThrough)
             }
             counter
-            Invariant("Bounded") { count <= 2 }
-            Reachable("Target") { count == target }
+            Invariant("Bounded") { state.count <= 2 }
+            Reachable("Target") { state.count == config.target }
         }
     }
 }

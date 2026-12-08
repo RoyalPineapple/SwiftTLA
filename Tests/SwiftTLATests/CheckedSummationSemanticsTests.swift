@@ -5,14 +5,14 @@ import Testing
 struct CheckedSummationSemanticsTests {
     @Test("Generated Swift and TLA both report an overflowing sum")
     func overflowingSumHasMatchedFailure() throws {
-        let machine = try CheckedSummationOverflowModel.makeMachine()
+        let machine = try CheckedSummationOverflowModel.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.integerOverflow(
             .summation, operands: [1, 1, 9223372036854775807]
         )) {
             try machine.successors(for: .sum)
         }
 
-        let rendered = try CheckedSummationOverflowModel.render()
+        let rendered = try compiledFixture(CheckedSummationOverflowModel.self, in: "CheckedSummationSemanticsFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
         let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
         let failure = try #require(declarations.first { $0.hasPrefix("__SwiftTLAOverflowFailure0 ==") })
@@ -26,12 +26,12 @@ struct CheckedSummationSemanticsTests {
 
     @Test("A missing function value fails before summation on both outputs")
     func missingFunctionValueHasMatchedFailure() throws {
-        let machine = try CheckedSummationMissingFunctionValueModel.makeMachine()
+        let machine = try CheckedSummationMissingFunctionValueModel.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.functionArgumentOutsideDomain) {
             try machine.successors(for: .sum)
         }
 
-        let rendered = try CheckedSummationMissingFunctionValueModel.render()
+        let rendered = try compiledFixture(CheckedSummationMissingFunctionValueModel.self, in: "CheckedSummationSemanticsFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
         let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
         let failure = try #require(declarations.first {

@@ -1,11 +1,14 @@
+import UpstreamPorts
 import Testing
 @testable import UpstreamParity
 
 struct KVsnapCorpusRenderingTests {
     @Test("KVsnap compiled bundles preserve module closure and properties")
     func compiledBundlesPreserveModuleClosureAndProperties() throws {
-
         let rendered = try KVsnapModel.spec.compile().render()
+        let starts = rendered.actions.filter { $0.emittedBaseName == "START" }
+        #expect(starts.count == 3)
+        #expect(Set(starts.map(\.arguments)) == [[.constant("t1")], [.constant("t2")], [.constant("t3")]])
         let bundle = rendered.tlaBundle
         #expect(bundle.root.tla.contains("CC == INSTANCE ClientCentric"))
         #expect(bundle.imports.map(\.name).contains("ClientCentric"))
@@ -34,7 +37,7 @@ struct KVsnapCorpusRenderingTests {
 
     @Test("KVsnap generated exports retain resolved operations and all selected checks")
     func generatedExportsRetainResolvedOperations() throws {
-        let rendered = try KVsnapModel.render()
+        let rendered = try compiledFixture(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift").render()
         for bundle in [rendered.tlaBundle, try rendered.plusCalBundle()] {
             try bundle.validateDeclaredClosure()
             #expect(Set(bundle.imports.map(\.name)) == ["Folds", "Functions", "Util"])

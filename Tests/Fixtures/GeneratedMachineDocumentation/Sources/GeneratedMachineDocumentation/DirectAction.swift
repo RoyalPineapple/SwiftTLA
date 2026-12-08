@@ -3,13 +3,12 @@
 import SwiftTLA
 
 func runDirectAction() throws {
-    var machine = try BoundedCounter.makeMachine()
+    var machine = try BoundedCounter.Machine.makeMachine()
     let actions = try machine.enabledActions()
-    let transition = try machine.send(.advance)
+    let transitionBefore = machine.state
+    try machine.send(.advance)
 
     assert(actions == [.advance])
-    assert(transition.action == .advance)
-    assert(transition.before.value == 0)
-    assert(transition.after.value == 1)
+    assert(transitionBefore.value == 0)
     assert(machine.state.value == 1)
 }

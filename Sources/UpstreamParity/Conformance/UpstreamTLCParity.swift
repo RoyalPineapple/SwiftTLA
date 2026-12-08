@@ -85,7 +85,7 @@ package enum UpstreamTLCParity {
         _ = try GeneratedTLCOracle.run(bundle: bundles.reference, id: id,
             maximumStates: maximumStates, timeout: timeout, tools: tools, pin: pin,
             workRoot: work, retained: referenceOutput, invocation: .propertyCheck,
-            renderedActions: rendered.actions, process: process, arguments: arguments)
+            renderedActions: rendered.actions, process: process, arguments: arguments, referenceCache: .readThrough)
         return try compareSampled(id: id, name: bundles.name, generated: bundles.generated,
             reference: bundles.reference, pin: pin, arguments: arguments, in: directory)
     }
@@ -242,7 +242,7 @@ package enum UpstreamTLCParity {
     package static func cacheKey(
         id: String, rendered: RenderedSpecification, reference: TLAModuleBundle,
         expectedModuleSHA256: String, expectedCFGSHA256: String,
-        maximumStates: Int, decisive: Bool, pin: TLCReferencePin
+        maximumStates: Int, decisive: Bool, pin: TLCReferencePin, referenceSupplement: PinnedTLCModuleJar? = nil
     ) throws -> String {
         guard SHA256.hex(Data(reference.tla.utf8)) == expectedModuleSHA256,
               SHA256.hex(Data(reference.cfg.utf8)) == expectedCFGSHA256 else {
@@ -265,7 +265,7 @@ package enum UpstreamTLCParity {
             "generated": try GeneratedTLCOracle.inputIdentity(bundle: generated, pin: pin,
                 arguments: ["-workers", "1", "-fp", "1"]),
             "reference": try GeneratedTLCOracle.inputIdentity(bundle: reference, pin: pin,
-                arguments: ["-workers", "1", "-fp", "1"]),
+                arguments: ["-workers", "1", "-fp", "1"], supplementalJar: referenceSupplement),
             "generatedPostcondition": generatedPostconditionInput ?? NSNull(),
             "actions": rendered.actions.map {
                 ["invocation": $0.sourceInvocationName, "rendered": $0.renderedName]
@@ -280,7 +280,8 @@ package enum UpstreamTLCParity {
         maximumStates: Int, timeout: TimeInterval, decisive: Bool,
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, to directory: URL,
         process: TLCProcessAdapter = TLCProcessAdapter(), spoolExecutable: URL? = nil,
-        generatedOracle: URL? = nil
+        generatedOracle: URL? = nil, requireOracleMatch: Bool = true,
+        prepared: ValidationEvidenceComparison.GeneratedSpool? = nil, referenceSupplement: PinnedTLCModuleJar? = nil
     ) throws -> UpstreamTLCParityReport {
         guard SHA256.hex(Data(reference.tla.utf8)) == expectedModuleSHA256,
               SHA256.hex(Data(reference.cfg.utf8)) == expectedCFGSHA256 else {
@@ -301,6 +302,7 @@ package enum UpstreamTLCParity {
             renderedActions: rendered.actions)
         let parseRequest = TLCProcessRequest(
             javaExecutable: tools.java, jar: tools.jar, bridgeJar: tools.bridgeJar,
+            supplementalJar: referenceSupplement,
             bundle: reference, graphEvents: parseWork.appendingPathComponent("events.jsonl"),
             traceOutput: parseWork.appendingPathComponent("counterexample.json"),
             workingDirectory: parseWork, finiteGraphCase: referenceCase, runID: UUID(),
@@ -341,7 +343,8 @@ package enum UpstreamTLCParity {
                     bundle: referenceBundle, id: id,
                     maximumStates: maximumStates, timeout: timeout, tools: tools, pin: pin,
                     workRoot: work, retained: referenceOutput, invocation: .propertyCheck,
-                    renderedActions: rendered.actions, process: process)
+                    renderedActions: rendered.actions, process: process,
+                    supplementalJar: referenceSupplement, referenceCache: .readThrough)
                 if generatedOutcome == .deadlock { generatedDeadlock = .violated }
                 else { generatedResults[name] = try GeneratedTLCOracle.verdict(
                     for: name, outcome: generatedOutcome, rendered: rendered, retained: generatedOutput) }
@@ -361,7 +364,8 @@ package enum UpstreamTLCParity {
                     referenceResults[name] = try check(name: name, bundles: [referenceBundle], id: id,
                         maximumStates: maximumStates, timeout: timeout, tools: tools, pin: pin,
                         work: work, output: directory.appendingPathComponent("reference-\(name)"),
-                        rendered: rendered, process: process)
+                        rendered: rendered, process: process,
+                        supplementalJar: referenceSupplement, referenceCache: .readThrough)
                 }
             }
             let decisiveResult = generatedResults.values.contains(.violated)
@@ -397,9 +401,11 @@ package enum UpstreamTLCParity {
         var generatedGraphOutput = directory.appendingPathComponent("generated-graph")
         var referenceGraphOutput = directory.appendingPathComponent("reference-graph")
         let generatedCheckingOutcome: TLCExecutionOutcome
+        var reusedInput: URL?
         if let generatedOracle, try reuseGeneratedGraph(
                 from: generatedOracle, to: generatedGraphOutput, id: id,
-                bundle: generatedGraphBundle, pin: pin) {
+                bundle: generatedGraphBundle, maximumStates: maximumStates, pin: pin, requireMatch: requireOracleMatch) {
+            reusedInput = generatedOracle.appendingPathComponent("tlc-graph/graph-events.bin.gz")
             generatedCheckingOutcome = .completed
         } else {
             generatedCheckingOutcome = try GeneratedTLCOracle.run(
@@ -410,7 +416,8 @@ package enum UpstreamTLCParity {
         let referenceCheckingOutcome = try GeneratedTLCOracle.run(
             bundle: referenceGraphBundle, id: id, maximumStates: maximumStates, timeout: timeout,
             tools: tools, pin: pin, workRoot: work, retained: referenceGraphOutput,
-            invocation: .finiteGraph, renderedActions: rendered.actions, process: process)
+            invocation: .finiteGraph, renderedActions: rendered.actions, process: process,
+            supplementalJar: referenceSupplement, referenceCache: .readThrough)
         for outcome in [generatedCheckingOutcome, referenceCheckingOutcome] {
             guard outcome == .completed || outcome == .safetyViolation || outcome == .deadlock else {
                 throw UpstreamTLCParityError.invalidOutcome("\(id): \(outcome)")
@@ -433,7 +440,8 @@ package enum UpstreamTLCParity {
                     declarations: configuration.declarations, in: reference), id: id,
                 maximumStates: maximumStates, timeout: timeout, tools: tools, pin: pin,
                 workRoot: work, retained: referenceGraphOutput, invocation: .finiteGraph,
-                renderedActions: rendered.actions, process: process)
+                renderedActions: rendered.actions, process: process,
+                supplementalJar: referenceSupplement, referenceCache: .readThrough)
         }
         let generatedComplete = generatedOutcome == .completed
         let referenceComplete = referenceOutcome == .completed
@@ -460,7 +468,8 @@ package enum UpstreamTLCParity {
                 upstream = try check(name: name, bundles: [bundle], id: id,
                     maximumStates: maximumStates, timeout: timeout, tools: tools, pin: pin,
                     work: work, output: directory.appendingPathComponent("reference-\(name)"),
-                    rendered: rendered, process: process)
+                    rendered: rendered, process: process,
+                    supplementalJar: referenceSupplement, referenceCache: .readThrough)
             }
             generatedResults[name] = generated
             referenceResults[name] = upstream
@@ -478,7 +487,8 @@ package enum UpstreamTLCParity {
                 graphOutcome: referenceCheckingOutcome, rendered: rendered, reference: reference,
                 declarations: configuration.declarations, id: id, maximumStates: maximumStates,
                 timeout: timeout, tools: tools, pin: pin, work: work,
-                output: directory.appendingPathComponent("reference-deadlock"), process: process)
+                output: directory.appendingPathComponent("reference-deadlock"), process: process,
+                supplementalJar: referenceSupplement)
         } else {
             generatedDeadlock = nil
             referenceDeadlock = nil
@@ -502,7 +512,8 @@ package enum UpstreamTLCParity {
             let referenceOutcome = try GeneratedTLCOracle.run(bundle: referenceBundle, id: id,
                 maximumStates: maximumStates, timeout: timeout, tools: tools, pin: pin,
                 workRoot: work, retained: referenceOutput, invocation: .propertyCheck,
-                renderedActions: rendered.actions, process: process)
+                renderedActions: rendered.actions, process: process,
+                supplementalJar: referenceSupplement, referenceCache: .readThrough)
             generatedPostcondition = try GeneratedTLCOracle.postconditionVerdict(
                 name: generatedName, outcome: generatedOutcome, retained: generatedOutput)
             referencePostcondition = try GeneratedTLCOracle.postconditionVerdict(
@@ -524,9 +535,9 @@ package enum UpstreamTLCParity {
         if difference == nil && graphCompared {
             difference = try ValidationEvidenceComparison.compareTLCGraphs(
                 caseID: id,
-                generated: generatedGraphOutput.appendingPathComponent("graph-events.bin.gz"),
+                generated: reusedInput ?? generatedGraphOutput.appendingPathComponent("graph-events.bin.gz"),
                 reference: referenceGraphOutput.appendingPathComponent("graph-events.bin.gz"),
-                actions: rendered.actions, in: directory, spoolExecutable: spoolExecutable)
+                actions: rendered.actions, in: directory, spoolExecutable: spoolExecutable, prepared: prepared)
         }
         let report = UpstreamTLCParityReport(
             schema: "swifttla.upstream-tlc-parity", caseID: id,
@@ -629,7 +640,7 @@ package enum UpstreamTLCParity {
 
     package static func reuseGeneratedGraph(
         from oracle: URL, to output: URL, id: String,
-        bundle: TLAModuleBundle, pin: TLCReferencePin
+        bundle: TLAModuleBundle, maximumStates: Int, pin: TLCReferencePin, requireMatch: Bool = true
     ) throws -> Bool {
         let report = try JSONDecoder().decode(GeneratedTLCOracleReport.self,
             from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
@@ -639,7 +650,10 @@ package enum UpstreamTLCParity {
               report.caseID == id, report.graphComplete else {
             throw UpstreamTLCParityError.invalidOutcome("cached generated oracle identity: \(id)")
         }
-        guard report.graphInputSHA256 == identity else { return false }
+        guard report.graphInputSHA256 == identity, report.maximumStates == maximumStates else {
+            if requireMatch { throw UpstreamTLCParityError.inputMismatch(id) }
+            return false
+        }
         let retained = oracle.appendingPathComponent("tlc-graph")
         let receipt = try JSONSerialization.jsonObject(with:
             Data(contentsOf: retained.appendingPathComponent("tlc-process.json"))) as? [String: Any]
@@ -681,18 +695,32 @@ package enum UpstreamTLCParity {
                   == JSONSerialization.data(withJSONObject: expectedPin, options: [.sortedKeys]) else {
             throw UpstreamTLCParityError.invalidOutcome("cached generated oracle receipt: \(id)")
         }
-        let origin = try JSONSerialization.jsonObject(with:
-            Data(contentsOf: oracle.appendingPathComponent("evidence-origin.json"))) as? [String: Any]
-        guard let sourceSHA = origin?["sourceSHA"] as? String,
-              sourceSHA.range(of: "^[0-9a-f]{40}$", options: .regularExpression) != nil,
-              let runID = origin?["originRunID"] as? String, !runID.isEmpty,
-              let cacheKey = origin?["cacheKey"] as? String, !cacheKey.isEmpty else {
-            throw UpstreamTLCParityError.invalidOutcome("cached generated oracle origin: \(id)")
+        let originURL = oracle.appendingPathComponent("evidence-origin.json")
+        let hasHostedOrigin = FileManager.default.fileExists(atPath: originURL.path)
+        if let capture = report.capture {
+            guard try capture == .init(in: retained) else {
+                throw UpstreamTLCParityError.invalidOutcome("generated oracle capture digest: \(id)")
+            }
+        }
+        if hasHostedOrigin {
+            let origin = try JSONSerialization.jsonObject(with:
+                Data(contentsOf: originURL)) as? [String: Any]
+            guard let sourceSHA = origin?["sourceSHA"] as? String,
+                  sourceSHA.range(of: "^[0-9a-f]{40}$", options: .regularExpression) != nil,
+                  let runID = origin?["originRunID"] as? String, !runID.isEmpty,
+                  let cacheKey = origin?["cacheKey"] as? String, !cacheKey.isEmpty else {
+                throw UpstreamTLCParityError.invalidOutcome("cached generated oracle origin: \(id)")
+            }
+        } else if report.capture == nil {
+            throw UpstreamTLCParityError.invalidOutcome("missing generated oracle capture receipt: \(id)")
+        }
+        let files = try FileManager.default.contentsOfDirectory(at: retained,
+            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard files.contains(where: { $0.lastPathComponent == "graph-events.bin.gz" }) else {
+            throw UpstreamTLCParityError.invalidOutcome("missing generated oracle graph: \(id)")
         }
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
-        for source in try FileManager.default.contentsOfDirectory(
-            at: retained, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]
-        ) {
+        for source in files {
             let destination = output.appendingPathComponent(source.lastPathComponent)
             if source.lastPathComponent == "graph-events.bin.gz" {
                 let values = try source.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
@@ -707,8 +735,9 @@ package enum UpstreamTLCParity {
         }
         try FileManager.default.copyItem(at: oracle.appendingPathComponent("oracle.json"),
             to: output.appendingPathComponent("oracle.json"))
-        try FileManager.default.copyItem(at: oracle.appendingPathComponent("evidence-origin.json"),
-            to: output.appendingPathComponent("evidence-origin.json"))
+        if hasHostedOrigin {
+            try FileManager.default.copyItem(at: originURL, to: output.appendingPathComponent("evidence-origin.json"))
+        }
         return true
     }
 
@@ -722,7 +751,8 @@ package enum UpstreamTLCParity {
         name: String, bundles: [TLAModuleBundle], id: String,
         maximumStates: Int, timeout: TimeInterval, tools: ResolvedTLCToolchain,
         pin: TLCReferencePin, work: URL, output: URL,
-        rendered: RenderedSpecification, process: TLCProcessAdapter
+        rendered: RenderedSpecification, process: TLCProcessAdapter,
+        supplementalJar: PinnedTLCModuleJar? = nil, referenceCache: ReferenceCachePolicy = .disabled
     ) throws -> ValidationVerdict {
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
         var verdicts: [ValidationVerdict] = []
@@ -731,7 +761,8 @@ package enum UpstreamTLCParity {
             let outcome = try GeneratedTLCOracle.run(
                 bundle: bundle, id: id, maximumStates: maximumStates, timeout: timeout,
                 tools: tools, pin: pin, workRoot: work, retained: retained,
-                invocation: .propertyCheck, renderedActions: rendered.actions, process: process)
+                invocation: .propertyCheck, renderedActions: rendered.actions, process: process,
+                supplementalJar: supplementalJar, referenceCache: referenceCache)
             verdicts.append(try GeneratedTLCOracle.verdict(for: name, outcome: outcome,
                 rendered: rendered, retained: retained))
         }
@@ -745,7 +776,8 @@ package enum UpstreamTLCParity {
         graphOutcome: TLCExecutionOutcome, rendered: RenderedSpecification,
         reference: TLAModuleBundle?, declarations: String, id: String,
         maximumStates: Int, timeout: TimeInterval, tools: ResolvedTLCToolchain,
-        pin: TLCReferencePin, work: URL, output: URL, process: TLCProcessAdapter
+        pin: TLCReferencePin, work: URL, output: URL, process: TLCProcessAdapter,
+        supplementalJar: PinnedTLCModuleJar? = nil
     ) throws -> ValidationVerdict {
         if graphOutcome == .completed { return .satisfied }
         if graphOutcome == .deadlock { return .violated }
@@ -755,6 +787,7 @@ package enum UpstreamTLCParity {
         } ?? rendered.tlaBundle(checking: [], checkDeadlock: true)
         return try check(name: "deadlock", bundles: [bundle], id: id,
             maximumStates: maximumStates, timeout: timeout, tools: tools, pin: pin,
-            work: work, output: output, rendered: rendered, process: process)
+            work: work, output: output, rendered: rendered, process: process,
+            supplementalJar: supplementalJar, referenceCache: reference == nil ? .disabled : .readThrough)
     }
 }

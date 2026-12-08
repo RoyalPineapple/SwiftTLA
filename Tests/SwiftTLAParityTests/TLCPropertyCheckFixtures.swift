@@ -1,0 +1,68 @@
+import Foundation
+import UpstreamParity
+
+struct TLCConditionalPropertyExecutor: TLCProcessExecuting {
+  let unavailableBranch: Bool
+  let violatedBranch: Bool
+
+  func execute(_ request: TLCProcessRequest) throws -> TLCProcessResult {
+    if request.bundle.cfg.contains("PROPERTY Conditional") {
+      return .init(status: 255, stdout: "Unsupported temporal formula", stderr: "")
+    }
+    if unavailableBranch, request.bundle.tla.contains("__SwiftTLAObligationProperty == <>") {
+      return .init(status: 255, stdout: "Unsupported obligation", stderr: "")
+    }
+    if violatedBranch, request.bundle.tla.contains("__SwiftTLAObligationProperty == []") {
+      try numberedInitialStateTrace().write(to: request.traceOutput)
+      return .init(status: 12, stdout: "Error: Invariant is violated.", stderr: "")
+    }
+    return .init(status: 0, stdout: "Model checking completed. No error has been found.", stderr: "")
+  }
+}
+
+struct TLCTautologyExecutor: TLCProcessExecuting {
+  static let tautology = TLCProcessResult(status: 77,
+    stdout: "Error: Temporal formula is a tautology (its negation is unsatisfiable).", stderr: "")
+  let failingSafety: Bool
+
+  func execute(_ request: TLCProcessRequest) throws -> TLCProcessResult {
+    if request.invocation == .finiteGraph {
+      try graphStream(case: request.finiteGraphCase, runID: request.runID).write(to: request.graphEvents)
+    }
+    if request.bundle.cfg.contains("PROPERTY Progress") { return Self.tautology }
+    if failingSafety && request.bundle.cfg.contains("INVARIANT Positive") {
+      try numberedInitialStateTrace().write(to: request.traceOutput)
+      return .init(status: 12, stdout: "Error: Invariant Positive is violated.", stderr: "")
+    }
+    if request.bundle.cfg.contains("CHECK_DEADLOCK TRUE") {
+      try numberedInitialStateTrace().write(to: request.traceOutput)
+      return .init(status: 11, stdout: "Error: Deadlock reached.", stderr: "")
+    }
+    return .init(status: 0, stdout: "Model checking completed. No error has been found.", stderr: "")
+  }
+}
+
+struct TLCUnsupportedPropertyExecutor: TLCProcessExecuting {
+  let unsupportedProperty: Bool
+  var partialBatchGraph = false
+
+  func execute(_ request: TLCProcessRequest) throws -> TLCProcessResult {
+    if request.invocation == .finiteGraph {
+      try graphStream(case: request.finiteGraphCase, runID: request.runID).write(to: request.graphEvents)
+    }
+    let configuration = request.bundle.cfg
+    if configuration.contains("PROPERTY Progress"),
+       unsupportedProperty || configuration.contains("INVARIANT Positive") {
+      if partialBatchGraph, request.invocation == .finiteGraph {
+        try Data("{\"incomplete\":".utf8).write(to: request.graphEvents)
+      }
+      return .init(status: 255,
+        stdout: "Error: Temporal formulas containing actions must be of forms <>[]A or []<>A.", stderr: "")
+    }
+    if configuration.contains("CHECK_DEADLOCK TRUE") {
+      try numberedInitialStateTrace().write(to: request.traceOutput)
+      return .init(status: 11, stdout: "Deadlock reached.", stderr: "")
+    }
+    return .init(status: 0, stdout: "Model checking completed. No error has been found.", stderr: "")
+  }
+}

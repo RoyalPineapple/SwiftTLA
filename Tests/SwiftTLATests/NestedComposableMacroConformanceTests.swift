@@ -7,12 +7,12 @@ struct NestedComposableMacroConformanceTests {
     @Test("Parameterized execution retains every choice while exploration applies constraints")
     func parameterizedChoicesRetainRawAndConstrainedEdges() throws {
         let graph = try ReachabilityGraph(
-            initialMachines: ConstrainedParameterizedChoice.initialMachines(), maximumStates: 4)
+            initialMachines: ConstrainedParameterizedChoice.Machine.initialMachines(), maximumStates: 4)
         #expect(Set(graph.transitions.keys.map(\.state.value)) == [0, 1, 2])
         #expect(graph.safetyViolations.isEmpty)
 
-        var pending = try ConstrainedParameterizedChoice.initialMachines()
-        var visited: Set<ConstrainedParameterizedChoice.Snapshot> = []
+        var pending = try ConstrainedParameterizedChoice.Machine.initialMachines()
+        var visited: Set<ConstrainedParameterizedChoice.Machine.Snapshot> = []
         while let machine = pending.popLast() {
             guard visited.insert(machine.snapshot).inserted else { continue }
             let raw = try machine.successors()
@@ -39,13 +39,13 @@ struct NestedComposableMacroConformanceTests {
 
     @Test("Nested machine and actor expose matching typed execution")
     func nestedMachineAndActorShareExecution() async throws {
-        var machine = try NestedComposedCounter.makeMachine()
-        let actor = try NestedComposedCounter.Actor()
+        var machine = try NestedComposedCounter.Machine.makeMachine()
+        let actor = try NestedComposedCounter.Machine.Actor()
 
         let machineBefore = machine.state
-        _ = try machine.send(.advance)
+        try machine.send(.advance)
         let machineAfter = machine.state
-        _ = try await actor.send(.advance)
+        try await actor.send(.advance)
         #expect(machineBefore.count == 0)
         #expect(machineAfter.count == 1)
         #expect(try machine.enabledActions() == [.advance])
@@ -56,27 +56,25 @@ struct NestedComposableMacroConformanceTests {
     func threeParameterIdentityRemainsDistinctAcrossExecutionSurfaces() async throws {
         let first = EndToEndThreeParameterActionMachine.Action.transfer(source: 1, destination: 10, amount: 100)
         let selected = EndToEndThreeParameterActionMachine.Action.transfer(source: 2, destination: 20, amount: 200)
-        let available = try EndToEndThreeParameterActionMachine.makeMachine().enabledActions()
-        let actor = try ThreeParameterActionMachine.Actor()
+        let available = try EndToEndThreeParameterActionMachine.Machine.makeMachine().enabledActions()
+        let actor = try ThreeParameterActionMachine.Machine.Actor()
 
         #expect(first != selected)
         #expect(Set(available).count == 8)
         #expect(available.contains(first))
         #expect(available.contains(selected))
-        var machine = try EndToEndThreeParameterActionMachine.makeMachine()
-        let transition = try machine.send(.transfer(source: 2, destination: 20, amount: 200))
-        #expect(transition.after.value == 222)
-        let acted = try await actor.send(.transfer(source: 2, destination: 20, amount: 200))
-        #expect(acted.action == .transfer(source: 2, destination: 20, amount: 200))
+        var machine = try EndToEndThreeParameterActionMachine.Machine.makeMachine()
+        try machine.send(.transfer(source: 2, destination: 20, amount: 200))
+        #expect(machine.state.value == 222)
+        try await actor.send(.transfer(source: 2, destination: 20, amount: 200))
     }
 
     @Test("Generated application surfaces are structurally Sendable without unchecked conformance")
     @MainActor
     func generatedApplicationSurfacesAreSendable() throws {
         requireSendable(NestedComposedCounter.self)
-        requireSendable(NestedComposedCounter.Actor.self)
+        requireSendable(NestedComposedCounter.Machine.Actor.self)
         requireSendable(NestedComposedCounter.Action.self)
-        requireSendable(NestedComposedCounter.Transition.self)
         requireSendable(ConfiguredLocalFamilyModel.self)
 
         for ownedDirectory in ["Sources", "Tests"] {
@@ -107,16 +105,16 @@ struct NestedComposableMacroConformanceTests {
         let build = try buildExternalConsumer("InvalidDynamicModelName")
 
         #expect(build.status != 0)
-        #expect(build.output.contains("requires a literal module name"))
+        #expect(build.output.contains("#spec requires a literal module name"))
     }
 
-    @Test("@TLAModel requires a value-semantic struct host")
+    @Test("@TLAModel rejects class and actor declarations")
     func modelMacroRejectsReferenceAndActorHosts() throws {
         for fixture in ["InvalidModelClassHost", "InvalidModelActorHost"] {
             let build = try buildExternalConsumer(fixture)
 
             #expect(build.status != 0)
-            #expect(build.output.contains("@TLAModel requires a struct"))
+            #expect(build.output.contains("@TLAModel requires a struct or a case-less enum"))
         }
     }
 
@@ -132,7 +130,7 @@ struct NestedComposableMacroConformanceTests {
     func generatedTypedSurfaceCompilesExternally() throws {
         let execution = try runExternalConsumer("GeneratedTypedSurface")
 
-        #expect(execution.status == 0)
+        #expect(execution.status == 0, Comment(rawValue: execution.output))
     }
 
     @Test("generated storage is private to generated declarations")

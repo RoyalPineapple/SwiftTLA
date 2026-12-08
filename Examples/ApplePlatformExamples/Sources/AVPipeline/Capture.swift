@@ -23,16 +23,33 @@ public actor CameraCapture {
         device: AVCaptureDevice,
         recordingOutput: AVCaptureMovieFileOutput
     ) throws {
+        let input = try AVCaptureDeviceInput(device: device)
         session.beginConfiguration()
-        defer { session.commitConfiguration() }
-        session.addInput(try AVCaptureDeviceInput(device: device))
+        guard session.canAddInput(input) else {
+            session.commitConfiguration()
+            throw CameraCaptureError.unsupportedConfiguration
+        }
+        session.addInput(input)
+        guard session.canAddOutput(photoOutput) else {
+            session.removeInput(input)
+            session.commitConfiguration()
+            throw CameraCaptureError.unsupportedConfiguration
+        }
         session.addOutput(photoOutput)
+        guard session.canAddOutput(recordingOutput) else {
+            session.removeOutput(photoOutput)
+            session.removeInput(input)
+            session.commitConfiguration()
+            throw CameraCaptureError.unsupportedConfiguration
+        }
         session.addOutput(recordingOutput)
+        session.commitConfiguration()
         session.startRunning()
     }
 
     public func capturePhoto() async throws -> Data {
         guard session.isRunning else { throw CameraCaptureError.notRunning }
+        guard photoContinuation == nil else { throw CameraCaptureError.captureInProgress }
         return try await withCheckedThrowingContinuation { continuation in
             photoContinuation = continuation
             photoOutput.capturePhoto(with: AVCapturePhotoSettings(), delegate: photoDelegate)
@@ -52,6 +69,7 @@ public actor CameraCapture {
 }
 
 public enum CameraCaptureError: Error {
-    case notRunning
+    case captureInProgress, unsupportedConfiguration
+    case noDevice, notRunning
     case noData
 }

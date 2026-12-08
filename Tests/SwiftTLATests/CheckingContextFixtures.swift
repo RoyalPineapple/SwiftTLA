@@ -2,9 +2,10 @@ import SwiftTLA
 
 /// Instruments the checker boundary while delegating every transition to generated code.
 struct CheckingContextProbe: StateMachine {
-    typealias Snapshot = ConvergingFrontiers.Snapshot
+    typealias Machine = ConvergingFrontiers.Machine
+    typealias Snapshot = Machine.Snapshot
     typealias Action = ConvergingFrontiers.Action
-    typealias Property = ConvergingFrontiers.Property
+    typealias Property = Machine.Property
 
     struct CheckingRegisters: Sendable {
         var visited: Set<Int> = []
@@ -13,14 +14,14 @@ struct CheckingContextProbe: StateMachine {
         case lostRegisters, wrongLevel, bypassedContext
     }
 
-    let machine: ConvergingFrontiers
+    let machine: Machine
     var snapshot: Snapshot { machine.snapshot }
     func hasSameConfiguration(as other: Self) -> Bool { machine.hasSameConfiguration(as: other.machine) }
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { try machine.formalProjection(of: snapshot) }
     func formalCall(for action: Action) throws -> FormalActionCall { try machine.formalCall(for: action) }
-    static var formalPropertyNames: [Property: String] { ConvergingFrontiers.formalPropertyNames }
-    static var propertyDisplayNames: [Property: String] { ConvergingFrontiers.propertyDisplayNames }
-    static var checksDeadlock: Bool { ConvergingFrontiers.checksDeadlock }
+    static var formalPropertyNames: [Property: String] { Machine.formalPropertyNames }
+    static var propertyDisplayNames: [Property: String] { Machine.propertyDisplayNames }
+    static var checksDeadlock: Bool { Machine.checksDeadlock }
     func assumptionsHold() throws -> Bool { try machine.assumptionsHold() }
     func satisfiesStateConstraint() throws -> Bool { try machine.satisfiesStateConstraint() }
     func fairnessConditions() throws -> [(name: String, isStrong: Bool, matches: @Sendable (Action) -> Bool, changes: (@Sendable (Snapshot, Snapshot) throws -> Bool)?)] {
@@ -32,9 +33,9 @@ struct CheckingContextProbe: StateMachine {
     func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
         try machine.violatedInvariants(checking: checking, atLevel: level)
     }
-    static var invariantProperties: [Property] { ConvergingFrontiers.invariantProperties }
-    static var reachabilityProperties: [Property] { ConvergingFrontiers.reachabilityProperties }
-    static var refinementProperties: [Property] { ConvergingFrontiers.refinementProperties }
+    static var invariantProperties: [Property] { Machine.invariantProperties }
+    static var reachabilityProperties: [Property] { Machine.reachabilityProperties }
+    static var refinementProperties: [Property] { Machine.refinementProperties }
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { try machine.matchedReachabilityProperties(checking: checking) }
     func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>) throws -> [Property: RefinementFailure<Snapshot, Action>] { [:] }
     func validationRefinementFailures(in graph: inout MachineValidationGraph<Self>, checking: Set<Property>) throws -> [Property: RefinementFailure<Snapshot, Action>] { [:] }

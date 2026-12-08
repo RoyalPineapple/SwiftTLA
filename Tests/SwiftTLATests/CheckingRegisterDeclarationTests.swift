@@ -1,7 +1,9 @@
+import SwiftTLACompilerSupport
 import Testing
 import SwiftParser
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct CheckingRegisterDeclarationTests {
     @Test("Effectful action identity preserves whether a write runs once or for each branch")
@@ -40,20 +42,21 @@ struct CheckingRegisterDeclarationTests {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: checkingRegisterDeclarationSpec().compile()))
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "InitializedCheckingRegisters", program: program))
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
-        #expect(generated.contains("public var firstFreeze: Int"))
-        #expect(generated.contains("public var found: Bool"))
+        #expect(generated.contains("public var firstFreeze: \(nativeIntType)"))
+        #expect(generated.contains("public var found: \(nativeBoolType)"))
         #expect(generated.contains("firstFreeze: configuration.`initialFreeze`"))
         #expect(generated.contains("found: false"))
         #expect(!Parser.parse(source: "struct InitializedCheckingRegisters {\n\(generated)\n}").hasError)
     }
 
-    @Test("Scoped declarations retain their typed handles and initial values")
-    func declaresTypedHandles() {
+    @Test("A typed register registers its own reference and initial value")
+    func declaresTypedHandles() throws {
         let scope = SpecificationScope()
-        let register: CheckingRegister<Int> = scope.checkingRegister(as: Int.self, initial: 999, _name: "freeze")
+        let register = scope.checkingRegister(as: Int.self, initial: 999, _name: "freeze")
+        let declaration = try #require(scope.checkingRegisters.first)
         #expect(scope.checkingRegisters.count == 1)
-        #expect(scope.checkingRegisters[0].reference == register.reference)
-        #expect(scope.checkingRegisters[0].initial == .value(.int(999)))
+        #expect(declaration.reference == register.reference)
+        #expect(declaration.initial == .value(.int(999)))
     }
 
     @Test("Register initializer types are checked before native generation")

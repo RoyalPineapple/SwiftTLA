@@ -1,81 +1,190 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@TLAEffects
+@MainActor
+public protocol CameraEffects: Sendable {
+    func startCapture()
+    func capturePhoto()
+    func showPreview(item: Int)
+    func dismissPreview()
+    func removeItem(item: Int)
+    func startWriter(attempt: Int)
+    func stopWriter(attempt: Int)
+    func keepClip(attempt: Int)
+    func discardClip(attempt: Int)
+}
+
 @TLAModel
-public struct CameraWorkflow {
+public enum CameraWorkflow {
     public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
-        case starting, live, recording, stopping, playing
+        case starting, opening, live, takingPhoto, recording, stopping, cancelling, saving, discarding, reviewing
 
         public static var defaultValue: Self { .starting }
         public static let finiteValues = allCases
     }
 
-    private enum ReadyProcess: String, FiniteTLAValueDomain { case readyEvent
-        static var defaultValue: Self { .readyEvent }
-        static let finiteValues: [Self] = [.readyEvent]
+    public struct Configuration: Sendable {
+        public let attemptLimit: Int
+        public let mediaLimit: Int
     }
-    private enum RecordProcess: String, FiniteTLAValueDomain { case recordEvent
-        static var defaultValue: Self { .recordEvent }
-        static let finiteValues: [Self] = [.recordEvent]
-    }
-    private enum StopRecordingProcess: String, FiniteTLAValueDomain { case stopRecordingEvent
-        static var defaultValue: Self { .stopRecordingEvent }
-        static let finiteValues: [Self] = [.stopRecordingEvent]
-    }
-    private enum RecordingSucceededProcess: String, FiniteTLAValueDomain { case recordingSucceededEvent
-        static var defaultValue: Self { .recordingSucceededEvent }
-        static let finiteValues: [Self] = [.recordingSucceededEvent]
-    }
-    private enum RecordingFailedProcess: String, FiniteTLAValueDomain { case recordingFailedEvent
-        static var defaultValue: Self { .recordingFailedEvent }
-        static let finiteValues: [Self] = [.recordingFailedEvent]
-    }
-    private enum RecordingCancelledProcess: String, FiniteTLAValueDomain { case recordingCancelledEvent
-        static var defaultValue: Self { .recordingCancelledEvent }
-        static let finiteValues: [Self] = [.recordingCancelledEvent]
-    }
-    private enum PlayProcess: String, FiniteTLAValueDomain { case playEvent
-        static var defaultValue: Self { .playEvent }
-        static let finiteValues: [Self] = [.playEvent]
-    }
-    private enum LiveProcess: String, FiniteTLAValueDomain { case liveEvent
-        static var defaultValue: Self { .liveEvent }
-        static let finiteValues: [Self] = [.liveEvent]
-    }
-    private enum Step: String, CaseIterable { case ready, record, stopRecording, recordingSucceeded, recordingFailed, recordingCancelled, play, live }
 
-    public static var spec: TLASpec {
-        #spec {
-            let validPhase = Invariant()
-            let cameraWorkflow = Algorithm(scoped: { scope in
-                let phase = scope.sharedVar(initial: Phase.starting)
-                Each(ReadyProcess.all) { _ in
-                    Do(Step.ready) { When(phase == Phase.starting); Assign(phase, to: Phase.live); Goto(Step.ready) }
-                }
-                Each(RecordProcess.all) { _ in
-                    Do(Step.record) { When(phase == Phase.live); Assign(phase, to: Phase.recording); Goto(Step.record) }
-                }
-                Each(StopRecordingProcess.all) { _ in
-                    Do(Step.stopRecording) { When(phase == Phase.recording); Assign(phase, to: Phase.stopping); Goto(Step.stopRecording) }
-                }
-                Each(RecordingSucceededProcess.all) { _ in
-                    Do(Step.recordingSucceeded) { When(phase == Phase.stopping); Assign(phase, to: Phase.live); Goto(Step.recordingSucceeded) }
-                }
-                Each(RecordingFailedProcess.all) { _ in
-                    Do(Step.recordingFailed) { When(phase == Phase.recording || phase == Phase.stopping); Assign(phase, to: Phase.live); Goto(Step.recordingFailed) }
-                }
-                Each(RecordingCancelledProcess.all) { _ in
-                    Do(Step.recordingCancelled) { When(phase == Phase.recording || phase == Phase.stopping); Assign(phase, to: Phase.live); Goto(Step.recordingCancelled) }
-                }
-                Each(PlayProcess.all) { _ in
-                    Do(Step.play) { When(phase == Phase.live); Assign(phase, to: Phase.playing); Goto(Step.play) }
-                }
-                Each(LiveProcess.all) { _ in
-                    Do(Step.live) { When(phase == Phase.playing); Assign(phase, to: Phase.live); Goto(Step.live) }
-                }
-                validPhase { phase == Phase.starting || phase == Phase.live || phase == Phase.recording || phase == Phase.stopping || phase == Phase.playing }
-            })
-            cameraWorkflow
+    public struct State {
+        public var phase: Phase = Phase.starting
+        public var previewedItem = 0
+        public var currentAttempt = 0
+        public var lastSavedAttempt = 0
+        public var lastFailedAttempt = 0
+    }
+
+    public enum Action: Hashable, Sendable {
+        public enum Outcome: String, CaseIterable, Sendable { case succeeded, failed }
+
+        public struct ClipResult: Hashable, Sendable {
+            public let attempt: Int
+            public let outcome: Outcome
         }
+
+        case start, ready, startFailed, takePhoto, photoFinished, photoFailed, record, stopRecording, cancelRecording
+        case writerFinished(attempt: Int), writerFailed(attempt: Int)
+        case saveCompleted(result: ClipResult), discardCompleted(result: ClipResult)
+        case preview(item: Int), closePreview, deleteItem(item: Int)
+    }
+
+    public static let spec: TLASpec = #spec(State.self, actions: Action.self, configuration: Configuration.self, effects: CameraEffects.self) { state, config, effects in
+        let media = IntRange(1, through: config.mediaLimit)
+        let attempts = IntRange(1, through: config.attemptLimit)
+
+        Do(Action.Label.start, when: state.phase == .starting) {
+            state.phase.set(Phase.opening)
+            effects.startCapture()
+        }
+        Do(Action.Label.startFailed, when: state.phase == .opening) {
+            state.phase.set(Phase.starting)
+        }
+        Do(Action.Label.ready, when: state.phase == .opening) {
+            state.phase.set(Phase.live)
+        }
+        let takePhoto = Do(Action.Label.takePhoto, when: state.phase == .live) {
+            state.phase.set(Phase.takingPhoto)
+            effects.capturePhoto()
+        }
+        Do(Action.Label.photoFinished, when: state.phase == .takingPhoto) {
+            state.phase.set(Phase.live)
+        }
+
+        Do(Action.Label.photoFailed, when: state.phase == .takingPhoto) {
+            state.phase.set(Phase.live)
+        }
+
+        let record = Do(Action.Label.record, when: state.phase == .live && state.currentAttempt < config.attemptLimit) {
+            state.currentAttempt.set(state.currentAttempt + 1)
+            state.phase.set(Phase.recording)
+            effects.startWriter(attempt: state.currentAttempt)
+        }
+        let stopRecording = Do(Action.Label.stopRecording, when: state.phase == .recording) {
+            state.phase.set(Phase.stopping)
+            effects.stopWriter(attempt: state.currentAttempt)
+        }
+        let cancelRecording = Do(Action.Label.cancelRecording, when: state.phase == .recording) {
+            state.phase.set(Phase.cancelling)
+            effects.stopWriter(attempt: state.currentAttempt)
+        }
+        let writerFinished = Do(Action.Label.writerFinished, over: attempts) { attempt in
+            Guard(attempt == state.currentAttempt)
+            Guard(state.phase == .recording || state.phase == .stopping || state.phase == .cancelling)
+            If(state.phase == .cancelling) {
+                state.phase.set(Phase.discarding)
+                effects.discardClip(attempt: attempt)
+            } else: {
+                state.phase.set(Phase.saving)
+                effects.keepClip(attempt: attempt)
+            }
+        }
+        let writerFailed = Do(Action.Label.writerFailed, over: attempts) { attempt in
+            Guard(attempt == state.currentAttempt)
+            Guard(state.phase == .recording || state.phase == .stopping || state.phase == .cancelling)
+            state.phase.set(Phase.discarding)
+            effects.discardClip(attempt: attempt)
+        }
+        let clipResults = attempts.flatMapping { attempt in
+            Set<Action.Outcome>([.succeeded, .failed]).mapping { outcome in
+                Action.ClipResult.expression(attempt: attempt, outcome: outcome)
+            }
+        }
+        Do(Action.Label.saveCompleted, over: clipResults) { result in
+            Guard(result.attempt == state.currentAttempt)
+            Guard(state.phase == .saving)
+            If(result.outcome == Action.Outcome.succeeded) {
+                state.lastSavedAttempt.set(result.attempt)
+            } else: {
+                state.lastFailedAttempt.set(result.attempt)
+            }
+            state.phase.set(Phase.live)
+        }
+        Do(Action.Label.discardCompleted, over: clipResults) { result in
+            Guard(result.attempt == state.currentAttempt)
+            Guard(state.phase == .discarding)
+            If(result.outcome == Action.Outcome.failed) {
+                state.lastFailedAttempt.set(result.attempt)
+            }
+            state.phase.set(Phase.live)
+        }
+
+        let preview = Do(Action.Label.preview, over: media) { item in
+            Guard(state.phase == .live)
+            state.previewedItem.set(item)
+            state.phase.set(Phase.reviewing)
+            effects.showPreview(item: item)
+        }
+        Do(Action.Label.closePreview, when: state.phase == .reviewing) {
+            state.phase.set(Phase.live)
+            state.previewedItem.set(0)
+            effects.dismissPreview()
+        }
+        Do(Action.Label.deleteItem, over: media) { item in
+            Guard(state.phase == .live || state.phase == .reviewing)
+            If(state.previewedItem == item) {
+                state.phase.set(Phase.live)
+                state.previewedItem.set(0)
+                effects.dismissPreview()
+            }
+            effects.removeItem(item: item)
+        }
+
+        let busyCameraRejectsNewWork = Invariant {
+            state.phase == .live || !(takePhoto.enabled || record.enabled || preview.enabled)
+        }
+        let recordingOffersSaveAndDiscard = Invariant {
+            state.phase != .recording || (stopRecording.enabled && cancelRecording.enabled)
+        }
+        let stopAcceptsWriterResult = Invariant {
+            state.phase != .stopping || (writerFinished.enabled && writerFailed.enabled)
+        }
+        let discardAcceptsWriterResult = Invariant {
+            state.phase != .cancelling || (writerFinished.enabled && writerFailed.enabled)
+        }
+        let cancellingDiscardsTheClip = Invariant {
+            state.phase != .discarding || effects.discardClip(attempt: state.currentAttempt).wasOnlyRequest
+        }
+        let savingRequestsTheClip = Invariant {
+            state.phase != .saving || effects.keepClip(attempt: state.currentAttempt).wasOnlyRequest
+        }
+        let finishingReturnsToLive = Temporal(.alwaysStep(on: state.phase) { before, after in
+            after == Phase.live || !(before == Phase.takingPhoto || before == Phase.saving || before == Phase.discarding)
+        })
+
+        let canTakePhoto = Reachable { state.phase == .takingPhoto }
+        let canRecord = Reachable { state.phase == .recording }
+        let canStop = Reachable { state.phase == .stopping }
+        let canDiscard = Reachable { state.phase == .cancelling }
+        let canPreview = Reachable { state.phase == .reviewing }
+
+    }
+}
+
+extension CameraWorkflow.Action.ClipResult {
+    public init(_ outcome: CameraWorkflow.Action.Outcome, attempt: Int) {
+        self.init(attempt: attempt, outcome: outcome)
     }
 }

@@ -2,18 +2,23 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct ConstrainedParameterizedChoice {
-    enum Step: String, CaseIterable { case choose }
+enum ConstrainedParameterizedChoice {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: Hashable, Sendable {
+        case choose(branch: Int)
+    }
 
     static var spec: TLASpec {
-        #spec { scope in
-            let value = scope.sharedVar(initial: 0)
-            Do(Step.choose, over: Set<Int>([1, 2])) { branch in
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.Label.choose, over: Set<Int>([1, 2])) { branch in
                 Choose(1...3) { selected in
-                    Assign(value, to: selected.expr)
+                    Assign(state.value, to: selected.expr)
                 }
             }
-            Constraint(value <= 2)
+            Constraint(state.value <= 2)
         }
     }
 }

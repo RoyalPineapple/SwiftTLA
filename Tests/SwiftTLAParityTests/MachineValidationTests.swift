@@ -1,17 +1,21 @@
+import PortTestScope
+import UpstreamPorts
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 import Foundation
 
+@Suite(PublishedPortsScope())
 struct MachineValidationTests {
     @Test("a model-owned postcondition reports the result after complete native exploration")
     func reportsPostconditionOutcome() throws {
         for (name, expected) in [("levelView", ValidationVerdict.satisfied),
                                  ("rejectedView", .violated)] {
-            let scenario = try #require(ReachabilityExportModel.validationScenarios().first { $0.name == name })
+            let scenario = try #require(ReachabilityExportModel.Machine.validationScenarios().first { $0.name == name })
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: directory) }
-            let report = try NativeValidationRunner.run(scenario: scenario, caseID: name,
+            let rendered = try compiledFixture(ReachabilityExportModel.self, in: "NativeGraphExportFixtures.swift").render(validation: scenario)
+            let report = try NativeValidationRunner.run(scenario: scenario, caseID: name, rendered: rendered,
                 maximumStates: 4, to: directory)
             #expect(report.graphComplete)
             #expect(report.postcondition == expected)
@@ -24,7 +28,7 @@ struct MachineValidationTests {
         var states: [Int: Int] = [:]
         var edges: Set<String> = []
         let result = try MachineValidator.run(
-            initialMachines: ReachabilityExportModel.initialMachines(), maximumStates: 3,
+            initialMachines: ReachabilityExportModel.Machine.initialMachines(), maximumStates: 3,
             checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false,
             identity: { $0.state.value % 2 }
         ) { event in
@@ -46,23 +50,63 @@ struct MachineValidationTests {
         let configuration = try ConstraintBoundaryCounter.Configuration(safetyLimit: 2)
         var edges: Set<String> = []
         var failures: [Int] = []
-        let result = try MachineValidator.run(
-            initialMachines: ConstraintBoundaryCounter.initialMachines(configuration: configuration),
-            maximumStates: 3, checking: .init(properties: [.Bounded], checkDeadlock: false),
-            stopOnViolation: false, identity: { $0.state.count % 2 }
-        ) { event in
+        let starts = try ConstraintBoundaryCounter.Machine.initialMachines(configuration: configuration)
+        let checking = ModelChecks<ConstraintBoundaryCounter.Machine.Property>(
+            properties: [.Bounded], checkDeadlock: false)
+        func identity(_ machine: ConstraintBoundaryCounter.Machine) -> Int { machine.state.count % 2 }
+        func emit(_ event: MachineValidationEvent<ConstraintBoundaryCounter.Machine>) {
             switch event {
             case .edge(let source, _, let target): edges.insert("\(source)->\(target)")
             case .invariantFailure(_, let snapshot, _, _): failures.append(snapshot.state.count)
             default: break
             }
         }
+        let result = try MachineValidator.run(initialMachines: starts, maximumStates: 3, checking: checking,
+            stopOnViolation: false, identity: identity, emit: emit)
         if case .exhausted = result.completion {} else { Issue.record("Expected completed view exploration") }
         #expect(result.states == 2)
         #expect(result.edges == 1)
         #expect(edges == ["0->1"])
-        #expect(result.violatedInvariants == [.Bounded])
+        #expect(result.violatedInvariants == Set([ConstraintBoundaryCounter.Machine.Property.Bounded]))
         #expect(failures == [2])
+    }
+
+    @Test("capture carries the discovered identity and the concrete level of an excluded failure")
+    func capturesIdentityAndFailureAtTheirActualLevels() throws {
+        let configuration = try ConstraintBoundaryCounter.Configuration(safetyLimit: 2)
+        let view = try #require(TLAStateProjection.Token(validating: "View"))
+        var evaluated: [Int] = []
+        var discovered: [Int] = []
+        var failures: [Int] = []
+        let result = try MachineValidator.capture(
+            initialMachines: ConstraintBoundaryCounter.Machine.initialMachines(configuration: configuration),
+            maximumStates: 3, checking: .init(properties: [.Bounded], checkDeadlock: false),
+            stopOnViolation: false, stopOnReachability: false, fairness: [],
+            identity: { machine, _ in
+                evaluated.append(machine.state.count)
+                return machine.state.count % 2
+            }, project: { value in .evaluated(try .init(validating: [.init(token: view, value: .int(value))])) }
+        ) { observation in
+            switch observation.event {
+            case .state(_, let snapshot, _, _, _):
+                guard case .evaluated(let key) = observation.identity else {
+                    Issue.record("A discovery must carry its evaluated VIEW")
+                    return
+                }
+                #expect(key.value(for: view) == .int(snapshot.state.count % 2))
+                discovered.append(try #require(observation.checkingLevel))
+            case .invariantFailure(_, let snapshot, let predecessor, let action):
+                #expect(observation.identity == nil)
+                #expect(predecessor == 1 && action == .advance)
+                #expect(observation.checkingLevel == 3)
+                failures.append(snapshot.state.count)
+            default: break
+            }
+        }
+        #expect(evaluated == [0, 1])
+        #expect(discovered == [1, 2])
+        #expect(failures == [2])
+        #expect(result.states == 2 && result.edges == 1)
     }
 
     @Test("a view merges admitted initial states but still checks an excluded initial state")
@@ -70,7 +114,7 @@ struct MachineValidationTests {
         var initialValues: [Int] = []
         var failures: [Int] = []
         let result = try MachineValidator.run(
-            initialMachines: ConstraintInitialCounter.initialMachines(), maximumStates: 3,
+            initialMachines: ConstraintInitialCounter.Machine.initialMachines(), maximumStates: 3,
             checking: .init(properties: [.Bounded], checkDeadlock: false),
             stopOnViolation: false, identity: { _ in 0 }
         ) { event in
@@ -92,7 +136,7 @@ struct MachineValidationTests {
 
     @Test("distinct generated states remain distinct when their snapshot hashes collide")
     func retainsFullStateIdentityAcrossHashCollisions() throws {
-        let initial = try ReachabilityExportModel.initialMachines().map(CollidingReachabilityMachine.init(base:))
+        let initial = try ReachabilityExportModel.Machine.initialMachines().map(CollidingReachabilityMachine.init(base:))
         var values: Set<Int> = []
         _ = try MachineValidator.run(
             initialMachines: initial, maximumStates: 3,
@@ -110,7 +154,7 @@ struct MachineValidationTests {
         var states: [Int: Int] = [:]
         var initials: Set<Int> = []
         var edges: Set<String> = []
-        let initial = try ReachabilityExportModel.initialMachines()
+        let initial = try ReachabilityExportModel.Machine.initialMachines()
         let result = try MachineValidator.run(
             initialMachines: initial + initial, maximumStates: 3,
             checking: .init(properties: [.Positive, .BeyondLimit], checkDeadlock: false),
@@ -138,7 +182,7 @@ struct MachineValidationTests {
     @Test("a generated-machine graph retains labeled edges and terminal states")
     func exposesCompleteLabeledGraph() throws {
         let graph = try MachineValidationGraph(
-            initialMachines: ReachabilityExportModel.initialMachines(), maximumStates: 3)
+            initialMachines: ReachabilityExportModel.Machine.initialMachines(), maximumStates: 3)
         let transitions = graph.transitions
         #expect(Set(graph.initialStates.map(\.state.value)) == [0])
         #expect(Set(transitions.keys.map(\.state.value)) == [0, 1, 2])
@@ -155,7 +199,7 @@ struct MachineValidationTests {
     func stopsAtGeneratedViolation() throws {
         var failure: (value: Int, predecessor: Int?)?
         let result = try MachineValidator.run(
-            initialMachines: FailingExportModel.initialMachines(), maximumStates: 3,
+            initialMachines: FailingExportModel.Machine.initialMachines(), maximumStates: 3,
             checking: .init(properties: [.BelowTwo, .BelowThree], checkDeadlock: false),
             stopOnViolation: true
         ) { event in
@@ -176,7 +220,7 @@ struct MachineValidationTests {
     func stopsAtReachabilityWitness() throws {
         var witnessed: Int?
         let result = try MachineValidator.run(
-            initialMachines: ReachabilityExportModel.initialMachines(), maximumStates: 3,
+            initialMachines: ReachabilityExportModel.Machine.initialMachines(), maximumStates: 3,
             checking: .init(properties: [.Positive], checkDeadlock: false),
             stopOnViolation: true, stopOnReachability: true
         ) { event in
@@ -194,7 +238,7 @@ struct MachineValidationTests {
 
     @Test("a decisive generated scenario reports its witness without exhausting an unbounded graph")
     func retainsDecisiveDieHardestResult() throws {
-        let scenario = try #require(DieHardestModel.validationScenarios().first)
+        let scenario = try DieHardestChecks.mcDieHardest
         #expect(scenario.checkingMode == .decisiveCounterexample)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -207,7 +251,7 @@ struct MachineValidationTests {
 
     @Test("native evidence records a complete generated machine without TLC")
     func writesIndependentEvidence() throws {
-        let scenario = RenderlessScenario(base: try ConfiguredCounter.validationScenarios()[0])
+        let scenario = RenderlessScenario(base: try ConfiguredCounter.Machine.validationScenarios()[0])
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -235,7 +279,7 @@ struct MachineValidationTests {
 
     @Test("generated arithmetic failure retains its exact action and operands in closed native evidence")
     func retainsGeneratedEvaluationFailure() throws {
-        let scenario = try #require(RecordedOverflowModel.validationScenarios().first)
+        let scenario = try #require(RecordedOverflowModel.Machine.validationScenarios().first)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -295,25 +339,112 @@ struct MachineValidationTests {
 
     @Test("native failure evidence cannot be admitted as complete parity")
     func rejectsUnmatchedEvaluationFailure() throws {
-        let scenario = try #require(RecordedOverflowModel.validationScenarios().first)
+        let scenario = try #require(RecordedOverflowModel.Machine.validationScenarios().first)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         #expect(throws: NativeValidationRunnerError.evaluationFailure(
             .integerOverflow(.addition, operands: [Int.max, 1]))) {
-            try NativeValidationRunner.run(scenario: scenario, caseID: "recorded-overflow",
+            try NativeValidationRunner.run(scenario: scenario, caseID: "recorded-overflow", rendered: compiledFixture(RecordedOverflowModel.self, in: "ScenarioValidationFixtures.swift").render(validation: scenario),
                 maximumStates: 2, to: directory)
         }
         #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("machine.bin.gz").path))
     }
 
+    @Test("native validation retains a valid initial state alongside its evaluation failure")
+    func retainsInitialFailureAndValidSibling() throws {
+        let scenario = try #require(InitialFailureWithSiblingModel.Machine.validationScenarios().first)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let report = try NativeValidationRunner.run(
+            scenario: scenario, caseID: "initial-sibling", rendered: compiledFixture(InitialFailureWithSiblingModel.self, in: "ScenarioValidationFixtures.swift").render(validation: scenario), maximumStates: 2, to: directory)
+        #expect(report.graphComplete)
+        #expect(report.initialStates == 1)
+        #expect(report.initialEvaluationFailure == .violated)
+        #expect(report.deadlock == .satisfied)
+        #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("machine.bin.gz").path))
+    }
+
+    @Test("initial failure parity rejects an absent or stale TLC check")
+    func rejectsUnprovenInitialFailureVerdict() throws {
+        let scenario = try #require(InitialFailureWithSiblingModel.Machine.validationScenarios().first)
+        let caseID = "initial-sibling"
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        let native = root.appendingPathComponent("native")
+        let rendered = try compiledFixture(InitialFailureWithSiblingModel.self, in: "ScenarioValidationFixtures.swift").render(validation: scenario)
+        _ = try NativeValidationRunner.run(
+            scenario: scenario, caseID: caseID, rendered: rendered, maximumStates: 2, to: native)
+        let oracle = root.appendingPathComponent("oracle")
+        let graph = oracle.appendingPathComponent("tlc-graph")
+        try FileManager.default.createDirectory(at: graph, withIntermediateDirectories: true)
+        let graphBundle = try rendered.tlaBundle(checking: [], checkDeadlock: true)
+        let report = GeneratedTLCOracleReport(
+            schema: "swifttla.generated-tlc-oracle", caseID: caseID,
+            scenario: scenario.name, maximumStates: 2, graphComplete: true,
+            graphInputSHA256: "unused-before-receipt-check",
+            initialEvaluationFailure: .violated,
+            properties: [:], deadlock: .satisfied, deadlockSelected: true,
+            postconditionName: nil, postcondition: nil)
+        try JSONEncoder().encode(report).write(to: oracle.appendingPathComponent("oracle.json"))
+        let graphReceipt: [String: Any] = [
+            "caseID": caseID, "configuration": graphBundle.cfg,
+            "inputs": bundleInputJSON(graphBundle), "toolPin": ["tag": "test"]
+        ]
+        try JSONSerialization.data(withJSONObject: graphReceipt)
+            .write(to: graph.appendingPathComponent("tlc-process.json"))
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("missing initial failure TLC check")) {
+            try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: caseID,
+                native: native, oracle: oracle, rendered: rendered,
+                to: root.appendingPathComponent("missing"))
+        }
+
+        let failure = oracle.appendingPathComponent("tlc-initial-failure")
+        try FileManager.default.createDirectory(at: failure, withIntermediateDirectories: false)
+        let failureBundle = try #require(try rendered.initialEvaluationFailureBundle())
+        let staleReceipt: [String: Any] = [
+            "caseID": caseID, "configuration": failureBundle.cfg,
+            "inputs": [["file": "stale.tla", "sha256": "stale"]],
+            "toolPin": ["tag": "test"],
+            "invocation": ["exitStatus": 10, "arguments": ["-workers", "1", "-fp", "1"]]
+        ]
+        try JSONSerialization.data(withJSONObject: staleReceipt)
+            .write(to: failure.appendingPathComponent("tlc-process.json"))
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
+            "initial failure TLC input or outcome")) {
+            try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: caseID,
+                native: native, oracle: oracle, rendered: rendered,
+                to: root.appendingPathComponent("stale"))
+        }
+
+        let unrelatedReceipt: [String: Any] = [
+            "caseID": caseID, "configuration": failureBundle.cfg,
+            "inputs": bundleInputJSON(failureBundle),
+            "toolPin": ["tag": "test"],
+            "invocation": ["exitStatus": 10, "arguments": ["-workers", "1", "-fp", "1"]]
+        ]
+        try JSONSerialization.data(withJSONObject: unrelatedReceipt)
+            .write(to: failure.appendingPathComponent("tlc-process.json"))
+        let logs = failure.appendingPathComponent("logs")
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: false)
+        try Data("Error: Assumption line 3 of module Base is false.\n".utf8)
+            .write(to: logs.appendingPathComponent("tlc.stdout.log"))
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
+            "initial failure TLC input or outcome")) {
+            try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: caseID,
+                native: native, oracle: oracle, rendered: rendered,
+                to: root.appendingPathComponent("unrelated"))
+        }
+    }
+
     @Test("binary view evidence uses the same checking level as native state identity")
     func recordsCheckerLevelInViewEvidence() throws {
-        let scenario = try #require(ReachabilityExportModel.validationScenarios().first)
+        let scenario = try #require(ReachabilityExportModel.Machine.validationScenarios().first)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
         let output = directory.appendingPathComponent("native.bin")
-        var snapshots: [ReachabilityExportModel.Snapshot] = []
+        var snapshots: [ReachabilityExportModel.Machine.Snapshot] = []
         let summary = try MachineValidationEvidence.write(
             scenario: scenario, initialMachines: scenario.initialMachines(),
             caseID: "level-view", maximumStates: 4, stopOnViolation: false, to: output
@@ -324,7 +455,7 @@ struct MachineValidationTests {
         #expect(summary.edges == 2)
         #expect(summary.maximumLevel == 3)
         #expect(try scenario.postconditionSatisfied(after: summary) == true)
-        let rendered = try scenario.render().tlaBundle
+        let rendered = try compiledFixture(ReachabilityExportModel.self, in: "NativeGraphExportFixtures.swift").render(validation: scenario).tlaBundle
         #expect(rendered.cfg.contains("POSTCONDITION TraceAccepted"))
         #expect(rendered.tla.contains("TraceAccepted =="))
         #expect(rendered.tla.contains("TLCGet(\"stats\").diameter"))
@@ -372,7 +503,7 @@ struct MachineValidationTests {
 
     @Test("generated assertions and reachability retain all selected scenario outcomes")
     func validatesConfiguredCounter() throws {
-        let scenario = try ConfiguredCounter.validationScenarios()[0]
+        let scenario = try ConfiguredCounter.Machine.validationScenarios()[0]
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let report = try NativeValidationRunner.run(scenario: scenario, caseID: "counter-0",
@@ -390,12 +521,12 @@ struct MachineValidationTests {
 
     @Test("a state limit cannot satisfy an expected invariant violation")
     func rejectsLimitedExpectedFailure() throws {
-        let scenario = try #require(TraceReplayCounter.validationScenarios().first)
+        let scenario = try #require(TraceReplayCounter.Machine.validationScenarios().first)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
 
         #expect(throws: ExplorationError.stateLimitExceeded(1)) {
-            try NativeValidationRunner.run(scenario: scenario, caseID: "limited-counter",
+            try NativeValidationRunner.run(scenario: scenario, caseID: "limited-counter", rendered: compiledFixture(TraceReplayCounter.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario),
                 maximumStates: 1, to: directory)
         }
         #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("report.json").path))
@@ -403,7 +534,7 @@ struct MachineValidationTests {
 
     @Test("an invariant violation retains the complete graph and every selected verdict")
     func retainsCompleteEvidenceAfterInvariantViolation() throws {
-        let scenario = try ConstantStateClaims.validationScenarios()[0]
+        let scenario = try ConstantStateClaims.Machine.validationScenarios()[0]
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let changedDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer {
@@ -426,9 +557,9 @@ struct MachineValidationTests {
 
         var expectations = scenario.expectations
         expectations[.falseInvariant] = .satisfied
-        let changed = ConstantStateClaims.ValidationScenario(
+        let changed = ConstantStateClaims.Machine.ValidationScenario(
             name: scenario.name, displayName: scenario.displayName, configuration: scenario.configuration,
-            checking: scenario.checking, checkingMode: scenario.checkingMode, behavior: scenario.behavior,
+            interactions: scenario.interactions, checking: scenario.checking, checkingMode: scenario.checkingMode, behavior: scenario.behavior,
             selectedSymmetry: scenario.selectedSymmetry,
             selectedFairnessProfile: scenario.selectedFairnessProfile,
             selectedFairnessProfileName: scenario.selectedFairnessProfileName,
@@ -447,8 +578,8 @@ struct MachineValidationTests {
 
     @Test("selected temporal and refinement checks use the generated-machine graph")
     func checksGraphProperties() throws {
-        let temporal = try SelectedChecksModel.validationScenarios()[0]
-        let refinement = try RefinementScenarioCounter.validationScenarios()[1]
+        let temporal = try SelectedChecksModel.Machine.validationScenarios()[0]
+        let refinement = try RefinementScenarioCounter.Machine.validationScenarios()[1]
         let temporalDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let refinementDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer {
@@ -466,7 +597,7 @@ struct MachineValidationTests {
 
     @Test("unsupported selected checks fail instead of receiving an unchecked pass")
     func rejectsUnsupportedChecks() throws {
-        let scenario = try SelectedChecksModel.validationScenarios()[0]
+        let scenario = try SelectedChecksModel.Machine.validationScenarios()[0]
         #expect(throws: ExplorationError.unsupportedValidationProperty("StaysZero")) {
             try MachineValidator.run(
                 initialMachines: scenario.initialMachines(), maximumStates: 10,
@@ -480,6 +611,7 @@ private struct RenderlessScenario<Base: ModelValidationScenario>: ModelValidatio
     typealias Machine = Base.Machine
     typealias Property = Base.Property
     let base: Base
+    var compilationIdentity: String { base.compilationIdentity }
     var name: String { base.name }
     var displayName: String { base.displayName }
     var checking: ModelChecks<Property> { base.checking }
@@ -488,7 +620,4 @@ private struct RenderlessScenario<Base: ModelValidationScenario>: ModelValidatio
     var deadlockExpectation: ValidationExpectation? { base.deadlockExpectation }
     var formalPropertyNames: [Property: String] { base.formalPropertyNames }
     func initialMachines() throws -> [Machine] { try base.initialMachines() }
-    func render() throws -> RenderedSpecification { throw RenderlessError.called }
 }
-
-private enum RenderlessError: Error { case called }

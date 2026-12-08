@@ -1,9 +1,17 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 import SwiftTLA
 import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct LoopInvarianceCorpusCheckingTests {
+    private func weakNextFrame(in module: String) throws -> [String] {
+        let clause = try #require(module.firstMatch(of: #/WF_<<([^>]+)>>\(Next\)/#))
+        return clause.1.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.sorted()
+    }
+
     @Test("LoopInvariance references resolve model-owned scenarios and preserve pinned inputs")
     func resolvesPinnedReferences() throws {
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
@@ -15,7 +23,7 @@ struct LoopInvarianceCorpusCheckingTests {
             let scenario = try #require(try reference.resolveScenario())
             #expect(scenario.name == name)
             #expect(registered.contains { $0.id == reference.id && $0.scenario.name == name })
-            let rendered = try scenario.render()
+            let rendered = try renderCorpusValidation(scenario)
             #expect(rendered.checksDeadlock)
             #expect(rendered.checkNames.count == 4)
         }
@@ -39,7 +47,7 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("MCQuicksort exhausts its native graph with every upstream property satisfied")
     func completeQuicksortGraph() throws {
-        let scenario = try #require(QuicksortModel.validationScenarios().first)
+        let scenario = try #require(QuicksortChecks.scenarios.first)
         let run = try NativeScenarioRun(scenario, maximumStates: 10_000)
         try run.validateExpectations()
         let graph = try #require(run.native.graph)
@@ -54,7 +62,7 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("MCBinarySearch exhausts its native graph with every upstream property satisfied")
     func completeBinarySearchGraph() throws {
-        let scenario = try #require(BinarySearchModel.validationScenarios().first)
+        let scenario = try #require(BinarySearchChecks.scenarios.first)
         let run = try NativeScenarioRun(scenario, maximumStates: 100_000)
         try run.validateExpectations()
         let graph = try #require(run.native.graph)
@@ -69,51 +77,54 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("MCQuicksort retains every pivot and duplicate-preserving partition")
     func preservesQuicksortChoices() throws {
-        let scenario = try #require(QuicksortModel.validationScenarios().first)
+        let scenario = try #require(QuicksortChecks.scenarios.first)
         #expect(scenario.name == "MCQuicksort")
         let initial = try scenario.initialMachines()
         #expect(initial.count == 120)
         #expect(initial.allSatisfy { machine in
             let state = machine.state
-            return (1...4).contains(state.seq.count) && state.seq == state.seq0
-                && state.U == Set([Set(1...state.seq.count)])
-                && state.seq.allSatisfy { (1...3).contains($0) }
+            return (1...4).contains(state.sequence.count) && state.sequence == state.originalSequence
+                && state.pendingRanges == Set([Set(1...state.sequence.count)])
+                && state.sequence.allSatisfy { (1...3).contains($0) }
         })
-        let machine = try #require(initial.first { $0.state.seq == [2, 1, 2] })
+        let machine = try #require(initial.first { $0.state.sequence == [2, 1, 2] })
         let successors = try machine.successors()
         #expect(successors.count == 3)
-        #expect(successors.allSatisfy { $0.machine.state.seq0 == [2, 1, 2] })
+        #expect(successors.allSatisfy { $0.machine.state.originalSequence == [2, 1, 2] })
         for (sequence, intervals) in [
             ([1, 2, 2], Set([Set([1]), Set([2, 3])])),
             ([1, 2, 2], Set([Set([1, 2]), Set([3])])),
             ([2, 1, 2], Set([Set([1, 2]), Set([3])]))
         ] {
-            #expect(successors.contains { $0.machine.state.seq == sequence && $0.machine.state.U == intervals })
+            #expect(successors.contains { $0.machine.state.sequence == sequence && $0.machine.state.pendingRanges == intervals })
         }
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == Set(["PCorrect", "TypeOK", "Inv", "Termination"]))
         #expect(rendered.checksDeadlock)
-        #expect(rendered.tlaBundle.tla.contains("WF_<<pc, seq, seq0, U>>(Next)"))
+        #expect(try weakNextFrame(in: rendered.tlaBundle.tla) == ["U", "pc", "seq", "seq0"])
     }
 
     @Test("MCBinarySearch preserves positive sorted inputs and every selected property")
     func preservesBinarySearchConfiguration() throws {
-        let scenario = try #require(BinarySearchModel.validationScenarios().first)
+        let scenario = try #require(BinarySearchChecks.scenarios.first)
         #expect(scenario.name == "MCBinarySearch")
         let initial = try scenario.initialMachines()
         #expect(initial.count == 6_430)
-        #expect(initial.allSatisfy { machine in
+        let validInputs = initial.allSatisfy { machine in
             let state = machine.state
-            return (1...8).contains(state.seq.count)
-                && state.seq == state.seq.sorted()
-                && state.seq.allSatisfy { (1...5).contains($0) }
-                && (1...5).contains(state.val)
-                && state.low == 1 && state.high == state.seq.count && state.result == 0
-        })
-        let rendered = try scenario.render()
+            let sequence = state.sortedValues
+            let validLength = (1...8).contains(sequence.count)
+            let validElements = sequence.allSatisfy { (1...5).contains($0) }
+            let sorted = sequence == sequence.sorted()
+            let validTarget = (1...5).contains(state.searchValue)
+            let fullSearchRange = state.low == 1 && state.high == sequence.count
+            return validLength && validElements && sorted && validTarget && fullSearchRange && state.result == 0
+        }
+        #expect(validInputs)
+        let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == Set(["resultCorrect", "TypeOK", "Inv", "Termination"]))
         #expect(rendered.checksDeadlock)
-        #expect(rendered.tlaBundle.tla.contains("WF_<<pc, seq, val, low, high, result>>(Next)"))
+        #expect(try weakNextFrame(in: rendered.tlaBundle.tla) == ["high", "low", "pc", "result", "seq", "val"])
         #expect(rendered.tlaBundle.cfg.contains("PROPERTY Termination"))
     }
 }

@@ -1,12 +1,15 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct NQueensCorpusStateGraphTests {
     @Test("The retained TLC NoSolutions counterexample belongs to the complete native graph")
     func decodesTLCCollectionCounterexample() throws {
-        let scenario = try #require(NQueensModel.validationScenarios().first)
+        let scenario = NQueensChecks.fourQueens
         let native = try scenario.explore(maximumStates: 5_000)
         let graph = try CanonicalGraph(native)
         let fixture = URL(fileURLWithPath: #filePath)
@@ -23,31 +26,31 @@ struct NQueensCorpusStateGraphTests {
 
     @Test("FourQueens preserves its complete graph, generated transitions, and selected properties")
     func completeConfiguredGraph() throws {
-        let scenario = try #require(NQueensModel.validationScenarios().first)
-        let machine = try NQueensModel.makeMachine(configuration: scenario.configuration)
+        let scenario = NQueensChecks.fourQueens
+        let machine = try NQueensModel.Machine.makeMachine(configuration: scenario.configuration)
         let native = try scenario.explore(maximumStates: 5_000)
         #expect(!native.safetyViolations.isEmpty)
         for (snapshot, violations) in native.safetyViolations {
             #expect(violations == [.invariant(.NoSolutions)])
-            #expect(!snapshot.state.sols.isEmpty)
+            #expect(!snapshot.state.solutions.isEmpty)
         }
         #expect(native.temporalResults[.Termination]?.status == .satisfied)
         let exported = try CanonicalGraph(native)
         #expect(exported.states.count == 786)
-        let rendered = try scenario.render()
+        let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["Invariant", "TypeInvariant", "NoSolutions", "Termination"])
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("CONSTANT N = 4"))
         struct Edge: Hashable {
-            let source: NQueensModel.Snapshot
-            let action: NQueensModel.Action
-            let target: NQueensModel.Snapshot
+            let source: NQueensModel.Machine.Snapshot
+            let action: NQueensModel.Machine.Action
+            let target: NQueensModel.Machine.Snapshot
         }
         let checkedEdges = Set(native.transitions.flatMap { source, transitions in
             transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
         })
         var pending = try scenario.initialMachines()
-        var states: Set<NQueensModel.Snapshot> = []
+        var states: Set<NQueensModel.Machine.Snapshot> = []
         var edges: Set<Edge> = []
         while let current = pending.popLast() {
             guard states.insert(current.snapshot).inserted else { continue }
@@ -56,8 +59,8 @@ struct NQueensCorpusStateGraphTests {
                 let successors = try current.successors(for: action)
                 var sent = current
                 if successors.count == 1 {
-                    let transition = try sent.send(action)
-                    #expect(transition.after == successors[0].state)
+                    try sent.send(action)
+                    #expect(sent.state == successors[0].state)
                     #expect(sent.snapshot == successors[0].snapshot)
                 } else {
                     #expect(throws: GeneratedMachineError.ambiguousAction) { try sent.send(action) }
@@ -81,15 +84,15 @@ struct NQueensCorpusStateGraphTests {
             return
         }
         #expect(try Set(native.transitions.keys.filter { try isDone($0, $0) }) == [terminal])
-        #expect(terminal.state.todo.isEmpty)
-        #expect(terminal.state.sols == [[2, 4, 1, 3], [3, 1, 4, 2]])
+        #expect(terminal.state.pending.isEmpty)
+        #expect(terminal.state.solutions == [[2, 4, 1, 3], [3, 1, 4, 2]])
     }
 
     @Test("FourQueens stops at NoSolutions without claiming its unevaluated properties passed")
     func noSolutionsProducesCounterexample() throws {
-        let scenario = try #require(NQueensModel.validationScenarios().first)
+        let scenario = NQueensChecks.fourQueens
         let run = try NativeScenarioRun(scenario, maximumStates: 5_000)
-        let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 5_000), rendered: scenario.render())
+        let exhaustive = try NativeModelRun(scenario.explore(maximumStates: 5_000), rendered: renderCorpusValidation(scenario))
         try run.validateExpectations()
         guard case .violated(let trace) = run.native.checks.properties["NoSolutions"] else {
             Issue.record("Expected the NoSolutions counterexample")

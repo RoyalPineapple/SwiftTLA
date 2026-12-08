@@ -2,6 +2,7 @@ import Testing
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 
 struct NativeEnablednessTests {
     @Test("enabledness retains its Boolean type and yields to lexical record bindings")
@@ -19,24 +20,24 @@ struct NativeEnablednessTests {
 
     @Test("bound independent steps share enabledness and fairness across configuration, checking, and export")
     func boundSteps() throws {
-        let scenario = try #require(BoundStepEnabledness.validationScenarios().first)
+        let scenario = try #require(BoundStepEnabledness.Machine.validationScenarios().first)
         let graph = try scenario.explore(maximumStates: 10)
         #expect(graph.transitions.count == 4)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.temporalResults[.Finished]?.status == .satisfied)
-        let rendered = try scenario.render().tlaBundle.tla
+        let rendered = try compiledFixture(BoundStepEnabledness.self, in: "EnablednessFixtures.swift").render(validation: scenario).tlaBundle.tla
         #expect(rendered.contains("ENABLED"))
         #expect(rendered.contains("WF_count((\\E amount \\in choices: advance(amount)))"))
         #expect(rendered.contains("SF_count(finish)"))
         let configuration = try BoundStepEnabledness.Configuration(choices: [])
-        let empty = try BoundStepEnabledness.makeMachine(configuration: configuration)
+        let empty = try BoundStepEnabledness.Machine.makeMachine(configuration: configuration)
         #expect(try empty.enabledActions().isEmpty)
         #expect(try empty.violatedInvariants(atLevel: 1).isEmpty)
     }
 
     @Test("Native action guards evaluate enabledness only when demanded")
     func actionGuards() throws {
-        let machine = try GuardedEnabledness.makeMachine()
+        let machine = try GuardedEnabledness.Machine.makeMachine()
         #expect(try machine.successors(for: .blocked).isEmpty)
         let next = try machine.successors(for: .guardedStay)
         #expect(next.count == 1)
@@ -46,13 +47,13 @@ struct NativeEnablednessTests {
 
     @Test("State predicates preserve short-circuit enabledness and demanded failures")
     func statePredicates() throws {
-        let machine = try GuardedEnabledness.makeMachine()
+        let machine = try GuardedEnabledness.Machine.makeMachine()
         #expect(try machine.satisfiesStateConstraint())
         #expect(try machine.violatedInvariants(checking: [.guardedInvariant], atLevel: 1).isEmpty)
         #expect(try machine.matchedReachabilityProperties(checking: [.guardedReachable]) == [.guardedReachable])
         #expect(throws: (any Error).self) { try machine.violatedInvariants(checking: [.demandedInvariant], atLevel: 1) }
         #expect(throws: (any Error).self) { try machine.matchedReachabilityProperties(checking: [.demandedReachable]) }
-        let rendered = try GuardedEnabledness.render().tlaBundle.root.tla
+        let rendered = try compiledFixture(GuardedEnabledness.self, in: "EnablednessFixtures.swift").render().tlaBundle.root.tla
         #expect(rendered.contains("IF (count > 0) THEN ENABLED divide ELSE FALSE"))
     }
 }

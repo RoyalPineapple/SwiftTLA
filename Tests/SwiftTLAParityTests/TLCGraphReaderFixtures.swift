@@ -1,30 +1,33 @@
-import Darwin
 import Foundation
+#if canImport(os)
 import os
+#else
+import Synchronization
+#endif
 import Testing
 import SwiftTLA
-import UpstreamParity
+@testable import UpstreamParity
 
 func testReferencePin() throws -> TLCReferencePin {
   let root = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
   let data = try Data(contentsOf: root.appendingPathComponent("Verification/FiniteGraph/toolchain.json"))
-  let toolchain = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-  let tlc = try #require(toolchain["tlc"] as? [String: Any])
-  let jar = try #require(tlc["jar"] as? [String: Any])
-  let java = try #require(toolchain["java"] as? [String: Any])
-  let archives = try #require(java["archives"] as? [String: Any])
-  let arm64 = try #require(archives["arm64"] as? [String: Any])
-  let bridge = try #require(toolchain["bridge"] as? [String: Any])
+  let toolchain = try JSONDecoder().decode(PinnedTLCToolchain.self, from: data)
+  #if arch(arm64)
+  let architecture = "arm64"
+  #else
+  let architecture = "x86_64"
+  #endif
+  let archive = try #require(toolchain.java.archives[architecture])
   return try TLCReferencePin(
-    tag: try #require(tlc["tag"] as? String),
-    commit: try #require(tlc["commit"] as? String),
-    jarSHA256: try #require(jar["sha256"] as? String),
-    javaDistribution: try #require(java["distribution"] as? String),
-    javaVersion: try #require(java["version"] as? String),
-    javaArchiveSHA256: try #require(arm64["sha256"] as? String),
-    bridgeClass: try #require(bridge["class"] as? String),
-    bridgeSourceHashes: try #require(bridge["sources"] as? [String: String]),
+    tag: toolchain.tlc.tag,
+    commit: toolchain.tlc.commit,
+    jarSHA256: toolchain.tlc.jar.sha256,
+    javaDistribution: toolchain.java.distribution,
+    javaVersion: toolchain.java.version,
+    javaArchiveSHA256: archive.sha256,
+    bridgeClass: toolchain.bridge.class,
+    bridgeSourceHashes: toolchain.bridge.sources,
     bridgeBinarySHA256: SHA256.hex(Data("test bridge binary".utf8))
   )
 }
@@ -330,9 +333,19 @@ func header(_ finiteGraphCase: FiniteGraphCase) throws -> String {
   return try #require(String(data: data, encoding: .utf8))
 }
 final class RecordingTLCExecutor: TLCProcessExecuting, Sendable {
-  private let storage: OSAllocatedUnfairLock<(pending: [TLCProcessResult], requests: [TLCProcessRequest])>
+  private typealias Storage = (pending: [TLCProcessResult], requests: [TLCProcessRequest])
+  #if canImport(os)
+  private let storage: OSAllocatedUnfairLock<Storage>
+  #else
+  private let storage: Mutex<Storage>
+  #endif
+
   init(results: [TLCProcessResult]) {
+    #if canImport(os)
     storage = OSAllocatedUnfairLock(initialState: (pending: results, requests: []))
+    #else
+    storage = Mutex((pending: results, requests: []))
+    #endif
   }
   var requests: [TLCProcessRequest] {
     storage.withLock { $0.requests }

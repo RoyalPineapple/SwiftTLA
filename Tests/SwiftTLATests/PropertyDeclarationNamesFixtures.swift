@@ -2,32 +2,31 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct QualifiedPropertyClaims {
-    enum Step: String, CaseIterable { case stay }
+enum QualifiedPropertyClaims {
+    struct State {
+        var value: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("QualifiedPropertyClaims") {
-            let safe = SwiftTLA.Invariant()
-            let reachable = SwiftTLA.Reachable()
-            let always = SwiftTLA.Always()
-            let eventually = SwiftTLA.Eventually()
-            let recurring = SwiftTLA.AlwaysEventually()
-            let stable = SwiftTLA.EventuallyAlways()
-            let response = SwiftTLA.LeadsTo()
-            let loop = Algorithm(label: "Loop", scoped: { scope in
-                let value = scope.sharedVar(_name: "value", initial: 0)
-                Do(Step.stay) {
-                    Assign(value, to: value)
-                    Goto(Step.stay)
+        #spec(State.self, actions: Action.self, named: "QualifiedPropertyClaims") { state in
+            let loop = Algorithm(label: "Loop") {
+                Do(Action.stay) {
+                    Assign(state.value, to: state.value)
+                    Goto(Action.stay)
                 }
-                safe { value == 0 }
-                reachable { value == 0 }
-                always(value == 0)
-                eventually(value == 0)
-                recurring(value == 0)
-                stable(value == 0)
-                response(value == 0, value == 0)
-            })
+                Invariant("safe") { state.value == 0 }
+                Reachable("reachable") { state.value == 0 }
+                Always("always", state.value == 0)
+                Eventually("eventually", state.value == 0)
+                AlwaysEventually("recurring", state.value == 0)
+                EventuallyAlways("stable", state.value == 0)
+                LeadsTo("response", state.value == 0, state.value == 0)
+            }
             loop
             let all = Validation(label: "All") {}
             all

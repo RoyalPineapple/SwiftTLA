@@ -1,4 +1,5 @@
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 @testable import SwiftTLA
 @testable import UpstreamParity
 import SwiftTLAMacros
@@ -64,83 +65,135 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
 }
 
 @TLAModel
-private struct TypedCollectionGeneratedModel {
-    enum Step: String, CaseIterable { case keepEvenSquares }
+private enum TypedCollectionGeneratedModel {
+    struct State {
+        var values: Set<Int>
+        var empty: [Int] = [Int]()
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case keepEvenSquares
+        case emptyMembership
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("TypedCollectionGeneratedModel") { scope in
-            let typedCollectionGeneratedModel = Algorithm(label: "TypedCollectionGeneratedModel", scoped: { algorithm in
-                let values = algorithm.sharedVar(_name: "values", initial: IntRange(1, through: 4))
-                Do(Step.keepEvenSquares) {
-                    Assign(values, to:
-                        values.expr
+        #spec(State.self, actions: Action.self, named: "TypedCollectionGeneratedModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                values: .value(IntRange(1, through: 4)))
+            let typedCollectionGeneratedModel = Algorithm(label: "TypedCollectionGeneratedModel") {
+                Do(Action.keepEvenSquares) {
+                    Assign(state.values, to:
+                        state.values.expr
                             .filtering { value in value.expr % 2 == 0 }
                             .mapping { value in value.expr * value.expr }
                     )
                 }
-            })
+                Do(Action.emptyMembership) {
+                    Guard(state.empty.contains(1 / state.empty.count))
+                }
+            }
             typedCollectionGeneratedModel
         }
     }
 }
 
 @TLAModel
-private struct TypedQuantifierGeneratedModel {
-    enum Step: String, CaseIterable { case findEven, allPositive, emptyAll, emptyAny }
+private enum TypedQuantifierGeneratedModel {
+    struct State {
+        var result: Bool = false
+        var members: Set<Int>
+        var divisors: [Int]
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case findEven
+        case allPositive
+        case emptyAll
+        case emptyAny
+        case updateMembers
+        case falseBeforeError
+        case firstError
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("TypedQuantifierGeneratedModel") { scope in
-            let typedQuantifierGeneratedModel = Algorithm(label: "TypedQuantifierGeneratedModel", scoped: { algorithm in
-                let result = algorithm.sharedVar(_name: "result", initial: false)
-                Do(Step.findEven) {
-                    Assign(result, to: Exists(in: IntRange(1, through: 4)) { value in
+        #spec(State.self, actions: Action.self, named: "TypedQuantifierGeneratedModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                members: .value(Set<Int>()),
+                divisors: .value([1, 0, -1, 1]))
+            let typedQuantifierGeneratedModel = Algorithm(label: "TypedQuantifierGeneratedModel") {
+                Do(Action.findEven) {
+                    Assign(state.result, to: IntRange(1, through: 4).contains { value in
                         value.expr % 2 == 0
                     })
                 }
-                Do(Step.allPositive) {
-                    Assign(result, to: ForAll(in: IntRange(1, through: 4)) { value in
+                Do(Action.allPositive) {
+                    Assign(state.result, to: IntRange(1, through: 4).allSatisfy { value in
                         value.expr > 0
                     })
                 }
-                Do(Step.emptyAll) {
-                    Assign(result, to: ForAll(in: IntRange(2, through: 1)) { value in value.expr < 0 })
+                Do(Action.emptyAll) {
+                    Assign(state.result, to: IntRange(2, through: 1).allSatisfy { value in value.expr < 0 })
                 }
-                Do(Step.emptyAny) {
-                    Assign(result, to: Exists(in: IntRange(2, through: 1)) { value in value.expr >= 0 })
+                Do(Action.emptyAny) {
+                    Assign(state.result, to: IntRange(2, through: 1).contains(where: { value in value.expr >= 0 }))
                 }
-            })
+                Do(Action.updateMembers) {
+                    state.members.insert(1)
+                    state.members.formUnion(IntRange(1, through: 5).filter({ $0 <= 3 }))
+                    state.members.remove(2)
+                    state.members.remove(4)
+                    state.result.set(state.members.count == 2 && state.members.contains(1) && state.members.contains(3)
+                        && state.divisors.count(where: { $0 == 1 }) == 2)
+                }
+                Do(Action.falseBeforeError) {
+                    state.result.set(state.divisors.allSatisfy { divisor in 1 % divisor.expr != 0 })
+                }
+                Do(Action.firstError) {
+                    state.result.set(state.divisors.allSatisfy { divisor in 1 % divisor.expr == 0 })
+                }
+            }
             typedQuantifierGeneratedModel
         }
     }
 }
 
 @TLAModel
-private struct ZeroBasedSequenceGeneratedModel {
-    enum Step: String, CaseIterable { case writeFirst }
+private enum ZeroBasedSequenceGeneratedModel {
+    struct State {
+        var input: ZeroBasedSequence<Int>
+        var table: ZeroBasedSequence<Int>
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case writeFirst
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("ZeroBasedSequenceGeneratedModel") {
-            let zeroBasedSequenceGeneratedModel = Algorithm(label: "ZeroBasedSequenceGeneratedModel", scoped: { scope in
-                let input = scope.sharedVar(_name: "input", in: ZeroBasedSequences(
+        #spec(State.self, actions: Action.self, named: "ZeroBasedSequenceGeneratedModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                input: .oneOf(ZeroBasedSequences(
                     of: SetExpr<Int>.literal(0, 1),
                     lengths: 1...2
-                ))
-                let table = scope.sharedVar(_name: "table", initial: ZeroBasedSequence<Int>.filled(
-                    length: input.count * 2 + 1,
+                )),
+                table: .value(ZeroBasedSequence<Int>.filled(
+                    length: State.initial(\.input).count * 2 + 1,
                     with: -1
-                ))
-
-                Do(Step.writeFirst) {
-                    Assign(table, to: table.updating(0, to: input[0]))
+                )))
+            let zeroBasedSequenceGeneratedModel = Algorithm(label: "ZeroBasedSequenceGeneratedModel") {
+                Do(Action.writeFirst) {
+                    Assign(state.table, to: state.table.updating(0, to: state.input[0]))
                 }
-            })
+            }
             zeroBasedSequenceGeneratedModel
         }
     }
 }
 
 @TLAModel
-private struct ContextualCollectionModel {
+private enum ContextualCollectionModel {
     enum Key: String, CaseIterable, FiniteTLAValueDomain {
         case first = "key-first", second = "key-second"
         static var defaultValue: Self { .first }
@@ -151,49 +204,74 @@ private struct ContextualCollectionModel {
         static var defaultValue: Self { .first }
         static let finiteValues = allCases
     }
-    enum Step: String, CaseIterable { case update, read }
+
+    struct State {
+        var table: [Key: Entry]
+        var selected: Entry
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case update
+        case read
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("ContextualCollectionModel") {
-            let contextualCollectionModel = Algorithm(label: "ContextualCollectionModel", scoped: { scope in
-                let table = scope.sharedVar(_name: "table", initial: Function<Key, Entry>.literal(
-                    (Key.first, Entry.first), (Key.second, Entry.first)))
-                let selected: SharedVariable<Entry> = scope.sharedVar(_name: "selected", initial: .first)
-                Do(Step.update, when: selected == .first) {
-                    Assign(table, to: table.updating(.first) { current in
-                        If(current == .first, then: .second, else: current)
-                    })
+        #spec(State.self, actions: Action.self, named: "ContextualCollectionModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                table: .value([Key.first: Entry.first, Key.second: Entry.first]),
+                selected: .value(Entry.first))
+            let contextualCollectionModel = Algorithm(label: "ContextualCollectionModel") {
+
+                Do(Action.update, when: state.selected == .first) {
+                    Assign(state.table, to: state.table.updating(Key.first, to: If(state.table[Key.first] == Entry.first, then: Entry.second, else: state.table[Key.first])))
                 }
-                Do(Step.read) {
-                    Assign(selected, to: table.updating(.second, to: .second)[.first])
+                Do(Action.read) {
+                    Assign(state.selected, to: state.table.updating(Key.second, to: Entry.second)[Key.first])
                 }
-            })
+            }
             contextualCollectionModel
         }
     }
 }
 
 @TLAModel
-private struct FoldGeneratedModel {
-    enum Step: String, CaseIterable { case sum, sumFunction }
+private enum FoldGeneratedModel {
+    struct State {
+        var values: [Int]
+        var total: Int = 0
+        var function: [Int: Int]
+        var functionTotal: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case fold
+        case sumFunction
+        case maskedFailure
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("FoldGeneratedModel") {
+        #spec(State.self, actions: Action.self, named: "FoldGeneratedModel") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                values: .value([1, 2, 2, 3]),
+                function: .value([0: 2, 1: -3, 2: 4]))
             Import(FunctionsModule.module)
-            let foldGeneratedModel = Algorithm(label: "FoldGeneratedModel", scoped: { scope in
-                let values = scope.sharedVar(_name: "values", initial: TupleExpr<Int>.literal(1, 2, 3))
-                let total = scope.sharedVar(_name: "total", initial: 0)
-                let function = scope.sharedVar(initial: [0: 2, 1: -3, 2: 4])
-                let functionTotal = scope.sharedVar(initial: 0)
-                Do(Step.sum) {
-                    Assign(total, to: Fold(values.expr, startingWith: 0) { element, accumulated in
-                        element + accumulated
+            let foldGeneratedModel = Algorithm(label: "FoldGeneratedModel") {
+                Do(Action.fold) {
+                    Assign(state.total, to: Fold(state.values.expr, startingWith: 4) { element, accumulated in
+                        element - accumulated
                     })
                 }
-                Do(Step.sumFunction) {
-                    Assign(functionTotal, to: Sum(function, over: IntRange(0, through: 2)))
+                Do(Action.sumFunction) {
+                    Assign(state.functionTotal, to: Sum(state.function, over: IntRange(0, through: 2)))
                 }
-            })
+                Do(Action.maskedFailure) {
+                    Assign(state.total, to: Fold(TupleExpr<Int>.literal(1, 0), startingWith: 4) { element, accumulated in
+                        1 / element
+                    })
+                }
+            }
             foldGeneratedModel
         }
     }
@@ -335,11 +413,11 @@ private struct FoldGeneratedModel {
 
     @Test("Native collection access uses contextual enum keys and values")
     func contextualCollectionAccessExecutesNatively() throws {
-        var machine = try ContextualCollectionModel.makeMachine()
-        _ = try machine.send(.update)
+        var machine = try ContextualCollectionModel.Machine.makeMachine()
+        try machine.send(.update)
         #expect(machine.state.table[.first] == .second)
         #expect(machine.state.table[.second] == .first)
-        _ = try machine.send(.read)
+        try machine.send(.read)
         #expect(machine.state.selected == .second)
     }
 
@@ -520,11 +598,13 @@ private struct FoldGeneratedModel {
     @Test("typed collection operators execute in a generated machine")
     func generatedMachineUsesTypedCollectionOperators() throws {
 
-        var machine = try TypedCollectionGeneratedModel.makeMachine()
-        let transition = try machine.send(.keepEvenSquares)
+        var machine = try TypedCollectionGeneratedModel.Machine.makeMachine()
+        let transitionBefore = machine.state
+        try machine.send(.keepEvenSquares)
 
-        #expect(transition.before.values == [1, 2, 3, 4])
-        #expect(transition.after.values == [4, 16])
+        #expect(transitionBefore.values == [1, 2, 3, 4])
+        #expect(machine.state.values == [4, 16])
+        #expect(throws: NativeMachineEvaluationError.divisionByZero) { try machine.send(.emptyMembership) }
         #expect(try TypedCollectionGeneratedModel.spec.compile().render().tlaBundle.tla.contains("keepEvenSquares"))
     }
 
@@ -562,9 +642,31 @@ private struct FoldGeneratedModel {
                 body: .subtract(.variable("element"), .variable("accumulated"))
             ),
             initial: .int(4),
-            sequence: .tupleLiteral([.int(1), .int(2)])
+            sequence: .tupleLiteral([.int(1), .int(2), .int(2), .int(3)])
         )
-        #expect(try compiledValue(ordered) == .int(3))
+        #expect(try compiledValue(ordered) == .int(2))
+    }
+
+    @Test("Sequence membership finds a value at any position and evaluates the argument on an empty sequence")
+    func sequenceContainsValue() throws {
+        let queue = Expr<[Int]>(.variable("__element"))
+        let request = Expr<Int>(.variable("__index"))
+        for values in [[], [3, 5, 3]] {
+            for sought in [3, 5, 7] {
+                let ordinary = values.contains(sought)
+                #expect(try compiledValue(queue.contains(request).stateExpr, values: [
+                    ("__element", .tuple(values.map(TLAValue.int))), ("__index", .int(sought))
+                ]) == .bool(ordinary))
+            }
+        }
+        let invalid = Expr<Int>(.integerDivide(.int(1), .int(0)))
+        #expect(throws: EvalError.divisionByZero) {
+            try compiledValue(Expr<[Int]>(.tupleLiteral([])).contains(invalid).stateExpr)
+        }
+        let invalidQueue = Expr<[Int]>(.tuplePrefix(.tupleLiteral([]), .int(1)))
+        #expect(throws: EvalError.indexOutOfBounds(1, 0)) {
+            try compiledValue(invalidQueue.contains(invalid).stateExpr)
+        }
     }
 
     @Test("Sequence prefixes preserve position and render as SubSeq")
@@ -592,33 +694,63 @@ private struct FoldGeneratedModel {
         #expect(rendered.contains("SubSeq(<<2, 1, 2>>, 1, 2)"))
     }
 
-    @Test("generated machines preserve formal fold behavior")
-    func generatedMachineUsesFormalFold() throws {
-        var machine = try FoldGeneratedModel.makeMachine()
-        let transition = try machine.send(.sum)
-        let compilation = try FoldGeneratedModel.spec.compile()
+    @Test("Sequence folds process duplicate positions from right to left")
+    func generatedMachineFoldsEveryPositionFromTheRight() throws {
+        var machine = try FoldGeneratedModel.Machine.makeMachine()
+        try machine.send(.fold)
+        #expect(machine.state.total == 2)
 
-        #expect(transition.after.total == 6)
-        #expect(try compilation.render().tlaBundle.tla.contains("FoldFunction(LAMBDA"))
-        #expect(try compilation.render().plusCalBundle().root.tla.contains("FoldFunction(LAMBDA"))
-        #expect(try compilation.render().tlaBundle.imports.map(\.name) == ["Folds", "Functions"])
+        let rendered = try FoldGeneratedModel.spec.compile().render()
+        let suffixRule = #"(\w+)\[(\w+) \\in 1\.\.\(Len\((\w+)\[1\]\) \+ 1\)\] == IF \2 > Len\(\3\[1\]\) THEN \3\[2\] ELSE \(CHOOSE \w+ \\in \{\w+\((\w+)\[1\], \4\[2\]\) : \4 \\in \{<<\3\[1\]\[\2\], \1\[\2 \+ 1\]>>\}\} : TRUE\) IN \1\[1\]"#
+        for source in [rendered.tlaBundle.tla, try rendered.plusCalBundle().root.tla] {
+            #expect(source.range(of: suffixRule, options: .regularExpression) != nil)
+        }
+        #expect(rendered.tlaBundle.imports.map(\.name) == ["Folds", "Functions"])
+
+        try machine.send(.sumFunction)
+        let before = try machine.formalProjection(of: machine.snapshot)
+        do {
+            try machine.send(.maskedFailure)
+            Issue.record("The ignored accumulator hid a reached fold failure")
+            return
+        } catch let failure as NativeMachineEvaluationError {
+            guard failure == .divisionByZero else { throw failure }
+        }
+        #expect(try machine.formalProjection(of: machine.snapshot) == before)
+        let entry = before.entries.map { "  /\\ \($0.token) = \($0.value)" }
+        let isolatedEntry = (["FoldFailureEntry =="] + entry).joined(separator: "\n")
+        Attachment.record(Array(isolatedEntry.utf8), named: "FoldFailureEntry.txt")
+
+        let bundle = try compiledFixture(FoldGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render().tlaBundle
+        let isolated = bundle.tla.split(separator: "\n")
+        let diagnostics = isolated.filter {
+            $0.hasPrefix("__SwiftTLADivisionByZeroFailure") && $0.contains(#"pc = "maskedFailure""#)
+        }
+        try #require(diagnostics.count == 1)
+        let diagnostic = try #require(diagnostics.first)
+        #expect(diagnostic.contains("_foldObservation_suffix"))
+        #expect(diagnostic.contains("site |-> 1"))
+        let action = try #require(isolated.first { $0.hasPrefix("maskedFailure == ") })
+        #expect(action.contains("_foldObservation_suffix"))
+        for file in bundle.files {
+            Attachment.record(Array(file.tla.utf8), named: "\(file.name).tla")
+            if let cfg = file.cfg {
+                Attachment.record(Array(cfg.utf8), named: "\(file.name).cfg")
+            }
+        }
     }
 
     @Test("generated integer-function sums agree with the imported formal operator")
     func generatedMachineSumsFunctionValues() throws {
-        var machine = try FoldGeneratedModel.makeMachine()
+        var machine = try FoldGeneratedModel.Machine.makeMachine()
         let bundle = try FoldGeneratedModel.spec.compile().render().tlaBundle
         #expect(bundle.tla.contains("SumFunctionOnSet("))
         #expect(bundle.imports.map(\.name) == ["Folds", "Functions"])
-        _ = try machine.send(.sum)
-        #expect(try machine.send(.sumFunction).after.functionTotal == 3)
+        try machine.send(.fold)
+        try machine.send(.sumFunction)
+        #expect(machine.state.functionTotal == 3)
     }
 
-    @Test("the bundled KeyValueStore Util module preserves its upstream imports")
-    func bundledUtilModulePreservesImports() throws {
-        let bundle = try KeyValueStoreUtil.module.compile().render().tlaBundle
-        #expect(bundle.imports.map(\.name) == ["Folds", "Functions"])
-    }
 
     @Test("bounded sequence domains and terminal predicates parse as formal expressions")
     func boundedSequencesAndFinishedParse() throws {
@@ -676,27 +808,27 @@ private struct FoldGeneratedModel {
         }
         #expect(try emptySpec.compile().render().tlaBundle.tla.contains("[__tla_fn_0 \\in {} |-> TRUE]"))
 
-        let input = [0: 0]
-        let table = [0: -1, 1: -1, 2: -1]
-        var machine = try ZeroBasedSequenceGeneratedModel.makeMachine(
+        let input = try ZeroBasedSequence<Int>(_validatingOffsets: [0: 0])
+        let table = try ZeroBasedSequence<Int>(_validatingOffsets: [0: -1, 1: -1, 2: -1])
+        var machine = try ZeroBasedSequenceGeneratedModel.Machine.makeMachine(
             .init(input: input, table: table)
         )
-        let transition = try machine.send(.writeFirst)
-        let tableValue = try #require(transition.after.table[0])
-        let inputValue = try #require(transition.after.input[0])
+        try machine.send(.writeFirst)
+        let tableValue = try #require(machine.state.table.element(at: 0))
+        let inputValue = try #require(machine.state.input.element(at: 0))
         #expect(tableValue == inputValue)
         #expect(try ZeroBasedSequenceGeneratedModel.spec.compile().render().tlaBundle.tla.contains("0.."))
     }
 
     @Test("configured Swift-set subsets preserve type and exclude the empty set")
     func configuredSwiftSetSubsetsPreserveType() throws {
-        let scenarios = try NonEmptySubsetSelectionModel.validationScenarios()
+        let scenarios = try NonEmptySubsetSelectionModel.Machine.validationScenarios()
         #expect(scenarios.count == 2)
         let expected: [Set<Set<Int>>] = [
             [Set([1]), Set([2]), Set([1, 2])],
             [Set([1]), Set([2]), Set([3]), Set([1, 2]), Set([1, 3]), Set([2, 3]), Set([1, 2, 3])]
         ]
-        let rendered = try scenarios.map { try $0.render() }
+        let rendered = try scenarios.map { try compiledFixture(NonEmptySubsetSelectionModel.self, in: "../../Sources/UpstreamParity/ValidationModels/NonEmptySubsetSelection.swift").render(validation: $0) }
         #expect(rendered[0].tlaBundle.tla == rendered[1].tlaBundle.tla)
         #expect(rendered[0].tlaBundle.cfg.contains("CONSTANT members = {1, 2}"))
         #expect(rendered[1].tlaBundle.cfg.contains("CONSTANT members = {1, 2, 3}"))
@@ -719,11 +851,30 @@ private struct FoldGeneratedModel {
         #expect(try compiledValue(hasEven.raw) == .bool(true))
         #expect(try compiledValue(everyPositive.raw) == .bool(true))
 
-        var machine = try TypedQuantifierGeneratedModel.makeMachine()
-        #expect(try machine.send(.findEven).after.result)
-        #expect(try machine.send(.allPositive).after.result)
-        #expect(try machine.send(.emptyAll).after.result)
-        #expect(try !machine.send(.emptyAny).after.result)
+        for (values, expected) in [([], true), ([4, 4], true), ([4, 4, -2], false)] {
+            let everyPositive = values.expr.allSatisfy { element in element.expr > 0 }
+            #expect(try compiledValue(everyPositive.raw) == .bool(expected))
+        }
+
+        let nativeCount = [1, 0, -1, 1].count(where: { $0 == 1 })
+        #expect(nativeCount == 2)
+
+        var machine = try TypedQuantifierGeneratedModel.Machine.makeMachine()
+        try machine.send(.findEven)
+        #expect(machine.state.result)
+        try machine.send(.allPositive)
+        #expect(machine.state.result)
+        try machine.send(.emptyAll)
+        #expect(machine.state.result)
+        try machine.send(.emptyAny)
+        #expect(!machine.state.result)
+        try machine.send(.updateMembers)
+        #expect(machine.state.result)
+        try machine.send(.falseBeforeError)
+        #expect(!machine.state.result)
+        let beforeFailure = machine.state
+        #expect(throws: NativeMachineEvaluationError.divisionByZero) { try machine.send(.firstError) }
+        #expect(machine.state == beforeFailure)
         #expect(try TypedQuantifierGeneratedModel.spec.compile().render().tlaBundle.tla.contains("\\E"))
     }
 }

@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLAPlugin
+@testable import SwiftTLANativeCompiler
 import SwiftSyntax
 import SwiftParser
 @testable import SwiftTLA
@@ -199,7 +200,7 @@ import SwiftTLAMacros
         let compilation = try TypedFacadeEnumDomainMacro.spec.compile()
 
         #expect(compilation.description.identity == compilation.identity)
-        _ = try TypedFacadeEnumDomainMacro.makeMachine()
+        _ = try TypedFacadeEnumDomainMacro.Machine.makeMachine()
     }
 
     @Test("Invariant diagnostics identify a failed statement after valid local bindings", arguments: ["var mutable = 0", "UnsupportedPredicate()"])
@@ -257,7 +258,8 @@ import SwiftTLAMacros
     @Test func parseInitializedEnumVar() throws {
         let source = """
         { scope in
-            let mode = scope.sharedVar(initial: CameraMode.idle)
+            let mode = Var<CameraMode>("mode")
+            Variable(mode, CameraMode.idle)
         }
         """
         let closure = try parseSpecTestClosure(source)

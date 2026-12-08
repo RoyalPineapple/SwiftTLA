@@ -5,10 +5,10 @@ import UpstreamParity
 struct NativeRefinementCheckingTests {
     @Test("native refinement permits mapped stuttering independently of abstract exploration constraints")
     func acceptsNativeRefinement() throws {
-        let graph = try ReachabilityGraph(initialMachines: NativeRefinementCounter.initialMachines(), maximumStates: 10)
+        let graph = try ReachabilityGraph(initialMachines: NativeRefinementCounter.Machine.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.count == 5)
         #expect(graph.refinementFailures.isEmpty)
-        let exported = try NativeModelRun(graph, rendered: NativeRefinementCounter.render())
+        let exported = try NativeModelRun(graph, rendered: compiledFixture(NativeRefinementCounter.self, in: "NativeRefinementFixtures.swift").render())
         #expect(exported.checks.properties["Refines"] == .satisfied)
         #expect(exported.rendered.refinementNames == ["Refines"])
         #expect(!exported.rendered.temporalNames.contains("Refines"))
@@ -24,16 +24,16 @@ struct NativeRefinementCheckingTests {
     @Test("incomplete native exploration cannot establish refinement")
     func incompleteNativeExplorationCannotEstablishRefinement() throws {
         #expect(throws: ExplorationError.stateLimitExceeded(1)) {
-            try ReachabilityGraph(initialMachines: NativeRefinementCounter.initialMachines(), maximumStates: 1)
+            try ReachabilityGraph(initialMachines: NativeRefinementCounter.Machine.initialMachines(), maximumStates: 1)
         }
     }
 
     @Test("native refinement failures retain the actual initial state or violating edge")
     func reportsNativeRefinementFailures() throws {
-        for initial in try InvalidNativeRefinement.initialMachines() {
+        for initial in try InvalidNativeRefinement.Machine.initialMachines() {
             let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 4)
             let failure = try #require(graph.refinementFailures[.Refines])
-            let exported = try NativeModelRun(graph, rendered: InvalidNativeRefinement.render())
+            let exported = try NativeModelRun(graph, rendered: compiledFixture(InvalidNativeRefinement.self, in: "NativeRefinementFixtures.swift").render())
             guard case .violated(let trace) = exported.checks.properties["Refines"],
                   case .violated = exported.checks.properties["BelowTwo"],
                   case .violated = exported.checks.properties["ReachesFour"] else {
@@ -57,14 +57,14 @@ struct NativeRefinementCheckingTests {
 
     @Test("native refinement reports unfair mapped stuttering")
     func reportsAbstractFairnessViolation() throws {
-        let graph = try ReachabilityGraph(initialMachines: FairNativeRefinement.initialMachines(), maximumStates: 3)
+        let graph = try ReachabilityGraph(initialMachines: FairNativeRefinement.Machine.initialMachines(), maximumStates: 3)
         guard case .fairness(_, let witness) = try #require(graph.refinementFailures[.Refines]) else {
             Issue.record("Expected an abstract fairness counterexample")
             return
         }
         #expect(witness.cycle.first == witness.cycle.last)
         #expect(witness.cycleActions == [nil])
-        let exported = try NativeModelRun(graph, rendered: FairNativeRefinement.render())
+        let exported = try NativeModelRun(graph, rendered: compiledFixture(FairNativeRefinement.self, in: "NativeRefinementFixtures.swift").render())
         guard case .violated(let trace) = exported.checks.properties["Refines"] else {
             Issue.record("Expected a retained refinement counterexample")
             return
@@ -76,13 +76,26 @@ struct NativeRefinementCheckingTests {
 
     @Test("concrete fairness establishes abstract progress")
     func acceptsFairRefinement() throws {
-        let graph = try ReachabilityGraph(initialMachines: FairConcreteRefinement.initialMachines(), maximumStates: 3)
+        let initial = try FairConcreteRefinement.Machine.initialMachines()
+        let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 3)
         #expect(graph.refinementFailures.isEmpty)
+        var deferred = try ReachabilityGraph(initialMachines: initial, maximumStates: 3,
+            checking: .init(properties: [], checkDeadlock: false))
+        let machine = try #require(initial.first)
+        let failures = try machine.refinementFailures(in: &deferred, checking: [.Refines])
+        #expect(failures.isEmpty)
+        var failedQuery = try ReachabilityGraph(initialMachines: initial, maximumStates: 3,
+            checking: .init(properties: [], checkDeadlock: false), behavior: .specification,
+            fairness: [(name: "Next", isStrong: false, matches: { _ in true },
+                        changes: { _, _ in throw NativeMachineEvaluationError.noMatchingCase })])
+        #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
+            _ = try machine.refinementFailures(in: &failedQuery, checking: [.Refines])
+        }
     }
 
     @Test("abstract enabledness includes successors missing from the concrete graph")
     func checksUnreachableAbstractSuccessors() throws {
-        let graph = try ReachabilityGraph(initialMachines: StoppedConcreteRefinement.initialMachines(), maximumStates: 2)
+        let graph = try ReachabilityGraph(initialMachines: StoppedConcreteRefinement.Machine.initialMachines(), maximumStates: 2)
         guard case .fairness(_, let witness) = try #require(graph.refinementFailures[.Refines]) else {
             Issue.record("Expected missing abstract progress")
             return
@@ -92,14 +105,14 @@ struct NativeRefinementCheckingTests {
 
     @Test("refinement maps action enabledness from the generated machine")
     func mapsActionEnabledness() throws {
-        let initial = try #require(EnablednessNativeRefinement.initialMachines().first)
+        let initial = try #require(EnablednessNativeRefinement.Machine.initialMachines().first)
         #expect(try Set(initial.enabledActions()) == [.ready, .advance])
         let advanced = try #require(initial.successors().first { $0.action == .advance })
         #expect(try advanced.machine.enabledActions().isEmpty)
-        let graph = try ReachabilityGraph(initialMachines: EnablednessNativeRefinement.initialMachines(), maximumStates: 3)
+        let graph = try ReachabilityGraph(initialMachines: EnablednessNativeRefinement.Machine.initialMachines(), maximumStates: 3)
         #expect(graph.transitions.count == 2)
         #expect(graph.refinementFailures.isEmpty)
-        let exported = try NativeModelRun(graph, rendered: EnablednessNativeRefinement.render())
+        let exported = try NativeModelRun(graph, rendered: compiledFixture(EnablednessNativeRefinement.self, in: "NativeRefinementFixtures.swift").render())
         #expect(exported.checks.properties["Refines"] == .satisfied)
     }
 
@@ -107,13 +120,13 @@ struct NativeRefinementCheckingTests {
     func rejectsAbstractAssumptions() throws {
         #expect(throws: ExplorationError.assumptionViolated) {
             try ReachabilityGraph(
-                initialMachines: RejectedAbstractAssumptionRefinement.initialMachines(), maximumStates: 1)
+                initialMachines: RejectedAbstractAssumptionRefinement.Machine.initialMachines(), maximumStates: 1)
         }
     }
 
     @Test("concrete failures take precedence over unfinished refinement")
     func preservesConcreteFailures() throws {
-        let invalidInitial = try #require(InvalidNativeRefinement.initialMachines().first { $0.state.count == 0 })
+        let invalidInitial = try #require(InvalidNativeRefinement.Machine.initialMachines().first { $0.state.count == 0 })
         guard case .counterexample(let invariant) = try ReachabilityGraph.check(
             initialMachines: [invalidInitial], maximumStates: 2,
             checking: .init(properties: [.BelowTwo, .Refines], checkDeadlock: false)) else {
@@ -124,7 +137,7 @@ struct NativeRefinementCheckingTests {
         #expect(invariant.unevaluatedProperties.contains(.Refines))
 
         guard case .counterexample(let deadlock) = try ReachabilityGraph.check(
-            initialMachines: NativeRefinementCounter.initialMachines(), maximumStates: 5,
+            initialMachines: NativeRefinementCounter.Machine.initialMachines(), maximumStates: 5,
             checking: .init(properties: [.Refines], checkDeadlock: true)) else {
             Issue.record("Expected the concrete deadlock counterexample")
             return
@@ -133,11 +146,11 @@ struct NativeRefinementCheckingTests {
         #expect(deadlock.unevaluatedProperties == [.Refines])
 
         #expect(throws: ExplorationError.assumptionViolated) {
-            try ReachabilityGraph<RejectedConcreteAssumptionRefinement>.check(
-                initialMachines: RejectedConcreteAssumptionRefinement.initialMachines(), maximumStates: 1)
+            try ReachabilityGraph<RejectedConcreteAssumptionRefinement.Machine>.check(
+                initialMachines: RejectedConcreteAssumptionRefinement.Machine.initialMachines(), maximumStates: 1)
         }
         #expect(throws: ExplorationError.noInitialStates) {
-            try ReachabilityGraph<NativeRefinementCounter>.check(initialMachines: [], maximumStates: 1)
+            try ReachabilityGraph<NativeRefinementCounter.Machine>.check(initialMachines: [], maximumStates: 1)
         }
     }
 }

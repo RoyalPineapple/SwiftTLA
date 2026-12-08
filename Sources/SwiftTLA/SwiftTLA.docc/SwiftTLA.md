@@ -8,7 +8,7 @@ machine and a TLA+ export from the same `#spec` declaration.
 `SwiftTLA` contains the source language, compiler, generated-machine support,
 and formal renderers. `SwiftTLAMacros` contains `@TLAModel`.
 
-Application code uses generated `State`, `Action`, `Transition`, machine, and
+Application code uses generated `State`, `Action`, machine, and
 `Actor` types.
 
 ## Execute the generated machine
@@ -17,8 +17,8 @@ The generated machine runs the transitions that the model declares. It does
 not compile the source model at runtime or use an expression interpreter.
 
 ```swift
-var machine = try BoundedCounter.makeMachine()
-let transition = try machine.send(.advance)
+var machine = try BoundedCounter.Machine.makeMachine()
+try machine.send(.advance)
 ```
 
 For a finite model, `ReachabilityGraph` checks the same generated transitions.
@@ -26,7 +26,7 @@ The native check does not need TLC.
 
 ```swift
 let graph = try ReachabilityGraph(
-    initialMachines: BoundedCounter.initialMachines(),
+    initialMachines: BoundedCounter.Machine.initialMachines(),
     maximumStates: 100
 )
 let violations = graph.safetyViolations

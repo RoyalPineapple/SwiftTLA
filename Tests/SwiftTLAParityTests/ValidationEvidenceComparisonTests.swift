@@ -1,12 +1,14 @@
-import CryptoKit
+import PortTestScope
+import Crypto
 import Foundation
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct ValidationEvidenceComparisonTests {
     private let actions = [
-        RenderedAction(sourceName: "Next", arguments: [], renderedName: "Next"),
+        RenderedAction(sourceName: "advance", arguments: [], renderedName: "advance"),
         RenderedAction(sourceName: "Other", arguments: [], renderedName: "Other")
     ]
 
@@ -28,6 +30,36 @@ struct ValidationEvidenceComparisonTests {
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("missing view representative")) {
             try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
                 generated: missing, reference: second, actions: [actions[0]], in: root)
+        }
+    }
+
+    @Test("A positional vote matches its declared fields and rejects reversed field order")
+    func referenceRecordFieldsPreserveGraphIdentity() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let token = try #require(TLAStateProjection.Token(validating: "inboxes"))
+        func snapshot(_ votes: Set<TLAValue>) throws -> Data {
+            try CanonicalBinaryState.encode(TLAStateProjection(validating: [
+                .init(token: token, value: .tuple([.set(votes)]))
+            ]))
+        }
+        let empty = try snapshot([])
+        let published = try snapshot([.tuple([.int(1), .string("yes")]), .tuple([.int(2), .string("no")])])
+        let port = try snapshot([.record(["sender": .int(1), "echo": .string("yes")]),
+                                 .record(["sender": .int(2), "echo": .string("no")])])
+        let reference = root.appendingPathComponent("reference.bin.gz")
+        let generated = root.appendingPathComponent("generated.bin.gz")
+        try writeGzip(tlcGraph(edgeCount: 1, stateKeys: [empty, published]), to: reference)
+        try writeGzip(tlcGraph(edgeCount: 1, stateKeys: [empty, port]), to: generated)
+        for (fields, matches) in [(["sender", "echo"], true), (["echo", "sender"], false)] {
+            let catalog = PortCatalog(referenceTuples: ["fixture": ["inboxes": .init(in: [.sequence, .set], fields: fields)]])
+            let difference = try PortCatalog.$current.withValue(catalog) {
+                try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+                    generated: generated, reference: reference, actions: [actions[0]], in: root)
+            }
+            #expect((difference == nil) == matches)
         }
     }
 
@@ -178,10 +210,22 @@ struct ValidationEvidenceComparisonTests {
 
     @Test("a changed endpoint or action label fails despite matching counts")
     func differentLabeledEdgeFails() throws {
-        for (target, action) in [(UInt64(0), "Next"), (UInt64(1), "Other")] {
+        for (target, action) in [(UInt64(1), "advance"), (0, "advance"), (1, "Other")] {
             let root = try fixture(nativeEdgeTarget: target, nativeAction: action)
             defer { try? FileManager.default.removeItem(at: root) }
-            #expect(try compare(root).difference == "complete labeled edge set")
+            let oracle = root.appendingPathComponent("oracle")
+            let prepared = try ValidationEvidenceComparison.GeneratedSpool(oracle: oracle, caseID: "fixture",
+                actions: actions, directory: root.appendingPathComponent("shared"))
+            let difference = try compare(root, actions: actions, prepared: prepared).difference
+            #expect(difference == (target == 1 && action == "advance" ? nil : "complete labeled edge set"))
+            let reference = try fixture(tlcAction: action)
+            defer { try? FileManager.default.removeItem(at: reference) }
+            let upstream = try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+                generated: oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz"),
+                reference: reference.appendingPathComponent("oracle/tlc-graph/graph-events.bin.gz"),
+                actions: actions, in: root, prepared: prepared)
+            #expect(upstream == (action == "advance" ? nil : "complete labeled edge set"))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("shared").path).isEmpty)
         }
     }
 
@@ -247,7 +291,7 @@ struct ValidationEvidenceComparisonTests {
         bytes[key.lowerBound + 17] = 0xff
         let footer = bytes.count - (1 + 8 * 8 + 1 + 32)
         bytes.replaceSubrange((bytes.count - 32)..<bytes.count,
-            with: Data(CryptoKit.SHA256.hash(data: bytes[..<footer])))
+            with: Data(Crypto.SHA256.hash(data: bytes[..<footer])))
         try writeGzip(bytes, to: url)
         #expect(throws: ValidationEvidenceComparisonError.self) { _ = try compare(root) }
     }
@@ -289,7 +333,7 @@ struct ValidationEvidenceComparisonTests {
     func decisivePartialProcessComparesVerdicts() throws {
         let root = try fixture(graphComplete: false, tlcExitStatus: 12)
         defer { try? FileManager.default.removeItem(at: root) }
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == "All" })
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first { $0.name == "All" })
         let result = try ValidationEvidenceComparison.compare(
             scenario: scenario, caseID: "fixture", native: root.appendingPathComponent("native"),
             oracle: root.appendingPathComponent("oracle"), actions: actions,
@@ -307,7 +351,7 @@ struct ValidationEvidenceComparisonTests {
         let root = try fixture(graphComplete: false, tlcExitStatus: 12,
             nativeFailureProperty: "Unselected")
         defer { try? FileManager.default.removeItem(at: root) }
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == "All" })
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first { $0.name == "All" })
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("native decisive witness")) {
             _ = try ValidationEvidenceComparison.compare(
                 scenario: scenario, caseID: "fixture", native: root.appendingPathComponent("native"),
@@ -318,7 +362,7 @@ struct ValidationEvidenceComparisonTests {
 
     @Test("a native evaluation failure cannot be admitted as a safety counterexample")
     func unmatchedNativeEvaluationFailureFails() throws {
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == "All" })
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first { $0.name == "All" })
         for reason in [NativeMachineEvaluationError.noSatisfyingChoice,
                        .integerOverflow(.addition, operands: [Int.max, 1])] {
             let root = try fixture(graphComplete: false, tlcExitStatus: 12,
@@ -366,8 +410,8 @@ struct ValidationEvidenceComparisonTests {
     func otherPartialWitnessesReplay() throws {
         let root = try fixture(graphComplete: false, tlcExitStatus: 12)
         defer { try? FileManager.default.removeItem(at: root) }
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first)
-        let rendered = try scenario.render()
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first)
+        let rendered = try renderCorpusValidation(scenario)
         let oracle = root.appendingPathComponent("oracle")
         let reportURL = oracle.appendingPathComponent("oracle.json")
         let stdout = oracle.appendingPathComponent("tlc-graph/logs/tlc.stdout.log")
@@ -427,11 +471,29 @@ struct ValidationEvidenceComparisonTests {
         let generated = root.appendingPathComponent("generated.bin")
         let reference = root.appendingPathComponent("reference.bin")
         try tlcGraph(edgeCount: 1).write(to: generated)
-        try tlcGraph(edgeCount: 1, actionName: "Next",
+        try tlcGraph(edgeCount: 1, actionName: "advance",
             actionLocation: "<Move(0) line 2, col 1 to line 2, col 10 of module Example>")
             .write(to: reference)
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
             generated: generated, reference: reference, actions: [actions[0]], in: root) == nil)
+    }
+
+    @Test("upstream action names resolve across generated name allocation")
+    func allocatedActionMatchesPublishedSpelling() throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let generated = root.appendingPathComponent("generated.bin")
+        let reference = root.appendingPathComponent("reference.bin")
+        let action = RenderedAction(sourceName: "Next", emittedBaseName: "Next__2",
+            arguments: [], renderedName: "Next__2")
+        try tlcGraph(edgeCount: 1, actionName: "Next__2", actionLocation: "").write(to: generated)
+        try tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: "").write(to: reference)
+        #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+            generated: generated, reference: reference, actions: [action], in: root) == nil)
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("undeclared TLC action Next()")) {
+            try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+                generated: reference, reference: generated, actions: [action], in: root)
+        }
     }
 
     @Test("substituted TLC leaves remain available when the outer action is not declared")
@@ -442,14 +504,37 @@ struct ValidationEvidenceComparisonTests {
         let reference = root.appendingPathComponent("reference.bin")
         let location = "<Move(0) line 2, col 1 to line 2, col 10 of module Example>"
         try tlcGraph(edgeCount: 1, actionName: "Move", actionLocation: location).write(to: generated)
-        try tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: location).write(to: reference)
+        try tlcGraph(edgeCount: 1, actionName: "advance", actionLocation: location).write(to: reference)
         let leaf = RenderedAction(sourceName: "Move", arguments: [.int(0)], renderedName: "Move(0)")
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
             generated: generated, reference: reference, actions: [leaf], in: root) == nil)
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
-            "ambiguous TLC action Next() or Move(0)")) {
+            "ambiguous TLC action advance() or Move(0)")) {
             _ = try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
                 generated: generated, reference: reference, actions: [actions[0], leaf], in: root)
+        }
+    }
+
+    @Test("record-valued action labels preserve field values across TLC print orders")
+    func resolvesRecordAction() throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let generated = root.appendingPathComponent("generated.bin")
+        let reference = root.appendingPathComponent("reference.bin")
+        let request = TLAValue.record(["addr": .constant("a1"), "op": .string("Rd")])
+        let action = RenderedAction(sourceName: "Issue", arguments: [request], renderedName: "issue")
+        func graph(_ fields: String) -> Data {
+            tlcGraph(edgeCount: 1, actionName: "Issue",
+                actionLocation: "<Issue([\(fields)]) line 1, col 1 to line 1, col 8 of module Example>")
+        }
+        try graph(#"addr |-> a1, op |-> "Rd""#).write(to: generated)
+        try graph(#"op |-> "Rd", addr |-> a1"#).write(to: reference)
+        #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+            generated: generated, reference: reference, actions: [action], in: root) == nil)
+        try graph("op |-> Rd, addr |-> a1").write(to: reference)
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("undeclared TLC action Issue([addr|->a1,op|->Rd])")) {
+            try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+                generated: generated, reference: reference, actions: [action], in: root)
         }
     }
 
@@ -529,13 +614,20 @@ struct ValidationEvidenceComparisonTests {
         #expect(retained.result == "different")
     }
 
-    private func compare(_ root: URL, actions selectedActions: [RenderedAction]? = nil) throws -> ValidationEvidenceComparisonReport {
+    private func compare(_ root: URL, actions selectedActions: [RenderedAction]? = nil,
+        prepared: ValidationEvidenceComparison.GeneratedSpool? = nil) throws -> ValidationEvidenceComparisonReport {
         let report = try JSONDecoder().decode(NativeValidationReport.self,
             from: Data(contentsOf: root.appendingPathComponent("native/report.json")))
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == report.scenario })
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first { $0.name == report.scenario })
+        let rendered = try renderCorpusValidation(scenario)
+        if let selectedActions {
+            return try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
+                native: root.appendingPathComponent("native"), oracle: root.appendingPathComponent("oracle"),
+                actions: selectedActions, rendered: rendered, to: root.appendingPathComponent("comparison"), prepared: prepared)
+        }
         return try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
             native: root.appendingPathComponent("native"),
-            oracle: root.appendingPathComponent("oracle"), actions: selectedActions ?? actions,
+            oracle: root.appendingPathComponent("oracle"), rendered: rendered,
             to: root.appendingPathComponent("comparison"))
     }
 
@@ -548,7 +640,7 @@ struct ValidationEvidenceComparisonTests {
     }
 
     private func fixture(nativeTarget: Int = 1, nativeEdgeTarget: UInt64 = 1,
-        nativeAction: String = "Next", tlcAction: String = "Next",
+        nativeAction: String = "advance", tlcAction: String = "advance",
         nativeInitial: UInt64 = 0,
         edgeCount: Int = 1, reverseEdge: Bool = false, stateCount: Int = 2,
         graphComplete: Bool = true, tlcExitStatus: Int = 0,
@@ -561,8 +653,8 @@ struct ValidationEvidenceComparisonTests {
         try FileManager.default.createDirectory(at: native, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: tlc, withIntermediateDirectories: true)
         let name = scenarioName ?? (graphComplete ? "graphOnly" : "All")
-        let scenario = try #require(SelectedChecksModel.validationScenarios().first { $0.name == name })
-        let rendered = try scenario.render()
+        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().first { $0.name == name })
+        let rendered = try renderCorpusValidation(scenario)
         let graphChecks = rendered.checkNames.intersection(
             rendered.invariantNames.union(rendered.reachabilityNames))
         let graphBundle = try rendered.tlaBundle(checking: graphChecks,
@@ -697,9 +789,9 @@ struct ValidationEvidenceComparisonTests {
     }
 
     private func tlcGraph(edgeCount: Int, source: UInt64 = 101, target: UInt64 = 202,
-        actionName: String = "Next", actionLocation: String = "", reverseEdge: Bool = false,
+        actionName: String = "advance", actionLocation: String = "", reverseEdge: Bool = false,
         stateCount: Int = 2, lastEdgeTarget: Int? = nil, reverseStates: Bool = false,
-        viewRepresentativeOffset: Int? = nil, omitViewRepresentative: Bool = false) -> Data {
+        viewRepresentativeOffset: Int? = nil, omitViewRepresentative: Bool = false, stateKeys: [Data]? = nil) -> Data {
         var body = Data("STLAGRF2".utf8)
         body.append(1)
         append("fixture", to: &body)
@@ -710,7 +802,7 @@ struct ValidationEvidenceComparisonTests {
             body.append(2)
             append(fingerprint, to: &body)
             body.append(initial ? 1 : 0)
-            let key = viewRepresentativeOffset == nil ? tlcKey(value) : tlcViewKey(value)
+            let key = stateKeys?[value] ?? (viewRepresentativeOffset == nil ? tlcKey(value) : tlcViewKey(value))
             append(UInt32(key.count), to: &body)
             body.append(key)
             if let viewRepresentativeOffset, !omitViewRepresentative {
@@ -760,7 +852,7 @@ struct ValidationEvidenceComparisonTests {
             append(UInt32(0), to: &body)
             append(target, to: &body)
         }
-        let digest = Data(CryptoKit.SHA256.hash(data: body))
+        let digest = Data(Crypto.SHA256.hash(data: body))
         body.append(255)
         for count in [stateCount, 1, edgeCount + (reverseEdge ? 1 : 0) + (stateCount > 2 ? 1 : 0), 0, 0, 0, 0, 0] {
             append(UInt64(count), to: &body)

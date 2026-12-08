@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-struct RecordFieldAssignmentModel {
+enum RecordFieldAssignmentModel {
     struct Packet: Hashable, Sendable {
         let count: Int
         let ready: Bool
@@ -13,24 +13,33 @@ struct RecordFieldAssignmentModel {
         let untouched: Int
     }
 
-    enum Step: String, CaseIterable { case advance }
+    struct State {
+        var envelope: Envelope
+        var savedCount: Int = -1
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case Terminating
+    }
 
     static var spec: TLASpec {
-        #spec("RecordFieldAssignment") { scope in
-            let envelope = scope.sharedVar(_name: "envelope", initial: Envelope(packet: Packet(count: 0, ready: false), untouched: 7))
-            let savedCount = scope.sharedVar(_name: "savedCount", initial: -1)
+        #spec(State.self, actions: Action.self, named: "RecordFieldAssignment") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                envelope: .value(Envelope(packet: Packet(count: 0, ready: false), untouched: 7)))
+
             let recordFieldAssignment = Algorithm(label: "RecordFieldAssignment") {
-                Do(Step.advance) {
-                    let saved = envelope
-                    Assign(envelope.packet.count, to: 1)
-                    Assign(envelope.packet.count, to: envelope.packet.count + 1)
-                    Assign(envelope.packet.ready, to: true)
-                    Assign(savedCount, to: saved.packet.count)
+                Do(Action.advance) {
+                    let saved = state.envelope
+                    Assign(state.envelope.packet.count, to: 1)
+                    Assign(state.envelope.packet.count, to: state.envelope.packet.count + 1)
+                    Assign(state.envelope.packet.ready, to: true)
+                    Assign(state.savedCount, to: saved.packet.count)
                     Stop()
                 }
             }
             recordFieldAssignment
-            Invariant("Bounded") { envelope.packet.count <= 2 }
+            Invariant("Bounded") { state.envelope.packet.count <= 2 }
         }
     }
 }

@@ -1,12 +1,15 @@
+import PortTestScope
+import UpstreamPorts
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import UpstreamParity
 
+@Suite(PublishedPortsScope())
 struct DiningPhilosophersCorpusConfigurationTests {
     @Test("Spec and INIT/NEXT configurations share the complete Dining graph")
     func preservesBothConfigurations() throws {
-        let scenarios = try DiningPhilosophersModel.validationScenarios()
+        let scenarios = [DiningPhilosophersChecks.fiveSeats, DiningPhilosophersChecks.safety]
         #expect(scenarios.map(\.name) == ["NP5", "apNP5"])
         #expect(scenarios.map(\.displayName) == ["NP5", "AP NP5"])
         let runs = try scenarios.map { try NativeScenarioRun($0, maximumStates: 67) }
@@ -22,7 +25,7 @@ struct DiningPhilosophersCorpusConfigurationTests {
         #expect(scenarios.allSatisfy { $0.checking.checkDeadlock })
         #expect(runs[0].native.checks.properties["NobodyStarves"] == .satisfied)
         #expect(runs[1].native.checks.properties["NobodyStarves"] == nil)
-        let rendered = try scenarios[1].render()
+        let rendered = try renderCorpusValidation(scenarios[1])
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         #expect(cfg.contains("INIT Init\nNEXT Next\n"))
         #expect(!cfg.contains("SPECIFICATION"))

@@ -2,30 +2,37 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package struct ConditionalTemporalClaims {
-    package enum Step: String, CaseIterable { case converge }
+package enum ConditionalTemporalClaims {
+    package struct State {
+        package var value: Int
+    }
+
+    package enum Action: String, CaseIterable, Sendable {
+        case converge
+        case Terminating
+    }
 
     package static var spec: TLASpec {
-        #spec { scope in
-            let startsHere = Temporal()
-            let missesOtherInitial = Temporal()
-            let Converge = Algorithm(fairness: .weak, scoped: { algorithm in
-                let value = algorithm.sharedVar(in: 0...1)
-                Do(Step.converge) {
-                    Assign(value, to: 2)
-                    Goto(Step.converge)
+        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                value: .oneOf(IntRange(0, through: 1)))
+
+            let Converge = Algorithm(fairness: .weak) {
+                Do(Action.converge) {
+                    Assign(state.value, to: 2)
+                    Goto(Action.converge)
                 }
-                startsHere(.conditional(value == 0,
-                    then: .all([.eventually(value == 0), .eventuallyAlways(value == 2),
-                        (value == 0).leadsTo(value == 2)]),
-                    else: .conditional(value == 1,
-                        then: .eventually(value == 1), else: .always(false))))
-                missesOtherInitial(.conditional(value == 0,
-                    then: .eventually(value == 1), else: .eventually(value == 2)))
-            })
+                Temporal("startsHere", .conditional(state.value == 0,
+                    then: .all([.eventually(state.value == 0), .eventuallyAlways(state.value == 2),
+                        (state.value == 0).leadsTo(state.value == 2)]),
+                    else: .conditional(state.value == 1,
+                        then: .eventually(state.value == 1), else: .always(false))))
+                let missesOtherInitial = Temporal(.conditional(state.value == 0,
+                    then: .eventually(state.value == 1), else: .eventually(state.value == 2)))
+                Validation("mergedPaths", label: "Merged paths") {}.expect(missesOtherInitial, .violated)
+            }
             Converge
-            let mergedPaths = Validation(label: "Merged paths") {}.expect(missesOtherInitial, .violated)
-            mergedPaths
+
         }
     }
 }

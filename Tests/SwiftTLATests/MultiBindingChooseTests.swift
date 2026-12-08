@@ -6,16 +6,16 @@ import SwiftTLAMacros
 struct MultiBindingChooseTests {
     @Test("two ordered ranges lower to nested existential choices and enumerate their product")
     func lowersAndEnumeratesOrderedRanges() throws {
-        let algorithm = Algorithm("PairChoice", scoped: { scope in
-            let selected = scope.sharedVar(_name: "selected", initial: 0)
+        let selectedField = Var<Int>("selected")
+        let algorithm = Algorithm("PairChoice") {
             Each(MultiBindingChooseModel.Node.all) { _ in
                 Do(TestControlLabel.choose) {
                     Choose(1...2, 10...11) { first, second in
-                        Assign(selected, to: first.expr * 100 + second.expr)
+                        Assign(selectedField, to: first.expr * 100 + second.expr)
                     }
                 }
             }
-        })
+        }.withFormalDeclarations([Variable(selectedField, 0)])
 
         #expect(algorithm.validate().isEmpty)
         let spec = try loweredSourceSpecification(algorithm)
@@ -46,8 +46,7 @@ struct MultiBindingChooseTests {
 }
 
 @TLAModel
-private struct MultiBindingChooseModel {
-    enum Step: String, CaseIterable { case choose }
+private enum MultiBindingChooseModel {
 
     enum Node: Int, CaseIterable, FiniteTLAValueDomain {
         case only = 0
@@ -55,18 +54,26 @@ private struct MultiBindingChooseModel {
         static let finiteValues = allCases
     }
 
+    struct State {
+        var selected: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case choose
+        case Terminating
+    }
+
     static var spec: TLASpec {
-        #spec("MultiBindingChoose") {
-            let multiBindingChoose = Algorithm(label: "MultiBindingChoose", scoped: { scope in
-                let selected = scope.sharedVar(_name: "selected", initial: 0)
+        #spec(State.self, actions: Action.self, named: "MultiBindingChoose") { state in
+            let multiBindingChoose = Algorithm(label: "MultiBindingChoose") {
                 Each(Node.all) { _ in
-                    Do(Step.choose) {
+                    Do(Action.choose) {
                         Choose(1...2, 10...11) { first, second in
-                            Assign(selected, to: first.expr * 100 + second.expr)
+                            Assign(state.selected, to: first.expr * 100 + second.expr)
                         }
                     }
                 }
-            })
+            }
             multiBindingChoose
         }
     }

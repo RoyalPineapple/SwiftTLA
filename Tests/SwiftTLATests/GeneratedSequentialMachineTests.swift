@@ -10,8 +10,8 @@ struct GeneratedSequentialMachineTests {
     @Test("a sequential Algorithm advances its typed state")
     func generatedSequentialAlgorithmAdvancesTypedState() throws {
 
-        var machine = try GeneratedSequentialCounter.makeMachine()
-        let transition = try machine.send(.increment)
-        #expect(transition.after.count == 1)
+        var machine = try GeneratedSequentialCounter.Machine.makeMachine()
+        try machine.send(.increment)
+        #expect(machine.state.count == 1)
     }
 }
