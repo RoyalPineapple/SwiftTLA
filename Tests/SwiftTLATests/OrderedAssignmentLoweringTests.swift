@@ -1103,7 +1103,7 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("A standalone write keeps untouched roots and unused action parameters out of its capture names")
     func independentCapturesAvoidEntryDeclarations() throws {
-        var specification = GeneratedAtomicCopyProofModel.spec
+        var specification = try syntaxSource(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
         specification.variables.append(NamedVar(name: "__atomic_0", initial: .int(7)))
         let step = try #require(specification.sourceAtomicSteps.first)
         specification.sourceAtomicSteps[0] = AtomicStep(model: step.model,
@@ -1142,7 +1142,7 @@ struct OrderedAssignmentLoweringTests {
     @Test("A stale pre-step read is rejected by the independent symbolic rule")
     func staleReadMutationChangesTheResult() throws {
         let roots = ["first", "second"]
-        let specification = GeneratedAtomicCopyProofModel.spec
+        let specification = try syntaxSource(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
         let step = try #require(specification.sourceAtomicSteps.first)
         let source = step.model.statements
         let action = ActionNormalization.complete(
@@ -1385,7 +1385,7 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("A control-free #spec loop preserves ordered source writes through both emitters")
     func authoredLoopPreservesOrderedWrites() throws {
-        let specification = OrderedAlgorithmCopyProofModel.spec
+        let specification = try syntaxSource(OrderedAlgorithmCopyProofModel.self, in: "OrderedStepFixtures.swift")
         let sourceStep = try #require(specification.sourceAlgorithms.first?.model.sequentialSteps.first)
         let roots = ["first", "second"]
         let expected = try sourceResult(sourceStep.statements, roots: roots)
@@ -1436,7 +1436,7 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("A sequential Do step preserves its complete control location in both outputs")
     func sequentialStepPreservesControlLocation() throws {
-        let specification = SequentialCopyProofModel.spec
+        let specification = try syntaxSource(SequentialCopyProofModel.self, in: "OrderedStepFixtures.swift")
         let source = try #require(specification.sourceAlgorithms.first?.model)
         let lowered = try specification.loweredSourceModel()
         let provedActions = try verifyAuthoredSequential(source, in: specification, lowered: lowered)
@@ -1626,7 +1626,7 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("An ordered Int #spec retains default deadlock checking in both outputs")
     func orderedIntSourceRetainsDefaultDeadlockChecking() throws {
-        let specification = SequentialCopyProofModel.spec
+        let specification = try syntaxSource(SequentialCopyProofModel.self, in: "OrderedStepFixtures.swift")
         let compiled = try specification.compile()
         let cfg = try compiled.render().tlaBundle.cfg
         #expect(cfg.contains("CHECK_DEADLOCK TRUE\n"))
@@ -1663,11 +1663,11 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("Authored data and control initializers retain their identities through compilation")
     func authoredInitializersRetainCompiledValues() throws {
-        let sourceModel = try SequentialCopyProofModel.spec.loweredSourceModel()
+        let sourceModel = try syntaxSource(SequentialCopyProofModel.self, in: "OrderedStepFixtures.swift").loweredSourceModel()
         let source = try #require(sourceModel.variables.first {
             $0.name == "first"
         })
-        let inputs = try SourceTypeResolver().resolve(in: SequentialCopyProofModel.spec.compile())
+        let inputs = try SourceTypeResolver().resolve(in: syntaxSpecification(SequentialCopyProofModel.self, in: "OrderedStepFixtures.swift"))
         let variable = try #require(inputs.layout.variables.first { $0.declaration.name == "first" })
         let lowered = try #require(inputs.semantics.behavior.initializations.first {
             $0.variable == variable.id
@@ -1921,13 +1921,13 @@ struct OrderedAssignmentLoweringTests {
                 }
             }
         }
-        try verifyDomainInitializers(DependentInitializationOutputProofModel.spec, names: ["seed", "choice"])
-        try verifyDomainInitializers(MathematicalIntegerDomainModel.spec, names: ["value"])
+        try verifyDomainInitializers(try syntaxSource(DependentInitializationOutputProofModel.self, in: "DependentInitializationOutputProofFixtures.swift"), names: ["seed", "choice"])
+        try verifyDomainInitializers(try syntaxSource(MathematicalIntegerDomainModel.self, in: "MathematicalIntegerDomainFixtures.swift"), names: ["value"])
     }
 
     @Test("Dependent Int initialization retains complete sequential control checking")
     func dependentIntInitializerRetainsTerminalControl() throws {
-        let specification = SequentialDependentIntInitialProofModel.spec
+        let specification = try syntaxSource(SequentialDependentIntInitialProofModel.self, in: "OrderedStepFixtures.swift")
         let source = try #require(specification.sourceAlgorithms.first?.model)
         let lowered = try specification.loweredSourceModel()
         #expect(!(try verifyAuthoredSequential(source, in: specification, lowered: lowered)).isEmpty)
@@ -1966,7 +1966,7 @@ struct OrderedAssignmentLoweringTests {
     @Test("Dependent Int initialization retains its ordered source expression through compilation")
     func dependentIntInitializerRetainsExpression() throws {
         let source = StateExpr.add(.add(.variable("first"), .value(.int(2))), .value(.int(1)))
-        let specification = SequentialDependentIntInitialProofModel.spec
+        let specification = try syntaxSource(SequentialDependentIntInitialProofModel.self, in: "OrderedStepFixtures.swift")
         let inputs = try SourceTypeResolver().resolve(in: specification.compile())
         let program = try CompiledProgram(inputs: inputs)
         let variable = try #require(inputs.layout.variables.first { $0.declaration.name == "second" })
@@ -2185,7 +2185,7 @@ struct OrderedAssignmentLoweringTests {
     @Test("Generated deterministic Int initialization rejects an early exit before its complete state")
     func deterministicIntInitializationRejectsEarlyExit() throws {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
-            in: SequentialCopyProofModel.spec.compile()))
+            in: syntaxSpecification(SequentialCopyProofModel.self, in: "OrderedStepFixtures.swift")))
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
             typeName: "SequentialCopyProofModel", program: program))
         let original = try #require(try emitter.machineMembers().first {
@@ -2376,7 +2376,7 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("Sequential Do captures every ordered Int read and checked addition")
     func sequentialOrderedIntCapturesRejectStaleReads() throws {
-        let specification = OrderedCopyModel.spec
+        let specification = try syntaxSource(OrderedCopyModel.self, in: "OrderedStepFixtures.swift")
         let source = try #require(specification.sourceAlgorithms.first?.model)
         let lowered = try specification.loweredSourceModel()
         _ = try verifyAuthoredSequential(source, in: specification, lowered: lowered)
@@ -2563,7 +2563,7 @@ struct OrderedAssignmentLoweringTests {
     @Test("The emitted TLA assignment action has the source's complete symbolic result")
     func renderedCopyKeepsOrderedReadsAndTargets() throws {
         let roots = ["first", "second"]
-        let step = try #require(GeneratedAtomicCopyProofModel.spec.sourceAtomicSteps.first)
+        let step = try #require(try syntaxSource(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").sourceAtomicSteps.first)
         let expected = try sourceResult(step.model.statements, roots: roots)
         let module = try compiledFixture(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render().tlaBundle.root.tla
         let name = step.model.label.name
@@ -2577,7 +2577,7 @@ struct OrderedAssignmentLoweringTests {
         let stale = String(declaration).replacingOccurrences(
             of: "__atomic_1 == __atomic_0", with: "__atomic_1 == first")
         #expect(stale != declaration)
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: GeneratedAtomicCopyProofModel.spec.compile()))
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: syntaxSpecification(GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")))
         let action = try #require(program.behavior.actions.first)
         try StraightLineRenderedActionCheck.verify(action.body, rendered: String(declaration),
             layout: program.layout, binders: program.binderNames)

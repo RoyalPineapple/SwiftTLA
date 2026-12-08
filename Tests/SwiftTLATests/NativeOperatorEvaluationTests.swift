@@ -327,7 +327,7 @@ private enum MissingFunctionKey {
 @Suite struct NativeOperatorEvaluationTests {
     @Test("Recursive callbacks retain the previous call's parameter value")
     func recursiveCallbackKeepsLexicalCapture() throws {
-        let compilation = try RecursiveCallbackCapture.spec.compile()
+        let compilation = try syntaxSpecification(RecursiveCallbackCapture.self, in: "NativeOperatorEvaluationTests.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let action = try #require(compilation.layout.testActionID(named: "walk"))
         let result = try #require(compilation.layout.testVariableID(named: "result"))
@@ -343,7 +343,7 @@ private enum MissingFunctionKey {
 
     @Test("function application evaluates a failing key before its function")
     func functionKeyFailsFirst() throws {
-        let compilation = try FunctionArgumentOrder.spec.compile()
+        let compilation = try syntaxSpecification(FunctionArgumentOrder.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let action = try #require(compilation.layout.testActionID(named: "read"))
@@ -387,7 +387,7 @@ private enum MissingFunctionKey {
 
     @Test("division evaluates the denominator argument before a failing numerator")
     func denominatorArgumentFailsFirst() throws {
-        let compilation = try DivisionArgumentOrder.spec.compile()
+        let compilation = try syntaxSpecification(DivisionArgumentOrder.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let action = try #require(compilation.layout.testActionID(named: "divide"))
@@ -404,7 +404,7 @@ private enum MissingFunctionKey {
 
     @Test("an empty mapping domain leaves its body argument unevaluated")
     func emptyMappingDoesNotForceBodyArguments() throws {
-        let compilation = try UnusedOperatorArguments.spec.compile()
+        let compilation = try syntaxSpecification(UnusedOperatorArguments.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let action = try #require(compilation.layout.testActionID(named: "emptyMapping"))
@@ -418,7 +418,7 @@ private enum MissingFunctionKey {
 
     @Test("an empty quantifier domain leaves its body argument unevaluated")
     func emptyDomainDoesNotForceBodyArguments() throws {
-        let compilation = try UnusedOperatorArguments.spec.compile()
+        let compilation = try syntaxSpecification(UnusedOperatorArguments.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let action = try #require(compilation.layout.testActionID(named: "emptyDomain"))
@@ -432,7 +432,7 @@ private enum MissingFunctionKey {
 
     @Test("formal and local operators do not evaluate unused invalid arguments")
     func unusedArgumentsRemainLazy() throws {
-        let compilation = try UnusedOperatorArguments.spec.compile()
+        let compilation = try syntaxSpecification(UnusedOperatorArguments.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let result = try #require(compilation.layout.testVariableID(named: "result"))
@@ -452,7 +452,7 @@ private enum MissingFunctionKey {
 
     @Test("native recursion stops at the shared formal limit without committing state")
     func recursionLimitIsTransactional() throws {
-        let compilation = try ExhaustedOperatorDepth.spec.compile()
+        let compilation = try syntaxSpecification(ExhaustedOperatorDepth.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let action = try #require(compilation.layout.testActionID(named: "loop"))
@@ -479,7 +479,7 @@ private enum MissingFunctionKey {
 
     @Test("Lambda applications consume the same recursion budget as named calls")
     func lambdaFramesCountTowardLimit() throws {
-        let compilation = try NestedLambdaCallDepth.spec.compile()
+        let compilation = try syntaxSpecification(NestedLambdaCallDepth.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let action = try #require(compilation.layout.testActionID(named: "countDown"))
@@ -507,7 +507,7 @@ private enum MissingFunctionKey {
 
     @Test("deep calls through lambdas return the same value as formal execution")
     func deepLambdaCallsComplete() throws {
-        let compilation = try NestedLambdaCallDepth.spec.compile()
+        let compilation = try syntaxSpecification(NestedLambdaCallDepth.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let action = try #require(compilation.layout.testActionID(named: "complete"))
@@ -521,7 +521,7 @@ private enum MissingFunctionKey {
 
     @Test("the call budget is checked before evaluating a deferred tail argument")
     func tailArgumentsPreserveFailureOrder() throws {
-        let compilation = try TailArgumentFailureOrder.spec.compile()
+        let compilation = try syntaxSpecification(TailArgumentFailureOrder.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let atLimit = try #require(compilation.layout.testActionID(named: "atLimit"))
@@ -546,7 +546,7 @@ private enum MissingFunctionKey {
 
     @Test("an evaluated tail argument is reused after entering a deeper call")
     func evaluatedTailArgumentsAreReused() throws {
-        let compilation = try EvaluatedArgumentReuse.spec.compile()
+        let compilation = try syntaxSpecification(EvaluatedArgumentReuse.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let action = try #require(compilation.layout.testActionID(named: "finish"))
@@ -560,7 +560,7 @@ private enum MissingFunctionKey {
 
     @Test("ordinary calls reuse an evaluated argument in a deeper callee")
     func ordinaryCallsReuseEvaluatedArguments() throws {
-        let compilation = try EvaluatedArgumentReuse.spec.compile()
+        let compilation = try syntaxSpecification(EvaluatedArgumentReuse.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let action = try #require(compilation.layout.testActionID(named: "reuseOrdinary"))
@@ -574,7 +574,7 @@ private enum MissingFunctionKey {
 
     @Test("LET values reuse their evaluated result inside a deeper callee")
     func letValuesReuseEvaluatedResults() throws {
-        let compilation = try EvaluatedArgumentReuse.spec.compile()
+        let compilation = try syntaxSpecification(EvaluatedArgumentReuse.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let action = try #require(compilation.layout.testActionID(named: "reuseLet"))
@@ -588,7 +588,7 @@ private enum MissingFunctionKey {
 
     @Test("an earlier body failure does not force a later argument")
     func bodyFailurePrecedesArgumentFailure() throws {
-        let compilation = try TailArgumentFailureOrder.spec.compile()
+        let compilation = try syntaxSpecification(TailArgumentFailureOrder.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let action = try #require(compilation.layout.testActionID(named: "earlyFailure"))
@@ -605,7 +605,7 @@ private enum MissingFunctionKey {
 
     @Test("arguments are evaluated in first-read order rather than declaration order")
     func firstReadDeterminesArgumentFailure() throws {
-        let compilation = try TailArgumentFailureOrder.spec.compile()
+        let compilation = try syntaxSpecification(TailArgumentFailureOrder.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let action = try #require(compilation.layout.testActionID(named: "reverseFailure"))
@@ -621,7 +621,7 @@ private enum MissingFunctionKey {
     }
     @Test("bounded calls preserve domain, argument, and body failure order in both engines")
     func boundedCallsPreserveFailureOrder() throws {
-        let compilation = try BoundedOperatorExecution.spec.compile()
+        let compilation = try syntaxSpecification(BoundedOperatorExecution.self, in: "NativeOperatorEvaluationTests.swift")
         let runtime = CompiledRuntime(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
         let initial = try #require(try runtime.initialStates().first)
         let result = try #require(compilation.layout.testVariableID(named: "result"))

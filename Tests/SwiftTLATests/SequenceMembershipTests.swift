@@ -40,7 +40,7 @@ struct SequenceMembershipTests {
         var machine = try SequenceMembershipModel.Machine.makeMachine(configuration: .init(maximum: 100, length: 100, __zeroBasedSequenceIndex_1: 1))
         try machine.send(.check)
         #expect(machine.state.result)
-        let compilation = try SequenceMembershipModel.spec.compile()
+        let compilation = try syntaxSpecification(SequenceMembershipModel.self, in: "SequenceMembershipFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "SequenceMembershipModel", program: program))
         let source = try emitter.machineMembers().map(\.description).joined(separator: "\n")

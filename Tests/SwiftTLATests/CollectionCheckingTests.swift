@@ -86,7 +86,7 @@ struct CollectionCheckingTests {
         #expect(checking.finishRecordingBranchYields().isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try committed.send(.append) }
         #expect(committed.snapshot == full)
-        let compilation = try ArrayStepMachine.spec.compile()
+        let compilation = try syntaxSpecification(ArrayStepMachine.self, in: "CollectionCheckingFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let model = try MacroCompilation(typeName: "ArrayStepMachine", program: program)
         var emitter = NativeSwiftEmitter(model: model)

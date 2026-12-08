@@ -56,7 +56,7 @@ struct ParameterizedAtomicStepTests {
             #expect(!rendered.tlaBundle.tla.contains("VARIABLES pc"))
             #expect(rendered.tlaBundle.tla.contains("select(member)"))
             #expect(rendered.tlaBundle.tla.contains("transfer(source, destination)"))
-            let compilation = try ParameterizedAtomicSteps.spec.compile()
+            let compilation = try syntaxSpecification(ParameterizedAtomicSteps.self, in: "../../Sources/UpstreamParity/ValidationModels/ParameterizedAtomicSteps.swift")
             let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
             let builderSource = try program.renderModule().renderedModuleSource
             let generatedSource = rendered.tlaBundle.tla

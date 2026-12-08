@@ -48,7 +48,7 @@ struct BehaviorSelectionTests {
 
     @Test("duplicate behavior selections fail and selection affects compilation identity")
     func validatesBehaviorDeclaration() throws {
-        let original = WeaklyFairConfiguredProcessMachine.spec
+        let original = try syntaxSource(WeaklyFairConfiguredProcessMachine.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift")
         var duplicate = original
         duplicate.validationScenarios[3].behaviorSelections.append(.specification)
         #expect(throws: CompilationDiagnostic.self) { try duplicate.compile() }

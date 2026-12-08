@@ -318,7 +318,7 @@ struct NativeCodeGenerationTests {
             .appendingPathComponent("EvaluatedNumericEnumProjectionFixture.swift")
         let name = String(describing: EvaluatedNumericEnumProjectionFixture.self)
         let source = try String(contentsOf: fixture, encoding: .utf8)
-        let specification = EvaluatedNumericEnumProjectionFixture.spec
+        let specification = try syntaxSource(EvaluatedNumericEnumProjectionFixture.self, in: "EvaluatedNumericEnumProjectionFixture.swift")
         let compilation = try specification.compile()
         let model = try CompiledModel(source: source, declarationNamed: name)
         let program = model.program

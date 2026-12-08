@@ -189,7 +189,7 @@ struct GuardedStepExecutionTests {
 
         let rendered = try compiledFixture(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
-        let compilation = try CheckedGuardOverflow.spec.compile()
+        let compilation = try syntaxSpecification(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
             typeName: "CheckedGuardOverflow", program: program))

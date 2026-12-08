@@ -164,7 +164,7 @@ struct ProcedureLoweringTests {
 
     @Test("generated projection distinguishes the same label in different procedures")
     func generatedProjectionPreservesScopedControlLocations() throws {
-        let compilation = try ScopedControlProjectionMachine.spec.compile()
+        let compilation = try syntaxSpecification(ScopedControlProjectionMachine.self, in: "ScopedControlProjectionFixtures.swift")
         func formalName(ofProcedure name: String) throws -> String {
             let location = try #require(compilation.layout.controlLocations.first {
                 guard case .procedure(_, let ownerName) = $0.owner else { return false }

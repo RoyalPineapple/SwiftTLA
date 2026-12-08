@@ -59,14 +59,19 @@ struct StateDeclarationNamesTests {
             #expect(binding.projected == projecting)
             #expect(try program.renderGeneratedModelValue(binding.value) == formalName)
         }
+        // The key paths below need the State conformance that @TLAModel attaches. Swift expands
+        // that macro on the first lookup of a generated State member, so name one first.
+        _ = (EscapedStateNamesModel.State.fieldIdentities, BoundStateNamesModel.State.fieldIdentities)
+        let escapedSource = try syntaxSource(EscapedStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift")
+        let renamedSource = try syntaxSource(BoundStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift")
         let escaped = projecting
             ? Map(\FairRefinementTarget.State.value, from: \EscapedStateNamesModel.State.`default`, projecting: Int.self)
             : Map(\FairRefinementTarget.State.value, from: \EscapedStateNamesModel.State.`default`)
-        try check(EscapedStateNamesModel.spec, name: "default", formalName: "default", mapping: escaped)
+        try check(escapedSource, name: "default", formalName: "default", mapping: escaped)
         let renamed = projecting
             ? Map(\FairRefinementTarget.State.value, from: \BoundStateNamesModel.State.Init, projecting: Int.self)
             : Map(\FairRefinementTarget.State.value, from: \BoundStateNamesModel.State.Init)
-        try check(BoundStateNamesModel.spec, name: "Init", formalName: "Init__2", mapping: renamed)
+        try check(renamedSource, name: "Init", formalName: "Init__2", mapping: renamed)
     }
 
     @Test("state fields keep Swift identity when formal behavior names are occupied")
@@ -202,7 +207,7 @@ struct StateDeclarationNamesTests {
 
     @Test("escaped Swift declarations retain unescaped model identities")
     func resolvesEscapedStateNames() throws {
-        let compiled = try EscapedStateNamesModel.spec.compile()
+        let compiled = try syntaxSpecification(EscapedStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift")
         let names = Set(compiled.layout.variables.map(\.declaration.name))
         #expect(names.isSuperset(of: ["repeat", "default", "case"]))
         #expect(names.allSatisfy { !$0.contains("`") })
@@ -285,7 +290,7 @@ struct StateDeclarationNamesTests {
 
     @Test("scoped state names derive from Swift bindings across builder scopes")
     func derivesStateNames() throws {
-        let compiled = try BoundStateNamesModel.spec.compile()
+        let compiled = try syntaxSpecification(BoundStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift")
         let names = Set(compiled.layout.variables.map(\.declaration.name))
         #expect(names.isSuperset(of: ["text", "Init", "seen"]))
         #expect(!names.contains("payload"))

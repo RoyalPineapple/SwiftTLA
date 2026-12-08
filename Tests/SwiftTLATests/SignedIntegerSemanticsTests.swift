@@ -95,7 +95,7 @@ import Testing
 
     @Test("Generated Swift retains raw and formal signed division")
     func generatedSignedDivision() throws {
-        let compilation = try SignedDivisionOutputModel.spec.compile()
+        let compilation = try syntaxSpecification(SignedDivisionOutputModel.self, in: "SignedDivisionOutputFixtures.swift")
         let runtime = CompiledRuntime(compilation: compilation)
         let initial = try #require(try runtime.initialStates().first)
         let quotient = try #require(compilation.layout.variables.first { $0.declaration.name == "quotient" }).id
@@ -222,7 +222,7 @@ import Testing
 
     @Test("Generated Swift machine uses nonnegative modulo for positive divisors")
     func generatedSignedModulo() throws {
-        let compilation = try SignedModuloOutputModel.spec.compile()
+        let compilation = try syntaxSpecification(SignedModuloOutputModel.self, in: "SignedModuloOutputFixtures.swift")
         let runtime = CompiledRuntime(compilation: compilation)
         let initial = try #require(try runtime.initialStates().first)
         let remainder = try #require(compilation.layout.variables.first { $0.declaration.name == "remainder" }).id
@@ -411,7 +411,7 @@ import Testing
 
     @Test("Membership checks its set before an overflowing member on both outputs")
     func generatedMembershipFailureOrder() throws {
-        let compilation = try GeneratedMembershipFailureOrderModel.spec.compile()
+        let compilation = try syntaxSpecification(GeneratedMembershipFailureOrderModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift")
         let initial = try firstCompiledState(in: compilation)
         #expect(throws: EvalError.divisionByZero) {
             try compiledSuccessors(named: "compute", arguments: [], in: compilation, from: initial)

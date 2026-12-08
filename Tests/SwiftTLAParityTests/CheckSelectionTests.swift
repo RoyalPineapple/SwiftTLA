@@ -77,7 +77,7 @@ struct CheckSelectionTests {
 
     @Test("invalid selection, mode, and expectations for disabled checks fail compilation", arguments: 0..<10)
     func rejectsInvalidSelection(variant: Int) throws {
-        var spec = SelectedChecksModel.spec
+        var spec = try syntaxSource(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift")
         var scenario = try #require(spec.validationScenarios[1...].first)
         let selected = try #require(scenario.propertySelections.first)
         switch variant {
@@ -101,7 +101,7 @@ struct CheckSelectionTests {
 
     @Test("selection contributes to compilation identity")
     func fingerprintsSelection() throws {
-        let original = SelectedChecksModel.spec
+        let original = try syntaxSource(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift")
         var changed = original
         changed.validationScenarios[1].propertySelections = [[]]
         #expect(try original.compile().identity != changed.compile().identity)

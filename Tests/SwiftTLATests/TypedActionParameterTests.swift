@@ -11,13 +11,13 @@ struct TypedActionParameterTests {
     @Test("Finite bound action calls form the complete generated TLA transition relation")
     func finiteBoundCallsRejectMissingOrChangedInvocation() throws {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
-            in: BoundOrderedAssignment.spec.compile()))
+            in: syntaxSpecification(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")))
         let module = try program.renderModule().renderedModuleSource
         try StraightLineRenderedActionCheck.verifyFiniteInvocations(program.behavior,
             layout: program.layout, binders: program.binderNames, module: module)
 
-        let wrongDomain = module.replacingOccurrences(of: "member \\in {1, 2}",
-            with: "member \\in {1}")
+        let wrongDomain = module.replacingOccurrences(of: "select__1 == select(2)",
+            with: "select__1 == select(1)")
         #expect(wrongDomain != module)
         #expect(throws: CompilationDiagnostic.self) {
             try StraightLineRenderedActionCheck.verifyFiniteInvocations(program.behavior,
@@ -25,8 +25,8 @@ struct TypedActionParameterTests {
         }
 
         let wrongNext = module.replacingOccurrences(
-            of: "Next == (\\E member \\in {1, 2}: select(member))",
-            with: "Next == FALSE")
+            of: "Next ==\n  \\/ select__0\n  \\/ select__1",
+            with: "Next ==\n  \\/ select__0")
         #expect(wrongNext != module)
         do {
             try StraightLineRenderedActionCheck.verifyFiniteInvocations(program.behavior,
@@ -36,7 +36,7 @@ struct TypedActionParameterTests {
             #expect(diagnostic.path == "tla.Next.finiteInvocations")
         }
 
-        let specification = BoundOrderedAssignment.spec
+        let specification = try syntaxSource(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
         let step = try #require(specification.sourceAtomicSteps.first)
         let sourceBinding = try #require(step.bindings.first)
         for members in [[2, 10], [-2, -1], [Int.min, 0], [Int.max, 0],
@@ -66,7 +66,7 @@ struct TypedActionParameterTests {
 
     @Test("A bound ordered assignment keeps its source value through both emitted action routes")
     func boundOrderedAssignmentOutputRejectsRerouting() throws {
-        let specification = BoundOrderedAssignment.spec
+        let specification = try syntaxSource(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
         let step = try #require(specification.sourceAtomicSteps.first)
         let lowered = ActionNormalization.complete(
             try AlgorithmLowerer.lowerAtomicStep(step, avoiding: Set(specification.variables.map(\.name))).action, variables: specification.variables)
@@ -302,7 +302,7 @@ struct TypedActionParameterTests {
         #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))
 
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
-            in: TypedParameterSelection.spec.compile()))
+            in: syntaxSpecification(TypedParameterSelection.self, in: "TypedActionParameterFixtures.swift")))
         let output = try program.renderModule()
         let renderer = CompiledTLARenderer(moduleName: program.moduleName,
             reservedNames: [], layout: program.layout,

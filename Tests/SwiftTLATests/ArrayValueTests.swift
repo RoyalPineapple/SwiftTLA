@@ -148,7 +148,7 @@ struct ArrayValueTests {
 
     @Test("an array read outside its domain fails in both generated checking paths")
     func arrayReadOutsideDomain() throws {
-        let compilation = try ArrayReadOutsideDomainMachine.spec.compile()
+        let compilation = try syntaxSpecification(ArrayReadOutsideDomainMachine.self, in: "ArrayValueFixtures.swift")
         let sequenceID = try #require(compilation.layout.testVariableID(named: "sequence"))
         let action = try #require(compilation.semantics.behavior.actions.first)
         guard case .define(_, let read, _) = action.body else {
@@ -238,7 +238,7 @@ struct ArrayValueTests {
     func emptySequenceOperations() throws {
         #expect(try _NativeMachineOperations.sequenceHead([4, 5]) == 4)
         #expect(try _NativeMachineOperations.sequenceTail([4, 5]) == [5])
-        let compilation = try EmptySequenceReadMachine.spec.compile()
+        let compilation = try syntaxSpecification(EmptySequenceReadMachine.self, in: "ArrayValueFixtures.swift")
         let sequenceID = try #require(compilation.layout.testVariableID(named: "sequence"))
         let actions = compilation.semantics.behavior.actions
         #expect(actions.count == 2)

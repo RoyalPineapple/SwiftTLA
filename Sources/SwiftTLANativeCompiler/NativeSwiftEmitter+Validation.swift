@@ -130,15 +130,13 @@ extension NativeSwiftEmitter {
             case .simulation(let traces, let maximumDepth):
                 ".simulation(traces: \(traces), maximumDepth: \(maximumDepth))"
             }
-            let actionNames = scenario.publicActionNames.map(String.init(reflecting:)).joined(separator: ", ")
             let interactionArgument: String
             if !model.supportsPublicActions {
                 interactionArgument = ""
             } else if scenario.publicActionNames.isEmpty {
                 interactionArgument = "interactions: [],"
             } else {
-                let owner = model.namespace ? model.typeName : "Self"
-                interactionArgument = "interactions: try \(owner).spec._publicActions(for: \(String(reflecting: scenario.name)), names: [\(actionNames)], as: Self.Expect.self),"
+                interactionArgument = "interactions: \(try publicActionSelection(scenario.publicActionNames, in: model)),"
             }
             scenarios.append("""
             ValidationScenario(name: \(String(reflecting: scenario.name)),
@@ -411,10 +409,7 @@ func verifyOrderedIntValidationOutput(_ declarations: [DeclSyntax], model: Macro
         else { throw selectionMismatch() }
         let interactionSelections: [LabeledExprSyntax] = constructor.arguments.filter { $0.label?.text == "interactions" }
         if model.supportsPublicActions {
-            let names = scenario.publicActionNames.map(String.init(reflecting:)).joined(separator: ", ")
-            let owner = model.namespace ? model.typeName : "Self"
-            let expected = scenario.publicActionNames.isEmpty ? "[]" :
-                "try \(owner).spec._publicActions(for: \(String(reflecting: scenario.name)), names: [\(names)], as: Self.Expect.self)"
+            let expected = try publicActionSelection(scenario.publicActionNames, in: model)
             let expectedTokens = Parser.parse(source: expected).statements.tokens(viewMode: .sourceAccurate).map(\.text)
             guard interactionSelections.count == 1, let value = interactionSelections.first?.expression,
                   value.tokens(viewMode: .sourceAccurate).map(\.text) == expectedTokens else { throw selectionMismatch() }
@@ -445,4 +440,18 @@ func verifyOrderedIntValidationOutput(_ declarations: [DeclSyntax], model: Macro
         }
         guard selected == expected else { throw selectionMismatch() }
     }
+}
+
+/// The expectations a scenario selects, constructed from the arguments the model's `Expect`
+/// declarations were written with.
+func publicActionSelection(_ names: [String], in model: MacroCompilation) throws -> String {
+    let expectations = try names.map { name in
+        guard let arguments = model.publicActionArguments[name] else {
+            throw CompilationDiagnostic(code: .unknownReference, stage: .rendering, path: "Expect.\(name)",
+                expected: "an Expect declared in this specification", actual: "no declaration with that name",
+                nextSafeAction: "Declare the Expect in the specification that selects it.")
+        }
+        return "Self.Expect(\(String(reflecting: name)), \(arguments))"
+    }
+    return "[" + expectations.joined(separator: ", ") + "]"
 }

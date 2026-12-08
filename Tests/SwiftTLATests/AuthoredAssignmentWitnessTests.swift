@@ -22,7 +22,7 @@ private enum WitnessModel {
 
 struct AuthoredAssignmentWitnessTests {
     @Test func rejectsChangedReadOnAuthoredState() throws {
-        _ = try WitnessModel.spec.compile()
+        _ = try syntaxSpecification(WitnessModel.self, in: "AuthoredAssignmentWitnessTests.swift")
 
         typealias State = WitnessModel.State
         typealias Action = WitnessModel.Action

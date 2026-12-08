@@ -1101,7 +1101,7 @@ struct ChoiceEvaluationFailureTests {
             }
         }
         let rendered = try compiledFixture(BranchwiseConjunctionFailureOrderModel.self, in: "../../Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift").render()
-        let spec = BranchwiseConjunctionFailureOrderModel.spec
+        let spec = try syntaxSource(BranchwiseConjunctionFailureOrderModel.self, in: "../../Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift")
         let authored = try spec.compile()
         let step = try #require(spec.sourceAtomicSteps.first)
         let loweredModel = try spec.loweredSourceModel()

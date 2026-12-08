@@ -396,7 +396,8 @@ extension ParserSession {
                     components.diagnostics.append(.init(message: "Expect requires a unique let binding, sending:, from:, and toProduce: or toFailWith:.", source: binding))
                     continue
                 }
-                specBindings.publicActions[sourceName] = ParsedPublicAction(name: sourceName)
+                specBindings.publicActions[sourceName] = ParsedPublicAction(
+                    name: sourceName, arguments: call.arguments.trimmedDescription)
             } else if ["Invariant", "Reachable", "Always", "Eventually", "AlwaysEventually", "EventuallyAlways", "LeadsTo", "Temporal", "Refinement"].contains(compilerGrammarName(in: call.calledExpression) ?? "") {
                 guard declaration.bindingSpecifier.text == "let", specBindings.properties[sourceName] == nil else {
                     components.diagnostics.append(.init(message: "A property requires a unique let binding.", source: binding))
