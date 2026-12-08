@@ -28,6 +28,8 @@ package struct CompiledProgram: Sendable {
     package var expressionOutlining = ExpressionOutlining()
     package let behavior: CompiledBehavior
     package internal(set) var verifiedDefinitions: [ActionID: [StraightLineAssignmentCheck.VerifiedDefinition]] = [:]
+    /// Which actions the resolved scalar assignment check compared, and why it left the others unchecked.
+    package internal(set) var resolvedAssignmentValidation = TranslationValidationCoverage()
     package let refinements: [CompiledRefinementProgram]
     package let generatedRefinements: [CompiledGeneratedModelRefinement]
     package let enums: CompiledEnums
