@@ -41,9 +41,9 @@ env:
 
 jobs:
   changes:
-    # A pull request is prose-only when every file it touches is Markdown that no test,
-    # script or build reads. The build and test jobs are skipped for such a pull request.
-    # Anything else, including a failure of this job, runs them.
+    # A pull request is prose-only when every file it touches is Markdown outside Ports/,
+    # Tests/ and .github/. The build and test jobs are skipped for such a pull request; the
+    # documentation job still runs. Anything else, including a failure of this job, runs them.
     name: Classify changed files
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -73,17 +73,30 @@ jobs:
               page=$((page + 1))
             done
             sort -u files.txt
-            # README.md and Documentation/GeneratedMachines.md are read by
-            # GeneratedMachineDocumentationTests; Markdown under Ports/ and Tests/ is read by
-            # the corpus inventory tests and fixtures. Those always count as code.
+            # Markdown under Ports/ and Tests/ can be test input (the pinned upstream README
+            # is), so it always counts as code. No test reads Markdown anywhere else.
             # The files API lists at most 3000 files; a larger pull request counts as code.
             if [ "$CHANGED_FILES" -ge 1 ] && [ "$CHANGED_FILES" -lt 3000 ] && [ -s files.txt ] &&
                ! grep -Evq '\.md$' files.txt &&
-               ! grep -Eq '^(README\.md|Documentation/GeneratedMachines\.md|Ports/|Tests/|\.github/)' files.txt; then
+               ! grep -Eq '^(Ports/|Tests/|\.github/)' files.txt; then
               prose_only=true
             fi
           fi
           echo "prose_only=$prose_only" | tee -a "$GITHUB_OUTPUT"
+
+  documentation:
+    # Examples in README.md and the generated-machine guide equal the sources of the
+    # GeneratedMachineDocumentation package, and the guide's local links resolve.
+    # Runs for every change, prose-only or not; swift-tests requires it.
+    name: Check documentation examples and links
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+      - run: python3 scripts/check-documentation.py
 
   build:
     # Compiles the package products only, so a compile error shows before the test legs
@@ -332,7 +345,7 @@ jobs:
 
   swift-tests:
     name: ${{ github.event_name == 'workflow_dispatch' && inputs.contracts_only && 'Selected Swift contracts (diagnostic)' || 'swift-tests' }}
-    needs: [changes, swift-test-suites, portable-spec, apple-client]
+    needs: [changes, documentation, swift-test-suites, portable-spec, apple-client]
     if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -340,6 +353,7 @@ jobs:
       - name: Require every Swift test suite to pass
         env:
           CHANGES: ${{ needs.changes.result }}
+          DOCUMENTATION: ${{ needs.documentation.result }}
           PROSE_ONLY: ${{ needs.changes.outputs.prose_only }}
           RESULTS: ${{ toJSON(needs.*.result) }}
           SUITES: ${{ needs.swift-test-suites.result }}
@@ -349,6 +363,7 @@ jobs:
           set -euo pipefail
           echo "$RESULTS"
           test "$CHANGES" = success
+          test "$DOCUMENTATION" = success
           # A prose-only pull request skips all three suites; any other run must pass all three.
           if [ "$PROSE_ONLY" = true ]; then expected=skipped; else expected=success; fi
           test "$SUITES" = "$expected"

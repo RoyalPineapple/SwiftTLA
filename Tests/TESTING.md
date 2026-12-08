@@ -83,11 +83,16 @@ separate jobs, and `build`, which compiles the products only so a compile error
 shows early. The TLAPS proof jobs are diagnostics: they run nightly and on manual
 runs, never on a pull request or a push.
 
+No Swift test reads prose. `scripts/check-documentation.py` checks that the Swift
+examples in `README.md` and `Documentation/GeneratedMachines.md` equal the
+sources of `Tests/Fixtures/GeneratedMachineDocumentation`, and that the guide's
+local links resolve. The `documentation` job runs it on every change, and
+`swift-tests` requires it.
+
 A pull request is prose-only when every file it touches is Markdown outside
-`Ports/`, `Tests/` and `.github/`, and is neither `README.md` nor
-`Documentation/GeneratedMachines.md` (tests read those). For a prose-only pull
-request the `changes` job reports it, the build and test jobs are skipped, and
-`swift-tests` passes only if all three suites were skipped for that reason. `validation-pipeline.yml` runs a smoke set
+`Ports/`, `Tests/` and `.github/`. For a prose-only pull request the `changes`
+job reports it, the build and test jobs are skipped, and `swift-tests` passes
+only if `documentation` passed and all three suites were skipped for that reason. `validation-pipeline.yml` runs a smoke set
 of TLC comparisons on each pull request and the full matrix nightly and per
 release (see `Documentation/ProductionReadiness.md`). `swiftlint.yml` rejects new
 SwiftLint violations in `Sources/` once a baseline is committed.
