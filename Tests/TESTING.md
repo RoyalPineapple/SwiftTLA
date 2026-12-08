@@ -68,7 +68,8 @@ and temporal/symmetry conformance checks:
 - `swift-test-suites (upstream)`: `UpstreamParityTests` in release.
 - `swift-test-suites (scenarios)`: `ScenarioValidationTests` in release. It runs
   every registered validation scenario through the native checker and has a
-  longer time limit than the other legs.
+  longer time limit than the other legs. It runs on pushes to `main` and on
+  manual runs, not on pull requests.
 - `portable-spec`: two tests of `Tests/Fixtures/GeneratedMachineDocumentation` on Ubuntu.
 - `apple-client`: the whole `GeneratedMachineDocumentation` package through
   `xcodebuild` on macOS.
