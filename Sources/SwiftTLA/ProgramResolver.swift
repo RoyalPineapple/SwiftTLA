@@ -28,13 +28,26 @@ extension CompiledProgram {
                 resolved: resolved, variableTypes: inputs.variableTypes,
                 resolvedVariableTypes: variableTypes, resolvedBindingTypes: bindingTypes,
                 orderedControl: control)
+            var uncheckedReason = "the action is outside the resolved scalar assignment rule"
             if definitions == nil, action.bindings.isEmpty, let resolved,
                enums.projectedAssignmentBinders(in: resolved.body) != nil {
-                definitions = try? StraightLineAssignmentCheck.verifyResolved(action, resolved: resolved,
-                    variableTypes: inputs.variableTypes, resolvedVariableTypes: variableTypes,
-                    resolvedBindingTypes: bindingTypes, projectedProgram: self)
+                // shortcut: a projected-rule mismatch leaves the action unchecked instead of rejecting it,
+                // because this rule does not model every projection the resolver inserts; it is recorded below.
+                do {
+                    definitions = try StraightLineAssignmentCheck.verifyResolved(action, resolved: resolved,
+                        variableTypes: inputs.variableTypes, resolvedVariableTypes: variableTypes,
+                        resolvedBindingTypes: bindingTypes, projectedProgram: self)
+                } catch {
+                    let detail = (error as? CompilationDiagnostic)?.actual ?? String(describing: error)
+                    uncheckedReason = "the projected assignment rule did not match: \(detail)"
+                }
             }
-            if let definitions { verifiedDefinitions[action.id] = definitions }
+            if let definitions {
+                verifiedDefinitions[action.id] = definitions
+                resolvedAssignmentValidation.record(action.id, .validated)
+            } else {
+                resolvedAssignmentValidation.record(action.id, .unchecked(reason: uncheckedReason))
+            }
         }
     }
 }
