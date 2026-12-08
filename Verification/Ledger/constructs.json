@@ -1,0 +1,1330 @@
+{
+  "schemaVersion": 1,
+  "plan": "Verification/Semantics/LanguageProofPlan.md",
+  "description": "Construct ledger: one entry per checklist row of the plan. state mirrors the plan checkbox; tests name the Swift tests that guard the row. Checked by scripts/check-construct-ledger.py.",
+  "constructs": [
+    {
+      "id": "I1",
+      "title": "Repair independent signed integer output checks and remove the direct-literal producer self-comparison.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "The row defers remaining proof limits to the prose below it; it names none itself."
+    },
+    {
+      "id": "I2",
+      "title": "Make the existing CFG check retain selected behavior and all configuration directives.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/TLCConfigurationSelectionTests.swift",
+          "suite": "TLCConfigurationSelectionTests",
+          "test": "rendersAssumptionOnlyConfiguration"
+        },
+        {
+          "file": "Tests/SwiftTLATests/TLCConfigurationSelectionTests.swift",
+          "suite": "TLCConfigurationSelectionTests",
+          "test": "retainsBehaviorAcrossPasses"
+        },
+        {
+          "file": "Tests/SwiftTLATests/TLCConfigurationSelectionTests.swift",
+          "suite": "TLCConfigurationSelectionTests",
+          "test": "preservesConfigurationDeclarations"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "The row names no remaining obligation."
+    },
+    {
+      "id": "I3",
+      "title": "Repair finite scalar action-call encoding and domain order in the existing output check.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "The row names no remaining obligation."
+    },
+    {
+      "id": "I4",
+      "title": "Check the emitted fairness-free `Spec` body against its compiled state frame and Init/Next connection.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Fairness terms and profile bodies retain separate open obligations."
+    },
+    {
+      "id": "I5",
+      "title": "Inspect the remaining source/output boundaries across initialization, actions and control for concrete implementation gaps.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Inspect the remaining source/output boundaries across initialization, actions and control for concrete implementation gaps."
+    },
+    {
+      "id": "I5a",
+      "title": "Resolve action names against known compiled module, model-value and binder declarations.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/CompiledSpecificationRendererTests.swift",
+          "suite": "CompiledSpecificationRendererTests",
+          "test": "rendersResolvedActionNames"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "The row names no remaining obligation."
+    },
+    {
+      "id": "I5b",
+      "title": "Preserve state names that occupy `vars` and link generated refinements without duplicate instance declarations.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "suite": "StateDeclarationNamesTests",
+          "test": "retainsVarsStateName"
+        },
+        {
+          "file": "Tests/SwiftTLATests/GeneratedRefinementBehaviorTests.swift",
+          "suite": "GeneratedRefinementBehaviorTests",
+          "test": "retainsCompleteAbstractFrame"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Hidden or noncanonical frames keep the alias route and an open correspondence obligation."
+    },
+    {
+      "id": "I5c",
+      "title": "Retain generated-refinement model values in root declarations, instance substitutions and checking configuration.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/GeneratedRefinementBehaviorTests.swift",
+          "suite": "GeneratedRefinementBehaviorTests",
+          "test": "retainsAbstractModelValues"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Module-operator replacements and general value correspondence retain separate open obligations."
+    },
+    {
+      "id": "I5d",
+      "title": "Keep public state names and declaration IDs while assigning distinct formal names for generated behavior and known declarations.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "suite": "StateDeclarationNamesTests",
+          "test": "retainsFieldsNamedAfterBehavior"
+        },
+        {
+          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "suite": "StateDeclarationNamesTests",
+          "test": "retainsRenamedFailurePrefix"
+        },
+        {
+          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "suite": "StateDeclarationNamesTests",
+          "test": "retainsFormalNamesInAuthoredExport"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Unoccupied names stay unchanged; inherited standard/opaque namespaces and the general name-correspondence proof remain open."
+    },
+    {
+      "id": "I5e",
+      "title": "Forward closed constant assignments through generated-refinement instances and root configurations.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/GeneratedRefinementBehaviorTests.swift",
+          "suite": "GeneratedRefinementBehaviorTests",
+          "test": "retainsAbstractFiniteConstants"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Module-operator replacements and general formal-import configuration retain separate open obligations."
+    },
+    {
+      "id": "I5f",
+      "title": "Bind generated source key paths through source declaration names before allocating formal symbols.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "suite": "StateDeclarationNamesTests",
+          "test": "retainsRefinementSourceNames"
+        },
+        {
+          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "suite": "StateDeclarationNamesTests",
+          "test": "resolvesEscapedStateNames"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "General key-path interpretation and source/query correspondence remain open."
+    },
+    {
+      "id": "I5g",
+      "title": "Route expression-form integer configuration values through existing definitions.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/ConfigurationValueExportTests.swift",
+          "suite": "ConfigurationValueExportTests",
+          "test": "preservesLiterals"
+        },
+        {
+          "file": "Tests/SwiftTLATests/ConfigurationValueExportTests.swift",
+          "suite": "ConfigurationValueExportTests",
+          "test": "substitutesCompositeValues"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Pinned evaluator capacity and general integer correspondence remain separate open obligations."
+    },
+    {
+      "id": "I5h",
+      "title": "Share definition-backed final binding for closed constants and runtime parameters.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/ConfigurationValueExportTests.swift",
+          "suite": "ConfigurationValueExportTests",
+          "test": "substitutesCompositeValues"
+        },
+        {
+          "file": "Tests/SwiftTLATests/GeneratedRefinementBehaviorTests.swift",
+          "suite": "GeneratedRefinementBehaviorTests",
+          "test": "retainsAbstractFiniteConstants"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "General formal imports, module replacements, integer representation and implementation correspondence remain open."
+    },
+    {
+      "id": "I5i",
+      "title": "Keep generated nested-link allocation independent of runtime parameter values.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "General namespace/source correspondence, formal imports and module-operator forwarding remain open."
+    },
+    {
+      "id": "I5j",
+      "title": "Preserve captured state reads in zero-based sequence literals and fills.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "General binder/source correspondence remains open."
+    },
+    {
+      "id": "I5k",
+      "title": "Bind authored procedure parameters and their backing state to the same allocated formal name.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/AlgorithmPlusCalRendererTests.swift",
+          "suite": "AlgorithmPlusCalRendererTests",
+          "test": "rendersProcedureParametersWithCompiledStateNames"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "The row names no remaining obligation."
+    },
+    {
+      "id": "I5l",
+      "title": "Reserve `Terminating` for actual generated or authored termination contexts, preserving a free formal-core action name.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/GeneratedAlgorithmMachineTests.swift",
+          "suite": "GeneratedAlgorithmMachineTests",
+          "test": "terminationNameDoesNotHideAction"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "General namespace/control correspondence remains open."
+    },
+    {
+      "id": "I5m",
+      "title": "Reserve imported standard operator names during variable and action allocation.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "suite": "StateDeclarationNamesTests",
+          "test": "retainsFormalNamesInAuthoredExport"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Other declaration and import namespaces remain open."
+    },
+    {
+      "id": "I5n",
+      "title": "Retain every reached native action failure through the existing validation callback.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Complete action event sites, before-prefix values and TLA event correspondence remain open."
+    },
+    {
+      "id": "I5o",
+      "title": "Prevent lexical binders from capturing selected standard-module operators.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/AlgorithmBuilderParsingTests.swift",
+          "suite": "AlgorithmBuilderParsingTests",
+          "test": "parsesBoundTupleCounts"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Other declaration namespaces, opaque imports and general binding correspondence remain open."
+    },
+    {
+      "id": "I5p",
+      "title": "Keep source property identities and labels while allocating distinct formal property names.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/AlgorithmPlusCalRendererTests.swift",
+          "suite": "AlgorithmPlusCalRendererTests",
+          "test": "rendersTopLevelTypedProperty"
+        },
+        {
+          "file": "Tests/SwiftTLATests/AlgorithmPlusCalRendererTests.swift",
+          "suite": "AlgorithmPlusCalRendererTests",
+          "test": "compiledAuthoredPropertiesPreserveLoweredIdentities"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Other declarations, opaque imports and general binding correspondence remain open."
+    },
+    {
+      "id": "I5q",
+      "title": "Check Init, stuttering Next and the complete frame for emitted base and fairness-profile specifications.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Projected, bound and mixed unsupported fairness tails, checker soundness and reconstructed export-metadata correspondence remain open."
+    },
+    {
+      "id": "I5r",
+      "title": "Allocate formal operator names against owning-module standard exports and generated declarations, preserving source IDs through imports and qualified instances.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/FormalOperatorTests.swift",
+          "suite": "FormalOperatorTests",
+          "test": "resolvesImportedFormalOperators"
+        },
+        {
+          "file": "Tests/SwiftTLATests/TLAModuleBundleTests.swift",
+          "suite": "TLAModuleBundleTests",
+          "test": "namedModuleInstanceKeepsRecursiveCallsQualified"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Importer-only reserved symbols, late configured/runtime values, opaque imports and general namespace correspondence remain open."
+    },
+    {
+      "id": "I5s",
+      "title": "Emit checked Int initialization failure-event sets across supported nondeterministic prefixes.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Order, multiplicity, other failure kinds and generic correspondence remain open."
+    },
+    {
+      "id": "I5t",
+      "title": "Keep runtime parameter constants distinct from generated declarations and project their actual formal names into generated configuration metadata.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/ParameterResolutionTests.swift",
+          "suite": "ParameterResolutionTests",
+          "test": "separatesParameterAndStateNames"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "General namespace and source/backend correspondence remain open."
+    },
+    {
+      "id": "I5u",
+      "title": "Check complete unprojected fairness clauses for Next, unbound actions and unbound action groups.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Generic fairness meaning, source/metadata correspondence and checker soundness remain open."
+    },
+    {
+      "id": "I5v",
+      "title": "Allocate legal TLA declaration names for accepted fairness-token prefixes and letterless identifiers.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/TypedFiniteConstantTests.swift",
+          "suite": "TypedFiniteConstantTests",
+          "test": "builderRetainsAndExportsAClosedTypedFiniteSet"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Operator, module, constant/model-value, record-payload and explicit external-contract namespaces remain separate owned boundaries; general name correspondence remains open."
+    },
+    {
+      "id": "I5w",
+      "title": "Allocate physical operator names without changing source lookup or operator identity.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Explicit contracts and general namespace/source/backend correspondence remain open."
+    },
+    {
+      "id": "I5x",
+      "title": "Preserve accepted model-parameter keyword names while allocating legal formal constants.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Arbitrary value encoding, explicit contracts and general name correspondence remain open."
+    },
+    {
+      "id": "I5y",
+      "title": "Reserve predefined TLA names during physical declaration and binder allocation.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/TypedFiniteConstantTests.swift",
+          "suite": "TypedFiniteConstantTests",
+          "test": "builderRetainsAndExportsAClosedTypedFiniteSet"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Constants/model values and explicit module contracts retain separate encoding obligations."
+    },
+    {
+      "id": "I5z",
+      "title": "Allocate physical formal-instance namespaces while retaining source handles and IDs.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/TLAModuleBundleTests.swift",
+          "suite": "TLAModuleBundleTests",
+          "test": "namedModuleInstanceIsBundled"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Module names, generated-instance contracts, raw values and general namespace/source/backend interpretation remain open."
+    },
+    {
+      "id": "I5aa",
+      "title": "Allocate module-file names consistently across headers, references and export metadata.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/TLAModuleBundleTests.swift",
+          "suite": "TLAModuleBundleTests",
+          "test": "compiledSpecRetainsImportedModule"
+        },
+        {
+          "file": "Tests/SwiftTLATests/TLAModuleBundleTests.swift",
+          "suite": "TLAModuleBundleTests",
+          "test": "importedOperatorIsBundledAndExecutable"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "General namespace soundness, generated/opaque module contracts, raw values, SANY interpretation and all complete six-link proof rows remain open."
+    },
+    {
+      "id": "I5ab",
+      "title": "Preserve record keys through legal TLA construction, access and configured-value transport.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Duplicate raw keys, nested function/effectful children, generic projection, source/backend/kernel interpretation and complete observations remain open."
+    },
+    {
+      "id": "I5ac",
+      "title": "Preserve literal constructors in source keys and compilation fingerprints.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "General source-key injectivity, source/ID/backend interpretation and all complete six-link proof rows remain open."
+    },
+    {
+      "id": "I5ad",
+      "title": "Preserve closed-constant source names and values through legal output symbols.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/TypedFiniteConstantTests.swift",
+          "suite": "TypedFiniteConstantTests",
+          "test": "builderRetainsAndExportsAClosedTypedFiniteSet"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Identity model-value encoding, later sibling/generated/runtime namespaces and general source/backend/observation correspondence retain separate obligations."
+    },
+    {
+      "id": "I5ae",
+      "title": "Keep operational action errors out of completed model-failure observations.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/AlternativeTraversalTests.swift",
+          "suite": "AlternativeTraversalTests",
+          "test": "mixedOutcomes"
+        },
+        {
+          "file": "Tests/SwiftTLATests/AlternativeTraversalTests.swift",
+          "suite": "AlternativeTraversalTests",
+          "test": "callbackFailure"
+        },
+        {
+          "file": "Tests/SwiftTLATests/InitialBranchFailureTests.swift",
+          "suite": "InitialBranchFailureTests",
+          "test": "rejectsUnmappedFailure"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Full error/source correspondence, complete event sites and prefixes, TLA observations and checker/kernel soundness remain open."
+    },
+    {
+      "id": "I5af",
+      "title": "Omit bounded loop bodies for literal or lexically known false Boolean filters.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/AlgorithmBuilderParsingTests.swift",
+          "suite": "AlgorithmBuilderParsingTests",
+          "test": "preservesScalarLoopFiltersAndRejectsUnsupportedBodies"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Generic filtering/effects, binding/type interpretation, full assembly and Swift/TLA correspondence remain open."
+    },
+    {
+      "id": "I5ag",
+      "title": "Preserve known per-index primitive predicates during bounded builder-loop assembly.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/AlgorithmBuilderParsingTests.swift",
+          "suite": "AlgorithmBuilderParsingTests",
+          "test": "preservesScalarLoopFiltersAndRejectsUnsupportedBodies"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Unhandled scalar spellings, contextual types, operator binding, effects, traps and full source/IR/backend correspondence remain open."
+    },
+    {
+      "id": "I5ah",
+      "title": "Reconcile custom record witnesses with structural formal identity.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Reconcile custom record witnesses with structural formal identity."
+    },
+    {
+      "id": "I5ai",
+      "title": "Preserve string identity across raw enum values and checked string views.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Preserve string identity across raw enum values and checked string views."
+    },
+    {
+      "id": "I5aj",
+      "title": "Carry raw fairness enabledness through constrained exploration and checking.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/SimulationCheckingTests.swift",
+          "suite": "SimulationCheckingTests",
+          "test": "fairnessUsesRawEnablednessAcrossConstraintsAndSampling"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Projection meaning/evaluation, view quotient adequacy, record/string identity and source/TLA/kernel correspondence remain open; this wiring repair completes no six-link proof row."
+    },
+    {
+      "id": "I5ak",
+      "title": "Encode ordered case selection explicitly in TLA output.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/CompiledSpecificationRendererTests.swift",
+          "suite": "CompiledSpecificationRendererTests",
+          "test": "structuredOperationSyntax"
+        },
+        {
+          "file": "Tests/SwiftTLATests/CompiledSpecificationRendererTests.swift",
+          "suite": "CompiledSpecificationRendererTests",
+          "test": "compilationRejectsMalformedCases"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "I5al repairs the known scalar route and I5am repairs the known source-scope/record-count handoff; other decoder routes remain open."
+    },
+    {
+      "id": "I5al",
+      "title": "Preserve inferred scalar `Expr(...)` operands during source decoding.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/StateExprStaticCallTests.swift",
+          "suite": "StateExprStaticCallTests",
+          "test": "parseStaticFirstMatchWithFallback"
+        },
+        {
+          "file": "Tests/SwiftTLATests/StateExprStaticCallTests.swift",
+          "suite": "StateExprStaticCallTests",
+          "test": "parseStaticFirstMatchNoFallback"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Context-dependent wrapper type recovery, other undecodable case operands, general source-name binding and parser resources remain open."
+    },
+    {
+      "id": "I5am",
+      "title": "Carry source values and shapes through raw expression decoding.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/StateExprMemberAccessTests.swift",
+          "suite": "StateExprMemberAccessTests",
+          "test": "scopedRawMembers"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Values and shapes use that same frame; generic source/implementation correspondence is still open."
+    },
+    {
+      "id": "I5an",
+      "title": "Preserve known `Expr` wrapper shapes before source member and selector queries.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/StateExprMemberAccessTests.swift",
+          "suite": "StateExprMemberAccessTests",
+          "test": "scopedRawMembers"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "General contextual inference, opaque aliases, binding/overload interpretation, value conversion and source/IR/Swift/TLA/helper/kernel composition remain open."
+    },
+    {
+      "id": "I5ao",
+      "title": "Reduce repeated native dispatcher stack storage for ordinary expression traversal.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "General resource bounds, emitted-code equivalence and whole-language preservation still require proof."
+    },
+    {
+      "id": "I5ap",
+      "title": "Preserve resolved nominal identity in stored native sets and function keys.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Record operands in SetExpr data constructors, raw string views/storage, source/IR/output/helper interpretation and checker composition remain open."
+    },
+    {
+      "id": "I6",
+      "title": "Reconcile implementation coverage with the accepted-constructor inventory.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Reconcile implementation coverage with the accepted-constructor inventory."
+    },
+    {
+      "id": "M0a",
+      "title": "Extend the existing integer-enumeration guard to unbounded sequence enumeration.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/UnboundedSequenceTests.swift",
+          "suite": "UnboundedSequenceTests",
+          "test": "membershipAndEnumeration"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Does not complete the observation contract (M0.1)."
+    },
+    {
+      "id": "M0b",
+      "title": "Propagate finite collection representation limits through the same branch handler.",
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/InitialBranchFailureTests.swift",
+          "suite": "InitialBranchFailureTests",
+          "test": "rejectsUnmappedFailure"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Does not complete the observation contract (M0.1)."
+    },
+    {
+      "id": "M0c",
+      "title": "Separate call-depth and missing-context errors from logical recursive-domain failures in existing initial recovery.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Not a completion of the observation or checking proofs."
+    },
+    {
+      "id": "M0d",
+      "title": "Check the existing zero-variable initial function with the complete output contract.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Output-check result only; complete initialization proof remains open."
+    },
+    {
+      "id": "M0.1",
+      "title": "Define complete observations in the existing outcome rules.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Define complete observations in the existing outcome rules."
+    },
+    {
+      "id": "M0.2",
+      "title": "Resolve the failure-set and event-trace relationship.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Resolve the failure-set and event-trace relationship."
+    },
+    {
+      "id": "M0.3",
+      "title": "State the exact existing pilot domain.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "The row names no remaining obligation."
+    },
+    {
+      "id": "M0.4",
+      "title": "Map each pilot spelling and placement to its actual parser, builder, compiled constructor and diagnostic route.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Map each pilot spelling and placement to its actual parser, builder, compiled constructor and diagnostic route."
+    },
+    {
+      "id": "M0.5",
+      "title": "Define the complete-program theorem statement before its component proofs.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "The row names no remaining obligation."
+    },
+    {
+      "id": "M1.1",
+      "title": "Complete all six links for E LIT.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Complete all six links for E LIT."
+    },
+    {
+      "id": "M1.2",
+      "title": "Complete all six links for E READ.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Complete all six links for E READ."
+    },
+    {
+      "id": "M1.2a",
+      "title": "Derive the available typed root-state read child for the unshadowed, parameter-free scoped initializer route.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Read rule for the one scoped route only; full E READ (M1.2) remains open."
+    },
+    {
+      "id": "M1.2b",
+      "title": "Check the concrete ready-read evaluator instance and its complete initialization parent.",
+      "state": "closed",
+      "tests": [],
+      "layers": [
+        "lemma"
+      ],
+      "open": "Other constructors and selected checks keep their own agreement premises; full M1.2 remains open.",
+      "lemmas": [
+        {
+          "module": "OrderedIntInitializationComposition",
+          "theorem": "ReadyReadInitializersComposeCompleteStatesAndFailures"
+        }
+      ]
+    },
+    {
+      "id": "M1.3",
+      "title": "Complete all six links for E ADD.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Complete all six links for E ADD."
+    },
+    {
+      "id": "M1.3a",
+      "title": "Derive the call-free Int addition node case from its established child contracts.",
+      "state": "closed",
+      "tests": [],
+      "layers": [
+        "lemma"
+      ],
+      "open": "This is a scoped manual code-case result with separate regression evidence; all six E ADD links, the full visitor mapping and complete TLA initial-event correspondence remain open.",
+      "lemmas": [
+        {
+          "module": "OrderedIntExpressionRule",
+          "theorem": "CombinedAdditionRule"
+        }
+      ]
+    },
+    {
+      "id": "M1.4",
+      "title": "Derive `ExpressionPlan` from actual accepted input and actual compilation.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Derive `ExpressionPlan` from actual accepted input and actual compilation."
+    },
+    {
+      "id": "M1.5",
+      "title": "Prove the existing output checks are sound for these routes.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Prove the existing output checks are sound for these routes."
+    },
+    {
+      "id": "M1.6",
+      "title": "Instantiate both assignment and initializer composition with these results.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Instantiate both assignment and initializer composition with these results."
+    },
+    {
+      "id": "M2.1",
+      "title": "Derive the actual dependency order and successful-prefix type invariant.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Derive the actual dependency order and successful-prefix type invariant."
+    },
+    {
+      "id": "M2.2",
+      "title": "Connect each actual initializer evaluation to its established expression rule.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Connect each actual initializer evaluation to its established expression rule."
+    },
+    {
+      "id": "M2.3",
+      "title": "Prove actual native event collection retains site, payload and immutable preceding bindings.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Prove actual native event collection retains site, payload and immutable preceding bindings."
+    },
+    {
+      "id": "M2.4",
+      "title": "Prove actual TLA initialization and failure observations correspond to the same source prefixes.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Prove actual TLA initialization and failure observations correspond to the same source prefixes."
+    },
+    {
+      "id": "M2.5",
+      "title": "Prove complete initial function, selected filtering and hidden-state assembly correspond to the logical history.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Prove complete initial function, selected filtering and hidden-state assembly correspond to the logical history."
+    },
+    {
+      "id": "M2.6",
+      "title": "Discharge the evaluator and history premises at `OrderedIntInitializerChildrenComposeAllReachableStatesAndFailures`.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Discharge the evaluator and history premises at `OrderedIntInitializerChildrenComposeAllReachableStatesAndFailures`."
+    },
+    {
+      "id": "M3.1",
+      "title": "Connect assignment evaluation and captured reads to the established expression contracts.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Connect assignment evaluation and captured reads to the established expression contracts."
+    },
+    {
+      "id": "M3.2",
+      "title": "Prove ordered pending writes, complete-state materialization and unchanged frames.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Prove ordered pending writes, complete-state materialization and unchanged frames."
+    },
+    {
+      "id": "M3.3",
+      "title": "Connect each pilot normalization and binding step to the actual lowerer.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Connect each pilot normalization and binding step to the actual lowerer."
+    },
+    {
+      "id": "M3.4",
+      "title": "Prove actual Swift successor routing and actual TLA action bodies implement the same complete labeled outcomes.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Prove actual Swift successor routing and actual TLA action bodies implement the same complete labeled outcomes."
+    },
+    {
+      "id": "M3.5",
+      "title": "Instantiate action-tree and frame composition from these derived child facts.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Instantiate action-tree and frame composition from these derived child facts."
+    },
+    {
+      "id": "M4.1",
+      "title": "Prove source scheduling reaches atomic lowering exactly once.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Prove source scheduling reaches atomic lowering exactly once."
+    },
+    {
+      "id": "M4.2",
+      "title": "Derive label identity, program-counter updates, fallthrough and terminal control from the actual sequential lowerer.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Derive label identity, program-counter updates, fallthrough and terminal control from the actual sequential lowerer."
+    },
+    {
+      "id": "M4.3",
+      "title": "Prove actual action enumeration and `Next` include every required pilot action without extra actions.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Prove actual action enumeration and `Next` include every required pilot action without extra actions."
+    },
+    {
+      "id": "M4.4",
+      "title": "Compose initialization, atomic steps and hidden control for arbitrary pilot program length.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Compose initialization, atomic steps and hidden control for arbitrary pilot program length."
+    },
+    {
+      "id": "M5.1",
+      "title": "Derive actual reachable states and labeled edges from M2 through M4.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Derive actual reachable states and labeled edges from M2 through M4."
+    },
+    {
+      "id": "M5.2",
+      "title": "Derive actual failure availability, default deadlock selection and failure precedence.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Derive actual failure availability, default deadlock selection and failure precedence."
+    },
+    {
+      "id": "M5.3",
+      "title": "Prove the actual Swift selection, TLA failure probe, CFG behavior selector and `Spec` body preserve this checking contract.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Prove the actual Swift selection, TLA failure probe, CFG behavior selector and `Spec` body preserve this checking contract."
+    },
+    {
+      "id": "M5.4",
+      "title": "Instantiate `ExhaustiveSelectedCheckingObservationsCompose` from derived machine facts.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Instantiate `ExhaustiveSelectedCheckingObservationsCompose` from derived machine facts."
+    },
+    {
+      "id": "M6.1",
+      "title": "Compose M0 through M5 for arbitrary programs in the stated pilot domain.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Compose M0 through M5 for arbitrary programs in the stated pilot domain."
+    },
+    {
+      "id": "M6.2",
+      "title": "Discharge every compiler-use premise through the accepted-route map and child proofs.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Discharge every compiler-use premise through the accepted-route map and child proofs."
+    },
+    {
+      "id": "M6.3",
+      "title": "Audit every remaining owned assumption against the completion rule.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Audit every remaining owned assumption against the completion rule."
+    },
+    {
+      "id": "M6.4",
+      "title": "Complete the existing positive and corruption regressions on the exact implementation revision.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Complete the existing positive and corruption regressions on the exact implementation revision."
+    },
+    {
+      "id": "M6.5",
+      "title": "State the proved domain and every remaining accepted-language obligation beside the theorem.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: State the proved domain and every remaining accepted-language obligation beside the theorem."
+    },
+    {
+      "id": "M7.1",
+      "title": "Complete value identity, representation, equality and canonical order for all accepted value types.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Complete value identity, representation, equality and canonical order for all accepted value types."
+    },
+    {
+      "id": "M7.2",
+      "title": "Complete the remaining arithmetic, comparisons, Boolean operations, conditionals and calls.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Complete the remaining arithmetic, comparisons, Boolean operations, conditionals and calls."
+    },
+    {
+      "id": "M7.3",
+      "title": "Complete collections, domains, queries, quantifiers, selection, folds and random operators.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Complete collections, domains, queries, quantifiers, selection, folds and random operators."
+    },
+    {
+      "id": "M7.4",
+      "title": "Complete parameterized, expression and membership initialization, constraints and selected initial invariants.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Complete parameterized, expression and membership initialization, constraints and selected initial invariants."
+    },
+    {
+      "id": "M7.5",
+      "title": "Complete all eight accepted action constructors through arbitrary action-tree composition.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Complete all eight accepted action constructors through arbitrary action-tree composition."
+    },
+    {
+      "id": "M7.6",
+      "title": "Complete all accepted algorithm statements and envelopes.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Complete all accepted algorithm statements and envelopes."
+    },
+    {
+      "id": "M7.7",
+      "title": "Complete every accepted checking mode and modifier.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Complete every accepted checking mode and modifier."
+    },
+    {
+      "id": "M7.8",
+      "title": "Reconcile the accepted-route inventory with every actual parser, builder, type and placement decision.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Reconcile the accepted-route inventory with every actual parser, builder, type and placement decision."
+    },
+    {
+      "id": "M8.1",
+      "title": "Prove expression, initializer, action and algorithm induction cover every accepted constructor and nesting route.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Prove expression, initializer, action and algorithm induction cover every accepted constructor and nesting route."
+    },
+    {
+      "id": "M8.2",
+      "title": "Prove their composition preserves complete machine observations and every selected checking outcome.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Prove their composition preserves complete machine observations and every selected checking outcome."
+    },
+    {
+      "id": "M8.3",
+      "title": "Audit all premises for circular agreement assumptions and undisclosed owned trust.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Audit all premises for circular agreement assumptions and undisclosed owned trust."
+    },
+    {
+      "id": "M8.4",
+      "title": "Bind the final theorem and implementation claims to one exact revision.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Bind the final theorem and implementation claims to one exact revision."
+    },
+    {
+      "id": "M8.5",
+      "title": "Complete the separate hosted admission gate for that revision.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Complete the separate hosted admission gate for that revision."
+    },
+    {
+      "id": "L1",
+      "title": "Record the accepted source spellings, resolved type and placements covered by this first route.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Record the accepted source spellings, resolved type and placements covered by this first route."
+    },
+    {
+      "id": "L1a",
+      "title": "Connect the registered Algorithm's unannotated shared literal declaration to its compiled child and root.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Other placements, overrides, binding and full L1 remain open."
+    },
+    {
+      "id": "L2",
+      "title": "State the independent literal outcome and its empty read/failure effects in the existing expression rules.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Does not prove parsing, source binding or a complete observation contract."
+    },
+    {
+      "id": "L3",
+      "title": "Prove the actual source/compiled literal cases preserve `n`, Int type and empty children.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Prove the actual source/compiled literal cases preserve `n`, Int type and empty children."
+    },
+    {
+      "id": "L3a",
+      "title": "Derive scalar literal extraction and recognized value-initializer acceptance from the actual code.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Full L3 and its source/type/call-coverage obligations remain open."
+    },
+    {
+      "id": "L3b",
+      "title": "Derive scalar constructor normalization and mandatory lowerer-check coverage from actual callers.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Resolved typing, later identity transport and full L3 remain open."
+    },
+    {
+      "id": "L3c",
+      "title": "Derive separation of live compiled expression occurrences and preservation of occurrence identity across copies.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Cache context completeness, payload/type transport and full L3 remain open."
+    },
+    {
+      "id": "L3d",
+      "title": "Derive typed literal transport through actual checking and resolution for the compiled pilot case.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Source typing, other scope routes and full L3 remain open."
+    },
+    {
+      "id": "L3e",
+      "title": "Supply the primitive input type for the unannotated scoped shared literal route.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Other annotations/placements and full L3 remain open."
+    },
+    {
+      "id": "L3f",
+      "title": "Derive the resolved initializer's target order and reached ID-prefix domain from the actual runtime.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "General value typing, printed-name projections, emitted-language interpretation and complete event histories remain open."
+    },
+    {
+      "id": "L4",
+      "title": "Prove the accepted Swift literal tokens and TLA integer encoding denote that same `n`.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Prove the accepted Swift literal tokens and TLA integer encoding denote that same `n`."
+    },
+    {
+      "id": "L4a",
+      "title": "Retain token text and operator classification in the complete Int initial-output check.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Does not complete L4 or establish general parser-recovery soundness."
+    },
+    {
+      "id": "L4b",
+      "title": "Check parsed statements for recognized scalar Int action captures and writes.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "This is implementation closure only; unsupported value routes and general parser soundness remain open."
+    },
+    {
+      "id": "L4c",
+      "title": "Bind emitted primitive annotations independently of model declarations named Int, Bool, String or Swift.",
+      "state": "closed",
+      "tests": [],
+      "layers": [],
+      "open": "Library/helper binding, TLA interpretation and full L4 remain open."
+    },
+    {
+      "id": "L4d",
+      "title": "Derive the actual emitted literal binding, state assembly and TLA leaf constraint under named interpretation conditions.",
+      "state": "closed",
+      "tests": [],
+      "layers": [
+        "lemma"
+      ],
+      "open": "Syntax/name/library/TLA interpretation, full-width checking and full L4 remain open.",
+      "lemmas": [
+        {
+          "module": "InitializationComposition",
+          "theorem": "TypedInitialRelationsRetainAllStatesAndFailureEvents"
+        }
+      ]
+    },
+    {
+      "id": "L5",
+      "title": "Instantiate the literal child cases in the expression and initializer composition modules.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Instantiate the literal child cases in the expression and initializer composition modules."
+    },
+    {
+      "id": "L5a",
+      "title": "Check the concrete literal evaluator instance and its complete initialization parent.",
+      "state": "closed",
+      "tests": [],
+      "layers": [
+        "lemma"
+      ],
+      "open": "The retained source, runner and tool receipts bind that result to the published revision; full L5 and actual source/backend correspondence remain open.",
+      "lemmas": [
+        {
+          "module": "OrderedIntInitializationComposition",
+          "theorem": "LiteralIntInitializersComposeCompleteStatesAndFailures"
+        }
+      ]
+    },
+    {
+      "id": "L6",
+      "title": "Retain the proof inputs and existing owner regressions for the exact implementation revision.",
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Whole row is open: Retain the proof inputs and existing owner regressions for the exact implementation revision."
+    }
+  ]
+}
