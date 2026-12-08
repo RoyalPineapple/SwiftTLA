@@ -16,8 +16,8 @@ struct TypedActionParameterTests {
         try StraightLineRenderedActionCheck.verifyFiniteInvocations(program.behavior,
             layout: program.layout, binders: program.binderNames, module: module)
 
-        let wrongDomain = module.replacingOccurrences(of: "member \\in {1, 2}",
-            with: "member \\in {1}")
+        let wrongDomain = module.replacingOccurrences(of: "select__1 == select(2)",
+            with: "select__1 == select(1)")
         #expect(wrongDomain != module)
         #expect(throws: CompilationDiagnostic.self) {
             try StraightLineRenderedActionCheck.verifyFiniteInvocations(program.behavior,
@@ -25,8 +25,8 @@ struct TypedActionParameterTests {
         }
 
         let wrongNext = module.replacingOccurrences(
-            of: "Next == (\\E member \\in {1, 2}: select(member))",
-            with: "Next == FALSE")
+            of: "Next ==\n  \\/ select__0\n  \\/ select__1",
+            with: "Next ==\n  \\/ select__0")
         #expect(wrongNext != module)
         do {
             try StraightLineRenderedActionCheck.verifyFiniteInvocations(program.behavior,
