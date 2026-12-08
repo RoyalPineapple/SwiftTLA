@@ -3,6 +3,12 @@
 Hosted admission checks one frozen integrated revision. Development continues in separate worktrees while those checks run.
 Family diagnostics give early feedback. They do not replace integrated admission or prove universal `#spec` fidelity.
 
+Ordinary CI proof coverage: `semantic-proof-workers` checks top-level modules in place, in seven parts
+(`OrderedIntExpressionRule`, `OrderedIntInitializationComposition`, `NativeIntAssignmentListRule`, `composition`,
+`remaining-a-m`, `remaining-n`, `remaining-o-z`). `semantic-proof-staged` checks every other theorem module with its
+import closure staged (`scripts/check-staged-proof-modules.py`) and reports proved, failed or not attempted per module.
+Both are diagnostic. See the status block in [README.md](README.md).
+
 ## Current local candidate
 
 The current integration follow-up uses failed `bac1d6cd`, whose parent `2f0098a` was admitted.
