@@ -18,7 +18,8 @@ pull-request test leg runs and the result records the tests that failed.
 
 Outcomes: `caught` (tests ran and failed), `caught-at-build` (the build refused
 the seeded code with a compiler error, so a check inside the build caught it
-before any test ran; the result records the errors), `survived`, and `not-run`
+before any test ran; the result records the errors), `caught-by-timeout` (the seeded
+bug made the run hang; it is stopped after 90 minutes), `survived`, and `not-run`
 (nothing ran and no compiler error was reported; this is red).
 
 Use the seed table before deleting any check: a deletion must not turn a

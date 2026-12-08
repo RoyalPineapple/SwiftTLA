@@ -20,8 +20,10 @@ A seed with an `expect_test` runs only that test; one without runs the whole
 pull-request test leg, and the result records which tests failed.
 """
 import json
+import os
 import pathlib
 import re
+import signal
 import subprocess
 import sys
 
@@ -37,6 +39,8 @@ TEST_COMMAND = [
 ]
 WHOLE_LEG = ["--skip", "UpstreamParityTests|ScenarioValidationTests"]
 RESULTS = ROOT / ".build" / "seeds"
+# The pull-request test leg takes about 50 minutes in CI.
+TIMEOUT_SECONDS = 90 * 60
 
 
 def fail(message):
@@ -110,14 +114,23 @@ def run(seed):
     try:
         print(f"seeds: applied {seed['id']}; running: {' '.join(command)}", flush=True)
         with log.open("w", encoding="utf-8") as handle:
-            status = subprocess.run(command, cwd=ROOT, stdout=handle, stderr=subprocess.STDOUT).returncode
+            process = subprocess.Popen(command, cwd=ROOT, stdout=handle, stderr=subprocess.STDOUT, start_new_session=True)
+            try:
+                status = process.wait(timeout=TIMEOUT_SECONDS)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+                status = None
     finally:
         path.write_text(original, encoding="utf-8")
     text = log.read_text(encoding="utf-8", errors="replace")
     ran = re.search(r"Test run with \d+ tests?", text) is not None
     failed = sorted(set(re.findall(r'✘ Test "?(.+?)"? failed after', text)))
     build_errors = [line.strip() for line in text.splitlines() if re.search(r"\berror: ", line)]
-    if ran:
+    if status is None:
+        # The seeded bug made the run hang. The gate still stops it, at the cost of the time limit.
+        outcome = "caught-by-timeout"
+    elif ran:
         outcome = "survived" if status == 0 else "caught"
     else:
         # The build refused the seeded code: a check inside the build caught it before any test ran.
@@ -132,7 +145,7 @@ def run(seed):
         print(f"  failed: {name}")
     for line in result["build_errors"]:
         print(f"  build error: {line}")
-    sys.exit({"caught": 0, "caught-at-build": 0, "survived": 1, "not-run": 3}[outcome])
+    sys.exit({"caught": 0, "caught-at-build": 0, "caught-by-timeout": 0, "survived": 1, "not-run": 3}[outcome])
 
 
 def report(directory):
@@ -145,7 +158,7 @@ def report(directory):
         print(f"| `{result['id']}` | {result['construct']} | {result['outcome']} | {result['failed_test_count']} |")
     for identifier in missing:
         print(f"| `{identifier}` | | no result | |")
-    bad = [result["id"] for result in results if result["outcome"] not in ("caught", "caught-at-build")] + missing
+    bad = [result["id"] for result in results if result["outcome"] not in ("caught", "caught-at-build", "caught-by-timeout")] + missing
     if bad:
         print(f"\nNot caught: {', '.join(bad)}")
         sys.exit(1)
