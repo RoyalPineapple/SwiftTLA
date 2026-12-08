@@ -117,7 +117,7 @@ def get(path):
     return value
 
 required = [
-    "tlc.tag", "tlc.commit", "tlc.jar.repository", "tlc.jar.sha256", "tlc.jar.archiveSHA256", "tlc.jar.buildRevision",
+    "tlc.tag", "tlc.commit", "tlc.jar.repository", "tlc.jar.url", "tlc.jar.sha256", "tlc.jar.archiveSHA256", "tlc.jar.buildRevision",
     "java.distribution", "java.version",
     "java.archives.arm64.url", "java.archives.arm64.sha256",
     "java.archives.x86_64.url", "java.archives.x86_64.sha256",
@@ -140,6 +140,10 @@ for path, length in [("tlc.commit", 40), ("tlc.jar.buildRevision", 40),
                      ("tlc.jar.sha256", 64), ("tlc.jar.archiveSHA256", 64)]:
     if not re.fullmatch("[0-9a-f]{" + str(length) + "}", get(path)):
         raise SystemExit("toolchain lock has an invalid value: " + path)
+# The archive is a release asset of the pinning repository; archiveSHA256 still binds its bytes.
+if not re.fullmatch(re.escape("https://github.com/" + get("tlc.jar.repository") + "/releases/download/")
+                    + r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.zip", get("tlc.jar.url")):
+    raise SystemExit("toolchain lock has an invalid value: tlc.jar.url")
 
 for path in sys.argv[2:]:
     print(get(path))
@@ -194,14 +198,12 @@ case "$(uname -s)" in
     *) fail "unsupported platform: $(uname -s)" ;;
 esac
 JAVA_PLATFORM_ARCH="$JAVA_PLATFORM$ARCHITECTURE"
-if ! LOCK_VALUES="$(read_lock tlc.jar.repository tlc.jar.artifactID tlc.jar.sha256 \
+if ! LOCK_VALUES="$(read_lock tlc.jar.url tlc.jar.artifactID tlc.jar.sha256 \
     "$JAVA_PIN.$ARCHITECTURE.url" "$JAVA_PIN.$ARCHITECTURE.sha256" tlc.jar.archiveSHA256 tlc.commit)"; then
     fail "${LOCK_VALUES:-toolchain lock does not match the accepted TLC reference pin}"
 fi
 
-TLC_REPOSITORY="$(printf '%s\n' "$LOCK_VALUES" | sed -n '1p')"
-TLC_ARTIFACT_ID="$(printf '%s\n' "$LOCK_VALUES" | sed -n '2p')"
-TLC_ARTIFACT_URL="https://api.github.com/repos/$TLC_REPOSITORY/actions/artifacts/$TLC_ARTIFACT_ID/zip"
+TLC_ARTIFACT_URL="$(printf '%s\n' "$LOCK_VALUES" | sed -n '1p')"
 TLC_SHA256="$(printf '%s\n' "$LOCK_VALUES" | sed -n '3p')"
 JAVA_URL="$(printf '%s\n' "$LOCK_VALUES" | sed -n '4p')"
 JAVA_SHA256="$(printf '%s\n' "$LOCK_VALUES" | sed -n '5p')"
@@ -316,7 +318,7 @@ TLC_HEADERS=(
 if [ -n "${FINITE_GRAPH_GITHUB_TOKEN:-}" ]; then
     TLC_HEADERS+=(--header "Authorization: Bearer $FINITE_GRAPH_GITHUB_TOKEN")
 fi
-# ponytail: retained artifacts expire; rebuild and explicitly repin instead of using a moving release.
+# The release asset holds the exact Actions artifact zip (artifactID/buildRunID record its origin).
 TLC_ARCHIVE="$TOOL_ROOT/downloads/tlc-reference-build.zip"
 download_locked "$TLC_ARTIFACT_URL" "$TLC_ARCHIVE_SHA256" "$TLC_ARCHIVE" "${TLC_HEADERS[@]}"
 python3 - "$TLC_ARCHIVE" "$TLC_JAR" "$TLC_SHA256" "$TLC_SOURCE_REVISION" <<'PY'
