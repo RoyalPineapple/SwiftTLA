@@ -278,7 +278,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [OrderedIntExpressionRule, OrderedIntInitializationComposition, composition, remaining]
+        # One module per part where a single module needs most of the 90-minute budget.
+        # `remaining` was cancelled at 90 minutes on every run from 7ba21e15 to 4583667,
+        # so the rest of the top-level modules are split by first letter.
+        part: [OrderedIntExpressionRule, OrderedIntInitializationComposition, NativeIntAssignmentListRule,
+               composition, remaining-a-m, remaining-n, remaining-o-z]
     env:
       PROOF_PART: ${{ matrix.part }}
     runs-on: ubuntu-24.04
@@ -365,25 +369,29 @@ jobs:
           "$proof_tool_dir/tlapm/bin/tlapm" --config > .build/semantic-proof-evidence/tlapm-config.txt
           batch=Verification/Semantics/action-composition.batch
           selected="$RUNNER_TEMP/proof-part.txt"
+          # Theorem modules whose imports all resolve in Verification/Semantics itself.
+          # The others need staging and run in semantic-proof-staged.
+          in_place=.build/semantic-proof-evidence/in-place-modules.txt
+          python3 scripts/check-staged-proof-modules.py list-in-place \
+            --tlapm "$proof_tool_dir/tlapm/bin/tlapm" > "$in_place"
+          solo="$RUNNER_TEMP/solo-parts.txt"
+          { grep -Ev '^(#|$)' "$batch"; printf '%s\n' OrderedIntExpressionRule OrderedIntInitializationComposition NativeIntAssignmentListRule; } > "$solo"
+          remaining="$RUNNER_TEMP/remaining.txt"
+          if grep -Fvx -f "$solo" "$in_place" > "$remaining"; then :; else test "$?" -eq 1; fi
+          if grep -Ev '^[A-Z]' "$remaining"; then echo 'module outside the remaining-* letter ranges' >&2; exit 64; else test "$?" -eq 1; fi
           case "$PROOF_PART" in
             OrderedIntExpressionRule|OrderedIntInitializationComposition)
               grep -Fx "$PROOF_PART" "$batch" > "$selected"
               ;;
+            NativeIntAssignmentListRule)
+              grep -Fx "$PROOF_PART" "$in_place" > "$selected"
+              ;;
             composition)
               grep -Fvx -e OrderedIntExpressionRule -e OrderedIntInitializationComposition "$batch" > "$selected"
               ;;
-            remaining)
-              for source in Verification/Semantics/*.tla; do
-                module=${source##*/}
-                module=${module%.tla}
-                if grep -Fxq "$module" "$batch"; then continue; else test "$?" -eq 1; fi
-                if grep -Eq '^[[:space:]]*THEOREM([[:space:]]|$)' "$source"; then
-                  echo "$module"
-                else
-                  test "$?" -eq 1
-                fi
-              done > "$selected"
-              ;;
+            remaining-a-m) grep -E '^[A-M]' "$remaining" > "$selected" ;;
+            remaining-n) grep -E '^N' "$remaining" > "$selected" ;;
+            remaining-o-z) grep -E '^[O-Z]' "$remaining" > "$selected" ;;
             *) exit 64 ;;
           esac
           bash scripts/check-language-proof-batch.sh "$proof_tool_dir/tlapm/bin/tlapm" \
@@ -398,6 +406,55 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+
+  semantic-proof-staged:
+    # Diagnostic: subdirectory modules (LanguageArgument/, AtomicScheduler/, CompilerOutput/)
+    # and top-level modules that import from them, each staged with its import closure.
+    # Reports proved / failed / not attempted per module; fails if any attempted module fails.
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.proof_family == '' || inputs.proof_family == 'none' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [LanguageArgument, rest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Record the job start for the proof time budget
+        run: echo "PROOF_JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+
+      - name: Validate pinned bootstrap and download contracts
+        run: python3 Tests/Fixtures/TLAPSBootstrap/assert_inputs.py
+
+      - uses: ./.github/actions/setup-pinned-tlaps
+        id: proof-tool
+        with:
+          evidence: .build/staged-proof-evidence/toolchain
+
+      - name: Check staged proof modules
+        env:
+          GROUP: ${{ matrix.group }}
+          PROOF_TOOL_DIR: ${{ steps.proof-tool.outputs.directory }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
+          # Stop starting modules 80 minutes after the job began, leaving time to upload results.
+          python3 scripts/check-staged-proof-modules.py check --tlapm "$PROOF_TOOL_DIR/tlapm/bin/tlapm" \
+            --group "$GROUP" --evidence ".build/staged-proof-evidence/$GROUP" \
+            --stage "$RUNNER_TEMP/staged-proof-stage" \
+            --deadline-epoch "$((PROOF_JOB_START + 80 * 60))" --module-timeout 1800
+
+      - name: Retain staged proof results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: semantic-proof-staged-${{ matrix.group }}-${{ env.SWIFT_TLA_SHA }}
+          path: .build/staged-proof-evidence
+          if-no-files-found: error
+          retention-days: 14
 
   semantic-proof-diagnostic:
     needs: semantic-proof-workers
