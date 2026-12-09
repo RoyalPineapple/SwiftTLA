@@ -1,0 +1,24 @@
+/// Why a generated machine stopped before its algorithm terminated.
+///
+/// The machine keeps the state after its last completed step. No step is half applied.
+public enum RunToCompletionError: Error, Equatable, Sendable {
+    /// More than one step is possible at `location`. `enabledActions` names the actions that have a successor there.
+    case ambiguousStep(location: String, enabledActions: [String])
+    /// No step is possible at `location`, and the algorithm has not terminated.
+    case deadlock(location: String)
+    /// The algorithm took `limit` steps and is at `location`, not at its end.
+    case stepLimitExceeded(limit: Int, location: String)
+}
+
+/// Support for the generated `runToCompletion(maximumSteps:)`.
+@_documentation(visibility: internal)
+public enum _RunToCompletion {
+    /// The run reads the task's cancellation flag once in this many steps, starting with the first.
+    public static let cancellationInterval = 1024
+
+    /// Decides whether the run may take step number `steps` (counted from zero) at `location`.
+    public static func admit(_ steps: Int, limit: Int, at location: String) throws {
+        if steps % cancellationInterval == 0, Task.isCancelled { throw CancellationError() }
+        guard steps < limit else { throw RunToCompletionError.stepLimitExceeded(limit: limit, location: location) }
+    }
+}

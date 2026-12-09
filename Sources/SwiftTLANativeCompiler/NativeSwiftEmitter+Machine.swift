@@ -221,6 +221,7 @@ extension NativeSwiftEmitter {
             }
             """)
             declarations.append(entry)
+            declarations += try runToCompletionDeclarations()
         }
         if let effects = model.effectsType {
             guard let slot = program.layout.variables.first(where: { $0.declaration.origin == .compiler &&
@@ -1246,20 +1247,17 @@ extension NativeSwiftEmitter {
         defer { checkingContextName = previous }
         let signature = try updateSignature(action, configurationParameters: configurationParameters)
         let guards = action.guardOutlining.flatMap { $0.calls.isEmpty ? nil : NativeCheckingGuards($0) }
-        if let steps = compactSteps(for: action, body: action.body) {
-            let api = model.api.actions.first { $0.compiledAction == action.id }
-            if api != nil, !convertsAuthoredStorage,
-               let site = CollectionWrite(steps, usesSwiftStorage: {
-                   nativeSetIdentity(for: $0) == nil && nativeDictionaryIdentities(for: $0) == nil
-               }) {
-                let helper = try collectionCommit(site, steps: steps, action: action,
-                    configurationParameters: configurationParameters)
-                return (helper, true)
-            }
-            let name = api?.swiftIdentifier
+        switch stepPath(for: action) {
+        case .inPlace(let steps, let site):
+            let helper = try collectionCommit(site, steps: steps, action: action,
+                configurationParameters: configurationParameters)
+            return (helper, true)
+        case .straightLine(let steps):
+            let name = model.api.actions.first { $0.compiledAction == action.id }?.swiftIdentifier
                 ?? program.layout.actions[action.id.ordinal].declaration.name
             let declaration = try compactTransition(steps, signature: signature, name: name, guards: guards)
             return (guards?.outlining(declaration) ?? declaration, false)
+        case .tree: break
         }
         let fragments = NativeExpressionFragments()
         let parts = try actionFunctions(action, guards: guards, fragments: fragments)
@@ -2031,6 +2029,36 @@ final class NativeExpressionFragments: SyntaxRewriter {
     }
 }
 
+/// The first thing in an action that stops its step from being one straight line.
+package enum TreeStepReason: Hashable, Sendable {
+    /// An `Either`: each arm is its own outcome.
+    case either
+    /// One conjunction assigns the named field twice. The two values must be compared.
+    case fieldWrittenTwice(String)
+    /// A choice that has a write, a binding or an authored arm before it, or a conjunct after it.
+    case choiceNotFirst
+    /// A guard that is the constant `false`.
+    case constantFalseGuard
+    /// A guard or condition that reads a binding whose value is a literal.
+    case predicateReadsLiteralBinding
+    /// The same binding is defined at two places.
+    case bindingDefinedTwice
+    /// An assignment whose arithmetic failure is recorded at the assignment.
+    case recordsAssignmentFailure
+}
+
+enum StepShape {
+    case straightLine([CompactStep])
+    case tree(TreeStepReason)
+}
+
+enum StepPath {
+    /// A straight line whose collection writes change the collection in its own buffer.
+    case inPlace([CompactStep], CollectionWrite)
+    case straightLine([CompactStep])
+    case tree(TreeStepReason)
+}
+
 enum CompactStep {
     case binding(BinderID, CompiledExpression, [BinderID])
     case write(VariableID, CompiledExpression, [BinderID])
@@ -2046,7 +2074,8 @@ enum CompactStep {
 }
 
 extension NativeSwiftEmitter {
-    fileprivate func compactSteps(for action: CompiledAction, body: CompiledActionExpr) -> [CompactStep]? {
+    /// Reads `body` as one straight line of steps, or gives the first reason it has to be a tree of outcomes.
+    func stepShape(for action: CompiledAction, body: CompiledActionExpr) -> StepShape {
         enum Segment {
             case visit(CompiledActionExpr, [BinderID])
             case otherwise(Set<VariableID>)
@@ -2075,6 +2104,7 @@ extension NativeSwiftEmitter {
             return false
         }
         var canStartChoice = true
+        func name(_ target: VariableID) -> String { program.layout.variables[target.ordinal].declaration.name }
         while let segment = pending.popLast() {
             switch segment {
             case .otherwise(let incoming):
@@ -2087,22 +2117,25 @@ extension NativeSwiftEmitter {
             case .visit(let node, let scope):
                 switch node {
                 case .assign(let target, let value):
-                    guard targets.insert(target).inserted else { return nil }
+                    guard targets.insert(target).inserted else { return .tree(.fieldWrittenTwice(name(target))) }
                     if value.operation != .stateVariable(target) {
                         steps.append(.write(target, value, scope))
                         canStartChoice = false
                     }
                 case .unchanged(let target):
-                    guard targets.insert(target).inserted else { return nil }
+                    guard targets.insert(target).inserted else { return .tree(.fieldWrittenTwice(name(target))) }
                 case .guard_(let predicate):
-                    guard predicate.booleanConstant != false, !readsLiteralBinding(predicate) else { return nil }
+                    guard predicate.booleanConstant != false else { return .tree(.constantFalseGuard) }
+                    guard !readsLiteralBinding(predicate) else { return .tree(.predicateReadsLiteralBinding) }
                     steps.append(.predicate(predicate, scope))
                     if predicate.authoredArmOffset != nil { canStartChoice = false }
                 case .define(let id, let rhs, let child):
-                    guard declared.insert(id).inserted,
-                          nativeActionFailureRecordingSource(value: rhs, site: id, action: action.id,
+                    guard declared.insert(id).inserted else { return .tree(.bindingDefinedTwice) }
+                    guard nativeActionFailureRecordingSource(value: rhs, site: id, action: action.id,
                             lexical: scope.map(binder), regions: regions, program: program,
-                            projectedPreceding: projected ? [] : nil) == nil else { return nil }
+                            projectedPreceding: projected ? [] : nil) == nil else {
+                        return .tree(.recordsAssignmentFailure)
+                    }
                     canStartChoice = false
                     if case .value = rhs.operation { literalBindings.insert(id) }
                     else if readsLiteralBinding(rhs) { literalBindings.insert(id) }
@@ -2112,19 +2145,34 @@ extension NativeSwiftEmitter {
                     pending.append(.visit(right, scope))
                     pending.append(.visit(left, scope))
                 case .ifElse(let predicate, let yes, let no):
-                    guard !readsLiteralBinding(predicate) else { return nil }
+                    guard !readsLiteralBinding(predicate) else { return .tree(.predicateReadsLiteralBinding) }
                     steps.append(.condition(predicate, scope))
                     pending += [.end, .visit(no, scope), .otherwise(targets), .visit(yes, scope)]
                 case .existsAction(let id, let domain, let child):
-                    guard pending.isEmpty, canStartChoice else { return nil }
+                    guard pending.isEmpty, canStartChoice else { return .tree(.choiceNotFirst) }
                     canStartChoice = false
                     steps.append(.choice(id, domain))
                     pending.append(.visit(child, scope + [id]))
-                case .or: return nil
+                case .or: return .tree(.either)
                 }
             }
         }
-        return steps
+        return .straightLine(steps)
+    }
+
+    /// The code the generated machine runs for one step of `action`. The emitter and the execution report both read it.
+    func stepPath(for action: CompiledAction) -> StepPath {
+        switch stepShape(for: action, body: action.body) {
+        case .tree(let reason): return .tree(reason)
+        case .straightLine(let steps):
+            if model.api.actions.contains(where: { $0.compiledAction == action.id }), !convertsAuthoredStorage,
+               let write = CollectionWrite(steps, usesSwiftStorage: {
+                   nativeSetIdentity(for: $0) == nil && nativeDictionaryIdentities(for: $0) == nil
+               }) {
+                return .inPlace(steps, write)
+            }
+            return .straightLine(steps)
+        }
     }
 
     mutating func compactOperand(_ value: CompiledExpression) throws -> CompactOperand {
