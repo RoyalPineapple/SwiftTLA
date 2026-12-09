@@ -2,7 +2,7 @@ import Combine
 import CoreBluetooth
 import SwiftTLA
 
-extension BluetoothModel.Action {
+extension BluetoothLink.Central.Action {
     public init?(managerState: CBManagerState) {
         switch managerState {
         case .unknown: self = .unknown
@@ -16,34 +16,52 @@ extension BluetoothModel.Action {
     }
 }
 
+/// What the central's effects need from the devices. The session is made before `self` exists.
+@MainActor
+private final class DeviceLinks {
+    /// The peripheral whose request the central is answering.
+    var asking: CBPeripheral?
+    var connectionsLost: @MainActor () -> Void = {}
+}
+
+// One central serves many devices, and the checked pair `BluetoothLink` has one device.
+// So this class still passes the two wired messages by hand, once for each device:
+// a device's `requestLink` arrives here as `linkRequested`, and `connectionsLost` reaches every device.
 @MainActor
 public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCentralManagerDelegate {
-    private let session: TransitionEffectSession<BluetoothModel.Machine, BluetoothModel.Action, ScanEffectRequests>
+    private let session: TransitionEffectSession<BluetoothLink.Central.Machine, BluetoothLink.Central.Action, CentralEffectRequests>
     private let radioUpdates = CurrentValueSubject<Void, Never>(())
     @Published public private(set) var devices: [Device] = []
     @Published public private(set) var diagnostic: String?
     private let central: CBCentralManager
+    private let links: DeviceLinks
 
-    private init(machine: BluetoothModel.Machine) {
+    private init(machine: BluetoothLink.Central.Machine) {
         let manager = CBCentralManager(delegate: nil, queue: .main)
+        let links = DeviceLinks()
+        self.links = links
         central = manager
         session = machine.connect { _ in
             { effect in
                 switch effect {
                 case .startScanning: manager.scanForPeripherals(withServices: nil)
                 case .stopScanning: manager.stopScan()
+                case .openConnection:
+                    if let peripheral = links.asking { manager.connect(peripheral) }
+                case .connectionsLost: links.connectionsLost()
                 }
             }
         }
         super.init()
         manager.delegate = self
+        links.connectionsLost = { [weak self] in self?.connectionsLost() }
     }
 
     public static func open() throws -> Bluetooth {
-        try Bluetooth(machine: BluetoothModel.Machine.makeMachine())
+        try Bluetooth(machine: BluetoothLink.Central.Machine.makeMachine())
     }
 
-    public var phase: BluetoothModel.Phase { session.machine.state.phase }
+    public var phase: BluetoothLink.Central.Phase { session.machine.state.phase }
     public var canStartScan: Bool { (try? session.machine.isEnabled(.startScan)) == true }
     public var canStopScan: Bool { (try? session.machine.isEnabled(.stopScan)) == true }
 
@@ -67,21 +85,33 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
         try send(.stopScan)
     }
 
-    private func send(_ action: BluetoothModel.Action) throws {
+    private func send(_ action: BluetoothLink.Central.Action) throws {
         objectWillChange.send()
         try session.send(action)
         radioUpdates.send(())
     }
 
+    /// A device asks for a connection. The central opens it, or refuses with `connectionsLost`.
+    private func linkRequested(by peripheral: CBPeripheral) {
+        links.asking = peripheral
+        defer { links.asking = nil }
+        do { try send(.linkRequested) }
+        catch { diagnostic = error.localizedDescription }
+    }
+
+    /// The central's `connectionsLost`. A device that is already disconnected drops it.
+    private func connectionsLost() {
+        do { for device in devices { try device.didDisconnect() } }
+        catch { diagnostic = error.localizedDescription }
+    }
+
     public func centralManagerDidUpdateState(_ central: CBCentralManager) {
         do {
-            if let action = BluetoothModel.Action(managerState: central.state), try session.machine.isEnabled(action) {
+            // A step that leaves the powered phases issues `connectionsLost`, which disconnects the devices.
+            if let action = BluetoothLink.Central.Action(managerState: central.state), try session.machine.isEnabled(action) {
                 try send(action)
             }
-            if central.state != .poweredOn {
-                for device in devices { try device.didDisconnect() }
-                devices.removeAll()
-            }
+            if central.state != .poweredOn { devices.removeAll() }
             diagnostic = nil
         } catch { diagnostic = error.localizedDescription }
     }
@@ -89,7 +119,11 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
     public func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                                advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard canStopScan, !devices.contains(where: { $0.id == peripheral.identifier }) else { return }
-        do { devices.append(try Device(peripheral: peripheral, central: central)) }
+        do {
+            devices.append(try Device(peripheral: peripheral, central: central) { [weak self] peripheral in
+                self?.linkRequested(by: peripheral)
+            })
+        }
         catch { diagnostic = error.localizedDescription }
     }
 
@@ -117,6 +151,6 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
 }
 
 private struct BluetoothUnavailable: LocalizedError {
-    let phase: BluetoothModel.Phase
+    let phase: BluetoothLink.Central.Phase
     var errorDescription: String? { "Bluetooth is \(phase.rawValue)." }
 }
