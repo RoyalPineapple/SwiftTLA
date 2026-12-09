@@ -1,0 +1,134 @@
+# Proposal: check two machines together
+
+Status: design only. I read the code named below. I ran no build, no test and no TLC. The trace and each "passes" claim are reasoned by hand.
+
+## The problem
+
+A *machine* is the state machine that SwiftTLA generates from one `@TLAModel`.
+An *effect* is a request that a step sends out. An *action* is an event that a machine takes in.
+Today each machine is checked alone. The link between the central and a device is hand-written Swift that no check sees.
+Example: `Bluetooth.centralManagerDidUpdateState` calls `device.didDisconnect()`.
+
+## 1. What the author writes
+
+A third model names the two machines and the wires. A *wire* says "this effect of A arrives as this action of B".
+The `#spec` language gets one new argument (`running:`) and one new statement (`Deliver`).
+
+```swift
+@TLAModel
+public enum BluetoothLink {
+    @TLAModel public enum Central { /* today's BluetoothModel */ }
+    @TLAModel public enum Device  { /* today's PeripheralModel */ }
+
+    public static var spec: TLASpec {
+        #spec(running: Central.self, Device.self) { central, device, link in
+            Deliver(device.effects.requestLink, to: central, as: .linkRequested)
+            Deliver(central.effects.connectionsLost, to: device, as: .disconnect, unaccepted: .discard)
+
+            Always("LiveDeviceNeedsRadio") {
+                !link.isQuiet || device.state.phase == .disconnected
+                    || central.state.phase == .poweredOn || central.state.phase == .scanning
+            }
+        }
+    }
+}
+```
+
+The full models are in [the Bluetooth sketch](CheckingMachinesTogether.BluetoothSketch.md).
+An effect with no wire still goes to the app's receiver. An action with no wire still comes from the outside world.
+The two models must sit inside the pair's declaration, because a Swift macro reads only the declaration it is attached to (`ModelExpansion.swift`).
+
+## 2. What the pair means
+
+The state of the pair is: the state of A, the state of B, and one *queue* for each direction (A to B, B to A).
+A queue is a waiting line of messages. The first message in is the first out.
+One *step* of the pair is exactly one of these:
+
+- A takes one of its own steps. Its wired effects join the back of the A-to-B queue, in the order the step issued them.
+- B does the same.
+- *Delivery*: the front message leaves a queue, and the receiver takes the mapped action. This is one step, all or nothing.
+
+The checker tries every order of these steps. This is called *interleaving*.
+
+| Question | Default | The author can change it |
+|---|---|---|
+| Order | Kept, per direction | No |
+| Lost or duplicated | Never | Not in the first version |
+| Delayed | Yes, for any length of time | No |
+| Queue size | 2 messages. When a queue is full, a step that adds to it waits for a delivery | `capacity:` |
+| Receiver cannot accept the front message | Reported as a failure | `unaccepted: .discard` on that wire |
+| Wired action also sent by the outside world | Allowed | Not in the first version |
+
+The defaults follow today's run time. `TransitionEffectSession.send` commits the step, then delivers in order. A message that the receiver cannot accept throws (`EffectDeliveryOrderTests`).
+"Any delay" is wider than the app: the outside world may act while a message waits. So a rule that holds in the check also holds in the app.
+One built-in failure keeps that true: a single step that issues more messages than an empty queue holds.
+
+## 3. How it is checked
+
+**Recommended: build one combined model inside the compiler.**
+A new pure pass takes the two parsed models and the wires, and returns one ordinary model: both sets of variables, every step, two queue variables, and one delivery step per wire.
+Then the existing lowering, Swift emitter and TLA+ renderer run unchanged. The native search and the TLA+ export come for free, and TLC stays the independent witness.
+
+- Precedent: `TLASpec+Building.swift` already adds the hidden variable `$swiftTLA.effects` and resets it at the start of each step. The queues are the same idea, without the reset.
+- Precedent: `AlgorithmLowering.swift` already turns several processes (`Each(`) into interleaved steps of one model. I do not reuse it: a model with effects may use `Do` steps only (`TLASpec+Building.swift`).
+- Cost: the new pass; `running:` and `Deliver` in `SpecExpressionMacro.swift`; a lookup for a nested declaration in `ModelSourceCompiler.swift`.
+
+**Rejected: search the product of two generated machines at run time.**
+It needs no nesting: one generic type over the protocol in `ReachabilityGraph.swift`.
+But it gives no TLA+ for the pair. To get it, the queue rules must be written a second time on the export path (`render(validation:linking:)` in `ModelSourceCompiler.swift`), and two copies can disagree.
+Rules over both states would also need a second language outside `#spec`.
+
+## 4. What the author can state
+
+- *Invariant* (a rule that holds in every reachable state) over both states: `Always`, as above. `link.isQuiet` means both queues are empty.
+- "Every request is eventually answered": `LeadsTo("RefusalArrives", refused, device.state.phase == .disconnected)`. This needs *fairness*: the promise that a waiting delivery does happen.
+- Two built-in checks, with no text from the author: no message arrives that the receiver cannot accept, and no single step overfills a queue.
+
+## 5. How the checked wiring runs in the app
+
+The pair is a normal generated machine, so the app runs *that* machine, not two machines and glue.
+`BluetoothLink.Machine.connect { … }` returns one `TransitionEffectSession`. The app sends `.central(.poweredOff)` or `.device(.connect)`.
+After each commit, the session runs the waiting delivery steps until both queues are empty. Then it calls the app's receivers for the unwired effects.
+Delivery steps are not in the public `Action`, so the app cannot send or skip one.
+Limit: main actor only. The generated `Actor` (`NativeSwiftEmitter+Actor.swift`) has no effects today, and stays as it is.
+
+## 6. The seeded bug
+
+Rule: when no message waits, a device that is not disconnected needs a powered radio.
+Seed: delete `effects.connectionsLost()` from the central's `resetting` step. Four other steps still have it.
+The central alone passes: its only rule is "can scan". The device alone passes: `disconnect` is always possible.
+The pair should fail with this trace (my estimate of the text):
+
+```
+COUNTEREXAMPLE
+LiveDeviceNeedsRadio  VIOLATED
+From central.phase = unknown, device.phase = disconnected, link quiet
+.central(.poweredOn) → central.phase = poweredOn
+.device(.connect) → device.phase = connecting · queued requestLink
+deliver requestLink as .central(.linkRequested) → link quiet · requested openConnection
+.device(.connected) → device.phase = connected
+.central(.resetting) → central.phase = resetting, device.phase = connected, link quiet
+```
+
+## 7. What this does not notice
+
+- Real radio timing. Delay has no length here, so timeouts and retries are not checked.
+- A third party. CoreBluetooth stays outside, and the delegate code that maps its callbacks to actions stays hand-written.
+- Payloads other than `Int`, `String` and `Bool` (`TransitionEffectObservation.Argument`).
+- More than one device. The app has many devices for one central; this design has one.
+- Bugs that need more waiting messages than the queue size.
+- A receiver that answers later from a `Task`, or a session released early.
+
+I also expect two real findings in today's example, before any seed. They are in the sketch.
+
+## Questions for the owner
+
+1. May the two models move inside the pair's declaration? **Yes.**
+2. Is a message that the receiver cannot accept a failure by default? **Yes**, with `.discard` written per wire.
+3. Are deliveries fair by default? **Yes.** The generated session always drains. This is an exception to "no fairness unless declared".
+4. May the outside world still send a wired action? **Yes.** The radio also reports `disconnect`.
+5. May outside events happen between a send and its delivery, with a queue of 2? **Yes.** It finds the delay races. The other choice is "deliver everything first": exactly today's main-actor order, but blind to those races.
+6. Is one central with one device enough to start? **Yes**, to prove the check. The app needs many devices before it can use the generated wiring.
+7. May the example change so that the device asks the central to connect? **Yes.** Without it the rule in section 6 fails for a real reason.
+8. Loss and duplication options? **Not now.** In-process delivery does neither.
+9. Main actor only? **Yes**, for the first version.
