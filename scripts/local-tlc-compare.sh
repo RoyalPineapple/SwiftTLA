@@ -28,13 +28,16 @@ for case_id in "$@"; do
         [.cases[] | select(.id == $id) | .exploration.maximumStateLimit]
         | if length == 0 then 10000000 elif length == 1 then [10000000, .[0]] | max
           else error("duplicate case ID") end' Verification/FiniteGraph/cases.json)"
-    rm -rf "$evidence/oracle/$case_id" "$evidence/native/$case_id" "$evidence/comparison/$case_id"
+    # The corpus CLI refuses an output folder that exists, so each case starts from an empty one.
+    work="$evidence/$case_id"
+    rm -rf "$work"
+    mkdir -p "$work"
     result=failed
-    if "$validator" oracle run --case "$case_id" --output "$evidence/oracle" --maximum-states "$maximum_states" \
-        && "$validator" native run --case "$case_id" --output "$evidence/native" --maximum-states "$maximum_states" \
-        && "$validator" compare run --case "$case_id" --native "$evidence/native" --oracle "$evidence/oracle" \
-            --output "$evidence/comparison"; then
-        result="$(jq -r '.result' "$evidence/comparison/$case_id/comparison.json")"
+    if "$validator" oracle run --case "$case_id" --output "$work/oracle" --maximum-states "$maximum_states" \
+        && "$validator" native run --case "$case_id" --output "$work/native" --maximum-states "$maximum_states" \
+        && "$validator" compare run --case "$case_id" --native "$work/native" --oracle "$work/oracle" \
+            --output "$work/comparison"; then
+        result="$(jq -r '.result' "$work/comparison/$case_id/comparison.json")"
     fi
     echo "local-tlc-compare: $case_id: $result"
     [[ "$result" == exact ]] || failed+=("$case_id")
