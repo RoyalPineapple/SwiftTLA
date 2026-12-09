@@ -46,6 +46,59 @@ enum PairedModelSourceFixture {
         }
         """
 
+    /// The same pair with a phase in each model. Both enums are named `Phase` and have different cases.
+    static let phasedAsker = """
+        @TLAModel
+        enum Asker {
+            enum Phase: String, CaseIterable, FiniteTLAValueDomain {
+                case idle, waiting
+                static var defaultValue: Self { .idle }
+                static let finiteValues = allCases
+            }
+            struct State {
+                var phase: Phase = Phase.idle
+            }
+            enum Action: String, CaseIterable, Sendable { case ask, answered }
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self, effects: AskerEffects.self) { state, effects in
+                    Do(Action.ask, when: state.phase == .idle) {
+                        state.phase.set(Phase.waiting)
+                        effects.request()
+                    }
+                    Do(Action.answered, when: state.phase == .waiting) {
+                        state.phase.set(Phase.idle)
+                    }
+                }
+            }
+        }
+        """
+
+    static let phasedHelper = """
+        @TLAModel
+        enum Helper {
+            enum Phase: String, CaseIterable, FiniteTLAValueDomain {
+                case free, busy
+                static var defaultValue: Self { .free }
+                static let finiteValues = allCases
+            }
+            struct State {
+                var phase: Phase = Phase.free
+            }
+            enum Action: String, CaseIterable, Sendable { case serve, finish }
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self, effects: HelperEffects.self) { state, effects in
+                    Do(Action.serve, when: state.phase == .free) {
+                        state.phase.set(Phase.busy)
+                    }
+                    Do(Action.finish, when: state.phase == .busy) {
+                        state.phase.set(Phase.free)
+                        effects.reply()
+                    }
+                }
+            }
+        }
+        """
+
     static let wires = """
         Deliver(asker.effects.request, to: helper, as: .serve)
         Deliver(helper.effects.reply, to: asker, as: .answered, unaccepted: .discard)

@@ -106,4 +106,51 @@ struct PairedModelSourceTests {
         #expect(message(try Fixture.pair(parameters: "asker, helper"))
             == "Name the two machines and the link: { first, second, link in … }.")
     }
+
+    @Test("a rule of the pair reads the state of both machines, the link and an earlier let binding")
+    func readsRules() throws {
+        let pair = try #require(try PairedModelSource.machines(in: Fixture.pair(body: Fixture.wires + "\n" + """
+            let waiting = asker.state.pending == 1
+            Always("QuietMeansServed") { !link.isQuiet || !waiting || helper.state.served > 0 }
+            Reachable("bothBusy") { waiting && helper.state.served == 2 }
+            LeadsTo("AnswerArrives", waiting, asker.state.pending == 0)
+            """)))
+        let queues: Set<String> = ["$swiftTLA.queue.asker", "$swiftTLA.queue.helper"]
+
+        // UNCONFIRMED
+        #expect(pair.wires.count == 2)
+        #expect(pair.invariants.map(\.name) == ["QuietMeansServed"])
+        #expect(pair.invariants.first?.body.freeVariableNames == queues.union(["askerPending", "helperServed"]))
+        #expect(pair.reachabilityProperties.map(\.name) == ["bothBusy"])
+        #expect(pair.reachabilityProperties.first?.body.freeVariableNames == ["askerPending", "helperServed"])
+        #expect(pair.temporalProperties.map(\.name) == ["AnswerArrives"])
+        #expect(pair.temporalProperties.first?.expr.predicates.map(\.freeVariableNames) == [["askerPending"], ["askerPending"]])
+        // The rules reach the combined model beside the built-in checks.
+        #expect(try pair.combined().invariants.map(\.name) == ["QuietMeansServed", "NoUnacceptedMessage", "NoQueueOverfill"])
+    }
+
+    @Test("an enum case in a rule belongs to the model whose field it is compared with")
+    func readsEnumRule() throws {
+        let pair = try #require(try PairedModelSource.machines(in: Fixture.pair(
+            members: [Fixture.phasedAsker, Fixture.phasedHelper],
+            body: """
+                Deliver(asker.effects.request, to: helper, as: .serve)
+                Deliver(helper.effects.reply, to: asker, as: .answered)
+                Always("BusyMeansAsked") { helper.state.phase != .busy || asker.state.phase == .waiting }
+                """)))
+
+        // UNCONFIRMED
+        #expect(pair.invariants.first?.body == .or(
+            .notEqual(.variable("helperPhase"), .value(.string("busy"))),
+            .equal(.variable("askerPhase"), .value(.string("waiting")))))
+    }
+
+    @Test("a rule may read only the state of the pair, and only the supported kinds of rule are read")
+    func unsupportedRules() throws {
+        // UNCONFIRMED
+        #expect(message(try Fixture.pair(body: #"Always("Typo") { asker.state.pendng == 1 }"#))
+            == "'asker_pendng' is not a state field of the pair that a rule can read.")
+        #expect(message(try Fixture.pair(body: #"Eventually("Served") { helper.state.served == 2 }"#))
+            == "A pair reads Deliver, Always, Invariant, Reachable, LeadsTo and let. 'Eventually' is not one of them.")
+    }
 }

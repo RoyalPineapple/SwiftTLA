@@ -1,3 +1,4 @@
+import Foundation
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
@@ -18,12 +19,8 @@ package enum PairedModelSource {
             closure: specification.closure, modules: modules)
 
         var wires: [PairedMachines.Wire] = []
-        var rules: [CodeBlockItemSyntax] = []
         for item in specification.closure.statements {
-            guard let call = PairedSpecificationSyntax.deliveryCall(item) else {
-                rules.append(item)
-                continue
-            }
+            guard let call = PairedSpecificationSyntax.deliveryCall(item) else { continue }
             let delivery = try PairedSpecificationSyntax.delivery(call, in: specification)
             let fromFirst = delivery.senderHandle == first.handle
             let sender = fromFirst ? first : second, receiver = fromFirst ? second : first
@@ -45,13 +42,152 @@ package enum PairedModelSource {
             wires.append(.init(from: fromFirst ? .first : .second, effect: delivery.effect, action: label,
                 unaccepted: delivery.discardsUnaccepted ? .discard : .fail))
         }
-        if let rule = rules.first {
-            throw SourceParseDiagnostic(message: "A pair reads Deliver statements only.", source: rule)
-        }
-        return PairedMachines(name: pair,
+        let wired = PairedMachines(name: pair,
             first: .init(role: first.handle, model: first.model.specification),
             second: .init(role: second.handle, model: second.model.specification),
             wires: wires, capacity: specification.capacity ?? PairedMachines.defaultCapacity)
+        let read = try Rules(specification: specification, first: first, second: second, quiet: wired.isQuiet)
+        return PairedMachines(name: wired.name, first: wired.first, second: wired.second, wires: wired.wires,
+            capacity: wired.capacity, invariants: read.invariants, reachabilityProperties: read.reachabilityProperties,
+            temporalProperties: read.temporalProperties)
+    }
+
+    // MARK: Rules over both machines
+
+    /// The name a rule's expression uses, after rewriting, for `machine.state.field` or `link.isQuiet`.
+    fileprivate static func bindingName(_ handle: String, _ member: String) -> String {
+        "__pair_" + handle + "_" + member
+    }
+
+    /// The rules of a pair: `Always`, `Invariant`, `Reachable`, `LeadsTo`, and `let` bindings they share.
+    ///
+    /// A rule reads `machine.state.field` and `link.isQuiet`. Each is rewritten to one name and bound to the
+    /// combined model's variable, so that the expression decoder for a single model reads the rule unchanged.
+    private struct Rules {
+        var invariants: [NamedStatePredicate] = []
+        var reachabilityProperties: [NamedStatePredicate] = []
+        var temporalProperties: [NamedTemporal] = []
+
+        init(specification: PairedSpecificationSyntax.Specification, first: Member, second: Member, quiet: StateExpr) throws {
+            // The two models may each declare a type with the same name, so the pair names a type through its model.
+            let enums = try [first, second].flatMap {
+                try SourceDeclarationTypes.collectEnumVariables(from: $0.model.members, prefix: $0.typeName + ".")
+            }
+            let parser = ParserSession(sourceTypes: SourceTypeMetadata(enums: enums))
+            var scope = ParserSession.TypedFacadeScope.empty
+                .extending(binding: PairedModelSource.bindingName(specification.linkHandle, "isQuiet"), to: quiet, shape: .bool)
+            var known = quiet.freeVariableNames
+            for member in [first, second] {
+                for entry in member.model.parser.authoredStateFields {
+                    let shape: CompiledValueType
+                    switch entry.type {
+                    case .int, .bool, .string: shape = entry.type
+                    case .named(let name) where member.model.sourceMetadata.enums.contains(where: { $0.typeName == name }):
+                        shape = .named(member.typeName + "." + name)
+                    default: continue
+                    }
+                    let variable = PairedMachines.variableName(role: member.handle, field: entry.field.name)
+                    known.insert(variable)
+                    scope = scope.extending(binding: PairedModelSource.bindingName(member.handle, entry.field.name),
+                        to: .variable(variable), shape: shape)
+                }
+            }
+            let rewriter = HandleRewriter(machines: [first.handle, second.handle], link: specification.linkHandle)
+            guard let rewritten = rewriter.rewrite(specification.closure).as(ClosureExprSyntax.self),
+                  rewritten.statements.count == specification.closure.statements.count else {
+                throw SourceParseDiagnostic(message: "The pair's closure could not be read.", source: specification.closure)
+            }
+            func value(_ expression: ExprSyntax, at source: some SyntaxProtocol) throws -> StateExpr {
+                guard let value = parser.decodeTypedFacadeValue(expression, scope: scope) else {
+                    throw SourceParseDiagnostic(
+                        message: parser.algorithmParseFailure ?? "A rule of a pair reads Int, Bool, String and enum state fields "
+                            + "of the two machines, link.isQuiet and earlier let bindings.",
+                        source: source)
+                }
+                // The decoder reads an unbound name as a variable. A rule may name the pair's state only.
+                if let unknown = value.freeVariableNames.subtracting(known).min() {
+                    throw SourceParseDiagnostic(
+                        message: "'\(unknown.replacingOccurrences(of: "__pair_", with: ""))' is not a state field of the pair "
+                            + "that a rule can read.",
+                        source: source)
+                }
+                return value
+            }
+            for (source, item) in zip(specification.closure.statements, rewritten.statements) {
+                if PairedSpecificationSyntax.deliveryCall(source) != nil { continue }
+                if let declaration = item.item.as(VariableDeclSyntax.self) {
+                    guard declaration.bindingSpecifier.text == "let", declaration.bindings.count == 1,
+                          let binding = declaration.bindings.first,
+                          let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
+                          let initializer = binding.initializer?.value else {
+                        throw SourceParseDiagnostic(message: "Bind one shared condition with let name = expression.", source: source)
+                    }
+                    scope = scope.extending(binding: name, to: try value(initializer, at: source),
+                        shape: parser.typedFacadeValueType(initializer, scope: scope))
+                    continue
+                }
+                guard case .expr(let expression) = item.item, let call = expression.as(FunctionCallExprSyntax.self),
+                      let kind = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
+                      let first = call.arguments.first, first.label == nil,
+                      let name = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !name.isEmpty else {
+                    throw SourceParseDiagnostic(
+                        message: "A pair reads Deliver, Always, Invariant, Reachable, LeadsTo and let, each rule with a literal name.",
+                        source: source)
+                }
+                func predicate() throws -> StateExpr {
+                    guard call.arguments.count == 1, let closure = call.trailingClosure, call.additionalTrailingClosures.isEmpty,
+                          closure.statements.count == 1, case .expr(let body)? = closure.statements.first?.item else {
+                        throw SourceParseDiagnostic(message: "Write the rule as \(kind)(\"\(name)\") { condition }.", source: source)
+                    }
+                    return try value(body, at: source)
+                }
+                switch kind {
+                case "Always", "Invariant":
+                    invariants.append(.init(name: name, body: try predicate(), reference: .init(name: name)))
+                case "Reachable":
+                    reachabilityProperties.append(.init(name: name, body: try predicate(), reference: .init(name: name)))
+                case "LeadsTo":
+                    let arguments = Array(call.arguments)
+                    guard arguments.count == 3, arguments[1].label == nil, arguments[2].label == nil,
+                          call.trailingClosure == nil else {
+                        throw SourceParseDiagnostic(message: "Write LeadsTo(\"\(name)\", condition, result).", source: source)
+                    }
+                    temporalProperties.append(NamedTemporal(name: name,
+                        expr: .leadsTo(try value(arguments[1].expression, at: source), try value(arguments[2].expression, at: source)),
+                        bindings: [], reference: .init(name: name)))
+                default:
+                    throw SourceParseDiagnostic(
+                        message: "A pair reads Deliver, Always, Invariant, Reachable, LeadsTo and let. '\(kind)' is not one of them.",
+                        source: source)
+                }
+            }
+        }
+    }
+
+    /// Replaces `machine.state.field` and `link.isQuiet` with one name each.
+    private final class HandleRewriter: SyntaxRewriter {
+        private let machines: Set<String>
+        private let link: String
+
+        init(machines: Set<String>, link: String) {
+            self.machines = machines
+            self.link = link
+            super.init()
+        }
+
+        override func visit(_ node: MemberAccessExprSyntax) -> ExprSyntax {
+            let member = node.declName.baseName.sourceIdentifierName
+            var handle: String?
+            if let state = node.base?.as(MemberAccessExprSyntax.self), state.declName.baseName.text == "state",
+               let machine = state.base?.as(DeclReferenceExprSyntax.self)?.baseName.text, machines.contains(machine) {
+                handle = machine
+            } else if member == "isQuiet", node.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == link {
+                handle = link
+            }
+            guard let handle else { return super.visit(node) }
+            return ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier(PairedModelSource.bindingName(handle, member)))
+                .with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia))
+        }
     }
 
     private struct Member {
