@@ -211,11 +211,12 @@ struct CompiledSpecificationRendererTests {
     func avoidsModelValueCapture() throws {
         let body = StateExpr.forAll(.value(.set([.constant("d2")])), "d1",
             .equal(.variable("d1"), .value(.constant("d1"))))
-        let compiled = try TLASpec(name: "Capture", variables: [], actions: [], invariants: [],
-            formalOperatorDefinitions: [.init(name: "Check", parameters: [], body: body)]).compile()
+        let capture = TLASpec(name: "Capture", variables: [], actions: [], invariants: [],
+            formalOperatorDefinitions: [.init(name: "Check", parameters: [], body: body)])
+        let compiled = try capture.compile()
         let name = try #require(compiled.bindings.binders.values.first)
         #expect(name != "d1")
-        #expect(try compiled.renderResolvedProgram().tlaBundle.tla.contains("(\(name) = d1)"))
+        #expect(try capture.renderedAsImportedModule().tla.contains("(\(name) = d1)"))
     }
 
     @Test("Model values in nested literals are declared and assigned once", arguments: [
@@ -517,7 +518,7 @@ struct CompiledSpecificationRendererTests {
         let specification = TLASpec(name: "SiblingOperators", variables: [], actions: [], invariants: [
             .init(name: "Check", body: .and(local, local))
         ])
-        let rendered = try specification.compile().renderResolvedProgram().tlaBundle.tla
+        let rendered = try specification.renderedAsImportedModule().tla
         #expect(rendered.contains("Check == (IF (LET item == TRUE\nIN item) THEN (LET item == TRUE\nIN item) ELSE FALSE)"))
     }
 

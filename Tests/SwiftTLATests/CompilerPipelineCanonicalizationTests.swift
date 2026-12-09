@@ -204,33 +204,37 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("generated Swift value types contribute to compilation identity")
     func generatedSwiftValueTypesContributeToCompilationIdentity() throws {
-        let first = try TLASpec("GeneratedSurfaceIdentity") {
+        let firstSource = TLASpec("GeneratedSurfaceIdentity") {
             Var("value", FirstGeneratedSurfaceValue.value)
-        }.compile()
-        let second = try TLASpec("GeneratedSurfaceIdentity") {
+        }
+        let secondSource = TLASpec("GeneratedSurfaceIdentity") {
             Var("value", SecondGeneratedSurfaceValue.value)
-        }.compile()
+        }
+        let first = try firstSource.compile()
+        let second = try secondSource.compile()
 
-        #expect(try first.renderResolvedProgram().tlaBundle.tla == second.renderResolvedProgram().tlaBundle.tla)
+        #expect(try firstSource.renderedAsImportedModule().tla == secondSource.renderedAsImportedModule().tla)
         #expect(first.layout.variables.filter { $0.declaration.origin == .source }.map(\.generatedSwiftType) == ["FirstGeneratedSurfaceValue"])
         #expect((first.identity == second.identity) == false)
 
-        let firstAction = try TLASpec("GeneratedActionSurfaceIdentity") {
+        let firstActionSource = TLASpec("GeneratedActionSurfaceIdentity") {
             Var("value", 0)
             Action(
                 "Choose",
                 parameters: [ActionParameter("choice", values: FirstGeneratedSurfaceValue.finiteValues)]
             ) { StateExpr.value(.bool(true)) }
-        }.compile()
-        let secondAction = try TLASpec("GeneratedActionSurfaceIdentity") {
+        }
+        let secondActionSource = TLASpec("GeneratedActionSurfaceIdentity") {
             Var("value", 0)
             Action(
                 "Choose",
                 parameters: [ActionParameter("choice", values: SecondGeneratedSurfaceValue.finiteValues)]
             ) { StateExpr.value(.bool(true)) }
-        }.compile()
+        }
+        let firstAction = try firstActionSource.compile()
+        let secondAction = try secondActionSource.compile()
 
-        #expect(try firstAction.renderResolvedProgram().tlaBundle.tla == secondAction.renderResolvedProgram().tlaBundle.tla)
+        #expect(try firstActionSource.renderedAsImportedModule().tla == secondActionSource.renderedAsImportedModule().tla)
         #expect((firstAction.identity == secondAction.identity) == false)
 
         let firstBinding = ActionParameter("choice", values: FirstGeneratedSurfaceValue.finiteValues).actionBinding
@@ -346,9 +350,10 @@ struct CompilerPipelineCanonicalizationTests {
             .int(1),
             .letValue("value", .variable("value"), .variable("value"))
         )
-        let compilation = try TLASpec("NestedBinderIdentity") {
+        let nested = TLASpec("NestedBinderIdentity") {
             FormalDefinition("Value", parameters: [], body: expression)
-        }.compile()
+        }
+        let compilation = try nested.compile()
         let definitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
     let definition = try #require(compilation.semantics.operators[definitionID])
         guard case .letValue(let outer) = definition.body.operation,
@@ -358,7 +363,7 @@ struct CompilerPipelineCanonicalizationTests {
             Issue.record("Expected nested compiled value binders")
             return
         }
-        let module = try compilation.renderResolvedProgram().tlaBundle.root.tla
+        let module = try nested.renderedAsImportedModule().tla
 
         #expect(Set([outer, inner]).count == 2)
         #expect(outerReference == outer)
@@ -464,9 +469,10 @@ struct CompilerPipelineCanonicalizationTests {
         ])
         let scopedStarts = compilation.layout.controlLocations.filter { $0.sourceName == "start" }
         #expect(Set(scopedStarts.map(\.formalName)).count == scopedStarts.count)
-        let outputs = try compilation.renderResolvedProgram()
-        let tla = outputs.tlaBundle.root.tla
-        let plusCal = try outputs.plusCalBundle().root.tla
+        let tla = try source.renderedAsImportedModule().tla
+        // UNCONFIRMED: this PlusCal export resolves the runtime-built specification with no
+        // registered Swift types, so a process over `CompilerPipelineNode` may not resolve.
+        let plusCal = try compilation.renderResolvedProgram().plusCalBundle().root.tla
         for location in scopedStarts {
             #expect(tla.contains("\"\(location.formalName)\""))
             #expect(plusCal.contains("\(location.formalName):"))
