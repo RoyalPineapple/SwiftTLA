@@ -431,8 +431,6 @@ struct CompilerPipelineCanonicalizationTests {
         }
     }
 
-    // Fails today: the resolved program cannot infer the call stack's element type when a process
-    // family declares procedures that no step calls. Kept failing on purpose until that is decided.
     @Test("authored PlusCal labels use scoped control-location names")
     func authoredPlusCalUsesScopedControlLocationNames() throws {
         let value = Var<Int>("value")
@@ -441,6 +439,9 @@ struct CompilerPipelineCanonicalizationTests {
                 Do(TestControlLabel.start) {
                     Assign(value, to: value + 1)
                 }
+                // The call stack takes its frame type from a call.
+                Do(TestControlLabel.acquire) { Call(CompilerPipelineProcedure.first) }
+                Do(TestControlLabel.advance) { Call(CompilerPipelineProcedure.second) }
             }
             Procedure(CompilerPipelineProcedure.first) {
                 Do(TestControlLabel.start) {
