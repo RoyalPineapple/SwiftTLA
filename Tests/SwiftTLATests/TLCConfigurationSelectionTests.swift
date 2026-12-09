@@ -15,16 +15,6 @@ struct TLCConfigurationSelectionTests {
         #expect(rendered.isAssumptionsOnly)
         #expect(!rendered.checksDeadlock)
         #expect(try rendered.tlaBundle(checking: [], checkDeadlock: false).cfg == "CONSTANT MaxNat = 7\n")
-        let configuration = TLCConfiguration(assumptionsOnly: true,
-            declarations: ["CONSTANT MaxNat = 7"], checkDeadlock: false,
-            invariants: [], properties: [], symmetry: [])
-        try StraightLineRenderedActionCheck.verifyCheckingConfiguration(configuration,
-            rendered: rendered.tlaBundle.cfg, requiringSourceDefaultDeadlock: false)
-        #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineRenderedActionCheck.verifyCheckingConfiguration(configuration,
-                rendered: "SPECIFICATION Spec\n" + rendered.tlaBundle.cfg,
-                requiringSourceDefaultDeadlock: false)
-        }
         #expect(throws: CompilationDiagnostic.self) {
             try rendered.tlaBundle(checking: [], checkDeadlock: true)
         }
@@ -141,17 +131,6 @@ struct TLCConfigurationSelectionTests {
                                        (specification, "SPECIFICATION Spec\n")] {
             let output = try selection.render(usesSymmetryReduction: false)
             try #require(output.components(separatedBy: directive).count == 2)
-            try StraightLineRenderedActionCheck.verifyCheckingConfiguration(selection,
-                rendered: output, requiringSourceDefaultDeadlock: false)
-            for replacement in ["", "SPECIFICATION Other\n", "INIT Other\nNEXT Wrong\n",
-                                directive + directive, directive + "NEXT Other\n"] {
-                let changed = output.replacingOccurrences(of: directive, with: replacement)
-                try #require(changed != output)
-                #expect(throws: CompilationDiagnostic.self) {
-                    try StraightLineRenderedActionCheck.verifyCheckingConfiguration(selection,
-                        rendered: changed, requiringSourceDefaultDeadlock: false)
-                }
-            }
         }
     }
 
@@ -177,25 +156,6 @@ struct TLCConfigurationSelectionTests {
         #expect(try selected.render(usesSymmetryReduction: true).hasSuffix("SYMMETRY Nodes\n"))
         let modifiers = try selected.selectingView("Visible").selectingPostcondition("Complete")
         let output = try modifiers.render(usesSymmetryReduction: false)
-        try StraightLineRenderedActionCheck.verifyCheckingConfiguration(modifiers,
-            rendered: output, requiringSourceDefaultDeadlock: false)
-        for (original, replacement) in [
-            ("CONSTANT N = 3\n", "CONSTANT N = 4\n"),
-            ("CONSTANT Text = \"a  b\"\n", "CONSTANT Text = \"a b\"\n"),
-            ("CONSTRAINT Bound\n", ""),
-            ("CONSTRAINT Bound\n", "ACTION_CONSTRAINT Bound\n"),
-            ("VIEW Visible\n", "VIEW Other\n"),
-            ("POSTCONDITION Complete\n", ""),
-            ("POSTCONDITION Complete\n", "POSTCONDITION Other\n"),
-            ("VIEW Visible\n", "VIEW Visible\nSYMMETRY Nodes\n"),
-        ] {
-            try #require(output.components(separatedBy: original).count == 2)
-            let changed = output.replacingOccurrences(of: original, with: replacement)
-            try #require(changed != output)
-            #expect(throws: CompilationDiagnostic.self) {
-                try StraightLineRenderedActionCheck.verifyCheckingConfiguration(modifiers,
-                    rendered: changed, requiringSourceDefaultDeadlock: false)
-            }
-        }
+        #expect(output.hasSuffix("INVARIANT First\nVIEW Visible\nPOSTCONDITION Complete\n"))
     }
 }

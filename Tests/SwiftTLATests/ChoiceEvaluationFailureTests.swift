@@ -321,53 +321,6 @@ struct ChoiceEvaluationFailureTests {
         #expect(divisors.contains(" <= __SwiftTLAEarlierCandidate"))
     }
 
-    @Test("A failing choice candidate retains its emitted Swift traversal")
-    func mixedCandidateEmittedSwift() throws {
-        let fixture = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("ChoiceEvaluationFailureFixtures.swift")
-        let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(source.statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
-        }.first { $0.name.text == "MixedCandidateDivisionFailureModel" })
-        let compiled = try TLASpecVerifier.parseAndVerify(declaration)
-        let action = try #require(compiled.program.behavior.actions.first)
-        guard compiled.program.behavior.actions.count == 1,
-              case .existsAction(let candidate, let domain, let body) = action.body,
-              case .integerRange = domain.operation,
-              domain.children.count == 2,
-              case .value(.integer(0)) = domain.children[0].operation,
-              case .value(.integer(1)) = domain.children[1].operation,
-              case .define(_, let quotient, _) = body,
-              case .divide = quotient.operation,
-              quotient.children.count == 2,
-              case .value(.integer(1)) = quotient.children[0].operation,
-              case .boundValue(let divisor) = quotient.children[1].operation,
-              divisor == candidate else {
-            Issue.record("The authored choice no longer lowers to the proved candidate division")
-            return
-        }
-        var emitter = NativeSwiftEmitter(model: compiled)
-        let update = try #require(try emitter.machineMembers().first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
-        })
-        let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(update, action: action.body, emitter: emitter, parts: writes)
-
-        let reversedDivision = update.description.replacingOccurrences(
-            of: "divide(_arithmetic1, _arithmetic0)",
-            with: "divide(_arithmetic0, _arithmetic1)")
-        #expect(reversedDivision != update.description)
-        let reversed = try #require(Parser.parse(source: reversedDivision)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyGeneratedActionWriteOutput(reversed, action: action.body, emitter: emitter, parts: writes)
-            Issue.record("The generated division reversed the candidate and dividend")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path.hasPrefix("native.action.binding."))
-        }
-    }
-
     @Test("A failing Either branch does not hide a successful branch")
     func eitherBranchOutcome() throws {
         let machine = try EitherBranchDivisionFailureModel.Machine.makeMachine()
@@ -482,52 +435,6 @@ struct ChoiceEvaluationFailureTests {
         #expect(laterFailurePredicate.contains("divisor # 0"))
     }
 
-    @Test("Emitted Swift preserves ordered alternatives and their continuations")
-    func eitherFailureOrderEmittedSwift() throws {
-        let fixture = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("ChoiceEvaluationFailureFixtures.swift")
-        let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let branchwiseFixture = fixture.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift")
-        let branchwiseAuthored = try String(contentsOf: branchwiseFixture, encoding: .utf8)
-        let branchwiseSource = Parser.parse(source: branchwiseAuthored)
-        for name in [
-            "EitherDistinctFailuresModel",
-            "EitherChoiceAfterDivisionFailureModel",
-            "BranchwiseConjunctionFailureOrderModel"
-        ] {
-            let owner = name == "BranchwiseConjunctionFailureOrderModel" ? branchwiseSource : source
-            let declaration = try #require(owner.statements.compactMap {
-                $0.item.as(EnumDeclSyntax.self)
-            }.first { $0.name.text == name })
-            let compiled = try TLASpecVerifier.parseAndVerify(declaration)
-            var emitter = NativeSwiftEmitter(model: compiled)
-            let update = try #require(try emitter.machineMembers().first {
-                $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
-            })
-            if name == "BranchwiseConjunctionFailureOrderModel" {
-                let action = try #require(compiled.program.behavior.actions.first)
-                let writes = try emitter.actionFunctions(action).writes
-                try verifyGeneratedActionWriteOutput(update, action: action.body, emitter: emitter, parts: writes)
-                let wrongSource = update.description.replacingOccurrences(
-                    of: "if second { try _actionPart1(", with: "if second { try _actionPart2(")
-                #expect(wrongSource != update.description)
-                let wrong = try #require(Parser.parse(source: wrongSource)
-                    .statements.first?.item.as(DeclSyntax.self))
-                do {
-                    try verifyGeneratedActionWriteOutput(wrong, action: action.body, emitter: emitter, parts: writes)
-                    Issue.record("A generated alternative silently replaced its later branch")
-                } catch let diagnostic as CompilationDiagnostic {
-                    #expect(diagnostic.path.hasPrefix("native.action.part.")
-                        || diagnostic.path.hasPrefix("native.action.alternative."))
-                }
-                try checkOverwrittenBranchCapture(declaration)
-                try checkSharedPrefixBranchCapture(branchwiseAuthored)
-            }
-        }
-    }
-
     private func checkOverwrittenBranchCapture(_ source: EnumDeclSyntax) throws {
         let authored = source.description
         let survivingWrite = "Assign(state.selected, to: 0)"
@@ -601,27 +508,6 @@ struct ChoiceEvaluationFailureTests {
             + "<<[binding |-> \(first.ordinal), target |-> \(selected.ordinal), value |-> \(firstName)], "
             + "[binding |-> \(second.ordinal), target |-> \(selected.ordinal), value |-> \(secondName)]>>))"
         #expect(history.contains(divisionReceipt))
-
-        let parts = try emitter.actionFunctions(action)
-        func verify(_ member: DeclSyntax) throws {
-            try verifyGeneratedActionWriteOutput(member, action: action.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions)
-        }
-        try verify(visitor)
-
-        let firstCapture = "(binding: \(first.ordinal), target: \(selected.ordinal), value: .int(\(firstLocal)))"
-        let wrongCapture = "(binding: \(first.ordinal), target: \(result.ordinal), value: .int(\(firstLocal)))"
-        try #require(firstCapture != wrongCapture)
-        try #require(visitor.description.components(separatedBy: firstCapture).count == 2)
-        let tampered = Parser.parse(source: visitor.description.replacingOccurrences(of: firstCapture, with: wrongCapture))
-        try #require(!tampered.hasError)
-        let wrongVisitor = try #require(tampered.statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verify(wrongVisitor)
-            Issue.record("The generated failure history accepted the wrong earlier assignment target")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path.hasPrefix("native.action.failures."))
-            #expect(diagnostic.actual == "missing or changed assignment failure observation")
-        }
     }
 
     private func checkSharedPrefixBranchCapture(_ authored: String) throws {
@@ -635,7 +521,7 @@ struct ChoiceEvaluationFailureTests {
         let spec = try parsedAuthoredStateSpec(variant)
         let compilation = try spec.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let rendered = try program.renderModule(retainingCaptureGuards: true)
+        let rendered = try program.renderModule()
         let pick = try #require(program.layout.actions.first { $0.declaration.name == "pick" })
         let action = program[pick.id]
         guard case .define(let prefix, let value, let continuation) = action.body,
@@ -661,11 +547,6 @@ struct ChoiceEvaluationFailureTests {
         let visitor = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(action.id.ordinal)"
         })
-        let parts = try emitter.actionFunctions(action)
-        func verify(_ member: DeclSyntax) throws {
-            try verifyGeneratedActionWriteOutput(member, action: action.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions)
-        }
-        try verify(visitor)
         let name = try #require(program.binderNames[prefix])
         let local = "_\(name)_\(prefix.ordinal)"
         let nativeRow = "(binding: \(prefix.ordinal), target: \(selected.ordinal), value: .int(\(local)))"
@@ -696,19 +577,6 @@ struct ChoiceEvaluationFailureTests {
         let site = regions[1].bindings[1].binder.ordinal
         let record = "branch: 1, site: \(site), target: \(selected.ordinal), before: [\(nativeRow)]"
         try #require(visitor.description.components(separatedBy: record).count == 2)
-        let wrong = "(binding: \(prefix.ordinal), target: \(result.ordinal), value: .int(\(local)))"
-        let tampered = Parser.parse(source: visitor.description.replacingOccurrences(of: record,
-            with: record.replacingOccurrences(of: nativeRow, with: wrong)))
-        try #require(!tampered.hasError)
-        let wrongVisitor = try #require(tampered.statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verify(wrongVisitor)
-            Issue.record("The generated failure accepted a wrong shared assignment target")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path.hasPrefix("native.action.failures."))
-            #expect(diagnostic.actual == "missing or changed assignment failure observation")
-        }
-
         let run = try runExternalGeneratedConsumer(prefixed + #"""
 
         @main struct ObserveBranchwisePrefix {
@@ -878,29 +746,6 @@ struct ChoiceEvaluationFailureTests {
             Issue.record("The source conditional no longer lowers to the proved choice-then-branch rule")
             return
         }
-        var emitter = NativeSwiftEmitter(model: compiled)
-        let members = try emitter.machineMembers()
-        let update = try #require(members.first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
-        })
-
-        let parts = try emitter.actionFunctions(action)
-        try verifyGeneratedActionWriteOutput(update, action: action.body, emitter: emitter, parts: parts.writes,
-            conditions: parts.conditions)
-        let predicate = try #require(parts.conditions.first?.value)
-        let wrongConditionSource = update.description.replacingOccurrences(
-            of: "if \(predicate) {", with: "if false {")
-        #expect(wrongConditionSource != update.description)
-        let wrongCondition = try #require(Parser.parse(source: wrongConditionSource)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyGeneratedActionWriteOutput(wrongCondition, action: action.body, emitter: emitter,
-                parts: parts.writes, conditions: parts.conditions)
-            Issue.record("A generated conditional ignored its compiled predicate")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.conditional.0")
-        }
-
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
@@ -1103,27 +948,6 @@ struct ChoiceEvaluationFailureTests {
         let rendered = try compiledFixture(BranchwiseConjunctionFailureOrderModel.self, in: "../../Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift").render()
         let spec = try syntaxSource(BranchwiseConjunctionFailureOrderModel.self, in: "../../Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift")
         let authored = try spec.compile()
-        let step = try #require(spec.sourceAtomicSteps.first)
-        let loweredModel = try spec.loweredSourceModel()
-        let lowered = try #require(loweredModel.actions.first { $0.name == step.model.label.name }).body
-        guard case .or(.define(let selection, let selectedValue,
-                                .define(let result, .divide(let dividend, let divisor), let writes)), let other) = lowered else {
-            Issue.record("The real alternative did not retain its division continuation")
-            return
-        }
-        let replacement = StateExpr.int(1)
-        let divisorChanged: Bool = divisor != replacement
-        try #require(divisorChanged)
-        let changed = ActionExpr.or(
-            .define(selection, selectedValue, .define(result, .divide(dividend, replacement), writes)), other)
-        do {
-            _ = try StraightLineAssignmentCheck.checkedAtomicBranchContinuations(
-                step, lowered: changed, stateRoots: Set(loweredModel.variables.map(\.name)),
-                retainingDefinitions: false)
-            Issue.record("A shared fallible continuation accepted a changed divisor in just one arm")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "actions.pick.branchContinuations")
-        }
         let scenario = try #require(BranchwiseConjunctionFailureOrderModel.Machine.validationScenarios().first {
             $0.name == "Selected"
         })
@@ -1189,89 +1013,4 @@ struct ChoiceEvaluationFailureTests {
         #expect(failure.contains("~(divisor # 0)"))
     }
 
-    @Test("The emitted Swift visitor preserves both Either branches")
-    func eitherBranchEmittedSwift() throws {
-        let fixture = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("ChoiceEvaluationFailureFixtures.swift")
-        let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(source.statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
-        }.first { $0.name.text == "EitherBranchDivisionFailureModel" })
-        let compiled = try TLASpecVerifier.parseAndVerify(declaration)
-        let action = try #require(compiled.program.behavior.actions.first)
-        guard compiled.program.behavior.actions.count == 1,
-              case .or(let first, let second) = action.body,
-              case .define(_, let quotient, _) = first,
-              case .divide = quotient.operation,
-              quotient.children.count == 2,
-              case .value(.integer(1)) = quotient.children[0].operation,
-              case .stateVariable(let divisor) = quotient.children[1].operation,
-              divisor == compiled.program.layout.variables.first?.id,
-              case .define(_, let one, _) = second,
-              case .value(.integer(1)) = one.operation else {
-            Issue.record("The source Either no longer lowers to the proved division-or-success rule")
-            return
-        }
-        var emitter = NativeSwiftEmitter(model: compiled)
-        let update = try #require(try emitter.machineMembers().first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
-        })
-        let writes = try emitter.actionFunctions(action).writes
-        try verifyGeneratedActionWriteOutput(update, action: action.body, emitter: emitter, parts: writes)
-        let rootPart = try #require(update.as(FunctionDeclSyntax.self)?.body?.statements.compactMap {
-            $0.item.as(FunctionDeclSyntax.self)
-        }.first { $0.name.text == "_actionPart0" })
-        let rootSource = rootPart.description
-        try #require(rootSource.components(separatedBy: "failures.append(failure)").count == 2)
-        try #require(update.description.components(separatedBy: rootSource).count == 2)
-        let lostFailureSource = update.description.replacingOccurrences(of: rootSource,
-            with: rootSource.replacingOccurrences(of: "failures.append(failure)", with: ""))
-        #expect(lostFailureSource != update.description)
-        let lostFailure = try #require(Parser.parse(source: lostFailureSource)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyGeneratedActionWriteOutput(lostFailure, action: action.body, emitter: emitter, parts: writes)
-            Issue.record("The generated action dropped a reached model failure")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.failures.0")
-        }
-        let classification = " where failure.isModelEvaluationFailure"
-        try #require(rootSource.components(separatedBy: classification).count == 2)
-        let uncheckedSource = update.description.replacingOccurrences(of: rootSource,
-            with: rootSource.replacingOccurrences(of: classification, with: ""))
-        try #require(uncheckedSource != update.description)
-        let unchecked = try #require(Parser.parse(source: uncheckedSource)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyGeneratedActionWriteOutput(unchecked, action: action.body, emitter: emitter, parts: writes)
-            Issue.record("The generated action classified execution limits as model failures")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.failures.0")
-        }
-        let reversedOrder = update.description.replacingOccurrences(
-            of: "visitAlternatives([false, true]", with: "visitAlternatives([true, false]")
-        #expect(reversedOrder != update.description)
-        let reversedVisitor = try #require(Parser.parse(source: reversedOrder)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyGeneratedActionWriteOutput(reversedVisitor, action: action.body, emitter: emitter, parts: writes)
-            Issue.record("The generated alternative order changed the first-failure rule")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.alternative.0")
-        }
-
-        let extraBranch = update.description.replacingOccurrences(
-            of: "try _actionPart0(_Updates(), emit)",
-            with: "try _actionPart0(_Updates(), emit)\ntry _actionPart1(_Updates(), emit)")
-        #expect(extraBranch != update.description)
-        let extraVisitor = try #require(Parser.parse(source: extraBranch)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyGeneratedActionWriteOutput(extraVisitor, action: action.body, emitter: emitter, parts: writes)
-            Issue.record("The generated visitor accepted an extra successful branch")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.entry")
-        }
-    }
 }

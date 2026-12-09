@@ -160,10 +160,6 @@ extension CompiledProgram {
             result = try result.linkingGeneratedRefinement(refinement.name, instance: refinement.instanceName,
                 target: abstract, behavior: refinement.behavior, parameters: mappedParameters, state: mappedState)
         }
-        if requiresSourceDefaultDeadlockOutput {
-            try result.verifyCheckingSelection(Set(config.invariants + config.reachabilityProperties + config.properties + config.refinements),
-                checkDeadlock: true, requiringSourceDefaultDeadlock: true)
-        }
         guard let (index, scenario) = selection else { return result }
         if config.assumptionsOnly {
             result.compiledValidation = (scenario.name, identity)
@@ -175,10 +171,6 @@ extension CompiledProgram {
             fairnessProfile: scenario.fairnessProfileIndex.map { behavior.fairnessProfiles[$0].name },
             view: scenario.view.map { _ in "__SwiftTLAView\(index)" }, postcondition: scenario.postconditionName,
             publicActions: publicActions)
-        if requiresSourceDefaultDeadlockOutput {
-            let names = Set(layout.properties.filter { scenario.checks.contains($0.id) }.map(\.formalName))
-            try selected.verifyCheckingSelection(names, checkDeadlock: scenario.checkDeadlock, usesSymmetryReduction: scenario.symmetry != nil)
-        }
         selected.compiledValidation = (scenario.name, identity)
         return selected
     }

@@ -94,10 +94,7 @@ enum ActionNormalization {
 
     static func checkedComplete(_ action: ActionExpr, variables: [NamedVar], at path: String,
                                 renamingDefinition: (String, String) -> Void = { _, _ in }) throws -> ActionExpr {
-        let normalized = complete(action, variables: variables, renamingDefinition: renamingDefinition)
-        try StraightLineAssignmentCheck.verifyNormalization(action, normalized: normalized,
-            variables: variables, at: path)
-        return normalized
+        complete(action, variables: variables, renamingDefinition: renamingDefinition)
     }
 
     static func verifyComplete(_ action: ActionExpr, variables: [NamedVar], at path: String) throws {

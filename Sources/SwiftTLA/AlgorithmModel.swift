@@ -85,21 +85,12 @@ package struct AlgorithmModel: Sendable {
     }
 
     /// Resolves ordered reads and writes before execution and export diverge.
-    func resolvingAtomicSteps() -> AlgorithmModel {
-        resolvingAtomicSteps(retainingScalarCopyRoutes: false).model
-    }
-
     func resolvingAtomicSteps(
-        retainingScalarCopyRoutes: Bool, retainingSequentialAssignmentTargets: Bool = false,
         enclosingStateNames: Set<String> = [], enclosingIntRoots: Set<String> = []
-    ) -> (model: AlgorithmModel, scalarCopies: [String: StraightLineAssignmentCheck.ScalarCopyReceipt],
-          assignmentTargets: [String: [String: String]]) {
+    ) -> AlgorithmModel {
         var usedBindings = authoredIdentifiers.union(enclosingStateNames)
         var nextBinding = 0
         let scalarRoots = orderedIntCopyRoots(enclosingIntRoots: enclosingIntRoots)
-        let retainSequentialTargets = retainingSequentialAssignmentTargets && processes.isEmpty && procedures.isEmpty
-        var scalarCopies: [String: StraightLineAssignmentCheck.ScalarCopyReceipt] = [:]
-        var assignmentTargets: [String: [String: String]] = [:]
 
         func binding() -> String {
             while true {
@@ -114,27 +105,15 @@ package struct AlgorithmModel: Sendable {
         func component(_ value: AlgorithmComponentModel) -> AlgorithmComponentModel {
             switch value {
             case .step(let step):
-                // A root-assignment block returns exactly the LETs announced by the scheduler.
-                let returnsAllScheduledBindings = retainSequentialTargets && step.loopCondition == nil && step.statements.allSatisfy {
-                    if case .set(.root, _) = $0 { return true }
-                    return false
-                }
-                let record: ((String, String) -> Void)? = returnsAllScheduledBindings
-                    ? { name, target in assignmentTargets[step.label.name, default: [:]][name] = target }
-                    : nil
-                if let scalarRoots, let plan = scheduleDirectScalarCopies(step.statements, roots: scalarRoots,
-                    binding: binding, recordAssignment: record) {
-                    if retainingScalarCopyRoutes { scalarCopies[step.label.name] = plan.receipt }
-                    return .step(.init(label: step.label, statements: plan.statements, loopCondition: step.loopCondition))
+                if let scalarRoots, let statements = scheduleDirectScalarCopies(step.statements, roots: scalarRoots,
+                    binding: binding) {
+                    return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition))
                 }
                 var displacedTargets: [String: String] = [:]
                 let controlledLoop = processes.isEmpty && procedures.isEmpty
                     && step.loopCondition != nil && step.loopCondition != .value(.bool(true))
                     && step.loopCondition != .value(.bool(false))
-                let recordScheduled = record.map { record in
-                    { (name: String, assignment: ScheduledAtomicAssignment) in record(name, assignment.target) }
-                }
-                let statements = scheduleAtomicStatements(step.statements, binding: binding, recordAssignment: recordScheduled,
+                let statements = scheduleAtomicStatements(step.statements, binding: binding,
                     retainingDisabledTargets: controlledLoop) {
                     displacedTargets[$0] = $1
                 }
@@ -152,9 +131,8 @@ package struct AlgorithmModel: Sendable {
                 return value
             }
         }
-        let resolved = AlgorithmModel(name: name, sequentialFairness: sequentialFairness,
+        return AlgorithmModel(name: name, sequentialFairness: sequentialFairness,
             components: components.map(component))
-        return (resolved, scalarCopies, assignmentTargets)
     }
 
     private func orderedIntCopyRoots(enclosingIntRoots: Set<String>) -> Set<String>? {
@@ -337,10 +315,8 @@ internal struct AuthoredPlusCalAlgorithmPlan: Sendable {
     let procedures: [AlgorithmProcedureModel]
     let processes: [AuthoredPlusCalProcessPlan]
     let sequentialSteps: [AlgorithmStepModel]
-    let scheduledSequentialSteps: [AlgorithmStepModel]?
 
-    init(_ source: AlgorithmModel, enclosingVariables: [NamedVar] = [], retainingScheduledSteps: Bool = false) {
-        scheduledSequentialSteps = retainingScheduledSteps ? source.sequentialSteps : nil
+    init(_ source: AlgorithmModel, enclosingVariables: [NamedVar] = []) {
         let algorithm = source.plusCalProjection(enclosingVariables: enclosingVariables)
         var used = algorithm.authoredIdentifiers
         var renderedName = algorithm.name
@@ -818,10 +794,12 @@ private func directScalarCopyOperands(
 }
 
 private func scheduleDirectScalarCopies(
-    _ statements: [AlgorithmStatementModel], roots: Set<String>, binding: () -> String,
-    recordAssignment: ((String, String) -> Void)?
-) -> (statements: [AlgorithmStatementModel], receipt: StraightLineAssignmentCheck.ScalarCopyReceipt)? {
-    typealias Reference = StraightLineAssignmentCheck.ScalarCopyReceipt.Reference
+    _ statements: [AlgorithmStatementModel], roots: Set<String>, binding: () -> String
+) -> [AlgorithmStatementModel]? {
+    enum Reference: Equatable {
+        case state(String)
+        case capture(Int)
+    }
     guard let copies = directScalarCopyOperands(statements, roots: roots) else { return nil }
 
     var writes = Dictionary(uniqueKeysWithValues: roots.map { ($0, Reference.state($0)) })
@@ -830,9 +808,7 @@ private func scheduleDirectScalarCopies(
     for copy in copies {
         // The RHS uses the previous route even when it reads its own target.
         reads.append(writes[copy.read, default: .state(copy.read)])
-        let name = binding()
-        binders.append(name)
-        recordAssignment?(name, copy.target)
+        binders.append(binding())
         writes[copy.target] = .capture(binders.count)
     }
 
@@ -852,37 +828,21 @@ private func scheduleDirectScalarCopies(
     for (name, read) in zip(binders, reads).reversed() {
         body = [.letBinding(variable: name, value: expression(read), body)]
     }
-    return (body, .init(reads: reads, writes: writes))
-}
-
-package struct ScheduledAtomicBindingWrite: Sendable {
-    package let predecessor: String?
-    package let target: String
-    package let binding: String
-}
-
-package struct ScheduledAtomicAssignment: Sendable {
-    let update: ScheduledAtomicBindingWrite
-    let incomingBindings: [String: StateExpr]
-
-    var target: String { update.target }
+    return body
 }
 
 func scheduleAtomicStatements(
-    _ statements: [AlgorithmStatementModel], binding: () -> String,
-    recordAssignment: ((String, ScheduledAtomicAssignment) -> Void)? = nil, retainingDisabledTargets: Bool = false,
+    _ statements: [AlgorithmStatementModel], binding: () -> String, retainingDisabledTargets: Bool = false,
     displace: (String, String) -> Void
 ) -> [AlgorithmStatementModel] {
     // Snapshot each write where it occurs, then publish one assignment per
     // root at the end of the atomic branch. PlusCal labels require that form.
     struct Replacements {
         var bindings: [String: StateExpr] = [:]
-        var lastWrite: ScheduledAtomicBindingWrite?
 
-        func recording(_ update: ScheduledAtomicBindingWrite) -> Self {
+        func recording(target: String, binding: String) -> Self {
             var result = self
-            result.bindings[update.target] = .variable(update.binding)
-            result.lastWrite = update
+            result.bindings[target] = .variable(binding)
             return result
         }
     }
@@ -903,11 +863,9 @@ func scheduleAtomicStatements(
         }
         switch statement {
         case .set(let target, let value):
-            let update = ScheduledAtomicBindingWrite(predecessor: replacements.lastWrite?.binding,
-                target: target.root, binding: binding())
+            let update = (target: target.root, binding: binding())
             let updated = expression(target.assigning(value))
-            let next = replacements.recording(update)
-            recordAssignment?(update.binding, .init(update: update, incomingBindings: replacements.bindings))
+            let next = replacements.recording(target: update.target, binding: update.binding)
             if case .variable(let capture)? = replacements.bindings[update.target] {
                 displace(capture, update.target)
             }

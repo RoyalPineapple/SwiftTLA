@@ -93,18 +93,6 @@ struct GuardedStepExecutionTests {
             try checkBooleanProcedureGuard(in: declaration)
             let workers = rendered.actions.filter { $0.sourceName == "procedure.choose.prepare" }
             try #require(workers.count == 2)
-            let original = workers.map { row in
-                (header: row.renderedName, definition: "\(row.renderedName) == \(row.emittedInvocationName)")
-            }
-            let changed = zip(original, workers.reversed()).reduce(module.tla) { text, pair in
-                let (alias, other) = pair
-                return text.replacingOccurrences(of: alias.definition + "\n",
-                    with: "\(alias.header) == \(other.emittedInvocationName)\n")
-            }
-            try #require(changed != module.tla)
-            #expect(throws: CompilationDiagnostic.self) {
-                try verifyRenderedActionDeclarations(changed, declarations: original)
-            }
             Attachment.record(Array(authored), named: source.lastPathComponent)
             Attachment.record(Array(module.tla.utf8), named: "\(module.name).tla")
             Attachment.record(Array(cfg.utf8), named: "\(module.name).cfg")
@@ -189,22 +177,5 @@ struct GuardedStepExecutionTests {
 
         let rendered = try compiledFixture(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
-        let compilation = try syntaxSpecification(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(
-            typeName: "CheckedGuardOverflow", program: program))
-        let compiledAction = try #require(program.behavior.actions.first)
-        let action = try #require(try emitter.machineMembers().first {
-            $0.description.contains("private static func _visitUpdates0(")
-        })
-        let parts = try emitter.actionFunctions(compiledAction)
-        try verifyGeneratedActionWriteOutput(action, action: compiledAction.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions)
-        let invertedGuard = action.description.replacingOccurrences(of: "> 0) else", with: "< 0) else")
-        #expect(invertedGuard != action.description)
-        let changed = try #require(Parser.parse(source: invertedGuard)
-            .statements.first?.item.as(DeclSyntax.self))
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedActionWriteOutput(changed, action: compiledAction.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions)
-        }
     }
 }

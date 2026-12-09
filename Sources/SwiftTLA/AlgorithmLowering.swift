@@ -23,8 +23,7 @@ enum AlgorithmLowerer {
     }
     private static let processBinding = CompilerBindingSymbol.process
 
-    static func lowerAtomicStep(_ step: AtomicStep, avoiding stateRoots: Set<String>,
-                                recordScheduledAssignment: ((String, ScheduledAtomicAssignment) -> Void)? = nil) throws
+    static func lowerAtomicStep(_ step: AtomicStep, avoiding stateRoots: Set<String>) throws
         -> (action: ActionExpr, assertions: [StateExpr], displacedAssignmentTargets: [String: String]) {
         try step.requireIndependentStep()
         var usedBindings = stateRoots.union(step.bindings.map(\.name)).union(step.model.statements.algorithmScopeNames)
@@ -37,8 +36,7 @@ enum AlgorithmLowerer {
             }
         }
         var displacedTargets: [String: String] = [:]
-        let scheduled = scheduleAtomicStatements(step.model.statements, binding: binding,
-            recordAssignment: recordScheduledAssignment) {
+        let scheduled = scheduleAtomicStatements(step.model.statements, binding: binding) {
             displacedTargets[$0] = $1
         }
         let lowered = lower(scheduled, processLocalRoots: nil, procedures: [], owner: nil, nextLabel: nil, control: nil)

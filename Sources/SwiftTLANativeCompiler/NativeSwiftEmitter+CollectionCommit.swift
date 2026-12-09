@@ -71,58 +71,48 @@ struct CollectionWrite {
 }
 
 extension NativeSwiftEmitter {
-    mutating func collectionCommit(_ site: CollectionWrite, steps: [CompactStep], action: CompiledAction,
-        configurationParameters: String) throws -> (DeclSyntax, NativeCollectionPreparation) {
-        let check = ActionOperandCheck(program: program, stateFields: stateMemberNames, integerRepresentation: nativeIntegerRepresentation)
+    mutating func collectionCommit(
+        _ site: CollectionWrite, steps: [CompactStep], action: CompiledAction, configurationParameters: String
+    ) throws -> DeclSyntax {
         let collection = site.target
         let append = site.value.operation == .tupleAppend
         let empty = append ? "[]" : "[:]"
         let mutation = append ? "_buffer.append(_element)" : "if _buffer[_key] != nil { _buffer[_key] = _element }"
-        var expected: NativeCollectionPreparation = []
         var prefix: [String] = []
         var operands: [(name: String, type: String)] = []
         var values: [VariableID: String] = [:]
-        func stage(_ name: String, _ node: CompiledExpression, _ operand: CompactOperand,
-            path: String, keep: Bool = true) throws {
+        func stage(_ name: String, _ node: CompiledExpression, _ operand: CompactOperand, keep: Bool = true) throws {
             let type = try swiftType(node.resultType)
             if keep { operands.append((name, type)) }
-            var parser = Parser(type)
-            let typeTokens = TypeSyntax.parse(from: &parser).tokens(viewMode: .sourceAccurate).map(\.text)
-            expected.append((path, ["let", name, ":"] + typeTokens + ["="] + operand.tokens))
             prefix.append("let \(name): \(type) = \(operand.source)")
         }
         for (index, step) in steps.enumerated() {
             if index == site.evaluation {
                 // EXCEPT evaluates its replacement before the key, even when the key is absent.
-                let scope: [BinderID]
                 switch step {
-                case .binding(_, _, let bindings), .write(_, _, let bindings): scope = bindings
+                case .binding, .write: break
                 default: throw unsupported("collection operand outside an assignment")
                 }
                 let element = site.value.children[append ? 1 : 2]
-                try stage("_element", element, checkedCompactValue(element, scope: scope, check: check), path: step.operandPath)
+                try stage("_element", element, compactOperand(element))
                 if !append {
                     let key = site.value.children[1]
-                    try stage("_key", key, checkedCompactValue(key, scope: scope, check: check), path: step.operandPath)
+                    try stage("_key", key, compactOperand(key))
                 }
             } else if index != site.assignment {
                 switch step {
-                case .predicate(let predicate, let scope):
+                case .predicate(let predicate, _):
                     if predicate.booleanConstant != true {
-                        let operand = try checkedCompactPredicate(predicate, scope: scope, check: check)
-                        expected.append(("\(step.operandPath).\(index)", ["guard"] + operand.tokens + ["else", "{", "return", "nil", "}"]))
+                        let operand = try compactOperand(predicate)
                         prefix.append("guard \(operand.source) else { return nil }")
                     }
-                case .binding(let id, let rhs, let scope):
+                case .binding(let id, let rhs, _):
                     let name = binder(id)
-                    try stage(name, rhs, checkedCompactValue(rhs, scope: scope, check: check), path: step.operandPath, keep: false)
-                    if site.unusedBindings.contains(id) {
-                        expected.append((step.operandPath, ["_", "=", name]))
-                        prefix.append("_ = \(name)")
-                    }
-                case .write(let id, let rhs, let scope):
+                    try stage(name, rhs, compactOperand(rhs), keep: false)
+                    if site.unusedBindings.contains(id) { prefix.append("_ = \(name)") }
+                case .write(let id, let rhs, _):
                     let name = "_staged\(id.ordinal)"
-                    try stage(name, rhs, checkedCompactValue(rhs, target: id, scope: scope, check: check), path: step.operandPath)
+                    try stage(name, rhs, compactOperand(rhs))
                     values[id] = name
                 default: throw unsupported("nonlinear collection commit")
                 }
@@ -153,6 +143,6 @@ extension NativeSwiftEmitter {
             return true
         }
         """)
-        return (helper, expected)
+        return helper
     }
 }

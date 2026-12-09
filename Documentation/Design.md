@@ -152,12 +152,10 @@ Five layers, each catching what the others miss:
    registered cases, as a five-case smoke check on pull requests and the full
    matrix nightly.
 4. **In-compiler validation, behind a build flag and reporting coverage.**
-   Partly exists. The compiler and emitter run self-checks (for example
-   `StraightLineAssignmentCheck`, called from `ProgramResolver`, and the
-   emitter's checks of its own generated Swift). They are always on, with no
-   build flag. `TranslationValidationCoverage` records which actions the
-   resolved-assignment check and the rendered-action check validated; the other
-   checks report no coverage.
+   Not in the repository. The compiler used to re-derive the text it had just
+   emitted and compare the two spellings, always on, and rejected a valid model
+   when they differed. Those checks were removed. The emitter still parses the
+   Swift it emits and reports a syntax error as a code generation failure.
 5. **Machine-checked lemmas.** Not in the repository. The TLAPS proof corpus
    and its jobs were removed.
 

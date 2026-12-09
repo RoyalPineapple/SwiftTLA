@@ -35,7 +35,6 @@ extension NativeSwiftEmitter {
             try SwiftTLA._nativeFormalProjection([\(entries)])
         }
         """)]
-        try verifyGeneratedFormalProjectionOutput(declarations, fields: projected)
         return declarations
     }
 
@@ -284,8 +283,6 @@ extension NativeSwiftEmitter {
             return try sink.projection()
         }
         """)
-        try verifyGeneratedFormalProjectionTokenTable(table, names: fields.map(\.formalName))
-        try verifyGeneratedFormalProjectionVisits(walk, routes: fields.map(\.read), readers: readers, types: fields.map(\.type))
         return [table, projection, walk] + layouts
     }
 }

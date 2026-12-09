@@ -179,9 +179,7 @@ extension TLASpec {
     }.map(\.name))
   }
 
-  func loweredSourceModel(retainingScalarCopyRoutes: Bool = false,
-                          retainingSequentialAssignmentTargets: Bool = false,
-                          recordAtomicAssignment: ((String, String, ScheduledAtomicAssignment) -> Void)? = nil) throws -> TLASpec {
+  func loweredSourceModel() throws -> TLASpec {
     if let diagnostic = diagnostics.first { throw diagnostic }
     guard sourceAlgorithms.count <= 1 else {
       throw CompilationDiagnostic(
@@ -204,9 +202,7 @@ extension TLASpec {
     var actionConstraints = actionConstraints
     var formalOperatorDefinitions = formalOperatorDefinitions
     var authoredPlusCalAlgorithmPlan = authoredPlusCalAlgorithmPlan
-    var orderedIntProofActionNames = orderedIntProofActionNames
-    var scalarCopyRoutes = scalarCopyRoutes
-    var sequentialAssignmentTargets = sequentialAssignmentTargets
+    var orderedIntActionNames = orderedIntActionNames
 
     if observesTransitionEffects {
       guard sourceAlgorithms.isEmpty, actions.isEmpty else {
@@ -226,13 +222,7 @@ extension TLASpec {
       } else {
         step = sourceStep
       }
-      let record = recordAtomicAssignment.map { record in
-        { (name: String, assignment: ScheduledAtomicAssignment) in record(step.model.label.name, name, assignment) }
-      }
-      let stateRoots = Set(variables.map(\.name))
-      let lowered = try AlgorithmLowerer.lowerAtomicStep(step, avoiding: stateRoots, recordScheduledAssignment: record)
-      try StraightLineAssignmentCheck.verify(step, lowered: lowered.action,
-        stateRoots: stateRoots)
+      let lowered = try AlgorithmLowerer.lowerAtomicStep(step, avoiding: Set(variables.map(\.name)))
       actions.append(.init(name: step.model.label.name, body: lowered.action, bindings: step.bindings,
         isTermination: false, displacedAssignmentTargets: lowered.displacedAssignmentTargets))
       invariants += lowered.assertions.enumerated().map {
@@ -247,12 +237,9 @@ extension TLASpec {
       for algorithm in sourceAlgorithms {
         try algorithm.requireValid()
         let enclosingStateNames = Set(variables.map(\.name))
-        let (resolved, scheduledCopies, scheduledTargets) = algorithm.model.resolvingAtomicSteps(
-          retainingScalarCopyRoutes: retainingScalarCopyRoutes && initialInvariantSelections.isEmpty,
-          retainingSequentialAssignmentTargets: initialInvariantSelections.isEmpty,
+        let resolved = algorithm.model.resolvingAtomicSteps(
           enclosingStateNames: enclosingStateNames, enclosingIntRoots: enclosingIntRoots)
-        let authoredPlusCalPlan = AuthoredPlusCalAlgorithmPlan(resolved, enclosingVariables: variables,
-          retainingScheduledSteps: retainingSequentialAssignmentTargets)
+        let authoredPlusCalPlan = AuthoredPlusCalAlgorithmPlan(resolved, enclosingVariables: variables)
         var lowered = try AlgorithmLowerer.lower(
           resolved,
           processNames: authoredPlusCalPlan.processNames,
@@ -264,27 +251,8 @@ extension TLASpec {
           let completeVariables = variables + lowered.variables
           lowered.actions = try lowered.actions.map { try $0.completingFrame(variables: completeVariables) }
         }
-        if algorithm.model.processes.isEmpty,
-           algorithm.model.procedures.isEmpty,
-           let sourceStep = algorithm.model.sequentialSteps.first,
-           algorithm.model.sequentialSteps.count == 1,
-           let condition = sourceStep.loopCondition,
-           case .value(.bool(true)) = condition,
-           lowered.actions.count == 1,
-           !lowered.variables.contains(where: { $0.origin == .programCounter }) {
-          try StraightLineAssignmentCheck.verify(AtomicStep(model: sourceStep),
-            lowered: lowered.actions[0].body, stateRoots: enclosingStateNames.union(lowered.variables.map(\.name)))
-        }
-        if algorithm.model.processes.isEmpty, algorithm.model.procedures.isEmpty {
-          let verified = try StraightLineAssignmentCheck.verifySequential(
-            algorithm.model, scheduledCopies: scheduledCopies, lowered: lowered,
-            enclosingStateNames: enclosingStateNames, enclosingIntRoots: enclosingIntRoots,
-            enumerateInitialControl: !initialInvariantSelections.isEmpty,
-            scheduledTargets: retainingSequentialAssignmentTargets ? scheduledTargets : nil)
-          orderedIntProofActionNames.formUnion(verified.actionNames)
-          scalarCopyRoutes = verified.scalarCopies
-          sequentialAssignmentTargets = scheduledTargets
-        }
+        orderedIntActionNames.formUnion(algorithm.model.orderedIntActionNames(
+          enclosingIntRoots: enclosingIntRoots, enumerateInitialControl: !initialInvariantSelections.isEmpty))
         authoredPlusCalAlgorithmPlan = authoredPlusCalPlan
         variables += lowered.variables
         actions += lowered.actions
@@ -340,9 +308,7 @@ extension TLASpec {
     lowered.fairnessProfiles = fairnessProfiles
     lowered.initialInvariantSelections = initialInvariantSelections
     lowered.algorithmPhase = .lowered
-    lowered.orderedIntProofActionNames = orderedIntProofActionNames
-    lowered.scalarCopyRoutes = scalarCopyRoutes
-    lowered.sequentialAssignmentTargets = sequentialAssignmentTargets
+    lowered.orderedIntActionNames = orderedIntActionNames
     lowered.sourceSpecDefaultDeadlockWitness = sourceSpecDefaultDeadlockWitness
     lowered.orderedIntSourceComponents = orderedIntSourceComponents
     return lowered
