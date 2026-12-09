@@ -27,6 +27,20 @@ extension SpecExpressionExpansion {
             )
         }
 
+        let enclosing = context.lexicalContext.lazy.compactMap {
+            ($0.as(StructDeclSyntax.self)?.name ?? $0.as(EnumDeclSyntax.self)?.name)?.sourceIdentifierName
+        }.first
+        if node.arguments.first?.label?.text == "running" {
+            // The @TLAModel on the enclosing declaration reads the nested models and reports the pair's errors.
+            let pair = try PairedSpecificationSyntax.specification(of: node)
+            guard let enclosing else { throw ModelMacroError.nonLiteralSpecification }
+            let capacity = pair.capacity ?? PairedMachines.defaultCapacity
+            return """
+                SwiftTLA.TLASpec(_pair: \(literal: enclosing), \(raw: pair.first).self, \(raw: pair.second).self, \
+                roles: (\(literal: pair.firstHandle), \(literal: pair.secondHandle)), \
+                models: (\(raw: pair.first).spec, \(raw: pair.second).spec), capacity: \(literal: capacity), \(closure))
+                """
+        }
         let name: StringLiteralExprSyntax
         let header = try SpecTypeHeader.read(node.arguments)
         let effectArguments: [LabeledExprSyntax] = node.arguments.filter { $0.label?.text == "effects" }

@@ -21,6 +21,8 @@ package final class MacroCompilation: Sendable {
     let authoredHeader: SpecTypeHeader?
     let effectsType: String?
     let typeName: String
+    /// The model is a pair of machines. Its generated surface is the pair's, not a single model's.
+    package let isPair: Bool
     let namespace: Bool
     var machineTypeName: String { namespace && !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) ? typeName + ".Machine" : typeName }
     let api: GeneratedMachineAPI
@@ -70,7 +72,8 @@ package final class MacroCompilation: Sendable {
         authoredSwiftStringFields: [CompiledValueType: Set<String>] = [:], authoredSwiftSetFields: [CompiledValueType: Set<String>] = [:],
         isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil,
         authoredHeader: SpecTypeHeader? = nil, preferredStart: [(String, CompiledValue, CompiledValueType)]? = nil,
-        publicActionArguments: [String: String] = [:]) throws {
+        publicActionArguments: [String: String] = [:], isPair: Bool = false) throws {
+        self.isPair = isPair
         self.publicActionArguments = publicActionArguments
         self.authoredStorageRecords = authoredStorageRecords
         self.authoredSwiftStringFields = authoredSwiftStringFields
@@ -100,6 +103,7 @@ package enum SwiftNativeCompiler {
     }
 
     package static func members(for compilation: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil) throws -> [DeclSyntax] {
+        if compilation.isPair { return [] }
         var emitter = NativeSwiftEmitter(model: compilation, sharedTypes: sharedTypes)
         if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
             return try emitter.assumptionMembers()

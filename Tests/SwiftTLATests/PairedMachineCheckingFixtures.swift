@@ -1,0 +1,96 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAEffects
+enum DeskEffect: Hashable, Sendable {
+    /// Hands the book over. Not wired: the application does it.
+    case lend
+    /// Asks for the book back. Wired to the borrower.
+    case recall
+    /// Puts up the "closed" sign. Not wired.
+    case notice
+}
+
+@MainActor
+@TLAEffects
+protocol BorrowerEffects: Sendable {
+    /// Asks the desk for the book. Wired to the desk.
+    func request()
+    /// Puts the book in the return box. Not wired.
+    func dropOff()
+}
+
+/// A borrower asks a lending desk for a book. The desk lends while it is open and recalls the book when it closes.
+///
+/// The rule of the pair: when no message waits, a borrower who is not idle needs an open desk.
+@TLAModel
+enum LendingDesk {
+    @TLAModel
+    enum Desk {
+        enum Phase: String, CaseIterable, FiniteTLAValueDomain {
+            case closed, open
+            static var defaultValue: Self { .closed }
+            static let finiteValues = allCases
+        }
+        struct State { var phase: Phase = Phase.closed }
+        enum Action: String, CaseIterable, Sendable { case open, close, requested }
+
+        static var spec: TLASpec {
+            #spec(State.self, actions: Action.self, effects: DeskEffect.self) { state, effects in
+                Do(Action.open, when: state.phase == .closed) { state.phase.set(Phase.open) }
+                Do(Action.close, when: state.phase == .open) {
+                    state.phase.set(Phase.closed)
+                    effects.notice()
+                    effects.recall()
+                }
+                Do(Action.requested) {
+                    If(state.phase == .open) { effects.lend() } else: { effects.recall() }
+                }
+                Reachable("canOpen") { state.phase == .open }
+            }
+        }
+    }
+
+    @TLAModel
+    enum Borrower {
+        enum Phase: String, CaseIterable, FiniteTLAValueDomain {
+            case idle, waiting, holding
+            static var defaultValue: Self { .idle }
+            static let finiteValues = allCases
+        }
+        struct State { var phase: Phase = Phase.idle }
+        enum Action: String, CaseIterable, Sendable { case request, received, giveBack }
+
+        static var spec: TLASpec {
+            #spec(State.self, actions: Action.self, effects: BorrowerEffects.self) { state, effects in
+                Do(Action.request, when: state.phase == .idle) {
+                    state.phase.set(Phase.waiting)
+                    effects.request()
+                }
+                Do(Action.received, when: state.phase == .waiting) { state.phase.set(Phase.holding) }
+                Do(Action.giveBack, when: state.phase != .idle) {
+                    state.phase.set(Phase.idle)
+                    effects.dropOff()
+                }
+                Reachable("canHold") { state.phase == .holding }
+            }
+        }
+    }
+
+    static var spec: TLASpec {
+        #spec(running: Desk.self, Borrower.self) { desk, borrower, link in
+            Deliver(borrower.effects.request, to: desk, as: .requested)
+            // A borrower who is already idle drops the recall.
+            Deliver(desk.effects.recall, to: borrower, as: .giveBack, unaccepted: .discard)
+
+            let live = borrower.state.phase != .idle
+
+            Always("HeldBookNeedsOpenDesk") { !link.isQuiet || !live || desk.state.phase == .open }
+            Reachable("messageWaits") { !link.isQuiet }
+            Reachable("holdsWhileOpen") { borrower.state.phase == .holding && desk.state.phase == .open }
+            // Passes because a waiting delivery does happen (deliveries are fair by default).
+            // Without that promise it fails: after `close`, the recall could wait forever while nothing else moves.
+            LeadsTo("RecallArrives", live && desk.state.phase == .closed, !live || desk.state.phase == .open)
+        }
+    }
+}

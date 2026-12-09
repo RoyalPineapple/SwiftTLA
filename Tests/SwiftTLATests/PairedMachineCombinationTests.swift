@@ -3,7 +3,6 @@ import Testing
 @testable import SwiftTLA
 
 /// The combining pass turns two parsed models and their wires into one ordinary model.
-/// Every expected value here was derived by reading the pass and the design, not by a run: UNCONFIRMED.
 struct PairedMachineCombinationTests {
     private typealias Fixture = PairedMachineFixture
     private let askerQueue = Fixture.askerQueue
@@ -28,7 +27,6 @@ struct PairedMachineCombinationTests {
     func variablesAndQueues() throws {
         let combined = try Fixture.pair(wires: Fixture.bothWires).combined()
 
-        // UNCONFIRMED
         #expect(combined.variables.map(\.name) == ["askerPending", "askerAnswers", "helperServed", askerQueue, helperQueue])
         #expect(combined.variables.map(\.origin) == [.source, .source, .source, .compiler, .compiler])
         #expect(combined.variables.map(\.displayLabel) == ["asker.pending", "asker.answers", "helper.served", nil, nil])
@@ -45,7 +43,6 @@ struct PairedMachineCombinationTests {
     func stepOrder() throws {
         let combined = try Fixture.pair(wires: Fixture.bothWires).combined()
 
-        // UNCONFIRMED
         #expect(combined.sourceAtomicSteps.map(\.model.label.name) == [
             "asker_ask", "asker_answered", "helper_serve", "deliver_asker_request", "deliver_helper_reply"
         ])
@@ -55,7 +52,6 @@ struct PairedMachineCombinationTests {
     func senderStep() throws {
         let combined = try Fixture.pair(wires: Fixture.bothWires).combined()
 
-        // UNCONFIRMED
         #expect(try step("asker_ask", in: combined).model.statements == [
             .letBinding(variable: "__queueStart", value: Fixture.length(askerQueue), [
                 .when(.not(.variable("askerPending"))),
@@ -78,7 +74,6 @@ struct PairedMachineCombinationTests {
         let combined = try Fixture.pair(wires: Fixture.bothWires).combined()
         let accepts = StateExpr.lessThan(.variable("helperServed"), .int(2))
 
-        // UNCONFIRMED
         let delivery = try step("deliver_asker_request", in: combined)
         #expect(delivery.bindings.isEmpty)
         #expect(delivery.model.statements == [
@@ -105,7 +100,6 @@ struct PairedMachineCombinationTests {
     func deliveryFairness() throws {
         let combined = try Fixture.pair(wires: Fixture.bothWires).combined()
 
-        // UNCONFIRMED
         #expect(combined.fairness == [.weakFairness("deliver_asker_request"), .weakFairness("deliver_helper_reply")])
     }
 
@@ -113,7 +107,6 @@ struct PairedMachineCombinationTests {
     func builtInChecks() throws {
         let combined = try Fixture.pair(wires: Fixture.bothWires, capacity: 3).combined()
 
-        // UNCONFIRMED
         #expect(combined.invariants.map(\.name) == ["NoUnacceptedMessage", "NoQueueOverfill"])
         #expect(combined.invariants[0].body == .and(
             .ifThenElse(Fixture.isFront(askerQueue, "request()"), .lessThan(.variable("helperServed"), .int(2)), .bool(true)),
@@ -136,7 +129,6 @@ struct PairedMachineCombinationTests {
         ]).combined()
         let accepts = StateExpr.lessThan(.variable("helperServed"), .int(2))
 
-        // UNCONFIRMED
         #expect(combined.sourceAtomicSteps.map(\.model.label.name) == [
             "asker_ask", "asker_answered", "helper_serve",
             "deliver_asker_request", "discard_asker_request", "deliver_helper_reply"
@@ -157,7 +149,6 @@ struct PairedMachineCombinationTests {
     func unwiredPair() throws {
         let combined = try Fixture.pair(wires: []).combined()
 
-        // UNCONFIRMED
         #expect(combined.invariants.map(\.name) == ["NoQueueOverfill"])
         #expect(combined.fairness.isEmpty)
         #expect(combined.sourceAtomicSteps.map(\.model.label.name) == ["asker_ask", "asker_answered", "helper_serve"])
@@ -183,7 +174,6 @@ struct PairedMachineCombinationTests {
         }
         let domain = StateExpr.setLiteral([.value(.int(0)), .value(.int(1))])
 
-        // UNCONFIRMED
         let delivery = try step("deliver_counter_note", in: combined)
         #expect(delivery.bindings.isEmpty)
         #expect(delivery.model.statements == [
@@ -211,7 +201,6 @@ struct PairedMachineCombinationTests {
             invariants: [.init(name: "QuietMeansAnswered", body: .or(.not(quiet), .not(.variable("askerPending"))))])
         let combined = try pair.combined()
 
-        // UNCONFIRMED
         #expect(quiet == .and(.equal(Fixture.length(askerQueue), .int(0)), .equal(Fixture.length(helperQueue), .int(0))))
         #expect(combined.invariants.map(\.name) == ["asker_counted", "QuietMeansAnswered", "NoUnacceptedMessage", "NoQueueOverfill"])
         #expect(combined.invariants[0].body == .greaterOrEqual(.variable("askerAnswers"), .int(0)))
@@ -235,7 +224,6 @@ struct PairedMachineCombinationTests {
     func unknownEffect() {
         let failure = diagnostic(Fixture.pair(wires: [.init(from: .first, effect: "shout", action: "serve")]))
 
-        // UNCONFIRMED
         #expect(failure?.code == .unknownReference)
         #expect(failure?.path == "pair.wires.asker.shout")
         #expect(failure?.actual == #"no step issues 'shout'; issued effects: ["log()", "request()"]"#)
@@ -245,7 +233,6 @@ struct PairedMachineCombinationTests {
     func unknownAction() {
         let failure = diagnostic(Fixture.pair(wires: [.init(from: .first, effect: "request", action: "sleep")]))
 
-        // UNCONFIRMED
         #expect(failure?.code == .unknownReference)
         #expect(failure?.path == "pair.wires.asker.request")
         #expect(failure?.actual == #"no Do step for 'sleep'; steps: ["serve"]"#)
@@ -260,7 +247,6 @@ struct PairedMachineCombinationTests {
             second: .init(role: "helper", model: Fixture.helper()),
             wires: [.init(from: .first, effect: "note", action: "serve")]))
 
-        // UNCONFIRMED
         #expect(missing?.code == .invalidAlgorithm)
         #expect(missing?.expected == "the payload of 'recorder.record': (Int)")
         #expect(missing?.actual == "the arguments of 'request()': ()")
@@ -278,7 +264,6 @@ struct PairedMachineCombinationTests {
             second: .init(role: "asker", model: Fixture.helper()), wires: []))
         let empty = diagnostic(Fixture.pair(wires: Fixture.bothWires, capacity: 0))
 
-        // UNCONFIRMED
         #expect(twice?.path == "pair.wires.request()")
         #expect(sameRole?.path == "pair.roles")
         #expect(empty?.path == "pair.capacity")
@@ -294,7 +279,6 @@ struct PairedMachineCombinationTests {
         let failure = diagnostic(PairedMachines(name: "AskAndServe", first: .init(role: "asker", model: Fixture.asker),
             second: .init(role: "helper", model: helper), wires: [.init(from: .first, effect: "request", action: "serve")]))
 
-        // UNCONFIRMED
         #expect(failure?.code == .invalidAlgorithm)
         #expect(failure?.path == "pair.wires.request")
     }
@@ -306,7 +290,6 @@ struct PairedMachineCombinationTests {
         let failure = diagnostic(PairedMachines(name: "AskAndServe", first: .init(role: "asker", model: asker),
             second: .init(role: "helper", model: Fixture.helper()), wires: []))
 
-        // UNCONFIRMED
         #expect(failure?.path == "pair.first.asker")
         #expect(failure?.actual == "a state constraint")
     }
@@ -318,7 +301,6 @@ struct PairedMachineCombinationTests {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: combined.compile()))
         _ = try program.renderModule()
 
-        // UNCONFIRMED
         #expect(program.behavior.actions.count == 5)
         // The two machines' variables, the two queues and the requested effects.
         #expect(program.layout.variables.count == 6)

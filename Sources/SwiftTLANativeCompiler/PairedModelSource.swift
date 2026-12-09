@@ -7,12 +7,30 @@ import SwiftTLACompilerSupport
 ///
 /// The result is the input of the combining pass, `PairedMachines.combined()`.
 package enum PairedModelSource {
+    /// A pair as its declaration states it: the input of the combining pass, and each member's own declarations.
+    struct Reading {
+        let machines: PairedMachines
+        let first: Member
+        let second: Member
+
+        /// The enums of both members. A type of the pair is named through its model: `Asker.Phase`.
+        var enums: [SourceEnum] { first.enums + second.enums }
+    }
+
     /// The pair written in `declaration`, or nil when its `spec` is an ordinary one.
     package static func machines(in declaration: some DeclGroupSyntax & NamedDeclSyntax,
                                  modules: [String: TLASpec] = [:]) throws -> PairedMachines? {
+        try read(in: declaration, modules: modules)?.machines
+    }
+
+    static func read(in declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:]) throws -> Reading? {
         let members = declaration.memberBlock.members
         guard let specification = try PairedSpecificationSyntax.find(in: members) else { return nil }
-        let pair = declaration.name.text
+        guard let pair = declaration.as(EnumDeclSyntax.self)?.name.text,
+              !members.contains(where: { $0.decl.is(EnumCaseDeclSyntax.self) }) else {
+            throw SourceParseDiagnostic(message: "Declare a pair as a case-less enum that holds its two models.",
+                source: specification.closure)
+        }
         let first = try member(specification.first, handle: specification.firstHandle, in: members, pair: pair,
             closure: specification.closure, modules: modules)
         let second = try member(specification.second, handle: specification.secondHandle, in: members, pair: pair,
@@ -29,7 +47,9 @@ package enum PairedModelSource {
                     source: call)
             }
             guard let actions = receiver.model.source.header?.actions,
-                  let declared = receiver.model.sourceMetadata.enums.first(where: { $0.typeName == actions }) else {
+                  let declared = receiver.model.sourceMetadata.enums.first(where: {
+                      $0.typeName == actions || $0.typeName == actions + ".Label"
+                  }) else {
                 throw SourceParseDiagnostic(message: "'\(receiver.typeName)' registers no actions, so it cannot take a message.",
                     source: call)
             }
@@ -43,13 +63,14 @@ package enum PairedModelSource {
                 unaccepted: delivery.discardsUnaccepted ? .discard : .fail))
         }
         let wired = PairedMachines(name: pair,
-            first: .init(role: first.handle, model: first.model.specification),
-            second: .init(role: second.handle, model: second.model.specification),
+            first: .init(role: first.handle, model: first.specification),
+            second: .init(role: second.handle, model: second.specification),
             wires: wires, capacity: specification.capacity ?? PairedMachines.defaultCapacity)
         let read = try Rules(specification: specification, first: first, second: second, quiet: wired.isQuiet)
-        return PairedMachines(name: wired.name, first: wired.first, second: wired.second, wires: wired.wires,
-            capacity: wired.capacity, invariants: read.invariants, reachabilityProperties: read.reachabilityProperties,
-            temporalProperties: read.temporalProperties)
+        return Reading(machines: PairedMachines(name: wired.name, first: wired.first, second: wired.second,
+            wires: wired.wires, capacity: wired.capacity, invariants: read.invariants,
+            reachabilityProperties: read.reachabilityProperties, temporalProperties: read.temporalProperties),
+            first: first, second: second)
     }
 
     // MARK: Rules over both machines
@@ -70,10 +91,7 @@ package enum PairedModelSource {
 
         init(specification: PairedSpecificationSyntax.Specification, first: Member, second: Member, quiet: StateExpr) throws {
             // The two models may each declare a type with the same name, so the pair names a type through its model.
-            let enums = try [first, second].flatMap {
-                try SourceDeclarationTypes.collectEnumVariables(from: $0.model.members, prefix: $0.typeName + ".")
-            }
-            let parser = ParserSession(sourceTypes: SourceTypeMetadata(enums: enums))
+            let parser = ParserSession(sourceTypes: SourceTypeMetadata(enums: first.enums + second.enums))
             var scope = ParserSession.TypedFacadeScope.empty
                 .extending(binding: PairedModelSource.bindingName(specification.linkHandle, "isQuiet"), to: quiet, shape: .bool)
             var known = quiet.freeVariableNames
@@ -190,15 +208,48 @@ package enum PairedModelSource {
         }
     }
 
-    private struct Member {
+    struct Member {
         let typeName: String
         let handle: String
         let model: TLASpecVerifier.ParsedModel
+        /// The member's enums, each named through the member: `Asker.Phase`.
+        let enums: [SourceEnum]
+        /// The member's parsed model with each state field's type named through the member.
+        let specification: TLASpec
     }
 
     private static func member(_ name: String, handle: String, in members: MemberBlockItemListSyntax, pair: String,
                                closure: ClosureExprSyntax, modules: [String: TLASpec]) throws -> Member {
         let declaration = try PairedSpecificationSyntax.nestedModel(named: name, in: members, pair: pair, at: closure)
-        return Member(typeName: name, handle: handle, model: try TLASpecVerifier.parsedModel(declaration, modules: modules))
+        let model = try TLASpecVerifier.parsedModel(declaration, modules: modules)
+        let enums = try SourceDeclarationTypes.collectEnumVariables(from: model.members, prefix: name + ".")
+        var specification = model.specification
+        // Both models may declare a type with the same name, so the combined model names each type through its model.
+        specification.variables = try specification.variables.map { variable in
+            let type = try variable.resolvedValueType
+                ?? variable.generatedSwiftType.map(model.parser.sourceTypeResolver.resolve)
+            let qualified: CompiledValueType
+            switch type {
+            case .int?, .bool?, .string?: qualified = type!
+            case .named(let local)? where enums.contains(where: { $0.typeName == name + "." + local }):
+                qualified = .named(name + "." + local)
+            default:
+                throw SourceParseDiagnostic(
+                    message: "State field '\(variable.name)' of '\(name)' has a type that a pair does not combine yet. "
+                        + "A model in a pair has Int, Bool, String and enum state fields.",
+                    source: declaration.name)
+            }
+            return NamedVar(name: variable.name, initialization: variable.initialization, tlaName: variable.tlaName,
+                displayLabel: variable.displayLabel, resolvedValueType: qualified, origin: variable.origin)
+        }
+        for step in specification.sourceAtomicSteps {
+            for binding in step.bindings where !["Int", "String", "Bool"].contains(binding.generatedSwiftType ?? "") {
+                throw SourceParseDiagnostic(
+                    message: "Argument '\(binding.name)' of action '\(step.model.label.name)' of '\(name)' has a type that "
+                        + "a pair does not combine yet. An action of a model in a pair takes Int, String and Bool arguments.",
+                    source: declaration.name)
+            }
+        }
+        return Member(typeName: name, handle: handle, model: model, enums: enums, specification: specification)
     }
 }

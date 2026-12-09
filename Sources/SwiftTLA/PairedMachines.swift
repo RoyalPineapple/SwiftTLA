@@ -103,8 +103,10 @@ package struct PairedMachines: Sendable {
     }
 
     /// True when no message waits in either direction.
-    package var isQuiet: StateExpr {
-        .and(Self.isEmpty(Self.queueName(from: first.role)), Self.isEmpty(Self.queueName(from: second.role)))
+    package var isQuiet: StateExpr { Self.isQuiet(first: first.role, second: second.role) }
+
+    package static func isQuiet(first: String, second: String) -> StateExpr {
+        .and(isEmpty(queueName(from: first)), isEmpty(queueName(from: second)))
     }
 
     private static func isEmpty(_ queue: String) -> StateExpr {

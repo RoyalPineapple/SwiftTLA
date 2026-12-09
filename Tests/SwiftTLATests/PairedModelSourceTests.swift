@@ -5,7 +5,6 @@ import Testing
 @testable import SwiftTLANativeCompiler
 
 /// The syntax front end reads a pair's declaration into the input of the combining pass.
-/// Every expected value here was derived by reading, not by a run: UNCONFIRMED.
 struct PairedModelSourceTests {
     private typealias Fixture = PairedModelSourceFixture
 
@@ -24,7 +23,6 @@ struct PairedModelSourceTests {
     func readsPair() throws {
         let pair = try #require(try PairedModelSource.machines(in: Fixture.pair()))
 
-        // UNCONFIRMED
         #expect(pair.name == "AskAndServe")
         #expect(pair.first.role == "asker")
         #expect(pair.second.role == "helper")
@@ -42,7 +40,6 @@ struct PairedModelSourceTests {
     func combinesPair() throws {
         let combined = try #require(try PairedModelSource.machines(in: Fixture.pair())).combined()
 
-        // UNCONFIRMED
         #expect(combined.variables.map(\.name) == [
             "askerPending", "askerAnswers", "helperServed", "$swiftTLA.queue.asker", "$swiftTLA.queue.helper"
         ])
@@ -62,7 +59,6 @@ struct PairedModelSourceTests {
             in: Fixture.pair(header: "running: Asker.self, Helper.self, capacity: 1")))
         let ordinary = try #require(try Fixture.pair().memberBlock.members.first?.decl.as(EnumDeclSyntax.self))
 
-        // UNCONFIRMED
         #expect(sized.capacity == 1)
         #expect(try PairedModelSource.machines(in: ordinary) == nil)
         #expect(message(try Fixture.pair(header: "running: Asker.self, Helper.self, capacity: 0"))
@@ -71,7 +67,6 @@ struct PairedModelSourceTests {
 
     @Test("a model named by the pair must be nested in the pair's declaration")
     func modelNotNested() throws {
-        // UNCONFIRMED
         #expect(message(try Fixture.pair(members: [Fixture.asker]))
             == "Declare the model 'Helper' inside 'AskAndServe'. The pair reads the two models from its own declaration.")
         #expect(message(try Fixture.pair(members: [Fixture.asker, Fixture.helper.replacingOccurrences(of: "@TLAModel\n", with: "")]))
@@ -80,7 +75,6 @@ struct PairedModelSourceTests {
 
     @Test("a wire must name an action case of the receiver")
     func unknownAction() throws {
-        // UNCONFIRMED
         #expect(message(try Fixture.pair(body: "Deliver(asker.effects.request, to: helper, as: .sleep)"))
             == "'sleep' is not an action of 'Helper'. Its actions: serve.")
     }
@@ -90,13 +84,12 @@ struct PairedModelSourceTests {
         let pair = try #require(try PairedModelSource.machines(
             in: Fixture.pair(body: "Deliver(asker.effects.shout, to: helper, as: .serve)")))
 
-        // UNCONFIRMED. The pass reports it: the effect's declaration is outside what the macro reads.
+        // The pass reports it: the effect's declaration is outside what the macro reads.
         #expect(throws: CompilationDiagnostic.self) { try pair.combined() }
     }
 
     @Test("a wire goes from one machine of the pair to the other")
     func wireShape() throws {
-        // UNCONFIRMED
         #expect(message(try Fixture.pair(body: "Deliver(asker.effects.request, to: asker, as: .answered)"))
             == "Deliver an effect of 'asker' to the other machine.")
         #expect(message(try Fixture.pair(body: "Deliver(link.effects.request, to: helper, as: .serve)"))
@@ -117,7 +110,6 @@ struct PairedModelSourceTests {
             """)))
         let queues: Set<String> = ["$swiftTLA.queue.asker", "$swiftTLA.queue.helper"]
 
-        // UNCONFIRMED
         #expect(pair.wires.count == 2)
         #expect(pair.invariants.map(\.name) == ["QuietMeansServed"])
         #expect(pair.invariants.first?.body.freeVariableNames == queues.union(["askerPending", "helperServed"]))
@@ -139,7 +131,6 @@ struct PairedModelSourceTests {
                 Always("BusyMeansAsked") { helper.state.phase != .busy || asker.state.phase == .waiting }
                 """)))
 
-        // UNCONFIRMED
         #expect(pair.invariants.first?.body == .or(
             .notEqual(.variable("helperPhase"), .value(.string("busy"))),
             .equal(.variable("askerPhase"), .value(.string("waiting")))))
@@ -147,7 +138,6 @@ struct PairedModelSourceTests {
 
     @Test("a rule may read only the state of the pair, and only the supported kinds of rule are read")
     func unsupportedRules() throws {
-        // UNCONFIRMED
         #expect(message(try Fixture.pair(body: #"Always("Typo") { asker.state.pendng == 1 }"#))
             == "'asker_pendng' is not a state field of the pair that a rule can read.")
         #expect(message(try Fixture.pair(body: #"Eventually("Served") { helper.state.served == 2 }"#))

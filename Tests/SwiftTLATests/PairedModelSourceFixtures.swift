@@ -99,15 +99,34 @@ enum PairedModelSourceFixture {
         }
         """
 
+    /// A sender whose effect carries an integer. It takes the asker's place in a pair.
+    static let counter = """
+        @TLAModel
+        enum Asker {
+            struct State {
+                var sent: Int = 0
+            }
+            enum Action: String, CaseIterable, Sendable { case send }
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self, effects: AskerEffects.self) { state, effects in
+                    Do(Action.send, when: state.sent < 2) {
+                        state.sent.set(state.sent + 1)
+                        effects.note(count: state.sent)
+                    }
+                }
+            }
+        }
+        """
+
     static let wires = """
         Deliver(asker.effects.request, to: helper, as: .serve)
         Deliver(helper.effects.reply, to: asker, as: .answered, unaccepted: .discard)
         """
 
     /// A pair declaration with the given members and closure body.
-    static func pair(members: [String] = [asker, helper], header: String = "running: Asker.self, Helper.self",
-                     parameters: String = "asker, helper, link", body: String = wires) throws -> EnumDeclSyntax {
-        let source = """
+    static func pairSource(members: [String] = [asker, helper], header: String = "running: Asker.self, Helper.self",
+                           parameters: String = "asker, helper, link", body: String = wires) -> String {
+        """
             @TLAModel
             enum AskAndServe {
             \(members.joined(separator: "\n"))
@@ -118,7 +137,11 @@ enum PairedModelSourceFixture {
                 }
             }
             """
-        let file = Parser.parse(source: source)
+    }
+
+    static func pair(members: [String] = [asker, helper], header: String = "running: Asker.self, Helper.self",
+                     parameters: String = "asker, helper, link", body: String = wires) throws -> EnumDeclSyntax {
+        let file = Parser.parse(source: pairSource(members: members, header: header, parameters: parameters, body: body))
         try #require(!file.hasError)
         return try #require(file.statements.first?.item.as(EnumDeclSyntax.self))
     }

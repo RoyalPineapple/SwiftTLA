@@ -40,6 +40,11 @@ package enum PairedSpecificationSyntax {
         guard declaration.modifiers.contains(where: { $0.name.text == "static" }) else {
             throw SourceParseDiagnostic(message: "Declare the pair's spec as a static property.", source: declaration)
         }
+        return try specification(of: macro)
+    }
+
+    /// Reads `#spec(running: First.self, Second.self[, capacity: n]) { first, second, link in … }`.
+    package static func specification(of macro: some FreestandingMacroExpansionSyntax) throws -> Specification {
         func metatype(_ expression: ExprSyntax) -> String? {
             guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "self" else { return nil }
             return member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
