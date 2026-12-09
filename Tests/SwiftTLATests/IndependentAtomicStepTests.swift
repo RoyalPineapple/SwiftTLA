@@ -204,6 +204,26 @@ struct IndependentAtomicStepTests {
         #expect(compilation.layout.variables.map(\.declaration.name) == ["value"])
     }
 
+    @Test("an independent write beside an algorithm leaves the algorithm's control unchanged")
+    func independentWriteBesideAlgorithmKeepsControl() throws {
+        let value = Var<Int>("value")
+        let spec = TLASpec("IndependentWrite") {
+            Variable(value, 0)
+            Do(TestControlLabel.copy) { Assign(value, to: 3) }
+            let control = Algorithm("control") {
+                Do(TestControlLabel.advance) { Assign(value, to: 4) }
+            }
+            control
+        }
+        let rendered = try spec.compile().renderResolvedProgram()
+        let copy = try #require(rendered.actions.first { $0.sourceName == "copy" })
+        let clause = try #require(rendered.tlaBundle.tla.split(separator: "\n").first {
+            $0.hasPrefix("\(copy.renderedName) == ")
+        })
+        // UNCONFIRMED: the frame's spelling was read from the removed renderer's output.
+        #expect(clause.contains("UNCHANGED pc"))
+    }
+
     @Test("passing an array to a statement macro preserves the checked subscript")
     func macroPreservesArrayAccess() throws {
         func rendered(_ step: String) throws -> String {

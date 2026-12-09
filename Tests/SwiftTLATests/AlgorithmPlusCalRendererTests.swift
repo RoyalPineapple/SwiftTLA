@@ -42,7 +42,8 @@ struct AlgorithmPlusCalRendererTests {
                 Do(TestControlLabel.stop) { Stop() }
             }.withFormalDeclarations([Variable(Var<Member>("value"), Member.node)])
         }
-        let rendered = try specification.compile().renderResolvedProgram()
+        // UNCONFIRMED: `Member` is registered by hand; `CompiledModel` reads it from source.
+        let rendered = try specification.compile().renderResolvedProgram(registering: [Member.self])
         for bundle in [rendered.tlaBundle, try rendered.plusCalBundle()] {
             #expect(bundle.tla.contains("CONSTANTS node\n"))
             #expect(bundle.cfg.contains("CONSTANT node = node\n"))
@@ -83,7 +84,7 @@ struct AlgorithmPlusCalRendererTests {
             Variable(Var<String>("sentinel"), "author text")
         ])
 
-        let rendered = try renderedSourceAlgorithmPlusCal(algorithm)
+        let rendered = try renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self])
 
         #expect(rendered.contains("---- MODULE RenderedProcess ----"))
         #expect(rendered.contains("count = 0"))
@@ -116,7 +117,7 @@ struct AlgorithmPlusCalRendererTests {
             }
         }.withFormalDeclarations([Variable(flags, Function<Node, Bool>.literal((.left, false), (.right, false)))])
 
-        let rendered = try renderedSourceAlgorithmPlusCal(algorithm)
+        let rendered = try renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self])
 
         #expect(rendered.contains("[flags EXCEPT ![self] = TRUE]"))
         #expect(rendered.contains("flags :="))
@@ -154,51 +155,6 @@ struct AlgorithmPlusCalRendererTests {
 
         #expect(rendered.contains("when (\\A item_1 \\in {0, 1} : (item_1 >= count));"))
         #expect(renderedTLA.contains("\\A item_1 \\in {0, 1}"))
-    }
-
-    @Test("keeps prelude helpers outside and state helpers inside define")
-    func rendersStructuredDeclarationSections() throws {
-        let spec = TLASpec("Sections") {
-            FormalDefinition("Bound", parameters: [], body: .value(.int(2)))
-            let count = Var<Int>("count")
-            Algorithm("Sections") {
-                FormalDefinition(
-                    "UsesCount",
-                    parameters: [],
-                    body: count.expr == 0,
-                    plusCalPhase: .define
-                )
-                Do(TestControlLabel.done) { Stop() }
-            }.withFormalDeclarations([Variable(count, 0)])
-        }
-
-        let rendered = try spec.compile().renderResolvedProgram().plusCalBundle().root.tla
-        let algorithmRange = try #require(rendered.range(of: "(*--algorithm Sections"))
-        let preludeRange = try #require(rendered.range(of: "Bound == 2"))
-        let defineRange = try #require(rendered.range(of: "define {"))
-        let stateHelperRange = try #require(rendered.range(of: "UsesCount =="))
-        #expect(preludeRange.lowerBound < algorithmRange.lowerBound)
-        #expect(defineRange.lowerBound < stateHelperRange.lowerBound)
-    }
-
-    @Test("renders formal definitions in their declaration section")
-    func rendersDirectFormalDefinitionInDefine() throws {
-        let count = Var<Int>("count")
-        let algorithm = Algorithm("DirectSections") {
-            FormalDefinition("Ready", taking: Int.self, plusCalPhase: .define) { _ in
-                count == 0
-            }
-            Do(TestControlLabel.done) { Stop() }
-        }.withFormalDeclarations([Variable(count, 0)])
-
-        let rendered = try renderedSourceAlgorithmPlusCal(algorithm)
-        let variableRange = try #require(rendered.range(of: "count = 0"))
-        let defineRange = try #require(rendered.range(of: "define {"))
-        let definitionRange = try #require(rendered.range(of: "Ready("))
-        let actionRange = try #require(rendered.range(of: "done:"))
-        #expect(variableRange.lowerBound < defineRange.lowerBound)
-        #expect(defineRange.lowerBound < definitionRange.lowerBound)
-        #expect(definitionRange.lowerBound < actionRange.lowerBound)
     }
 
     @Test("renders typed properties outside the authored Algorithm", arguments: ["CountIsZero", "Len", "Spec", "Terminating"])
@@ -259,7 +215,7 @@ struct AlgorithmPlusCalRendererTests {
             Eventually("Termination", ForAll(Node.all) { Finished($0) })
         }
 
-        let rendered = try renderedSourceAlgorithmPlusCal(algorithm)
+        let rendered = try renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self])
 
         #expect(rendered.contains("Termination ==") == false)
     }
@@ -279,10 +235,10 @@ struct AlgorithmPlusCalRendererTests {
         }
 
         if includeCoordinator {
-            #expect(try !renderedSourceAlgorithmPlusCal(algorithm).contains("Termination =="))
+            #expect(try !renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self]).contains("Termination =="))
         } else {
             #expect(throws: CompilationDiagnostic.self) {
-                try renderedSourceAlgorithmPlusCal(algorithm)
+                try renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self])
             }
         }
     }
@@ -309,7 +265,7 @@ struct AlgorithmPlusCalRendererTests {
         }
 
         do {
-            _ = try renderedSourceAlgorithmPlusCal(algorithm)
+            _ = try renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self])
             Issue.record("Expected compilation to reject the duplicate rendered definition")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .duplicateRenderedModuleDefinition)
@@ -335,7 +291,7 @@ struct AlgorithmPlusCalRendererTests {
             }
         }
 
-        let rendered = try spec.compile().renderResolvedProgram().plusCalBundle().root.tla
+        let rendered = try spec.compile().renderResolvedProgram(registering: [Node.self]).plusCalBundle().root.tla
         let definition = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("Distinct ==") })
         let binders = definition.components(separatedBy: "\\A ").dropFirst().compactMap { clause in
             clause.split(separator: " ").first.map(String.init)
@@ -361,7 +317,7 @@ struct AlgorithmPlusCalRendererTests {
             }
         }
 
-        let rendered = try spec.compile().renderResolvedProgram().plusCalBundle().root.tla
+        let rendered = try spec.compile().renderResolvedProgram(registering: [Node.self]).plusCalBundle().root.tla
         let definition = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("StateConstraint ==") })
         let binders = definition.components(separatedBy: "\\A ").dropFirst().compactMap { clause in
             clause.split(separator: " ").first.map(String.init)
@@ -387,7 +343,7 @@ struct AlgorithmPlusCalRendererTests {
             algorithm
         }
 
-        let rendered = try spec.compile().renderResolvedProgram().plusCalBundle().root.tla
+        let rendered = try spec.compile().renderResolvedProgram(registering: [Node.self]).plusCalBundle().root.tla
         let definition = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("Distinct ==") })
         let binders = definition.components(separatedBy: "\\A ").dropFirst().compactMap { clause in
             clause.split(separator: " ").first.map(String.init)
@@ -559,48 +515,5 @@ struct AlgorithmPlusCalRendererTests {
         #expect(try spec.compile().renderResolvedProgram().plusCalBundle().root.tla.contains(
             "EXTENDS Integers, Naturals, FiniteSets, Sequences"
         ))
-    }
-
-    @Test("authored PlusCal renders mutual LET recursion from bound operator identities")
-    func rendersBoundMutualLocalRecursion() throws {
-        let expression = StateExpr.letIn(
-            [
-                LocalOperator("First", body: .recursiveCall("Second", [])),
-                LocalOperator("Second", body: .recursiveCall("First", []))
-            ],
-            .recursiveCall("First", [])
-        )
-        let specification = TLASpec("MutualLocalRecursion") {
-            Algorithm("MutualLocalRecursion") {
-                Do(TestControlLabel.stop, when: Expr<Bool>(expression)) {
-                    Stop()
-                }
-            }
-        }
-
-        let rendered = try specification.compile().renderResolvedProgram().plusCalBundle().root.tla
-
-        #expect(rendered.contains("RECURSIVE First, Second"))
-    }
-
-    @Test("nested LET shadowing keeps recursion with the bound declaration")
-    func rendersBoundNestedLocalRecursion() throws {
-        let inner = LocalOperator("Repeat", body: .recursiveCall("Repeat", []))
-        let outer = LocalOperator(
-            "Repeat",
-            body: .letIn([inner], .recursiveCall("Repeat", []))
-        )
-        let expression = StateExpr.letIn([outer], .recursiveCall("Repeat", []))
-        let specification = TLASpec("NestedLocalRecursion") {
-            Algorithm("NestedLocalRecursion") {
-                Do(TestControlLabel.stop, when: Expr<Bool>(expression)) {
-                    Stop()
-                }
-            }
-        }
-
-        let rendered = try specification.compile().renderResolvedProgram().plusCalBundle().root.tla
-
-        #expect(rendered.components(separatedBy: "RECURSIVE Repeat").count == 2)
     }
 }

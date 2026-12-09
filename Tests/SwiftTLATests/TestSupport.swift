@@ -242,9 +242,19 @@ func syntaxSource<Model>(_ model: Model.Type, in path: String, relativeTo testFi
 
 extension CompiledSpecification {
     /// Renders a runtime-built specification through the resolved program, as `CompiledModel` does.
-    func renderResolvedProgram() throws -> RenderedSpecification {
-        try CompiledProgram(inputs: SourceTypeResolver().resolve(in: self)).render(validation: nil)
+    ///
+    /// `CompiledModel` reads the model's Swift types from its source. A specification built at
+    /// run time has no source, so a test names the finite domains its state and processes use.
+    func renderResolvedProgram(registering domains: [any FiniteTLAValueDomain.Type] = []) throws -> RenderedSpecification {
+        let metadata = SourceTypeMetadata(enums: domains.map { registeredDomain($0) })
+        return try CompiledProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: self)).render(validation: nil)
     }
+}
+
+private func registeredDomain<Domain: FiniteTLAValueDomain>(_ domain: Domain.Type) -> SourceEnum {
+    SourceEnum(typeName: String(describing: domain),
+        cases: domain.finiteValues.map { (name: String(describing: $0), value: $0.tlaValue) },
+        isFiniteDomain: true)
 }
 
 /// The files the product export writes for a formal module that a model imports.

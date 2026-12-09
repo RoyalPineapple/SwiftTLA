@@ -4,10 +4,11 @@ func loweredSourceSpecification(_ algorithm: Algorithm) throws -> TLASpec {
     try TLASpec(algorithm.model.name) { algorithm }.loweredSourceModel()
 }
 
-func renderedSourceAlgorithmPlusCal(_ algorithm: Algorithm) throws -> String {
+func renderedSourceAlgorithmPlusCal(_ algorithm: Algorithm,
+    registering domains: [any FiniteTLAValueDomain.Type] = []) throws -> String {
     try TLASpec(algorithm.model.name) { algorithm }
         .compile()
-        .renderResolvedProgram().plusCalBundle()
+        .renderResolvedProgram(registering: domains).plusCalBundle()
         .root
         .tla
 }
