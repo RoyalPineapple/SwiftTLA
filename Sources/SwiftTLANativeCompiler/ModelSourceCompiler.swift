@@ -49,9 +49,10 @@ package enum TLASpecVerifier {
     }
 
     /// Also returns the specification the syntax parser read and the compilation the model was resolved from.
-    package static func parseAndVerifyRetainingSpecification(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
-        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws
-        -> (model: MacroCompilation, parsed: TLASpec, specification: CompiledSpecification) {
+    package static func parseAndVerifyRetainingSpecification(
+        _ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
+        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil
+    ) throws -> (model: MacroCompilation, parsed: TLASpec, specification: CompiledSpecification) {
         let verified = try verifiedModel(declaration, modules: modules, armLocation: armLocation) { parsed in
             let specification = try parsed.compile()
             return (specification, (parsed: parsed, specification: specification))
