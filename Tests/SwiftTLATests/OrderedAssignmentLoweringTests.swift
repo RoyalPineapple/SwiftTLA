@@ -351,7 +351,6 @@ struct OrderedAssignmentLoweringTests {
                 }
             }
         }
-
     }
 
     private func orderedSource(_ body: String, fields: [String] = ["first", "second"],
@@ -1444,11 +1443,7 @@ struct OrderedAssignmentLoweringTests {
         #expect(provedActions == Set(["copy", "finish",
             CompilerControlSymbol.terminatingAction.rawValue]))
         #expect(lowered.orderedIntProofActionNames == provedActions)
-        let capturedCompilation = try specification.compile(retainingScalarCopyRoutes: true)
-        let copy = try #require(capturedCompilation.scalarCopyRoutes["copy"])
-        #expect(copy.reads == [.state("second"), .capture(1)])
-        #expect(copy.writes == ["first": .capture(1), "second": .capture(2)])
-        #expect(capturedCompilation.scalarCopyRoutes["finish"] == nil)
+        let capturedCompilation = try specification.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: capturedCompilation))
         let action = try #require(program.behavior.actions.first)
         let module = try program.renderModule().renderedModuleSource
@@ -1493,10 +1488,6 @@ struct OrderedAssignmentLoweringTests {
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
             typeName: "SequentialCopyProofModel", program: program))
         let members = try emitter.machineMembers()
-        let native = try nativeScalarActionEvidence(members.map(\.description).joined(separator: "\n"), program: program)
-        let nativeRows = String(decoding: native, as: UTF8.self)
-        #expect(nativeRows.contains(#"<<"copy", [captures |-> <<<<"state", "second">>, <<"capture", 1>>>>"#))
-        #expect(nativeRows.contains(#"<<"finish", [captures |-> <<<<"literal", 1>>, <<"literal", 2>>>>"#))
         let visitor = try #require(members.first { $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0" })
         let parts = try emitter.actionFunctions(action)
         try verifyGeneratedActionWriteOutput(visitor, action: action.body, emitter: emitter, parts: parts.writes)
@@ -1963,18 +1954,11 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("Successful ordered Int action supplies authored and physical assignment proof")
     func successfulIntActionSuppliesAssignmentProof() throws {
-        let sourceFile = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("OrderedStepFixtures.swift")
-        let authored = try Data(contentsOf: sourceFile)
-        let proof = try ArithmeticAssignmentEvidence.translation(authoredSource: authored,
-            modelName: String(describing: SequentialDependentIntInitialProofModel.self),
-            spec: try syntaxSource(SequentialDependentIntInitialProofModel.self, in: "OrderedStepFixtures.swift"))
 
         let initial = try SequentialDependentIntInitialProofModel.Machine.makeMachine()
         let successors = try initial.successors()
         try #require(successors.count == 1)
         let successor = try #require(successors.first)
-        #expect(try initial.formalCall(for: successor.action).name == proof.sourceAction)
         #expect(successor.machine.state.first == 5)
         #expect(successor.machine.state.second == 4)
     }

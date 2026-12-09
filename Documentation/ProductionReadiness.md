@@ -31,7 +31,7 @@ All gates run in this repository's GitHub Actions. No external repository takes 
 | --- | --- | --- | --- |
 | Per pull request | Every push to a pull request into `main` | `ci.yml` (Swift test legs, Apple client, corpus export; skipped for a prose-only pull request) and the `Validation smoke (not admission)` job of `validation-pipeline.yml` | The change builds and passes tests, and five fast cases still match TLC. It is not admission. |
 | Nightly | 02:17 UTC on the head of `main` | `validation-pipeline.yml`, full matrix, admission mode | `Independent validation admission` for that `main` SHA. |
-| Nightly | 03:43 UTC on the head of `main` | `ci.yml`, every job including the TLAPS proof diagnostics | The tests pass on `main`; proof results are diagnostics and do not gate. |
+| Nightly | 03:43 UTC on the head of `main` | `ci.yml`, every job including the slow scenarios suite | The tests pass on `main`. |
 | Per release | On demand, for the release SHA | `validation-pipeline.yml`, full matrix, admission mode, results saved | Admission for the exact released commit. |
 
 The smoke cases are `channel`, `cigarette-smokers`, `missionaries-and-cannibals`,
@@ -45,8 +45,7 @@ validation model with string values. They use the same
 `case_ids` route as a dispatched family diagnostic.
 
 Only an unfiltered run can pass admission. A filtered run, a focused run, or the
-smoke run reports under a different job name and skips the temporal/symmetry and
-initial-failure jobs.
+smoke run reports under a different job name and skips the temporal/symmetry job.
 
 ## Qualify a release commit
 
@@ -55,8 +54,8 @@ initial-failure jobs.
 3. Wait for the required `ci.yml` jobs to pass for that SHA.
 4. Make sure that `canonical-corpus-<SwiftTLA SHA>` exists for that SHA.
 5. Run the full validation pipeline in admission mode against that SHA. It runs
-   generated-machine and upstream TLC parity for every case, temporal and symmetry
-   comparison, and the initial-failure proof. A green nightly run for the same SHA
+   generated-machine and upstream TLC parity for every case, and temporal and symmetry
+   comparison. A green nightly run for the same SHA
    also qualifies.
 6. Wait for `Independent validation admission` to pass.
 7. Save the results: download the run's artifacts and attach them to the GitHub

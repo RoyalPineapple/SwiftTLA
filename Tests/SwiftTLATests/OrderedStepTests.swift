@@ -79,29 +79,16 @@ import SwiftSyntax
         let dispatch = try #require(members.first {
             $0.description.contains("private func _visitSuccessors(for action: Action,")
         })
-        let formalCall = try #require(members.first {
+        _ = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "formalCall"
         })
         let projectedCall = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_formalCall"
         })
-        let witness = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/OrderedCopySwiftVisitors.txt")
-            .standardizedFileURL
-        let expected = nativeWitnessSource(try String(contentsOf: witness, encoding: .utf8))
-        func tokens(_ source: String) -> [String] {
-            Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text)
-        }
-        let actual = (visitors + [dispatch, formalCall, projectedCall]).map(\.description).joined(separator: "\n")
-        #expect(tokens(actual) == tokens(expected))
         let wrongSecondRead = visitors[1].description.replacingOccurrences(
             of: "let _arithmetic0: \(nativeIntType) = ___atomic_2_2",
             with: "let _arithmetic0: \(nativeIntType) = state.state.x")
         #expect(wrongSecondRead != visitors[1].description)
-        #expect(tokens(([
-            visitors[0].description, wrongSecondRead, visitors[2].description,
-            dispatch.description, formalCall.description, projectedCall.description
-        ]).joined(separator: "\n")) != tokens(expected))
         let secondAction = actions[1]
         let emittedWrites = try emitter.actionFunctions(secondAction).writes
         try verifyGeneratedActionWriteOutput(visitors[1], action: secondAction.body, emitter: emitter, parts: emittedWrites)
@@ -146,47 +133,6 @@ import SwiftSyntax
             Issue.record("A generated action routed to the wrong compiled visitor")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("native.action.route."))
-        }
-        let support = packageRoot().appendingPathComponent("Sources/SwiftTLA")
-        let operations = try String(contentsOf: support.appendingPathComponent("NativeMachineOperations.swift"), encoding: .utf8)
-        let checking = try String(contentsOf: support.appendingPathComponent("CheckingContext.swift"), encoding: .utf8)
-        func sendBinding(_ declarations: [DeclSyntax], runtime: String? = nil) throws -> Data {
-            try nativePublicSendBinding(declarations.map { $0.formatted().description }.joined(separator: "\n"),
-                operations: runtime ?? operations, checking: checking,
-                module: "SwiftTLAOrderedAssignmentCatalogOrderedCopySendBinding", binding: "CatalogSendBinding",
-                checkedActionHandles: allActions.map(\.name))
-        }
-        let actualSendBinding = try sendBinding(members)
-        let append = "try visit { result.record($0) }"
-        try #require(operations.components(separatedBy: append).count == 2)
-        let losesSuccessor = operations.replacingOccurrences(of: append, with: "try visit { _ in }")
-        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try sendBinding(members, runtime: losesSuccessor)
-        }
-        #expect(!actualSendBinding.isEmpty)
-        Attachment.record(Array(actualSendBinding), named: "OrderedCopySendBinding.tla")
-        let wrapperIndex = try #require(members.firstIndex {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitSuccessors0"
-        })
-        let wrapper = members[wrapperIndex].description
-        let wrongSnapshot = wrapper.replacingOccurrences(of: "try visit(updates.applying(to: state))",
-            with: "try visit(state)")
-        #expect(wrongSnapshot != wrapper)
-        var wrongSnapshotMembers = members
-        wrongSnapshotMembers[wrapperIndex] = try #require(
-            Parser.parse(source: wrongSnapshot).statements.first?.item.as(DeclSyntax.self))
-        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try sendBinding(wrongSnapshotMembers)
-        }
-
-        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try sendBinding(wrongMembers)
-        }
-        let wrongSubject = dispatch.description.replacingOccurrences(of: "switch action", with: "switch Action.copy")
-        #expect(wrongSubject != dispatch.description)
-        wrongMembers[dispatchIndex] = try #require(Parser.parse(source: wrongSubject).statements.first?.item.as(DeclSyntax.self))
-        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try sendBinding(wrongMembers)
         }
         let wrongLabel = projectedCall.description.replacingOccurrences(
             of: "name: \"copy\"", with: "name: \"wrong\"")
@@ -451,135 +397,12 @@ import SwiftSyntax
         return source
     }
 
-    @Test("An observed assignment overflow belongs to the compiled initial state")
-    func overflowReceiptRequiresMatchingInitialState() throws {
-        let fixture = packageRoot().appendingPathComponent("Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift")
-        let original = try String(contentsOf: fixture, encoding: .utf8)
-        let literal = "9_223_372_036_854_775_806"
-        try #require(original.components(separatedBy: literal).count == 2)
-        let zero = original.replacingOccurrences(of: literal, with: "0")
-        let name = String(describing: OrderedOverflowModel.self)
-        let compiled = try CompiledModel(source: original, declarationNamed: name)
-        let zeroModel = try CompiledModel(source: zero, declarationNamed: name)
-        #expect(compiled.program.identity != zeroModel.program.identity)
-        let native = try nativeMemberSource(compiled)
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        func prepare(_ source: String, nativeSource: String? = nil, to destination: URL) throws {
-            try ArithmeticAssignmentEvidence.prepare(sourceSHA: String(repeating: "a", count: 40),
-                authoredSource: Data(source.utf8), nativeSource: Data((nativeSource ?? native).utf8), to: destination)
-        }
-
-        try prepare(original, to: directory)
-        let receipt = try Data(contentsOf: directory.appendingPathComponent("native-assignment-failure.json"))
-        let failure = try JSONDecoder().decode(ArithmeticAssignmentFailureReceipt.self, from: receipt)
-        #expect(failure.before.first { $0.name == "count" }?.value == .int(Int.max - 1))
-        #expect(failure.site == 2)
-        #expect(failure.completed == [.max])
-        #expect(failure.operands == [.max, 1])
-
-        let rejected = directory.appendingPathComponent("zero")
-        #expect(throws: InitialFailureEvidenceError.mismatchedCompilationIdentity) {
-            try prepare(zero, to: rejected)
-        }
-        #expect(!FileManager.default.fileExists(atPath: rejected.path))
-
-        let wrongAlias = directory.appendingPathComponent("wrong-alias")
-        let stateAlias = "typealias State = OrderedOverflowModel.State"
-        try #require(native.components(separatedBy: stateAlias).count == 2)
-        let wrongNative = native.replacingOccurrences(of: stateAlias,
-            with: "typealias State = UnrelatedModel.State")
-        try #require(!Parser.parse(source: wrongNative).hasError)
-        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try prepare(original, nativeSource: wrongNative, to: wrongAlias)
-        }
-        #expect(!FileManager.default.fileExists(atPath: wrongAlias.path))
-
-        let flatCapture = directory.appendingPathComponent("flat-capture")
-        let machine = try #require(Parser.parse(source: native).statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
-        }.first { $0.name.text == "Machine" })
-        let flattened = machine.memberBlock.members.map { $0.decl.formatted().description }.joined(separator: "\n")
-        try #require(!Parser.parse(source: flattened).hasError)
-        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try prepare(original, nativeSource: flattened, to: flatCapture)
-        }
-        #expect(!FileManager.default.fileExists(atPath: flatCapture.path))
-    }
-
-    @Test("Each authored ordered action supplies proof for its own control transfer")
-    func orderedActionsSupplySelectedProofs() throws {
-        let fixture = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().appendingPathComponent("OrderedStepFixtures.swift")
-        let authored = try Data(contentsOf: fixture)
-        let spec = try syntaxSource(OrderedCopyModel.self, in: "OrderedStepFixtures.swift")
-        let compiled = try compiledFixture(OrderedCopyModel.self, in: "OrderedStepFixtures.swift")
-        let proofs = try [OrderedCopyModel.Action.copy, .repeatWrites].map { step in
-            try ArithmeticAssignmentEvidence.translation(authoredSource: authored,
-                modelName: String(describing: OrderedCopyModel.self), spec: spec,
-                sourceAction: step.rawValue)
-        }
-
-        let body = String(decoding: authored, as: UTF8.self)
-        let increment = "state.x += 1"
-        #expect(body.components(separatedBy: increment).count == 3)
-        let replacement = try #require(body.range(of: increment))
-        let wrong = body.replacingCharacters(in: replacement, with: "state.x = 1")
-        #expect(throws: InitialFailureEvidenceError.mismatchedCompilationIdentity) {
-            try ArithmeticAssignmentEvidence.translation(authoredSource: Data(wrong.utf8),
-                modelName: String(describing: OrderedCopyModel.self), spec: spec,
-                sourceAction: OrderedCopyModel.Action.repeatWrites.rawValue)
-        }
-
-        #expect(proofs.map(\.actionOrdinal) == [0, 1])
-        #expect(proofs.map(\.sourceContinuation) == ["repeatWrites", nil])
-        #expect(Set(proofs.map { $0.source.name }).count == proofs.count)
-        #expect(Set(proofs.map { $0.output.name }).count == proofs.count)
-        let rendered = try #require(proofs.first).rendered
-        let native = try nativeMemberSource(compiled)
-        let catalog = try ArithmeticAssignmentEvidence.catalogProof(for: rendered, translations: proofs, nativeSource: native)
-        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try ArithmeticAssignmentEvidence.catalogProof(for: rendered, translations: Array(proofs.dropLast()))
-        }
-#if compiler(>=6.2)
-        let actual = rendered.tlaBundle.root
-        Attachment.record(Array(authored), named: fixture.lastPathComponent)
-        let cfg = try #require(actual.cfg)
-        let configured = try #require(catalog.configured)
-        Attachment.record(Array(actual.tla.utf8), named: "\(actual.name).tla")
-        Attachment.record(Array(cfg.utf8), named: "\(actual.name).cfg")
-        Attachment.record(Array(catalog.bytes), named: "\(catalog.name).tla")
-        Attachment.record(Array(configured.bytes), named: "\(configured.name).tla")
-        for dependency in catalog.dependencies {
-            Attachment.record(Array(dependency.bytes), named: "\(dependency.name).tla")
-        }
-        Attachment.record(Array(native.utf8), named: "OrderedCopyNativeMembers.swift")
-        for proof in proofs {
-            Attachment.record(Array(proof.source.bytes), named: "\(proof.source.name).tla")
-            Attachment.record(Array(proof.output.bytes), named: "\(proof.output.name).tla")
-        }
-#else
-        _ = catalog
-#endif
-    }
-
     @Test("The checked repeated-write module matches normalized generated TLA")
     func renderedRepeatedWriteProofInput() throws {
         let rendered = try compiledFixture(OrderedCopyModel.self, in: "OrderedStepFixtures.swift").render().tlaBundle.root.tla
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/OrderedCopy.tla")
-            .standardizedFileURL
-        let checkedModule = try String(contentsOf: proofInput, encoding: .utf8)
         #expect(Int.min <= -2_000_000_000 && 2_000_000_000 <= Int.max)
         let physicalModule = try ConfiguredInt64.checkingModuleComponents(rendered)
         _ = try #require(physicalModule.wire)
-        let normalized = physicalModule.view
-            .replacingOccurrences(of: "EXTENDS Integers, FiniteSets, Sequences\n\n\nVARIABLES",
-                with: "EXTENDS Integers, FiniteSets, Sequences\n\nCONSTANTS OrderedIntMin, OrderedIntMax\n\nVARIABLES")
-            .replacingOccurrences(of: TLAValue.int(.min).description, with: "OrderedIntMin")
-            .replacingOccurrences(of: TLAValue.int(.max).description, with: "OrderedIntMax")
-        #expect(normalized == checkedModule)
     }
 
     @Test("A later checked addition reports the failing operands")
@@ -864,5 +687,4 @@ import SwiftSyntax
         #expect(try renderedValue(named: "count", in: next, compilation: compilation) == .int(4))
         #expect(try renderedValue(named: "copied", in: next, compilation: compilation) == .int(3))
     }
-
 }

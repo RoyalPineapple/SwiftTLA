@@ -14,7 +14,6 @@ public enum PortChecker {
             case "compare": runCompare(arguments: Array(arguments.dropFirst()))
             case "upstream": runUpstream(arguments: Array(arguments.dropFirst()))
             case "temporal-symmetry": runTemporalSymmetry(arguments: Array(arguments.dropFirst()))
-            case "initial-failure": runInitialFailure(arguments: Array(arguments.dropFirst()))
             default:
                 writeDiagnostic("""
                 Usage: tlc-validate <command>
@@ -29,9 +28,6 @@ public enum PortChecker {
                   upstream trace-reference --output <directory>
                   upstream shiviz-reference --output <directory>
                   temporal-symmetry run --output <directory>
-                  initial-failure prepare --authored-source <swift-file> --native-source <swift-file> --output <directory>
-                  initial-failure prepare-arithmetic --authored-source <swift-file> --native-source <swift-file> --output <directory>
-                  initial-failure prepare-conditional --authored-source <swift-file> --native-source <swift-file> --proof <tla-file> --operations <swift-file> --checking <swift-file> --output <directory>
                 """)
                 exit(1)
             }
@@ -102,82 +98,4 @@ private func runTemporalSymmetry(arguments: [String]) -> Never {
 private func failTemporalSymmetry(_ error: Error) -> Never {
     writeDiagnostic("temporal-symmetry: \(error)\n")
     exit(2)
-}
-
-private func runInitialFailure(arguments: [String]) -> Never {
-    if arguments.first == "prepare-conditional" { runConditionalPreparation(arguments: arguments) }
-    guard arguments.count == 7, ["prepare", "prepare-arithmetic"].contains(arguments[0]),
-          arguments[1] == "--authored-source", !arguments[2].isEmpty,
-          arguments[3] == "--native-source", !arguments[4].isEmpty,
-          arguments[5] == "--output", !arguments[6].isEmpty else {
-        writeDiagnostic("initial-failure: expected prepare --authored-source <swift-file> --native-source <swift-file> --output <directory>\n")
-        exit(2)
-    }
-    do {
-        let environment = ProcessInfo.processInfo.environment
-        guard let sourceSHA = environment["SWIFT_TLA_SHA"] else {
-            throw ValidationCLIError.invalidManifest("missing source SHA")
-        }
-        let authoredSource = try Data(contentsOf: URL(fileURLWithPath: arguments[2]))
-        let nativeFile = URL(fileURLWithPath: arguments[4])
-        if arguments[0] == "prepare-arithmetic" {
-            let authoredURL = URL(fileURLWithPath: arguments[2]).standardizedFileURL
-            let bytes = try Data(contentsOf: nativeFile)
-            try checkNativeOrigin(bytes, authored: authoredURL)
-            try ArithmeticAssignmentEvidence.prepare(sourceSHA: sourceSHA, authoredSource: authoredSource,
-                nativeSource: bytes, to: URL(fileURLWithPath: arguments[6]).standardizedFileURL)
-            print("arithmetic: prepared compiler outputs and reached native observations")
-            exit(0)
-        }
-        let nativeSource = try String(contentsOf: nativeFile, encoding: .utf8)
-        let report = try InitialFailureEvidence.prepare(sourceSHA: sourceSHA, authoredSource: authoredSource,
-            nativeSource: nativeSource, to: URL(fileURLWithPath: arguments[6]).standardizedFileURL)
-        print("initial-failure: \(report.result), site \(report.site), no graph")
-        exit(0)
-    } catch {
-        writeDiagnostic("initial-failure: \(error)\n")
-        exit(2)
-    }
-}
-
-private func runConditionalPreparation(arguments: [String]) -> Never {
-    guard arguments.count == 13, arguments[1] == "--authored-source", arguments[3] == "--native-source",
-          arguments[5] == "--proof", arguments[7] == "--operations", arguments[9] == "--checking",
-          arguments[11] == "--output", [2, 4, 6, 8, 10, 12].allSatisfy({ !arguments[$0].isEmpty }) else {
-        writeDiagnostic("initial-failure: expected prepare-conditional --authored-source <swift-file> --native-source <swift-file> --proof <tla-file> --operations <swift-file> --checking <swift-file> --output <directory>\n")
-        exit(2)
-    }
-    do {
-        guard let sourceSHA = ProcessInfo.processInfo.environment["SWIFT_TLA_SHA"] else {
-            throw ValidationCLIError.invalidManifest("missing source SHA")
-        }
-        let authored = URL(fileURLWithPath: arguments[2]).standardizedFileURL
-        let native = try Data(contentsOf: URL(fileURLWithPath: arguments[4]))
-        try checkNativeOrigin(native, authored: authored)
-        try ConditionalActionEvidence.prepare(sourceSHA: sourceSHA, authoredSource: Data(contentsOf: authored),
-            nativeSource: native, proofSource: Data(contentsOf: URL(fileURLWithPath: arguments[6])),
-            helpers: (try Data(contentsOf: URL(fileURLWithPath: arguments[8])),
-                      try Data(contentsOf: URL(fileURLWithPath: arguments[10]))),
-            to: URL(fileURLWithPath: arguments[12]).standardizedFileURL)
-        print("conditional: prepared actual native routing")
-        exit(0)
-    } catch {
-        writeDiagnostic("conditional: \(error)\n")
-        exit(2)
-    }
-}
-
-private func checkNativeOrigin(_ native: Data, authored: URL) throws {
-    let prefix = "// original-source-range: "
-    let invalid = ValidationCLIError.invalidManifest("expansion has another source origin")
-    guard let source = String(data: native, encoding: .utf8) else { throw invalid }
-    let lines = source.split(whereSeparator: \.isNewline)
-    let origins = lines.filter { $0.hasPrefix(prefix) }
-    guard origins.count == 1, let footer = origins.first, footer == lines.last else { throw invalid }
-
-    let payload = footer.dropFirst(prefix.count)
-    guard let range = payload.range(of: #":[0-9]+:[0-9]+-[0-9]+:[0-9]+$"#, options: .regularExpression),
-          payload.hasPrefix("/") else { throw invalid }
-    let recorded = URL(fileURLWithPath: String(payload[..<range.lowerBound])).resolvingSymlinksInPath()
-    guard recorded.path.utf8.elementsEqual(authored.resolvingSymlinksInPath().path.utf8) else { throw invalid }
 }
