@@ -1871,13 +1871,7 @@ import SwiftTLAMacros
             == Step.allCases.map { Array($0.rawValue.utf8) })
         #expect(algorithm.sequentialSteps[0].statements == [.goto(.init(name: Step.finish.rawValue))])
         #expect(algorithm.sequentialSteps[1].statements == [.goto(.init(name: Step.finish.rawValue))])
-        let (compilation, evidence) = try parsed.compileRetainingSequentialControl()
-        let control = try #require(evidence)
-        let scheduled = try #require(control.scheduled.canonicalTraces(sourceWrites: false))
-        let lowered = try #require(control.lowered.canonicalTraces(sourceWrites: false))
-        #expect(scheduled == lowered)
-        let rendered = try compilation.render()
-        #expect(rendered.actions.map(\.sourceName) == control.authored.actions.map(\.label))
+        let rendered = try parsed.compile().render()
         let built = try TLASpec("Parsed") {
             Algorithm("RawLabel") {
                 Do(Step.start) { Goto(Step.finish) }

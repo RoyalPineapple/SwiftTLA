@@ -8,7 +8,6 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftTLANativeCompiler
 
-
 public protocol FiniteEnumExpansion: MemberMacro, ExtensionMacro {}
 extension FiniteEnumExpansion {
     public static func expansion(

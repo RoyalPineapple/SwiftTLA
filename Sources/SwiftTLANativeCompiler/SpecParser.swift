@@ -388,7 +388,6 @@ package final class ParserSession {
     }
     let importedModules: [String: TLASpec]
     var specBindings = SpecBindings()
-    var registeredDirectCopyLexicalSource: DirectCopyLexicalSource?
     var algorithmParseFailure: String?
     var algorithmSourceDiagnostic: SourceParseDiagnostic?
 

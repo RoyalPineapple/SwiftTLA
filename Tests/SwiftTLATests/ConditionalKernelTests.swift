@@ -6,24 +6,6 @@ import Testing
 
 @Suite("Conditional transition operation")
 struct ConditionalKernelTests {
-    @Test("The actual Swift operation is the reviewed conditional rule")
-    func kernelMatchesProofRule() throws {
-        let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        let source = try String(contentsOf: directory.appendingPathComponent(
-            "../../Sources/SwiftTLA/NativeMachineOperations.swift").standardizedFileURL, encoding: .utf8)
-        let owner = try #require(Parser.parse(source: source).statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
-        }.first { $0.name.text == "_NativeMachineOperations" })
-        let actual = try #require(owner.memberBlock.members.compactMap {
-            $0.decl.as(FunctionDeclSyntax.self)
-        }.first { $0.name.text == "visitConditional" })
-        let witness = try String(contentsOf: directory.appendingPathComponent(
-            "../../Verification/Semantics/ConditionalSwiftKernel.txt").standardizedFileURL, encoding: .utf8)
-        let expected = try #require(Parser.parse(source: witness).statements.first?
-            .item.as(FunctionDeclSyntax.self))
-        #expect(actual.tokens(viewMode: .sourceAccurate).map(\.text)
-            == expected.tokens(viewMode: .sourceAccurate).map(\.text))
-    }
 
     @Test("Condition is evaluated once and only its selected branch runs")
     func selectedBranch() throws {

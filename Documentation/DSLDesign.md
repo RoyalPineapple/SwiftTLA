@@ -114,9 +114,8 @@ Swift tests do not invoke it.
 | Results | Represent counterexamples and reachability witnesses as checking results |
 
 The overflow row is an acceptance requirement, not a claim about the current
-TLA+ emitter. It still renders unbounded integer arithmetic; the missing
-failure relation and output proof are tracked in
-`Verification/Semantics/README.md`.
+TLA+ emitter. It still renders unbounded integer arithmetic; the failure
+relation is missing.
 The expression-selection row records the generated Swift behavior. Exact-output
 fixtures cover integer, Boolean, finite-enum, closed String and sequence, and
 state-held integer-sequence choices; selected no-match cases have matching TLA+

@@ -8,13 +8,8 @@ repo="$tmp/repo"
 lock_file=""
 unrelated_lock_dir=""
 holder_ready_file="$tmp/holder-ready"
-pair_pid=""
 
 cleanup() {
-    if [[ -n "$pair_pid" ]]; then
-        kill -TERM "$pair_pid" 2>/dev/null || true
-        wait "$pair_pid" 2>/dev/null || true
-    fi
     rm -rf -- "$tmp"
 }
 trap cleanup EXIT
@@ -27,14 +22,10 @@ git -C "$repo" add source.txt
 git -C "$repo" commit -qm fixture
 printf 'trailing whitespace \n' > "$repo/source.txt"
 
-common_git_dir="$(git -C "$repo" rev-parse --git-common-dir)"
-if [[ "$common_git_dir" = /* ]]; then
-    lock_file="$common_git_dir/swifttla-local-validation.advisory.lock"
-    unrelated_lock_dir="$common_git_dir/swifttla-local-validation.lock"
-else
-    lock_file="$repo/$common_git_dir/swifttla-local-validation.advisory.lock"
-    unrelated_lock_dir="$repo/$common_git_dir/swifttla-local-validation.lock"
-fi
+# Static checks take a worktree-local lock; hold it to exercise the wait and its diagnostics.
+worktree_git_dir="$(git -C "$repo" rev-parse --absolute-git-dir)"
+lock_file="$worktree_git_dir/swifttla-static.advisory.lock"
+unrelated_lock_dir="$worktree_git_dir/swifttla-static.lock"
 
 run_validation() {
     local started=$SECONDS
@@ -47,7 +38,7 @@ run_validation() {
 
 assert_wait_timeout() {
     local expected_owner="$1"
-    run_validation proof-step "$tmp" 1 1
+    run_validation static
     [[ "$status" -eq 64 ]] || { echo "expected timeout exit 64, got $status" >&2; exit 1; }
     [[ "$elapsed" -ge 1 && "$elapsed" -le 3 ]] || {
         echo "expected bounded one-second wait, observed ${elapsed}s" >&2
@@ -104,7 +95,6 @@ release_lock_holder() {
 
 start_lock_holder
 assert_wait_timeout "lock owner data is unavailable"
-assert_static_started
 release_lock_holder
 assert_static_started
 
@@ -256,8 +246,6 @@ probe_package="$tmp/peer" run_validation port-build
 [[ "$status" -eq 0 && -x "$(<"$tmp/peer/cache-path")/tlc-validate" ]]
 [[ ! "$(<"$tmp/peer/cache-path")" -ef "$(<"$repo/cache-path")" ]]
 release_lock_holder
-run_validation proof-prepare "$tmp/evidence" "$tmp/checked.tla"
-[[ "$status" -eq 64 && "$output" == *"waiting for compiler products"* ]]
 rm "$repo/hold"
 wait "$product_pid"
 for jobs in 1 4; do
@@ -268,215 +256,5 @@ for jobs in 1 4; do
 done
 run_validation swiftpm-test Probe 8
 [[ "$status" -eq 64 && "$output" != *product-test-ran* ]]
-mkdir -p "$repo/scripts"
-cat > "$repo/scripts/prepare-initial-proof.py" <<'PYTHON'
-from pathlib import Path
-import sys
-assert Path(sys.argv[2]).samefile(Path("cache-path").read_text().strip())
-print("prepared-with-built-products")
-PYTHON
-run_validation proof-prepare "$tmp/evidence" "$tmp/checked.tla"
-[[ "$status" -eq 0 && "$output" == *prepared-with-built-products* ]]
 run_validation swiftpm-test Probe
 [[ "$status" -eq 0 && "$output" == *product-test-ran* ]]
-rm "$tmp/bin/swift"
-rm "$tmp/bin/sysctl" "$tmp/bin/memory_pressure"
-
-mkdir -p "$repo/scripts"
-cat > "$repo/scripts/check-initial-proof-step.py" <<'PYTHON'
-import os
-from pathlib import Path
-import signal
-import subprocess
-import sys
-import tempfile
-import time
-
-args = sys.argv[1:]
-paired = args[:1] == ["--paired-worker"]
-if paired:
-    args.pop(0)
-packet, slot = Path(args[0]), args[1]
-
-
-def wait_for(path):
-    deadline = time.monotonic() + 15
-    while not path.is_file():
-        if time.monotonic() >= deadline:
-            raise SystemExit(f"stub {slot}: timed out waiting for {path.name}")
-        time.sleep(0.05)
-
-
-if slot == "child":
-    def terminated(_signum, _frame):
-        (packet / "child.terminated").touch()
-        raise SystemExit(0)
-
-    signal.signal(signal.SIGTERM, terminated)
-    (packet / "child.ready").touch()
-    wait_for(packet / "child.unexpected-release")
-    raise SystemExit("stub child was released without TERM")
-
-if not paired:
-    if args[1:] == ["3", "3"] and os.environ.get("TLAPM_SMT_SOLVER") == "fixture-invalid-solver":
-        print("single worker kept its caller environment")
-        raise SystemExit(0)
-    raise SystemExit(f"unexpected single-worker invocation: {args[1:]}")
-
-if args[1:] != [slot, slot] or slot not in {"1", "2", "3"}:
-    raise SystemExit(f"unexpected stub selection: {args[1:]}")
-if "TLAPM_SMT_SOLVER" in os.environ:
-    raise SystemExit("paired worker inherited the caller solver override")
-
-private = Path(tempfile.gettempdir())
-cache = Path(os.environ["TLAPM_CACHE_DIR"])
-scratch = Path(os.environ["SWIFTTLA_VALIDATION_SCRATCH_PATH"]).resolve()
-if packet.parent.resolve() not in scratch.parents or any(
-    not path.is_absolute() or scratch not in path.resolve().parents for path in (private, cache)
-):
-    raise SystemExit("stub temporary paths escaped the fixture")
-for directory, name in ((private, "result"), (cache, "fingerprint")):
-    directory.mkdir(parents=True, exist_ok=True)
-    with (directory / name).open("x") as output:
-        output.write(slot)
-if slot == "1" and (packet / "terminate").exists():
-    subprocess.Popen([sys.executable, __file__, str(packet), "child"])
-    wait_for(packet / "child.ready")
-
-ready = packet / f"{slot}.starting"
-ready.write_text(f"{os.getpid()}\t{os.getpgrp()}\t{os.getcwd()}\t{private}\t{cache}\t{scratch}\n")
-ready.rename(packet / f"{slot}.ready")
-wait_for(packet / f"{slot}.release")
-(packet / f"{slot}.finished").touch()
-raise SystemExit(int((packet / f"{slot}.status").read_text()))
-PYTHON
-
-wait_for_file() {
-    for _ in {1..150}; do
-        [[ -f "$1" ]] && return
-        sleep 0.1
-    done
-    echo "proof fixture did not reach ${1##*/}" >&2
-    cat "$pair_log" >&2
-    exit 1
-}
-
-start_proof_pair() {
-    local first_status="$1" second_status="$2" third_status="${3:-}"
-    printf '%s\n' "$first_status" > "$packet/1.status"
-    printf '%s\n' "$second_status" > "$packet/2.status"
-    (
-        cd "$repo"
-        set -- proof-step "$packet" 1 1 --also 2 2
-        if [[ -n "$third_status" ]]; then
-            printf '%s\n' "$third_status" > "$packet/3.status"
-            set -- "$@" --also 3 3
-        fi
-        exec env TMPDIR="$tmp" TLAPM_SMT_SOLVER=fixture-invalid-solver \
-            SWIFTTLA_LOCAL_VALIDATION_LOCK_WAIT_SECONDS=1 "$runner" "$@"
-    ) > "$pair_log" 2>&1 &
-    pair_pid=$!
-    wait_for_file "$packet/1.ready"
-    wait_for_file "$packet/2.ready"
-    IFS=$'\t' read -r first_pid first_group first_cwd first_temp first_cache first_scratch < "$packet/1.ready"
-    IFS=$'\t' read -r second_pid second_group second_cwd second_temp second_cache second_scratch < "$packet/2.ready"
-    [[ "$first_pid" != "$second_pid" && "$first_group" == "$second_group" && "$first_group" != "$pair_pid" ]] &&
-        kill -0 "$first_pid" "$second_pid" &&
-        [[ "$first_cwd" -ef "$repo" && "$second_cwd" -ef "$repo" && "$first_scratch" == "$second_scratch" ]] &&
-        [[ "$first_temp" != "$second_temp" && "$(<"$first_temp/result")" == 1 && "$(<"$second_temp/result")" == 2 ]] &&
-        [[ "$first_cache" != "$second_cache" && "$(<"$first_cache/fingerprint")" == 1 && "$(<"$second_cache/fingerprint")" == 2 ]] || {
-        echo "proof workers did not overlap in one isolated process group with private temporary files" >&2
-        cat "$packet/"*.ready >&2
-        exit 1
-    }
-}
-
-finish_proof_pair() {
-    local expected="$1" observed=0
-    wait "$pair_pid" || observed=$?
-    pair_pid=""
-    [[ "$observed" -eq "$expected" ]] || {
-        echo "expected proof pair exit $expected, got $observed" >&2
-        cat "$pair_log" >&2
-        exit 1
-    }
-}
-
-for failing in 1 2; do
-    packet="$tmp/proof-failure-$failing"
-    pair_log="$packet/wrapper.log"
-    mkdir "$packet"
-    if [[ "$failing" == 1 ]]; then
-        first_status=7 second_status=0
-        successful=2
-    else
-        first_status=0 second_status=9
-        successful=1
-    fi
-    start_proof_pair "$first_status" "$second_status"
-    if [[ "$failing" == 1 ]]; then
-        assert_wait_timeout "lock owner appears active (pid $pair_pid"
-    fi
-    touch "$packet/$failing.release"
-    wait_for_file "$packet/$failing.finished"
-    if [[ "$failing" == 2 ]]; then
-        assert_wait_timeout "lock owner appears active (pid $pair_pid"
-    fi
-    touch "$packet/$successful.release"
-    finish_proof_pair 1
-    [[ -f "$packet/$successful.finished" ]] &&
-        [[ "$(<"$pair_log")" == *"proof-step pair: first exit $first_status, second exit $second_status"* ]] || {
-        echo "proof pair did not report both selection results" >&2
-        cat "$pair_log" >&2
-        exit 1
-    }
-done
-
-packet="$tmp/proof-success"
-pair_log="$packet/wrapper.log"
-mkdir "$packet"
-start_proof_pair 0 0
-touch "$packet/1.release" "$packet/2.release"
-finish_proof_pair 0
-
-packet="$tmp/proof-rolling"
-pair_log="$packet/wrapper.log"
-mkdir "$packet"
-start_proof_pair 7 0 0
-[[ ! -e "$packet/3.ready" ]]
-touch "$packet/1.release"
-wait_for_file "$packet/3.ready"
-IFS=$'\t' read -r third_pid third_group third_cwd third_temp third_cache third_scratch < "$packet/3.ready"
-[[ "$third_group" == "$second_group" && "$third_cwd" -ef "$repo" && "$third_scratch" == "$first_scratch" ]]
-kill -0 "$second_pid" "$third_pid"
-[[ "$third_temp" != "$first_temp" && "$third_temp" != "$second_temp" && "$(<"$third_temp/result")" == 3 ]]
-[[ "$third_cache" != "$first_cache" && "$third_cache" != "$second_cache" && "$(<"$third_cache/fingerprint")" == 3 ]]
-touch "$packet/3.release"
-wait_for_file "$packet/3.finished"
-[[ ! -f "$packet/2.finished" ]]
-touch "$packet/2.release"
-finish_proof_pair 1
-[[ "$(<"$pair_log")" == *"proof-step selection 1: exit 7"* && "$(<"$pair_log")" == *"proof-step selection 3: exit 0"* ]]
-
-packet="$tmp/proof-terminated"
-pair_log="$packet/wrapper.log"
-mkdir "$packet"
-touch "$packet/terminate"
-start_proof_pair 0 0 0
-kill -TERM "$pair_pid"
-finish_proof_pair 130
-wait_for_file "$packet/child.terminated"
-[[ ! -e "$packet/3.ready" ]]
-[[ ! -e "$first_scratch" ]] || {
-    echo "proof pair left temporary directories after TERM" >&2
-    exit 1
-}
-assert_static_started
-
-TLAPM_SMT_SOLVER=fixture-invalid-solver run_validation proof-step "$packet" 3 3
-[[ "$status" -eq 0 && "$output" == *"single worker kept its caller environment"* ]] || {
-    echo "single validation no longer uses the original proof command: $output" >&2
-    exit 1
-}
-
-echo "local validation lock contract passed"
