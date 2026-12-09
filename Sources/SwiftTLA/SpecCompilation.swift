@@ -1475,61 +1475,8 @@ public extension TLASpec {
     /// Validates and identifies this specification before it reaches a formal
     /// consumer. Structural module linking is added to this gate by the linker.
     func compile() throws -> CompiledSpecification {
-        try compile(retainingScalarCopyRoutes: false)
-    }
-
-    package func compile(retainingScalarCopyRoutes: Bool) throws -> CompiledSpecification {
-        try compile(retainingScalarCopyRoutes: retainingScalarCopyRoutes, projection: { _ in () }).0
-    }
-
-    package func compileRetainingSequentialControl(retainingScalarCopyRoutes: Bool = false,
-                                                   retainingSequentialAssignmentTargets: Bool = false) throws
-        -> (CompiledSpecification, SequentialControlEvidence?) {
-        try compile(retainingScalarCopyRoutes: retainingScalarCopyRoutes,
-                    checkingBodyBinderOrdinals: retainingSequentialAssignmentTargets,
-                    retainingSequentialAssignmentTargets: retainingSequentialAssignmentTargets, projection: {
-            SequentialControlEvidence.capture(source: self, lowered: $0)
-        })
-    }
-
-    package typealias AtomicBranchCompilation = (
-        specification: CompiledSpecification,
-        continuations: [String: StraightLineAssignmentCheck.AtomicBranchContinuationReceipt]
-    )
-
-    package func compileRetainingAtomicBranchContinuations(checkingBodyBinderOrdinals: Bool = false) throws
-        -> AtomicBranchCompilation {
-        var scheduledAssignments: [String: [String: ScheduledAtomicAssignment]] = [:]
-        let record: ((String, String, ScheduledAtomicAssignment) -> Void)? = checkingBodyBinderOrdinals ? { action, name, assignment in
-            scheduledAssignments[action, default: [:]][name] = assignment
-        } : nil
-        return try compile(retainingScalarCopyRoutes: false, checkingBodyBinderOrdinals: checkingBodyBinderOrdinals,
-                           recordAtomicAssignment: record, projection: { lowered in
-            guard sourceAlgorithms.isEmpty else { return [:] }
-            let roots = Set(lowered.variables.map(\.name))
-            var receipts: [String: StraightLineAssignmentCheck.AtomicBranchContinuationReceipt] = [:]
-            for step in sourceAtomicSteps {
-                let label = step.model.label.name
-                let actions = lowered.actions.filter { $0.name.utf8.elementsEqual(label.utf8) }
-                guard actions.count == 1, let action = actions.first,
-                      let receipt = try StraightLineAssignmentCheck.checkedAtomicBranchContinuations(
-                          step, lowered: action.body, stateRoots: roots,
-                          retainingDefinitions: checkingBodyBinderOrdinals, scheduledAssignments: scheduledAssignments[label]) else { continue }
-                receipts[label] = receipt
-            }
-            return receipts
-        })
-    }
-
-    private func compile<Projection>(retainingScalarCopyRoutes: Bool, checkingBodyBinderOrdinals: Bool = false,
-                                     retainingSequentialAssignmentTargets: Bool = false,
-                                     recordAtomicAssignment: ((String, String, ScheduledAtomicAssignment) -> Void)? = nil,
-                                     projection: (TLASpec) throws -> Projection) throws
-        -> (CompiledSpecification, Projection) {
         try validateSourceDeclarationNames()
-        let lowered = try loweredSourceModel(retainingScalarCopyRoutes: retainingScalarCopyRoutes,
-            retainingSequentialAssignmentTargets: retainingSequentialAssignmentTargets, recordAtomicAssignment: recordAtomicAssignment)
-        return (try lowered.compileLowered(checkingBodyBinderOrdinals: checkingBodyBinderOrdinals), try projection(lowered))
+        return try loweredSourceModel().compileLowered(checkingBodyBinderOrdinals: false)
     }
 
     private func compileLowered(checkingBodyBinderOrdinals: Bool) throws -> CompiledSpecification {

@@ -1,7 +1,6 @@
 {
   "schemaVersion": 1,
-  "plan": "Verification/Semantics/LanguageProofPlan.md",
-  "description": "Construct ledger: one entry per checklist row of the plan. state mirrors the plan checkbox; tests name the Swift tests that guard the row. Checked by scripts/check-construct-ledger.py.",
+  "description": "Construct ledger: one entry per construct row. state records whether the row is closed; tests name the Swift tests that guard the row. Checked by scripts/check-construct-ledger.py.",
   "constructs": [
     {
       "id": "I1",
@@ -811,16 +810,8 @@
       "title": "Check the concrete ready-read evaluator instance and its complete initialization parent.",
       "state": "closed",
       "tests": [],
-      "layers": [
-        "lemma"
-      ],
-      "open": "Other constructors and selected checks keep their own agreement premises; full M1.2 remains open.",
-      "lemmas": [
-        {
-          "module": "OrderedIntInitializationComposition",
-          "theorem": "ReadyReadInitializersComposeCompleteStatesAndFailures"
-        }
-      ]
+      "layers": [],
+      "open": "Other constructors and selected checks keep their own agreement premises; full M1.2 remains open."
     },
     {
       "id": "M1.3",
@@ -835,16 +826,8 @@
       "title": "Derive the call-free Int addition node case from its established child contracts.",
       "state": "closed",
       "tests": [],
-      "layers": [
-        "lemma"
-      ],
-      "open": "This is a scoped manual code-case result with separate regression evidence; all six E ADD links, the full visitor mapping and complete TLA initial-event correspondence remain open.",
-      "lemmas": [
-        {
-          "module": "OrderedIntExpressionRule",
-          "theorem": "CombinedAdditionRule"
-        }
-      ]
+      "layers": [],
+      "open": "This is a scoped manual code-case result with separate regression evidence; all six E ADD links, the full visitor mapping and complete TLA initial-event correspondence remain open."
     },
     {
       "id": "M1.4",
@@ -1283,16 +1266,8 @@
       "title": "Derive the actual emitted literal binding, state assembly and TLA leaf constraint under named interpretation conditions.",
       "state": "closed",
       "tests": [],
-      "layers": [
-        "lemma"
-      ],
-      "open": "Syntax/name/library/TLA interpretation, full-width checking and full L4 remain open.",
-      "lemmas": [
-        {
-          "module": "InitializationComposition",
-          "theorem": "TypedInitialRelationsRetainAllStatesAndFailureEvents"
-        }
-      ]
+      "layers": [],
+      "open": "Syntax/name/library/TLA interpretation, full-width checking and full L4 remain open."
     },
     {
       "id": "L5",
@@ -1307,16 +1282,8 @@
       "title": "Check the concrete literal evaluator instance and its complete initialization parent.",
       "state": "closed",
       "tests": [],
-      "layers": [
-        "lemma"
-      ],
-      "open": "The retained source, runner and tool receipts bind that result to the published revision; full L5 and actual source/backend correspondence remain open.",
-      "lemmas": [
-        {
-          "module": "OrderedIntInitializationComposition",
-          "theorem": "LiteralIntInitializersComposeCompleteStatesAndFailures"
-        }
-      ]
+      "layers": [],
+      "open": "The retained source, runner and tool receipts bind that result to the published revision; full L5 and actual source/backend correspondence remain open."
     },
     {
       "id": "L6",

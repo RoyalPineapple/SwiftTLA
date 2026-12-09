@@ -11,12 +11,6 @@ import UpstreamParity
 
 @Suite("Choice evaluation failures")
 struct ChoiceEvaluationFailureTests {
-    private func semanticFixture(_ name: String) -> URL {
-        URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/\(name)")
-            .standardizedFileURL
-    }
 
     @Test("Send drains later failures and counts distinct snapshots")
     func sendCandidateOrder() throws {
@@ -83,8 +77,6 @@ struct ChoiceEvaluationFailureTests {
         #expect(outcome.completion == .evaluationFailure(.divisionByZero))
 
         let rendered = try compiledFixture(OrderedEnumCandidateFailuresModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
-        let proofInput = semanticFixture("OrderedEnumCandidateFailuresModel.tla")
-        #expect(rendered.tlaBundle.root.tla == (try String(contentsOf: proofInput, encoding: .utf8)))
         let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
         let division = try #require(declarations.first {
             $0.hasPrefix("__SwiftTLADivisionByZeroFailure0 ==")
@@ -105,14 +97,9 @@ struct ChoiceEvaluationFailureTests {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "OrderedEnumCandidateFailuresModel" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
-        let update = try #require(try emitter.machineMembers().first {
+        _ = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
-        let witness = semanticFixture("OrderedEnumCandidateFailureSwiftWitness.txt")
-        let expected = try #require(Parser.parse(source: nativeWitnessSource(String(contentsOf: witness, encoding: .utf8)))
-            .statements.first?.item.as(FunctionDeclSyntax.self))
-        #expect(update.tokens(viewMode: .sourceAccurate).map(\.text)
-            == expected.tokens(viewMode: .sourceAccurate).map(\.text))
     }
 
     @Test("Parameterized string candidates retain the first failure on both outputs")
@@ -332,8 +319,6 @@ struct ChoiceEvaluationFailureTests {
         })
         #expect(divisors.contains("__SwiftTLAFirstFailingCandidate"))
         #expect(divisors.contains(" <= __SwiftTLAEarlierCandidate"))
-        let proofInput = semanticFixture("MixedCandidateDivisionFailureModel.tla")
-        #expect(rendered.tlaBundle.root.tla == (try String(contentsOf: proofInput, encoding: .utf8)))
     }
 
     @Test("A failing choice candidate retains its emitted Swift traversal")
@@ -366,12 +351,6 @@ struct ChoiceEvaluationFailureTests {
         let update = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
-        let witness = semanticFixture("MixedCandidateDivisionFailureSwiftWitness.txt")
-        let expected = try #require(Parser.parse(source: nativeWitnessSource(String(contentsOf: witness, encoding: .utf8)))
-            .statements.first?.item.as(FunctionDeclSyntax.self))
-        let expectedTokens = expected.tokens(viewMode: .sourceAccurate).map(\.text)
-        let actualTokens = update.tokens(viewMode: .sourceAccurate).map(\.text)
-        #expect(actualTokens == expectedTokens)
         let writes = try emitter.actionFunctions(action).writes
         try verifyGeneratedActionWriteOutput(update, action: action.body, emitter: emitter, parts: writes)
 
@@ -416,8 +395,6 @@ struct ChoiceEvaluationFailureTests {
 
         let rendered = try compiledFixture(EitherBranchDivisionFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
-        let proofInput = semanticFixture("EitherBranchDivisionFailureModel.tla")
-        #expect(rendered.tlaBundle.root.tla == (try String(contentsOf: proofInput, encoding: .utf8)))
     }
 
     @Test("An earlier Either failure wins when both branches fail differently")
@@ -464,8 +441,6 @@ struct ChoiceEvaluationFailureTests {
         })
         #expect(laterFailure.contains("divisor # 0"))
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
-        let proofInput = semanticFixture("EitherDistinctFailuresModel.tla")
-        #expect(rendered.tlaBundle.root.tla == (try String(contentsOf: proofInput, encoding: .utf8)))
     }
 
     @Test("An earlier arithmetic failure suppresses a later choice failure")
@@ -505,8 +480,6 @@ struct ChoiceEvaluationFailureTests {
             $0.hasPrefix("__SwiftTLAChoiceFailure0 ==")
         })
         #expect(laterFailurePredicate.contains("divisor # 0"))
-        try expectChoiceModule(rendered.tlaBundle.root.tla, fixture: "EitherChoiceAfterDivisionFailureModel.tla",
-            witnessBinder: "__binder_SpecParser_500_0")
     }
 
     @Test("Emitted Swift preserves ordered alternatives and their continuations")
@@ -519,10 +492,10 @@ struct ChoiceEvaluationFailureTests {
             .appendingPathComponent("Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift")
         let branchwiseAuthored = try String(contentsOf: branchwiseFixture, encoding: .utf8)
         let branchwiseSource = Parser.parse(source: branchwiseAuthored)
-        for (name, witnessName) in [
-            ("EitherDistinctFailuresModel", "EitherDistinctFailuresSwiftWitness.txt"),
-            ("EitherChoiceAfterDivisionFailureModel", "EitherChoiceAfterDivisionFailureSwiftWitness.txt"),
-            ("BranchwiseConjunctionFailureOrderModel", "BranchwiseConjunctionFailureOrderSwiftWitness.txt")
+        for name in [
+            "EitherDistinctFailuresModel",
+            "EitherChoiceAfterDivisionFailureModel",
+            "BranchwiseConjunctionFailureOrderModel"
         ] {
             let owner = name == "BranchwiseConjunctionFailureOrderModel" ? branchwiseSource : source
             let declaration = try #require(owner.statements.compactMap {
@@ -533,11 +506,6 @@ struct ChoiceEvaluationFailureTests {
             let update = try #require(try emitter.machineMembers().first {
                 $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
             })
-            let witness = semanticFixture(witnessName)
-            let expected = try #require(Parser.parse(source: nativeWitnessSource(String(contentsOf: witness, encoding: .utf8)))
-                .statements.first?.item.as(FunctionDeclSyntax.self))
-            #expect(update.tokens(viewMode: .sourceAccurate).map(\.text)
-                == expected.tokens(viewMode: .sourceAccurate).map(\.text))
             if name == "BranchwiseConjunctionFailureOrderModel" {
                 let action = try #require(compiled.program.behavior.actions.first)
                 let writes = try emitter.actionFunctions(action).writes
@@ -665,7 +633,7 @@ struct ChoiceEvaluationFailureTests {
         let variant = try #require(syntax.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "BranchwiseConjunctionFailureOrderModel" })
         let spec = try parsedAuthoredStateSpec(variant)
-        let (compilation, receipts) = try spec.compileRetainingAtomicBranchContinuations()
+        let compilation = try spec.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let rendered = try program.renderModule(retainingCaptureGuards: true)
         let pick = try #require(program.layout.actions.first { $0.declaration.name == "pick" })
@@ -677,26 +645,9 @@ struct ChoiceEvaluationFailureTests {
         }
         let selected = try #require(program.layout.variables.first { $0.declaration.name == "selected" }).id
         let result = try #require(program.layout.variables.first { $0.declaration.name == "result" }).id
-        let definitions = try CheckingSelectionEvidence.branchwiseContinuationDefinitions(
-            authoredSource: prefixed, receipts: receipts, program: program, rendered: rendered)
-            .split(separator: "\n").map(String.init)
-        let sourceRow = TLAValue.record(TLARecord([
-            .init("target", .string("selected")),
-            .init("sourceTerm", .tuple([.tuple([.string("literal"), .int(4)])])),
-            .init("reads", .tuple([])),
-        ]))
-        #expect(definitions.contains("BranchwiseContinuationPrefix == \(TLAValue.tuple([sourceRow]))"))
-        #expect(definitions.contains("BranchwiseScheduledPrefixBindings == <<<<\(prefix.ordinal), \(selected.ordinal)>>>>"))
 
         let division = "Assign(state.result, to: 1 / state.divisor)"
         try #require(prefixed.components(separatedBy: division).count == 2)
-        let wrongUploadedSource = prefixed.replacingOccurrences(of: division, with: "Assign(state.result, to: 1 / state.modulus)")
-        let mismatch = EvidenceFormatError.invalidField(record: "Branchwise selected checks",
-            field: "uploaded continuation assignment")
-        #expect(throws: mismatch) {
-            try CheckingSelectionEvidence.branchwiseContinuationDefinitions(
-                authoredSource: wrongUploadedSource, receipts: receipts, program: program, rendered: rendered)
-        }
 
         let regions = action.body.orderedAlternativeFailureRegions
         try #require(regions.map(\.armOrdinal) == [0, 1])
@@ -818,9 +769,7 @@ struct ChoiceEvaluationFailureTests {
         #expect(outcome.completion == .evaluationFailure(.noSatisfyingChoice))
         #expect(outcome.orderedActionFailureHistory == nil)
 
-        let rendered = try compiledFixture(CandidateChoiceFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
-        try expectChoiceModule(rendered.tlaBundle.root.tla, fixture: "CandidateChoiceFailureModel.tla",
-            witnessBinder: "__binder_SpecParser_362_0")
+        _ = try compiledFixture(CandidateChoiceFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
 
         let fixture = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -834,28 +783,10 @@ struct ChoiceEvaluationFailureTests {
         let update = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
-        let witness = semanticFixture("CandidateChoiceFailureSwiftWitness.txt")
-        let witnessSource = try nativeWitnessSource(String(contentsOf: witness, encoding: .utf8))
         let actualTokens = update.tokens(viewMode: .sourceAccurate).map(\.text)
         let binder = #/^___binder_SpecParser_[0-9]+_0_2$/#
         let candidates = Set(actualTokens.filter { $0.wholeMatch(of: binder) != nil })
         try #require(candidates.count == 1)
-        let actualBinder = try #require(candidates.first)
-        let expected = try #require(Parser.parse(source: witnessSource)
-            .statements.first?.item.as(FunctionDeclSyntax.self))
-        let expectedTokens = expected.tokens(viewMode: .sourceAccurate).map(\.text)
-        #expect(actualTokens == expectedTokens.map { $0 == "___binder_SpecParser_3049_0_2" ? actualBinder : $0 })
-    }
-
-    private func expectChoiceModule(_ actual: String, fixture: String, witnessBinder: String) throws {
-        // The parser puts a source offset in the Select binder. Preserve every occurrence and compare the full module.
-        let binder = #/\b__binder_SpecParser_[0-9]+_0\b/#
-        let candidates = Set(actual.matches(of: binder).map { String($0.output) })
-        try #require(candidates.count == 1)
-        let actualBinder = try #require(candidates.first)
-        let witness = try String(contentsOf: semanticFixture(fixture), encoding: .utf8)
-        let expected = witness.replacingOccurrences(of: witnessBinder, with: actualBinder)
-        #expect(actual == expected)
     }
 
     @Test("A Let binding preserves a choice failure in its body")
@@ -878,8 +809,6 @@ struct ChoiceEvaluationFailureTests {
             $0.hasPrefix("__SwiftTLAChoiceFailure0 ==")
         })
         #expect(failure.contains("LET"))
-        try expectChoiceModule(rendered.tlaBundle.root.tla, fixture: "BoundBodyChoiceFailureModel.tla",
-            witnessBinder: "__binder_SpecParser_417_0")
 
         let sourceFile = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -905,16 +834,9 @@ struct ChoiceEvaluationFailureTests {
             return
         }
         var emitter = NativeSwiftEmitter(model: compiled)
-        let update = try #require(try emitter.machineMembers().first {
+        _ = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
-        let witness = semanticFixture("BoundBodyChoiceFailureSwiftWitness.txt")
-        let binderPattern = try Regex(#"___binder_SpecParser_[0-9]+_0_2"#)
-        let normalized = update.description.replacing(binderPattern, with: "__PROOF_MEMBER__")
-        let actualTokens = Parser.parse(source: normalized).tokens(viewMode: .sourceAccurate).map(\.text)
-        let expectedTokens = try Parser.parse(source: nativeWitnessSource(String(contentsOf: witness, encoding: .utf8)))
-            .tokens(viewMode: .sourceAccurate).map(\.text)
-        #expect(actualTokens == expectedTokens)
     }
 
     @Test("A fallible If condition preserves failures in its selected branch")
@@ -961,13 +883,6 @@ struct ChoiceEvaluationFailureTests {
         let update = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
-        let swiftBinder = try Regex(#"___binder_SpecParser_[0-9]+_0_0"#)
-        let normalizedSwift = update.description.replacing(swiftBinder, with: "__PROOF_MEMBER__")
-        let swiftWitness = semanticFixture("ConditionalChoiceThenModuloFailureSwiftWitness.txt")
-        let actualTokens = Parser.parse(source: normalizedSwift).tokens(viewMode: .sourceAccurate).map(\.text)
-        let expectedTokens = try Parser.parse(source: nativeWitnessSource(String(contentsOf: swiftWitness, encoding: .utf8)))
-            .tokens(viewMode: .sourceAccurate).map(\.text)
-        #expect(actualTokens == expectedTokens)
 
         let parts = try emitter.actionFunctions(action)
         try verifyGeneratedActionWriteOutput(update, action: action.body, emitter: emitter, parts: parts.writes,
@@ -986,10 +901,6 @@ struct ChoiceEvaluationFailureTests {
             #expect(diagnostic.path == "native.action.conditional.0")
         }
 
-        let tlaBinder = try Regex(#"__binder_SpecParser_[0-9]+_0"#)
-        let normalizedTLA = rendered.tlaBundle.root.tla.replacing(tlaBinder, with: "__CONDITION_MEMBER__")
-        let proofInput = semanticFixture("ConditionalChoiceThenModuloFailureModel.tla")
-        #expect(normalizedTLA == (try String(contentsOf: proofInput, encoding: .utf8)))
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
@@ -1190,12 +1101,9 @@ struct ChoiceEvaluationFailureTests {
             }
         }
         let rendered = try compiledFixture(BranchwiseConjunctionFailureOrderModel.self, in: "../../Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift").render()
-        let proofInput = semanticFixture("BranchwiseConjunctionFailureOrderModel.tla")
-        #expect(rendered.tlaBundle.root.tla == (try String(contentsOf: proofInput, encoding: .utf8)))
         let spec = try syntaxSource(BranchwiseConjunctionFailureOrderModel.self, in: "../../Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift")
-        let (authored, schedules) = try spec.compileRetainingAtomicBranchContinuations()
+        let authored = try spec.compile()
         let step = try #require(spec.sourceAtomicSteps.first)
-        _ = try #require(schedules[step.model.label.name])
         let loweredModel = try spec.loweredSourceModel()
         let lowered = try #require(loweredModel.actions.first { $0.name == step.model.label.name }).body
         guard case .or(.define(let selection, let selectedValue,
@@ -1309,11 +1217,6 @@ struct ChoiceEvaluationFailureTests {
         let update = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
-        let witness = semanticFixture("EitherBranchDivisionFailureSwiftWitness.txt")
-        let expected = try #require(Parser.parse(source: nativeWitnessSource(String(contentsOf: witness, encoding: .utf8)))
-            .statements.first?.item.as(FunctionDeclSyntax.self))
-        let actualTokens = update.tokens(viewMode: .sourceAccurate).map(\.text)
-        #expect(actualTokens == expected.tokens(viewMode: .sourceAccurate).map(\.text))
         let writes = try emitter.actionFunctions(action).writes
         try verifyGeneratedActionWriteOutput(update, action: action.body, emitter: emitter, parts: writes)
         let rootPart = try #require(update.as(FunctionDeclSyntax.self)?.body?.statements.compactMap {

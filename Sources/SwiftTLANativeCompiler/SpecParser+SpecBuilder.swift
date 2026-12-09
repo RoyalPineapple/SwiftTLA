@@ -172,7 +172,6 @@ extension ParserSession {
             }
         }
         if !authoredFieldsAreScoped { registerFields() }
-        var directCopyLexicalSource: DirectCopyLexicalSource?
         var declarationFailed = false
         for (statement, binding) in specBuilderItems(in: closure) {
             if authoredFieldsAreScoped, let variable = statement.item.as(VariableDeclSyntax.self),
@@ -217,9 +216,6 @@ extension ParserSession {
                       let reference = expression.as(DeclReferenceExprSyntax.self),
                       let bound = specBindings.algorithms[reference.baseName.sourceIdentifierName] {
                 components.sourceAlgorithms.append(bound.algorithm)
-                if closure.signature?.capture == nil {
-                    directCopyLexicalSource = bound.copySyntax?.registered(at: binding ?? reference.baseName, in: closure)
-                }
             } else if case .expr(let expression) = statement.item,
                       let reference = expression.as(DeclReferenceExprSyntax.self),
                       let validation = specBindings.validations[reference.baseName.sourceIdentifierName] {
@@ -261,7 +257,6 @@ extension ParserSession {
         components.symmetrySets = symmetryDeclarations.map { $0.resolved() }
         components.extendsModules = canonicalStandardModules(components.extendsModules)
         components.algorithmPhase = components.sourceAlgorithms.isEmpty ? .lowered : .source
-        registeredDirectCopyLexicalSource = components.sourceAlgorithms.count == 1 ? directCopyLexicalSource : nil
         return components
     }
 

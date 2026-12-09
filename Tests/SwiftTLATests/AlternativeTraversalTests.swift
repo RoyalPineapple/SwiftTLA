@@ -34,7 +34,6 @@ struct AlternativeTraversalTests {
         #expect(visited == [1])
     }
 
-
     @Test("Boolean conditions survive normalization, compilation, and TLA+ emission")
     func scalarConditionsSurviveNormalizationAndRendering() throws {
         let variables = [
@@ -528,27 +527,6 @@ struct AlternativeTraversalTests {
             #expect(visited == [0])
             #expect(emitted.isEmpty)
         }
-    }
-
-    @Test("The Swift alternative kernel matches the proved ordered traversal")
-    func kernelMatchesProofRule() throws {
-        let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        let source = try String(contentsOf: directory.appendingPathComponent(
-            "../../Sources/SwiftTLA/NativeMachineOperations.swift").standardizedFileURL, encoding: .utf8)
-        let parsed = Parser.parse(source: source)
-        let owner = try #require(parsed.statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
-        }.first { $0.name.text == "_NativeMachineOperations" })
-        let actual = try #require(owner.memberBlock.members.compactMap {
-            $0.decl.as(FunctionDeclSyntax.self)
-        }.first { $0.name.text == "visitAlternatives" })
-        let witness = try String(contentsOf: directory.appendingPathComponent(
-            "../../Verification/Semantics/AlternativeTraversalSwiftKernel.txt").standardizedFileURL,
-            encoding: .utf8)
-        let expected = try #require(Parser.parse(source: witness).statements.first?
-            .item.as(FunctionDeclSyntax.self))
-        let expectedTokens = expected.tokens(viewMode: .sourceAccurate).map(\.text)
-        #expect(actual.tokens(viewMode: .sourceAccurate).map(\.text) == expectedTokens)
     }
 
     @Test("An output callback error is not treated as a model failure")

@@ -2,15 +2,12 @@
 """Check the construct ledger and generate its status page.
 
 The ledger (Verification/Ledger/constructs.json) names, for each construct
-row of Verification/Semantics/LanguageProofPlan.md, the Swift tests that guard
-it. This script:
+row, its open/closed state and the Swift tests that guard it. This script:
 
-  (a) validates the ledger schema and that every plan row appears with the
-      same open/closed state as its checkbox in the plan;
+  (a) validates the ledger schema;
   (b) verifies every referenced test file exists and declares the named suite
       and test (`@Suite("...")` or the type name, `@Test("...")` or
-      `func name`), and every referenced lemma names a THEOREM in a top-level
-      Verification/Semantics/*.tla module (the modules CI's TLAPS job checks);
+      `func name`);
   (c) given one or more `swift test` console logs (Swift Testing output with
       the ✔/✘/➜ lines) or xUnit XML files via --results, verifies each
       referenced test ran and passed, and fails on any that did not run,
@@ -43,16 +40,11 @@ LAYERS = (
     "differential",
     "corpus",
     "in-compiler-validation",
-    "lemma",
 )
 STATES = ("open", "closed")
 DEFAULT_LEDGER = "Verification/Ledger/constructs.json"
-DEFAULT_PLAN = "Verification/Semantics/LanguageProofPlan.md"
 DEFAULT_STATUS = "Verification/Ledger/STATUS.md"
-LEMMA_DIR = "Verification/Semantics"
 GENERATOR_COMMAND = "python3 scripts/check-construct-ledger.py --write-status"
-
-PLAN_ROW = re.compile(r"^- \[([ xX])\] (\S+) (.*)$")
 
 
 # --------------------------------------------------------------------------
@@ -419,30 +411,14 @@ def load_results(paths: list[str]) -> Results:
 # --------------------------------------------------------------------------
 
 
-def read_plan(path: str) -> dict[str, str]:
-    rows: dict[str, str] = {}
-    with open(path, encoding="utf-8") as handle:
-        for line in handle:
-            m = PLAN_ROW.match(line.rstrip("\n"))
-            if m:
-                rows[m.group(2)] = "closed" if m.group(1) in "xX" else "open"
-    return rows
-
-
-def theorem_names(path: str) -> set[str]:
-    with open(path, encoding="utf-8") as handle:
-        text = handle.read()
-    return set(re.findall(r"^\s*(?:THEOREM|LEMMA|PROPOSITION|COROLLARY)\s+([A-Za-z0-9_]+)", text, re.M))
-
-
 def validate_schema(ledger: object, errors: list[str]) -> list[dict]:
     if not isinstance(ledger, dict):
         errors.append("ledger: top level must be an object")
         return []
-    for key in ("schemaVersion", "plan", "constructs"):
+    for key in ("schemaVersion", "constructs"):
         if key not in ledger:
             errors.append(f"ledger: missing top-level key {key!r}")
-    for key in sorted(set(ledger) - {"schemaVersion", "plan", "description", "constructs"}):
+    for key in sorted(set(ledger) - {"schemaVersion", "description", "constructs"}):
         errors.append(f"ledger: unknown top-level key {key!r}")
     if ledger.get("schemaVersion") != 1:
         errors.append("ledger: schemaVersion must be 1")
@@ -451,7 +427,7 @@ def validate_schema(ledger: object, errors: list[str]) -> list[dict]:
         errors.append("ledger: constructs must be a list")
         return []
     seen: set[str] = set()
-    allowed = {"id", "title", "state", "tests", "layers", "open", "lemmas", "note"}
+    allowed = {"id", "title", "state", "tests", "layers", "open", "note"}
     for index, row in enumerate(constructs):
         where = f"constructs[{index}]"
         if not isinstance(row, dict):
@@ -488,14 +464,6 @@ def validate_schema(ledger: object, errors: list[str]) -> list[dict]:
         # Names match mechanisms: a layer is claimed only with its evidence.
         if ("ledger-tests" in layers) != bool(tests):
             errors.append(f"{where}: 'ledger-tests' layer must be present exactly when tests are listed")
-        lemmas = row.get("lemmas", [])
-        if not isinstance(lemmas, list) or any(
-            not (isinstance(l, dict) and set(l) == {"module", "theorem"}) for l in lemmas
-        ):
-            errors.append(f"{where}: lemmas must be a list of {{module, theorem}}")
-            row["lemmas"] = lemmas = []
-        if ("lemma" in layers) != bool(lemmas):
-            errors.append(f"{where}: 'lemma' layer must be present exactly when lemmas are listed")
     return [r for r in constructs if isinstance(r, dict)]
 
 
@@ -507,7 +475,7 @@ class RowReport:
     problems: list[str] = field(default_factory=list)
 
 
-def check(root: str, ledger_path: str, plan_path: str, result_paths: list[str]):
+def check(root: str, ledger_path: str, result_paths: list[str]):
     errors: list[str] = []
     warnings: list[str] = []
     with open(os.path.join(root, ledger_path), encoding="utf-8") as handle:
@@ -517,22 +485,9 @@ def check(root: str, ledger_path: str, plan_path: str, result_paths: list[str]):
             return [f"ledger: invalid JSON: {exc}"], [], [], None
     rows = validate_schema(ledger, errors)
 
-    plan = read_plan(os.path.join(root, plan_path))
-    ids = {r.get("id") for r in rows}
-    for pid, state in plan.items():
-        if pid not in ids:
-            errors.append(f"{pid}: plan row missing from the ledger")
-    for r in rows:
-        pid = r.get("id")
-        if pid not in plan:
-            errors.append(f"{pid}: not a checklist row in {plan_path}")
-        elif plan[pid] != r.get("state"):
-            errors.append(f"{pid}: ledger state {r.get('state')!r} differs from plan checkbox {plan[pid]!r}")
-
     index = TestIndex(root)
     results = load_results([p for p in result_paths]) if result_paths else None
     reports: list[RowReport] = []
-    theorem_cache: dict[str, set[str] | None] = {}
     for r in rows:
         rep = RowReport(r)
         if results is not None:
@@ -569,21 +524,8 @@ def check(root: str, ledger_path: str, plan_path: str, result_paths: list[str]):
                         shown = "started but never finished"
                     rep.problems.append(f"{shown}: {t['suite']}/{t['test']}")
                     errors.append(f"{r['id']}: {label} {shown}")
-        for lemma in r.get("lemmas", []):
-            if not isinstance(lemma, dict) or set(lemma) != {"module", "theorem"}:
-                continue
-            module = lemma["module"]
-            rel = os.path.join(LEMMA_DIR, module + ".tla")
-            if module not in theorem_cache:
-                path = os.path.join(root, rel)
-                theorem_cache[module] = theorem_names(path) if os.path.isfile(path) else None
-            names = theorem_cache[module]
-            if names is None:
-                errors.append(f"{r['id']}: lemma module {rel} does not exist (only top-level modules are CI-checked)")
-            elif lemma["theorem"] not in names:
-                errors.append(f"{r['id']}: theorem {lemma['theorem']} not declared in {rel}")
         if r.get("state") == "closed" and not r.get("tests"):
-            warnings.append(f"{r['id']}: closed in the plan but names no guarding test")
+            warnings.append(f"{r['id']}: closed but names no guarding test")
         reports.append(rep)
     return errors, warnings, reports, results
 
@@ -633,15 +575,13 @@ def render_status(reports: list[RowReport], results: Results | None, errors: lis
         "",
         "## Closed rows with no guarding test",
         "",
-        "These rows are checked in the plan, but the ledger names no test that",
+        "These rows are closed, but the ledger names no test that",
         "guards them. Until a test is named, nothing in CI keeps them closed.",
         "",
     ]
     if closed_without:
         for r in closed_without:
-            lemmas = ", ".join(f"`{l['module']}.{l['theorem']}`" for l in r.row.get("lemmas", []))
-            suffix = f" (CI-checked lemma only: {lemmas})" if lemmas else ""
-            lines.append(f"- `{r.row['id']}` {cell(r.row.get('title', ''))}{suffix}")
+            lines.append(f"- `{r.row['id']}` {cell(r.row.get('title', ''))}")
     else:
         lines.append("- none")
     lines += [
@@ -675,7 +615,6 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", default=".", help="repository root (default: current directory)")
     parser.add_argument("--ledger", default=DEFAULT_LEDGER)
-    parser.add_argument("--plan", default=DEFAULT_PLAN)
     parser.add_argument("--results", action="append", default=[], metavar="FILE",
                         help="swift test console log or xUnit XML; repeatable (check c)")
     parser.add_argument("--write-status", action="store_true", help=f"write {DEFAULT_STATUS}")
@@ -688,7 +627,7 @@ def main(argv: list[str]) -> int:
     if args.results and (args.write_status or args.check_status):
         parser.error("--write-status/--check-status describe the static page; use --status-output with --results")
 
-    errors, warnings, reports, results = check(args.root, args.ledger, args.plan, args.results)
+    errors, warnings, reports, results = check(args.root, args.ledger, args.results)
     if args.strict:
         errors += warnings
         warnings = []

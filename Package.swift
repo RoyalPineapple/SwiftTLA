@@ -84,7 +84,10 @@ let package = Package(
 )
 
 // Build the repository's integrated validation suites when the ports are checked out alongside them.
-let hasPorts = FileManager.default.fileExists(atPath: Context.packageDirectory + "/Ports/Package.swift")
+// The upstream example ports, their comparisons and their tests are built on request only:
+// set SWIFTTLA_UPSTREAM_EXAMPLES=1. The default build is the product and its own tests.
+let hasPorts = Context.environment["SWIFTTLA_UPSTREAM_EXAMPLES"] == "1"
+    && FileManager.default.fileExists(atPath: Context.packageDirectory + "/Ports/Package.swift")
 if hasPorts {
     package.targets += [
         .target(name: "UpstreamFormalModules", dependencies: ["SwiftTLA"],
