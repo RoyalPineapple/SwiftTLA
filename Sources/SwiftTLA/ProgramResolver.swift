@@ -28,6 +28,17 @@ private struct CaptureParameter {
     let type: CompiledValueType
 }
 
+private struct PlusCalTranslationNames {
+    let declared: Set<String>
+    /// The translator renames a variable, parameter or label that it finds twice to `name_` plus a suffix.
+    let renamed: [String]
+
+    func allows(_ name: String) -> Bool {
+        isPlusCalDeclarationName(name) && !declared.contains(name)
+            && !renamed.contains { name.hasPrefix($0 + "_") }
+    }
+}
+
 private struct CheckedCallSite: Hashable {
     let expression: CompiledExpression
     let function: ResolvedFunctionID?
@@ -128,10 +139,10 @@ private final class ProgramResolver {
 
     /// A function keeps its author's name only when the rename cannot change or break the module:
     /// it is the single instance of a definition owned by this module, and it takes no capture or callback,
-    /// so its parameters are the author's. Every other function keeps its generated name.
+    /// so its parameters are the author's. In a model with a PlusCal algorithm the name must also stay clear
+    /// of the names the PlusCal translator declares. Every other function keeps its generated name.
     func authoredFunctionNames() -> [ResolvedFunctionID: String] {
-        // shortcut: the PlusCal translation declares names (ProcSet, labels) that the compiler does not reserve.
-        guard checked.authoredAlgorithm == nil else { return [:] }
+        let translated = plusCalTranslationNames()
         var instances: [OperatorID: Int] = [:]
         for key in functionIDs.keys { instances[key.operation.declarationID, default: 0] += 1 }
         var names: [ResolvedFunctionID: String] = [:]
@@ -141,11 +152,25 @@ private final class ProgramResolver {
                   key.captures.isEmpty, key.callbacks.isEmpty, instances[operation] == 1,
                   let name = authoredNames[operation],
                   // Generated declarations and locals of the export start with an underscore.
-                  isTLADeclarationName(name), !name.hasPrefix("_") else { continue }
+                  isTLADeclarationName(name), !name.hasPrefix("_"),
+                  translated.map({ $0.allows(name) }) ?? true else { continue }
             names[id] = name
             owners[name, default: 0] += 1
         }
         return names.filter { owners[$0.value] == 1 }
+    }
+
+    /// The names that the PlusCal translator declares beside the model's definitions. The compiler does not
+    /// allocate them, so a definition that would meet one keeps its generated name.
+    private func plusCalTranslationNames() -> PlusCalTranslationNames? {
+        guard let algorithm = checked.authoredAlgorithm else { return nil }
+        let variables = checked.layout.variables.map(\.formalName)
+        let labels = checked.layout.controlLocations.map(\.formalName)
+        return .init(
+            declared: Set(["pc", "stack", "self", "ProcSet", "Init", "Next", "Spec", "vars", "Termination",
+                "defaultInitValue", "Done", "Error", algorithm.name]
+                + labels + algorithm.processes.map(\.name) + checked.layout.procedures.map(\.name)),
+            renamed: variables + labels)
     }
 
     func require<Value>(_ value: Value?) throws -> Value {
