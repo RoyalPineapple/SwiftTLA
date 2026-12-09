@@ -36,6 +36,8 @@ permissions:
   actions: read
 
 env:
+  # Package.swift builds the upstream ports only on request.
+  SWIFTTLA_UPSTREAM_EXAMPLES: '1'
   VALIDATOR_TOOLCHAIN_KEY: ${{ inputs.validator_toolchain_key }}
   SWIFT_TLA_SHA: ${{ inputs.swift_tla_sha }}
   ADMISSION_MODE: ${{ inputs.admission_mode }}

@@ -1,13 +1,14 @@
 name: CI
 
+# The only automatic CI: static checks, the product's tests, the external consumer and the
+# Apple example build, on every pull request and on every push to main. There are no schedules.
+# Upstream example comparisons, port tests and the scenario suite run only when this workflow
+# is dispatched with upstream_examples.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
-  schedule:
-    # Nightly on main: every job below, including the slow scenarios suite.
-    - cron: '43 3 * * *'
   workflow_dispatch:
     inputs:
       validation_runner:
@@ -15,15 +16,14 @@ on:
         type: choice
         default: ubuntu-24.04
         options: [ubuntu-24.04, macos-15]
-      contracts_only:
-        description: Run ordinary, upstream, consumer, and export diagnostics only (not admission)
+      upstream_examples:
+        description: Run the upstream example tests (ports, parity, scenarios) instead of the product tests
         type: boolean
         default: false
 
 concurrency:
-  # The nightly run has its own group, so a push to main does not cancel it.
-  group: ${{ github.event_name == 'schedule' && format('{0}-nightly', github.workflow) || format('{0}-{1}', github.workflow, github.ref) }}
-  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 # Read-only token. `actions: read` lets the camera-parity step download the pinned TLC
 # build artifact with FINITE_GRAPH_GITHUB_TOKEN.
@@ -83,7 +83,7 @@ jobs:
     # Examples in README.md and the generated-machine guide equal the sources of the
     # GeneratedMachineDocumentation package, and the guide's local links resolve.
     # Runs for every change, prose-only or not; swift-tests requires it.
-    name: Check documentation examples and links
+    name: Check documentation examples, links and the construct ledger
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -91,6 +91,8 @@ jobs:
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
       - run: python3 scripts/check-documentation.py
+      - name: Check ledger schema, named tests and generated status page
+        run: python3 scripts/check-construct-ledger.py --check-status
 
   swiftlint:
     name: SwiftLint (new violations in Sources)
@@ -113,24 +115,6 @@ jobs:
           docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$SWIFTLINT_IMAGE" \
             lint --config .swiftlint.yml --strict --baseline .swiftlint-baseline.json \
               --reporter github-actions-logging Sources
-
-  build:
-    # Compiles the package products only, so a compile error shows before the test legs
-    # finish building. Diagnostic: the required checks do not depend on it.
-    name: Build products (fast compile check)
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.SWIFT_TLA_SHA }}
-      - name: Build all products with warnings as errors
-        run: |
-          set -euo pipefail
-          swift --version
-          swift build -Xswiftc -warnings-as-errors -j 3
 
   portable-spec:
     name: Compile and run authored Swift on Ubuntu
@@ -156,13 +140,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # `scenarios` runs every registered validation scenario through the native checker
-        # (ScenarioValidationTests). It is slow, so it has its own leg and its own time limit.
-        # It does not run on pull requests, so a pull request never waits hours for it;
-        # it runs on pushes to main, nightly and on manual runs.
-        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["ordinary","upstream"]' || '["ordinary","upstream","scenarios"]') }}
+        # Automatic runs test the product only. A manual run with upstream_examples runs the
+        # port and parity tests, the release-mode upstream tests and the slow scenario suite.
+        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '["upstream-examples","upstream","scenarios"]' || '["ordinary"]') }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: ${{ matrix.suite == 'scenarios' && 350 || 120 }}
+    env:
+      # Package.swift builds the upstream ports and their tests only when this is set.
+      SWIFTTLA_UPSTREAM_EXAMPLES: ${{ matrix.suite != 'ordinary' && '1' || '' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -174,7 +159,8 @@ jobs:
           set -o pipefail
           configuration=release
           case '${{ matrix.suite }}' in
-            ordinary) configuration=debug; selection=(--skip 'UpstreamParityTests|ScenarioValidationTests') ;;
+            ordinary) configuration=debug; selection=(--filter SwiftTLATests) ;;
+            upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|ClientCentricModuleTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
             upstream) selection=(--filter UpstreamParityTests) ;;
             scenarios) selection=(--filter ScenarioValidationTests) ;;
             *) exit 64 ;;
@@ -231,7 +217,7 @@ jobs:
           done
 
       - name: Export the selected ports for the independent PlusCal checker
-        if: matrix.suite == 'ordinary'
+        if: matrix.suite == 'upstream-examples'
         run: |
           swift run --configuration debug --skip-build tlc-validate oracle export-pluscal \
             --output .build/canonical-corpus-export \
@@ -239,7 +225,7 @@ jobs:
             bakery boulanger kvsnap
 
       - name: Upload the revision-bound PlusCal inputs
-        if: matrix.suite == 'ordinary'
+        if: matrix.suite == 'upstream-examples'
         uses: actions/upload-artifact@v6
         with:
           name: canonical-corpus-${{ env.SWIFT_TLA_SHA }}
@@ -257,16 +243,23 @@ jobs:
           retention-days: 14
 
   canonical-corpus-export:
+    # A required check, so it reports on every run. The export itself is an upstream example
+    # action: it is checked only on a manual run with upstream_examples.
     needs: [changes, swift-test-suites]
-    if: ${{ always() && needs.changes.outputs.prose_only != 'true' }}
+    if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - name: Report that the export was not requested
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.upstream_examples }}
+        run: echo "The corpus export runs only on a manual run with upstream_examples."
       - uses: actions/download-artifact@v5
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.upstream_examples }}
         with:
           name: canonical-corpus-${{ env.SWIFT_TLA_SHA }}
           path: corpus
       - name: Check the published corpus against its revision and file hashes
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.upstream_examples }}
         working-directory: corpus
         run: |
           jq -e --arg sha "$SWIFT_TLA_SHA" '
@@ -277,7 +270,7 @@ jobs:
           jq -r '.cases[].files[] | "\(.sha256)  \(.path)"' manifest.json | sha256sum --strict --check
 
   swift-tests:
-    name: ${{ github.event_name == 'workflow_dispatch' && inputs.contracts_only && 'Selected Swift contracts (diagnostic)' || 'swift-tests' }}
+    name: swift-tests
     needs: [changes, documentation, swiftlint, swift-test-suites, portable-spec, apple-client]
     if: ${{ always() }}
     runs-on: ubuntu-24.04

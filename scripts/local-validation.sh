@@ -348,6 +348,8 @@ run_guarded() {
     case "$mode" in
         port-build)
             (
+                # Package.swift builds the upstream ports only on request.
+                export SWIFTTLA_UPSTREAM_EXAMPLES=1
                 options=(--configuration "$build_configuration" -Xswiftc -warnings-as-errors --disable-automatic-resolution -j "$build_jobs" --scratch-path "$build_dir")
                 swift build "${options[@]}" --product tlc-validate >&2 || exit $?
                 bin_dir="$(swift build "${options[@]}" --show-bin-path)" || exit $?

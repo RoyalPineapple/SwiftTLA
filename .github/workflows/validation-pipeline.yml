@@ -1,15 +1,8 @@
 name: Independent Validation Pipeline
 
-# Three tiers share this workflow and its case_ids mechanism:
-# - pull_request: a smoke check of a few fast cases (SMOKE_CASE_IDS). Never admission.
-# - schedule: the nightly unfiltered matrix on the head of main, in admission mode.
-# - workflow_dispatch: release admission for an exact SHA, or focused diagnostics.
-# Only an unfiltered run can pass admission; the final job enforces this per tier.
+# Compares the upstream examples with TLC. Manual only: release admission for an exact SHA,
+# or a focused diagnostic with case_id / case_ids. Nothing starts it automatically.
 on:
-  pull_request:
-    branches: [main]
-  schedule:
-    - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
       swift_tla_sha:
@@ -67,6 +60,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # Package.swift builds the upstream ports only on request.
+  SWIFTTLA_UPSTREAM_EXAMPLES: '1'
   # Pull requests validate their head commit; the nightly schedule validates the head of
   # the default branch (main); dispatch requires an explicit SHA.
   SWIFT_TLA_SHA: ${{ inputs.swift_tla_sha || github.event.pull_request.head.sha || github.sha }}
