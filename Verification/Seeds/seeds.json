@@ -118,5 +118,15 @@
     "expect_layer": "tests",
     "expect_test": "",
     "why": "The TLA+ export writes an intersection where the model says union."
+  },
+  {
+    "id": "liveness-violation-reported-satisfied",
+    "construct": "liveness under fairness",
+    "file": "Sources/SwiftTLA/LivenessChecker.swift",
+    "find": "status: witness == nil ? .satisfied : .violated,\n            reason: witness == nil ? .satisfied : .violatingFairLasso,\n            witness: witness,",
+    "replace": "status: .satisfied,\n            reason: .satisfied,\n            witness: witness,",
+    "expect_layer": "tests",
+    "expect_test": "",
+    "why": "A state liveness property with a violating fair lasso is reported as satisfied."
   }
 ]
