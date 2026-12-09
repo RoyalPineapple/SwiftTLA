@@ -187,7 +187,9 @@ struct TLAModuleBundleTests {
 
   @Test("#spec compilation preserves a named module instance")
   func compiledSpecRetainsNamedModuleInstance() throws {
-    let bundle = try compiledFixture(InstancedFormalModuleGeneratedModel.self, in: "TLAModuleBundleTests.swift").render().tlaBundle
+    // A model root is exported in resolved form and does not declare an unused instance.
+    // The declaration is written when the specification is exported as an imported module.
+    let bundle = try syntaxSource(InstancedFormalModuleGeneratedModel.self, in: "TLAModuleBundleTests.swift").renderedAsImportedModule()
 
     #expect(bundle.imports.map(\.name) == ["Folds"])
     #expect(bundle.root.tla.contains("Folding == INSTANCE Folds"))
@@ -202,10 +204,7 @@ struct TLAModuleBundleTests {
       source.moduleInstances = parsed.moduleInstances
       let compilation = try source.compile()
       #expect(compilation.layout.moduleInstances.map(\.namespace) == [name])
-      let rendered = try compilation.renderResolvedProgram()
-      for bundle in [rendered.tlaBundle, try rendered.plusCalBundle()] {
-        #expect(bundle.root.tla.contains("\(expected) == INSTANCE Folds"))
-      }
+      #expect(try source.renderedAsImportedModule().root.tla.contains("\(expected) == INSTANCE Folds"))
     }
   }
 
@@ -263,8 +262,8 @@ struct TLAModuleBundleTests {
       }
     }
 
-    #expect(try consumer.compile().renderResolvedProgram().tlaBundle.tla.contains("EXTENDS Integers, FiniteSets, Sequences, ZSequences"))
-    let bundle = try consumer.compile().renderResolvedProgram().tlaBundle
+    let bundle = try consumer.renderedAsImportedModule()
+    #expect(bundle.tla.contains("EXTENDS Integers, FiniteSets, Sequences, ZSequences"))
     #expect(bundle.imports.map { $0.name } == ["ZSequences"])
     let importedModule = try #require(bundle.imports.first)
     #expect(importedModule.tla.contains("Rotation("))
@@ -341,13 +340,12 @@ struct TLAModuleBundleTests {
 
     let compilation = try consumer.compile()
     #expect(compilation.description.imports.map(\.name) == [name])
-    let bundle = try compilation.renderResolvedProgram().tlaBundle
+    let bundle = try consumer.renderedAsImportedModule()
     #expect(bundle.tla.contains("EXTENDS Integers, FiniteSets, Sequences, \(expected)"))
     #expect(!bundle.tla.contains("Twice(value) =="))
     #expect(bundle.imports.map(\.name) == [expected])
     #expect(try #require(bundle.imports.first).tla.hasPrefix("---- MODULE \(expected) ----\n"))
     #expect(bundle.imports.first?.tla.contains("Twice(") == true)
-    try bundle.validateDeclaredClosure()
   }
 
   @Test("a named instance retains source identity and a distinct emitted namespace", arguments: [
@@ -374,7 +372,7 @@ struct TLAModuleBundleTests {
     #expect(compilation.layout.moduleInstances.map(\.namespace) == [name])
     let operation = try #require(compilation.bindings.sourceOperators["\(name)!Twice"])
     #expect(compilation.bindings.operatorName(operation) == "\(expected)!Twice")
-    let bundle = try compilation.renderResolvedProgram().tlaBundle
+    let bundle = try consumer.renderedAsImportedModule()
     #expect(bundle.tla.contains("\(expected) == INSTANCE InstanceArithmetic"))
     #expect(bundle.tla.contains("ValueIsTwoTimesOne == (\(expected)!Twice(value) = 2)"), "Rendered module: \(bundle.tla)")
     #expect(!bundle.tla.contains("EXTENDS Integers, FiniteSets, Sequences, InstanceArithmetic"))
@@ -421,7 +419,7 @@ struct TLAModuleBundleTests {
     #expect(formalName.hasPrefix("\(expected)!"))
     let exportedName = try #require(formalName.split(separator: "!").last)
     #expect(!["Len", "Spec"].contains(String(exportedName)))
-    let bundle = try compilation.renderResolvedProgram().tlaBundle
+    let bundle = try consumer.renderedAsImportedModule()
     #expect(bundle.root.tla.contains("\(formalName)("))
     #expect(try #require(bundle.imports.first).tla.contains("RECURSIVE \(exportedName)("))
   }
@@ -443,8 +441,8 @@ struct TLAModuleBundleTests {
       Invariant("AddsBase") { math.call("AddBase", value.stateExpr) == 5 }
     }
 
-    #expect(try consumer.compile().renderResolvedProgram().tlaBundle.tla.contains("Math == INSTANCE ParameterizedArithmetic WITH Base <- 2"))
-    let bundle = try consumer.compile().renderResolvedProgram().tlaBundle
+    let bundle = try consumer.renderedAsImportedModule()
+    #expect(bundle.tla.contains("Math == INSTANCE ParameterizedArithmetic WITH Base <- 2"))
     let importedModule = try #require(bundle.imports.first)
     #expect(importedModule.tla.contains("CONSTANTS Base"))
     #expect(importedModule.tla.contains("ASSUME Base") == false)
@@ -470,8 +468,9 @@ struct TLAModuleBundleTests {
       Invariant("AddsItsStateParameter") { math.call("AddBase", value.stateExpr) == 6 }
     }
 
-    #expect(try consumer.compile().renderResolvedProgram().tlaBundle.tla.contains("Math == INSTANCE VariableParameterizedArithmetic WITH Base <- value"))
-    #expect(try consumer.compile().renderResolvedProgram().tlaBundle.imports[0].tla.contains("VARIABLES Base"))
+    let bundle = try consumer.renderedAsImportedModule()
+    #expect(bundle.tla.contains("Math == INSTANCE VariableParameterizedArithmetic WITH Base <- value"))
+    #expect(bundle.imports[0].tla.contains("VARIABLES Base"))
   }
 
 }

@@ -21,7 +21,7 @@ private func renderedLocalOperatorExpression(_ body: StateExpr) throws -> String
     actions: [],
     invariants: [],
     formalOperatorDefinitions: [.init(name: "Rendered", parameters: [], body: body)]
-  ).compile().renderResolvedProgram().tlaBundle.tla
+  ).renderedAsImportedModule().tla
 }
 
 private func compiledLocalOperatorSpecification(_ body: StateExpr) throws -> CompiledSpecification {
@@ -41,7 +41,7 @@ private func renderedLocalOperatorDefinitions(_ definitions: [FormalOperatorDefi
     actions: [],
     invariants: [],
     formalOperatorDefinitions: definitions
-  ).compile().renderResolvedProgram().tlaBundle.tla
+  ).renderedAsImportedModule().tla
 }
 
 @TLAModel
@@ -332,7 +332,7 @@ struct LocalOperatorTests {
       return
     }
     #expect(callID == compiledOperators.first)
-    let rendered = try compiledFixture(GeneratedTypedLocalRecursionModel.self, in: "LocalOperatorTests.swift").render().tlaBundle.tla
+    let rendered = try syntaxSource(GeneratedTypedLocalRecursionModel.self, in: "LocalOperatorTests.swift").renderedAsImportedModule().tla
     #expect(rendered.contains("LET Count["))
     #expect(!rendered.contains("LET RECURSIVE Count"))
 
@@ -369,7 +369,7 @@ struct LocalOperatorTests {
       try syntaxSource(GeneratedTopLevelTypedFormalDefinitionModel.self, in: "LocalOperatorTests.swift").formalOperatorDefinitions.first
     )
     #expect(definition.parameters == [.value("value0", typeName: "Int")])
-    let rendered = try compiledFixture(GeneratedTopLevelTypedFormalDefinitionModel.self, in: "LocalOperatorTests.swift").render().tlaBundle.tla
+    let rendered = try syntaxSource(GeneratedTopLevelTypedFormalDefinitionModel.self, in: "LocalOperatorTests.swift").renderedAsImportedModule().tla
     #expect(rendered.contains("0..bound"))
     #expect(rendered.contains("SA[value0]"))
 
@@ -409,13 +409,14 @@ struct LocalOperatorTests {
     #expect(operation.parameters == ["number"])
     #expect(operation.domain == .integerRange(.int(0), .variable("value0")))
     #expect(call == .recursiveCall("AtMost", [.variable("value0")]))
-    let compilation = try TLASpec(
+    let bounded = TLASpec(
       name: "BoundedLocalOperator",
       variables: [],
       actions: [],
       invariants: [],
       formalOperatorDefinitions: parsed.formalOperatorDefinitions
-    ).compile()
+    )
+    let compilation = try bounded.compile()
     let compiledDefinitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
     let compiledDefinition = try #require(compilation.semantics.operators[compiledDefinitionID])
     guard case .letIn(let compiledOperators) = compiledDefinition.body.operation,
@@ -426,7 +427,7 @@ struct LocalOperatorTests {
       return
     }
     #expect(callID == compiledOperators.first)
-    let rendered = try compilation.renderResolvedProgram().tlaBundle.tla
+    let rendered = try bounded.renderedAsImportedModule().tla
     #expect(rendered.contains("\\E"))
     #expect(rendered.contains("\\A"))
     #expect(rendered.contains("AtMost[value0]"))
@@ -596,11 +597,11 @@ struct LocalOperatorTests {
       FormalDefinition("Answer", parameters: [], body: .letIn([local], .recursiveCall("AddOne", [.int(41)])))
     }
 
-    #expect(try spec.compile().renderResolvedProgram().tlaBundle.tla.contains(
+    #expect(try spec.renderedAsImportedModule().tla.contains(
       "Answer == (LET AddOne(number) == (number + 1)"
     ))
-    #expect(!(try spec.compile().renderResolvedProgram().tlaBundle.tla.contains("RECURSIVE AddOne")))
-    #expect(try spec.compile().renderResolvedProgram().tlaBundle.tla.contains("IN AddOne(41)"))
+    #expect(!(try spec.renderedAsImportedModule().tla.contains("RECURSIVE AddOne")))
+    #expect(try spec.renderedAsImportedModule().tla.contains("IN AddOne(41)"))
   }
 
   @Test("compiled rendering declares recursive LET operators",
@@ -622,7 +623,7 @@ struct LocalOperatorTests {
     let compilation = try spec.compile()
     let expected = ["WF_sum": "_WF_sum", "SF_sum": "_SF_sum", "_1": "v_1",
                     "TRUE": "TRUE_1", "FALSE": "FALSE_1", "BOOLEAN": "BOOLEAN_1", "STRING": "STRING_1"][name] ?? name
-    #expect(try compilation.renderResolvedProgram().tlaBundle.tla.contains("LET RECURSIVE \(expected)(_)"))
+    #expect(try spec.renderedAsImportedModule().tla.contains("LET RECURSIVE \(expected)(_)"))
     #expect(try compiledValue(.letIn([sumTo], .recursiveCall(name, [.int(4)]))) == .int(10))
 
     let definitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)

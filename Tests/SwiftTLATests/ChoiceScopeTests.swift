@@ -32,15 +32,15 @@ struct ChoiceScopeTests {
                 && .assign(.named("chosen"), .variable("selected"))
                 && .assign(.named("copied"), .operatorApplication(.reference("Echo", arity: 1), [.value(.variable("selected"))]))
                 && .assign(.named("observed"), .operatorApplication(.reference("Read", arity: 0), [])))
-        let compilation = try canonicalTestSpec(
+        let formalCalls = canonicalTestSpec(
             variables: [("chosen", .value(.int(0))), ("copied", .value(.int(0))), ("observed", .value(.int(-1)))],
             actions: [("pick", action, [])],
             formalOperatorDefinitions: [
                 .init(name: "Echo", parameters: [.value("input")], body: .variable("input")),
                 .init(name: "Read", parameters: [], body: .variable("chosen"))
             ]
-        ).compile()
-        let rendered = try compilation.renderResolvedProgram().tlaBundle.tla
+        )
+        let rendered = try formalCalls.renderedAsImportedModule().tla
         #expect(rendered.contains("chosen' = selected"))
         #expect(rendered.contains("copied' = Echo(selected)"))
         #expect(rendered.contains("observed' = Read"))

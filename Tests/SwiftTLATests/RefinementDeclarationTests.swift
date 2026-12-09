@@ -143,7 +143,7 @@ struct RefinementDeclarationTests {
       Refinement(_name: "Refines", instance: instance, mappings: library ? [] : [.init(state, from: 0)])
     }
 
-    let bundle = try concrete.compile().renderResolvedProgram().tlaBundle
+    let bundle = try concrete.renderedAsImportedModule()
     let source = bundle.root.tla
     let declaration = library ? "\(expected) == INSTANCE Abstract" : "\(expected) == INSTANCE Abstract WITH state <- 0"
     let instanceRange = try #require(source.range(of: declaration))

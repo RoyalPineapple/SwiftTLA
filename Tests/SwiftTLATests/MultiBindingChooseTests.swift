@@ -19,8 +19,7 @@ struct MultiBindingChooseTests {
 
         #expect(algorithm.validate().isEmpty)
         let spec = try loweredSourceSpecification(algorithm)
-        let compilation = try spec.compile()
-        #expect(try compilation.renderResolvedProgram().tlaBundle.tla.contains("\\E"))
+        #expect(try spec.renderedAsImportedModule().tla.contains("\\E"))
     }
 
     @Test("macro parser produces the same nested choice model as the builder")

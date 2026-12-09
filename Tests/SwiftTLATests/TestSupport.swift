@@ -1,6 +1,7 @@
 import SwiftTLACompilerSupport
 import SwiftTLANativeCompiler
 import Foundation
+import Testing
 @testable import SwiftTLA
 
 extension CompiledLayout {
@@ -243,5 +244,33 @@ extension CompiledSpecification {
     /// Renders a runtime-built specification through the resolved program, as `CompiledModel` does.
     func renderResolvedProgram() throws -> RenderedSpecification {
         try CompiledProgram(inputs: SourceTypeResolver().resolve(in: self)).render(validation: nil)
+    }
+}
+
+/// The files the product export writes for a formal module that a model imports.
+struct ImportedModuleFiles {
+    /// The formal module itself.
+    let root: TLAModuleFile
+    /// The modules it depends on, dependencies first.
+    let imports: [TLAModuleFile]
+    var tla: String { root.tla }
+}
+
+extension TLASpec {
+    /// Renders this specification as the product export writes it for an importing model.
+    ///
+    /// A model root is exported in resolved form: operator calls become resolved functions and
+    /// an instance is not declared. An imported formal module keeps its declarations as written.
+    /// This is the only export that writes that form.
+    func renderedAsImportedModule() throws -> ImportedModuleFiles {
+        let importer = TLASpec(name: "ImportingModel", variables: [], actions: [], invariants: [], imports: [self])
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: importer.compile()))
+        let bundle = try program.render(validation: nil).tlaBundle
+        guard case .compiled(_, _, let dependencies) = bundle.provenance else {
+            throw CocoaError(.featureUnsupported)
+        }
+        let name = try #require(dependencies.first { $0.importingModule == bundle.root.name }?.importedModule)
+        return .init(root: try #require(bundle.imports.first { $0.name == name }),
+                     imports: bundle.imports.filter { $0.name != name })
     }
 }

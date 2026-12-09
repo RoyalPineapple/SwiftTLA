@@ -488,7 +488,7 @@ import SwiftTLAMacros
             actions: [],
             invariants: [],
             formalOperatorDefinitions: [definition]
-        ).compile().renderResolvedProgram().tlaBundle.tla.contains("SA["))
+        ).renderedAsImportedModule().tla.contains("SA["))
     }
 
     @Test func typedFormalDefinitionParsesPairLiterals() throws {
