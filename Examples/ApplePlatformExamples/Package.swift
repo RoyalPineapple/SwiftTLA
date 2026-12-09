@@ -17,9 +17,11 @@ let package = Package(
     products: [
         .library(name: "Bluetooth", targets: ["Bluetooth"]),
         .library(name: "AVPipeline", targets: ["AVPipeline"]),
+        .library(name: "MergeAlgorithm", targets: ["MergeAlgorithm"]),
         .executable(name: "bluetooth-example", targets: ["BluetoothExample"]),
         .executable(name: "bluetooth-cli", targets: ["BluetoothCLI"]),
-        .executable(name: "av-pipeline-example", targets: ["AVPipelineExample"])
+        .executable(name: "av-pipeline-example", targets: ["AVPipelineExample"]),
+        .executable(name: "sorted-merge-example", targets: ["SortedMergeExample"])
     ],
     dependencies: [
         .package(name: "SwiftTLA", path: "../..")
@@ -34,6 +36,13 @@ let package = Package(
         ),
         .target(
             name: "AVPipeline",
+            dependencies: [
+                .product(name: "SwiftTLA", package: "SwiftTLA"),
+                .product(name: "SwiftTLAMacros", package: "SwiftTLA")
+            ]
+        ),
+        .target(
+            name: "MergeAlgorithm",
             dependencies: [
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
@@ -54,9 +63,17 @@ let package = Package(
             dependencies: ["AVPipeline"],
             linkerSettings: privacyInfo("AVPipeline")
         ),
+        .executableTarget(
+            name: "SortedMergeExample",
+            dependencies: ["MergeAlgorithm"]
+        ),
         .testTarget(
             name: "ApplePlatformExamplesTests",
-            dependencies: [.product(name: "SwiftTLANativeCompiler", package: "SwiftTLA"), "Bluetooth", "AVPipeline"]
+            dependencies: [
+                .product(name: "SwiftTLANativeCompiler", package: "SwiftTLA"),
+                .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
+                "Bluetooth", "AVPipeline", "MergeAlgorithm"
+            ]
         )
     ]
 )
