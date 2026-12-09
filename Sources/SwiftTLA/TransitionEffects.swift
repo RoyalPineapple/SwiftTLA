@@ -93,6 +93,62 @@ public struct TransitionEffectCall: Sendable {
     }
 }
 
+/// The lane that holds one argument of a request.
+package enum TransitionEffectArgumentKind: Int, Sendable, Hashable {
+    case integer = 0, string, boolean
+
+    /// The Swift spelling of the payload type, for a diagnostic.
+    package var swiftType: String {
+        switch self {
+        case .integer: "Int"
+        case .string: "String"
+        case .boolean: "Bool"
+        }
+    }
+}
+
+/// One request as a step issues it: the statement that `TransitionEffectCall.append` builds, taken apart.
+package struct IssuedTransitionEffect: Sendable, Equatable {
+    package let signature: String
+    package let argumentKinds: [TransitionEffectArgumentKind]
+    /// The encoded arguments, unchanged.
+    fileprivate let arguments: StateExpr
+
+    /// Reads a statement that appends one request to `$swiftTLA.effects`. Any other statement gives nil.
+    package init?(_ statement: AlgorithmStatementModel) {
+        let root = TransitionEffectOperand.root
+        guard case .set(target: .root(root), value: .tupleAppend(.variable(root), .tupleLiteral(let parts))) = statement,
+              parts.count == 2, case .value(.string(let signature)) = parts[0],
+              case .assertView(.tupleLiteral(let encoded), _) = parts[1] else { return nil }
+        var kinds: [TransitionEffectArgumentKind] = []
+        for argument in encoded {
+            guard case .tupleLiteral(let lanes) = argument, lanes.count == 4, case .value(.int(let tag)) = lanes[0],
+                  let kind = TransitionEffectArgumentKind(rawValue: tag) else { return nil }
+            kinds.append(kind)
+        }
+        self.signature = signature
+        argumentKinds = kinds
+        arguments = parts[1]
+    }
+
+    /// The same request with another signature, appended to the sequence variable `root`.
+    package func append(to root: String, signature: String? = nil) -> AlgorithmStatementModel {
+        .set(target: .root(root), value: .tupleAppend(.variable(root),
+            .tupleLiteral([.value(.string(signature ?? self.signature)), arguments])))
+    }
+
+    /// The signature of a request value, for example the first member of a queue of requests.
+    package static func signature(of request: StateExpr) -> StateExpr {
+        .tupleAccess(request, 1)
+    }
+
+    /// One argument of a request value. `position` counts from zero.
+    package static func argument(_ position: Int, kind: TransitionEffectArgumentKind, of request: StateExpr) -> StateExpr {
+        // An argument is <<tag, integer, string, boolean>>. Formal positions count from one.
+        .tupleAccess(.tupleDynamicAccess(.tupleAccess(request, 2), .int(position + 1)), kind.rawValue + 2)
+    }
+}
+
 /// Holds the committed machine on the same executor used to deliver its requests.
 @Observable
 @MainActor
