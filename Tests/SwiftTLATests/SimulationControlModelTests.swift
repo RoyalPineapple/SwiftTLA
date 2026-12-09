@@ -22,7 +22,9 @@ struct SimulationControlModelTests {
         #expect(returned == Set(SimulationControl.TraceResult.allCases).subtracting([.none]))
         // Every action is taken somewhere: no step of the model is dead.
         let taken = Set(graph.transitions.values.flatMap { edges in edges.map { $0.action } })
-        #expect(taken == Set(SimulationControl.Machine.Action.allCases))
+        let untaken = Set(SimulationControl.Machine.Action.allCases).subtracting(taken)
+        // A run of one walk never starts another.
+        #expect(untaken == (traceCount == 1 ? [.continueRun] : []))
         // A run that returns an inconclusive result ran every walk; a finding may end it sooner.
         let early = Set(states.filter { $0.outcome == .returned && $0.tracesDone < traceCount }.map(\.result))
         #expect(early.isDisjoint(with: [.maximumDepth, .deadEnd]))

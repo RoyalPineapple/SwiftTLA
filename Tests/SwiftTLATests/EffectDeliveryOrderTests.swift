@@ -90,7 +90,7 @@ struct EffectDeliveryOrderTests {
         let session = TransitionEffectSession<Int, DeliveryStep, DeliveryCommandRequests>.connect(
             machine: 0,
             performing: { count, _ in
-                log.stepsOnMainThread.append(Thread.isMainThread)
+                log.stepsOnMainThread.append(runsOnMainActor())
                 count += 1
                 return []
             },

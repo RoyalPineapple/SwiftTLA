@@ -6,7 +6,11 @@
 ///
 /// The model owns order and termination only. Which successor was picked, whether a check failed
 /// and whether an evaluation threw are answers the driver supplies by choosing the action.
-/// Argument errors thrown before the first initial state is examined are outside the model.
+/// The two argument checks (trace count and depth limit) are the model's assumptions; a run that
+/// fails them never starts. Every later `throw` is one of the failure actions.
+///
+/// A walk counts as done when it has a result, before that result is reported. `depth` counts
+/// completed steps, so a failure while a step is being taken is sent before the step.
 enum SimulationControl {
     enum Phase: String, CaseIterable, Sendable { case admitting, ready, walking, finishing, reporting, done 
 
@@ -267,6 +271,19 @@ enum SimulationControl {
                     Invariant("noInitialStatesMeansNoneEligible") {
                         state.outcome != .noInitialStates || (!state.eligible && state.tracesDone == 0)
                     }
+                    Invariant("nextWalkFollowsOnlyAnInconclusiveOne") {
+                        state.phase != .ready || state.result == .none || state.result == .maximumDepth || state.result == .deadEnd
+                    }
+                    Invariant("finishingHasStopReason") {
+                        state.phase != .finishing || state.result == .maximumDepth || state.result == .deadEnd
+                    }
+                    Invariant("stopBeforeTheLimitIsBelowTheLimit") {
+                        (state.result != .deadEnd && state.result != .deadlock && state.result != .violation)
+                            || state.depth < config.maximumDepth
+                    }
+                    Invariant("reportFollowsAWalkOrAnInitialViolation") {
+                        state.phase != .reporting || state.tracesDone > 0 || (state.result == .violation && state.depth == 0)
+                    }
         })
 
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.GeneratedModelMachine {
@@ -274,7 +291,7 @@ enum SimulationControl {
         public typealias Action = SimulationControl.Action
         public typealias Configuration = SimulationControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "c36ed53e019bf26f9d5a409c6499fe9eed154d07131ed4df1d0ef79f407fb50b"
+            "f89aa9f143e02ceae3bbeb02734db524b6c07fba1568bb4d32f03c62815c5872"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`traceCount`: .init(swiftName: "traceCount", formalName: "traceCount"),
@@ -298,6 +315,10 @@ enum SimulationControl {
             case walkingHasNoResult
             case maximumDepthResultIsAtTheLimit
             case noInitialStatesMeansNoneEligible
+            case nextWalkFollowsOnlyAnInconclusiveOne
+            case finishingHasStopReason
+            case stopBeforeTheLimitIsBelowTheLimit
+            case reportFollowsAWalkOrAnInitialViolation
         }
         public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.bounded: "bounded",
@@ -308,7 +329,11 @@ enum SimulationControl {
                 .walkHasBudget: "walkHasBudget",
                 .walkingHasNoResult: "walkingHasNoResult",
                 .maximumDepthResultIsAtTheLimit: "maximumDepthResultIsAtTheLimit",
-                .noInitialStatesMeansNoneEligible: "noInitialStatesMeansNoneEligible"]
+                .noInitialStatesMeansNoneEligible: "noInitialStatesMeansNoneEligible",
+                .nextWalkFollowsOnlyAnInconclusiveOne: "nextWalkFollowsOnlyAnInconclusiveOne",
+                .finishingHasStopReason: "finishingHasStopReason",
+                .stopBeforeTheLimitIsBelowTheLimit: "stopBeforeTheLimitIsBelowTheLimit",
+                .reportFollowsAWalkOrAnInitialViolation: "reportFollowsAWalkOrAnInitialViolation"]
         }
         public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.bounded: "bounded",
@@ -319,7 +344,11 @@ enum SimulationControl {
                 .walkHasBudget: "walkHasBudget",
                 .walkingHasNoResult: "walkingHasNoResult",
                 .maximumDepthResultIsAtTheLimit: "maximumDepthResultIsAtTheLimit",
-                .noInitialStatesMeansNoneEligible: "noInitialStatesMeansNoneEligible"]
+                .noInitialStatesMeansNoneEligible: "noInitialStatesMeansNoneEligible",
+                .nextWalkFollowsOnlyAnInconclusiveOne: "nextWalkFollowsOnlyAnInconclusiveOne",
+                .finishingHasStopReason: "finishingHasStopReason",
+                .stopBeforeTheLimitIsBelowTheLimit: "stopBeforeTheLimitIsBelowTheLimit",
+                .reportFollowsAWalkOrAnInitialViolation: "reportFollowsAWalkOrAnInitialViolation"]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = SimulationControl.Machine
@@ -328,7 +357,7 @@ enum SimulationControl {
             }
             public typealias Property = SimulationControl.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "c36ed53e019bf26f9d5a409c6499fe9eed154d07131ed4df1d0ef79f407fb50b"
+                "f89aa9f143e02ceae3bbeb02734db524b6c07fba1568bb4d32f03c62815c5872"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -2272,8 +2301,226 @@ enum SimulationControl {
             }
             return try _predicate74()
         }
+        private static func _invariant9(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate80() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanOr({
+                        try _predicate78()
+                    }, {
+                        try _predicate79()
+                    })
+            }
+            func _predicate78() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanOr({
+                        try _predicate81()
+                    }, {
+                        try _predicate82()
+                    })
+            }
+            func _predicate81() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanOr({
+                        try _predicate83()
+                    }, {
+                        try _predicate84()
+                    })
+            }
+            func _predicate83() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                let _recordLeft: Phase = state.state.phase
+                let _recordRight: Phase = Phase.`ready`
+                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                        }
+                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                    }())
+            }
+            func _predicate84() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                let _recordLeft: TraceResult = state.state.result
+                let _recordRight: TraceResult = TraceResult.`none`
+                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                        }
+                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                    }())
+            }
+            func _predicate82() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                let _recordLeft: TraceResult = state.state.result
+                let _recordRight: TraceResult = TraceResult.`maximumDepth`
+                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                        }
+                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                    }())
+            }
+            func _predicate79() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                let _recordLeft: TraceResult = state.state.result
+                let _recordRight: TraceResult = TraceResult.`deadEnd`
+                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                        }
+                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                    }())
+            }
+            return try _predicate80()
+        }
+        private static func _invariant10(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate87() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanOr({
+                        try _predicate85()
+                    }, {
+                        try _predicate86()
+                    })
+            }
+            func _predicate85() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanOr({
+                        try _predicate88()
+                    }, {
+                        try _predicate89()
+                    })
+            }
+            func _predicate88() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                let _recordLeft: Phase = state.state.phase
+                let _recordRight: Phase = Phase.`finishing`
+                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                        }
+                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                    }())
+            }
+            func _predicate89() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                let _recordLeft: TraceResult = state.state.result
+                let _recordRight: TraceResult = TraceResult.`maximumDepth`
+                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                        }
+                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                    }())
+            }
+            func _predicate86() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                let _recordLeft: TraceResult = state.state.result
+                let _recordRight: TraceResult = TraceResult.`deadEnd`
+                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                        }
+                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                    }())
+            }
+            return try _predicate87()
+        }
+        private static func _invariant11(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate92() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanOr({
+                        try _predicate90()
+                    }, {
+                        try _predicate91()
+                    })
+            }
+            func _predicate90() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanAnd({
+                        try _predicate93()
+                    }, {
+                        try _predicate94()
+                    })
+            }
+            func _predicate93() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanAnd({
+                        try _predicate95()
+                    }, {
+                        try _predicate96()
+                    })
+            }
+            func _predicate95() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                let _recordLeft: TraceResult = state.state.result
+                let _recordRight: TraceResult = TraceResult.`deadEnd`
+                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                        }
+                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                    }())
+            }
+            func _predicate96() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                let _recordLeft: TraceResult = state.state.result
+                let _recordRight: TraceResult = TraceResult.`deadlock`
+                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                        }
+                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                    }())
+            }
+            func _predicate94() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                let _recordLeft: TraceResult = state.state.result
+                let _recordRight: TraceResult = TraceResult.`violation`
+                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                        }
+                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                    }())
+            }
+            func _predicate91() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (state.state.depth < configuration.`maximumDepth`)
+            }
+            return try _predicate92()
+        }
+        private static func _invariant12(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate99() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanOr({
+                        try _predicate97()
+                    }, {
+                        try _predicate98()
+                    })
+            }
+            func _predicate97() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanOr({
+                        try _predicate100()
+                    }, {
+                        try _predicate101()
+                    })
+            }
+            func _predicate100() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                let _recordLeft: Phase = state.state.phase
+                let _recordRight: Phase = Phase.`reporting`
+                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                        }
+                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                    }())
+            }
+            func _predicate101() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (state.state.tracesDone > 0)
+            }
+            func _predicate98() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanAnd({
+                        try _predicate102()
+                    }, {
+                        try _predicate103()
+                    })
+            }
+            func _predicate102() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                let _recordLeft: TraceResult = state.state.result
+                let _recordRight: TraceResult = TraceResult.`violation`
+                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                        }
+                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                    }())
+            }
+            func _predicate103() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (state.state.depth == 0)
+            }
+            return try _predicate99()
+        }
         public static var invariantProperties: [Property] {
-            [.bounded, .doneHasOutcome, .returnedHasResult, .inconclusiveReturnCompletedEveryTrace, .returnWithoutWalkIsInitialViolation, .walkHasBudget, .walkingHasNoResult, .maximumDepthResultIsAtTheLimit, .noInitialStatesMeansNoneEligible]
+            [.bounded, .doneHasOutcome, .returnedHasResult, .inconclusiveReturnCompletedEveryTrace, .returnWithoutWalkIsInitialViolation, .walkHasBudget, .walkingHasNoResult, .maximumDepthResultIsAtTheLimit, .noInitialStatesMeansNoneEligible, .nextWalkFollowsOnlyAnInconclusiveOne, .finishingHasStopReason, .stopBeforeTheLimitIsBelowTheLimit, .reportFollowsAWalkOrAnInitialViolation]
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
@@ -2304,6 +2551,18 @@ enum SimulationControl {
             if checking.contains(.noInitialStatesMeansNoneEligible), try !Self._invariant8(in: _execution, atLevel: level, configuration: configuration) {
                 result.append(.noInitialStatesMeansNoneEligible)
             }
+            if checking.contains(.nextWalkFollowsOnlyAnInconclusiveOne), try !Self._invariant9(in: _execution, atLevel: level, configuration: configuration) {
+                result.append(.nextWalkFollowsOnlyAnInconclusiveOne)
+            }
+            if checking.contains(.finishingHasStopReason), try !Self._invariant10(in: _execution, atLevel: level, configuration: configuration) {
+                result.append(.finishingHasStopReason)
+            }
+            if checking.contains(.stopBeforeTheLimitIsBelowTheLimit), try !Self._invariant11(in: _execution, atLevel: level, configuration: configuration) {
+                result.append(.stopBeforeTheLimitIsBelowTheLimit)
+            }
+            if checking.contains(.reportFollowsAWalkOrAnInitialViolation), try !Self._invariant12(in: _execution, atLevel: level, configuration: configuration) {
+                result.append(.reportFollowsAWalkOrAnInitialViolation)
+            }
             return result
         }
         public static var reachabilityProperties: [Property] {
@@ -2325,20 +2584,20 @@ enum SimulationControl {
         }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    func _predicate80() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate106() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                                try _predicate78()
+                                try _predicate104()
                             }, {
-                                try _predicate79()
+                                try _predicate105()
                             })
                     }
-                    func _predicate78() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate104() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (configuration.`traceCount` > 0)
                     }
-                    func _predicate79() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate105() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (configuration.`maximumDepth` > 0)
                     }
-                    return try _predicate80()
+                    return try _predicate106()
                 }())
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {

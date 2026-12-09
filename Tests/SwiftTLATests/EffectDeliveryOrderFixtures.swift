@@ -119,7 +119,7 @@ final class DeliveryLog {
     var commands: [DeliveryCommand] { records.map(\.command) }
 
     func record(_ command: DeliveryCommand) {
-        records.append(DeliveryRecord(command: command, stage: readStage(), onMainThread: Thread.isMainThread))
+        records.append(DeliveryRecord(command: command, stage: readStage(), onMainThread: runsOnMainActor()))
         onDelivery(command)
     }
 }
@@ -210,4 +210,11 @@ enum EffectReceiverForm: String, CaseIterable, Sendable {
             }
         }
     }
+}
+
+/// Whether the caller runs on the main actor. The runtime traps on a violation: the thread a main-actor job
+/// runs on is not a portable sign of it.
+func runsOnMainActor() -> Bool {
+    MainActor.preconditionIsolated()
+    return true
 }
