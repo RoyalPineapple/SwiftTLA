@@ -129,6 +129,16 @@ func runDirectAction() throws {
 Use `isEnabled(_:)` to control user actions. Handle each error from
 `send(_:)` because application events can arrive after the view changes.
 
+A machine generated from one sequential algorithm also has
+`runToCompletion(maximumSteps:)`. It takes the algorithm's one possible step,
+through `send(_:)`, until the algorithm terminates, and returns the number of
+steps. It throws `RunToCompletionError` when more than one step is possible,
+when no step is possible before the end, or when the step limit is reached. It
+throws `CancellationError` when the current task is cancelled, and rethrows the
+evaluation error of a step. After an error the machine holds the state after
+its last completed step. A model with several processes, or without a control
+location, has no such method.
+
 ### Text in state
 
 A `String` field in authored state is stored in precomposed form (Unicode NFC).
@@ -422,6 +432,8 @@ compares the native value with its TLA+ output.
 | Generated `Action` | Represents declared actions and their typed parameters. |
 | Generated `state` | Reads the complete current generated state. |
 | Generated `send(_:)` | Applies one typed action or throws. |
+| Generated `runToCompletion(maximumSteps:)` | Runs one sequential algorithm to its end, one `send(_:)` step at a time. |
+| `RunToCompletionError` | Reports why a run stopped before the algorithm's end. |
 | Generated `isEnabled(_:)` | Tests whether one typed action is currently permitted. |
 | Generated `Actor` | Serializes access to one generated machine. |
 | Generated `enabledActions()` | Lists the typed actions enabled by the current state. |
