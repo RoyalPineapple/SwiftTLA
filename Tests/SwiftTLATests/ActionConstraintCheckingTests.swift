@@ -30,7 +30,7 @@ struct ActionConstraintCheckingTests {
     func rendersFormalActionConstraint() throws {
         let compilation = try syntaxSpecification(ActionConstrainedCounter.self, in: "ActionConstraintCheckingFixtures.swift")
         #expect(compilation.description.actionConstraint == "ActionConstraint")
-        let bundle = try compilation.render().plusCalBundle()
+        let bundle = try compiledFixture(ActionConstrainedCounter.self, in: "ActionConstraintCheckingFixtures.swift").render().plusCalBundle()
         #expect(bundle.root.tla.contains("ActionConstraint =="))
         #expect(bundle.cfg.contains("ACTION_CONSTRAINT ActionConstraint"))
     }
@@ -63,7 +63,7 @@ struct ActionConstraintCheckingTests {
         var application = initial
         try application.send(.advance)
         #expect(application.state.count == 1)
-        let bundle = try syntaxSpecification(ActionConstrainedRegisterCounter.self, in: "ActionConstraintCheckingFixtures.swift").render().plusCalBundle()
+        let bundle = try compiledFixture(ActionConstrainedRegisterCounter.self, in: "ActionConstraintCheckingFixtures.swift").render().plusCalBundle()
         #expect(bundle.root.tla.contains("TLCSet"))
         #expect(bundle.cfg.contains("ACTION_CONSTRAINT ActionConstraint"))
     }

@@ -65,7 +65,7 @@ struct TypedFiniteConstantTests {
         #expect(spec.constants == [ConstantDecl(name, .set([.int(1), .int(2)])),
                                     ConstantDecl(sibling, .set([.int(3)]))])
         let compilation = try spec.compile()
-        let bundle = try compilation.render().tlaBundle
+        let bundle = try compilation.renderResolvedProgram().tlaBundle
         let binding = try #require(bundle.cfg.split(separator: "\n").first {
             $0.hasPrefix("CONSTANT ") && $0.hasSuffix(" = {1, 2}")
         })
@@ -122,8 +122,8 @@ struct TypedFiniteConstantTests {
                 .set([.string("a2"), .string("a3")])
             ]))
         ])
-        #expect(try syntaxSpecification(NestedFiniteConstantGeneratedModel.self, in: "TypedFiniteConstantTests.swift").render().tlaBundle.tla.contains("ASSUME Value = {\"v1\", \"v2\"}"))
-        #expect(try syntaxSpecification(NestedFiniteConstantGeneratedModel.self, in: "TypedFiniteConstantTests.swift").render().tlaBundle.tla.contains("ASSUME Quorum = {{\"a1\", \"a2\"}, {\"a2\", \"a3\"}}"))
+        #expect(try compiledFixture(NestedFiniteConstantGeneratedModel.self, in: "TypedFiniteConstantTests.swift").render().tlaBundle.tla.contains("ASSUME Value = {\"v1\", \"v2\"}"))
+        #expect(try compiledFixture(NestedFiniteConstantGeneratedModel.self, in: "TypedFiniteConstantTests.swift").render().tlaBundle.tla.contains("ASSUME Quorum = {{\"a1\", \"a2\"}, {\"a2\", \"a3\"}}"))
     }
 
     @Test func parserRejectsUnconsumedConstantSyntax() throws {

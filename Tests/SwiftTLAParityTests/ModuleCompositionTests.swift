@@ -15,7 +15,7 @@ import UpstreamParity
       Variable(x, 0)
       Action("inc") { x.becomes(x + 1).when(x < 3) }
     }
-    let tla = try spec.compile().render().tlaBundle.tla
+    let tla = try spec.compile().renderResolvedProgram().tlaBundle.tla
     #expect(tla.contains("CONSTANTS N"))
     #expect(tla.contains("ASSUME"))
   }
@@ -27,7 +27,7 @@ import UpstreamParity
       Action("advance") { x.becomes(x + 1).when(x < 3) }
       WeakFairnessNext()
     }
-    let tla = try spec.compile().render().tlaBundle.tla
+    let tla = try spec.compile().renderResolvedProgram().tlaBundle.tla
     #expect(tla.contains("WF_x(Next)"))  // single var → no tuple brackets
   }
 
@@ -41,9 +41,9 @@ import UpstreamParity
       WeakFairnessNext()
     }
 
-    #expect(try spec.compile().render().tlaBundle.cfg.contains("CONSTRAINT StateConstraint"))
-    #expect(!(try spec.compile().render().tlaBundle.cfg.contains("CONSTRAINT (")))
-    #expect(!(try spec.compile().render().tlaBundle.cfg.contains("WF_")))
+    #expect(try spec.compile().renderResolvedProgram().tlaBundle.cfg.contains("CONSTRAINT StateConstraint"))
+    #expect(!(try spec.compile().renderResolvedProgram().tlaBundle.cfg.contains("CONSTRAINT (")))
+    #expect(!(try spec.compile().renderResolvedProgram().tlaBundle.cfg.contains("WF_")))
   }
 
   @Test func generatedCfgAssignsConstants() throws {
@@ -53,7 +53,7 @@ import UpstreamParity
       Variable(x, 0)
     }
 
-    #expect(try spec.compile().render().tlaBundle.cfg.contains("CONSTANT N = 3"))
+    #expect(try spec.compile().renderResolvedProgram().tlaBundle.cfg.contains("CONSTANT N = 3"))
   }
 
   @Test func invariantOutput() throws {
@@ -63,7 +63,7 @@ import UpstreamParity
       Action("inc") { x.becomes(x + 1).when(x < 3) }
       Invariant("Safety") { x >= 0 }
     }
-    let bundle = try spec.compile().render().tlaBundle
+    let bundle = try spec.compile().renderResolvedProgram().tlaBundle
     #expect(bundle.tla.split(separator: "\n").contains(
       #"Safety == __Test_Int64GreaterEqual(x, <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>)"#))
     #expect(bundle.cfg.contains("INVARIANT Safety"))
@@ -76,7 +76,7 @@ import UpstreamParity
       Variable(x, 0)
       Action("inc") { x.becomes(x + 1).when(x < 3) }
     }
-    let tla = try spec.compile().render().tlaBundle.tla
+    let tla = try spec.compile().renderResolvedProgram().tlaBundle.tla
     #expect(tla.contains("Min(m, n) == (IF (m < n) THEN m ELSE n)"))
   }
 
@@ -87,7 +87,7 @@ import UpstreamParity
       Variable(x, 0)
       Action("inc") { x.becomes(x + 1).when(x < 3) }
     }
-    let tla = try spec.compile().render().tlaBundle.tla
+    let tla = try spec.compile().renderResolvedProgram().tlaBundle.tla
     #expect(tla.contains("Naturals"))
   }
 }

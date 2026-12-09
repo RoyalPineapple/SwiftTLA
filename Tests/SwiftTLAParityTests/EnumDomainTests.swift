@@ -12,7 +12,7 @@ struct EnumDomainTests {
           || (mode == IntEnumToggleModel.Mode.active) && mode.becomes(IntEnumToggleModel.Mode.idle)
       }
     }
-    let tla = try spec.compile().render().tlaBundle.tla
+    let tla = try spec.compile().renderResolvedProgram().tlaBundle.tla
     #expect(tla.contains("mode = 0"))
     #expect(tla.contains("toggle =="))
   }
@@ -27,7 +27,7 @@ struct EnumDomainTests {
           || (state == StringEnumToggleModel.Status.off) && state.becomes(StringEnumToggleModel.Status.on)
       }
     }
-    let tla = try spec.compile().render().tlaBundle.tla
+    let tla = try spec.compile().renderResolvedProgram().tlaBundle.tla
     #expect(tla.contains("state = \(TLAValue.string("é").description)"))
     #expect(tla.contains("toggle =="))
   }
@@ -43,7 +43,7 @@ struct EnumDomainTests {
       }
       Invariant("TypeOK") { (mode == IntEnumToggleModel.Mode.idle) || (mode == IntEnumToggleModel.Mode.active) }
     }
-    let bundle = try spec.compile().render().tlaBundle
+    let bundle = try spec.compile().renderResolvedProgram().tlaBundle
     #expect(bundle.tla.contains("MODULE"))
     #expect(bundle.tla.contains("VARIABLES mode"))
     #expect(bundle.cfg.contains("INVARIANT TypeOK"))
@@ -58,7 +58,7 @@ struct EnumDomainTests {
         (phase == IntEnumToggleModel.Mode.idle) && phase.stays
       }
     }
-    let tla = try spec.compile().render().tlaBundle.tla
+    let tla = try spec.compile().renderResolvedProgram().tlaBundle.tla
     #expect(tla.contains("UNCHANGED phase"))
   }
 

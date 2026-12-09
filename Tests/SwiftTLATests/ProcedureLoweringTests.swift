@@ -88,7 +88,7 @@ struct ProcedureLoweringTests {
         #expect(AlgorithmValidator.validate(model).isEmpty)
         let spec = TLASpec(model.name) { Algorithm(model: model) }
         let compilation = try spec.compile()
-        let rendered = try compilation.render().tlaBundle.root.tla
+        let rendered = try compilation.renderResolvedProgram().tlaBundle.root.tla
         #expect(rendered.contains("pc' = \"enter\""))
         #expect(rendered.contains("pc' = \"procedure.work.enter\"") == false)
         #expect(rendered.contains("[procedure |-> \"work\", pc |->"))

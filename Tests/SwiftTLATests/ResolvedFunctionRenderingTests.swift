@@ -39,7 +39,7 @@ struct ResolvedFunctionRenderingTests {
         let module = try program.renderModule()
         #expect(module.renderedModuleSource.contains("Next == FALSE\n"))
         #expect(module.configuration.checkDeadlock)
-        let formal = try compilation.render()
+        let formal = try compilation.renderResolvedProgram()
         #expect(formal.tlaBundle.tla.contains("Next == FALSE\n"))
         #expect(formal.checksDeadlock)
     }

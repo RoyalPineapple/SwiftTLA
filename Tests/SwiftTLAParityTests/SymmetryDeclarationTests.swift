@@ -10,7 +10,7 @@ struct SymmetryDeclarationTests {
       Invariant("TypeOK") { x >= 1 }
       Symmetry("x", [1, 2, 3] as Set<Int>)
     }
-    let rendered = try spec.compile().render()
+    let rendered = try spec.compile().renderResolvedProgram()
     let tla = rendered.tlaBundle.tla
     #expect(tla.contains("EXTENDS Integers, FiniteSets, Sequences, TLC"))
     #expect(tla.contains("Symmx == Permutations({1, 2, 3})"))
@@ -75,7 +75,7 @@ struct SymmetryDeclarationTests {
       actions: [], invariants: [],
       symmetrySets: [.init(variableName: "value", values: [.int(2), .int(1)])]
     ).compile()
-    let rendered = try compilation.render().tlaBundle.tla
+    let rendered = try compilation.renderResolvedProgram().tlaBundle.tla
     #expect(rendered.contains("Symmvalue == Permutations({1, 2})"))
   }
 
