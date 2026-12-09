@@ -41,6 +41,9 @@ package struct CompiledProgram: Sendable {
     package let bindingTypes: [BinderID: CompiledValueType]
     package let binderNames: [BinderID: String]
     package let functions: [ResolvedFunction]
+    /// The author's operator name for a function that is the only instance of one of this module's own definitions.
+    /// A function without an entry is exported under a generated name.
+    package var authoredFunctionNames: [ResolvedFunctionID: String] = [:]
     let authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan?
     package subscript(_ id: ResolvedFunctionID) -> ResolvedFunction { functions[id.ordinal] }
     package subscript(_ id: ActionID) -> CompiledAction { behavior.actions[id.ordinal] }

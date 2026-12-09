@@ -499,6 +499,8 @@ struct CompiledTLARenderer {
     var groupTotalRecordFields = false
     var shapeOperators: ShapeOperators?
     var configuredInt64: ConfiguredInt64?
+    /// Names the author gave to resolved functions. The owner reserves them against generated names.
+    var functionNames: [ResolvedFunctionID: String] = [:]
 
     var expressionOutlines = ExpressionOutlining()
     var outlineValues: [CompiledExpression: String] = [:]
@@ -662,6 +664,7 @@ struct CompiledTLARenderer {
 
     private func resolvedFunctionName(_ id: ResolvedFunctionID) throws -> String {
         guard functions.indices.contains(id.ordinal) else { throw missing("resolved function", id.ordinal) }
+        if let name = functionNames[id] { return name }
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
             .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
             .union(layout.properties.map(\.formalName))
