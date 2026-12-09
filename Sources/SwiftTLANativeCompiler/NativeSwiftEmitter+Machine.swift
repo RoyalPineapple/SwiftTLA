@@ -1258,7 +1258,10 @@ extension NativeSwiftEmitter {
         let guards = action.guardOutlining.flatMap { $0.calls.isEmpty ? nil : NativeCheckingGuards($0) }
         if let steps = compactSteps(for: action, body: action.body) {
             let api = model.api.actions.first { $0.compiledAction == action.id }
-            if api != nil, action.bindings.isEmpty, !convertsAuthoredStorage, let site = CollectionWrite(steps) {
+            if api != nil, action.bindings.isEmpty, !convertsAuthoredStorage,
+               let site = CollectionWrite(steps, usesSwiftStorage: {
+                   nativeSetIdentity(for: $0) == nil && nativeDictionaryIdentities(for: $0) == nil
+               }) {
                 let helper = try collectionCommit(site, steps: steps, action: action,
                     configurationParameters: configurationParameters)
                 return (helper, true)
