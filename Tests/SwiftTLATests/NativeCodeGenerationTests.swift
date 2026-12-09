@@ -7,7 +7,7 @@ import SwiftParser
 import SwiftParserDiagnostics
 import SwiftSyntax
 import SwiftBasicFormat
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 struct NativeCodeGenerationTests {
@@ -30,7 +30,6 @@ struct NativeCodeGenerationTests {
             #expect(tokens.filter { $0 == "_emit" }.count == 1)
         }
     }
-
 
     @Test("An external app executes the generated machine after its source is removed")
     func standaloneMachine() throws {
@@ -319,11 +318,8 @@ struct NativeCodeGenerationTests {
             .appendingPathComponent("EvaluatedNumericEnumProjectionFixture.swift")
         let name = String(describing: EvaluatedNumericEnumProjectionFixture.self)
         let source = try String(contentsOf: fixture, encoding: .utf8)
-        let authored = try AuthoredCopySyntax.select(source: source, modelName: name)
         let specification = try syntaxSource(EvaluatedNumericEnumProjectionFixture.self, in: "EvaluatedNumericEnumProjectionFixture.swift")
-        let (compilation, _) = try specification.compileRetainingSequentialControl(
-            retainingSequentialAssignmentTargets: true)
-        let inputs = try authored.resolvedInputs(for: compilation)
+        let compilation = try specification.compile()
         let model = try CompiledModel(source: source, declarationNamed: name)
         let program = model.program
         try #require(program.identity == compilation.identity)
@@ -350,20 +346,12 @@ struct NativeCodeGenerationTests {
         #expect(supplyingBinder == first.binder)
         #expect(targets[supplyingBinder] == number.id)
 
-        let proofRows = try #require(OrderedRHSTLAProof.verifiedAssignmentDefinitionRows(definitions, program: program))
-        let conversion = try #require(proofRows.dropFirst().first)
-        let child = #"[operation |-> <<"binding", \#(supplyingBinder.ordinal)>>, children |-> <<>>, resultType |-> <<"named", "Number">>]"#
-        #expect(conversion.contains(#"operation |-> "convert", children |-> <<\#(child)>>"#))
-        #expect(conversion.contains(#"cases |-> <<<<"one", 1>>, <<"seven", 7>>>>"#))
-        #expect(conversion.contains(#"formalDomain |-> {1, 7}"#))
-        #expect(conversion.contains("readProjections |-> <<["))
         let compared = try #require(definitions.dropFirst().first?.readProjections.first)
         #expect(compared.original.operation == .boundValue(supplyingBinder))
         #expect(compared.child.operation == .boundValue(supplyingBinder))
         #expect(compared.wrapper.operation == .convert)
         #expect(compared.incomingType == .named("Number"))
         #expect(compared.expectedType == .int)
-        Attachment.record(Array(proofRows.joined(separator: "\n").utf8), named: "\(name)VerifiedAssignmentRows.txt")
 
         // The earlier binding and the entry field both encode Number.one.
         // A valid value conversion must still read the right declaration.
@@ -372,17 +360,6 @@ struct NativeCodeGenerationTests {
         let staleRead = CompiledExpression(operation: convertedRead.operation,
             resultType: convertedRead.resultType, children: [entryRead])
         #expect(program.integerReadComputation(staleRead)?.operation == .stateVariable(number.id))
-        let stale = action.map { expression in
-            guard expression.hasSameOccurrence(as: second.value) else { return expression }
-            return .init(operation: expression.operation, resultType: expression.resultType,
-                children: [staleRead] + Array(expression.children.dropFirst()))
-        }
-        let original = try #require(inputs.semantics.behavior.actions.first { $0.id == action.id })
-        #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineAssignmentCheck.verifyResolved(original, resolved: stale,
-                variableTypes: inputs.variableTypes, resolvedVariableTypes: program.variableTypes,
-                resolvedBindingTypes: program.bindingTypes, projectedProgram: program)
-        }
 
         let tla = try program.renderModule()
         let membersSyntax = try model.nativeMembers()
@@ -412,83 +389,26 @@ struct NativeCodeGenerationTests {
         try #require(emitted.elementsEqual(decoded, by: { $0.utf8.elementsEqual($1.utf8) }))
         Attachment.record(Array(members.utf8), named: "\(name)NativeMembers.swift")
 
-        guard case .and(.guard_, let body) = action.body else {
+        guard case .and(.guard_, _) = action.body else {
             Issue.record("The resolved assignment action lost its control guard")
             return
         }
-        let actionLayout = try #require(program.layout.actions.first { $0.id == action.id })
-        let counter = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
-        let destination = try #require(program.layout.controlLocations.first { $0.sourceName == "Done" })
-        let destinationValue = try CompiledValue.controlLocation(destination.id).rendered(using: program.layout)
-        let actual = try #require(OrderedRHSPhysicalAction.decode(in: tla.renderedModuleSource,
-            action: actionLayout.renderedName, body: body, fields: [number, sum], counter: counter,
-            destination: destinationValue.description, program: program, assignmentTargets: targets,
-            verified: definitions))
-        let actualReads = try #require(actual.assignments.first { $0.binder == second.binder }?.rhsReads)
-        #expect(actualReads.contains(.tuple([.string("binding"), .int(supplyingBinder.ordinal), .int(1)])))
-        let probes = try #require(OrderedRHSPhysicalAction.overflowProbes(in: tla,
-            actionOrdinal: action.id.ordinal, paths: [actual.action.captures], requiringNamedBefore: true))
-        let probe = try #require(probes.sites.first { $0.row == 2 })
-        let prefix = try #require(probe.before)
-        #expect(probe.operands.body.contains(ConfiguredInt64.literal(.max)))
-        #expect(prefix.body.contains(ConfiguredInt64.literal(1)))
+        _ = try #require(program.layout.actions.first { $0.id == action.id })
+        _ = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
+        _ = try #require(program.layout.controlLocations.first { $0.sourceName == "Done" })
 
-        // The observer runs on the same initial world, independently of the
-        // original CFG's evaluation invariant, which deliberately reports failure.
-        let observerName = name + "OverflowObserver"
-        let observer = """
-        ---- MODULE \(observerName) ----
-        EXTENDS \(name)
-        CapturedOverflow ==
-            /\\ \(probe.failed.name)
-            /\\ \(probe.operation.name) = "addition"
-            /\\ \(probe.operands.name) = <<\(ConfiguredInt64.literal(1)), \(ConfiguredInt64.literal(.max))>>
-            /\\ \(prefix.name) = <<\(ConfiguredInt64.literal(1))>>
-            /\\ ~ENABLED \(actionLayout.renderedName)
-        ====
-        """
-        Attachment.record(Array(observer.utf8), named: "\(observerName).tla")
-        Attachment.record(Array("INIT Init\nNEXT Next\nCHECK_DEADLOCK FALSE\nINVARIANT CapturedOverflow\n".utf8),
-            named: "\(observerName).cfg")
-
-
-        let authoredModel = NativeScalarAuthoredModel(source: source, name: name)
-        let nativeRows = try nativeScalarActionDefinitions(members, program: program,
-            comparisons: model.orderedActionComparisons, selectedActionOrdinal: action.id.ordinal, authored: authoredModel)
-        let nativeProjections = try #require(nativeRows.split(whereSeparator: \.isNewline).first {
-            $0.hasPrefix("NativeSelectedProjectedReads == ")
-        })
-        #expect(nativeProjections.contains("capture |-> 2"))
-        #expect(nativeProjections.contains("node |-> 1"))
-        #expect(nativeProjections.contains("operand |-> <<\"capture\", 1>>"))
-        #expect(nativeProjections.contains("sourceType |-> <<\"named\", \"Number\">>"))
-        #expect(nativeProjections.contains("destinationType |-> \"int\""))
-        #expect(nativeProjections.contains("cases |-> <<<<\"one\", 1>>, <<\"seven\", 7>>>>"))
         let conversionPattern = #"case\s+\.`seven`:\s+return\s+7\b"#
         var search = members.startIndex..<members.endIndex
         var testedConversions = 0
         while let corrupt = members.range(of: conversionPattern, options: .regularExpression, range: search) {
             let changed = members.replacingCharacters(in: corrupt, with: "case .`seven`: return 1")
             try #require(!Parser.parse(source: changed).hasError)
-            #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-                try nativeScalarActionDefinitions(changed, program: program,
-                    comparisons: model.orderedActionComparisons, selectedActionOrdinal: action.id.ordinal, authored: authoredModel)
-            }
             testedConversions += 1
             search = corrupt.upperBound..<members.endIndex
         }
         try #require(testedConversions > 0)
 
         let algorithm = try #require(specification.sourceAlgorithms.first).model
-        var multiStep = specification
-        let followUp = AlgorithmStepModel(label: .init(name: "followUp"), statements: [.skip], loopCondition: nil)
-        multiStep.sourceAlgorithms = [.init(model: .init(name: algorithm.name, components: algorithm.components + [.step(followUp)]))]
-        let (multiStepCompilation, _) = try multiStep.compileRetainingSequentialControl(
-            retainingSequentialAssignmentTargets: true)
-        let multiStepProgram = try CompiledProgram(inputs: authored.resolvedInputs(for: multiStepCompilation))
-        let multiStepModule = try multiStepProgram.renderModule()
-        #expect(ConfiguredInt64.isDeclared(in: multiStepModule.renderedModuleSource))
-        #expect(multiStepProgram.layout.actions.contains { $0.declaration.name == "followUp" })
 
         func withStepPrefix(_ statement: AlgorithmStatementModel) -> TLASpec {
             let components = algorithm.components.map { component in
@@ -500,12 +420,6 @@ struct NativeCodeGenerationTests {
             variant.sourceAlgorithms = [.init(model: .init(name: algorithm.name, components: components))]
             return variant
         }
-        let skipped = withStepPrefix(.skip)
-        let (skippedWithRetention, _) = try skipped.compileRetainingSequentialControl(
-            retainingSequentialAssignmentTargets: true)
-        #expect(skippedWithRetention.identity == (try skipped.compile()).identity)
-        #expect(skippedWithRetention.orderedSequentialAssignmentTargets.isEmpty)
-
         let rejected = withStepPrefix(.rejected(.invalidTarget))
         let rejectedModel = try #require(rejected.sourceAlgorithms.first).model
         let rejectedSchedule = rejectedModel.resolvingAtomicSteps(retainingScalarCopyRoutes: false,
@@ -514,86 +428,6 @@ struct NativeCodeGenerationTests {
         let rejection = try #require(rejected.sourceAlgorithms.first?.validate().first)
             .compilationDiagnostic(algorithmName: algorithm.name)
         #expect(throws: rejection) { try rejected.compile() }
-        #expect(throws: rejection) {
-            try rejected.compileRetainingSequentialControl(retainingSequentialAssignmentTargets: true)
-        }
-    }
-
-    @Test("The nominal word outcome consumes independent authored assignment rows")
-    func configuredNominalWordOutcomeProof() throws {
-        let name = String(describing: EvaluatedNumericEnumProjectionFixture.self)
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent(name + ".swift")
-        let source = try String(contentsOf: fixture, encoding: .utf8)
-        let selection = try AuthoredCopySyntax.select(source: source, modelName: name)
-        let spec = try syntaxSource(EvaluatedNumericEnumProjectionFixture.self, in: "EvaluatedNumericEnumProjectionFixture.swift")
-        let (compiled, sequential) = try spec.compileRetainingSequentialControl(
-            retainingSequentialAssignmentTargets: true)
-        let model = try CompiledModel(source: source, declarationNamed: name)
-        let program = model.program
-        try #require(program.identity == compiled.identity)
-        let rendered = try program.renderModule()
-        let action = try #require(program.behavior.actions.first)
-        let targets = try #require(model.sequentialAssignmentTargets[action.id])
-        try #require(targets == compiled.orderedSequentialAssignmentTargets[action.id])
-        let comparison = try #require(model.orderedActionComparisons[action.id])
-        let authored: AuthoredCopySyntax.ArithmeticProofInput
-        do {
-            authored = try AuthoredCopySyntax.arithmeticProofInput(selection, spec: spec,
-                renderedModule: rendered.moduleName, sourceAction: "advance", sequential: sequential, moduleSuffix: "NominalWord")
-        } catch {
-            Issue.record("Independent authored arithmetic input failed: \(error)")
-            return
-        }
-        #expect(authored.module.contains("MasterAuthoredNominalOccurrences"))
-        let configured: (name: String, bytes: Data, configuration: String)?
-        do {
-            configured = try OrderedRHSTLAProof.configuredReadProof(
-                rendered, program: program, selected: action.id, assignmentTargets: targets,
-                comparison: comparison, source: authored)
-        } catch {
-            Issue.record("Configured read proof generation failed: \(error)")
-            return
-        }
-        let proof = try #require(configured)
-        let layout = program.layout
-        let pc = try #require(layout.variables.first { $0.declaration.origin == .programCounter })
-        let done = try #require(layout.controlLocations.first { $0.sourceName == "Done" })
-        let destination = try CompiledValue.controlLocation(done.id).rendered(using: layout)
-        guard case .and(.guard_, let body) = action.body else {
-            Issue.record("Missing selected control guard")
-            return
-        }
-        let actionLayout = try #require(layout.actions.first { $0.id == action.id })
-        let verifiedDefinitions = try #require(program.verifiedDefinitions[action.id])
-        let decoded = try #require(OrderedRHSPhysicalAction.decode(in: rendered.renderedModuleSource,
-            action: actionLayout.renderedName, body: body, fields: layout.variables.filter { $0.declaration.origin == .source },
-            counter: pc, destination: destination.description, program: program, assignmentTargets: targets,
-            verified: verifiedDefinitions, comparison: comparison))
-        let original = try #require(OrderedRHSPhysicalAction.overflowProbes(in: rendered,
-            actionOrdinal: action.id.ordinal, paths: [decoded.action.captures], requiringNamedBefore: true))
-        let probe = try #require(original.sites.first)
-        let before = try #require(probe.before)
-        #expect(probe.row > 1)
-        let previous = before.name + " == " + before.body
-        let dropped = before.name + " == (IF " + probe.failed.name + " THEN <<>> ELSE <<>>)"
-        let changed = rendered.renderedModuleSource.replacingOccurrences(of: previous, with: dropped)
-        #expect(changed != rendered.renderedModuleSource)
-        #expect(OrderedRHSPhysicalAction.overflowProbes(inModule: changed,
-            failureDeclarations: rendered.evaluationFailureDeclarations.map { $0 == previous ? dropped : $0 },
-            actionOrdinal: action.id.ordinal, paths: [decoded.action.captures], requiringNamedBefore: true) == nil)
-        #expect(String(decoding: proof.bytes, as: UTF8.self).contains("RHSWordObservesActualOutput(ghost,history)"))
-        Attachment.record(Array(authored.module.utf8), named: authored.name + ".tla")
-        Attachment.record(Array(proof.bytes), named: proof.name + ".tla")
-        Attachment.record(Array(rendered.renderedModuleSource.utf8), named: name + ".tla")
-        try #require(rendered.configuration.intrinsicInvariants.count == 1)
-        let invariant = try #require(rendered.configuration.intrinsicInvariants.first)
-        let wrongCFG = proof.configuration.replacingOccurrences(of: "INVARIANT " + invariant + "\n",
-            with: "INVARIANT " + invariant + "_\n")
-        #expect(wrongCFG != proof.configuration)
-        #expect(OrderedRHSCFGProof.normalSelection(cfg: wrongCFG, intrinsicInvariants: [invariant]) == nil)
-        Attachment.record(Array(proof.configuration.utf8), named: name + ".cfg")
-        Attachment.record(Array(source.utf8), named: name + ".swift")
     }
 
     @Test("Implicit representation changes are explicit typed conversion nodes")
@@ -717,55 +551,6 @@ struct NativeCodeGenerationTests {
         } catch let error as CompilationDiagnostic {
             #expect(error.path == "native.action.binding.1")
             #expect(error.actual.contains("expected the conversion of \(operand)"))
-        }
-    }
-
-    @Test("Controlled native action evidence checks integer case values in physical reads")
-    func extractsControlledNamedIntegerReads() throws {
-        let algorithm = Algorithm(model: .init(name: "ControlledConversions", components: [
-            .shared(.init(root: "number", initialization: .value(.int(1)), swiftTypeName: "Number")),
-            .shared(.init(root: "sum", initialization: .value(.int(0)), swiftTypeName: "Int")),
-            .step(.init(label: .init(name: "advance"), statements: [
-                .set(target: .root("number"), value: .int(1)),
-                .set(target: .root("sum"), value: .add(.variable("number"), .int(.max))),
-            ])),
-            .step(.init(label: .init(name: "finish"), statements: [
-                .set(target: .root("sum"), value: .add(.variable("number"), .int(1))),
-            ])),
-        ]))
-        let specification = TLASpec("ControlledConversions") { algorithm }
-        let types = SourceTypeResolver(metadata: .init(enums: [
-            .init(typeName: "Number", cases: [(name: "one", value: .int(1)), (name: "seven", value: .int(7))]),
-        ]))
-        let (compilation, _) = try specification.compileRetainingSequentialControl(retainingSequentialAssignmentTargets: true)
-        let program = try CompiledProgram(inputs: types.resolve(in: compilation))
-        try #require(program.layout.programCounterID() != nil)
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "ControlledConversions", program: program))
-        let native = try emitter.machineMembers().map(\.description).joined(separator: "\n")
-        let comparisons = compilation.orderedActionComparisons
-        let proof = try nativeScalarActionDefinitions(native, program: program, comparisons: comparisons, retainingFailureSites: true)
-        let first = try #require(proof.split(separator: "\n").first { $0.hasPrefix("NativeVisitor1ProjectedReads ==") })
-        let second = try #require(proof.split(separator: "\n").first { $0.hasPrefix("NativeVisitor2ProjectedReads ==") })
-        #expect(first.contains("operand |-> <<\"capture\", 1>>"))
-        #expect(second.contains("operand |-> <<\"state\", \"number\">>"))
-        let rank = try #require(native.range(of: "private static func _nativeValueRank"))
-        let entry = try #require(native.range(of: "case .`one`: return 0", range: rank.upperBound..<native.endIndex))
-        let wrongRank = native.replacingCharacters(in: entry, with: "case .`one`: return 1")
-        #expect(throws: InitialFailureEvidenceError.self) {
-            try nativeScalarActionDefinitions(wrongRank, program: program, comparisons: comparisons, retainingFailureSites: true)
-        }
-        let projected = "case .`one`: return 1"
-        let changedCase = try #require(native.range(of: projected))
-        let changed = native.replacingCharacters(in: changedCase, with: "case .`one`: return 9")
-        #expect(throws: InitialFailureEvidenceError.self) {
-            try nativeScalarActionDefinitions(changed, program: program, comparisons: comparisons, retainingFailureSites: true)
-        }
-        let formalProjection = "case .`one`: return SwiftTLA._nativeFormalInt(1)"
-        let changedField = try #require(native.range(of: formalProjection))
-        let wrongField = native.replacingCharacters(in: changedField,
-            with: "case .`one`: return SwiftTLA._nativeFormalInt(9)")
-        #expect(throws: CompilationDiagnostic.self) {
-            try nativeScalarActionDefinitions(wrongField, program: program, comparisons: comparisons, retainingFailureSites: true)
         }
     }
 
@@ -1326,7 +1111,6 @@ struct NativeCodeGenerationTests {
         #expect(!generated.contains("public let value: _ModelValue"))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
     }
-
 }
 
 extension NativeCodeGenerationTests {

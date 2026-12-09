@@ -43,6 +43,7 @@ let package = Package(
         ], swiftSettings: settings),
         .target(name: "SwiftTLAModelExpansion", dependencies: [
             "SwiftTLA", "SwiftTLANativeCompiler", "SwiftTLACompilerSupport",
+            .product(name: "SwiftBasicFormat", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
@@ -50,18 +51,19 @@ let package = Package(
             .product(name: "SwiftParser", package: "swift-syntax")
         ], swiftSettings: settings),
         .macro(name: "SwiftTLAPlugin", dependencies: [
-            "SwiftTLAModelExpansion",
-            "SwiftTLACompilerSupport",
-            "SwiftTLANativeCompiler",
-            "SwiftTLA",
-            .product(name: "SwiftBasicFormat", package: "swift-syntax"),
-            .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+            "SwiftTLAModelExpansion", "SwiftTLA",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
+        ], swiftSettings: settings),
+        // Expands a model source file to plain Swift, the way the compiler plugin does.
+        .executableTarget(name: "swifttla-generate", dependencies: [
+            "SwiftTLAModelExpansion", "SwiftTLA",
+            .product(name: "SwiftBasicFormat", package: "swift-syntax"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
-            .product(name: "SwiftDiagnostics", package: "swift-syntax"),
-            .product(name: "SwiftParser", package: "swift-syntax")
-        ], swiftSettings: settings),
+            .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax")
+        ], path: "Sources/SwiftTLAGenerate", swiftSettings: settings),
         .target(
             name: "UpstreamParity",
             dependencies: [
@@ -80,7 +82,10 @@ let package = Package(
 )
 
 // Build the repository's integrated validation suites when the ports are checked out alongside them.
-let hasPorts = FileManager.default.fileExists(atPath: Context.packageDirectory + "/Ports/Package.swift")
+// The upstream example ports, their comparisons and their tests are built on request only:
+// set SWIFTTLA_UPSTREAM_EXAMPLES=1. The default build is the product and its own tests.
+let hasPorts = Context.environment["SWIFTTLA_UPSTREAM_EXAMPLES"] == "1"
+    && FileManager.default.fileExists(atPath: Context.packageDirectory + "/Ports/Package.swift")
 if hasPorts {
     package.targets += [
         .target(name: "UpstreamFormalModules", dependencies: ["SwiftTLA"],
@@ -103,7 +108,7 @@ if hasPorts {
             "SwiftTLAMacros",
             "UpstreamPorts", "UpstreamFormalModules",
             "UpstreamParity",
-            "SwiftTLAPlugin", "SwiftTLAModelExpansion", "PortTestScope",
+            "SwiftTLAModelExpansion", "PortTestScope",
             "SwiftTLANativeCompiler",
             "SwiftTLACompilerSupport",
             crypto
@@ -117,7 +122,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
         .testTarget(name: "SwiftTLATests", dependencies: [
             "SwiftTLA",
             "SwiftTLAMacros",
-            "SwiftTLAPlugin", "SwiftTLAModelExpansion",
+            "SwiftTLAModelExpansion",
             "SwiftTLANativeCompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity",

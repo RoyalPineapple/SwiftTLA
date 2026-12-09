@@ -3,7 +3,7 @@ import UpstreamParity
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 struct SymbolicActionExportTests {

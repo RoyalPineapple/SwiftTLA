@@ -1,4 +1,4 @@
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 @testable import SwiftTLA
 import SwiftParser

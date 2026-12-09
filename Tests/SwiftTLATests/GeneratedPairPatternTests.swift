@@ -1,4 +1,4 @@
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 import Foundation
 import Testing
 @testable import SwiftTLA

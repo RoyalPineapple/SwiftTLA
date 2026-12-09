@@ -1,30 +1,3 @@
-package struct DirectCopySource: Codable, Equatable, Sendable {
-    package struct Copy: Codable, Equatable, Sendable {
-        package let target: String
-        package let read: String
-    }
-
-    package struct Row: Codable, Equatable, Sendable {
-        package let label: String
-        package let copies: [Copy]
-    }
-
-    package let algorithm: String
-    package let fields: Set<String>
-    package let rows: [Row]
-
-    private enum CodingKeys: String, CodingKey {
-        case algorithm, fields, rows
-    }
-
-    package func encode(to encoder: any Encoder) throws {
-        var values = encoder.container(keyedBy: CodingKeys.self)
-        try values.encode(algorithm, forKey: .algorithm)
-        try values.encode(fields.sorted(), forKey: .fields)
-        try values.encode(rows, forKey: .rows)
-    }
-}
-
 package struct AlgorithmModel: Sendable {
     package let name: String
     package let displayLabel: String?
@@ -182,18 +155,6 @@ package struct AlgorithmModel: Sendable {
         let resolved = AlgorithmModel(name: name, sequentialFairness: sequentialFairness,
             components: components.map(component))
         return (resolved, scalarCopies, assignmentTargets)
-    }
-
-    package func directScalarCopyInput(enclosingIntRoots: Set<String>) -> DirectCopySource? {
-        let steps = sequentialSteps
-        guard let roots = orderedIntCopyRoots(enclosingIntRoots: enclosingIntRoots), !steps.isEmpty,
-              components.count == roots.subtracting(enclosingIntRoots).count + steps.count else { return nil }
-        var rows: [DirectCopySource.Row] = []
-        for step in steps {
-            guard let copies = directScalarCopyOperands(step.statements, roots: roots) else { return nil }
-            rows.append(.init(label: step.label.name, copies: copies))
-        }
-        return DirectCopySource(algorithm: name, fields: roots, rows: rows)
     }
 
     private func orderedIntCopyRoots(enclosingIntRoots: Set<String>) -> Set<String>? {
@@ -838,11 +799,16 @@ package indirect enum AlgorithmStatementModel: Sendable, Equatable {
     case skip
 }
 
+private struct DirectScalarCopy {
+    let target: String
+    let read: String
+}
+
 private func directScalarCopyOperands(
     _ statements: [AlgorithmStatementModel], roots: Set<String>
-) -> [DirectCopySource.Copy]? {
+) -> [DirectScalarCopy]? {
     guard !statements.isEmpty else { return nil }
-    var copies: [DirectCopySource.Copy] = []
+    var copies: [DirectScalarCopy] = []
     for statement in statements {
         guard case .set(.root(let target), .variable(let read)) = statement,
               roots.contains(target), roots.contains(read) else { return nil }

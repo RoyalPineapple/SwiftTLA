@@ -2,7 +2,7 @@ import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 
 struct PositiveReachabilityTests {
     @Test("one native report keeps the selected invariant and the path to each positive goal")

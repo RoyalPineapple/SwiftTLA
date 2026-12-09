@@ -85,21 +85,6 @@ extension NativeSwiftEmitter {
         guard let validationIndex = machineDeclarations.firstIndex(where: {
             $0.as(FunctionDeclSyntax.self)?.name.text == "visitValidationOutcomes"
         }) else { throw unsupported("missing visitValidationOutcomes declaration") }
-        if let source = model.directCopySource {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys]
-            let encoded = try encoder.encode(source).base64EncodedString()
-            var pieces: [TriviaPiece] = [
-                .newlines(1), .lineComment("// SwiftTLA.DirectCopySource.v1 " + encoded), .newlines(1)
-            ]
-            if let lexical = model.directCopyLexicalSource {
-                let encodedLexical = try encoder.encode(lexical).base64EncodedString()
-                pieces += [.lineComment("// SwiftTLA.DirectCopyLexicalSource.v1 " + encodedLexical), .newlines(1)]
-            }
-            let receipt = Trivia(pieces: pieces)
-            machineDeclarations[validationIndex].leadingTrivia =
-                receipt + machineDeclarations[validationIndex].leadingTrivia
-        }
         try verifyGeneratedValidationDelegationOutput(machineDeclarations[validationIndex])
         declarations += machineDeclarations
         declarations += try nativeDeclarations("""
@@ -198,15 +183,7 @@ extension NativeSwiftEmitter {
         declarations += try formalProjectionDeclarations()
         declarations += try actionDeclarations()
         declarations += try updateDeclarations()
-        var initialization = try initialDeclarations(parameters: configurationParameters, arguments: configurationArguments)
-        if let source = model.stackSeedSource {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys]
-            let receipt = try encoder.encode(source).base64EncodedString()
-            initialization[0].leadingTrivia = .lineComment("// SwiftTLA.OrderedIntStackSeedSource.v1 " + receipt)
-                + .newline + initialization[0].leadingTrivia
-        }
-        declarations += initialization
+        declarations += try initialDeclarations(parameters: configurationParameters, arguments: configurationArguments)
         let emittedActionIDs = Set(api.actions.map(\.compiledAction)).union(enabledActionIDs)
         if !emittedActionIDs.isEmpty {
             declarations += try nativeDeclarations("""

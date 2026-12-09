@@ -15,15 +15,6 @@ usage: scripts/local-validation.sh static
        scripts/local-validation.sh port-build [1|4] [debug|release]
        scripts/local-validation.sh swiftpm-test <test-filter> [1|4] [attachments-directory]
        scripts/local-validation.sh xcode-test <test-identifier>
-       scripts/local-validation.sh proof-step <retained-packet> <first-line> <last-line> [candidate-proof [byte-input [caller-byte-input]]]
-       append --also <first-line> <last-line> [candidate-proof [byte-input [caller-byte-input]]] for each additional independent selection from that packet (two workers)
-       scripts/local-validation.sh proof-tools
-       scripts/local-validation.sh proof-prepare <output-directory> <checked-proof> [ordered-copy-actions]
-       scripts/local-validation.sh proof-prepare <output-directory> compiler-expansion
-       scripts/local-validation.sh proof-prepare <output-directory> compiler-expansion-sil
-       scripts/local-validation.sh proof-prepare <output-directory> compiler-expansion-function
-       scripts/local-validation.sh proof-prepare <output-directory> compiler-expansion-helper
-       scripts/local-validation.sh proof-prepare <output-directory> compiler-expansion-native-artifact-field
 EOF
     exit 64
 }
@@ -39,16 +30,8 @@ require_positive_integer() {
     [[ "$value" =~ ^[1-9][0-9]*$ ]] || fail "$name must be a positive integer"
 }
 
-validate_proof_selection() {
-    [[ $# -ge 2 && $# -le 5 ]] || usage
-    require_positive_integer first-line "$1"
-    require_positive_integer last-line "$2"
-    [[ "$1" -le "$2" ]] || fail "first-line must not exceed last-line"
-}
-
 [[ "$(uname -s)" == "Darwin" ]] || fail "macOS is required"
 
-parallel_proof=false
 mode="${1:-}"
 case "$mode" in
     port-build)
@@ -56,7 +39,7 @@ case "$mode" in
         build_jobs="${2-1}"
         build_configuration="${3-debug}"
         ;;
-    static|proof-tools)
+    static)
         [[ $# -eq 1 ]] || usage
         ;;
     swiftpm-test)
@@ -74,30 +57,6 @@ case "$mode" in
         [[ $# -eq 2 && -n "${2:-}" && "${2:-}" != -* ]] || usage
         selector="$2"
         ;;
-    proof-step)
-        packet="${2:-}"
-        [[ -n "$packet" ]] || usage
-        shift 2
-        proof_arguments=("$packet")
-        while :; do
-            selection=()
-            while [[ $# -gt 0 && "$1" != --also ]]; do
-                selection+=("$1")
-                shift
-            done
-            [[ ${#selection[@]} -ge 2 ]] || usage
-            validate_proof_selection "${selection[@]}"
-            proof_arguments+=("${selection[@]}")
-            [[ $# -gt 0 ]] || break
-            shift
-            proof_arguments+=(--also)
-            parallel_proof=true
-        done
-        ;;
-    proof-prepare)
-        [[ $# -eq 3 || ( $# -eq 4 && "${4:-}" == ordered-copy-actions ) ]] || usage
-        proof_arguments=("${@:2}")
-        ;;
     *)
         usage
         ;;
@@ -106,16 +65,6 @@ esac
 readonly common_git_dir="$(git rev-parse --git-common-dir)"
 readonly worktree_git_dir="$(git rev-parse --absolute-git-dir)"
 readonly product_lock="$worktree_git_dir/swifttla-product-cache.advisory.lock"
-prepare_products=false
-read_products=false
-if [[ "$mode" == proof-prepare && "${proof_arguments[1]}" != compiler-expansion* ]]; then
-    prepare_products=true
-    exec 7>>"$product_lock"
-fi
-if [[ "$mode" == proof-prepare && "${proof_arguments[1]}" == compiler-expansion-native-artifact-field ]]; then
-    read_products=true
-    exec 7>>"$product_lock"
-fi
 if [[ "$mode" == xcode-test ]]; then
     readonly xcode_gate="$common_git_dir/swifttla-xcode-validation.advisory.lock"
     exec 7>>"$xcode_gate"
@@ -129,10 +78,8 @@ if [[ "$mode" == xcode-test ]]; then
     readonly lock_file="$common_git_dir/swifttla-xcode-package-$package_key.advisory.lock"
 elif [[ "$mode" == port-build || "$mode" == swiftpm-test ]]; then
     readonly lock_file="$product_lock"
-elif [[ "$mode" == static ]]; then
-    readonly lock_file="$worktree_git_dir/swifttla-static.advisory.lock"
 else
-    readonly lock_file="$common_git_dir/swifttla-local-validation.advisory.lock"
+    readonly lock_file="$worktree_git_dir/swifttla-static.advisory.lock"
 fi
 require_positive_integer "SWIFTTLA_LOCAL_VALIDATION_LOCK_WAIT_SECONDS" "$lock_wait_seconds"
 scratch_dir=""
@@ -146,23 +93,8 @@ terminate_group() {
     kill -TERM "-$command_group" 2>/dev/null || true
 }
 
-drain_proof_workers() {
-    [[ "$parallel_proof" == true && -n "$command_group" ]] || return 0
-    local i
-    for i in {1..20}; do
-        kill -0 -- "-$command_group" 2>/dev/null || return 0
-        sleep 0.1
-    done
-    kill -KILL -- "-$command_group" 2>/dev/null || return 0
-    while ps -axo pgid=,stat= | awk -v group="$command_group" '
-        $1 == group && $2 !~ /^Z/ { live=1 }
-        END { exit !live }
-    '; do sleep 0.1; done
-}
-
 cleanup() {
     terminate_group
-    drain_proof_workers
     if [[ -n "$watchdog_pid" ]]; then
         kill "$watchdog_pid" 2>/dev/null || true
         wait "$watchdog_pid" 2>/dev/null || true
@@ -200,7 +132,7 @@ lock_started=$SECONDS
 exec 9>>"$lock_file"
 set +e
 # Block in the kernel. The lock stays on the shell's open file description.
-python3 - "$lock_wait_seconds" "$mode" "$prepare_products" "$read_products" <<'PYTHON'
+python3 - "$lock_wait_seconds" "$mode" <<'PYTHON'
 import fcntl
 import signal
 import sys
@@ -216,21 +148,12 @@ if sys.argv[2] == "xcode-test":
     # Repository-wide exclusive callers must drain every parallel Xcode check.
     timeout_status = 76
     fcntl.flock(7, fcntl.LOCK_SH)
-elif sys.argv[3] == "true":
-    timeout_status = 77
-    fcntl.flock(7, fcntl.LOCK_EX)
-elif sys.argv[4] == "true":
-    timeout_status = 77
-    fcntl.flock(7, fcntl.LOCK_SH)
 PYTHON
 lock_status=$?
 set -e
 if [[ "$lock_status" -ne 0 ]]; then
     if [[ "$lock_status" -eq 76 ]]; then
         fail "timed out after ${lock_wait_seconds}s waiting for exclusive Xcode validation to finish ($xcode_gate)"
-    fi
-    if [[ "$lock_status" -eq 77 ]]; then
-        fail "timed out after ${lock_wait_seconds}s waiting for compiler products ($product_lock)"
     fi
     owner="$(lock_owner_diagnostics)"
     if [[ "$lock_status" -eq 75 ]]; then
@@ -242,8 +165,8 @@ fi
 printf '%s\n' "$$" > "$lock_file"
 
 tree_rss_mib() {
-    ps -axo pid=,ppid=,rss=,pgid= | awk -v root="$1" -v paired="$parallel_proof" '
-        { parent[$1] = $2; rss[$1] = $3; if (paired == "true" && $4 == root) present[$1] = 1 }
+    ps -axo pid=,ppid=,rss=,pgid= | awk -v root="$1" '
+        { parent[$1] = $2; rss[$1] = $3 }
         END {
             present[root] = 1
             do {
@@ -308,7 +231,6 @@ watchdog() {
         [[ "$rss_mib" -le "$max_rss_mib" ]] || reason="process-tree-rss"
         [[ "$reclaimable_mib" -ge "$min_available_mib" ]] || reason="reclaimable-memory"
         if [[ -n "$reason" ]]; then
-            if [[ "$parallel_proof" == true ]]; then touch "$scratch_dir/proof-workers-guard-trip"; fi
             terminate_group
             printf '%s\n' \
                 'guard_trip=local-validation' \
@@ -329,15 +251,9 @@ run_guarded() {
         git diff --check
         ruby -e 'require "yaml"; ARGV.each { |path| YAML.parse_file(path) }' \
             .github/workflows/ci.yml .github/workflows/validation-pipeline.yml \
-            .github/workflows/validation-batch.yml .github/workflows/validation-case.yml .github/actions/setup-pinned-tlaps/action.yml
-        bash -n scripts/build-pinned-tlaps.sh scripts/check-language-proof-batch.sh scripts/proof-family-inputs.sh scripts/bootstrap-pinned-proof.sh
-        python3 -c 'import ast, pathlib; ast.parse(pathlib.Path("scripts/check-initial-proof-step.py").read_text())'
-        python3 -c 'import ast, pathlib; ast.parse(pathlib.Path("scripts/prepare-initial-proof.py").read_text())'
-        python3 scripts/prepare-initial-proof.py --self-check
+            .github/workflows/validation-batch.yml .github/workflows/validation-case.yml
         bash Tests/Fixtures/LocalValidation/assert_lock.sh
         bash Tests/Fixtures/FiniteGraph/Command/assert_command.sh
-        python3 Tests/Fixtures/TLAPSBootstrap/assert_inputs.py
-        python3 "$(dirname "$0")/retain-native-initial-source.py" --self-check
         "$(dirname "$0")/setup-finite-graph-tools.sh" --verify-bridge-sources
         bash "$(dirname "$0")/verify-finite-graph-input-pins.sh"
         return
@@ -346,7 +262,7 @@ run_guarded() {
     acquire_capacity_slot
     scratch_dir="$(mktemp -d "${TMPDIR:-/tmp}/swifttla-local-validation.XXXXXX")"
     export SWIFTTLA_VALIDATION_SCRATCH_PATH="$scratch_dir"
-    if [[ "$mode" == port-build || "$mode" == swiftpm-test || "$prepare_products" == true ]]; then
+    if [[ "$mode" == port-build || "$mode" == swiftpm-test ]]; then
         local worktree_cache="$worktree_git_dir/swifttla-product-cache"
         local cache_key cache_key_file toolchain_key toolchain_key_file macro_key macro_key_file
         [[ ! -L "$worktree_cache" ]] || fail "worktree cache directory must not be a symlink"
@@ -430,63 +346,10 @@ run_guarded() {
     fi
     set -m
     case "$mode" in
-        proof-tools)
-            bash scripts/bootstrap-pinned-proof.sh &
-            ;;
-        proof-step)
-            if [[ "$parallel_proof" == true ]]; then
-                # The scheduler and both workers share the watchdog's process group and repository lock.
-                python3 - "$scratch_dir" "${proof_arguments[@]}" <<'PYTHON' &
-from concurrent.futures import ThreadPoolExecutor, as_completed
-import os
-from pathlib import Path
-import subprocess
-import sys
-
-scratch, packet, *arguments = sys.argv[1:]
-selections = [[]]
-for argument in arguments:
-    if argument == "--also":
-        selections.append([])
-    else:
-        selections[-1].append(argument)
-
-env = os.environ.copy()
-env.pop("TLAPM_SMT_SOLVER", None)
-
-def run_selection(number, selection):
-    temp = Path(scratch) / f"proof-{number}"
-    cache = temp / "cache"
-    cache.mkdir(parents=True)
-    worker_env = dict(env, TMPDIR=str(temp), TLAPM_CACHE_DIR=str(cache))
-    return subprocess.run(
-        [sys.executable, "scripts/check-initial-proof-step.py", "--paired-worker", packet, *selection],
-        env=worker_env, stdin=subprocess.DEVNULL,
-    ).returncode
-
-results = [0] * len(selections)
-with ThreadPoolExecutor(max_workers=2) as workers:
-    pending = {workers.submit(run_selection, index + 1, selection): index
-               for index, selection in enumerate(selections)}
-    for done in as_completed(pending):
-        index = pending[done]
-        results[index] = done.result()
-        if len(results) > 2:
-            print(f"proof-step selection {index + 1}: exit {results[index]}", flush=True)
-
-if len(results) == 2:
-    print(f"proof-step pair: first exit {results[0]}, second exit {results[1]}", flush=True)
-sys.exit(int(any(results)))
-PYTHON
-            else
-                python3 scripts/check-initial-proof-step.py "${proof_arguments[@]}" &
-            fi
-            ;;
-        proof-prepare)
-            python3 scripts/prepare-initial-proof.py "$scratch_dir" "$build_dir" "${proof_arguments[@]}" &
-            ;;
         port-build)
             (
+                # Package.swift builds the upstream ports only on request.
+                export SWIFTTLA_UPSTREAM_EXAMPLES=1
                 options=(--configuration "$build_configuration" -Xswiftc -warnings-as-errors --disable-automatic-resolution -j "$build_jobs" --scratch-path "$build_dir")
                 swift build "${options[@]}" --product tlc-validate >&2 || exit $?
                 bin_dir="$(swift build "${options[@]}" --show-bin-path)" || exit $?
@@ -516,14 +379,12 @@ PYTHON
     watchdog_pid=$!
     wait "$command_pid" || status=$?
     terminate_group
-    drain_proof_workers
     command_group=""
     wait "$watchdog_pid" 2>/dev/null || true
     watchdog_pid=""
-    if [[ -f "$scratch_dir/proof-workers-guard-trip" ]]; then return 1; fi
     return "$status"
 }
 
 case "$mode" in
-    static|port-build|swiftpm-test|xcode-test|proof-step|proof-tools|proof-prepare) run_guarded ;;
+    static|port-build|swiftpm-test|xcode-test) run_guarded ;;
 esac

@@ -19,17 +19,13 @@ is one compiler job. Both settings use the same cache lock and memory watchdog.
 SwiftPM still builds every test target before running the selected
 suites. The wrapper keeps SwiftPM's incremental build cache in the worktree’s Git
 directory and records a source-content key. Product builds and tests share
-that cache lock. Other worktrees and proof jobs can run concurrently within
+that cache lock. Other worktrees can run concurrently within
 the host capacity and memory guards. Per-run scratch files stay outside the
 working tree.
 
-For independent proof selections on the same retained packet, list each additional
-range after `--also` in one `proof-step` command. Two workers take ranges in order
-as they become free. Run a parent after its required child proofs pass.
-
 Keep a small model used by one suite private in that suite’s file. Put shared
-fixtures in a separate file. Keep a standalone source fixture when a parser,
-compiler, or proof check reads that file as an input.
+fixtures in a separate file. Keep a standalone source fixture when a parser
+or compiler check reads that file as an input.
 
 During the corpus migration, build the validation CLI once per batch:
 
@@ -80,8 +76,7 @@ and invalid external-consumer targets that the tests exercise. Tests gated on
 
 `ci.yml` also runs `apple-platform-examples` and the corpus export check as
 separate jobs, and `build`, which compiles the products only so a compile error
-shows early. The TLAPS proof jobs are diagnostics: they run nightly and on manual
-runs, never on a pull request or a push.
+shows early.
 
 No Swift test reads prose. `scripts/check-documentation.py` checks that the Swift
 examples in `README.md` and `Documentation/GeneratedMachines.md` equal the

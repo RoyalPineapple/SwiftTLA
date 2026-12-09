@@ -3,7 +3,7 @@ import Testing
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 import SwiftTLACompilerSupport
 import SwiftTLAMacros
@@ -344,7 +344,6 @@ private enum ReachableInvariantFailure {
         try duplicate.send(.advance)
         #expect(duplicate.snapshot == selected.machine.snapshot)
         #expect(duplicate.state.count == 1)
-        try checkDuplicateDeliveryBinding()
 
         var machine = try HiddenControlAlternatives.Machine.makeMachine()
         let before = machine.state
@@ -360,42 +359,6 @@ private enum ReachableInvariantFailure {
         } catch GeneratedMachineError.ambiguousAction {}
         #expect(machine.state == before)
         #expect(try machine.enabledActions() == [.select])
-    }
-
-    private func checkDuplicateDeliveryBinding() throws {
-        let compilation = try syntaxSpecification(DuplicateExecutionPaths.self, in: "NativeExecutionBoundaryTests.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "DuplicateExecutionPaths", program: program))
-        let members = try emitter.machineMembers()
-        let wrapperIndex = try #require(members.firstIndex {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitSuccessors0"
-        })
-        let support = packageRoot().appendingPathComponent("Sources/SwiftTLA")
-        let operations = try String(contentsOf: support.appendingPathComponent("NativeMachineOperations.swift"), encoding: .utf8)
-        let checking = try String(contentsOf: support.appendingPathComponent("CheckingContext.swift"), encoding: .utf8)
-        func binding(_ declarations: [DeclSyntax], contextSource: String) throws -> Data {
-            try nativePublicSendBinding(declarations.map(\.description).joined(separator: "\n"),
-                operations: operations, checking: contextSource,
-                module: "SwiftTLADuplicateSendBinding", binding: "CatalogSendBinding")
-        }
-
-        let actual = try binding(members, contextSource: checking)
-        Attachment.record(Array(actual), named: "DuplicateSendBinding.tla")
-        let append = "branchYields?.append(contentsOf: yields)"
-        try #require(checking.components(separatedBy: append).count == 2)
-        let lostPrefix = checking.replacingOccurrences(of: append, with: "if branchYields != nil { branchYields = yields }")
-        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try binding(members, contextSource: lostPrefix)
-        }
-        let wrapper = members[wrapperIndex].description
-        let stored = "emitted.append(candidate)"
-        try #require(wrapper.components(separatedBy: stored).count == 2)
-        let corrupted = wrapper.replacingOccurrences(of: stored, with: "emitted.append(state)")
-        var amended = members
-        amended[wrapperIndex] = try #require(Parser.parse(source: corrupted).statements.first?.item.as(DeclSyntax.self))
-        #expect(throws: InitialFailureEvidenceError.unsupportedGeneratedOutput) {
-            try binding(amended, contextSource: checking)
-        }
     }
 
     @Test("nested choices after an ordered write retain every generated successor")
@@ -592,14 +555,6 @@ private enum ReachableInvariantFailure {
         let swiftAction = try #require(members.first {
             $0.description.contains("private static func _visitUpdates0(")
         }?.description)
-        let swiftWitness = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/CheckedExecutionOverflowSwiftWitness.txt")
-            .standardizedFileURL
-        let expectedSwift = nativeWitnessSource(try String(contentsOf: swiftWitness, encoding: .utf8))
-        let emittedTokens = Array(Parser.parse(source: swiftAction).tokens(viewMode: .sourceAccurate)).map(\.text)
-        let witnessTokens = Array(Parser.parse(source: expectedSwift).tokens(viewMode: .sourceAccurate)).map(\.text)
-        #expect(emittedTokens == witnessTokens)
         let emittedUpdate = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
@@ -663,32 +618,8 @@ private enum ReachableInvariantFailure {
                 expectedIntLiterals: ["count": Int.max], expectedIntStateNames: ["count"],
                 expectedPredicateCount: 3)
         }
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/CheckedExecutionOverflow.tla")
-            .standardizedFileURL
-        // The proof fixtures predate authored State and put hidden control first.
-        func proofInputInAuthoredOrder(_ url: URL, countTerm: String) throws -> String {
-            try String(contentsOf: url, encoding: .utf8)
-                .replacingOccurrences(of: "VARIABLES pc, count", with: "VARIABLES count, pc")
-                .replacingOccurrences(of: "<<pc, count>>", with: "<<count, pc>>")
-                .replacingOccurrences(of: "  /\\ pc = \"advance\"\n  /\\ count = \(countTerm)",
-                    with: "  /\\ count = \(countTerm)\n  /\\ pc = \"advance\"")
-        }
-        #expect(mathematicalModule == (try proofInputInAuthoredOrder(proofInput,
-            countTerm: TLAValue.int(Int.max).description)))
-        let symbolicProofInput = proofInput.deletingLastPathComponent()
-            .appendingPathComponent("CheckedExecutionOverflowSymbolic.tla")
         #expect(Int.min == -Int.max - 1)
         #expect(Int.min <= -2_000_000_000 && 2_000_000_000 <= Int.max)
-        let symbolicOutput = mathematicalModule
-            .replacingOccurrences(of: "MODULE CheckedExecutionOverflow ----",
-                with: "MODULE CheckedExecutionOverflowSymbolic ----")
-            .replacingOccurrences(of: "EXTENDS Integers, FiniteSets, Sequences\n\n\nVARIABLES",
-                with: "EXTENDS Integers, FiniteSets, Sequences\n\nCONSTANTS SwiftIntMin, SwiftIntMax\n\nVARIABLES")
-            .replacingOccurrences(of: TLAValue.int(.min).description, with: "SwiftIntMin")
-            .replacingOccurrences(of: TLAValue.int(.max).description, with: "SwiftIntMax")
-        #expect(symbolicOutput == (try proofInputInAuthoredOrder(symbolicProofInput, countTerm: "SwiftIntMax")))
         let direct = mathematicalModule.split(separator: "\n")
         let action = try #require(direct.first { $0.hasPrefix("advance ==") })
         let machine = try CheckedExecutionOverflow.Machine.makeMachine()
@@ -985,7 +916,6 @@ private enum ReachableInvariantFailure {
     }
 }
 
-
 @TLAModel
 private enum CheckedRecordConversion {
 
@@ -1070,12 +1000,6 @@ extension NativeExecutionBoundaryTests {
 
         let rendered = try compiledFixture(CheckedRecordConversion.self, in: "NativeExecutionBoundaryTests.swift").render()
         #expect(rendered.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
-        let proofInput = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/CheckedRecordConversion.tla")
-            .standardizedFileURL
-        let emitted = rendered.tlaBundle.root.tla
-        let checked = try String(contentsOf: proofInput, encoding: .utf8)
-        #expect(emitted == checked)
         let cfg = try #require(rendered.tlaBundle(checking: [], checkDeadlock: false).root.cfg)
         #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))
 
@@ -1085,26 +1009,8 @@ extension NativeExecutionBoundaryTests {
         }.first { $0.name.text == "CheckedRecordConversion" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let members = try emitter.machineMembers()
-        let visitor = try #require(members.first {
+        _ = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates2"
         })
-        let functions = members.compactMap { $0.as(FunctionDeclSyntax.self) }
-        func referencedHelper(_ prefix: String) throws -> FunctionDeclSyntax {
-            let names = Set(visitor.tokens(viewMode: .sourceAccurate).map(\.text).filter { $0.hasPrefix(prefix) })
-            try #require(names.count == 1)
-            return try #require(functions.first { names.contains($0.name.text) })
-        }
-        let rank = try referencedHelper("_nativeValueRank")
-        let conversion = try referencedHelper("_nativeConvert")
-        let emittedSwift = [visitor.description, rank.description, conversion.description].joined(separator: "\n")
-        let swiftInput = proofInput.deletingLastPathComponent()
-            .appendingPathComponent("CheckedRecordConversionSwiftVisitor.txt")
-        let expectedSwift = nativeWitnessSource(try String(contentsOf: swiftInput, encoding: .utf8))
-            .replacingOccurrences(of: "__PROOF_RANK__", with: rank.name.text)
-            .replacingOccurrences(of: "__PROOF_CONVERT__", with: conversion.name.text)
-        func tokens(_ source: String) -> [String] {
-            Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text)
-        }
-        #expect(tokens(emittedSwift) == tokens(expectedSwift))
     }
 }

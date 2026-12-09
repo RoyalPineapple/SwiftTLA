@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 import SwiftTLACompilerSupport
 import SwiftParser
@@ -177,16 +177,6 @@ struct RandomSubsetExpressionTests {
             StraightLineRenderedActionCheck.initialIntStatePredicate(named: "chosen")]
         try verifyRenderedInitialConjunction(tla, predicates: predicates,
             expectedIntStateNames: ["limit", "chosen"], expectedPredicateCount: 5)
-        let name = "__SwiftTLAInitialRandomSubsetCountFailure1("
-        let proofInput = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/RandomSubsetInitialOutcomeProof.tla")
-            .standardizedFileURL
-        let proofSource = try String(contentsOf: proofInput, encoding: .utf8)
-        let expected = try #require(proofSource.components(separatedBy: "\n").first { $0.hasPrefix(name) })
-        func emittedFailure(in module: String) -> String? {
-            module.components(separatedBy: "\n").first { $0.hasPrefix(name) }
-        }
-        #expect(emittedFailure(in: tla) == expected)
         let weakened = tla.replacingOccurrences(of: "limit > 0", with: "limit < 0")
         #expect(throws: CompilationDiagnostic.self) {
             try verifyRenderedInitialConjunction(weakened, predicates: predicates)

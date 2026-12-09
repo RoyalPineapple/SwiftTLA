@@ -2,7 +2,7 @@ import SwiftTLACompilerSupport
 import Testing
 import SwiftParser
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 struct CheckingRegisterDeclarationTests {

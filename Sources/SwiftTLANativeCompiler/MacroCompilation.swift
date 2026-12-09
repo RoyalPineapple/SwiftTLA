@@ -63,20 +63,16 @@ package final class MacroCompilation: Sendable {
 
     let orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison]
     let sequentialAssignmentTargets: [ActionID: [BinderID: VariableID]]
-    let directCopySource: DirectCopySource?
-    let directCopyLexicalSource: DirectCopyLexicalSource?
-    let stackSeedSource: OrderedIntStackSeedSource?
-    let procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource]
 
     package init(
-        typeName: String, namespace: Bool = false, program: CompiledProgram, hasPublicActionDeclarations: Bool = false, authoredActionNames: [String: String] = [:], payloadLabels: [String: [String]] = [:], constrainedConfigurationFields: Set<String> = [],
+        typeName: String, namespace: Bool = false, program: CompiledProgram, hasPublicActionDeclarations: Bool = false,
+        authoredActionNames: [String: String] = [:], payloadLabels: [String: [String]] = [:],
+        constrainedConfigurationFields: Set<String> = [],
         projectedConfigurationFields: Set<String> = [],
         sourceSetIdentities: Set<String> = [], authoredStorageRecords: Set<CompiledValueType> = [],
         authoredSwiftStringFields: [CompiledValueType: Set<String>] = [:], authoredSwiftSetFields: [CompiledValueType: Set<String>] = [:],
-        isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil, authoredHeader: SpecTypeHeader? = nil, preferredStart: [(String, CompiledValue, CompiledValueType)]? = nil, directCopySource: DirectCopySource? = nil,
-        directCopyLexicalSource: DirectCopyLexicalSource? = nil,
-        stackSeedSource: OrderedIntStackSeedSource? = nil,
-        procedureLoopSources: [SequentialControlEvidence.ProcedureLoopSource] = [],
+        isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil,
+        authoredHeader: SpecTypeHeader? = nil, preferredStart: [(String, CompiledValue, CompiledValueType)]? = nil,
         sequentialAssignmentTargets: [ActionID: [BinderID: VariableID]] = [:],
         orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] = [:],
         publicActionArguments: [String: String] = [:]) throws {
@@ -98,10 +94,6 @@ package final class MacroCompilation: Sendable {
         self.program = program
         self.sequentialAssignmentTargets = sequentialAssignmentTargets
         self.orderedActionComparisons = orderedActionComparisons
-        self.directCopySource = directCopySource
-        self.directCopyLexicalSource = directCopyLexicalSource
-        self.stackSeedSource = stackSeedSource
-        self.procedureLoopSources = procedureLoopSources
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions, authoredActionNames: authoredActionNames, payloadLabels: payloadLabels)
     }
 }

@@ -1,8 +1,0 @@
-private static func _visitUpdates0(from state: Snapshot, checking context: inout CheckingContext<CheckingRegisters>?,
-                                           _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-    let updates = _Updates()
-
-    try _emit(updates)
-    return []
-}

@@ -1,0 +1,88 @@
+import SwiftTLACompilerSupport
+import SwiftSyntax
+import SwiftSyntaxBuilder
+import SwiftSyntaxMacros
+import SwiftTLA
+import SwiftTLANativeCompiler
+
+public protocol RecordValueExpansion: ExtensionMacro, MemberMacro {}
+extension RecordValueExpansion {
+    public static func expansion(
+        of node: AttributeSyntax,
+        providingMembersOf declaration: some DeclGroupSyntax,
+        conformingTo _: [TypeSyntax],
+        in context: some MacroExpansionContext
+    ) throws -> [DeclSyntax] {
+        guard let record = declaration.as(StructDeclSyntax.self) else { return [] }
+        let access = accessPrefix(for: record, in: context)
+        let declarations = try recordFields(record)
+        let parameters = declarations.enumerated().map { index, field in
+            "`\(field.name)` _field\(index): some SwiftTLA.TypedExpression<\(field.type)>"
+        }.joined(separator: ", ")
+        let fields = declarations.enumerated().map { index, field in
+            ".init(name: \(String(reflecting: field.name)), value: _field\(index).stateExpr)"
+        }.joined(separator: ", ")
+        return [DeclSyntax("""
+        \(raw: access)static func expression(\(raw: parameters)) -> SwiftTLA.Expr<Self> {
+            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [\(raw: fields)])))
+        }
+        """)]
+    }
+
+    static func recordFields(_ record: StructDeclSyntax) throws -> [(name: String, type: String)] {
+        try record.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
+            .filter { !$0.modifiers.contains { $0.name.text == "static" || $0.name.text == "class" } }
+            .flatMap { variable in
+                try variable.bindings.map { binding in
+                    guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
+                          let annotation = binding.typeAnnotation?.type, binding.accessorBlock == nil else {
+                        throw CompiledValueType.diagnostic("record", "formal conversion requires resolved stored fields")
+                    }
+                    return (name, annotation.trimmedDescription)
+                }
+            }
+    }
+
+    static func accessPrefix(for record: StructDeclSyntax, in context: some MacroExpansionContext) -> String {
+        func level(_ modifiers: DeclModifierListSyntax) -> Int {
+            for modifier in modifiers {
+                switch modifier.name.text {
+                case "private": return 0
+                case "fileprivate": return 1
+                case "package": return 3
+                case "public", "open": return 4
+                default: break
+                }
+            }
+            return 2
+        }
+        var visibility = level(record.modifiers)
+        for node in context.lexicalContext {
+            if let owner = node.as(StructDeclSyntax.self) { visibility = min(visibility, level(owner.modifiers)) }
+            if let owner = node.as(EnumDeclSyntax.self) { visibility = min(visibility, level(owner.modifiers)) }
+        }
+        switch visibility {
+        case 4: return "public "
+        case 3: return "package "
+        case 0, 1: return "fileprivate "
+        default: return ""
+        }
+    }
+
+    public static func expansion(
+        of node: AttributeSyntax,
+        attachedTo declaration: some DeclGroupSyntax,
+        providingExtensionsOf type: some TypeSyntaxProtocol,
+        conformingTo protocols: [TypeSyntax],
+        in context: some MacroExpansionContext
+    ) throws -> [ExtensionDeclSyntax] {
+        guard let record = declaration.as(StructDeclSyntax.self) else { return [] }
+        let access = accessPrefix(for: record, in: context)
+        let fields = try recordFields(record).map(\.name)
+        return [try ExtensionDeclSyntax("""
+        extension \(type): SwiftTLA._GeneratedRecordValue {
+            \(raw: nativeRecordValueMembers(fields: fields, access: access))
+        }
+        """)]
+    }
+}

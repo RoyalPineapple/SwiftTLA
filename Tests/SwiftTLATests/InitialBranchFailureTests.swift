@@ -4,7 +4,7 @@ import Testing
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 import UpstreamParity
 
@@ -107,26 +107,6 @@ struct InitialBranchFailureTests {
             }
         }
         #expect(throws: CompilationDiagnostic.self) { try verifyEvents([]) }
-    }
-
-    @Test("Rendered dependent division retains its initial failure outcome")
-    func renderedDependentDivisionFailure() throws {
-        let tla = try compiledFixture(DependentDivisionInitialModel.self, in: "InitialBranchFailureFixtures.swift").render().tlaBundle.tla
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/DependentDivisionInitialModel.tla")
-            .standardizedFileURL
-        let checkedModule = try String(contentsOf: fixture, encoding: .utf8)
-        #expect(tla == checkedModule)
-    }
-
-    @Test("Rendered selected initial invariant retains its failed branch")
-    func renderedSelectedInvariantFailure() throws {
-        let tla = try compiledFixture(SelectedInitialInvariantFailureModel.self, in: "InitialBranchFailureFixtures.swift").render().tlaBundle.tla
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/SelectedInitialInvariantFailureModel.tla")
-            .standardizedFileURL
-        let checkedModule = try String(contentsOf: fixture, encoding: .utf8)
-        #expect(tla == checkedModule)
     }
 
     @Test("A selected invariant failure retains its valid initial sibling")

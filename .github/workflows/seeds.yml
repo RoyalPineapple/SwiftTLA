@@ -1,0 +1,66 @@
+name: Seeded bugs
+
+# Applies each deliberate bug in Verification/Seeds/seeds.json to a fresh checkout and
+# requires the pull-request test leg to fail. A seed that survives is a hole in the checks.
+# Manual only: run it before and after a change that deletes or replaces checks.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  seeds:
+    name: List seeds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ids: ${{ steps.list.outputs.ids }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check that every seed still matches its file exactly once
+        run: python3 scripts/seeds.py check
+      - id: list
+        run: echo "ids=$(python3 scripts/seeds.py list --json)" >> "$GITHUB_OUTPUT"
+
+  seed:
+    name: ${{ matrix.id }}
+    needs: seeds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        id: ${{ fromJSON(needs.seeds.outputs.ids) }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Apply the seed and require the tests to fail
+        run: python3 scripts/seeds.py run '${{ matrix.id }}'
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: seed-${{ matrix.id }}
+          path: .build/seeds/${{ matrix.id }}.json
+          if-no-files-found: error
+          retention-days: 14
+
+  report:
+    name: Seed table
+    needs: seed
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: seed-*
+          path: results
+      - name: Write the table and fail if any seed was not caught
+        run: |
+          set -o pipefail
+          python3 scripts/seeds.py report results | tee -a "$GITHUB_STEP_SUMMARY"

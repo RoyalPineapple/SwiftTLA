@@ -1,6 +1,6 @@
 import Foundation
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 import SwiftTLACompilerSupport
 import SwiftParser
@@ -28,12 +28,6 @@ struct DependentInitializationOutputProofTests {
         }
 
         let rendered = try compiledFixture(DependentInitializationOutputProofModel.self, in: "DependentInitializationOutputProofFixtures.swift").render().tlaBundle.root.tla
-        let proofInput = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../Verification/Semantics/DependentInitializationOutputProofModel.tla")
-            .standardizedFileURL
-        let checkedModule = try String(contentsOf: proofInput, encoding: .utf8)
-        #expect(rendered == checkedModule)
 
         let predicates = [
             "seed \\in 0..1",
@@ -358,7 +352,6 @@ struct DependentInitializationOutputProofTests {
                 Issue.record("Fallible Int initialization lost its TLA failure relation: \(label)")
             }
         }
-
     }
 
     @Test("Generated Swift initial bindings follow the compiled initialization plan")

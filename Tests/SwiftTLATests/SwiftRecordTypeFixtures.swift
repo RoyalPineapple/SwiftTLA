@@ -1,7 +1,7 @@
 import SwiftTLACompilerSupport
 import SwiftParser
 import SwiftSyntax
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 import Testing
 
 func swiftRecordMetadata(_ declarations: String, owner: String = "Model") throws -> SourceTypeMetadata {
