@@ -17,6 +17,7 @@ public enum _RunToCompletion {
     public static let cancellationInterval = 1024
 
     /// Decides whether the run may take step number `steps` (counted from zero) at `location`.
+    @inlinable
     public static func admit(_ steps: Int, limit: Int, at location: String) throws {
         if steps % cancellationInterval == 0, Task.isCancelled { throw CancellationError() }
         guard steps < limit else { throw RunToCompletionError.stepLimitExceeded(limit: limit, location: location) }

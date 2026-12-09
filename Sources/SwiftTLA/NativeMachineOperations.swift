@@ -165,6 +165,7 @@ public func _completeNativeInitialOutcomes<State: Sendable>(
 
 /// Bind generated addition in library scope, away from caller extensions.
 @_documentation(visibility: internal)
+@inlinable
 public func _nativeIntAdd(_ lhs: Int, _ rhs: Int) throws -> Int {
     try _NativeMachineOperations.add(lhs, rhs)
 }
@@ -371,14 +372,17 @@ public enum _NativeMachineOperations: Sendable {
         throw NativeMachineEvaluationError.nonEnumerableIntegerDomain
     }
 
+    @inlinable
     public static func add(_ lhs: Int, _ rhs: Int) throws -> Int {
         try checked(lhs.addingReportingOverflow(rhs), operation: .addition, operands: [lhs, rhs])
     }
 
+    @inlinable
     public static func subtract(_ lhs: Int, _ rhs: Int) throws -> Int {
         try checked(lhs.subtractingReportingOverflow(rhs), operation: .subtraction, operands: [lhs, rhs])
     }
 
+    @inlinable
     public static func multiply(_ lhs: Int, _ rhs: Int) throws -> Int {
         try checked(lhs.multipliedReportingOverflow(by: rhs), operation: .multiplication, operands: [lhs, rhs])
     }
@@ -712,6 +716,7 @@ public enum _NativeMachineOperations: Sendable {
         }
     }
 
+    @inlinable
     public static func sequenceElement<Element: Sendable>(_ sequence: [Element], at index: Int) throws -> Element {
         guard index >= 1, index <= sequence.count else {
             throw NativeMachineEvaluationError.indexOutOfBounds(index: index, count: sequence.count)
@@ -812,7 +817,8 @@ public enum _NativeMachineOperations: Sendable {
         return updated
     }
 
-    private static func checked(
+    @inlinable
+    static func checked(
         _ result: (partialValue: Int, overflow: Bool),
         operation: NativeMachineEvaluationError.IntegerOperation,
         operands: @autoclosure () -> [Int]
