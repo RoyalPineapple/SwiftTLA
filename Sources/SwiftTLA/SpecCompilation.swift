@@ -2550,6 +2550,7 @@ extension CompiledProgram {
             parameterDomains: behavior.parameterDomains, modelValueSymbols: metadata.modelValueSymbols)
         // The declarations were rendered with these names; the helpers and the algorithm must call the same ones.
         renderer.functionNames = authoredFunctionNames
+        renderer.functionsReadingStateByName = functionsReadingStateByName
         let constants = metadata.constants.sorted { $0.name < $1.name }.map {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
         }
@@ -2584,7 +2585,37 @@ extension CompiledProgram {
             parameterDomains: behavior.parameterDomains, modelValueSymbols: moduleMetadata.modelValueSymbols)
         // A mapping is written into the module that renderModule produced, so it calls the same function names.
         renderer.functionNames = authoredFunctionNames
+        renderer.functionsReadingStateByName = functionsReadingStateByName
         return try renderer.state(value.expression)
+    }
+
+    /// The functions whose exported definition reads the state variables by name, as the author wrote it.
+    ///
+    /// A function keeps the state it reads as explicit parameters when a call to it can be written against
+    /// substituted state: the initial-state failure predicates name the candidate value of each earlier
+    /// variable, in every initializer and in the invariant selected for the initial states. The PlusCal
+    /// module declares its definitions before the algorithm's variables, so there every function keeps them.
+    var functionsReadingStateByName: Set<ResolvedFunctionID> {
+        guard authoredAlgorithm == nil else { return [] }
+        var pending = behavior.initializations.map { initialization -> CompiledExpression in
+            switch initialization.initialization {
+            case .value(let expression), .memberOf(let expression): expression
+            }
+        }
+        if let selected = behavior.initialInvariant {
+            pending += behavior.invariants.filter { $0.id == selected }.map(\.predicate.expression)
+        }
+        var substituted: Set<ResolvedFunctionID> = []
+        var visited: Set<CompiledExpression> = []
+        while let expression = pending.popLast() {
+            guard visited.insert(expression).inserted else { continue }
+            if case .call(let id) = expression.operation, substituted.insert(id).inserted {
+                pending.append(self[id].body)
+                if let domainGuard = self[id].domainGuard { pending.append(domainGuard) }
+            }
+            pending.append(contentsOf: expression.children)
+        }
+        return Set(functions.indices.map(ResolvedFunctionID.init(ordinal:))).subtracting(substituted)
     }
 
     private var exportedModelValueNames: Set<String> {
@@ -2644,6 +2675,7 @@ extension CompiledProgram {
                 && formalModuleReplacements.isEmpty && metadata.symmetrySets.isEmpty
                 && requiredStandardModules.union(metadata.extendsModules).isSubset(of: [.integers, .naturals, .finiteSets, .sequences]))
         renderer.functionNames = authoredFunctionNames
+        renderer.functionsReadingStateByName = functionsReadingStateByName
         if structuralPath.isEmpty && allowConfiguredIntegers && isEligibleForConfiguredInt64 {
             let occupied = reserved.union(binderNames.values).union(modelValues)
                 .union(layout.actions.map(\.renderedName)).union(moduleNames.values)

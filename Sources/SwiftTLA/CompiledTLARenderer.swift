@@ -501,6 +501,9 @@ struct CompiledTLARenderer {
     var configuredInt64: ConfiguredInt64?
     /// Names the author gave to resolved functions. The owner reserves them against generated names.
     var functionNames: [ResolvedFunctionID: String] = [:]
+    /// Functions whose definition reads the state variables by name. Every other function takes the state
+    /// it reads as extra parameters, so that a call can be written against substituted state names.
+    var functionsReadingStateByName: Set<ResolvedFunctionID> = []
 
     var expressionOutlines = ExpressionOutlining()
     var outlineValues: [CompiledExpression: String] = [:]
@@ -615,13 +618,13 @@ struct CompiledTLARenderer {
         guard !functions.isEmpty else { return [] }
         let signatures = try functions.enumerated().map { index, function in
             let name = try resolvedFunctionName(.init(ordinal: index))
-            let captures = try functionStateCaptures(.init(ordinal: index))
+            let captures = try functionStateParameters(.init(ordinal: index))
             let slots = Array(repeating: "_", count: function.parameters.count + captures.count).joined(separator: ", ")
             return name + (slots.isEmpty ? "" : "(\(slots))")
         }
         return try ["RECURSIVE " + signatures.joined(separator: ", ")] + functions.enumerated().map { index, function in
             let name = try resolvedFunctionName(.init(ordinal: index))
-            let captures = try functionStateCaptures(.init(ordinal: index))
+            let captures = try functionStateParameters(.init(ordinal: index))
             let names = try captures.map { try stateCaptureName($0) }
             let substitutions = Dictionary(uniqueKeysWithValues: zip(captures, names))
             let parameters = try (function.parameters.map { try binderName($0.binder) } + names).joined(separator: ", ")
@@ -629,6 +632,22 @@ struct CompiledTLARenderer {
             let value = try function.domainGuard.map { "CASE \(try state($0, stateNames: substitutions)) -> (\(body))" } ?? body
             return name + (parameters.isEmpty ? "" : "(\(parameters))") + " == " + value
         }
+    }
+
+    /// The state variables that a call passes to the function after its own arguments.
+    private func functionStateParameters(
+        _ id: ResolvedFunctionID, stateNames: [VariableID: String] = [:]
+    ) throws -> [VariableID] {
+        let captures = try functionStateCaptures(id)
+        guard functionsReadingStateByName.contains(id) else { return captures }
+        // The definition reads the real variables, so a substituted name cannot reach it.
+        guard captures.allSatisfy({ stateNames[$0] == nil }) else {
+            throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
+                path: "functions[\(id.ordinal)]", expected: "a call against the current state",
+                actual: "a call against substituted state names to a function that reads state by name",
+                nextSafeAction: "Report this compiler defect; no generated output is safe to use.")
+        }
+        return []
     }
 
     private func functionStateCaptures(_ id: ResolvedFunctionID) throws -> [VariableID] {
@@ -2200,7 +2219,7 @@ struct CompiledTLARenderer {
                         throw missing("resolved function arguments", id.ordinal)
                     }
                     parts.append(name)
-                    let captures = try functionStateCaptures(id)
+                    let captures = try functionStateParameters(id, stateNames: stateNames)
                     if !expression.children.isEmpty || !captures.isEmpty {
                         parts.append("(")
                         var arguments: [StateRenderingTask] = []
