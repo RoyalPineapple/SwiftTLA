@@ -7,8 +7,7 @@ import SwiftTLACompilerSupport
 private let fixtures = "SequentialRunToCompletionFixtures.swift"
 
 private func emitter<Model>(_ model: Model.Type, in file: String = fixtures) throws -> NativeSwiftEmitter {
-    let compilation = try syntaxSpecification(model, in: file)
-    let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+    let program = try compiledFixture(model, in: file).program
     return NativeSwiftEmitter(model: try MacroCompilation(typeName: String(describing: model), program: program))
 }
 
@@ -195,7 +194,8 @@ struct SequentialRunToCompletionTests {
 
         let arms = try emitter(SequentialTwoArmStep.self).executionReport()
         #expect(path("fork", in: arms) == .tree(.either)) // UNCONFIRMED
-        #expect(path("Terminating", in: arms) == .straightLine) // UNCONFIRMED
+        // The terminating step writes the control location twice, so it is on the tree path today.
+        #expect(path("Terminating", in: arms) == .tree(.fieldWrittenTwice("pc")))
 
         // A loop step branches on its condition, which the in-place commit does not take.
         let sum = try emitter(SequentialInputSum.self).executionReport()
