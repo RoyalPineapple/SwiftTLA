@@ -173,9 +173,6 @@ package struct RenderedModule: Sendable, Equatable {
     package var temporalBindingNames: [BinderID: String] = [:]
     package var actionFailureOperators: [String: String] = [:]
     package var orderedActionFailures: [String: [RenderedActionFailureSite]] = [:]
-    package var actionCaptureGuards: [ActionID: [BinderID: StraightLineRenderedActionCheck.CaptureGuard]] = [:]
-    /// Which actions the rendered TLA+ action check compared, and why it left the others unchecked.
-    package var renderedActionValidation = TranslationValidationCoverage()
 }
 
 public struct RenderedAction: Sendable, Equatable {
@@ -280,9 +277,7 @@ struct CompiledModuleMetadata: Sendable {
     let symmetrySets: [SymmetrySet]
     let formalDefinitionCount: Int
     let recursiveFunctionCount: Int
-    let orderedIntProofActionNames: Set<String>
-    let scalarCopyRoutes: [String: StraightLineAssignmentCheck.ScalarCopyReceipt]
-    let sourceSpecDefaultDeadlockWitness: Bool
+    let orderedIntActionNames: Set<String>
 
     func constantDeclaration(including additionalNames: [String]) -> String? {
         let formalConstants = formalParameters.filter { $0.kind == .constant }.map(\.name)
@@ -319,9 +314,7 @@ struct CompiledModuleMetadata: Sendable {
         symmetrySets = source.symmetrySets
         formalDefinitionCount = source.formalOperatorDefinitions.count
         recursiveFunctionCount = source.recursiveFuncs.count
-        orderedIntProofActionNames = source.orderedIntProofActionNames
-        scalarCopyRoutes = source.scalarCopyRoutes
-        sourceSpecDefaultDeadlockWitness = source.sourceSpecDefaultDeadlockWitness
+        orderedIntActionNames = source.orderedIntActionNames
     }
 }
 
@@ -330,8 +323,6 @@ fileprivate struct CompiledModule: Sendable {
     var layout: CompiledLayout
     var bindings: CompiledBindingTable
     let semantics: CompiledSemantics
-    let orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison]
-    let orderedSequentialAssignmentTargets: [ActionID: [BinderID: VariableID]]
     let refinements: [CompiledRefinement]
     let generatedRefinements: [CompiledGeneratedModelRefinement]
     let authoredAlgorithm: (plan: CompiledAuthoredPlusCalAlgorithmPlan, declarations: AuthoredPlusCalDeclarationOrder)?
@@ -429,13 +420,6 @@ public struct CompiledSpecification: Sendable {
     var requiredStandardModules: Set<StandardModule> { module.requiredStandardModules }
     package var layout: CompiledLayout { module.layout }
     package var semantics: CompiledSemantics { module.semantics }
-    package var orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] { module.orderedActionComparisons }
-    package var orderedSequentialAssignmentTargets: [ActionID: [BinderID: VariableID]] {
-        module.orderedSequentialAssignmentTargets
-    }
-    package var scalarCopyRoutes: [String: StraightLineAssignmentCheck.ScalarCopyReceipt] {
-        module.metadata.scalarCopyRoutes
-    }
     var bindings: CompiledBindingTable { module.bindings }
     var refinements: [CompiledRefinement] { module.refinements }
     var generatedRefinements: [CompiledGeneratedModelRefinement] { module.generatedRefinements }
@@ -980,19 +964,6 @@ public struct RenderedSpecification: Sendable {
     public var temporalNames: Set<String> { Set(configuration.properties) }
     public var refinementNames: Set<String> { Set(configuration.refinements) }
     public var checkNames: Set<String> { Set(configuration.invariants + configuration.reachabilityProperties + configuration.properties + configuration.refinements) }
-    package func verifyCheckingSelection(_ names: Set<String>, checkDeadlock: Bool,
-        requiringSourceDefaultDeadlock: Bool = false, usesSymmetryReduction: Bool = false) throws {
-        guard checkNames == names, checksDeadlock == checkDeadlock else {
-            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
-                path: "tla.checking.selection", expected: "the authored property selection and deadlock setting",
-                actual: "the returned formal artifact has a different selection",
-                nextSafeAction: "Report this TLA+ configuration emission failure.")
-        }
-        try StraightLineRenderedActionCheck.verifyCheckingConfiguration(configuration, rendered: tlaBundle.cfg,
-            usesSymmetryReduction: usesSymmetryReduction,
-            requiringSourceDefaultDeadlock: requiringSourceDefaultDeadlock)
-    }
-
     public var checksDeadlock: Bool { configuration.checkDeadlock }
     public var postconditionName: String? { configuration.postcondition }
     public var isAssumptionsOnly: Bool { configuration.assumptionsOnly }
@@ -1134,9 +1105,6 @@ public struct RenderedSpecification: Sendable {
                 dependencies: dependencies + [.init(importingModule: name, importedModule: base,
                     structuralPath: [])]))
         try bundle.validateDeclaredClosure()
-        try StraightLineRenderedActionCheck.verifyInitialFailureCheckBundle(bundle,
-            base: tlaBundle, aggregate: initialEvaluationFailure, constants: constants,
-            record: capturingRecord ? initialEvaluationFailureRecord : nil)
         return bundle
     }
 
@@ -1476,10 +1444,10 @@ public extension TLASpec {
     /// consumer. Structural module linking is added to this gate by the linker.
     func compile() throws -> CompiledSpecification {
         try validateSourceDeclarationNames()
-        return try loweredSourceModel().compileLowered(checkingBodyBinderOrdinals: false)
+        return try loweredSourceModel().compileLowered()
     }
 
-    private func compileLowered(checkingBodyBinderOrdinals: Bool) throws -> CompiledSpecification {
+    private func compileLowered() throws -> CompiledSpecification {
         let closure = try FormalModuleClosure.resolve(root: self)
         for entry in closure.entries where entry.id != closure.root.id {
             try entry.module.validateSourceDeclarationNames()
@@ -1494,8 +1462,7 @@ public extension TLASpec {
             let visible = source.importedOperatorNames(in: closure, exports: exportedOperators, instances: [])
             let compiled = try source.compileModule(in: context.closure,
                 incomingModuleParameters: context.incomingModuleParameters, importedOperatorNames: visible,
-                moduleDeclarations: moduleDeclarations, knownModelValues: modelValues,
-                checkingBodyBinderOrdinals: checkingBodyBinderOrdinals && entry.id == closure.root.id)
+                moduleDeclarations: moduleDeclarations, knownModelValues: modelValues)
             exportedOperators[entry.module.name] = compiled.bindings.sourceOperators.mapValues {
                 compiled.bindings.operatorName($0)!
             }
@@ -1639,8 +1606,7 @@ public extension TLASpec {
         incomingModuleParameters: [FormalModuleReplacement],
         importedOperatorNames: [String: String],
         moduleDeclarations: Set<String>,
-        knownModelValues: Set<String>,
-        checkingBodyBinderOrdinals: Bool
+        knownModelValues: Set<String>
     ) throws -> CompiledModule {
         try validateUnique(variables.map(\.name), code: .duplicateVariable, path: "variables")
         try validateUnique(actions.map(\.name), code: .duplicateAction, path: "actions")
@@ -1667,8 +1633,7 @@ public extension TLASpec {
         }
         var lowerer = CompiledLowerer(
             spec: self, closure: closure, layout: layout,
-            incomingModuleParameters: incomingModuleParameters, importedOperatorNames: importedOperatorNames,
-            checkingBodyBinderOrdinals: checkingBodyBinderOrdinals
+            incomingModuleParameters: incomingModuleParameters, importedOperatorNames: importedOperatorNames
         )
         var semantics = try lowerer.lower(spec: self)
         let authoredAlgorithm: (plan: CompiledAuthoredPlusCalAlgorithmPlan, declarations: AuthoredPlusCalDeclarationOrder)?
@@ -1797,8 +1762,6 @@ public extension TLASpec {
             metadata: .init(source: self, modelValueNames: lowerer.modelValueNames,
                 reserving: constantReservations, aliasingModelValues: aliasedModelValues),
             layout: layout, bindings: resolvedBindings, semantics: semantics,
-            orderedActionComparisons: lowerer.orderedActionComparisons,
-            orderedSequentialAssignmentTargets: lowerer.orderedSequentialAssignmentTargets,
             refinements: resolvedRefinements, generatedRefinements: resolvedGenerated,
             authoredAlgorithm: authoredAlgorithm,
             requiredStandardModules: lowerer.requiredStandardModules,
@@ -2607,9 +2570,8 @@ extension CompiledProgram {
         return try AlgorithmPlusCalRenderer(module: module, formalRenderer: renderer).render()
     }
 
-    package func renderModule(retainingCaptureGuards: Bool = false) throws -> RenderedModule {
-        try renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [],
-            retainingCaptureGuards: retainingCaptureGuards)
+    package func renderModule() throws -> RenderedModule {
+        try renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [])
     }
 
     package func renderGeneratedModelValue(_ value: CompiledStateQuery) throws -> String {
@@ -2630,9 +2592,10 @@ extension CompiledProgram {
         }
     }
 
-    private func renderModule(named name: String, owningRoot: String, structuralPath: [String],
-        reserving reservedModuleNames: Set<String>, retainingCaptureGuards: Bool = false,
-        allowConfiguredIntegers: Bool = true) throws -> RenderedModule {
+    private func renderModule(
+        named name: String, owningRoot: String, structuralPath: [String],
+        reserving reservedModuleNames: Set<String>, allowConfiguredIntegers: Bool = true
+    ) throws -> RenderedModule {
         guard moduleMetadata.formalParameters.isEmpty else {
             throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .rendering,
                 path: "export.\(moduleMetadata.name)", expected: "a resolved standalone module",
@@ -2777,8 +2740,7 @@ extension CompiledProgram {
             configuration: metadata.tlcConfiguration(specificationName: layout.specificationName, behavior: behavior, replacements: replacements,
                 refinementNames: refinements.map(\.name), hasState: !layout.variables.isEmpty),
             requiredStandardModules: requiredStandardModules,
-            importedNames: metadata.imports.map { moduleNames[$0] ?? $0 }, instancesAfterBehavior: true,
-            retainingCaptureGuards: retainingCaptureGuards)
+            importedNames: metadata.imports.map { moduleNames[$0] ?? $0 }, instancesAfterBehavior: true)
         result.moduleReplacements = replacements
         result.imports = imports
         result.importedOwnership = ownership
@@ -2860,8 +2822,7 @@ private extension CompiledModuleMetadata {
         definitions: [String], definitionsBeforeInstances: [String], definitionsAfterInstances: [String],
         instances: [String], recursiveFunctions: [String], renderedRefinements: [String],
         renderedFormalModuleReplacements: [String], configuration: TLCConfiguration,
-        requiredStandardModules: Set<StandardModule>, importedNames: [String], instancesAfterBehavior: Bool = false,
-        retainingCaptureGuards: Bool = false
+        requiredStandardModules: Set<StandardModule>, importedNames: [String], instancesAfterBehavior: Bool = false
     ) throws -> RenderedModule {
         let layout = renderer.layout
         func statePredicate(_ expression: CompiledExpression, negated: Bool = false) throws -> String {
@@ -2893,8 +2854,6 @@ private extension CompiledModuleMetadata {
             uniqueKeysWithValues: emittedActionCalls.map { ($0.call, $0.renderedName) }
         )
         let callsByAction = Dictionary(grouping: emittedActionCalls, by: { $0.call.action })
-        var actionCaptureGuards: [ActionID: [BinderID: StraightLineRenderedActionCheck.CaptureGuard]] = [:]
-        var renderedActionValidation = TranslationValidationCoverage()
         let directModuleActions: [DirectModuleAction] = try layout.actions.enumerated().map { index, declaration in
             let compiled = behavior.actions[index]
             guard let renderedName = emittedActionNamesByID[compiled.id] else {
@@ -2910,24 +2869,6 @@ private extension CompiledModuleMetadata {
             var renderer = renderer
             let guardDefinitions = try renderer.outlineGuards(for: compiled)
             let renderedBody = try renderer.action(compiled.body)
-            let requiresIndependentCheck = orderedIntProofActionNames.contains(declaration.declaration.name)
-            if retainingCaptureGuards {
-                try StraightLineRenderedActionCheck.verifyStructure(compiled.body, rendered: renderedBody,
-                    renderer: renderer, collectCapture: { binder, capture in
-                        actionCaptureGuards[compiled.id, default: [:]][binder] = capture
-                    })
-            } else if !requiresIndependentCheck {
-                try StraightLineRenderedActionCheck.verifyStructure(compiled.body,
-                    rendered: renderedBody, renderer: renderer)
-            }
-            let validated = try StraightLineRenderedActionCheck.validateAction(compiled.body,
-                rendered: renderer.checkingView(renderedBody),
-                layout: layout, binders: renderer.bindings.binders,
-                moduleName: renderer.moduleName,
-                reservedNames: renderer.reservedNames.union(renderer.bindings.operatorNames.values),
-                required: requiresIndependentCheck, enums: renderer.enums)
-            renderedActionValidation.record(compiled.id, validated ? .validated
-                : .unchecked(reason: "the action is outside the rendered scalar assignment rule"))
             return DirectModuleAction(
                 guardDefinitions: guardDefinitions,
                 sourceName: declaration.declaration.name,
@@ -2966,32 +2907,7 @@ private extension CompiledModuleMetadata {
             importedNames: importedNames,
             instancesAfterBehavior: instancesAfterBehavior
         )
-        let checkedSource = try renderer.checkingView(directOutput.source)
-        let checkedFailures = try directOutput.evaluationFailureDeclarations.map(renderer.checkingView)
-        for index in behavior.enabledActionIndices {
-            let rendered = directModuleActions[index]
-            guard !rendered.sourceName.isEmpty else { continue }
-            try StraightLineRenderedActionCheck.verifyDeclaration(behavior.actions[index],
-                named: rendered.renderedName, body: renderer.checkingView(rendered.renderedBody),
-                module: checkedSource, layout: layout, binders: renderer.bindings.binders,
-                failureDeclarations: checkedFailures,
-                moduleName: renderer.moduleName,
-                reservedNames: renderer.reservedNames.union(renderer.bindings.operatorNames.values),
-                required: orderedIntProofActionNames.contains(rendered.sourceName), enums: renderer.enums)
-        }
-        try StraightLineRenderedActionCheck.verifyFiniteInvocations(behavior,
-            layout: layout, binders: renderer.bindings.binders, module: directOutput.source,
-            renderState: { try renderer.state($0) })
         let renderedConfiguration = configuration.includingIntrinsicInvariant(directOutput.evaluationInvariant)
-        try StraightLineRenderedActionCheck.verifyCheckingConfiguration(renderedConfiguration,
-            rendered: renderedConfiguration.render(usesSymmetryReduction: false),
-            requiringSourceDefaultDeadlock: sourceSpecDefaultDeadlockWitness && !orderedIntProofActionNames.isEmpty)
-        var mathematicalRenderer = renderer
-        mathematicalRenderer.configuredInt64 = nil
-        try StraightLineRenderedActionCheck.verifyEvaluationSelection(behavior,
-            module: checkedSource, failureDeclarations: checkedFailures,
-            evaluationInvariant: directOutput.evaluationInvariant,
-            configuration: renderedConfiguration, renderer: mathematicalRenderer)
         var source = directOutput.source
         if let integers = renderer.configuredInt64 {
             var lines = source.components(separatedBy: "\n")
@@ -3020,9 +2936,7 @@ private extension CompiledModuleMetadata {
                 return (property.id, obligations)
             }),
             temporalBindingNames: renderer.bindings.binders,
-            actionFailureOperators: directOutput.actionFailures, orderedActionFailures: directOutput.orderedActionFailures,
-            actionCaptureGuards: actionCaptureGuards,
-            renderedActionValidation: renderedActionValidation
+            actionFailureOperators: directOutput.actionFailures, orderedActionFailures: directOutput.orderedActionFailures
         )
     }
 
@@ -3140,7 +3054,6 @@ private extension CompiledModuleMetadata {
         var actionFailures: [String: String] = [:]
         var orderedActionFailures: [String: [RenderedActionFailureSite]] = [:]
         var actionFailureReferences: [String] = []
-        var actionDeclarations: [(header: String, definition: String)] = []
         for index in behavior.enabledActionIndices {
             let renderedAction = renderedActions[index]
             guard !renderedAction.sourceName.isEmpty else { continue }
@@ -3151,7 +3064,6 @@ private extension CompiledModuleMetadata {
             let definition = "\(header) == \(renderedAction.renderedBody)"
             lines += renderedAction.guardDefinitions
             lines.append(definition)
-            actionDeclarations.append((header, definition))
             let choiceFailure = try renderer.choiceFailure(behavior.actions[index].body)
             if let failure = choiceFailure {
                 var failureName = "__SwiftTLAChoiceFailure\(index)"
@@ -3183,7 +3095,7 @@ private extension CompiledModuleMetadata {
                 return call
             }
             let failures = try renderer.evaluationFailures(behavior.actions[index].body,
-                retainingRHSBindings: orderedIntProofActionNames.contains(renderedAction.sourceName)
+                retainingRHSBindings: orderedIntActionNames.contains(renderedAction.sourceName)
                     || (behavior.actions[index].bindings.isEmpty
                         && renderer.enums.integerAssignmentBinders(in: behavior.actions[index].body, requiresProjection: false) != nil),
                 sharing: scope)
@@ -3343,9 +3255,7 @@ private extension CompiledModuleMetadata {
         }
         guard !isLibraryModule else {
             lines.append("====")
-            let source = completedSource()
-            try verifyRenderedVariableDeclaration(source, names: varNames + formalVariableSymbols)
-            return (source, evaluationFailureDeclarations, evaluationInvariant, nil, nil, actionFailures, orderedActionFailures)
+            return (completedSource(), evaluationFailureDeclarations, evaluationInvariant, nil, nil, actionFailures, orderedActionFailures)
         }
 
         let initializations = Dictionary(
@@ -3501,11 +3411,10 @@ private extension CompiledModuleMetadata {
             }
             lines.append("\(name)(\(failedCount)) == \(relation)")
         }
-        var initialFailureDeclarations: [String] = []
         var initialFailurePredicates: [String] = []
         var initialFailureRecordExpressions: [String] = []
         var initialFailureEventExpressions: [String] = []
-        let requiredInitialFailures = StraightLineRenderedActionCheck.requiredInitialIntFailureObservations(
+        let requiredInitialFailures = InitialIntFailureObservation.required(
             behavior, layout: layout)
         var initialFailureRecordEligible = selectedInitialInvariant == nil
         func appendInitialEvaluationFailures(
@@ -3543,7 +3452,6 @@ private extension CompiledModuleMetadata {
                 let definition = "\(call) == \(condition)"
                 reachedPrefixes.append((call, definition))
                 lines.append(definition)
-                initialFailureDeclarations.append(definition)
                 return call
             }
             if failures.isEmpty {
@@ -3552,10 +3460,6 @@ private extension CompiledModuleMetadata {
                 case .some(.value(_)): break
                 }
             }
-            var emitted: [(failure: RenderedEvaluationFailure, relation: String,
-                           operandsName: String?, selection: String,
-                           operationDeclaration: String?, record: String?)] = []
-            var emittedEventSets: [String] = []
             for failure in failures {
                 let stem: String
                 let operation: String?
@@ -3661,31 +3565,17 @@ private extension CompiledModuleMetadata {
                 }
                 initialFailurePredicates.append(selection)
                 if let record { initialFailureRecordExpressions.append(record) }
-                if let events {
-                    initialFailureEventExpressions.append(events)
-                    emittedEventSets.append(events)
-                }
+                if let events { initialFailureEventExpressions.append(events) }
                 let parameters = operandsName.map { "(\($0))" } ?? ""
                 let declaration = "\(name)\(parameters) == \(relation)"
                 lines.append(declaration)
-                initialFailureDeclarations.append(declaration)
-                var operationDeclaration: String?
                 if let operation {
                     var operationName = "__SwiftTLA\(namePrefix)OverflowOperation\(suffix)"
                     while occupied.contains(operationName) { operationName += "_" }
                     occupied.insert(operationName)
-                    let declaration = "\(operationName) == \"\(operation)\""
-                    lines.append(declaration)
-                    initialFailureDeclarations.append(declaration)
-                    operationDeclaration = declaration
+                    lines.append("\(operationName) == \"\(operation)\"")
                 }
-                emitted.append((failure, relation, operandsName, selection, operationDeclaration, record))
             }
-            try StraightLineRenderedActionCheck.verifyInitialAdditionFailures(expression,
-                after: prefix, names: prefixNames, emitted: emitted, reachedPrefixes: reachedPrefixes,
-                siteOrdinal: siteOrdinal,
-                eventSets: requiredInitialFailures.events ? emittedEventSets : nil, layout: layout,
-                binders: renderer.bindings.binders)
         }
         for (index, initialization) in behavior.initializations.enumerated() {
             let expression: CompiledExpression = switch initialization.initialization {
@@ -3740,9 +3630,7 @@ private extension CompiledModuleMetadata {
             var name = "__SwiftTLAInitialFailureEvents"
             while occupied.contains(name) { name += "_" }
             occupied.insert(name)
-            let declaration = "\(name) == UNION {\(initialFailureEventExpressions.joined(separator: ", "))}"
-            lines.append(declaration)
-            initialFailureDeclarations.append(declaration)
+            lines.append("\(name) == UNION {\(initialFailureEventExpressions.joined(separator: ", "))}")
         }
         if lines.last != "" { lines.append("") }
 
@@ -3792,60 +3680,7 @@ private extension CompiledModuleMetadata {
         if !renderedTemporalProperties.isEmpty { lines.append("") }
         if instancesAfterBehavior { lines += instanceDeclarations }
         lines.append("====")
-        let source = completedSource()
-        for declaration in initialFailureDeclarations {
-            guard let first = source.range(of: declaration),
-                  source.range(of: declaration,
-                    range: first.upperBound..<source.endIndex) == nil else {
-                throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
-                    path: "tla.initialEvaluationFailures",
-                    expected: "each checked initial failure declaration in the emitted module",
-                    actual: "an initial failure declaration is missing or duplicated",
-                    nextSafeAction: "Regenerate the TLA+ initial failure declarations.")
-            }
-        }
-        try StraightLineRenderedActionCheck.verifyInitialFailureAggregate(source,
-            predicates: initialFailurePredicates, name: initialFailureAggregate)
-        try StraightLineRenderedActionCheck.verifyInitialFailureRecord(source,
-            name: initialFailureRecord, predicates: initialFailurePredicates,
-            records: initialFailureRecordExpressions,
-            required: requiredInitialFailures.selected)
-        try verifyRenderedVariableDeclaration(source, names: varNames + formalVariableSymbols)
-        let expectedIntLiterals = Dictionary(uniqueKeysWithValues: layout.variables.compactMap {
-            variable -> (String, Int)? in
-            guard case .value(let expression)? = initializations[variable.id],
-                  case .value(.integer(let value)) = expression.operation,
-                  expression.children.isEmpty else { return nil }
-            return (variable.formalName, value)
-        })
-        let expectedControlLocations = Dictionary(uniqueKeysWithValues: layout.variables.compactMap {
-            variable -> (String, String)? in
-            guard case .value(let expression)? = initializations[variable.id],
-                  case .controlLocation(let id) = expression.operation,
-                  expression.children.isEmpty,
-                  let location = layout.controlLocation(id) else { return nil }
-            return (variable.formalName, location.formalName)
-        })
-        let expectedIntPredicates = Dictionary(uniqueKeysWithValues: layout.variables.compactMap {
-            variable -> (String, String)? in
-            guard let initialization = initializations[variable.id],
-                  let predicate = StraightLineRenderedActionCheck.initialIntPredicate(
-                    initialization, named: variable.formalName, layout: layout) else { return nil }
-            return (variable.formalName, predicate)
-        })
-        try verifyRenderedInitialConjunction(renderer.checkingView(source), predicates: initialPredicates.map(renderer.checkingView),
-            expectedIntLiterals: expectedIntLiterals,
-            expectedControlLocations: expectedControlLocations,
-            expectedIntPredicates: expectedIntPredicates,
-            expectedIntStateNames: Set(layout.variables.filter { intStateVariables.contains($0.id) }
-                .map { $0.formalName }),
-            expectedPredicateCount: layout.variables.count + intStateVariables.count
-                + (selectedInitialInvariant == nil ? 0 : 1),
-            requireCompleteSimpleInitials: behavior.initialInvariant == nil
-                && expectedIntLiterals.count + expectedIntPredicates.count
-                    + expectedControlLocations.count == layout.variables.count)
-        try verifyRenderedActionDeclarations(source, declarations: actionDeclarations)
-        return (source, evaluationFailureDeclarations, evaluationInvariant,
+        return (completedSource(), evaluationFailureDeclarations, evaluationInvariant,
             initialFailureAggregate, initialFailureRecord, actionFailures, orderedActionFailures)
     }
 
@@ -3883,79 +3718,4 @@ private extension CompiledModuleMetadata {
         )
     }
 
-}
-
-func verifyRenderedVariableDeclaration(_ source: String, names: [String]) throws {
-    let declarations = source.split(separator: "\n").map(String.init).filter {
-        $0 == "VARIABLES" || $0.hasPrefix("VARIABLES ")
-            || $0 == "VARIABLE" || $0.hasPrefix("VARIABLE ")
-    }
-    let expected = names.isEmpty ? [] : ["VARIABLES \(names.joined(separator: ", "))"]
-    guard declarations == expected else {
-        throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
-            path: "tla.variables", expected: expected.first ?? "no variable declaration",
-            actual: declarations.isEmpty ? "no variable declaration" : declarations.joined(separator: "; "),
-            nextSafeAction: "Regenerate the TLA+ module from the compiled state layout.")
-    }
-}
-
-func verifyRenderedInitialConjunction(_ source: String, predicates: [String],
-                                      expectedIntLiterals: [String: Int] = [:],
-                                      expectedControlLocations: [String: String] = [:],
-                                      expectedIntPredicates: [String: String] = [:],
-                                      expectedIntStateNames: Set<String> = [],
-                                      expectedPredicateCount: Int? = nil,
-                                      requireCompleteSimpleInitials: Bool = false) throws {
-    let lines = source.components(separatedBy: "\n")
-    let starts = lines.indices.filter { lines[$0] == "Init ==" || lines[$0].hasPrefix("Init == ") }
-    let expected = predicates.isEmpty
-        ? "Init == TRUE"
-        : predicates.count == 1
-            ? "Init == \(predicates[0])"
-            : (["Init =="] + predicates.map { "  /\\ \($0)" }).joined(separator: "\n")
-    let actual: String
-    if starts.count == 1 {
-        let start = starts[0]
-        let end = lines[(start + 1)...].firstIndex(of: "") ?? lines.count
-        actual = lines[start..<end].joined(separator: "\n")
-    } else {
-        actual = "\(starts.count) Init declarations"
-    }
-    guard actual == expected,
-          expectedPredicateCount.map({ predicates.count == $0 }) ?? true,
-          (!requireCompleteSimpleInitials
-              || predicates.count == expectedIntLiterals.count + expectedIntPredicates.count
-                  + expectedControlLocations.count + expectedIntStateNames.count),
-          expectedIntLiterals.allSatisfy({ name, value in
-              predicates.filter { $0 == "\(name) = \(StraightLineRenderedActionCheck.checkedIntegerLiteral(value))" }.count == 1
-          }),
-          expectedControlLocations.allSatisfy({ name, location in
-              predicates.filter { $0 == "\(name) = \(TLAValue.string(location).description)" }.count == 1
-          }),
-          expectedIntPredicates.values.allSatisfy({ predicate in
-              predicates.filter { $0 == predicate }.count == 1
-          }),
-          expectedIntStateNames.allSatisfy({ name in
-              let predicate = StraightLineRenderedActionCheck.initialIntStatePredicate(named: name)
-              return predicates.filter { $0 == predicate }.count == 1
-          }) else {
-        throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
-            path: "tla.Init", expected: expected, actual: actual,
-            nextSafeAction: "Regenerate the TLA+ module from the compiled initializations.")
-    }
-}
-
-func verifyRenderedActionDeclarations(
-    _ source: String, declarations: [(header: String, definition: String)]
-) throws {
-    let lines = source.components(separatedBy: "\n")
-    for (header, definition) in declarations {
-        let matches = lines.filter { $0.hasPrefix("\(header) == ") }
-        guard matches.count == 1, source.contains("\n\(definition)\n") else {
-            throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
-                path: "tla.actions.\(header)", expected: "one complete compiled action declaration",
-                actual: matches.isEmpty ? "missing declaration" : "mismatched or duplicate declaration",
-                nextSafeAction: "Regenerate the TLA+ module from the compiled actions.")
-        }
-    }
 }

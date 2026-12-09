@@ -98,7 +98,7 @@ extension ConfiguredInt64 {
                     return nil
                 }
                 guard let value = Self.checkedLiteralValue(numbers) else { throw Self.invalidCheckingView() }
-                replacements[i] = (group.end, StraightLineRenderedActionCheck.checkedIntegerLiteral(value))
+                replacements[i] = (group.end, InitialIntFailureObservation.checkedIntegerLiteral(value))
                 tags.insert(i + 1)
             } else if comparisons[token] != nil || token == canAdd || token == inRange {
                 guard let group = groups[i + 1], tokens[i + 1].text == "(" else {
@@ -113,7 +113,7 @@ extension ConfiguredInt64 {
                 let lhs = operands[0]
                 let replacement: String
                 if token == inRange {
-                    replacement = StraightLineRenderedActionCheck.initialIntStatePredicate(named: lhs)
+                    replacement = InitialIntFailureObservation.initialIntStatePredicate(named: lhs)
                 } else if let op = comparisons[token] {
                     replacement = "(\(lhs) \(op) \(operands[1]))"
                 } else {
@@ -138,8 +138,8 @@ extension ConfiguredInt64 {
     }
 
     private static func mathematicalAdditionGuard(_ lhs: String, _ rhs: String) -> String {
-        let low = StraightLineRenderedActionCheck.checkedIntegerLiteral(.min)
-        let high = StraightLineRenderedActionCheck.checkedIntegerLiteral(.max)
+        let low = InitialIntFailureObservation.checkedIntegerLiteral(.min)
+        let high = InitialIntFailureObservation.checkedIntegerLiteral(.max)
         let small = "(\(lhs) >= -1000000000 /\\ \(lhs) <= 1000000000 /\\ \(rhs) >= -1000000000 /\\ \(rhs) <= 1000000000)"
         let exact = "(IF \(rhs) > 0 THEN \(lhs) <= \(high) - (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) >= \(low) - (\(rhs)) ELSE TRUE)"
         return "(IF \(small) THEN TRUE ELSE \(exact))"

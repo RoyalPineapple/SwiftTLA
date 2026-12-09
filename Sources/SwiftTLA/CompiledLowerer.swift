@@ -62,8 +62,6 @@ struct CompiledLowerer {
     private let reservedRenderedNames: Set<String>
     private let rootOperators: [String: OperatorID]
     private let importedOperatorIDs: Set<OperatorID>
-    private let checkingBodyBinderOrdinals: Bool
-    private let sequentialAssignmentTargets: [String: [String: String]]
     private var operatorArities: [OperatorID: Int]
     private var nextBinderOrdinal = 0
     private var nextOperatorOrdinal: Int
@@ -74,21 +72,16 @@ struct CompiledLowerer {
     private(set) var operators = CompiledOperators()
     private(set) var modelValueNames: Set<String> = []
     private(set) var requiredStandardModules: Set<StandardModule> = []
-    private(set) var orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] = [:]
-    private(set) var orderedSequentialAssignmentTargets: [ActionID: [BinderID: VariableID]] = [:]
 
     init(
         spec: TLASpec,
         closure: FormalModuleClosure,
         layout: CompiledLayout,
         incomingModuleParameters: [FormalModuleReplacement] = [],
-        importedOperatorNames: [String: String] = [:],
-        checkingBodyBinderOrdinals: Bool = false
+        importedOperatorNames: [String: String] = [:]
     ) {
         self.closure = closure
         self.layout = layout
-        self.checkingBodyBinderOrdinals = checkingBodyBinderOrdinals
-        sequentialAssignmentTargets = spec.sequentialAssignmentTargets
         nextBinderOrdinal = layout.parameters.count
         binderNames = Dictionary(uniqueKeysWithValues: layout.parameters.map { ($0.binder, $0.reference.tlaName ?? $0.reference.name) })
         knownBinderNames = Set(layout.parameters.map { $0.reference.name })
@@ -216,12 +209,6 @@ struct CompiledLowerer {
                 at: "\(path).initialization",
                 scope: rootScope
             )
-            try StraightLineAssignmentCheck.verifyInitialIntExpression(
-                declaration.initialization, lowered: lowered, layout: layout,
-                at: "\(path).initialization")
-            try StraightLineAssignmentCheck.verifyInitialControlLocation(
-                declaration.initialization, lowered: lowered, layout: layout,
-                at: "\(path).initialization")
             initializations[variableLayout.id] = lowered
         }
         let actions: [CompiledAction] = try zip(spec.actions, layout.actions).map {
@@ -1315,22 +1302,8 @@ struct CompiledLowerer {
         }
         var scope = rootScope
         let bindings = try lowerBindings(action.bindings, at: "actions.\(action.name)", scope: &scope)
-        let firstBodyBinder = nextBinderOrdinal
-        let scheduledTargets = sequentialAssignmentTargets[action.name] ?? [:]
-        var assignmentTargets: [BinderID: VariableID] = [:]
         let body = try lower(action.body, at: "actions.\(action.name).body", scope: scope,
-            displacedAssignmentTargets: action.displacedAssignmentTargets,
-            scheduledTargets: scheduledTargets, assignmentTargets: &assignmentTargets)
-        guard assignmentTargets.count == scheduledTargets.count else {
-            throw Self.invalidTraversal(at: "actions.\(action.name).assignmentTargets")
-        }
-        if !assignmentTargets.isEmpty { orderedSequentialAssignmentTargets[id] = assignmentTargets }
-        // A retained target belongs to the same binder allocation as the matched RHS reads.
-        let retainComparison = checkingBodyBinderOrdinals || !scheduledTargets.isEmpty
-        let bodyBinderOrdinals = retainComparison ? firstBodyBinder..<nextBinderOrdinal : nil
-        let ordered = try StraightLineAssignmentCheck.verifyCompiled(action, bindings: bindings,
-            body: body, layout: layout, bodyBinderOrdinals: bodyBinderOrdinals)
-        if let ordered { orderedActionComparisons[id] = ordered }
+            displacedAssignmentTargets: action.displacedAssignmentTargets)
         try body.verifyBranchwiseContinuation(at: "actions.\(action.name).body")
         return CompiledAction(
             id: id,
@@ -2246,8 +2219,7 @@ struct CompiledLowerer {
         _ action: ActionExpr,
         at path: String,
         scope: BindingScope,
-        displacedAssignmentTargets: [String: String], scheduledTargets: [String: String],
-        assignmentTargets: inout [BinderID: VariableID]
+        displacedAssignmentTargets: [String: String]
     ) throws -> CompiledActionExpr {
         var tasks = [ActionLoweringTask.expression(action, path: path, scope: scope)]
         var lowered: [CompiledActionExpr] = []
@@ -2289,9 +2261,6 @@ struct CompiledLowerer {
                     }
                     let binder = try allocateBinder(name, in: scope, at: "\(taskPath).binder",
                         displacedAssignmentTarget: displacedTarget)
-                    if let target = scheduledTargets[name] {
-                        assignmentTargets[binder] = try variable(named: target, at: "\(taskPath).assign")
-                    }
                     var nested = scope
                     nested.values[name] = binder
                     let compiledValue = try lower(value, at: "\(taskPath).value", scope: scope)

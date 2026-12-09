@@ -176,8 +176,6 @@ package enum TLASpecVerifier {
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
                 branchLocations: branchLocations,
                 effectsType: source.effects, authoredHeader: source.header, preferredStart: parser.preferredStart,
-                sequentialAssignmentTargets: compilation.orderedSequentialAssignmentTargets,
-                orderedActionComparisons: compilation.orderedActionComparisons,
                 publicActionArguments: Dictionary(parsed.publicActionDeclarations.compactMap { declaration in
                     (declaration.declaration as? ParsedPublicAction).map { ($0.reference.name, $0.arguments) }
                 }, uniquingKeysWith: { first, _ in first })
@@ -222,11 +220,6 @@ public struct CompiledModel: Sendable {
     package let specification: CompiledSpecification
 
     package var program: CompiledProgram { compilation.program }
-    package var sequentialAssignmentTargets: [ActionID: [BinderID: VariableID]] { compilation.sequentialAssignmentTargets }
-
-    package var orderedActionComparisons: [ActionID: StraightLineAssignmentCheck.CompiledComparison] {
-        compilation.orderedActionComparisons
-    }
 
     public init<D: DeclGroupSyntax & NamedDeclSyntax>(declaration: D, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
         if TLASpecVerifier.storedInstanceBinding(in: declaration) != nil {

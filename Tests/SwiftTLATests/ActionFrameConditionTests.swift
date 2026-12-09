@@ -15,33 +15,13 @@ struct ActionFrameConditionTests {
         let program = try CompiledProgram(inputs: inputs)
         let original = try #require(inputs.semantics.behavior.actions.first)
         let resolved = try #require(program.behavior.actions.first { $0.id == original.id })
-        guard case .and(.guard_(let loweredGuard), let loweredTail) = original.body,
-              case .and(.guard_(let resolvedGuard), let resolvedTail) = resolved.body else {
+        guard case .and(.guard_(let loweredGuard), _) = original.body,
+              case .and(.guard_(let resolvedGuard), _) = resolved.body else {
             Issue.record("The returned action must contain the guard and its frame")
             return
         }
         try #require(loweredGuard.authoredArmOffset == offset)
         try #require(resolvedGuard.authoredArmOffset == offset)
-        func checkLowering(_ body: CompiledActionExpr) throws {
-            let comparison = try StraightLineAssignmentCheck.verifyCompiled(spec.actions[0],
-                bindings: original.bindings, body: body, layout: program.layout, bodyBinderOrdinals: 0..<0)
-            _ = try #require(comparison)
-        }
-        func checkResolution(_ body: CompiledActionExpr) throws {
-            let comparison = try StraightLineAssignmentCheck.verifyResolved(original,
-                resolved: .init(id: resolved.id, bindings: resolved.bindings, body: body),
-                variableTypes: inputs.variableTypes, resolvedVariableTypes: program.variableTypes,
-                resolvedBindingTypes: program.bindingTypes)
-            _ = try #require(comparison)
-        }
-        try checkLowering(original.body)
-        try checkResolution(resolved.body)
-        #expect(throws: CompilationDiagnostic.self) {
-            try checkLowering(.and(.guard_(loweredGuard.recordingArm(23)), loweredTail))
-        }
-        #expect(throws: CompilationDiagnostic.self) {
-            try checkResolution(.and(.guard_(resolvedGuard.recordingArm(23)), resolvedTail))
-        }
     }
 
     @Test("Nested frames retain source identities through lowering and TLA+ emission")
@@ -53,33 +33,19 @@ struct ActionFrameConditionTests {
             actions: [("stay", source, [])])
         let compiled = try spec.compile()
         let action = try #require(compiled.semantics.behavior.actions.first)
-        guard case .existsAction(let binder, let domain,
-                .and(.unchanged(let left), .unchanged(let right))) = action.body else {
+        guard case .existsAction(_, _, .and(.unchanged(let left), .unchanged(let right))) = action.body else {
             Issue.record("The source frames must survive inside the compiled selection")
             return
         }
-        try StraightLineAssignmentCheck.verifyCompiled(spec.actions[0], bindings: action.bindings,
-            body: action.body, layout: compiled.layout)
         #expect(left != right)
-        #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineAssignmentCheck.verifyCompiled(spec.actions[0], bindings: action.bindings,
-                body: .existsAction(binder, domain,
-                    .and(.unchanged(right), .unchanged(left))), layout: compiled.layout)
-        }
 
         let renderer = CompiledTLARenderer(moduleName: spec.name, reservedNames: [],
             layout: compiled.layout, bindings: compiled.bindings,
             operators: compiled.semantics.operators,
             actions: compiled.semantics.behavior.actions, functions: [])
         let rendered = try renderer.action(action.body)
-        let wrongFrame = rendered.replacingOccurrences(of: "UNCHANGED left", with: "UNCHANGED right")
-        #expect(wrongFrame != rendered)
-        try StraightLineRenderedActionCheck.verifyStructure(action.body,
-            rendered: rendered, renderer: renderer)
-        #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineRenderedActionCheck.verifyStructure(action.body,
-                rendered: wrongFrame, renderer: renderer)
-        }
+        #expect(rendered.contains("UNCHANGED left"))
+        #expect(rendered.contains("UNCHANGED right"))
     }
 
     @Test("every enabled branch must account for every model variable")

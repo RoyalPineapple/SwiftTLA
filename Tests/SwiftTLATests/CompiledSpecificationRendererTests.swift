@@ -114,29 +114,8 @@ struct CompiledSpecificationRendererTests {
         #expect(rendered.contains("advance_step__2 =="))
         #expect(rendered.contains("CanAdvance == ENABLED advance_step\n"))
         #expect(rendered.contains("CanAlsoAdvance == ENABLED advance_step__2\n"))
-        let withoutSecondAction = rendered.replacingOccurrences(of: "  \\/ advance_step__2\n", with: "")
-        #expect(withoutSecondAction != rendered)
-        #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineRenderedActionCheck.verifyFiniteInvocations(compilation.semantics.behavior,
-                layout: compilation.layout, binders: compilation.bindings.binders,
-                module: withoutSecondAction)
-        }
-        let behavior = "Spec ==\n  /\\ Init\n  /\\ [][Next]_count\n"
-        try #require(rendered.components(separatedBy: behavior).count == 2)
-        for replacement in ["Spec == TRUE\n",
-                            behavior.replacingOccurrences(of: "/\\ Init", with: "/\\ TRUE"),
-                            behavior.replacingOccurrences(of: "[Next]_count", with: "[Next]_other"),
-                            behavior + "\n" + behavior] {
-            let changed = rendered.replacingOccurrences(of: behavior, with: replacement)
-            try #require(changed != rendered)
-            do {
-                try StraightLineRenderedActionCheck.verifyFiniteInvocations(compilation.semantics.behavior,
-                    layout: compilation.layout, binders: compilation.bindings.binders, module: changed)
-                Issue.record("A changed Spec behavior was accepted")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.path == "tla.Spec")
-            }
-        }
+        #expect(rendered.contains("  \\/ advance_step__2\n"))
+        #expect(rendered.components(separatedBy: "Spec ==\n  /\\ Init\n  /\\ [][Next]_count\n").count == 2)
         for names in [["Spec"], ["Init"], ["count"], ["Next", "advance"], ["Next"],
                       ["WF_count"], ["SF_count"], ["_1"], ["WF_count", "_WF_count"], ["_1", "v_1"],
                       ["TRUE"], ["FALSE"], ["BOOLEAN"], ["STRING"], ["TRUE", "TRUE__2"]] {
@@ -172,8 +151,6 @@ struct CompiledSpecificationRendererTests {
             varied.fairness = [fairness]
             let compilation = try varied.compile()
             let module = try compilation.render().tlaBundle.tla
-            try StraightLineRenderedActionCheck.verifyFiniteInvocations(compilation.semantics.behavior,
-                layout: compilation.layout, binders: compilation.bindings.binders, module: module)
             let prefix = "Spec ==\n  /\\ Init\n  /\\ [][Next]_count\n"
             let parts = module.components(separatedBy: prefix)
             try #require(parts.count == 2)
@@ -181,22 +158,6 @@ struct CompiledSpecificationRendererTests {
             try #require(!clause.contains("\n"))
             try #require(clause.contains(fairness.isStrong ? "SF_" : "WF_"))
             try #require(module.components(separatedBy: clause).count == 2)
-            for replacement in [
-                clause.replacingOccurrences(of: fairness.isStrong ? "SF_" : "WF_",
-                    with: fairness.isStrong ? "WF_" : "SF_"),
-                clause.replacingOccurrences(of: "_count", with: "_unownedFrame"),
-                "  /\\ TRUE", "", clause + "\n" + clause,
-            ] {
-                let changed = module.replacingOccurrences(of: clause, with: replacement)
-                try #require(changed != module)
-                do {
-                    try StraightLineRenderedActionCheck.verifyFiniteInvocations(compilation.semantics.behavior,
-                        layout: compilation.layout, binders: compilation.bindings.binders, module: changed)
-                    Issue.record("A changed fairness clause was accepted: \(fairness)")
-                } catch let diagnostic as CompilationDiagnostic {
-                    #expect(diagnostic.path == "tla.Spec")
-                }
-            }
         }
     }
 

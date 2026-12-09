@@ -464,160 +464,11 @@ private enum ReachableInvariantFailure {
                  addition.children[1], stepGuard, countValue, controlValue]
             .allSatisfy { $0.children.isEmpty })
 
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        let generatedAction = try #require(program.behavior.actions.first)
-        let sourceAction = try #require(try syntaxSource(CheckedExecutionOverflow.self, in: "NativeExecutionBoundaryTests.swift").loweredSourceModel().actions.first)
-        try StraightLineAssignmentCheck.verifyCompiled(sourceAction,
-            bindings: generatedAction.bindings, body: generatedAction.body, layout: program.layout)
-        guard case .and(.guard_(let compiledControlGuard), let compiledTail) = generatedAction.body,
-              compiledControlGuard.children.count == 2 else {
-            Issue.record("The compiled action lost its sequential control guard")
-            return
-        }
-        let wrongControlGuard = CompiledExpression(operation: .equal,
-            resultType: compiledControlGuard.resultType,
-            children: [compiledControlGuard.children[0], .controlLocation(done.id)])
-        #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineAssignmentCheck.verifyCompiled(sourceAction,
-                bindings: generatedAction.bindings,
-                body: .and(.guard_(wrongControlGuard), compiledTail), layout: program.layout)
-        }
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(
-            typeName: "CheckedExecutionOverflow", program: program))
-        let members = try emitter.machineMembers()
-        let initialDeclaration = try #require(members.first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
-        })
-        let countBinding = emitter.variable(count.id)
-        let originalLiteral = "let \(countBinding): \(nativeIntType) = \(Int.max)"
-        let wrongInitialSource = initialDeclaration.description.replacingOccurrences(
-            of: originalLiteral, with: "let \(countBinding): \(nativeIntType) = 0")
-        #expect(wrongInitialSource != initialDeclaration.description)
-        let wrongInitial = try #require(Parser.parse(source: wrongInitialSource)
-            .statements.first?.item.as(DeclSyntax.self))
-        let initialBindings = program.behavior.initializations.map { initialization in
-            "let \(emitter.variable(initialization.variable))"
-        }
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedInitialBindings(wrongInitial, expected: initialBindings,
-                expectedLoops: [:], expectedCandidateSources: [:],
-                expectedIntLiterals: [countBinding: Int.max])
-        }
-        let failureVisitor = try #require(members.first { declaration in
-            guard let function = declaration.as(FunctionDeclSyntax.self) else { return false }
-            return function.name.text == "_visitSuccessors"
-                && function.signature.parameterClause.parameters.last?.firstName.text == "onEvaluationFailure"
-        })
-        let lostFailure = failureVisitor.description.replacingOccurrences(
-            of: "onEvaluationFailure(action, reason)",
-            with: "onEvaluationFailure(action, .noSatisfyingChoice)")
-        #expect(lostFailure != failureVisitor.description)
-        let wrongFailureVisitor = try #require(Parser.parse(source: lostFailure)
-            .statements.first?.item.as(DeclSyntax.self))
-        let wrongMembers = members.map { $0.id == failureVisitor.id ? wrongFailureVisitor : $0 }
-        let actions = emitter.model.api.actions
-        #expect(actions.allSatisfy { $0.bindings.isEmpty })
-        let routes = actions.map { api in
-            (name: api.swiftIdentifier, id: api.compiledAction.ordinal,
-             formalName: program.layout.actions[api.compiledAction.ordinal].renderedName)
-        }
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedActionRoutingOutput(wrongMembers, routes: routes,
-                allActions: routes.map { ($0.name, $0.id, $0.formalName, 0) },
-                candidates: routes.map { ($0.name, []) }, configurationArguments: "")
-        }
-        let successor = try #require(members.first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitSuccessors\(generatedAction.id.ordinal)"
-        })
-        try verifyGeneratedSuccessorOutput(successor, body: generatedAction.body, actionID: generatedAction.id.ordinal,
-            parameters: "", arguments: "", configurationParameters: "", configurationArguments: "")
-        let droppedUpdate = successor.description.replacingOccurrences(
-            of: "updates.applying(to: state)", with: "state")
-        #expect(droppedUpdate != successor.description)
-        let wrongSuccessor = try #require(Parser.parse(source: droppedUpdate)
-            .statements.first?.item.as(DeclSyntax.self))
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedSuccessorOutput(wrongSuccessor, body: generatedAction.body, actionID: generatedAction.id.ordinal,
-                parameters: "", arguments: "", configurationParameters: "", configurationArguments: "")
-        }
-        let validationEntry = try #require(members.first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "visitValidationOutcomes"
-        })
-        try verifyGeneratedValidationDelegationOutput(validationEntry)
-        let droppedFailureHandler = validationEntry.description.replacingOccurrences(
-            of: ", onEvaluationFailure: onEvaluationFailure", with: "")
-        #expect(droppedFailureHandler != validationEntry.description)
-        let wrongEntry = try #require(Parser.parse(source: droppedFailureHandler)
-            .statements.first?.item.as(DeclSyntax.self))
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedValidationDelegationOutput(wrongEntry)
-        }
-        let swiftAction = try #require(members.first {
-            $0.description.contains("private static func _visitUpdates0(")
-        }?.description)
-        let emittedUpdate = try #require(members.first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
-        })
-        let emittedWrites = try emitter.actionFunctions(generatedAction).writes
-        try verifyGeneratedActionWriteOutput(emittedUpdate, action: generatedAction.body, emitter: emitter, parts: emittedWrites)
-        let boundAddition = "SwiftTLA._nativeIntAdd"
-        try #require(swiftAction.components(separatedBy: boundAddition).count == 2)
-        for replacement in ["_nativeIntAdd", "SwiftTLA._NativeMachineOperations.add"] {
-            let rebound = swiftAction.replacingOccurrences(of: boundAddition, with: replacement)
-            try #require(rebound != swiftAction)
-            let reboundUpdate = try #require(Parser.parse(source: rebound)
-                .statements.first?.item.as(DeclSyntax.self))
-            do {
-                try verifyGeneratedActionWriteOutput(reboundUpdate, action: generatedAction.body, emitter: emitter, parts: emittedWrites)
-                Issue.record("A generated addition can bind a caller's helper instead of the library")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.path == "native.action.binding.1")
-            }
-        }
-        let wrongOperation = swiftAction.replacingOccurrences(
-            of: "_nativeIntAdd(_arithmetic0, _arithmetic1)",
-            with: "_NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)")
-        #expect(wrongOperation != swiftAction)
-        let wrongUpdate = try #require(Parser.parse(source: wrongOperation)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyGeneratedActionWriteOutput(wrongUpdate, action: generatedAction.body, emitter: emitter, parts: emittedWrites)
-            Issue.record("A generated addition called subtraction")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.binding.1")
-        }
-        let reversedOperands = swiftAction.replacingOccurrences(
-            of: "_nativeIntAdd(_arithmetic0, _arithmetic1)",
-            with: "_nativeIntAdd(_arithmetic1, _arithmetic0)")
-        #expect(reversedOperands != swiftAction)
-        let reversedUpdate = try #require(Parser.parse(source: reversedOperands)
-            .statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyGeneratedActionWriteOutput(reversedUpdate, action: generatedAction.body, emitter: emitter, parts: emittedWrites)
-            Issue.record("A generated addition reversed the compiled operands")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.binding.1")
-        }
 
         let rendered = try compiledFixture(CheckedExecutionOverflow.self, in: "NativeExecutionBoundaryTests.swift").render()
         let physicalModule = try ConfiguredInt64.checkingModuleComponents(rendered.tlaBundle.root.tla)
         _ = try #require(physicalModule.wire)
         let mathematicalModule = physicalModule.view
-        let initialPredicates = ["count = \(TLAValue.int(Int.max).description)", "pc = \"advance\"",
-            StraightLineRenderedActionCheck.initialIntStatePredicate(named: "count")]
-        try verifyRenderedInitialConjunction(mathematicalModule, predicates: initialPredicates,
-            expectedIntLiterals: ["count": Int.max], expectedControlLocations: ["pc": "advance"],
-            expectedIntStateNames: ["count"], expectedPredicateCount: 3, requireCompleteSimpleInitials: true)
-        let initialPredicate = "  /\\ count = \(TLAValue.int(Int.max).description)"
-        let wrongInitialModule = mathematicalModule.replacingOccurrences(
-            of: initialPredicate, with: "  /\\ count = 0")
-        #expect(wrongInitialModule != mathematicalModule)
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyRenderedInitialConjunction(wrongInitialModule,
-                predicates: initialPredicates.map { $0.hasPrefix("count = ") ? "count = 0" : $0 },
-                expectedIntLiterals: ["count": Int.max], expectedIntStateNames: ["count"],
-                expectedPredicateCount: 3)
-        }
         #expect(Int.min == -Int.max - 1)
         #expect(Int.min <= -2_000_000_000 && 2_000_000_000 <= Int.max)
         let direct = mathematicalModule.split(separator: "\n")
@@ -635,22 +486,6 @@ private enum ReachableInvariantFailure {
         let operands = try #require(direct.first { $0.hasPrefix("__SwiftTLAOverflowOperands0 ==") })
         let operation = try #require(direct.first { $0.hasPrefix("__SwiftTLAOverflowOperation0 ==") })
         let evaluation = try #require(direct.first { $0.hasPrefix("__SwiftTLAEvaluationOK ==") })
-        let output = try program.renderModule()
-        let checked = try ConfiguredInt64.checkingModuleComponents(output.renderedModuleSource)
-        let failureDeclarations = try output.evaluationFailureDeclarations.map {
-            try checked.wire?.checkingView($0) ?? $0
-        }
-        let renderedAction = try #require(direct.first { $0.hasPrefix("advance == ") })
-            .dropFirst("advance == ".count)
-        let missingFailure = checked.view.replacingOccurrences(
-            of: "\(failure)\n", with: "")
-        #expect(missingFailure != checked.view)
-        #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineRenderedActionCheck.verifyDeclaration(generatedAction, named: "advance",
-                body: String(renderedAction), module: missingFailure,
-                layout: program.layout, binders: program.binderNames,
-                failureDeclarations: failureDeclarations)
-        }
         #expect(operands == "__SwiftTLAOverflowOperands0 == <<count, 1>>")
         #expect(operation == "__SwiftTLAOverflowOperation0 == \"addition\"")
         #expect(direct.contains { $0.hasPrefix("__SwiftTLAAnyEvaluationFailure0 ==") })
@@ -679,35 +514,6 @@ private enum ReachableInvariantFailure {
         #expect(plusCal.contains(operands))
         #expect(plusCal.contains(operation))
         #expect(plusCal.contains(evaluation))
-    }
-
-    @Test("Nested arithmetic output retains its compiled operations and operand order")
-    func nestedArithmeticOutputRetainsCompiledOperations() throws {
-        let compiled = try syntaxSpecification(GeneratedArithmeticFailureOrderModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        let action = try #require(program.behavior.actions.first)
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(
-            typeName: "GeneratedArithmeticFailureOrderModel", program: program))
-        let members = try emitter.machineMembers()
-        let visitor = try #require(members.first {
-            $0.description.contains("private static func _visitUpdates0(")
-        }?.description)
-        let writes = try emitter.actionFunctions(action).writes
-        func check(_ source: String) throws {
-            let declaration = try #require(Parser.parse(source: source)
-                .statements.first?.item.as(DeclSyntax.self))
-            try verifyGeneratedActionWriteOutput(declaration, action: action.body, emitter: emitter, parts: writes)
-        }
-        try check(visitor)
-        let wrongOperation = visitor.replacingOccurrences(
-            of: "_NativeMachineOperations.divide(_arithmetic", with: "_nativeIntAdd(_arithmetic")
-        #expect(wrongOperation != visitor)
-        #expect(throws: CompilationDiagnostic.self) { try check(wrongOperation) }
-        let reversedOperands = visitor.replacingOccurrences(
-            of: "_nativeIntAdd(_arithmetic3, _arithmetic4)",
-            with: "_nativeIntAdd(_arithmetic4, _arithmetic3)")
-        #expect(reversedOperands != visitor)
-        #expect(throws: CompilationDiagnostic.self) { try check(reversedOperands) }
     }
 
     @Test("generated subtraction preserves complete transitions and overflow failures")

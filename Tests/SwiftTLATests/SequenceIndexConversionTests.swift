@@ -68,47 +68,20 @@ struct SequenceIndexConversionTests {
         #expect(machine.state.one == oneBased)
     }
 
-    @Test("the generated update checker distinguishes sequence carry from replacement")
-    func distinguishesSequenceCarryFromReplacement() throws {
+    @Test("a zero-based sequence field keeps its authored storage form")
+    func zeroBasedSequenceFieldKeepsStorageForm() throws {
         let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("SequenceIndexConversionFixtures.swift")
         let fixture = Parser.parse(source: try String(contentsOf: path, encoding: .utf8))
         let declaration = try #require(fixture.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first)
         let compilation = try TLASpecVerifier.parseAndVerify(declaration)
-        let emitted = try SwiftNativeCompiler.members(for: compilation)
-        let machine = try #require(emitted.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
-        let updates = try #require(machine.memberBlock.members.map(\.decl).first {
-            $0.as(StructDeclSyntax.self)?.name.text == "_Updates"
-        })
+        _ = try SwiftNativeCompiler.members(for: compilation)
         let layout = compilation.program.layout
-        let slots = nativeVariableSlots(layout)
-        let fields = try compilation.api.variables.map { field in
-            (label: field.argumentLabel, field: field.swiftIdentifier, slot: try #require(slots[field.id]))
-        }
-        let publicIDs = Set(compilation.api.variables.map(\.id))
-        let hidden = try layout.variables.filter { !publicIDs.contains($0.id) }.map { try #require(slots[$0.id]) }
         let storage = try compilation.api.variables.map { field in
             (field: field.swiftIdentifier, form: layout.variables[field.id.ordinal].authoredCollectionStorage,
              type: try #require(compilation.program.variableTypes[field.id]))
         }
         try #require(storage.first { $0.field == "zero" }?.form == .zeroBasedSequence)
-        try verifyGeneratedUpdateApplyOutput(updates, publicFields: fields, hiddenSlots: hidden, storage: storage)
-
-        for (before, after) in [
-            ("? state.state.zero :", "? (try .init(_validatingOffsets: state.state.zero._indexedValues)) :"),
-            ("try .init(_validatingOffsets: $0)", "state.state.zero"),
-        ] {
-            try #require(updates.description.components(separatedBy: before).count == 2)
-            let corrupted = Parser.parse(source: updates.description.replacingOccurrences(of: before, with: after))
-            let changed = try #require(corrupted.statements.first?.item.as(DeclSyntax.self))
-            do {
-                try verifyGeneratedUpdateApplyOutput(
-                    changed, publicFields: fields, hiddenSlots: hidden, storage: storage)
-                Issue.record("The generated update checker accepted a corrupted sequence update")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.path == "native._Updates.applying")
-            }
-        }
     }
 
     @Test("typed conversion expressions retain array shape at the formal boundary")

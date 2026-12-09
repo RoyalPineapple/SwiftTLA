@@ -327,39 +327,7 @@ struct NativeCodeGenerationTests {
         let number = try #require(program.layout.variables.first { $0.declaration.name == "number" })
         #expect(program.variableTypes[number.id] == .named("Number"))
         let action = try #require(program.behavior.actions.first)
-        let definitions = try #require(program.verifiedDefinitions[action.id])
-        let first = try #require(definitions.first)
-        let second = try #require(definitions.dropFirst().first)
-        let targets = try #require(model.sequentialAssignmentTargets[action.id])
-        try #require(targets == compilation.orderedSequentialAssignmentTargets[action.id])
-        let sum = try #require(program.layout.variables.first { $0.declaration.name == "sum" })
         #expect(!program.requiresOrderedIntOutput(action.id))
-        #expect(targets == [first.binder: number.id, second.binder: sum.id])
-
-        let convertedRead = try #require(second.value.children.first)
-        #expect(convertedRead.operation == .convert)
-        let verifiedRead = try #require(program.integerReadComputation(convertedRead))
-        guard case .boundValue(let supplyingBinder) = verifiedRead.operation else {
-            Issue.record("The returned conversion did not read an earlier assignment")
-            return
-        }
-        #expect(supplyingBinder == first.binder)
-        #expect(targets[supplyingBinder] == number.id)
-
-        let compared = try #require(definitions.dropFirst().first?.readProjections.first)
-        #expect(compared.original.operation == .boundValue(supplyingBinder))
-        #expect(compared.child.operation == .boundValue(supplyingBinder))
-        #expect(compared.wrapper.operation == .convert)
-        #expect(compared.incomingType == .named("Number"))
-        #expect(compared.expectedType == .int)
-
-        // The earlier binding and the entry field both encode Number.one.
-        // A valid value conversion must still read the right declaration.
-        let entryRead = CompiledExpression(operation: .stateVariable(number.id),
-            resultType: convertedRead.computationType, children: [])
-        let staleRead = CompiledExpression(operation: convertedRead.operation,
-            resultType: convertedRead.resultType, children: [entryRead])
-        #expect(program.integerReadComputation(staleRead)?.operation == .stateVariable(number.id))
 
         let tla = try program.renderModule()
         let membersSyntax = try model.nativeMembers()
@@ -373,10 +341,6 @@ struct NativeCodeGenerationTests {
             $0.name.text == "_visitUpdates\(action.id.ordinal)"
         })
         #expect(visitor.description.contains("case .`seven`: return 7"))
-        let binder = try #require(program.binderNames[first.binder])
-        #expect(tla.evaluationFailureDeclarations.contains {
-            $0.hasPrefix("__SwiftTLAOverflowBefore") && $0.contains(binder)
-        })
         Attachment.record(Array(source.utf8), named: "\(name).swift")
         Attachment.record(Array(tla.renderedModuleSource.utf8), named: "\(name).tla")
         let cfg = try tla.configuration.render(usesSymmetryReduction: false)
@@ -421,137 +385,9 @@ struct NativeCodeGenerationTests {
             return variant
         }
         let rejected = withStepPrefix(.rejected(.invalidTarget))
-        let rejectedModel = try #require(rejected.sourceAlgorithms.first).model
-        let rejectedSchedule = rejectedModel.resolvingAtomicSteps(retainingScalarCopyRoutes: false,
-            retainingSequentialAssignmentTargets: true)
-        #expect(rejectedSchedule.assignmentTargets.isEmpty)
         let rejection = try #require(rejected.sourceAlgorithms.first?.validate().first)
             .compilationDiagnostic(algorithmName: algorithm.name)
         #expect(throws: rejection) { try rejected.compile() }
-    }
-
-    @Test("Implicit representation changes are explicit typed conversion nodes")
-    func resolvesExplicitConversions() throws {
-        let step = AtomicStep(model: .init(label: .init(name: "advance"), statements: [
-            .set(target: .root("number"), value: .int(1)),
-            .set(target: .root("sum"), value: .add(.variable("number"), .int(.max))),
-        ]))
-        let specification = TLASpec(name: "Conversions", variables: [
-            .init(name: "number", initialization: .value(.int(1)), generatedSwiftType: "Number", origin: .source),
-            .init(name: "sum", initial: .int(0)),
-        ], actions: [.init(name: "advance", body: try AlgorithmLowerer.lowerAtomicStep(step, avoiding: ["number", "sum"]).action)], invariants: [
-            .init(name: "Small", body: .lessThan(.variable("number"), .int(2)))
-        ])
-        let types = SourceTypeResolver(metadata: .init(enums: [.init(typeName: "Number", cases: [(name: "one", value: .int(1))])]))
-        let inputs = try types.resolve(in: specification.compile())
-        let program = try CompiledProgram(inputs: inputs)
-        let predicate = try #require(program.behavior.invariants.first).predicate.expression
-        let conversion = try #require(predicate.children.first)
-        #expect(conversion.operation == .convert)
-        #expect(conversion.resultType == .int)
-        let source = try #require(conversion.children.first)
-        #expect(source.resultType == .named("Number"))
-        #expect(program.canProject(source: source.resultType, to: conversion.resultType))
-        var formalValues: [CompiledValue] = [.integer(1)]
-        try conversion.operation.apply(to: &formalValues, operandCount: 1)
-        #expect(formalValues == [.integer(1)])
-        let entry = try #require(program.layout.variables.first { $0.declaration.name == "number" })
-        #expect(conversion.computation.operation == .stateVariable(entry.id))
-        let action = try #require(program.behavior.actions.first)
-        guard case .define(let first, let assigned, let rest) = action.body,
-              case .define(_, let sum, _) = rest else {
-            Issue.record("Expected the two scheduled assignment definitions")
-            return
-        }
-        #expect(assigned.resultType == .named("Number"))
-        #expect(sum.operation == .add)
-        let read = try #require(sum.children.first)
-        #expect(read.operation == .convert)
-        #expect(read.resultType == .int)
-        #expect(read.computation.resultType == assigned.resultType)
-        #expect(read.computation.operation == .boundValue(first))
-        #expect(program.integerReadComputation(read)?.operation == .boundValue(first))
-        #expect(program.integerReadComputation(conversion)?.operation == .stateVariable(entry.id))
-        let definitions = try #require(program.verifiedDefinitions[action.id])
-        try #require(definitions.count == 2)
-        #expect(definitions[1].value.hasSameOccurrence(as: sum))
-        #expect(definitions[1].value.children.first?.computation.operation == .boundValue(definitions[0].binder))
-
-        let original = try #require(inputs.semantics.behavior.actions.first)
-        let stale = action.body.map { expression in
-            guard expression.hasSameOccurrence(as: sum) else { return expression }
-            return .init(operation: sum.operation, resultType: sum.resultType,
-                children: [conversion, sum.children[1]])
-        }
-        #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineAssignmentCheck.verifyResolved(original,
-                resolved: .init(id: action.id, bindings: action.bindings, body: stale),
-                variableTypes: inputs.variableTypes, resolvedVariableTypes: program.variableTypes,
-                resolvedBindingTypes: program.bindingTypes, projectedProgram: program)
-        }
-        let output = try program.renderModule()
-        let actionName = try #require(program.layout.actions.first).renderedName
-        let header = actionName + " == "
-        let declaration = try #require(output.renderedModuleSource.split(separator: "\n").first { $0.hasPrefix(header) })
-        let body = String(declaration.dropFirst(header.count))
-        let before = try #require(output.evaluationFailureDeclarations.first { $0.hasPrefix("__SwiftTLAOverflowBefore0 == ") })
-        let prior = try #require(program.binderNames[first])
-        let checkedModule = try ConfiguredInt64.checkingModuleComponents(output.renderedModuleSource)
-        let wire = try #require(checkedModule.wire)
-        #expect(before.contains("(LET \(prior) == \(ConfiguredInt64.literal(1)) IN <<\(prior)>>)"))
-        try StraightLineRenderedActionCheck.verify(action.body, rendered: wire.checkingView(body), layout: program.layout,
-            binders: program.binderNames, moduleName: program.moduleName, required: true, enums: program.enums)
-        let addWithPrior = "\(wire.add)(\(prior), "
-        try #require(body.components(separatedBy: addWithPrior).count == 2)
-        let wrongOperand = body.replacingOccurrences(of: addWithPrior, with: "\(wire.add)(\(ConfiguredInt64.literal(0)), ")
-        let wrongView = try wire.checkingView(wrongOperand)
-        #expect(throws: CompilationDiagnostic.self) {
-            try StraightLineRenderedActionCheck.verify(action.body, rendered: wrongView, layout: program.layout,
-                binders: program.binderNames, moduleName: program.moduleName, required: true, enums: program.enums)
-        }
-
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "Conversions", program: program))
-        let members = try emitter.machineMembers()
-        let visitorName = "_visitUpdates\(action.id.ordinal)"
-        let visitor = try #require(members.first { $0.as(FunctionDeclSyntax.self)?.name.text == visitorName })
-        let parts = try emitter.actionFunctions(action)
-        func verifyNative(_ declaration: DeclSyntax) throws {
-            try verifyGeneratedActionWriteOutput(declaration, action: action.body, emitter: emitter, parts: parts.writes, conditions: parts.conditions,
-                requireScalarLeaves: true, integerRepresentation: emitter.nativeIntegerRepresentation)
-        }
-        try verifyNative(visitor)
-        let switchResult = "case .`one`: return 1"
-        let rhsCase = try #require(visitor.description.range(of: switchResult))
-        let catchCase = try #require(visitor.description.range(of: switchResult, options: .backwards))
-        try #require(rhsCase != catchCase)
-        let wrongPrefix = visitor.description.replacingCharacters(in: catchCase, with: "case .`one`: return 7")
-        let wrongRecording = try #require(Parser.parse(source: wrongPrefix).statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyNative(wrongRecording)
-            Issue.record("The native failure recorded a different preceding value")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "native.action.failures.1")
-        }
-        let changed = visitor.description.replacingCharacters(in: rhsCase, with: "case .`one`: return 7")
-        let wrongSwitch = try #require(Parser.parse(source: changed).statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyNative(wrongSwitch)
-            Issue.record("The emitted operand's switch changed a compiled integer")
-        } catch let error as CompilationDiagnostic {
-            #expect(error.path == "native.action.binding.1")
-            #expect(error.actual.contains("expected 1, actual 7"))
-        }
-        let operand = emitter.binder(first)
-        let rhsOperand = try #require(visitor.description.range(of: "})(\(operand))"))
-        let redirected = visitor.description.replacingCharacters(in: rhsOperand, with: "})(state.state.number)")
-        let wrongRead = try #require(Parser.parse(source: redirected).statements.first?.item.as(DeclSyntax.self))
-        do {
-            try verifyNative(wrongRead)
-            Issue.record("The emitted conversion read the entry field instead of the captured operand")
-        } catch let error as CompilationDiagnostic {
-            #expect(error.path == "native.action.binding.1")
-            #expect(error.actual.contains("expected the conversion of \(operand)"))
-        }
     }
 
     @Test("Local declaration scopes resolve directly to their typed executable body")
@@ -946,127 +782,6 @@ struct NativeCodeGenerationTests {
         print("native-code-generation model=counter declarations=\(members.count) sourceBytes=\(generated.utf8.count)")
     }
 
-    @Test("Structural snapshot equality compares both sides of each field")
-    func structuralSnapshotEqualityComparesBothOperands() throws {
-        let source = Parser.parse(source: """
-        struct SnapshotOperands {
-            struct Packet: Hashable, Sendable {
-                let count: Int
-            }
-
-            struct State { var count = 0 }
-            enum Step: Hashable, Sendable { case advance(process: Int); case Terminating }
-
-            static var spec: TLASpec {
-                #spec(State.self, actions: Step.self) { state in
-                    let algorithm = Algorithm(label: "SnapshotOperands") {
-                        Each(Set<Int>([0]), scoped: { _, process in
-                            let packet = process.localVar(initial: Packet(count: 0))
-                            Do(Step.Label.advance) {
-                                Assign(packet, to: Packet.expression(count: 1))
-                                Assign(state.count, to: packet.count)
-                                Stop()
-                            }
-                        })
-                    }
-                    algorithm
-                }
-            }
-        }
-        """)
-        let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let model = try TLASpecVerifier.parseAndVerify(declaration)
-        var emitter = NativeSwiftEmitter(model: model)
-        let members = try emitter.machineMembers()
-        let snapshot = try #require(members.first { $0.as(StructDeclSyntax.self)?.name.text == "Snapshot" })
-        try verifySnapshotEqualityControls(snapshot, layout: emitter.snapshotEqualityLayout())
-    }
-
-    private func verifySnapshotEqualityControls(_ snapshot: DeclSyntax, layout: SnapshotEqualityLayout) throws {
-        try verifyGeneratedSnapshotOutput(snapshot, layout: layout)
-
-        let comparison = "lhs.state == rhs.state"
-        let original = snapshot.description
-        try #require(original.components(separatedBy: comparison).count == 2)
-        let corrupted = original.replacingOccurrences(of: comparison, with: "lhs.state == lhs.state")
-        Attachment.record(Array(original.utf8), named: "SnapshotOriginal.swift")
-        let controlField = try #require(layout.hidden.first { $0.type.contains("_ControlLocation") })
-        let field = "`\(controlField.name)`"
-        let hiddenGuard = "guard (lhs.\(field) == rhs.\(field)) else { return false }"
-        try #require(original.components(separatedBy: hiddenGuard).count == 2)
-        let omitted = original.replacingOccurrences(of: hiddenGuard + "\n", with: "")
-        try #require(omitted != original)
-        let countGuard = "guard (lhs.`count` == rhs.`count`) else { return false }\n"
-        try #require(original.components(separatedBy: countGuard).count == 2)
-        let unconditionalRecord = original.replacingOccurrences(of: countGuard, with: "")
-
-        let packetField = try #require(layout.hidden.first { $0.type.contains("SnapshotOperands.Packet") })
-        let packet = "`\(packetField.name)`"
-        let packetHelper = try #require(original.split(separator: "\n").first {
-            $0.hasPrefix("guard _identityEqual") && $0.contains("(lhs.\(packet), rhs.\(packet))")
-        })
-        let inlinePacket = original.replacingOccurrences(of: String(packetHelper),
-            with: "guard (lhs.\(packet) == rhs.\(packet)) else { return false }")
-
-        for (text, name) in [
-            (corrupted, "SnapshotSameOperand.swift"),
-            (omitted, "SnapshotMissingControl.swift"),
-            (unconditionalRecord, "SnapshotUnconditionalRecord.swift"),
-            (inlinePacket, "SnapshotInlineNominalEquality.swift"),
-        ] {
-            Attachment.record(Array(text.utf8), named: name)
-            let damage = Parser.parse(source: text)
-            try #require(!damage.hasError)
-            let changedSnapshot = try #require(damage.statements.first?.item.as(DeclSyntax.self))
-            #expect(throws: CompilationDiagnostic.self, "\(name)") {
-                try verifyGeneratedSnapshotOutput(changedSnapshot, layout: layout)
-            }
-        }
-    }
-
-    @Test("Generated snapshots retain every hidden control field")
-    func emittedSnapshotRetainsHiddenState() throws {
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("GeneratedStateMachineFixtures.swift")
-        let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(source.statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
-        }.first { $0.name.text == "GeneratedAlgorithmCounter" })
-        let model = try TLASpecVerifier.parseAndVerify(declaration)
-        var emitter = NativeSwiftEmitter(model: model)
-        let members = try emitter.machineMembers()
-        let layout = try emitter.snapshotEqualityLayout()
-        let hidden = try #require(layout.hidden.first)
-        #expect(layout.hidden.count == 1)
-        let snapshot = try #require(members.first { $0.as(StructDeclSyntax.self)?.name.text == "Snapshot" })
-        let wrongSource = snapshot.description.replacingOccurrences(
-            of: "let \(hidden.name): \(hidden.type)", with: "")
-        #expect(wrongSource != snapshot.description)
-        let wrong = Parser.parse(source: wrongSource).statements.first?.item.as(DeclSyntax.self)
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedSnapshotOutput(wrong, layout: layout)
-        }
-
-        let recordSource = Parser.parse(source: try String(contentsOf: fixture.deletingLastPathComponent()
-            .appendingPathComponent("GeneratedSwiftRecordFixtures.swift"), encoding: .utf8))
-        let recordDeclaration = try #require(recordSource.statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
-        }.first { $0.name.text == "GeneratedSwiftRecord" })
-        let record = try TLASpecVerifier.parseAndVerify(recordDeclaration)
-        var recordEmitter = NativeSwiftEmitter(model: record)
-        let recordMembers = try recordEmitter.machineMembers()
-        let recordSnapshot = try #require(recordMembers.first { $0.as(StructDeclSyntax.self)?.name.text == "Snapshot" })
-        let recordLayout = try recordEmitter.snapshotEqualityLayout()
-        try verifyGeneratedSnapshotOutput(recordSnapshot, layout: recordLayout)
-        let stateField = "public let state: State"
-        try #require(recordSnapshot.description.components(separatedBy: stateField).count - 1 == 1)
-        let missingPublicState = recordSnapshot.description.replacingOccurrences(of: stateField, with: "")
-        #expect(missingPublicState != recordSnapshot.description)
-        let missingPublic = Parser.parse(source: missingPublicState).statements.first?.item.as(DeclSyntax.self)
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedSnapshotOutput(missingPublic, layout: recordLayout)
-        }
-    }
     @Test("Finite union state preserves declared Swift alternatives without anonymous replacement")
     func finiteUnionPreservesDeclaredTypes() throws {
         let source = Parser.parse(source: """

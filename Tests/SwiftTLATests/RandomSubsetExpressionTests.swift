@@ -25,67 +25,6 @@ struct RandomSubsetExpressionTests {
         #expect(!tla.contains("chosen \\in RandomSubset("))
     }
 
-    @Test("actual random-subset outputs reject a sampled or weakened exhaustive rule")
-    func emittedInitialSupportIsChecked() throws {
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("RandomSubsetFixtures.swift")
-        let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(source.statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
-        }.first { $0.name.text == "FiniteRandomSubsetInitialModel" })
-        let model = try TLASpecVerifier.parseAndVerify(declaration)
-        var emitter = NativeSwiftEmitter(model: model)
-        let members = try emitter.machineMembers()
-        let initialIndex = try #require(members.firstIndex {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
-        })
-        let initial = members[initialIndex]
-        let chosen = try #require(model.program.layout.variables.first {
-            $0.declaration.name == "chosen"
-        })
-        let name = emitter.variable(chosen.id)
-        try verifyRandomSubsetInitialSupport(initial, expected: [(name, false)])
-        let sampledOnly = initial.description.replacingOccurrences(
-            of: "randomSubsetInitialSupport", with: "randomSubset")
-        #expect(sampledOnly != initial.description)
-        let altered = try #require(Parser.parse(source: sampledOnly).statements.first?.item.as(DeclSyntax.self))
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyRandomSubsetInitialSupport(altered, expected: [(name, false)])
-        }
-        try emitter.verifyInitialStateAssembly(initial)
-        let returningFailures = "return SwiftTLA._nativeInitialOutcomes(states: result, failures: failures)"
-        try #require(initial.description.components(separatedBy: returningFailures).count == 2)
-        let lostFailure = initial.description.replacingOccurrences(
-            of: returningFailures, with: "return SwiftTLA._nativeInitialOutcomes(states: result, failures: [])")
-        #expect(lostFailure != initial.description)
-        let lostFailureDeclaration = try #require(Parser.parse(source: lostFailure)
-            .statements.first?.item.as(DeclSyntax.self))
-        #expect(throws: CompilationDiagnostic.self) {
-            try emitter.verifyInitialStateAssembly(lostFailureDeclaration)
-        }
-
-        var construction = Array(members[initialIndex...(initialIndex + 6)])
-        let sampled = construction[6].description
-        let wrongMode = sampled.replacingOccurrences(
-            of: "_sampleRandomSubset: true", with: "_sampleRandomSubset: false")
-        #expect(wrongMode != sampled)
-        construction[6] = try #require(Parser.parse(source: wrongMode).statements.first?.item.as(DeclSyntax.self))
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyGeneratedInitialConstruction(construction, configured: false, sampled: true)
-        }
-
-        let tla = try compiledFixture(FiniteRandomSubsetInitialModel.self, in: "RandomSubsetFixtures.swift").render().tlaBundle.tla
-        let predicates = ["(2 > 0 /\\ chosen \\in {1, 2, 3})", "pc = \"stay\"",
-            StraightLineRenderedActionCheck.initialIntStatePredicate(named: "chosen")]
-        try verifyRenderedInitialConjunction(tla, predicates: predicates,
-            expectedIntStateNames: ["chosen"], expectedPredicateCount: 3)
-        let weakened = tla.replacingOccurrences(of: "2 > 0", with: "2 = 0")
-        #expect(weakened != tla)
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyRenderedInitialConjunction(weakened, predicates: predicates)
-        }
-    }
-
     @Test("finite random subsets contain distinct source members and cap at the domain size")
     func finiteDomain() throws {
         #expect(try _NativeMachineOperations.randomSubset(upTo: 2, from: Set([1, 2, 3])).count == 2)
@@ -173,14 +112,9 @@ struct RandomSubsetExpressionTests {
     func renderedMixedInitialOutcomes() throws {
         let tla = try compiledFixture(MixedInitialEvaluationModel.self, in: "RandomSubsetFixtures.swift").render().tlaBundle.tla
         let predicates = ["limit \\in {-1, 1}", "(limit > 0 /\\ chosen \\in {7})", "pc = \"stay\"",
-            StraightLineRenderedActionCheck.initialIntStatePredicate(named: "limit"),
-            StraightLineRenderedActionCheck.initialIntStatePredicate(named: "chosen")]
-        try verifyRenderedInitialConjunction(tla, predicates: predicates,
-            expectedIntStateNames: ["limit", "chosen"], expectedPredicateCount: 5)
-        let weakened = tla.replacingOccurrences(of: "limit > 0", with: "limit < 0")
-        #expect(throws: CompilationDiagnostic.self) {
-            try verifyRenderedInitialConjunction(weakened, predicates: predicates)
-        }
+            InitialIntFailureObservation.initialIntStatePredicate(named: "limit"),
+            InitialIntFailureObservation.initialIntStatePredicate(named: "chosen")]
+        for predicate in predicates { #expect(tla.contains("  /\\ \(predicate)\n")) }
     }
 
     @Test("native checking explores valid initial branches while reporting their failed sibling")

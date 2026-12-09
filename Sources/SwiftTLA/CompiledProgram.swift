@@ -27,9 +27,6 @@ package struct CompiledProgram: Sendable {
     package let layout: CompiledLayout
     package var expressionOutlining = ExpressionOutlining()
     package let behavior: CompiledBehavior
-    package internal(set) var verifiedDefinitions: [ActionID: [StraightLineAssignmentCheck.VerifiedDefinition]] = [:]
-    /// Which actions the resolved scalar assignment check compared, and why it left the others unchecked.
-    package internal(set) var resolvedAssignmentValidation = TranslationValidationCoverage()
     package let refinements: [CompiledRefinementProgram]
     package let generatedRefinements: [CompiledGeneratedModelRefinement]
     package let enums: CompiledEnums
@@ -69,13 +66,9 @@ package struct CompiledProgram: Sendable {
         return stored == read.resultType ? read : nil
     }
 
+    /// Whether the action's additions report an overflow at the failing assignment.
     package func requiresOrderedIntOutput(_ action: ActionID) -> Bool {
-        moduleMetadata.orderedIntProofActionNames.contains(layout.actions[action.ordinal].declaration.name)
-    }
-
-    package var requiresSourceDefaultDeadlockOutput: Bool {
-        moduleMetadata.sourceSpecDefaultDeadlockWitness
-            && !moduleMetadata.orderedIntProofActionNames.isEmpty
+        moduleMetadata.orderedIntActionNames.contains(layout.actions[action.ordinal].declaration.name)
     }
 
     package func requireImmutableDomain(_ domain: CompiledExpression, path: String) throws {
