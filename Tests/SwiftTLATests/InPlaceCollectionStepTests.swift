@@ -198,6 +198,52 @@ private struct PlainPairedSteps: Equatable {
     }
 }
 
+private struct PlainPayloadSteps: Equatable {
+    var members: Set<Int>
+    var counts: [Int: Int]
+    var stride: Int
+
+    init(_ state: InPlacePayloadSteps.State) {
+        members = Set(Array(state.members))
+        counts = Dictionary(uniqueKeysWithValues: state.counts.map { ($0.key, $0.value) })
+        stride = state.stride
+    }
+
+    /// Every payload the walk tries, including values outside each action's domain.
+    static var actions: [InPlacePayloadSteps.Action] {
+        var actions: [InPlacePayloadSteps.Action] = []
+        for value in -1...4 {
+            actions += [.put(value: value), .take(value: value), .putSum(value: value)]
+        }
+        for key in -1...3 {
+            for amount in 0...3 { actions.append(.tally(key: key, amount: amount)) }
+        }
+        return actions
+    }
+
+    func applying(_ action: InPlacePayloadSteps.Action) -> ExpectedStep<Self> {
+        var next = self
+        switch action {
+        case .put(let value):
+            guard (0...3).contains(value) else { return .disabled }
+            next.members.insert(value)
+        case .take(let value):
+            guard (0...3).contains(value), members.contains(value) else { return .disabled }
+            next.members.remove(value)
+        case .tally(let key, let amount):
+            guard (0...2).contains(key), (1...2).contains(amount) else { return .disabled }
+            if counts[key] != nil { next.counts[key] = amount }
+        case .putSum(let value):
+            guard (0...3).contains(value) else { return .disabled }
+            switch sum(stride, value) {
+            case .success(let member): next.members.insert(member)
+            case .failure(let reason): return .failure(reason)
+            }
+        }
+        return .next(next)
+    }
+}
+
 /// The generated in-place commit of each action that has one, by action name.
 private func inPlaceCommits<Model>(_ model: Model.Type) throws -> [String: String] {
     let compilation = try syntaxSpecification(model, in: "InPlaceCollectionStepFixtures.swift")
@@ -250,5 +296,15 @@ struct InPlaceCollectionStepTests {
         #expect(record.contains(".insert(") && record.contains(".index(forKey:"))
         let retire = try #require(commits["retire"])
         #expect(retire.contains(".remove(") && retire.contains(".append("))
+    }
+
+    @Test("a step with a payload changes its collection in place and steps like plain Swift")
+    func payloadSteps() throws {
+        typealias Machine = InPlacePayloadSteps.Machine
+        let witness = StepWitness<Machine, PlainPayloadSteps>(
+            actions: PlainPayloadSteps.actions, plain: PlainPayloadSteps.init,
+            expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
+        try witness.check(from: Machine.initialMachines(), steps: 200)
+        #expect(try Set(inPlaceCommits(InPlacePayloadSteps.self).keys) == ["put", "take", "tally", "putSum"])
     }
 }

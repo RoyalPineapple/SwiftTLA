@@ -148,3 +148,44 @@ enum InPlacePairedSteps {
         }
     }
 }
+
+/// Steps whose operands come from the action's payload.
+@TLAModel
+enum InPlacePayloadSteps {
+    struct State {
+        var members: Set<Int>
+        var counts: [Int: Int]
+        var stride: Int
+    }
+
+    enum Action: Hashable, Sendable {
+        case put(value: Int)
+        case take(value: Int)
+        case tally(key: Int, amount: Int)
+        case putSum(value: Int)
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "InPlacePayloadSteps") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                members: .value(Set<Int>()),
+                counts: .value([0: 0, 1: 0]),
+                stride: .oneOf(SetExpr<Int>.literal(1, 9223372036854775807)))
+
+            Do(Action.Label.put, over: IntRange(0, through: 3)) { value in
+                Assign(state.members, to: state.members.inserting(value))
+            }
+            Do(Action.Label.take, over: IntRange(0, through: 3)) { value in
+                Guard(state.members.contains(value))
+                Assign(state.members, to: state.members.removing(value))
+            }
+            // Key 2 is in the action's domain and absent from the dictionary.
+            Do(Action.Label.tally, over: IntRange(0, through: 2), Set<Int>([1, 2])) { key, amount in
+                Assign(state.counts, to: state.counts.updating(key, to: amount))
+            }
+            Do(Action.Label.putSum, over: IntRange(0, through: 3)) { value in
+                Assign(state.members, to: state.members.inserting(state.stride + value))
+            }
+        }
+    }
+}

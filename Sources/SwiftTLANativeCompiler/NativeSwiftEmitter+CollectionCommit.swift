@@ -183,8 +183,12 @@ extension NativeSwiftEmitter {
         }
         let names = tuple(operands.map(\.name))
         let types = tuple(operands.map(\.type))
+        // A payload reaches the operands as a parameter, under the name its binder has in every expression.
+        let payload = try action.bindings.map {
+            ", \(binder($0.binder)): \(try swiftType(program.bindingTypes[$0.binder]!))"
+        }.joined()
         let helper = DeclSyntax(stringLiteral: """
-        private static func _commit\(action.id.ordinal)(_ state: inout Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
+        private static func _commit\(action.id.ordinal)(_ state: inout Snapshot\(payload)\(configurationParameters)) throws -> \(nativeBoolType) {
             func prepare(_ state: Snapshot) throws -> \(types)? {
                 \(prefix.joined(separator: "\n"))
                 return \(names)
