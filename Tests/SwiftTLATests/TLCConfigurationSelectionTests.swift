@@ -7,7 +7,7 @@ struct TLCConfigurationSelectionTests {
         let rendered = try TLASpec("AssumptionOnly") {
             Constant("MaxNat", 7)
             Assume(true)
-        }.compile().renderResolvedProgram()
+        }.compile().render()
         #expect(rendered.tlaBundle.tla.contains("ASSUME TRUE"))
         #expect(!rendered.tlaBundle.tla.contains("VARIABLES"))
         #expect(!rendered.tlaBundle.tla.contains("Init =="))
@@ -28,7 +28,7 @@ struct TLCConfigurationSelectionTests {
             Action("Advance") { x.becomes(x + 1) }
             Invariant("Nonnegative") { x >= 0 }
             Eventually("Progress", x > 0)
-        }.compile().renderResolvedProgram()
+        }.compile().render()
         let complete = try rendered.tlaBundle(checking: [], checkDeadlock: false)
         let invariant = try rendered.tlaBundle(checking: ["Nonnegative"], checkDeadlock: true)
         let temporal = try rendered.tlaBundle(checking: ["Progress"], checkDeadlock: false)
@@ -57,7 +57,7 @@ struct TLCConfigurationSelectionTests {
         let noSymmetry = try TLASpec("NoSymmetry") {
             Variable(x, 0)
             Action("Stay") { x.stays }
-        }.compile().renderResolvedProgram()
+        }.compile().render()
         #expect(throws: CompilationDiagnostic.self) {
             _ = try noSymmetry.tlaBundle(
                 checking: [], checkDeadlock: true,
@@ -74,7 +74,7 @@ struct TLCConfigurationSelectionTests {
             Invariant("Nonnegative") { x >= 0 }
             Eventually("Progress", x > 0)
             Symmetry("Members", Set([0, 1]))
-        }.compile().renderResolvedProgram()
+        }.compile().render()
         #expect(try declared.tlaBundle(
             checking: ["Nonnegative"], checkDeadlock: true,
             symmetryReduction: .enabled(maximumPermutationCount: 2)

@@ -19,7 +19,8 @@ struct UnboundedSequenceTests {
         #expect(throws: NativeMachineEvaluationError.nonEnumerableSequenceDomain) {
             try UnboundedSequenceModel.Machine.initialOutcomes()
         }
-        let bundle = try compiledFixture(UnboundedSequenceModel.self, in: "UnboundedSequenceFixtures.swift").render().tlaBundle
+        let compilation = try syntaxSpecification(UnboundedSequenceModel.self, in: "UnboundedSequenceFixtures.swift")
+        let bundle = try compilation.render().tlaBundle
         #expect(bundle.tla.contains("Seq({1, 2})"))
     }
 

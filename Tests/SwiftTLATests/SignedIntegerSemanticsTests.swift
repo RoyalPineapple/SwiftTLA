@@ -52,7 +52,7 @@ import Testing
             let compilation = try specification.compile()
             let field = try #require(compilation.layout.testVariableID(named: "minimum"))
             do {
-                let rendered = try compilation.renderResolvedProgram().tlaBundle.tla
+                let rendered = try compilation.render().tlaBundle.tla
                 let scalar = (-2_147_483_648...2_147_483_647).contains(value)
                     ? expected : expectedConfiguredWord(value)
                 let assignment = "  /\\ minimum = \(scalar)"

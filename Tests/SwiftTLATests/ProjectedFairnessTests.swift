@@ -61,7 +61,7 @@ struct ProjectedFairnessTests {
             LocalOperator("Selected", body: .variable("progress"))
         ], .operatorApplication(.reference("Selected", arity: 0), [])))]
         let compiled = try local.compile()
-        let tla = try compiled.renderResolvedProgram().tlaBundle.tla
+        let tla = try compiled.render().tlaBundle.tla
         let clauses = tla.components(separatedBy: "\n  /\\ ").dropFirst().filter { $0.hasPrefix("WF_") }
         try #require(clauses.count == 1)
         #expect(clauses[0].contains("\nIN ") && clauses[0].contains("(Next)"))

@@ -12,7 +12,9 @@ struct ConfiguredWideIntegerOutcomeTests {
         #expect(machine.state.committed)
         let rendered = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render()
         try retainConfiguredOutput(rendered)
-        try #require(rendered.tlaBundle.usesConfiguredInt64)
+        let direct = try syntaxSpecification(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render()
+        try #require(direct.tlaBundle.usesConfiguredInt64)
+        #expect(direct.tlaBundle.files == rendered.tlaBundle.files)
         #expect(rendered.invariantNames.contains("CommittedValues"))
     }
 
@@ -20,7 +22,9 @@ struct ConfiguredWideIntegerOutcomeTests {
     func wideOverflowSelectsEvaluationChecking() throws {
         let rendered = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render()
         try retainConfiguredOutput(rendered)
-        try #require(rendered.tlaBundle.usesConfiguredInt64)
+        let direct = try syntaxSpecification(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render()
+        try #require(direct.tlaBundle.usesConfiguredInt64)
+        #expect(direct.tlaBundle.files == rendered.tlaBundle.files)
         #expect(rendered.intrinsicInvariantNames.count == 1)
     }
 

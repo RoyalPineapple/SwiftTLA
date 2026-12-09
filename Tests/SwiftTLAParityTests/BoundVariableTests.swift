@@ -191,7 +191,7 @@ import UpstreamParity
     let spec = TLASpec("FunctionLiteral") {
       FormalDefinition("Double", parameters: [], body: fun)
     }
-    let tla = try spec.compile().renderResolvedProgram().tlaBundle.tla
+    let tla = try spec.compile().render().tlaBundle.tla
     #expect(tla.contains("Double == [p \\in {1, 2} |-> (p * 10)]"))
   }
 }

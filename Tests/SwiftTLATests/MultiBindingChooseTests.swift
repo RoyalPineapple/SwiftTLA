@@ -20,12 +20,13 @@ struct MultiBindingChooseTests {
         #expect(algorithm.validate().isEmpty)
         let spec = try loweredSourceSpecification(algorithm)
         let compilation = try spec.compile()
-        #expect(try compilation.renderResolvedProgram().tlaBundle.tla.contains("\\E"))
+        #expect(try compilation.render().tlaBundle.tla.contains("\\E"))
     }
 
     @Test("macro parser produces the same nested choice model as the builder")
     func parserBuilderFidelity() throws {
-        #expect(try compiledFixture(MultiBindingChooseModel.self, in: "MultiBindingChooseTests.swift").render().tlaBundle.tla.contains("\\E"))
+        let compilation = try syntaxSpecification(MultiBindingChooseModel.self, in: "MultiBindingChooseTests.swift")
+        #expect(try compilation.render().tlaBundle.tla.contains("\\E"))
     }
 }
 

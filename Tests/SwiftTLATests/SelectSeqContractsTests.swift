@@ -87,7 +87,7 @@ struct SelectSeqContractsTests {
             #expect(error == .expected(.sequence, actual: [.integer(1)]))
         }
 
-        let rendered = try compilation(for: selected.raw).renderResolvedProgram().tlaBundle.tla
+        let rendered = try compilation(for: selected.raw).render().tlaBundle.tla
         #expect(rendered.contains("SelectSeq(<<3, 2, 2, 1>>, LAMBDA "))
         #expect(rendered.contains(" >= 2"))
     }

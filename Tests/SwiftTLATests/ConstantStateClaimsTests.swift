@@ -16,7 +16,7 @@ struct ConstantStateClaimsTests {
             target
             Invariant("NeverHolds") { target.call("Never", value.stateExpr) }
         }
-        let rendered = try source.compile().renderResolvedProgram().tlaBundle.tla
+        let rendered = try source.compile().render().tlaBundle.tla
         #expect(rendered.contains("NeverHolds == (Predicates!Never(value)) /\\ (value = value)"))
     }
 

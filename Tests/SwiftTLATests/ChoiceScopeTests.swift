@@ -16,7 +16,7 @@ struct ChoiceScopeTests {
             Issue.record("The direct conditional no longer reaches the conditional action constructor")
             return
         }
-        let rendered = try compilation.renderResolvedProgram()
+        let rendered = try compilation.render()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let failure = try #require(rendered.tlaBundle.root.tla.split(separator: "\n").first {
             $0.hasPrefix("__SwiftTLAChoiceFailure0 ==")
@@ -40,7 +40,7 @@ struct ChoiceScopeTests {
                 .init(name: "Read", parameters: [], body: .variable("chosen"))
             ]
         ).compile()
-        let rendered = try compilation.renderResolvedProgram().tlaBundle.tla
+        let rendered = try compilation.render().tlaBundle.tla
         #expect(rendered.contains("chosen' = selected"))
         #expect(rendered.contains("copied' = Echo(selected)"))
         #expect(rendered.contains("observed' = Read"))

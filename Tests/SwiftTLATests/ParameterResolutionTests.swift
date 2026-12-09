@@ -81,10 +81,10 @@ struct ParameterResolutionTests {
         }
     }
 
-    @Test("export rejects unbound model parameters instead of emitting invalid TLA")
+    @Test("legacy export rejects unbound model parameters instead of emitting invalid TLA")
     func rejectsUnboundExport() throws {
-        let model = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
-        #expect(throws: CompilationDiagnostic.self) { try model.render() }
+        let compilation = try syntaxSpecification(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
+        #expect(throws: CompilationDiagnostic.self) { try compilation.render() }
     }
 
     @Test("formal parameter names cannot capture state, library or generated declarations")

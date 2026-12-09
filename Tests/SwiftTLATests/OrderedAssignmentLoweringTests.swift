@@ -37,7 +37,7 @@ struct OrderedAssignmentLoweringTests {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         #expect(program.requiresOrderedIntOutput(action.id))
-        let rendered = try compiled.renderResolvedProgram()
+        let rendered = try compiled.render()
         #expect(!rendered.tlaBundle.cfg.contains("CHECK_DEADLOCK FALSE"))
     }
 
@@ -79,7 +79,7 @@ struct OrderedAssignmentLoweringTests {
         }
         #expect(InitialIntFailureObservation.initialIntPredicate(
             .value(secondExpression), named: "second", layout: compiled.layout) != nil)
-        _ = try compiled.renderResolvedProgram()
+        _ = try compiled.render()
 
         let domainSpec = {
             return #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
@@ -829,7 +829,7 @@ struct OrderedAssignmentLoweringTests {
             let none = Validation(label: "None") {}.checking(only: []).checkingDeadlock(false)
             none
         }
-        let rendered = try specification.compile().renderResolvedProgram()
+        let rendered = try specification.compile().render()
         let cfg = rendered.tlaBundle.cfg
         #expect(cfg.contains("INVARIANT selected\n"))
         #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))

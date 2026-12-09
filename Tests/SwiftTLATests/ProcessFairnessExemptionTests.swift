@@ -160,7 +160,7 @@ struct ProcessFairnessExemptionTests {
             #expect(try #require(normal.fairness.first).description.contains("ncs \\/ cs"))
             #expect(try #require(exempt.fairness.first).description.contains("cs"))
             #expect(!exempt.fairness[0].description.contains("ncs"))
-            let plusCal = try specification(excluded).compile().renderResolvedProgram().plusCalBundle().root.tla
+            let plusCal = try specification(excluded).compile().render().plusCalBundle().root.tla
             #expect(plusCal.contains("ncs:-"))
             #expect(!plusCal.split(separator: "\n").contains {
                 $0.trimmingCharacters(in: .whitespaces).hasPrefix("cs:-")
