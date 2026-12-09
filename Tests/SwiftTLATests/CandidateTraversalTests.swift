@@ -4,7 +4,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftBasicFormat
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 struct CandidateTraversalTests {

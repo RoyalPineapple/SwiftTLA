@@ -1,7 +1,7 @@
 import SwiftTLACompilerSupport
 import SwiftSyntaxBuilder
 import Testing
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 @testable import SwiftTLA
 

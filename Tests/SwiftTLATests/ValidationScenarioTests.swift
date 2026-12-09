@@ -2,7 +2,7 @@ import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 
 struct ValidationScenarioTests {
     @Test("model-owned scenarios derive configuration, complete exploration, and symbolic export")

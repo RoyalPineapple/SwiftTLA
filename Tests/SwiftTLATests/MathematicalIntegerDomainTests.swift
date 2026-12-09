@@ -2,7 +2,7 @@ import SwiftTLACompilerSupport
 import Foundation
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 
 struct MathematicalIntegerDomainTests {
     @Test("a finite graph configuration checks every vertex in each set without enumerating Int")

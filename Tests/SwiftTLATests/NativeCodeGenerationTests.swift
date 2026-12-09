@@ -7,7 +7,7 @@ import SwiftParser
 import SwiftParserDiagnostics
 import SwiftSyntax
 import SwiftBasicFormat
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 struct NativeCodeGenerationTests {

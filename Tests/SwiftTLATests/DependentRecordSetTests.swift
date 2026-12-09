@@ -1,6 +1,6 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 
 struct DependentRecordSetTests {
     @Test("Dependent record sets preserve parameters, nested bindings, and nominal fields")

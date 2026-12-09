@@ -7,7 +7,7 @@ import SwiftBasicFormat
 import SwiftSyntax
 import SwiftTLAMacros
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 @Suite("Generated atomic update proof input")

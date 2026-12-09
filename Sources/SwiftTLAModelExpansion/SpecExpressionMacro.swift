@@ -7,7 +7,8 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-public struct SpecExpressionMacro: ExpressionMacro {
+public protocol SpecExpressionExpansion: ExpressionMacro {}
+extension SpecExpressionExpansion {
     public static func expansion(
         of node: some FreestandingMacroExpansionSyntax,
         in context: some MacroExpansionContext

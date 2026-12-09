@@ -1,6 +1,6 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 
 struct SymbolicRecordConstructionTests {
     @Test("Action arguments construct and update ordinary Swift record fields")

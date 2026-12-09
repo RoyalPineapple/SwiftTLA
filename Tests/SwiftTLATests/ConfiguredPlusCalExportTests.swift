@@ -2,7 +2,7 @@ import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 
 struct ConfiguredPlusCalExportTests {
     @Test("generated PlusCal shares symbolic parameters and exact scenario configuration with TLA")

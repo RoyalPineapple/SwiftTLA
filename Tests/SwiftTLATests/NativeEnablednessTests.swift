@@ -1,7 +1,7 @@
 import Testing
 import SwiftSyntax
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 struct NativeEnablednessTests {

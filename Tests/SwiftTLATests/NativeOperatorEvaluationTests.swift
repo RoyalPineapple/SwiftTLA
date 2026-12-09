@@ -5,7 +5,7 @@ import SwiftSyntax
 import Testing
 @testable import SwiftTLA
 import SwiftTLAMacros
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 // Explicit formal fixtures test call-by-name at the native compiler boundary.

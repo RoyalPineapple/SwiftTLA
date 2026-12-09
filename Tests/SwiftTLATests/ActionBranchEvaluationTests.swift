@@ -1,6 +1,6 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLAPlugin
+@testable import SwiftTLAModelExpansion
 
 struct ActionBranchEvaluationTests {
     @Test("A conjunction evaluates its right expression for each left branch")
