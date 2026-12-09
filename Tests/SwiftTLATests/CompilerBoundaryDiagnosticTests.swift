@@ -1098,4 +1098,43 @@ struct CompilerBoundaryDiagnosticTests {
             #expect(parsed.validationScenarios.isEmpty)
         }
     }
+
+    @Test("An algorithm whose procedures are never called is rejected with the reason")
+    func uncalledProceduresAreRejectedWithTheReason() throws {
+        let source = #"""
+        import SwiftTLA
+        import SwiftTLAMacros
+
+        @TLAModel
+        struct UncalledProcedureMachine {
+            enum Step: String, CaseIterable { case start, enter, finish }
+            enum Routine: String, CaseIterable { case unused }
+
+            static var spec: TLASpec {
+                #spec("UncalledProcedureMachine") {
+                    let algorithm = Algorithm(label: "UncalledProcedureMachine", scoped: { scope in
+                        Procedure(Routine.unused) {
+                            Do(Step.enter) { Return() }
+                        }
+                        Do(Step.start) { Skip() }
+                        Do(Step.finish) { Stop() }
+                    })
+                    algorithm
+                }
+            }
+        }
+        """#
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("UncalledProcedure-\(UUID().uuidString).swift")
+        try source.write(to: url, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        do {
+            _ = try CompiledModel(contentsOf: url, declarationNamed: "UncalledProcedureMachine")
+            Issue.record("Expected the uncalled procedure to be rejected")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .unresolvedGeneratedValueShape)
+            #expect(diagnostic.actual == "the algorithm declares procedures but no step calls one")
+        }
+    }
 }

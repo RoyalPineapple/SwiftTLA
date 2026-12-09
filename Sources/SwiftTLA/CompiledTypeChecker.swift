@@ -418,6 +418,15 @@ package struct CompiledTypeChecker: Sendable {
             }
             catch let diagnostic as CompilationDiagnostic {
                 let name = inputs.layout.actions.first { $0.id == action.id }?.declaration.name ?? String(action.id.ordinal)
+                // The call stack takes its frame type from the calls. Without a call it has none.
+                if diagnostic.code == .unresolvedGeneratedValueShape, let stack = inputs.layout.procedureStackID(),
+                   !(variables[stack] ?? .unknown).resolved {
+                    throw CompilationDiagnostic(code: .unresolvedGeneratedValueShape, stage: .lowering,
+                        path: "nativeMachine.actions.\(name)",
+                        expected: "a call to at least one procedure",
+                        actual: "the algorithm declares procedures but no step calls one",
+                        nextSafeAction: "Call a procedure from a step, or remove the procedures that are never called.")
+                }
                 throw Self.contextualDiagnostic("actions.\(name)", causedBy: diagnostic)
             }
         }
