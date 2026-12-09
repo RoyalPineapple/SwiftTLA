@@ -60,9 +60,18 @@ package enum TLASpecVerifier {
         return (verified.model, verified.evidence.parsed, verified.evidence.specification)
     }
 
-    private static func verifiedModel<Evidence>(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
-        armLocation: ((FunctionCallExprSyntax) -> String?)?,
-        compile: (TLASpec) throws -> (CompiledSpecification, Evidence)) throws -> (model: MacroCompilation, evidence: Evidence) {
+    /// What the syntax parser read from one model declaration, before compilation.
+    struct ParsedModel {
+        let typeName: String
+        let members: MemberBlockItemListSyntax
+        let source: ModelSpecificationSyntax.Specification
+        let sourceMetadata: SourceTypeMetadata
+        let parser: ParserSession
+        let specification: TLASpec
+        let branchLocations: [Int: String]
+    }
+
+    static func parsedModel(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:], armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> ParsedModel {
         let typeName: String
         if let model = declaration.as(StructDeclSyntax.self) { typeName = model.name.text }
         else if let model = declaration.as(EnumDeclSyntax.self),
@@ -76,10 +85,6 @@ package enum TLASpecVerifier {
         }
 
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList, actionNamespace: source.header?.actions)
-        let enumInfos = sourceMetadata.enums
-        let recordIdentities = sourceMetadata.structs.values
-            .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
-            .map { SourceTypeResolver.qualifiedName(of: $0) }
         let parser = ParserSession(sourceTypes: sourceMetadata, importedModules: modules)
         parser.sourceModelTypeName = typeName
         if let header = source.header {
@@ -120,6 +125,21 @@ package enum TLASpecVerifier {
         parser.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
         var parsed = parser.parseSpecClosure(named: source.name, source.closure)
         parsed.observesTransitionEffects = source.effects != nil
+        return ParsedModel(typeName: typeName, members: memberList, source: source, sourceMetadata: sourceMetadata,
+            parser: parser, specification: parsed, branchLocations: branchLocations)
+    }
+
+    private static func verifiedModel<Evidence>(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
+        armLocation: ((FunctionCallExprSyntax) -> String?)?,
+        compile: (TLASpec) throws -> (CompiledSpecification, Evidence)) throws -> (model: MacroCompilation, evidence: Evidence) {
+        let read = try parsedModel(declaration, modules: modules, armLocation: armLocation)
+        let typeName = read.typeName, memberList = read.members, source = read.source
+        let sourceMetadata = read.sourceMetadata, parser = read.parser, parsed = read.specification
+        let branchLocations = read.branchLocations
+        let enumInfos = sourceMetadata.enums
+        let recordIdentities = sourceMetadata.structs.values
+            .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
+            .map { SourceTypeResolver.qualifiedName(of: $0) }
         do {
             let (compilation, evidence) = try compile(parsed)
             try OrderedIntSourceSyntaxCheck.verify(source.closure, parsed: parsed, enums: enumInfos,
