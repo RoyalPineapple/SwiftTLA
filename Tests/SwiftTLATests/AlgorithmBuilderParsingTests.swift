@@ -578,7 +578,6 @@ import SwiftTLAMacros
         let parsed = parseAlgorithm(try sourceClosure(source), enums: [nodes])
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
-        // UNCONFIRMED: resolved with the parser's enum declarations; not run.
         let module = try compile(parsed, named: "TupleDomain").renderResolvedProgram(sourceEnums: [nodes]).tlaBundle.tla
         #expect(module.contains("frontier \\in {<<1, 2>>, <<2, 1>>}"))
     }
@@ -1185,8 +1184,6 @@ import SwiftTLAMacros
         let specification = try loweredSource(parsed, named: "ScopedFormalLambda")
         #expect(specification.actions.map(\.name) == ["advance", "Terminating"])
         let compilation = try specification.compile()
-        // UNCONFIRMED: resolved with the parser's enum declaration; the expected text was read
-        // from the removed renderer.
         let workers = [parserTestEnum(
             "Worker",
             cases: ["left": .string("left"), "right": .string("right")],
@@ -1194,7 +1191,8 @@ import SwiftTLAMacros
         )]
         let direct = try compilation.renderResolvedProgram(sourceEnums: workers).tlaBundle.root.tla
         let authored = try compilation.renderResolvedProgram(sourceEnums: workers).plusCalBundle().root.tla
-        #expect(direct.contains("LET value == counters[_process] IN (value + 1)"))
+        // A model root applies the lambda while resolving; an imported module keeps the scoped LET.
+        #expect(try specification.renderedAsImportedModule().tla.contains("LET value == counters[_process] IN (value + 1)"))
         #expect(direct.contains("LAMBDA") == false)
         #expect(authored.contains("counters[self] + 1"))
         #expect(authored.contains("LAMBDA") == false)
@@ -1290,14 +1288,13 @@ import SwiftTLAMacros
         let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(
             closure,
-            enums: [parserTestEnum("Node", finiteValues: [.string("left"), .string("right")])]
+            enums: [parserTestEnum("Node", cases: ["left": .string("left"), "right": .string("right")])]
         )
 
         #expect(parsed.diagnostics.isEmpty)
         let specification = try loweredSource(parsed, named: "MacroLock")
         #expect(specification.actions.map(\.name) == ["acquire", "Terminating"])
-        // UNCONFIRMED: resolved with the parser's enum declarations; not run.
-        #expect(try specification.compile().renderResolvedProgram(sourceEnums: [parserTestEnum("Node", finiteValues: [.string("left"), .string("right")])]).tlaBundle.tla.contains("lock"))
+        #expect(try specification.compile().renderResolvedProgram(sourceEnums: [parserTestEnum("Node", cases: ["left": .string("left"), "right": .string("right")])]).tlaBundle.tla.contains("lock"))
     }
 
     @Test("process-local statement macros capture typed process state")
@@ -1319,14 +1316,13 @@ import SwiftTLAMacros
         """
         let parsed = parseAlgorithm(
             try sourceClosure(source),
-            enums: [parserTestEnum("Node", finiteValues: [.string("left"), .string("right")])]
+            enums: [parserTestEnum("Node", cases: ["left": .string("left"), "right": .string("right")])]
         )
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         let specification = try loweredSource(parsed, named: "MacroProcess")
         #expect(specification.actions.map(\.name) == ["acquire", "Terminating"])
-        // UNCONFIRMED: resolved with the parser's enum declarations; not run.
-        #expect(try specification.compile().renderResolvedProgram(sourceEnums: [parserTestEnum("Node", finiteValues: [.string("left"), .string("right")])]).tlaBundle.tla.contains("count"))
+        #expect(try specification.compile().renderResolvedProgram(sourceEnums: [parserTestEnum("Node", cases: ["left": .string("left"), "right": .string("right")])]).tlaBundle.tla.contains("count"))
     }
 
     @Test("only explicitly exposed process locals enter the typed state surface")
@@ -1594,7 +1590,6 @@ import SwiftTLAMacros
             Issue.record("Expected successors to retain its initial domain")
             return
         }
-        // UNCONFIRMED: resolved with the parser's enum declarations; not run.
         #expect(try compilation.renderResolvedProgram(sourceEnums: [parserTestEnum(
             "Node", cases: ["first": .string("first"), "second": .string("second")])]).tlaBundle.tla.contains("Cardinality"))
     }
@@ -1743,7 +1738,6 @@ import SwiftTLAMacros
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         let specification = try loweredSource(parsed, named: "FiniteFunction")
-        // UNCONFIRMED: resolved with the parser's enum declarations; not run.
         #expect(try specification.compile().renderResolvedProgram(sourceEnums: [parserTestEnum(
             "Node", cases: ["one": .int(1), "two": .int(2)])]).tlaBundle.tla.contains("CASE"))
     }

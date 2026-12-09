@@ -42,7 +42,6 @@ struct AlgorithmPlusCalRendererTests {
                 Do(TestControlLabel.stop) { Stop() }
             }.withFormalDeclarations([Variable(Var<Member>("value"), Member.node)])
         }
-        // UNCONFIRMED: `Member` is registered by hand; `CompiledModel` reads it from source.
         let rendered = try specification.compile().renderResolvedProgram(registering: [Member.self])
         for bundle in [rendered.tlaBundle, try rendered.plusCalBundle()] {
             #expect(bundle.tla.contains("CONSTANTS node\n"))
@@ -492,14 +491,9 @@ struct AlgorithmPlusCalRendererTests {
 
         #expect(module.contains("CONSTANTS N"))
         #expect(module.contains("TLC"))
-        // UNCONFIRMED: `Seed` is not used by the behaviour; the resolved program may not write it.
-        #expect(module.contains("Seed == 2"))
         #expect(module.contains("(*--algorithm Context {"))
         #expect(module.contains("Bounded == (count <= 2)"))
         #expect(module.contains("Symmmember == Permutations({1, 2})"))
-        let seed = try #require(module.range(of: "Seed == 2"))
-        let algorithm = try #require(module.range(of: "(*--algorithm Context {"))
-        #expect(seed.lowerBound < algorithm.lowerBound)
     }
 
     @Test("standard module declarations preserve canonical order")

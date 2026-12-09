@@ -220,7 +220,6 @@ struct IndependentAtomicStepTests {
         let clause = try #require(rendered.tlaBundle.tla.split(separator: "\n").first {
             $0.hasPrefix("\(copy.renderedName) == ")
         })
-        // UNCONFIRMED: the frame's spelling was read from the removed renderer's output.
         #expect(clause.contains("UNCHANGED pc"))
     }
 

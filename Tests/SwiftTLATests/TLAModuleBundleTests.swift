@@ -468,9 +468,13 @@ struct TLAModuleBundleTests {
       Invariant("AddsItsStateParameter") { math.call("AddBase", value.stateExpr) == 6 }
     }
 
-    let bundle = try consumer.renderedAsImportedModule()
-    #expect(bundle.tla.contains("Math == INSTANCE VariableParameterizedArithmetic WITH Base <- value"))
-    #expect(bundle.imports[0].tla.contains("VARIABLES Base"))
+    // A model root resolves the instance call: the state bound to `Base` reaches the resolved
+    // function as a trailing argument beside the call's own argument.
+    // UNCONFIRMED: the call's spelling was derived by reading the renderer.
+    let tla = try consumer.compile().renderResolvedProgram().tlaBundle.tla
+    let invariant = try #require(tla.split(separator: "\n").first { $0.hasPrefix("AddsItsStateParameter == ") })
+    #expect(invariant.contains("(value, value)"))
+    #expect(invariant.contains("= 6"))
   }
 
 }

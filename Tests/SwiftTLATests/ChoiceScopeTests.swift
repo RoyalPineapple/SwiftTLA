@@ -16,8 +16,6 @@ struct ChoiceScopeTests {
             Issue.record("The direct conditional no longer reaches the conditional action constructor")
             return
         }
-        // UNCONFIRMED: the failure line below was read from the removed renderer; the resolved
-        // program may spell the branch condition differently.
         let rendered = try compilation.renderResolvedProgram()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let failure = try #require(rendered.tlaBundle.root.tla.split(separator: "\n").first {
@@ -42,11 +40,19 @@ struct ChoiceScopeTests {
                 .init(name: "Read", parameters: [], body: .variable("chosen"))
             ]
         )
-        let rendered = try formalCalls.renderedAsImportedModule().tla
+        // A model root writes each called operator as a resolved function. One that reads state
+        // takes the state as a trailing argument, so the call site shows which state it reads.
+        // UNCONFIRMED: the function and binder spellings below were derived by reading the renderer.
+        let rendered = try formalCalls.compile().renderResolvedProgram().tlaBundle.tla
+        let lines = rendered.split(separator: "\n")
+        let echo = try #require(lines.first { $0.hasSuffix("(input) == input") }?.split(separator: "(").first)
+        let read = try #require(lines.first {
+            $0.hasSuffix("(__CanonicalTestSpec_state0) == __CanonicalTestSpec_state0")
+        }?.split(separator: "(").first)
         #expect(rendered.contains("chosen' = selected"))
-        #expect(rendered.contains("copied' = Echo(selected)"))
-        #expect(rendered.contains("observed' = Read"))
-        #expect(rendered.contains("Read == chosen"))
+        #expect(rendered.contains("copied' = \(echo)(selected)"))
+        #expect(rendered.contains("observed' = \(read)(chosen)"))
+        #expect(!rendered.contains("\(read)(chosen')"))
     }
 
     @Test("Repeated normalization preserves conditional choice scopes and frame clauses")

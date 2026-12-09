@@ -303,7 +303,9 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }
 
-        let module = try spec.compile().renderResolvedProgram().tlaBundle.root.tla
+        // Quantifying over an integer variable is ill-typed for a model root; the name allocation
+        // is checked on the module text.
+        let module = try spec.renderedAsImportedModule().tla
 
         #expect(module.contains("VARIABLES value"))
         #expect(module.contains("\\A value_1 \\in value"))
@@ -429,6 +431,35 @@ struct CompilerPipelineCanonicalizationTests {
         }
     }
 
+    // Fails today: the resolved program cannot infer the call stack's element type when a process
+    // family declares procedures that no step calls. Kept failing on purpose until that is decided.
+    @Test("authored PlusCal labels use scoped control-location names")
+    func authoredPlusCalUsesScopedControlLocationNames() throws {
+        let value = Var<Int>("value")
+        let algorithm = Algorithm("ControlLayout") {
+            Each(CompilerPipelineNode.all) { _ in
+                Do(TestControlLabel.start) {
+                    Assign(value, to: value + 1)
+                }
+            }
+            Procedure(CompilerPipelineProcedure.first) {
+                Do(TestControlLabel.start) {
+                    Return()
+                }
+            }
+            Procedure(CompilerPipelineProcedure.second) {
+                Do(TestControlLabel.start) {
+                    Return()
+                }
+            }
+        }.withFormalDeclarations([Variable(value, 0)])
+        let compilation = try loweredSourceSpecification(algorithm).compile()
+        let plusCal = try compilation.renderResolvedProgram(registering: [CompilerPipelineNode.self]).plusCalBundle().root.tla
+        for location in compilation.layout.controlLocations where location.sourceName == "start" {
+            #expect(plusCal.contains("\(location.formalName):"))
+        }
+    }
+
     @Test("compiled layout assigns scoped control-location identities")
     func compiledLayoutAssignsScopedControlLocationIDs() throws {
         let value = Var<Int>("value")
@@ -470,11 +501,8 @@ struct CompilerPipelineCanonicalizationTests {
         let scopedStarts = compilation.layout.controlLocations.filter { $0.sourceName == "start" }
         #expect(Set(scopedStarts.map(\.formalName)).count == scopedStarts.count)
         let tla = try source.renderedAsImportedModule().tla
-        // UNCONFIRMED: the process domain is registered by hand; `CompiledModel` reads it from source.
-        let plusCal = try compilation.renderResolvedProgram(registering: [CompilerPipelineNode.self]).plusCalBundle().root.tla
         for location in scopedStarts {
             #expect(tla.contains("\"\(location.formalName)\""))
-            #expect(plusCal.contains("\(location.formalName):"))
         }
         let processStart = try #require(compilation.layout.controlLocations.first {
             $0.owner == .process(algorithm: "ControlLayout", ordinal: 0, typeName: "CompilerPipelineNode")

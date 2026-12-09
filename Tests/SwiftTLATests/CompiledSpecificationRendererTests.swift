@@ -614,8 +614,10 @@ struct CompiledSpecificationRendererTests {
             Issue.record("A compiled renderer produced an external bundle.")
             return
         }
+        // The exported bundle lists its root first, with an empty path, then each import.
+        // UNCONFIRMED: derived by reading `RenderedSpecification.init(_generatedModule:)`.
         #expect(ownership.map(\.structuralPath) == [
-            ["Root", "Left", "Support"], ["Root", "Left"], ["Root", "Right"], ["Root"]
+            [], ["Root", "Left", "Support"], ["Root", "Left"], ["Root", "Right"]
         ])
         #expect(dependencies.map(\.importingModule) == ["Root", "Left", "Root", "Right"])
         #expect(dependencies.map(\.importedModule) == ["Left", "Support", "Right", "Support"])

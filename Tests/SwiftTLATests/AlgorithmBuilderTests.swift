@@ -292,7 +292,6 @@ struct AlgorithmBuilderTests {
             .compile()
             .renderResolvedProgram(registering: [Node.self]).tlaBundle
             .tla
-        // UNCONFIRMED: the expected text was read from the removed renderer; the domain is registered by hand.
         #expect(module.contains("advance(_process) =="))
         #expect(module.contains("__swift_tla_binder_") == false)
     }
@@ -746,7 +745,6 @@ struct AlgorithmBuilderTests {
 
         let spec = try loweredSourceSpecification(algorithm)
         _ = try spec.compile()
-        // UNCONFIRMED: the expected text was read from the removed renderer; the domain is registered by hand.
         let module = try spec.compile().renderResolvedProgram(registering: [Node.self, OtherNode.self]).tlaBundle.tla
         #expect(module.contains("({\"first\", \"second\"} \\cup {\"other\"})"))
         #expect(module.contains("__pcal_initial_process =") == false)
@@ -1413,7 +1411,6 @@ struct AlgorithmBuilderTests {
         }.loweredSourceModel()
         #expect(spec.invariants.map(\.name) == ["__pcal_assert_0", "__pcal_assert_1"])
         #expect(spec.fairness == [.weakFairnessEachActionGroup(["choose"])])
-        // UNCONFIRMED: the expected text was read from the removed renderer; the domain is registered by hand.
         let rendered = try spec.compile().renderResolvedProgram(registering: [Node.self]).tlaBundle.tla
         #expect(rendered.contains("(\\A _process \\in {\"first\", \"second\"}: WF_<<count, selected, pc>>(choose(_process)))"))
 

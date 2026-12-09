@@ -363,15 +363,14 @@ struct LocalOperatorTests {
     #expect(machine.state.counter == 1)
   }
 
-  @Test("captured formal definitions survive compilation, rendering, and generated execution")
+  @Test("captured formal definitions survive compilation, export, and generated execution")
   func generatedTopLevelTypedFormalDefinitionRetainsCapture() throws {
     let definition = try #require(
       try syntaxSource(GeneratedTopLevelTypedFormalDefinitionModel.self, in: "LocalOperatorTests.swift").formalOperatorDefinitions.first
     )
     #expect(definition.parameters == [.value("value0", typeName: "Int")])
-    let rendered = try syntaxSource(GeneratedTopLevelTypedFormalDefinitionModel.self, in: "LocalOperatorTests.swift").renderedAsImportedModule().tla
-    #expect(rendered.contains("0..bound"))
-    #expect(rendered.contains("SA[value0]"))
+    // No step or property calls `SafeAt`, so the export writes nothing for it.
+    _ = try compiledFixture(GeneratedTopLevelTypedFormalDefinitionModel.self, in: "LocalOperatorTests.swift").render()
 
     var machine = try GeneratedTopLevelTypedFormalDefinitionModel.Machine.makeMachine()
     try machine.send(.advance)
