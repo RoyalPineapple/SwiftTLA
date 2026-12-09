@@ -39,8 +39,8 @@ private func compileExternalConsumer(_ product: String, run: Bool) throws -> (st
     let inputs = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         .filter { $0.pathExtension == "swift" }.sorted { $0.path < $1.path }
     return try compileAgainstTestProducts(
-        inputs: inputs, moduleName: product,
-        parseAsLibrary: !inputs.contains { $0.lastPathComponent == "main.swift" },
+        // Each product is top-level code, as SwiftPM compiles an executable target without `@main`.
+        inputs: inputs, moduleName: product, parseAsLibrary: false,
         strict: strictExternalConsumers.contains(product),
         usingCompiler: compilerExternalConsumers.contains(product), packageInternal: false, run: run)
 }
